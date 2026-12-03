@@ -3,13 +3,13 @@ import { join } from 'node:path';
 import { PROVIDER_SETTINGS } from '../settings/test/providerSettings.js';
 import type { ArtifactView, MessageView, PageGroup, PageRow, ReplyView, SessionView } from '@switchboard/protocol';
 
-/** The hub's provider descriptors, with stub marks. */
+/** The server's provider descriptors, with stub marks. */
 export const PROVIDERS = [
   { id: 'claude', label: 'Claude', icon: 'M1 1h22v22H1z' },
   { id: 'codex', label: 'Codex', icon: 'M2 2h20v20H2z' },
 ];
 export const message = (id: string, ord: number, patch: Partial<MessageView> = {}): MessageView => ({ type: 'message', id, sessionId: 's', workItemId: 1, at: 1_000 + ord, ord, provisional: false, withdrawn: false, origin: 'typed', text: `text ${id}`, delivery: 'sent', error: null, ...patch });
-/** The hub's answer to `send`: the message it stored, open until its typing settles. */
+/** The server's answer to `send`: the message it stored, open until its typing settles. */
 export const sendAnswer = (id: string, patch: Partial<MessageView> = {}): { message: MessageView } => ({ message: message(id, 100, { provisional: true, delivery: 'open', ...patch }) });
 export const reply = (id: string, ord: number, patch: Partial<ReplyView> = {}): ReplyView => ({ type: 'reply', id, sessionId: 's', at: 1_000 + ord, ord, provisional: false, kind: 'reply', answers: null, opening: `reply ${id}`, rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: null, ...patch });
 export const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, ...patch });
@@ -17,7 +17,7 @@ export const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: '
 export const listRow = (workItemId: number, patch: Partial<PageRow> = {}): PageRow => ({ workItemId, ticketId: null, title: `Item ${workItemId}`, priority: null, time: null, ticket: `gh ${workItemId}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null, ...patch });
 export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });
 export const artifact = (path: string, type: ArtifactView['type'], ext: string): ArtifactView => ({ path, owner: 'chat', kind: 'page', title: path, ext, type, updatedAt: 1_500 });
-/** History's filter chips, as the hub lists them (packages/server/src/read-model/history.ts CATEGORIES). */
+/** History's filter chips, as the server lists them (packages/server/src/read-model/history.ts CATEGORIES). */
 const HISTORY_CATEGORIES = [
   { key: 'state', label: 'States', icon: 'pulse' },
   { key: 'you', label: 'You', icon: 'account' },
@@ -26,12 +26,12 @@ const HISTORY_CATEGORIES = [
   { key: 'triage', label: 'Triage', icon: 'filter' },
   { key: 'ticket', label: 'Ticket', icon: 'issues' },
 ];
-/** The Ticket section the hub draws for a ticket with nothing recorded yet. */
+/** The Ticket section the server draws for a ticket with nothing recorded yet. */
 const EMPTY_TICKET_SECTION = { key: 'ticket', workItemId: null, title: 'Ticket', status: '', tone: null, facts: ['Assignment, pool, snoozes and worktree'], prompt: null, entries: [] };
-/** GitHub's and Zoho's settings as the hub sends them from their plugins' declarations. */
+/** GitHub's and Zoho's settings as the server sends them from their plugins' declarations. */
 const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, '../settings/test/fixtures/sourceFields.json'), 'utf8')) as Record<string, unknown[]>;
 /**
- * An answer the hub gives to a page command that succeeds, for a fake that answers every command: `select`, `seen`, `page-focus` and `page-tabs`
+ * An answer the server gives to a page command that succeeds, for a fake that answers every command: `select`, `seen`, `page-focus` and `page-tabs`
  * answer as their declarations say (selectionRoutes.ts, viewRoutes.ts), with nothing else kept, and so do the shown session's routes
  * (sessionInputRoutes.ts, sessionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts), for a worktree
  * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (viewRoutes.ts), an empty
@@ -39,7 +39,7 @@ const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, '../sett
  * and restart (heldRoutes.ts), and no signed-in devices beside a pairing link (deviceRoutes.ts); other commands answer `other`. The test setup fails a test whose answer a declaration
  * refuses (setup.ts).
  */
-export const hubAnswer = (url: string, init?: unknown, other: Record<string, unknown> = {}): Record<string, unknown> => {
+export const serverAnswer = (url: string, init?: unknown, other: Record<string, unknown> = {}): Record<string, unknown> => {
   const body = (init as { body?: unknown } | undefined)?.body;
   const sent = (typeof body === 'string' ? JSON.parse(body) : {}) as Record<string, unknown>;
 

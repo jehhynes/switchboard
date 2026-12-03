@@ -1,7 +1,7 @@
 // The installed page's service worker (architecture.md § Web page, App shell). It keeps the page's shell for each build: the page, its
 // content-hashed script and styles, the icons and the manifest, and nothing else; the API, the event stream and every other file go to the
-// network untouched. A page load answers from the network when the hub answers in time, and otherwise from the kept page, whose own screen
-// says when the hub cannot be reached; a 502, 503 or 504, as `tailscale serve` answers for a stopped hub, counts as no answer.
+// network untouched. A page load answers from the network when the server answers in time, and otherwise from the kept page, whose own screen
+// says when the server cannot be reached; a 502, 503 or 504, as `tailscale serve` answers for a stopped server, counts as no answer.
 
 declare const __SHELL__: string[] | undefined;
 declare const __SHELL_VERSION__: string | undefined;
@@ -10,7 +10,7 @@ declare const __SHELL_VERSION__: string | undefined;
 export const SHELL: string[] = typeof __SHELL__ === 'undefined' ? ['/page/'] : __SHELL__;
 /** This build's cache; the previous build's is kept too, for a page of that build still open. */
 export const SHELL_CACHE = `switchboard-shell-${typeof __SHELL_VERSION__ === 'undefined' ? 'dev' : __SHELL_VERSION__}`;
-/** How long a page load waits for the hub before the kept page answers. */
+/** How long a page load waits for the server before the kept page answers. */
 export const NAVIGATION_RACE_MS = 3_000;
 /** The page, which every page load under /page/ falls back to. */
 export const PAGE = '/page/';
@@ -37,7 +37,7 @@ export function shellResponse(request: Request, origin: string, deps: ShellDeps)
     return navigate(request, deps);
   }
 
-  // A shell file: the kept copy, which never changes under its name, else the hub's.
+  // A shell file: the kept copy, which never changes under its name, else the server's.
   if (deps.shell.includes(url.pathname) && url.pathname !== PAGE) {
     return deps.cached(url.pathname).then((kept) => kept ?? deps.fetch(request));
   }
@@ -45,7 +45,7 @@ export function shellResponse(request: Request, origin: string, deps: ShellDeps)
   return null;
 }
 
-/** The hub's page when it answers within {@link NAVIGATION_RACE_MS}, other than 502, 503 or 504; otherwise the kept page, or the hub's answer when none is kept. */
+/** The server's page when it answers within {@link NAVIGATION_RACE_MS}, other than 502, 503 or 504; otherwise the kept page, or the server's answer when none is kept. */
 function navigate(request: Request, deps: ShellDeps): Promise<Response> {
   const network = deps.fetch(request).then(
     (response) => (unavailable(response) ? null : response),
@@ -64,7 +64,7 @@ function navigate(request: Request, deps: ShellDeps): Promise<Response> {
       return kept;
     }
 
-    // No kept page: wait for whatever the hub answers, or the browser's own error page.
+    // No kept page: wait for whatever the server answers, or the browser's own error page.
     return (await network) ?? deps.fetch(request).catch(() => Response.error());
   });
 }
@@ -87,7 +87,7 @@ interface Worker {
 }
 
 /**
- * Keeps each shell file the hub gives with the sign-in, or none: a shell with a file missing, as for a browser not signed in or a dropped
+ * Keeps each shell file the server gives with the sign-in, or none: a shell with a file missing, as for a browser not signed in or a dropped
  * connection, fails the install, so the worker before, with its whole shell, stays until the browser installs this one again. The files go to
  * a staging cache first, so a failure never touches a complete cache of the same build that a worker before kept.
  */

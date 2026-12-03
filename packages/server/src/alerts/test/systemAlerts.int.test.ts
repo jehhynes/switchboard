@@ -14,7 +14,7 @@ describe.runIf(process.platform !== 'win32')('the Linux notification script', ()
 
   /** Runs NOTIFY_SCRIPT with a fake notify-send that answers `answer` to --wait; returns each program's arguments, one bracketed per argument. */
   function runScript(answer: { code: number; stdout: string }): { calls: string[]; files: string[] } {
-    const dir = mkdtempSync(join(tmpdir(), 'hub-notify-'));
+    const dir = mkdtempSync(join(tmpdir(), 'server-notify-'));
     const record = join(dir, 'calls');
     const each = `for a in "$@"; do printf '[%s]' "$a" >> '${record}'; done; echo >> '${record}'`;
     writeFileSync(join(dir, 'notify-send'), `#!/bin/sh\nprintf 'notify-send ' >> '${record}'\n${each}\ncase " $* " in *" --wait "*) printf '%s' '${answer.stdout}'; exit ${answer.code};; esac\nexit 0\n`, { mode: 0o755 });
@@ -43,8 +43,8 @@ describe.runIf(process.platform !== 'win32')('the Linux notification script', ()
     expect(runScript({ code: 1, stdout: '' }).calls).toEqual([`notify-send [--action=default=Open][--wait]${shown}`, `notify-send ${shown}`]);
   });
 
-  it('starts the helper in its own process group, apart from the hub', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hub-detach-'));
+  it('starts the helper in its own process group, apart from the server', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'server-detach-'));
     const out = join(dir, 'out');
     try {
       const errors: Error[] = [];

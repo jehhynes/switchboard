@@ -5,8 +5,8 @@ import { BOARD_TICKETS } from '@switchboard/core/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REFRESH_MS } from '../board.js';
 import { applyPills, boardTicketsByIssue, readBoardTickets, watchPills } from '../pills.js';
-import { remoteRoutes } from '../../bridge/hub.js';
-import { atDeadline, hungHub, stalledHub } from '../../test/deadline.js';
+import { remoteRoutes } from '../../bridge/server.js';
+import { atDeadline, hungServer, stalledServer } from '../../test/deadline.js';
 
 const COLUMN = readFileSync(join(import.meta.dirname, 'fixtures', 'column.html'), 'utf8');
 const reply = (status: number, body: string) => async () => new Response(body, { status });
@@ -28,14 +28,14 @@ const working: BoardTicket = { url: 'https://github.com/github/roadmap/issues/10
 describe('readBoardTickets', () => {
   const body = JSON.stringify({ cards: [needs, { url: 'https://desk.example.test/1', playbook: null, group: 'unstarted', snoozed: true }] });
 
-  it('reads the cards from the hub\'s extension port', async () => {
+  it('reads the cards from the server\'s extension port', async () => {
     const fetchUrl = vi.fn(reply(200, body));
 
     expect(await readBoardTickets(fetchUrl)).toEqual([needs, { url: 'https://desk.example.test/1', playbook: null, group: 'unstarted', snoozed: true }]);
     expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('http://127.0.0.1:47615/cards', expect.any(AbortSignal));
   });
 
-  it('returns null for a failed request, an older hub\'s 404 or another body, warning of a body its declaration refuses', async () => {
+  it('returns null for a failed request, an older server\'s 404 or another body, warning of a body its declaration refuses', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     expect(await readBoardTickets(async () => Promise.reject(new TypeError('Failed to fetch')))).toBeNull();
@@ -60,14 +60,14 @@ describe('readBoardTickets', () => {
     warn.mockRestore();
   });
 
-  it("returns null at its route's deadline when the hub does not answer or stops mid-answer, aborting the fetch", async () => {
+  it("returns null at its route's deadline when the server does not answer or stops mid-answer, aborting the fetch", async () => {
     vi.useFakeTimers();
 
     try {
       const signals: AbortSignal[] = [];
 
-      expect(await atDeadline(readBoardTickets(hungHub(signals)), BOARD_TICKETS.timeoutMs)).toEqual({ before: 'pending', at: null });
-      expect(await atDeadline(readBoardTickets(stalledHub(signals)), BOARD_TICKETS.timeoutMs)).toEqual({ before: 'pending', at: null });
+      expect(await atDeadline(readBoardTickets(hungServer(signals)), BOARD_TICKETS.timeoutMs)).toEqual({ before: 'pending', at: null });
+      expect(await atDeadline(readBoardTickets(stalledServer(signals)), BOARD_TICKETS.timeoutMs)).toEqual({ before: 'pending', at: null });
       expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
     } finally {
       vi.useRealTimers();
@@ -156,7 +156,7 @@ describe('applyPills', () => {
       expect(getComputedStyle(part).color).toBe('rgb(61, 68, 77)');
     }
 
-    // A hub older than the stripe sends none.
+    // A server older than the stripe sends none.
     applyPills(document, boardTicketsByIssue([needs]));
     expect(colour('88050488')).toBe('rgb(61, 68, 77)');
     document.head.innerHTML = '';
@@ -270,7 +270,7 @@ describe('applyPills', () => {
     ]);
   });
 
-  it('shows no mark for a null mark or a hub that sends none', () => {
+  it('shows no mark for a null mark or a server that sends none', () => {
     applyPills(document, boardTicketsByIssue([{ ...needs, mark: null }, working]));
 
     expect(document.querySelectorAll('.switchboard-mark')).toHaveLength(0);

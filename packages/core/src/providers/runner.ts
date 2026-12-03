@@ -36,7 +36,7 @@ export interface MarkerReading {
   compacted?: true;
 }
 
-/** What a restarted hub learns about a session it left starting; `pending` says why it cannot tell yet, and the hub asks again at its next roster read. */
+/** What a restarted server learns about a session it left starting; `pending` says why it cannot tell yet, and the server asks again at its next roster read. */
 export type Reconciled =
   | { sessionId: string; started: { shortId: string; nativeSessionId: string; startPrompt?: true } }
   | { sessionId: string; failed: string }
@@ -46,7 +46,7 @@ export type Reconciled =
 export interface SessionRunner {
   /**
    * Starts a session and resolves once it runs. A start that may have run without confirmation, such as one whose request's answer was lost,
-   * resolves `pending` and never an error, so it is not retried while it may run; the hub fails a start that throws.
+   * resolves `pending` and never an error, so it is not retried while it may run; the server fails a start that throws.
    */
   start(action: StartAction): Promise<StartResult>;
   /**
@@ -82,12 +82,12 @@ export interface SessionRunner {
     fresh?: { contract: string; name: string },
     contract?: string,
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }>;
-  /** The Code Mode runner only: a new launch ID for a resume, which the hub stores before the spawn (PRD R95). */
+  /** The Code Mode runner only: a new launch ID for a resume, which the server stores before the spawn (PRD R95). */
   newLaunchId?(): string;
   /** The Code Mode runner only: the members of a process tree that still run, matched by pid and creation time (PRD R95). */
   leftovers?(tree: Array<{ pid: number; created: string }>): Promise<Array<{ pid: number; created: string }> | { error: string }>;
   stop(target: SessionTarget, reason: StopReason): Promise<StopFailure | null>;
-  /** Settles the sessions a hub that stopped left `starting`, after a restart (PRD R43). */
+  /** Settles the sessions a server that stopped left `starting`, after a restart (PRD R43). */
   reconcile(sessions: Session[]): Promise<Reconciled[]>;
   /** Installs Switchboard's hooks for the provider, and has the provider trust them when it must; returns the error to show, or null. */
   installHooks(): Promise<string | null>;

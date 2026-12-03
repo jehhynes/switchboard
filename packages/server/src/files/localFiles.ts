@@ -34,7 +34,7 @@ export interface LocalRoots {
   sessionIds: string[];
   /** Single files that may be read wherever they are, such as the selected work item's approval draft, except inside `never`. */
   files?: string[];
-  /** Folders nothing is read from, through `files` or any root, such as the Switchboard folder, which holds the hub's keys and sign-ins. */
+  /** Folders nothing is read from, through `files` or any root, such as the Switchboard folder, which holds the server's keys and sign-ins. */
   never?: string[];
   /** Whether a folder's entries may be listed; false for a paired device. */
   listFolders?: boolean;

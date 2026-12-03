@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 // The transition modules and the domain module they share import no persistence or Node module (target-architecture.md § 3.1, § 4.2).
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const TRANSITIONS = ['transitions/domain.ts', 'transitions/operatorActions.ts', 'transitions/assignment.ts', 'transitions/triage.ts', 'transitions/starts.ts', 'reports/reports.ts', 'transitions/facts.ts', 'transitions/assignmentHistory.ts', 'transitions/commandHistory.ts', 'transitions/sessionHistory.ts', 'transitions/hubHistory.ts', 'transitions/adhoc.ts', 'transitions/schedule.ts'];
+const TRANSITIONS = ['transitions/domain.ts', 'transitions/operatorActions.ts', 'transitions/assignment.ts', 'transitions/triage.ts', 'transitions/starts.ts', 'reports/reports.ts', 'transitions/facts.ts', 'transitions/assignmentHistory.ts', 'transitions/commandHistory.ts', 'transitions/sessionHistory.ts', 'transitions/serverHistory.ts', 'transitions/adhoc.ts', 'transitions/schedule.ts'];
 const PERSISTENCE = new Set(['../db/work.js', '../db/store.js', '../db/sessions.js', '../db/conversation.js']);
 
 /** Each import in `text` of a persistence or Node module, in any form: import, export from, `import x = require`, an import type, a dynamic import and require. */

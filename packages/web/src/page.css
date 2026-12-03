@@ -1025,35 +1025,35 @@ button.actions:hover { background: var(--vscode-toolbar-hoverBackground); }
 :where(html.phone) .dialog { width: 100%; border-bottom: none; border-radius: 12px 12px 0 0; }
 :where(html.phone) .dialog > .dialog-foot { padding-bottom: calc(8px + env(safe-area-inset-bottom)); min-height: calc(52px + env(safe-area-inset-bottom)); }
 :where(html.phone) .dialog > .dialog-body:last-child { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
-:where(html.phone) .dialog.hub-log-dialog { height: 100%; }
+:where(html.phone) .dialog.server-log-dialog { height: 100%; }
 @media (hover: none), (pointer: coarse) { .dialog-close { width: 44px; height: 44px; } .dialog-card > .dialog-choice { min-height: 44px; } .more-options-toggle { min-height: 44px; } }
 /* The log fills its dialog: its body lays out the log, whose text scrolls in its own box. */
-.dialog.hub-log-dialog { width: min(var(--sb-dialog-wide), 100%); height: min(800px, 100%); }
-.hub-log-dialog .dialog-body { display: flex; flex-direction: column; }
-.hub-log { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 10px; }
-.hub-log > .dialog-detail, .hub-log-note { margin: 0; color: var(--vscode-descriptionForeground); }
-.hub-log-note { flex: 1 1 0; min-width: 0; }
-.hub-log-tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; flex: none; }
-.hub-log-tools .dialog-input { flex: 1 1 120px; min-width: 0; width: auto; min-height: 32px; max-height: none; }
-.hub-log-tools label { display: inline-flex; gap: 4px; align-items: center; min-height: 32px; }
-.hub-log-live { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; flex: none; }
-.hub-log-failing { color: var(--vscode-editorWarning-foreground); }
-.hub-log-output { flex: 1; min-height: 60px; margin: 0; padding: 10px; overflow: auto; overscroll-behavior: contain; white-space: pre; font: 12px/1.6 var(--vscode-editor-font-family, monospace); background: var(--vscode-editor-background); color: var(--vscode-editor-foreground); border: 1px solid var(--vscode-panel-border); border-radius: 4px; }
-.hub-log-output.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
-.hub-log-line { min-height: 1.6em; }
-.hub-log-line.continued { padding-left: 2ch; color: var(--vscode-descriptionForeground); }
-.hub-log-line.level-warn { color: var(--vscode-editorWarning-foreground); }
-.hub-log-line.level-error { color: var(--vscode-errorForeground); }
-.hub-log-line.level-debug { color: var(--vscode-descriptionForeground); }
-.hub-log-time, .hub-log-level { color: var(--vscode-descriptionForeground); }
-.hub-log-day { margin: 6px 0 2px; color: var(--vscode-descriptionForeground); font-family: var(--vscode-font-family, sans-serif); border-bottom: 1px solid var(--vscode-panel-border); }
-.hub-log-chip { min-height: 28px; padding: 0 10px; border: 1px solid var(--vscode-panel-border); border-radius: 14px; background: transparent; color: var(--vscode-foreground); cursor: pointer; }
-.hub-log-chip[aria-pressed="true"] { background: var(--vscode-button-background); border-color: var(--vscode-button-background); color: var(--vscode-button-foreground); }
-.hub-log-tools .hub-log-area, .hub-log-tools .hub-log-source { flex: 0 1 160px; }
-.hub-log-errors { border: none; background: none; padding: 0; color: var(--vscode-errorForeground); text-decoration: underline; cursor: pointer; }
-.hub-log-earlier { padding-bottom: 8px; font-family: var(--vscode-font-family, sans-serif); white-space: normal; }
-@media (hover: none), (pointer: coarse) { .hub-log-tools .dialog-input, .hub-log-tools label, .hub-log .dialog-button, .hub-log-chip { min-height: 44px; } }
-@media (max-width: 600px) { .hub-log-tools.hub-log-levels { flex-wrap: nowrap; overflow-x: auto; } .hub-log-chip { flex: none; } .hub-log-tools .hub-log-area { flex: 0 0 140px; } .hub-log-errors { flex: none; } }
+.dialog.server-log-dialog { width: min(var(--sb-dialog-wide), 100%); height: min(800px, 100%); }
+.server-log-dialog .dialog-body { display: flex; flex-direction: column; }
+.server-log { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 10px; }
+.server-log > .dialog-detail, .server-log-note { margin: 0; color: var(--vscode-descriptionForeground); }
+.server-log-note { flex: 1 1 0; min-width: 0; }
+.server-log-tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; flex: none; }
+.server-log-tools .dialog-input { flex: 1 1 120px; min-width: 0; width: auto; min-height: 32px; max-height: none; }
+.server-log-tools label { display: inline-flex; gap: 4px; align-items: center; min-height: 32px; }
+.server-log-live { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; flex: none; }
+.server-log-failing { color: var(--vscode-editorWarning-foreground); }
+.server-log-output { flex: 1; min-height: 60px; margin: 0; padding: 10px; overflow: auto; overscroll-behavior: contain; white-space: pre; font: 12px/1.6 var(--vscode-editor-font-family, monospace); background: var(--vscode-editor-background); color: var(--vscode-editor-foreground); border: 1px solid var(--vscode-panel-border); border-radius: 4px; }
+.server-log-output.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.server-log-line { min-height: 1.6em; }
+.server-log-line.continued { padding-left: 2ch; color: var(--vscode-descriptionForeground); }
+.server-log-line.level-warn { color: var(--vscode-editorWarning-foreground); }
+.server-log-line.level-error { color: var(--vscode-errorForeground); }
+.server-log-line.level-debug { color: var(--vscode-descriptionForeground); }
+.server-log-time, .server-log-level { color: var(--vscode-descriptionForeground); }
+.server-log-day { margin: 6px 0 2px; color: var(--vscode-descriptionForeground); font-family: var(--vscode-font-family, sans-serif); border-bottom: 1px solid var(--vscode-panel-border); }
+.server-log-chip { min-height: 28px; padding: 0 10px; border: 1px solid var(--vscode-panel-border); border-radius: 14px; background: transparent; color: var(--vscode-foreground); cursor: pointer; }
+.server-log-chip[aria-pressed="true"] { background: var(--vscode-button-background); border-color: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.server-log-tools .server-log-area, .server-log-tools .server-log-source { flex: 0 1 160px; }
+.server-log-errors { border: none; background: none; padding: 0; color: var(--vscode-errorForeground); text-decoration: underline; cursor: pointer; }
+.server-log-earlier { padding-bottom: 8px; font-family: var(--vscode-font-family, sans-serif); white-space: normal; }
+@media (hover: none), (pointer: coarse) { .server-log-tools .dialog-input, .server-log-tools label, .server-log .dialog-button, .server-log-chip { min-height: 44px; } }
+@media (max-width: 600px) { .server-log-tools.server-log-levels { flex-wrap: nowrap; overflow-x: auto; } .server-log-chip { flex: none; } .server-log-tools .server-log-area { flex: 0 0 140px; } .server-log-errors { flex: none; } }
 .held-dialog { width: min(var(--sb-dialog-wide), 100%); }
 /* Each held session, and the question before one stops, is one of Settings' cards. */
 .held-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 12px; }

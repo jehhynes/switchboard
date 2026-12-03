@@ -31,7 +31,7 @@ export interface DocumentsInputs {
   storage: DeviceStorage;
   /** Ends the documents' listeners with the page. */
   signal: AbortSignal;
-  /** How a local file's read reaches the hub, within its route's deadline (localFiles.tsx). */
+  /** How a local file's read reaches the server, within its route's deadline (localFiles.tsx). */
   requests: RequestDeps;
   /** The page key, null before the stream's hello. */
   key(): string | null;
@@ -58,7 +58,7 @@ export interface DocumentsInputs {
   show(kind: TabKind): void;
   /** Makes `to` the column's choice in place of `from`, as on a narrow page, without changing what shows; false when `from` was not its choice. */
   replaceColumn(from: TabKind, to: TabKind): boolean;
-  /** Keeps the tab shown as the operator's choice for the work item, in the hub (`page-tabs`). */
+  /** Keeps the tab shown as the operator's choice for the work item, in the server (`page-tabs`). */
   saveTab(): void;
   /** Closes More. */
   closeMore(): void;
@@ -87,7 +87,7 @@ export interface Documents extends PageFeature {
   closedShown(): boolean;
   /** Opens a file's tab at `line`, or selects the tab it has; not `chosen` for a restore. */
   openFile(path: string, line?: number | null, chosen?: boolean): void;
-  /** A `hello`'s closed artifacts for the work item, the hub's whole state: none of this page's changes waits for an echo since. */
+  /** A `hello`'s closed artifacts for the work item, the server's whole state: none of this page's changes waits for an echo since. */
   helloClosed(workItemId: number, closed: readonly Closed[] | null): void;
   /** A `tabs` event's closed artifacts for the work item, read with this page's changes it does not answer over them. */
   tabsClosed(workItemId: number, closed: readonly Closed[], opId: unknown): void;
@@ -119,11 +119,11 @@ export interface Documents extends PageFeature {
 export function documents(inputs: DocumentsInputs): Documents {
   /** The artifact whose tab is chosen, by path. */
   let chosen: string | null = null;
-  /** The closed artifacts the hub keeps for a work item (`page-tabs`), with this page's changes; null before any. */
+  /** The closed artifacts the server keeps for a work item (`page-tabs`), with this page's changes; null before any. */
   let closed: { workItemId: number; closed: readonly Closed[] } | null = null;
   /**
    * This page's latest artifact close (the version) or reopen (null) by path, with its request's opId, until the `tabs` event that answers that
-   * request. The hub sends `tabs` to the sender too, with its opId, so one sent before a change of this page's can come after it; it is read
+   * request. The server sends `tabs` to the sender too, with its opId, so one sent before a change of this page's can come after it; it is read
    * with these changes over it, so it undoes none of them, even where it holds the same state from an older change.
    */
   const unechoed = new Map<string, { change: Closed | null; opId: string }>();
@@ -182,7 +182,7 @@ export function documents(inputs: DocumentsInputs): Documents {
   /** Whether an artifact's tab can show: the work item has it and its tab is not closed. */
   const applies = (path: string): boolean => inputs.artifacts().some((one) => one.path === path) && !closedNow().has(path);
 
-  /** Closes or opens again an artifact's tab for the open work item, in the hub, for every device. */
+  /** Closes or opens again an artifact's tab for the open work item, in the server, for every device. */
   const setClosed = (path: string, close: boolean): void => {
     const workItemId = inputs.workItemId();
     const artifact = inputs.artifacts().find((one) => one.path === path);
@@ -209,7 +209,7 @@ export function documents(inputs: DocumentsInputs): Documents {
 
   /**
    * Opens an artifact's tab, or selects the tab it has, whatever opened it. Without `choice`, as for a restore, it is no choice of the operator's:
-   * it keeps nothing in the hub and opens no closed artifact again.
+   * it keeps nothing in the server and opens no closed artifact again.
    */
   const openArtifactTab = (path: string, choice = true): void => {
     inputs.closeMore();
@@ -239,7 +239,7 @@ export function documents(inputs: DocumentsInputs): Documents {
     files.open(path, line, choice);
   };
 
-  // Local file links' tabs (architecture.md § Web page); the hub decides what a paired device may read (architecture.md § Remote access).
+  // Local file links' tabs (architecture.md § Web page); the server decides what a paired device may read (architecture.md § Remote access).
   const files: LocalFilesController = new LocalFilesController({
     requests: inputs.requests,
     key: () => inputs.key(),
@@ -311,12 +311,12 @@ export function documents(inputs: DocumentsInputs): Documents {
     unselectArtifact: () => void (chosen = null),
     closedShown: () => chosen !== null && closedNow().has(chosen),
     openFile: openFileTab,
-    helloClosed: (workItemId, hub) => {
+    helloClosed: (workItemId, server) => {
       unechoed.clear();
-      closed = hub === null ? null : { workItemId, closed: hub };
+      closed = server === null ? null : { workItemId, closed: server };
     },
-    tabsClosed: (workItemId, hub, opId) => {
-      let next = hub;
+    tabsClosed: (workItemId, server, opId) => {
+      let next = server;
 
       for (const [path, pending] of unechoed) {
         if (pending.opId === opId) {

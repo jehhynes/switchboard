@@ -51,7 +51,7 @@ export function pageCommandOf(row: Pick<ListRow, 'window' | 'commands'>, label: 
   return { destination };
 }
 
-/** A link as the hub opens it for the page: an http or https URL, normalised by the URL parser; null for any other URL. */
+/** A link as the server opens it for the page: an http or https URL, normalised by the URL parser; null for any other URL. */
 export function tabUrl(url: string): string | null {
   let parsed: URL;
 

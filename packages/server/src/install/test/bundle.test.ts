@@ -15,8 +15,8 @@ afterEach(() => remove());
 
 describe('installBundle', () => {
   it('copies into a missing directory, skips an identical copy, and replaces a changed one', () => {
-    const source = join(dir, 'hub.js');
-    const target = join(dir, 'home', '.switchboard', 'hub.js');
+    const source = join(dir, 'server.js');
+    const target = join(dir, 'home', '.switchboard', 'server.js');
 
     writeFileSync(source, 'one');
     expect(installBundle(source, target)).toBe(true);
@@ -32,8 +32,8 @@ describe('installBundle', () => {
 
 describe('bundleHome', () => {
   it("names the Switchboard folder of a bundle in its .switchboard folder, and the fallback for any other bundle, such as the extension's", () => {
-    expect(bundleHome(join(dir, '.switchboard', 'hub.js'), 'fallback')).toBe(dir);
-    expect(bundleHome(join(dir, 'extensions', 'switchboard.switchboard-0.0.0', 'dist', 'hub.js'), 'fallback')).toBe('fallback');
+    expect(bundleHome(join(dir, '.switchboard', 'server.js'), 'fallback')).toBe(dir);
+    expect(bundleHome(join(dir, 'extensions', 'switchboard.switchboard-0.0.0', 'dist', 'server.js'), 'fallback')).toBe('fallback');
     expect(bundleHome(undefined, 'fallback')).toBe('fallback');
   });
 });

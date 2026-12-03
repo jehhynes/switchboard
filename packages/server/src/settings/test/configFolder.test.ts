@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { hubConfigPath, switchboardFolderOf, writeHubConfig } from '@switchboard/core';
+import { serverConfigPath, switchboardFolderOf, writeServerConfig } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CONFIG_USAGE, loadConfigFolder, parseJsonc, runConfig, vscodeSettingsPath } from '../configFolder.js';
 import type { ConfigCli, ConfigFolderDeps } from '../configFolder.js';
@@ -26,7 +26,7 @@ const writeVscode = (text: string): void => {
   writeFileSync(path, text);
 };
 
-const stored = (): unknown => JSON.parse(readFileSync(hubConfigPath(home), 'utf8'));
+const stored = (): unknown => JSON.parse(readFileSync(serverConfigPath(home), 'utf8'));
 
 describe('parseJsonc', () => {
   it("reads VS Code's settings.json with comments and trailing commas, and keeps them inside strings", () => {
@@ -57,10 +57,10 @@ describe('loadConfigFolder', () => {
     expect(loadConfigFolder(deps, null)).toEqual({ dir: resolve(home, 'repo', 'switchboard'), source: 'file', notices: [] });
   });
 
-  it("imports the running hub's folder before the VS Code setting, so an upgrade keeps the folder the hub runs on", () => {
+  it("imports the running server's folder before the VS Code setting, so an upgrade keeps the folder the server runs on", () => {
     writeVscode('{"switchboard.configDir": "~/stale"}');
 
-    expect(loadConfigFolder(deps, null, { running: join(home, 'running') })).toEqual({ dir: resolve(home, 'running'), source: 'hub', notices: [] });
+    expect(loadConfigFolder(deps, null, { running: join(home, 'running') })).toEqual({ dir: resolve(home, 'running'), source: 'server', notices: [] });
     expect(stored()).toEqual({ configDir: resolve(home, 'running') });
   });
 
@@ -71,7 +71,7 @@ describe('loadConfigFolder', () => {
 
     const ignored = loadConfigFolder(deps, join(home, 'other'));
 
-    expect(ignored).toEqual({ dir: resolve(home, 'flag'), source: 'file', notices: [`--config=${join(home, 'other')} is ignored: ${hubConfigPath(home)} names ${resolve(home, 'flag')}; hub.js config set configDir <folder> changes it.`] });
+    expect(ignored).toEqual({ dir: resolve(home, 'flag'), source: 'file', notices: [`--config=${join(home, 'other')} is ignored: ${serverConfigPath(home)} names ${resolve(home, 'flag')}; server.js config set configDir <folder> changes it.`] });
     expect(loadConfigFolder(deps, join(home, 'flag'))).toEqual({ dir: resolve(home, 'flag'), source: 'file', notices: [] });
   });
 
@@ -80,7 +80,7 @@ describe('loadConfigFolder', () => {
 
     expect(loadConfigFolder(deps, null)).toEqual({ dir: resolve(switchboardFolderOf(home)), source: 'default', notices: ['switchboard.configDir must be an absolute path or start with ~: relative/cfg, so it was not imported.'] });
 
-    rmSync(hubConfigPath(home));
+    rmSync(serverConfigPath(home));
     writeVscode('{ not json');
 
     expect(loadConfigFolder(deps, null)).toEqual({ dir: resolve(switchboardFolderOf(home)), source: 'default', notices: [`${vscodeSettingsPath(deps)} could not be read as JSON, so switchboard.configDir was not imported.`] });
@@ -91,20 +91,20 @@ describe('loadConfigFolder', () => {
     writeVscode('{"switchboard.configDir": "~/cfg"}');
 
     expect(loadConfigFolder(deps, null, { persist: false })).toEqual({ dir: resolve(home, 'cfg'), source: 'vscode', notices: [] });
-    expect(() => readFileSync(hubConfigPath(home))).toThrow();
+    expect(() => readFileSync(serverConfigPath(home))).toThrow();
   });
 
   it('refuses a config.json it cannot use rather than import over it or fall back to the Switchboard folder', () => {
     mkdirSync(switchboardFolderOf(home), { recursive: true });
-    writeFileSync(hubConfigPath(home), '{"configDir": "cfg"}');
+    writeFileSync(serverConfigPath(home), '{"configDir": "cfg"}');
     writeVscode('{"switchboard.configDir": "~/vscode"}');
 
-    expect(loadConfigFolder(deps, join(home, 'flag'))).toEqual({ error: `${hubConfigPath(home)} must name configDir, an absolute path; fix it, or run hub.js config set configDir <folder>` });
-    expect(readFileSync(hubConfigPath(home), 'utf8')).toBe('{"configDir": "cfg"}');
+    expect(loadConfigFolder(deps, join(home, 'flag'))).toEqual({ error: `${serverConfigPath(home)} must name configDir, an absolute path; fix it, or run server.js config set configDir <folder>` });
+    expect(readFileSync(serverConfigPath(home), 'utf8')).toBe('{"configDir": "cfg"}');
   });
 });
 
-describe('hub.js config', () => {
+describe('server.js config', () => {
   interface Fake {
     cli: ConfigCli;
     out: string[];
@@ -129,22 +129,22 @@ describe('hub.js config', () => {
     return fakeState;
   };
 
-  it('shows the folder and where it came from, prints it alone with get, and says when the running hub reads another', async () => {
+  it('shows the folder and where it came from, prints it alone with get, and says when the running server reads another', async () => {
     writeVscode('{"switchboard.configDir": "~/cfg"}');
-    writeHubConfig(home, join(home, 'cfg'));
+    writeServerConfig(home, join(home, 'cfg'));
 
     const shown = fake(resolve(home, 'old'));
 
     expect(await runConfig([], shown.cli)).toBe(0);
-    expect(shown.out.join('')).toBe(`configDir: ${resolve(home, 'cfg')} (from config.json, ${hubConfigPath(home)})\nThe running hub reads ${resolve(home, 'old')}; hub.js restart moves it to ${resolve(home, 'cfg')}.\n`);
+    expect(shown.out.join('')).toBe(`configDir: ${resolve(home, 'cfg')} (from config.json, ${serverConfigPath(home)})\nThe running server reads ${resolve(home, 'old')}; server.js restart moves it to ${resolve(home, 'cfg')}.\n`);
 
-    rmSync(hubConfigPath(home));
+    rmSync(serverConfigPath(home));
 
     const imported = fake(resolve(home, 'old'));
 
     expect(await runConfig([], imported.cli)).toBe(0);
-    expect(imported.out.join('')).toBe(`configDir: ${resolve(home, 'old')} (imported from the running hub, ${hubConfigPath(home)})\n`);
-    rmSync(hubConfigPath(home));
+    expect(imported.out.join('')).toBe(`configDir: ${resolve(home, 'old')} (imported from the running server, ${serverConfigPath(home)})\n`);
+    rmSync(serverConfigPath(home));
 
     const got = fake(null);
 
@@ -152,14 +152,14 @@ describe('hub.js config', () => {
     expect(got.out).toEqual([`${resolve(home, 'cfg')}\n`]);
   });
 
-  it('sets an existing folder, with ~ as the Switchboard folder, and restarts a running hub that reads another folder only', async () => {
+  it('sets an existing folder, with ~ as the Switchboard folder, and restarts a running server that reads another folder only', async () => {
     mkdirSync(join(home, 'cfg'));
 
     const idle = fake(null);
 
     expect(await runConfig(['set', 'configDir', '~/cfg'], idle.cli)).toBe(0);
     expect(stored()).toEqual({ configDir: resolve(home, 'cfg') });
-    expect(idle.out.join('')).toBe(`The config folder is now ${resolve(home, 'cfg')}.\nThe hub reads it when it starts.\n`);
+    expect(idle.out.join('')).toBe(`The config folder is now ${resolve(home, 'cfg')}.\nThe server reads it when it starts.\n`);
     expect(idle.restarts).toBe(0);
 
     const same = fake(resolve(home, 'cfg'));
@@ -202,12 +202,12 @@ describe('hub.js config', () => {
 
   it('reports a config.json it cannot use, and set replaces it', async () => {
     mkdirSync(switchboardFolderOf(home), { recursive: true });
-    writeFileSync(hubConfigPath(home), '{');
+    writeFileSync(serverConfigPath(home), '{');
 
     const broken = fake(null);
 
     expect(await runConfig([], broken.cli)).toBe(3);
-    expect(broken.err).toEqual([`${hubConfigPath(home)} is not valid JSON; fix it, or run hub.js config set configDir <folder>.\n`]);
+    expect(broken.err).toEqual([`${serverConfigPath(home)} is not valid JSON; fix it, or run server.js config set configDir <folder>.\n`]);
 
     expect(await runConfig(['set', 'configDir', home], fake(null).cli)).toBe(0);
     expect(stored()).toEqual({ configDir: home });

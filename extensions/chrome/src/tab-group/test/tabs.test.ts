@@ -273,7 +273,7 @@ describe('answerLink', () => {
     return { opened, open: async (url: string) => void opened.push(url) };
   };
 
-  it("hears a loopback page for the hub on this computer and only the page's origin for a copy on another device", async () => {
+  it("hears a loopback page for the server on this computer and only the page's origin for a copy on another device", async () => {
     const local = opener();
 
     expect(await answerLink({ type: 'links' }, 'http://127.0.0.1:47615', null, local.open)).toEqual({ links: true });

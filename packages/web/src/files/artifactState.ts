@@ -13,7 +13,7 @@ export function closedArtifacts(artifacts: readonly ArtifactView[], closed: Read
 /**
  * Which artifact versions this device has shown, kept in local storage under {@link ARTIFACTS_SEEN} (architecture.md § Web page): by work item,
  * each artifact's path and the `updatedAt` it last showed at. A work item's artifacts the device first saw count as shown, so the dot marks only
- * artifacts written or changed since, by the hub's own file times, whatever the device's clock says.
+ * artifacts written or changed since, by the server's own file times, whatever the device's clock says.
  */
 export type ArtifactsSeen = Record<string, Record<string, number>>;
 

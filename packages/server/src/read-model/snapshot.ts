@@ -1,7 +1,7 @@
 import type { ProviderDeclarations, ProviderDescriptor, ProviderSessionView, SourceIcon } from '@switchboard/core';
 /**
- * The snapshot every window and the list view are built from (architecture.md § Hub lifecycle): a pure projection of the store and the runtime's
- * inputs, so the hub can build it in a worker thread with its own read-only connection and keep its main thread free.
+ * The snapshot every window and the list view are built from (architecture.md § Server lifecycle): a pure projection of the store and the runtime's
+ * inputs, so the server can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
 import type { Approval, Comment, ConversationState, Link, Paste, Playbook, Provider, PullRequestStatus, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
 import { effectiveFocus, homeRepo, isScheduleSource, itemProvider, playbookChoices, queuedItem, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
@@ -114,9 +114,9 @@ export interface Snapshot {
   /** The folder holding settings.json. */
   configDir: string;
   errors: { settings: string | null; playbooks: string[]; hooks: string | null; sources: Record<string, string> };
-  /** How rows shorten other repositories' keys (PRD R27); absent from an older hub's. */
+  /** How rows shorten other repositories' keys (PRD R27); absent from an older server's. */
   repoKeys?: RepoKeys;
-  /** The pull requests of open work items, by their link's canonical key, as their code hosts last read them (PRD R92); absent from an older hub. */
+  /** The pull requests of open work items, by their link's canonical key, as their code hosts last read them (PRD R92); absent from an older server. */
   pullRequests?: Record<string, PullRequestStatus>;
   /** The terminal holder's sessions joined with the store, orphans first (PRD R94); absent when it holds none. */
   held?: HeldSession[];

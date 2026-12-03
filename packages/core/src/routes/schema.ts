@@ -13,7 +13,7 @@ export const numberSchema: Schema<number> = is('a number', (value): value is num
 export const booleanSchema: Schema<boolean> = is('true or false', (value): value is boolean => typeof value === 'boolean');
 export const integerSchema: Schema<number> = is('a whole number', (value): value is number => Number.isInteger(value));
 export const trueSchema: Schema<true> = is('true', (value): value is true => value === true);
-/** The page's operation ID, which the hub answers once. */
+/** The page's operation ID, which the server answers once. */
 export const opIdSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && value !== '' && value.length <= 200 ? { value } : { error: 'Expected an operation ID.' }) };
 
 /** Text of at most `max` characters. */
@@ -108,7 +108,7 @@ export function objectOf<T extends object>(fields: { [K in keyof Required<T>]: S
 }
 
 /**
- * An object of a view type `T` built by the hub, kept whole, with the fields the reader depends on parsed by their schemas. The fields not named
+ * An object of a view type `T` built by the server, kept whole, with the fields the reader depends on parsed by their schemas. The fields not named
  * are taken as `T` declares them, so name each field whose wrong type would break the reader.
  */
 export function viewOf<T extends object>(fields: { [K in keyof T]?: Schema<T[K]> }): Schema<T> {

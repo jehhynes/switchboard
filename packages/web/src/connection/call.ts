@@ -49,7 +49,7 @@ export function routeUrl<I extends Record<string, string | undefined>>(route: Ro
 /**
  * Reads a `GET` route for a page key, giving up after the declaration's deadline, and parses the answer by the declaration. `etag`, the one an
  * earlier answer carried, makes an unchanged answer 304; `cache` is the browser cache's use, as `no-store` for a local file's contents. A
- * failure's body has an `error` sentence, the hub's own when it gave one.
+ * failure's body has an `error` sentence, the server's own when it gave one.
  */
 export async function read<I extends Record<string, string | undefined>, O>(deps: RequestDeps, route: Route<I, O, 'GET'>, key: string, input: I, etag: string | null = null, cache?: RequestCache): Promise<ReadAnswer<O>> {
   let response: Response;
@@ -81,7 +81,7 @@ export async function read<I extends Record<string, string | undefined>, O>(deps
   return { value: parsed.value, etag: response.headers?.get?.('ETag') ?? null };
 }
 
-/** An upload's answer: its parsed value, or the hub's refusal or an answer the declaration does not read, its body saying why. */
+/** An upload's answer: its parsed value, or the server's refusal or an answer the declaration does not read, its body saying why. */
 export type Uploaded<O> = { value: O } | { failed: { status: number; body: Record<string, unknown> } };
 
 /**

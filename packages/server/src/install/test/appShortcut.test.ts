@@ -10,7 +10,7 @@ function strings(bytes: Buffer): { description: string; args: string; environmen
 }
 
 describe('portable Windows app shortcut', () => {
-  it('writes the specified header and portable target, with only the hub origin and app arguments', () => {
+  it('writes the specified header and portable target, with only the server origin and app arguments', () => {
     const bytes = appShortcut('https://pc.tail.ts.net', new URLSearchParams({ browser: 'edge', profile: 'Profile 1' }));
     expect(bytes.readUInt32LE(0)).toBe(76);
     expect(bytes.subarray(4, 20).toString('hex')).toBe('0114020000000000c000000000000046');

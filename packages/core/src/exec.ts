@@ -80,7 +80,7 @@ export const spawnExec: Exec = (file, args, options) =>
   });
 
 /**
- * Whether `command` names a file the hub can run: a path as given, or a bare name found on `PATH`, on Windows with each `PATHEXT`
+ * Whether `command` names a file the server can run: a path as given, or a bare name found on `PATH`, on Windows with each `PATHEXT`
  * extension too.
  */
 export async function onPath(command: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): Promise<boolean> {

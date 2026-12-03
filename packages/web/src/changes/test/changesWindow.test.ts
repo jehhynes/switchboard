@@ -47,7 +47,7 @@ describe('large files', () => {
     expect(largeReason(row('test/__snapshots__/a.test.ts.snap'))).toBe('generated');
     expect(largeReason(row('packages/web/dist/index.js'))).toBe('generated');
     expect(largeReason(row('big.ts', 1000, 501))).toBe('large');
-    // Not counted by the hub, as past its size caps.
+    // Not counted by the server, as past its size caps.
     expect(largeReason(row('huge.log', null, null))).toBe('large');
     expect(largeReason(row('edge.ts', 1000, 500))).toBeNull();
     expect(largeReason(row('src/distance.ts'))).toBeNull();

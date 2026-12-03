@@ -1,19 +1,19 @@
-// The page's connection to its hub (architecture.md § Web page, Connection): one state for every surface, the same on this computer and on a
+// The page's connection to its server (architecture.md § Web page, Connection): one state for every surface, the same on this computer and on a
 // paired device. The page owns its stream: it closes it on any error and opens a new one with backoff, never leaving it to the browser's own
-// reconnect, so a refused connection and the 502 `tailscale serve` answers for a stopped hub behave the same. It never reloads the page.
+// reconnect, so a refused connection and the 502 `tailscale serve` answers for a stopped server behave the same. It never reloads the page.
 
 /**
  * - `connecting`: no `hello` yet since the page started.
- * - `live`: events arrive; the last one, or the hub's `tick`, is under {@link WATCHDOG_MS} old.
+ * - `live`: events arrive; the last one, or the server's `tick`, is under {@link WATCHDOG_MS} old.
  * - `reconnecting`: lost under {@link GRACE_MS} ago; nothing the operator sees changes.
  * - `offline`: lost for longer, or never connected within {@link GRACE_MS} of the start.
- * - `signedOut`: the hub answers, but this browser's sign-in is gone.
+ * - `signedOut`: the server answers, but this browser's sign-in is gone.
  */
 export type ConnectionState = 'connecting' | 'live' | 'reconnecting' | 'offline' | 'signedOut';
 
 /** How long a lost connection may come back before the page says it is offline. */
 export const GRACE_MS = 4_000;
-/** A live stream silent this long, the hub's 15 s `tick` included, is taken for dead and opened again. */
+/** A live stream silent this long, the server's 15 s `tick` included, is taken for dead and opened again. */
 export const WATCHDOG_MS = 40_000;
 /** A page that comes back to the front, or online, with its last event older than this opens its stream again at once. */
 export const WAKE_STALE_MS = 20_000;
@@ -45,7 +45,7 @@ export interface ConnectionDeps {
   clearTimeout(timer: unknown): void;
   /** 0 to 1; `Math.random` when left out. */
   random?(): number;
-  /** The build of the hub that served the page, or null when unknown. */
+  /** The build of the server that served the page, or null when unknown. */
   build: string | null;
   /** The state, `update` or `nextAt` changed. */
   changed(): void;
@@ -59,7 +59,7 @@ export class Connection {
   lastEventAt: number | null = null;
   /** When the connection was last live: the time it was lost while it is not. */
   lastLiveAt: number | null = null;
-  /** The hub runs another build than the page's: the page offers a reload and never reloads by itself. */
+  /** The server runs another build than the page's: the page offers a reload and never reloads by itself. */
   update = false;
   /** When the next attempt runs, or null while none waits. */
   nextAt: number | null = null;
@@ -123,7 +123,7 @@ export class Connection {
     this.retryNow();
   }
 
-  /** Asks the hub whether this browser is still signed in, as after a 401, leaving a live stream open unless it is not. */
+  /** Asks the server whether this browser is still signed in, as after a 401, leaving a live stream open unless it is not. */
   check(): void {
     if (!this.#closed && this.state !== 'signedOut') {
       this.#ask(false);
@@ -271,7 +271,7 @@ export class Connection {
     this.#ask(true);
   }
 
-  /** Asks `/page/ping` whether the hub answers, which build it runs and whether this browser is signed in, then opens the stream when `open`. */
+  /** Asks `/page/ping` whether the server answers, which build it runs and whether this browser is signed in, then opens the stream when `open`. */
   #ask(open: boolean): void {
     if (this.#closed || this.#asking) {
       return;

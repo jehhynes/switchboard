@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildInOrder } from '../../../tools/build.mjs';
 
-// The workspace graph in dependency order, cut down: hub takes web, the app takes hub and chrome.
+// The workspace graph in dependency order, cut down: server takes web, the app takes server and chrome.
 const WORKSPACES = [
   { name: 'core', deps: [] },
   { name: 'web', deps: ['core'] },
   { name: 'chrome', deps: ['core'] },
-  { name: 'hub', deps: ['core', 'web'] },
-  { name: 'app', deps: ['hub', 'chrome'] },
+  { name: 'server', deps: ['core', 'web'] },
+  { name: 'app', deps: ['server', 'chrome'] },
 ];
 describe('buildInOrder', () => {
   // Each start resolves when the test calls its `finish`.
@@ -29,23 +29,23 @@ describe('buildInOrder', () => {
     await b.finish('core');
     expect(b.started).toEqual(['core', 'web', 'chrome']);
     await b.finish('web');
-    expect(b.started).toEqual(['core', 'web', 'chrome', 'hub']);
-    await b.finish('hub');
-    // The app waits for chrome as well as hub.
+    expect(b.started).toEqual(['core', 'web', 'chrome', 'server']);
+    await b.finish('server');
+    // The app waits for chrome as well as server.
     expect(b.started).toHaveLength(4);
     await b.finish('chrome');
     await b.finish('app');
-    expect(b.started).toEqual(['core', 'web', 'chrome', 'hub', 'app']);
+    expect(b.started).toEqual(['core', 'web', 'chrome', 'server', 'app']);
     expect(await run).toEqual([]);
   });
 
   it('treats a dependency outside the build set as built', async () => {
     const b = builds();
-    const run = buildInOrder(WORKSPACES.filter((w) => w.name === 'hub' || w.name === 'app'), b.start);
+    const run = buildInOrder(WORKSPACES.filter((w) => w.name === 'server' || w.name === 'app'), b.start);
 
     await b.settle();
-    expect(b.started).toEqual(['hub']);
-    await b.finish('hub');
+    expect(b.started).toEqual(['server']);
+    await b.finish('server');
     await b.finish('app');
     expect(await run).toEqual([]);
   });
@@ -60,7 +60,7 @@ describe('buildInOrder', () => {
     // chrome was running; it finishes, and nothing else starts.
     await b.finish('chrome');
     expect(b.started).toEqual(['core', 'web', 'chrome']);
-    expect(await run).toEqual(['web', 'hub', 'app']);
+    expect(await run).toEqual(['web', 'server', 'app']);
   });
 
   it('runs no more builds at once than the limit allows', async () => {
@@ -71,10 +71,10 @@ describe('buildInOrder', () => {
     await b.finish('core');
     expect(b.started).toEqual(['core', 'web']);
     await b.finish('web');
-    // hub is ready too, but chrome came first.
+    // server is ready too, but chrome came first.
     expect(b.started).toEqual(['core', 'web', 'chrome']);
-    for (const name of ['chrome', 'hub', 'app']) await b.finish(name);
-    expect(b.started).toEqual(['core', 'web', 'chrome', 'hub', 'app']);
+    for (const name of ['chrome', 'server', 'app']) await b.finish(name);
+    expect(b.started).toEqual(['core', 'web', 'chrome', 'server', 'app']);
     expect(await run).toEqual([]);
   });
 });

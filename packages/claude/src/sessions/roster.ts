@@ -41,7 +41,7 @@ export async function readRoster(claudePath: string, exec: Exec, all = false): P
 
 const STOP_TIMEOUT_MS = 15_000;
 
-/** `claude stop`, never `claude rm`, which can delete the session's worktree (GC M33); only an earlier hub's Claude background session is stopped so. */
+/** `claude stop`, never `claude rm`, which can delete the session's worktree (GC M33); only an earlier server's Claude background session is stopped so. */
 export async function stopSession(claudePath: string, shortId: string, exec: Exec): Promise<{ error: string } | null> {
   const result = await exec(claudePath, ['stop', shortId], { timeoutMs: STOP_TIMEOUT_MS, env: claudeEnvironment(claudePath) });
 
@@ -75,8 +75,8 @@ export function rosterState(entry: RosterEntry): LiveState {
 
 /**
  * The roster event for sessions Switchboard does not hold, such as a registered session in the operator's own window (PRD R81): those an interactive
- * roster entry with a process holds, with the state their hook marker gives, else the roster's. A background entry is a session an earlier hub ran in
- * Claude's background service, which the hub no longer follows (PRD R93), and an entry without a pid holds no process (GC M33).
+ * roster entry with a process holds, with the state their hook marker gives, else the roster's. A background entry is a session an earlier server ran in
+ * Claude's background service, which the server no longer follows (PRD R93), and an entry without a pid holds no process (GC M33).
  */
 export function observe(entries: RosterEntry[], sessions: { id: string; shortId: string | null }[], markers: ReadonlyMap<string, Marker>): ObservedSession[] {
   const observed: ObservedSession[] = [];

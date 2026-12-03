@@ -44,7 +44,7 @@ export async function pageAssets(bundle, diffBuild) {
     ],
   };
   const hashOf = (body) => createHash('sha256').update(body).digest('hex').slice(0, 16);
-  /** A shell file's name with its content's hash, as `page-<hash>.js`: the hub serves it gzipped for good under that name (architecture.md § Web page). */
+  /** A shell file's name with its content's hash, as `page-<hash>.js`: the server serves it gzipped for good under that name (architecture.md § Web page). */
   const hashedName = (name, body) => name.replace(/(\.[a-z]+)$/, `-${hashOf(body)}$1`);
   const ttf = read(join(codicons, 'codicon.ttf'));
   // Switchboard's extra icons (architecture.md § Web page, Extra icons): their font is a second face of the codicon family, added to codicon.css.
@@ -52,7 +52,7 @@ export async function pageAssets(bundle, diffBuild) {
   const shell = { 'codicon.ttf': hashedName('codicon.ttf', ttf), [ICON_FONT]: hashedName(ICON_FONT, extraTtf) };
   const codiconCss = read(join(codicons, 'codicon.css'), 'utf8').replace(/url\("\.\/codicon\.ttf(\?[^"]*)?"\)/, `url("./${shell['codicon.ttf']}")`) + extraIconCss(`./${shell[ICON_FONT]}`);
   // The console's script and xterm.js's styles, loaded only when a console first shows, by the hashed names of this build, so a page open
-  // across a hub update fails to load them rather than load another build's.
+  // across a server update fails to load them rather than load another build's.
   const consoleJs = await bundle('src/console/consoleEntry.ts');
   const consoleName = hashedName('console.js', consoleJs);
   const xtermCss = read(require.resolve('@xterm/xterm/css/xterm.css'), 'utf8');

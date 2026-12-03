@@ -3,7 +3,7 @@ import type { LogLevel } from '@switchboard/core';
 /**
  * Typing a message into a held session (architecture.md § Typing a message), from claude-collab's `session.js`: one input transaction per
  * message, serialized per session, which a message queued while it waits to be pasted joins. It waits until no menu is open, the input box holds
- * no draft and no key was typed in a terminal for `TYPING_PAUSE_MS`; takes the hub's input reservation; pastes the text as a bracketed paste,
+ * no draft and no key was typed in a terminal for `TYPING_PAUSE_MS`; takes the server's input reservation; pastes the text as a bracketed paste,
  * waits `PASTE_SETTLE_MS`, and presses Enter as a separate write, retrying Enter alone while the paste sits unsent; and counts the message sent
  * once the transcript has it. A message the transcript does not confirm is settled from the screen: still in the input box, it is cleared from
  * there and not sent; gone from it, it was sent.
@@ -37,7 +37,7 @@ export const CLEAR_SETTLE_MS = 150;
 export const NOT_TAKEN = 'Claude Code did not take the message, so Switchboard cleared it from the input box. Send it again.';
 /** A message not taken by Claude Code that is still in the input box. */
 export const NOT_CLEARED = 'Claude Code did not take the message, and it is still in the input box: send or clear it in the terminal.';
-/** How long a new hub waits for the holder to show a session's screen before it settles a message a stopped hub left being typed. */
+/** How long a new server waits for the holder to show a session's screen before it settles a message a stopped server left being typed. */
 export const RESOLVE_WAIT_MS = 30_000;
 /** A typed message the transcript has not confirmed while the input box cannot be read. */
 export const UNREADABLE = 'Switchboard could not confirm that Claude Code received the message. Check the terminal before sending it again.';
@@ -201,7 +201,7 @@ export function sentInTranscript(lines: string[], text: string, since: number): 
 
     // A slash command is recorded in tags, which read back as `/name args`; image paths pasted on lines of their own as images, only in a
     // line from the operator, not Claude Code's meta line beside it (mechanics M159). The exact text counts from any line, as the continue text
-    // the hub types after a usage limit comes back as a meta line (mechanics M140).
+    // the server types after a usage limit comes back as a meta line (mechanics M140).
     const operator = entry.isMeta !== true && (entry.origin === undefined || entry.origin?.kind === 'human');
 
     if (typeof said === 'string' && (unwrapPasted(said).trim() === want || typedText(said) === want || (operator && imagePasted(unwrapPasted(said), want)))) {
@@ -537,7 +537,7 @@ export interface SessionInputDeps {
   transcriptPath(): string | null;
   /** Why the message can no longer go to the session, such as that it ended; null while it can. A message can give its own. */
   check(): string | null;
-  /** The hub's input reservation, which waits for an end, stop or resume in progress and defers a release while it is held. A message can give its own. */
+  /** The server's input reservation, which waits for an end, stop or resume in progress and defers a release while it is held. A message can give its own. */
   reserve(): Promise<{ release(): void } | { refused: string }>;
   now(): number;
   sleep(ms: number): Promise<void>;
@@ -668,10 +668,10 @@ export class SessionInput {
   }
 
   /**
-   * Settles a message a stopped hub left being typed after its paste at `pastedAt`, queued behind the session's other messages: sent when the
+   * Settles a message a stopped server left being typed after its paste at `pastedAt`, queued behind the session's other messages: sent when the
    * transcript has it or the input box no longer holds it; not sent when the box still holds it, which is cleared. `guard` names the session
    * and launch the message was typed into, so nothing is cleared from a session resumed since. It waits up to `waitMs` for the holder to show
-   * the screen, since a new hub connects to it on first use; a screen it never reads leaves the message not sent, with `unreadable`.
+   * the screen, since a new server connects to it on first use; a screen it never reads leaves the message not sent, with `unreadable`.
    */
   resolve(
     text: string,

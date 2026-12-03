@@ -52,13 +52,13 @@ export interface ListHeaderDeps {
 }
 
 
-/** How long after the last key the New session form asks the hub about a typed folder. */
+/** How long after the last key the New session form asks the server about a typed folder. */
 export const FOLDER_CHECK_MS = 300;
 /** The search box searches once it holds this many characters (PRD R63). */
 export const SEARCH_MINIMUM = 3;
 /** And this long after the last key. */
 export const SEARCH_DELAY_MS = 250;
-/** The searched ranges, as the range menu names them; the first is the Done list's two weeks, which the page has, the others ask the hub. */
+/** The searched ranges, as the range menu names them; the first is the Done list's two weeks, which the page has, the others ask the server. */
 export const RANGES = ['Last 2 weeks', 'Last month', 'Last 3 months', 'All time'] as const;
 
 /** A key without `gh`, `PR` or `#`, in lower case, so `#107` and `PR #107` name the row whose key is `gh 107`. */
@@ -74,7 +74,7 @@ export function bareKey(key: string): string {
   return bare.replace(/^#+/, '');
 }
 
-/** Whether the text is a number, or a shown row's ticket key or link key, older Done rows the hub found included, which the search takes at once rather than after the delay. */
+/** Whether the text is a number, or a shown row's ticket key or link key, older Done rows the server found included, which the search takes at once rather than after the delay. */
 export function isKey(text: string, groups: readonly PageGroup[]): boolean {
   const bare = bareKey(text);
 
@@ -105,7 +105,7 @@ export function rangeSince(range: number, now: number): number {
 }
 
 /**
- * The list a search shows (PRD R63): Done's rows, then those the hub found before them, and in every group only the rows that match, groups with
+ * The list a search shows (PRD R63): Done's rows, then those the server found before them, and in every group only the rows that match, groups with
  * none left out. Without a search, the list as it is.
  */
 export function filterGroups(groups: readonly PageGroup[], filter: string, older: readonly PageRow[]): PageGroup[] {
@@ -122,7 +122,7 @@ export function filterGroups(groups: readonly PageGroup[], filter: string, older
   });
 }
 
-/** The search's state: the box, what it applied, its range, and the rows the hub found before the Done list. */
+/** The search's state: the box, what it applied, its range, and the rows the server found before the Done list. */
 export interface SearchView {
   open: boolean;
   /** The box's text. */
@@ -184,7 +184,7 @@ function Gutter({ checked }: { checked: boolean }) {
   return <span class="menu-gutter" aria-hidden="true">{checked ? <span class="codicon codicon-check"></span> : null}</span>;
 }
 
-/** What a form says when the hub finds no provider's CLI and gives no reason. */
+/** What a form says when the server finds no provider's CLI and gives no reason. */
 export const NO_PROVIDER = 'No provider is installed.';
 
 /** How the New session form runs a first message (PRD R122): an interactive session now, a task when there is room, or a task that waits for Start. */
@@ -213,19 +213,19 @@ export interface FolderBrowser {
   error: string | null;
 }
 
-/** The New session form (PRD R122). `opId` stays the same for the form's retries, so the hub creates once. */
+/** The New session form (PRD R122). `opId` stays the same for the form's retries, so the server creates once. */
 export interface NewSessionDialog {
   kind: 'new';
   opId: string;
   folder: string;
-  /** Why the hub refuses the typed folder, or null. */
+  /** Why the server refuses the typed folder, or null. */
   folderError: string | null;
   /** Whether the folder list under the field is open. */
   folderOpen: boolean;
   places: FolderPlaces | null;
   browser: FolderBrowser | null;
   provider: string;
-  /** The providers whose CLI the hub finds, in its order; null while they load. */
+  /** The providers whose CLI the server finds, in its order; null while they load. */
   installed: ProviderDescriptor[] | null;
   /** Each provider's configured model, which Default names. */
   models: Record<string, string>;
@@ -278,7 +278,7 @@ export function noticeAction(notice: PageNotice, local: boolean): NoticeAction |
   return notice.action === undefined || (!local && LOCAL_ACTIONS.has(notice.action.kind)) ? null : notice.action;
 }
 
-/** The holder notice's Restart and resume, with what it asks first, while the hub offers it; null otherwise. */
+/** The holder notice's Restart and resume, with what it asks first, while the server offers it; null otherwise. */
 export function holderRestart(header: PageHeader | null): Extract<NoticeAction, { kind: 'holder-restart' }> | null {
   for (const notice of header?.notices ?? []) {
     if (notice.action?.kind === 'holder-restart') {
@@ -296,7 +296,7 @@ export function noticeTime(at: number, now: number): string {
 
 /**
  * The bell (architecture.md § Web page, List header): shown only while an action notice is there, with their count; it opens the notices, each
- * with its time, its action and, where the hub allows it, ×, then Dismiss all. A transient notice is listed but not counted.
+ * with its time, its action and, where the server allows it, ×, then Dismiss all. A transient notice is listed but not counted.
  */
 function NoticeBell({ header, view, now }: { header: PageHeader | null; view: HeaderView; now: number }) {
   const notices = header?.notices ?? [];
@@ -369,7 +369,7 @@ function NoticePanel({ notices, local, now }: { notices: PageNotice[]; local: bo
 }
 
 /**
- * A source kind's header icon (PRD R3, R71): its logo, grey while every source of the kind is off, and the hub's tooltip. With one
+ * A source kind's header icon (PRD R3, R71): its logo, grey while every source of the kind is off, and the server's tooltip. With one
  * source a click turns it on or off; with several it opens a menu with a check row per source, which stays open so several can change.
  */
 /** A source as the header and More name it: its kind's label, such as GitHub, with the source's own name when the kind has several. */
@@ -568,11 +568,11 @@ function Select({ label, field, items, chosen, after }: { label: string; field: 
   );
 }
 
-/** Where the page downloads the browser extension (PRD R121); the hub's `EXTENSION_DOWNLOAD`. */
+/** Where the page downloads the browser extension (PRD R121); the server's `EXTENSION_DOWNLOAD`. */
 export const EXTENSION_DOWNLOAD = '/page/switchboard-extension.zip';
 
 /**
- * Get the browser extension (PRD R121): the download and how to load it unpacked in Chrome or Edge. A paired device's copy reaches the hub through
+ * Get the browser extension (PRD R121): the download and how to load it unpacked in Chrome or Edge. A paired device's copy reaches the server through
  * this page's address with this browser's sign-in, so it is loaded in the browser the page is open in.
  */
 function ExtensionDialog({ remote }: { remote: boolean }) {
@@ -606,7 +606,7 @@ function ExtensionDialog({ remote }: { remote: boolean }) {
 
 /**
  * A dialog of the header (architecture.md § Web page), drawn as the page's other dialogs: the New session form and its folder browser, Pair a
- * device, Get the browser extension, Restart held sessions, the hub log, the held sessions or the app shortcut. `local`: whether the page
+ * device, Get the browser extension, Restart held sessions, the server log, the held sessions or the app shortcut. `local`: whether the page
  * is this computer's.
  */
 export function renderHeaderDialog(dialog: HeaderDialog | null, header: PageHeader | null, now = Date.now(), read = globalThis.fetch, local = true): VNode | null {
@@ -619,7 +619,7 @@ export function renderHeaderDialog(dialog: HeaderDialog | null, header: PageHead
   }
 
   if (dialog.kind === 'log') {
-    return <Frame title="Switchboard log" wide="hub-log-dialog" close><LogViewer fetch={read} /></Frame>;
+    return <Frame title="Switchboard log" wide="server-log-dialog" close><LogViewer fetch={read} /></Frame>;
   }
   if (dialog.kind === 'held') return <HeldDialog dialog={dialog} />;
 
@@ -637,7 +637,7 @@ export function renderHeaderDialog(dialog: HeaderDialog | null, header: PageHead
   );
   const error = dialog.error === null ? null : <p class="dialog-error" role="alert">{dialog.error}</p>;
 
-  // Restart and resume asks the hub's question, which follows each list, so a restart begun elsewhere leaves nothing to confirm.
+  // Restart and resume asks the server's question, which follows each list, so a restart begun elsewhere leaves nothing to confirm.
   if (dialog.kind === 'holder') {
     const confirm = holderRestart(header)?.confirm ?? null;
 
@@ -666,7 +666,7 @@ export function renderHeaderDialog(dialog: HeaderDialog | null, header: PageHead
   return <NewSession dialog={dialog} header={header} cancel={cancel} error={error} local={local} />;
 }
 
-/** The Model list's Default: the configured model, else the provider's own default, named once the hub listed the providers. */
+/** The Model list's Default: the configured model, else the provider's own default, named once the server listed the providers. */
 function defaultLabel(dialog: NewSessionDialog, configured: string): string {
   const name = dialog.installed?.find((one) => one.id === dialog.provider)?.label;
 
@@ -899,7 +899,7 @@ function NewSession({ dialog, header, cancel, error, local }: { dialog: NewSessi
 }
 
 /**
- * The end of a search's results (PRD R63), after the list while the search filters it: what found nothing, Searching… or the hub's refusal, and
+ * The end of a search's results (PRD R63), after the list while the search filters it: what found nothing, Searching… or the server's refusal, and
  * how to search further back.
  */
 export function renderSearchEnd(search: SearchView, empty: boolean): VNode | null {
@@ -947,9 +947,9 @@ export function renderSearchEnd(search: SearchView, empty: boolean): VNode | nul
 /** The list header's controls, as the page uses them. */
 export interface ListHeader {
   clearSearch(): void;
-  /** Draws the header for the hub's latest header and list. */
+  /** Draws the header for the server's latest header and list. */
   draw(header: PageHeader | null, groups: readonly PageGroup[]): void;
-  /** The list to draw: filtered while a search applies, with the rows the hub found before the Done list. */
+  /** The list to draw: filtered while a search applies, with the rows the server found before the Done list. */
   list(groups: readonly PageGroup[]): { groups: PageGroup[]; filtering: boolean };
   /** Opens Get the browser extension, as More Actions does. */
   openExtension(): void;
@@ -970,7 +970,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
   let shown: PageHeader | null = null;
   let groups: readonly PageGroup[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
-  // Each search asked of the hub, so a newer search or range drops an older answer (F7).
+  // Each search asked of the server, so a newer search or range drops an older answer (F7).
   let searchRun = 0;
   const redraw = (): void => deps.redraw();
   const closeMenu = (focusOpener: boolean): void => {
@@ -985,7 +985,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
       opener?.focus();
     }
   };
-  /** Turns one source on or off; the hub's next list shows the change, and a refusal shows in the toast. */
+  /** Turns one source on or off; the server's next list shows the change, and a refusal shows in the toast. */
   const setSource = async (name: string, enabled: boolean): Promise<void> => {
     deps.refused(null);
     redraw();
@@ -1005,7 +1005,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     search.more = false;
     search.older = [];
   };
-  /** Asks the hub for the Done rows before the Done list, when the range reaches past it. */
+  /** Asks the server for the Done rows before the Done list, when the range reaches past it. */
   const searchOlder = async (): Promise<void> => {
     if (search.filter.trim() === '' || search.range === 0) {
       return;
@@ -1128,10 +1128,10 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     // A browser that keeps nothing offers the default next time.
     device.write(RUN_AS_KEY, run);
   };
-  // Each folder check asked of the hub while the operator types, so a newer one drops an older answer.
+  // Each folder check asked of the server while the operator types, so a newer one drops an older answer.
   let folderCheck = 0;
   let folderTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Asks the hub whether the typed folder can be used, shortly after the last key; its refusal shows under the field. */
+  /** Asks the server whether the typed folder can be used, shortly after the last key; its refusal shows under the field. */
   const checkFolder = (dialog: NewSessionDialog): void => {
     if (folderTimer !== null) {
       clearTimeout(folderTimer);
@@ -1240,7 +1240,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
       dialog.places = places.value;
     }
 
-    // A folder typed while the hub answered stays.
+    // A folder typed while the server answered stays.
     if (dialog.folder === '') {
       dialog.folder = dialog.places?.recent[0] ?? dialog.places?.repoRoots[0] ?? shown?.repoRoots[0] ?? '';
     }
@@ -1270,7 +1270,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     // The page gives the focus back to the control that opened the dialog (layers.ts).
     redraw();
   };
-  /** Create, or Run: sends the dialog; a refusal keeps it open with the hub's reason. */
+  /** Create, or Run: sends the dialog; a refusal keeps it open with the server's reason. */
   const dialogGo = async (): Promise<void> => {
     const dialog = view.dialog;
 
@@ -1330,7 +1330,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     // Every outcome's work item opens, a task that waits or queues included.
     deps.select(answer.value.workItemId);
   };
-  /** A field of the New session form changed: kept, so a redraw shows it as typed; a typed folder is checked by the hub. */
+  /** A field of the New session form changed: kept, so a redraw shows it as typed; a typed folder is checked by the server. */
   const fieldChanged = (event: Event): void => {
     const field = event.target as HTMLInputElement;
     const name = field.dataset?.['field'];
@@ -1481,7 +1481,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     redraw();
     deps.openSettings?.();
   };
-  /** The bell's × or Dismiss all: the hub keeps it for every device and its next list leaves the notice out; a refusal shows in the toast. */
+  /** The bell's × or Dismiss all: the server keeps it for every device and its next list leaves the notice out; a refusal shows in the toast. */
   const dismissNotice = async (body: { id: string } | { all: true }): Promise<void> => {
     deps.refused(null);
     redraw();

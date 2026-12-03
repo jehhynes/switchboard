@@ -98,7 +98,7 @@ import type { Answered, Target } from './shell/selection.js';
 
 
 /** The stream's event types the page reads. */
-/** How long typing in a card's Comment field pauses before the hub hears it. */
+/** How long typing in a card's Comment field pauses before the server hears it. */
 export const COMMENT_SETTLE_MS = 400;
 
 /** The events of the page's stream the page reads; the connection hears `tick` itself. */
@@ -167,7 +167,7 @@ export interface PageDeps {
   fetch: typeof fetch;
   EventSource: new (url: string) => EventSource;
   now(): number;
-  /** Loads Mermaid's script on first use; resolves false when the hub has none. */
+  /** Loads Mermaid's script on first use; resolves false when the server has none. */
   loadMermaid?(): Promise<boolean>;
   /** Loads the console's script and styles on first use; resolves null when they cannot load. */
   loadConsole?(): Promise<ConsoleModule | null>;
@@ -175,14 +175,14 @@ export interface PageDeps {
   loadDiff?(): Promise<DiffModule | null>;
   /** How often an open file tab in view is read again; `FILE_POLL_MS` when left out. */
   filePollMs?: number;
-  /** The build of the hub that served the page, from its `switchboard-build` meta tag, and how to reload, for a hub that restarts. */
+  /** The build of the server that served the page, from its `switchboard-build` meta tag, and how to reload, for a server that restarts. */
   build?: string | null;
   reload?(): void;
   /** Opens a link in a new browser tab; `window.open` without an opener or referrer when left out. */
   openUrl?(url: string): void;
   /** Whether the page is this computer's, which may pair devices; read from the address's host name when left out. */
   local?: boolean;
-  /** Whether the page runs as the installed app, whose links the hub opens in the default browser; read from `display-mode` when left out. */
+  /** Whether the page runs as the installed app, whose links the server opens in the default browser; read from `display-mode` when left out. */
   standalone?(): boolean;
   /**
    * Sends a message to the Chrome extension with that ID (`chrome.runtime.sendMessage`, which `externally_connectable` allows); resolves its
@@ -327,7 +327,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** Whether the operator has chosen a tab since the opened work item's tabs were chosen on its opening (`opened`). */
   let tabChosen = false;
-  /** The open work item's kept tab as the hub keeps it for every device (`page-tabs`), or null before any was chosen. */
+  /** The open work item's kept tab as the server keeps it for every device (`page-tabs`), or null before any was chosen. */
   let savedTab: { workItemId: number; tab: string | null } | null = null;
   /**
    * The tab a work item opens on where the column folds into the conversation's tabs: Chat, or the kind that opens in its place
@@ -335,7 +335,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    */
   const foldedTab = (): TabKind => tabKinds.find((kind) => kind.opensFolded?.() === true) ?? conversationKind;
   /**
-   * The tabs a work item opens on: the tab the hub keeps for it while it still applies (`TabKind.saved`), Console or an artifact; otherwise
+   * The tabs a work item opens on: the tab the server keeps for it while it still applies (`TabKind.saved`), Console or an artifact; otherwise
    * the kind a work item opens on (`TabKind.opens`), Browser while History is closed or the work item has no state; otherwise the column's fallback (`sideFallback`). That is the
    * column's tab; where the column folds into the conversation's tabs, the work item opens on the Chat tab, or on the kind that opens in its
    * place (`foldedTab`) when the column opens on a kind of its own choosing.
@@ -352,14 +352,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     tabKind = wide() ? (kept ?? first ?? conversationKind) : first !== undefined ? foldedTab() : conversationKind;
   };
   /**
-   * Keeps the operator's choice of Console or an artifact for the open work item in the hub, for every device; History or Browser chosen keeps no
+   * Keeps the operator's choice of Console or an artifact for the open work item in the server, for every device; History or Browser chosen keeps no
    * tab, so the work item opens by the opening rules again (`openTabs`).
    */
   const saveTab = (): void => {
     const workItemId = state.scope?.workItemId ?? null;
     const shown = wide() ? sideTab() : mainTab();
 
-    // A tab the hub does not keep, as Changes, lasts as long as the page shows the work item.
+    // A tab the server does not keep, as Changes, lasts as long as the page shows the work item.
     if (workItemId === null || shown.saved === undefined) {
       return;
     }
@@ -789,7 +789,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
     }
   });
-  /** What the hub shows the page: its scope's work item and the earlier session shown, null for the current one. */
+  /** What the server shows the page: its scope's work item and the earlier session shown, null for the current one. */
   const shownTarget = (): Target | null => (state.scope?.workItemId == null ? null : { workItemId: state.scope.workItemId, sessionId: state.scope.earlier === true ? state.scope.sessionId : null });
   // Opening a work item (selection.ts): one select at a time, the latest choice wins whatever order the answers and scope events come in.
   const selection = selectionSlice(store, {
@@ -844,7 +844,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       history.replaceState(history.state, '', routeHash(currentRoute(firstRoute)));
     }
   }
-  // An icon font that failed while the hub was out of reach loads again each time the page is live again (fonts.ts).
+  // An icon font that failed while the server was out of reach loads again each time the page is live again (fonts.ts).
   const reloadFailedFonts = fontReloader(document);
   let wasLive = false;
   // The page's connection (architecture.md § Web page, Connection): it owns the stream and says whether the page is live, offline or signed out.
@@ -877,7 +877,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /**
    * Posts a page command (architecture.md § Web page, Requests), failing at once while the page is offline. Each try is built afresh, so a retry
    * names the page key and scope generation the page has then; `retryFor` tries a transient failure again for that long with the same `opId`,
-   * for a command the hub runs once per `opId`.
+   * for a command the server runs once per `opId`.
    */
   const post = async (name: string, body: Record<string, unknown> | (() => Record<string, unknown>), keepalive = false, options: { timeout?: number; retryFor?: number; opId?: string } = {}): Promise<Answer> => {
     if (connection.state === 'offline' || connection.state === 'signedOut') {
@@ -892,7 +892,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       { timeout: options.timeout ?? COMMAND_MS, retryFor: options.retryFor ?? 0, ready: (ms) => connection.whenLive(ms), now: () => Date.now() },
     );
 
-    // The sign-in may have gone with the stream still open: the connection asks the hub.
+    // The sign-in may have gone with the stream still open: the connection asks the server.
     if (answer.status === 401) {
       connection.check();
     }
@@ -956,7 +956,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const attachButton = composerHost.querySelector<HTMLButtonElement>('button.attach')!;
   const attachInput = composerHost.querySelector<HTMLInputElement>('input.attach-input')!;
   const chips = composerHost.querySelector<HTMLElement>('.attachments')!;
-  // The work items whose draft holds dictated words, so their message goes as dictated and the hub tags it `[voice]`; kept with the drafts over
+  // The work items whose draft holds dictated words, so their message goes as dictated and the server tags it `[voice]`; kept with the drafts over
   // a reload, and cleared on send or when the box is emptied.
   const dictatedDrafts = {
     read: (): number[] => {
@@ -1015,7 +1015,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   let sending = false;
   /**
    * The `opId` of the last message each work item sent without an answer that settled it, with its session, launch and text, kept in local
-   * storage over a reload, so the same message sent again, from here or after a reload, reuses it and the hub types it once; another message
+   * storage over a reload, so the same message sent again, from here or after a reload, reuses it and the server types it once; another message
    * from the same work item replaces it.
    */
   const sendOps = (): Record<string, { key: string; opId: string }> => {
@@ -1040,7 +1040,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // Refused: kept for this page only through the retries.
     device.writeJson(SEND_OPS, op === null ? kept : Object.fromEntries([...Object.entries(kept), [String(workItemId), op]].slice(-20)));
   };
-  /** Why a message was not sent: the hub's reason, or the plain words for no answer. */
+  /** Why a message was not sent: the server's reason, or the plain words for no answer. */
   const notSent = (answer: Answer): string => (transient(answer.failure) ? `Your message was not sent. ${String(answer.body['error'])}` : String(answer.body['error'] ?? 'Your message was not sent. Try again.'));
   let draftOf: number | null = null;
   const box = composerInput();
@@ -1331,7 +1331,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     closeMenu();
     refresh();
 
-    // A send whose answer was lost is tried again with the same opId, by the retries and by the next Send of the same text, so the hub
+    // A send whose answer was lost is tried again with the same opId, by the retries and by the next Send of the same text, so the server
     // types it once however often it arrives.
     const sendKey = JSON.stringify([target.sessionId, target.launch, text, asCommand]);
     const kept = from === null ? undefined : sendOps()[String(from)];
@@ -1349,7 +1349,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const failed = 'failed' in called ? called.failed : null;
 
     // Settled: taken, or refused for good. No answer, an answer the page cannot read, or a refusal for a page key or scope generation the page
-    // has not caught up with after a reconnect, which the hub gives before it looks at the opId, leaves it unsettled.
+    // has not caught up with after a reconnect, which the server gives before it looks at the opId, leaves it unsettled.
     if (failed === null || failed.failure === 'bad' || (failed.status === 409 && failed.body['code'] !== REFUSAL.scopeChanged)) {
       keepSendOp(from, null, op);
     }
@@ -1620,7 +1620,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    // Not while a message is on its way: the box is read-only until the hub answers, and taken, it empties.
+    // Not while a message is on its way: the box is read-only until the server answers, and taken, it empties.
     if (button.dataset['on'] === 'true') {
       if (sending) {
         return;
@@ -1977,7 +1977,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const copy = doc.cloneNode(true) as HTMLElement;
 
     copy.querySelectorAll('.copy').forEach((button) => button.remove());
-    // A blob: document has no base for the page's own paths, so its pictures and links name the hub in full.
+    // A blob: document has no base for the page's own paths, so its pictures and links name the server in full.
     copy.querySelectorAll<HTMLElement>('[src^="/"], [href^="/"]').forEach((node) => {
       for (const name of ['src', 'href']) {
         const value = node.getAttribute(name);
@@ -2084,7 +2084,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    */
   const showWaiting = (): void => {
     const chip = composerHost.querySelector<HTMLElement>('.question-waiting')!;
-    // Every open question of the conversation counts, from the hub, which reads back past the items the page holds; the chip goes to the oldest.
+    // Every open question of the conversation counts, from the server, which reads back past the items the page holds; the chip goes to the oldest.
     const ledger = pageLedger(state);
     const count = state.questions?.open ?? ledger.open.length;
     const key = state.questions?.oldest ?? (ledger.open.length === 0 ? null : (ledger.questions.get(ledger.open[0]!)?.card ?? null));
@@ -2667,7 +2667,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     const strip = { fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds };
 
-    // The tab shown, not under the phone's list: the History tab reads the hub only while it shows, and shows its States dialog only then.
+    // The tab shown, not under the phone's list: the History tab reads the server only while it shows, and shows its States dialog only then.
     features.follow(isPhone() && root.classList.contains('listing') ? null : (side ? sideTab() : mainTab()).id);
     layers.sync();
     mount(head, [barFrame(renderHeader(state, view, deps.now())), side ? null : renderTabs(mainTab().id, strip)]);
@@ -3244,7 +3244,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** The comment the newest `select` or `selectSession` waits to send first. */
   let flushing: Promise<unknown> | null = null;
   /**
-   * Sends each comment still waiting to its conversation before the page moves on, while the hub still takes it from this page. True when no later
+   * Sends each comment still waiting to its conversation before the page moves on, while the server still takes it from this page. True when no later
    * choice came meanwhile, which wins over this one.
    */
   const leaveComments = (): boolean | Promise<boolean> => {
@@ -3370,7 +3370,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /**
    * The work item the list draws selected: the one opening, else the page's latest choice under the shown head while it is pending (`selection.pending`),
-   * else the one shown, also when the hub itself shows another, as New session does.
+   * else the one shown, also when the server itself shows another, as New session does.
    */
   const listSelected = (): number | string | null => (links.pool.row() !== null ? links.pool.shown() : (selection.pending() ?? state.scope?.workItemId ?? null));
   /** Room at the panes' ends for the Update ready card (--sb-update-space): how far it reaches above the conversation pane's bottom, plus a gap. */
@@ -3400,7 +3400,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       draw();
     }
   };
-  /** Back to the list from an open that failed: the work item the hub still shows is the page's again, and a phone shows the list. */
+  /** Back to the list from an open that failed: the work item the server still shows is the page's again, and a phone shows the list. */
   const leaveOpening = (): void => {
     const shown = selection.leave();
 
@@ -3570,7 +3570,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   listening.signal.addEventListener('abort', () => document.documentElement.classList.remove('phone'));
 
   // ---- Cards (PRD R103) ----
-  // The hub keeps each card's draft for every page and window; a page shows its own change at once, until the hub's `questions` follows.
+  // The server keeps each card's draft for every page and window; a page shows its own change at once, until the server's `questions` follows.
   const cardUi = (key: string): CardDraft => {
     let ui = view.cards.get(key);
 
@@ -3583,7 +3583,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   const cardNow = (key: string): LedgerCard | null => pageLedger(state).cards.get(key) ?? null;
   const cardDraftOf = (key: string): SharedDraft | undefined => view.cards.get(key)?.local ?? state.questions?.drafts[key];
-  /** Drops a card's own draft once the hub holds it: nothing on its way, no comment waiting, and the last draft sent carried back. */
+  /** Drops a card's own draft once the server holds it: nothing on its way, no comment waiting, and the last draft sent carried back. */
   const settleCard = (ui: CardDraft): boolean => {
     if (ui.local === null || ui.pending > 0 || ui.unsent === true || ui.awaiting !== undefined) {
       return false;
@@ -3592,19 +3592,19 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     ui.local = null;
     return true;
   };
-  /** Marks each card's last draft carried back once the hub's drafts hold it; an event from before the hub took it leaves this page's. */
+  /** Marks each card's last draft carried back once the server's drafts hold it; an event from before the server took it leaves this page's. */
   const takeDrafts = (questions: unknown): void => {
-    const hub = (questions as { drafts?: Record<string, unknown> } | null | undefined)?.drafts ?? {};
+    const server = (questions as { drafts?: Record<string, unknown> } | null | undefined)?.drafts ?? {};
 
     for (const [key, ui] of view.cards) {
-      if (ui.awaiting !== undefined && hub[key] !== undefined && sameDraft(hub[key]) === ui.awaiting) {
+      if (ui.awaiting !== undefined && server[key] !== undefined && sameDraft(server[key]) === ui.awaiting) {
         ui.awaiting = undefined;
       }
 
       settleCard(ui);
     }
   };
-  /** A draft as text whatever its keys' order, to tell whether the hub's draft is the one this page sent. */
+  /** A draft as text whatever its keys' order, to tell whether the server's draft is the one this page sent. */
   const sameDraft = (draft: unknown): string => JSON.stringify(draft, (_key, value: unknown) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : value));
   /** The conversation a card command goes to: the session shown, at the scope generation it is shown at. */
   type CardTarget = { sessionId: string; scopeGen: number };
@@ -3612,7 +3612,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** Each card's comment waiting for the typing to pause, by `<session ID> <card key>`, with the conversation it was typed in. */
   const commentTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; target: CardTarget; key: string }>();
   /**
-   * Shows a card's new draft and tells the hub, for the conversation shown or the one given; `quiet` leaves the page undrawn, as while a Comment
+   * Shows a card's new draft and tells the server, for the conversation shown or the one given; `quiet` leaves the page undrawn, as while a Comment
    * field is typed in. The draft carries any comment still waiting, so its timer goes.
    */
   const setDraft = (key: string, draft: SharedDraft, quiet = false, target: CardTarget | null = cardTarget()): Promise<void> => {
@@ -3653,10 +3653,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
           // No answer came: unless an event already carried it back, it stays this page's, to go with the next change; newer typing stays too.
           ui.unsent = ui.unsent === true || ui.awaiting !== undefined;
         } else if ('failed' in answer) {
-          // The hub refused it: the hub's draft shows.
+          // The server refused it: the server's draft shows.
           ui.awaiting = undefined;
         } else if (ui.awaiting !== undefined && sameDraft(state.questions?.drafts[key]) === ui.awaiting) {
-          // The hub already showed this page the same draft, so no event will carry it.
+          // The server already showed this page the same draft, so no event will carry it.
           ui.awaiting = undefined;
         }
       }
@@ -3670,7 +3670,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     void sent.finally(() => draftsSent.delete(sent));
     return sent;
   };
-  /** Each `card-draft` the hub has not answered yet. */
+  /** Each `card-draft` the server has not answered yet. */
   const draftsSent = new Set<Promise<void>>();
   /** Sends each card's comment still waiting for a pause now, to the session it was typed in, as before the page shows another conversation. */
   const flushComments = (): Promise<unknown> =>
@@ -3760,9 +3760,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 
   // ---- Clicks ----
-  /** Scope-bound menu controls select their row only when chosen, and wait for the hub's matching scope before running. */
+  /** Scope-bound menu controls select their row only when chosen, and wait for the server's matching scope before running. */
   /**
-   * Scope-bound menu controls select their row only when chosen, and wait for the hub's matching scope before running, since the hub runs a work
+   * Scope-bound menu controls select their row only when chosen, and wait for the server's matching scope before running, since the server runs a work
    * item's controls only on the page's selected one. `opens` for a control that shows the work item (History, Open report, a link in its Browser
    * tab); any other acts in place, selecting the row behind a phone's list or a drawer, which stay shown.
    */
@@ -3896,7 +3896,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const start = at < 0 ? (event.shiftKey ? rows.length : -1) : at;
     for (let step = 1; step <= rows.length; step++) {
       const entry = rows[((start + (event.shiftKey ? -step : step)) % rows.length + rows.length) % rows.length]!;
-      // A stripe is the hub's operator-turn signal.
+      // A stripe is the server's operator-turn signal.
       if (!['blocked', 'review'].includes(entry.group.key) || entry.row.stripe === null || entry.row.workItemId === null) continue;
       closeMenus();
       listFocus = rowKey(entry.row);
@@ -4272,7 +4272,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    // Typing a comment keeps the page undrawn, so the field keeps its caret; the hub hears it once the typing pauses, and the buttons follow then.
+    // Typing a comment keeps the page undrawn, so the field keeps its caret; the server hears it once the typing pauses, and the buttons follow then.
     const key = field.dataset['card']!;
     const slug = field.dataset['slug']!;
     const card = cardNow(key);
@@ -4546,7 +4546,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   }, { signal: listening.signal });
 
-  /** Answers a Codex request: a permission with its decision, questions with every answer given; the hub checks it is still pending. */
+  /** Answers a Codex request: a permission with its decision, questions with every answer given; the server checks it is still pending. */
   const answerRequest = async (requestId: string, decision: string | null): Promise<void> => {
     const request = state.session?.requests?.find((one) => one.id === requestId);
 
@@ -4597,7 +4597,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     keepDraft();
 
-    // The session shown, current or earlier, names the provider; with none, the hub's default once the installed providers are known.
+    // The session shown, current or earlier, names the provider; with none, the server's default once the installed providers are known.
     const draft: NewDraft = { workItemId, provider: state.session?.provider ?? selectedEntry(state)?.provider ?? '', installed: null, opId: newOp(), sending: false };
 
     view.newDraft = draft;
@@ -4611,7 +4611,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     input.focus();
     await askProviders(draft);
   };
-  /** Asks which providers are installed for New session in this work item…'s draft, keeping its provider when installed, else the hub's default. */
+  /** Asks which providers are installed for New session in this work item…'s draft, keeping its provider when installed, else the server's default. */
   const askProviders = async (draft: NewDraft): Promise<void> => {
     const answer = await call((name, body, options) => post(name, body, false, options), PROVIDER_LIST, {});
 
@@ -4635,8 +4635,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     draw();
   };
   /**
-   * Sends the draft's first message: the hub starts a new session of the work item with it as its prompt and shows that session, its earlier ones
-   * staying in the dropdown. The draft keeps its opId across retries, so the hub starts one session however often it arrives; refused, the text
+   * Sends the draft's first message: the server starts a new session of the work item with it as its prompt and shows that session, its earlier ones
+   * staying in the dropdown. The draft keeps its opId across retries, so the server starts one session however often it arrives; refused, the text
    * stays in the draft with why.
    */
   const sendDraft = async (): Promise<void> => {
@@ -4655,9 +4655,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     composerHost.classList.add('sending');
     draw();
 
-    // A retry after the page moved to another work item goes with no scope generation the hub takes, so it never starts there; one after a
+    // A retry after the page moved to another work item goes with no scope generation the server takes, so it never starts there; one after a
     // reconnect to the same work item takes its new generation.
-    const answer = await post('page-conversation', () => ({ scopeGen: state.scope?.workItemId === draft.workItemId ? state.scope.scopeGen : -1, provider: draft.provider, text }), false, { timeout: SEND_TRY_MS, retryFor: SEND_RETRY_MS, opId: draft.opId });
+    const answer = await post('page-session', () => ({ scopeGen: state.scope?.workItemId === draft.workItemId ? state.scope.scopeGen : -1, provider: draft.provider, text }), false, { timeout: SEND_TRY_MS, retryFor: SEND_RETRY_MS, opId: draft.opId });
 
     draft.sending = false;
     input.readOnly = false;
@@ -4673,7 +4673,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         showError(null);
       }
 
-      // The hub shows the new session, the work item's current one, so the page asks for no earlier one again, unless the operator chose
+      // The server shows the new session, the work item's current one, so the page asks for no earlier one again, unless the operator chose
       // another session or work item while it was sent.
       if (wanted() === draft.workItemId && selection.latest(chosenBefore)) {
         selection.followCurrent();
@@ -4721,7 +4721,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   };
   const promptTimer = setInterval(() => void readPrompt(), PROMPT_POLL_MS);
-  /** Presses one key of the prompt shown; the hub checks again that the screen shows that prompt. */
+  /** Presses one key of the prompt shown; the server checks again that the screen shows that prompt. */
   const pressPromptKey = async (key: string): Promise<void> => {
     const shown = view.prompt;
 
@@ -4732,7 +4732,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     shown.sending = true;
     draw();
 
-    // One of the prompt's own keys, as drawn on its buttons; the hub refuses any other.
+    // One of the prompt's own keys, as drawn on its buttons; the server refuses any other.
     const answer = await callRoute(PROMPT_KEY, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), sessionId: state.session.id, launch: state.session.launch, prompt: shown.prompt.id, key: key as PromptKeyName });
 
     shown.sending = false;
@@ -4761,12 +4761,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // ---- Row actions (architecture.md § Web page) ----
   /** The list's row with this key, `item:<id>` or a pool ticket's `ticket:<id>`, or null. */
   const rowByKey = (key: string): PageRow | null => state.groups.flatMap((group) => group.rows).find((one) => rowKey(one) === key) ?? null;
-  /** The hub's request fields that name a row: a work item's ID, or a pool ticket's. */
+  /** The server's request fields that name a row: a work item's ID, or a pool ticket's. */
   const rowTarget = (row: PageRow): { workItemId: number } | { ticketId: number } => (row.workItemId !== null ? { workItemId: row.workItemId } : { ticketId: row.ticketId ?? -1 });
   /** Opens a row's link in this computer's default browser, or shows why not. */
   const openOnComputer = (row: PageRow, url: string): void =>
     void callRoute(ROW_OPEN, { opId: newOp(), url, ...rowTarget(row) }).then((answer) => 'value' in answer || showError(String(answer.failed.body['error'] ?? `The link did not open (status ${answer.failed.status}).`)));
-  /** Places a dragged Ready for review row after `after`, or first (PRD R73); the hub's list then shows the new order, or the list why not. */
+  /** Places a dragged Ready for review row after `after`, or first (PRD R73); the server's list then shows the new order, or the list why not. */
   const moveRow = async (workItemId: number, after: number | null): Promise<void> => {
     const answer = await callRoute(ROW_MOVE, { opId: newOp(), workItemId, after });
 
@@ -4860,7 +4860,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     closeMenus();
 
-    // A work item's controls run only on the open one, as the hub checks.
+    // A work item's controls run only on the open one, as the server checks.
     if (row === null || action === undefined || view.acting || (row.workItemId !== null && row.workItemId !== selectedRow(state)?.workItemId)) {
       draw();
       return;
@@ -4887,7 +4887,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     draw();
   };
-  /** A row's VS Code control on the selected work item: the hub opens its window in VS Code, or says why not. */
+  /** A row's VS Code control on the selected work item: the server opens its window in VS Code, or says why not. */
   const runCommand = async (label: string): Promise<void> => {
     const row = selectedRow(state);
 
@@ -4909,7 +4909,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     draw();
   };
   /**
-   * Runs a row's control, named by its ID: `row-action` on the selected work item, or `pool-action` on a pool ticket; the hub checks again that
+   * Runs a row's control, named by its ID: `row-action` on the selected work item, or `pool-action` on a pool ticket; the server checks again that
    * its row still offers it.
    */
   const runAction = async (key: string, { id, label }: PageAction, extra: RowControl): Promise<void> => {
@@ -4966,7 +4966,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       draw();
     }
   };
-  /** Copy <draft>: the hub reads the drafted file as it is now; the clipboard takes it, or a dialog shows it to copy by hand. */
+  /** Copy <draft>: the server reads the drafted file as it is now; the clipboard takes it, or a dialog shows it to copy by hand. */
   const copyPaste = async (label: string): Promise<void> => {
     const row = selectedRow(state);
 
@@ -5091,7 +5091,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   );
   // ---- The stream ----
   // The installed app says so, since `alerts.surface: auto` raises needs-you alerts only there (architecture.md § Web page).
-  // The hub routes needs-you alerts to a page only once it may show notifications, so the page says when that changes.
+  // The server routes needs-you alerts to a page only once it may show notifications, so the page says when that changes.
   askForNotifications(document, () => reportFocus(true));
   const installedApp = deps.standalone?.() ?? (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches);
   /** A new stream since the work item was last shown on one, whose Changes tab reads again once it shows it. */
@@ -5106,7 +5106,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
       if ('error' in decoded) {
-        console.warn(`Switchboard: the hub sent an event in another form: ${decoded.error}`);
+        console.warn(`Switchboard: the server sent an event in another form: ${decoded.error}`);
         return false;
       }
 
@@ -5120,7 +5120,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       state = applyEvent(state, data, localPage());
       // A state whose body changed is unread again under the same ID, so it is reported seen again once it shows.
       if (type === 'state' && state.state?.unread === true) reported.delete(state.state.id);
-      // A pending choice ends with a scope that comes while no select is outstanding, its own or one the hub showed itself; a late scope of an
+      // A pending choice ends with a scope that comes while no select is outstanding, its own or one the server showed itself; a late scope of an
       // earlier choice, a reconnect's hello with none, or any other event leaves it.
       if (state.scope != null && state.scope !== before.scope) selection.scoped();
       if (state.key !== keyBefore) rowControl.take();
@@ -5194,11 +5194,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
       // settings.json changed on disk: Settings reads it again, keeping unsaved edits under the changed-on-disk warning (PRD R54).
-      if (type === 'config') {
+      if (type === 'settings-reloaded') {
         void settingsPane.reload();
       }
 
-      // The hub chose this page to raise needs-you alerts (alerts.surface, PRD R65): the last message in the toast, a
+      // The server chose this page to raise needs-you alerts (alerts.surface, PRD R65): the last message in the toast, a
       // notification per work item, and the chime when nothing else sounds.
       if (data.type === 'needs') {
         const last = data.items.at(-1);
@@ -5219,7 +5219,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         toastBox.show(data.notice.text, 'info');
       }
 
-      // The hub's drafts hold what this page changed once they carry the draft it sent last.
+      // The server's drafts hold what this page changed once they carry the draft it sent last.
       if (data.type === 'questions' || (data.type === 'hello' && data.questions != null)) {
         takeDrafts(data.questions);
       }
@@ -5252,7 +5252,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       if (type === 'hello') {
           }
 
-      // The hub's tabs for the work item: in each `hello`, which is the hub's whole state, and in `tabs`, from another device or this one's echo.
+      // The server's tabs for the work item: in each `hello`, which is the server's whole state, and in `tabs`, from another device or this one's echo.
       if (data.type === 'hello' && state.scope?.workItemId != null && !keep) {
         const tabs = data.tabs;
 
@@ -5277,7 +5277,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       const shownItem = state.scope?.workItemId ?? null;
 
-      // The hub sends `scope` before the `hello` that carries the work item's tabs and artifacts, so a work item opens on its `hello`, which
+      // The server sends `scope` before the `hello` that carries the work item's tabs and artifacts, so a work item opens on its `hello`, which
       // puts out its opening tabs (`openTabs`) when it differs from the one opened last.
       if (type === 'hello') {
         opened.open(shownItem);
@@ -5406,7 +5406,7 @@ export function mermaidOptions(): { startOnLoad: false; securityLevel: 'strict';
 /** The diff viewer's build this page was built with, its folder under `/page/diff/` (`packages/web/build.mjs`). */
 declare const __DIFF_BUILD__: string | undefined;
 
-/** Loads the diff viewer's modules from the hub, the build this page was built with; null when the hub has none. */
+/** Loads the diff viewer's modules from the server, the build this page was built with; null when the server has none. */
 export function loadDiff(): Promise<DiffModule | null> {
   const url = `/page/diff/${typeof __DIFF_BUILD__ === 'string' ? __DIFF_BUILD__ : 'none'}/diff.js`;
 
@@ -5416,7 +5416,7 @@ export function loadDiff(): Promise<DiffModule | null> {
   );
 }
 
-/** Loads Mermaid from the hub once, for diagrams in replies, states and artifacts; false when the hub has none. */
+/** Loads Mermaid from the server once, for diagrams in replies, states and artifacts; false when the server has none. */
 export function loadMermaid(): Promise<boolean> {
   return new Promise((resolve) => {
     const script = document.createElement('script');

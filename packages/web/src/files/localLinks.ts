@@ -1,11 +1,11 @@
-// Local file links (architecture.md § Web page): reading a link's target and line, the hub's routes for a local file, and a local Markdown
+// Local file links (architecture.md § Web page): reading a link's target and line, the server's routes for a local file, and a local Markdown
 // file drawn as HTML, its relative links and pictures resolved against its own folder.
 import { LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/core/fileRoutes';
 import type { LocalFileView } from '@switchboard/core/fileRoutes';
 import { routeUrl } from '../connection/call.js';
 import { escape, markdownBody, renderMarkdown } from '../markdown/markdown.js';
 
-/** What the hub answers for a local file or folder. */
+/** What the server answers for a local file or folder. */
 export type LocalFileData = LocalFileView;
 
 /**
@@ -30,7 +30,7 @@ export function fileUriPath(uri: string): string {
 }
 
 /**
- * A link's target as the hub reads it, with the line it names: `#L<n>` (or `#L<n>-L<m>`, `#L<n>C<c>`), or `:<n>` after a file name, and
+ * A link's target as the server reads it, with the line it names: `#L<n>` (or `#L<n>-L<m>`, `#L<n>C<c>`), or `:<n>` after a file name, and
  * the target percent-decoded as markdown-it encoded it, a `file:` URI as the path it names; null for a link to a place in the same text.
  */
 export function linkTarget(href: string): { path: string; line: number | null } | null {
@@ -60,7 +60,7 @@ export function linkTarget(href: string): { path: string; line: number | null } 
   return path.trim() === '' ? null : { path, line: line !== null && line > 0 ? line : null };
 }
 
-/** The hub's view of a local file for a page key, or its bytes for a picture or PDF (`raw`). */
+/** The server's view of a local file for a page key, or its bytes for a picture or PDF (`raw`). */
 export function localFileUrl(key: string, path: string, raw = false): string {
   return routeUrl(raw ? LOCAL_FILE_RAW : LOCAL_FILE, key, { path });
 }
@@ -158,7 +158,7 @@ export function artifactTarget(artifact: { path: string; file?: string }, artifa
 }
 
 /**
- * Shows the note in place of a Markdown picture (`picture` in markdown.ts) that does not load, as when the hub refuses it or the page's CSP
+ * Shows the note in place of a Markdown picture (`picture` in markdown.ts) that does not load, as when the server refuses it or the page's CSP
  * blocks it, and the picture again once a later source loads. It marks the frame by class, which Preact's redraws leave alone, as they only
  * set what the drawn markup changes.
  */

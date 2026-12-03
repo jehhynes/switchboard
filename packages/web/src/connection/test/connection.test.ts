@@ -134,7 +134,7 @@ describe('the page connection', () => {
     expect(live.connection.state).toBe('live');
   });
 
-  it('closes a failed stream itself and opens a new one after asking the hub, the same for a refused connection and a closed one, never reloading', async () => {
+  it('closes a failed stream itself and opens a new one after asking the server, the same for a refused connection and a closed one, never reloading', async () => {
     const { connection, streams, asked, advance, last } = harness([{ build: 'b1', signedIn: true }, { build: 'b1', signedIn: true }]);
 
     connection.start();
@@ -212,7 +212,7 @@ describe('the page connection', () => {
 
     connection.start();
     last().emit('hello');
-    // The hub's tick keeps it live.
+    // The server's tick keeps it live.
     for (let at = 0; at < 3; at++) {
       await advance(15_000);
       last().emit('tick');

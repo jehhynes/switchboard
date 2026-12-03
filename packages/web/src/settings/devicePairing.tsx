@@ -9,7 +9,7 @@ export type { Pairing };
 export type DeviceDialog = { kind: 'devices'; pairing: Pairing | null; copied: boolean | null; devices: Device[] | null; busy: boolean; error: string | null };
 
 
-/** A signed-in device as the hub lists it (architecture.md § Remote access). */
+/** A signed-in device as the server lists it (architecture.md § Remote access). */
 export type Device = DeviceView;
 
 /** A QR code of `text` as an SVG of dark modules on a light square with a quiet zone of 4 modules, which phone cameras read in either theme. */
@@ -131,7 +131,7 @@ export function DevicesDialog({ dialog, now }: { dialog: DeviceDialog; now: numb
   );
 }
 export function devicePairing(current: () => DeviceDialog | null, show: (dialog: DeviceDialog) => void, post: Post, redraw: () => void, dialogHost: HTMLElement) {
-  /** Asks the hub for a new pairing link, or the devices again, into the open Pair a device dialog; a refusal shows in it. */
+  /** Asks the server for a new pairing link, or the devices again, into the open Pair a device dialog; a refusal shows in it. */
   const pairAgain = async (dialog: DeviceDialog): Promise<void> => {
     dialog.busy = true;
     dialog.error = null;

@@ -1,4 +1,4 @@
-/** The refusal of an operation asked for while the hub is paused for a restart; HTTP clients retry it (architecture.md § Hub lifecycle). */
+/** The refusal of an operation asked for while the server is paused for a restart; HTTP clients retry it (architecture.md § Server lifecycle). */
 export const PAUSED = 'Switchboard is restarting onto a new build; try again in a few seconds.';
 
 /** What `Activity.run` rejects with while paused; a `POST` that fails with it is answered 503, as one the restart holds is. */
@@ -8,7 +8,7 @@ export class Paused extends Error {
   }
 }
 
-/** A rejection handler for background work, which skips an operation the paused hub refused and rethrows any other failure. */
+/** A rejection handler for background work, which skips an operation the paused server refused and rethrows any other failure. */
 export function ignorePaused(error: unknown): undefined {
   if (error instanceof Paused) {
     return undefined;
@@ -18,8 +18,8 @@ export function ignorePaused(error: unknown): undefined {
 }
 
 /**
- * The hub's running operations, each with why it runs, so the quiet restart (PRD R116) can stop admitting new ones and name what still runs
- * (architecture.md § Hub lifecycle).
+ * The server's running operations, each with why it runs, so the quiet restart (PRD R116) can stop admitting new ones and name what still runs
+ * (architecture.md § Server lifecycle).
  */
 export class Activity {
   readonly #running = new Map<object, string>();
@@ -31,7 +31,7 @@ export class Activity {
 
   /**
    * Calls `start` now, or, while paused, once the last pause ends, as for work an event already recorded in the store; a pause that never ends,
-   * as the hub's stop, never calls it.
+   * as the server's stop, never calls it.
    */
   whenResumed(start: () => void): void {
     if (this.#pauses > 0) {
@@ -88,7 +88,7 @@ export class Activity {
           resumed = true;
           this.#pauses--;
 
-          // A held start that pauses the hub again leaves the rest held for the next resume.
+          // A held start that pauses the server again leaves the rest held for the next resume.
           while (this.#pauses === 0 && this.#held.length > 0) {
             this.#held.shift()!();
           }

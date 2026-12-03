@@ -34,7 +34,7 @@ describe('a stylesheet that fails to load', () => {
     expect(sheet('theme.css')).not.toBe(theme);
     expect(sheets()).toEqual(before);
     expect(doc.getElementById('incomplete')).toBeNull();
-    // A stylesheet is not the hub being unreachable: the boot screen keeps waiting for page.js.
+    // A stylesheet is not the server being unreachable: the boot screen keeps waiting for page.js.
     expect(doc.getElementById('boot')!.className).toBe('');
   });
 

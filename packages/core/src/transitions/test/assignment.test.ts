@@ -287,7 +287,7 @@ describe('History (PRD R59)', () => {
     expect(assignmentLine(fact, 7, key)).toBeNull();
   });
 
-  it("words a ticket report by the keys the hub names tickets with: a move from its ad-hoc ticket, or a request that moved nothing (PRD R83)", () => {
+  it("words a ticket report by the keys the server names tickets with: a move from its ad-hoc ticket, or a request that moved nothing (PRD R83)", () => {
     const report = { type: 'ticket-reported', source: 'github', sourceKey: '77', playbook: 'dev:fix' } as const;
 
     expect(assignmentLine({ ...report, from: { sourceKey: '3', repoRoot: 'D:/git/app' } }, 4, key)).toEqual({ category: 'report', icon: 'issues', text: 'Moved this work from adhoc/3 in D:/git/app to github/77 as dev:fix', says: ['*'] });

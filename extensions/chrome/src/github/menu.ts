@@ -96,7 +96,7 @@ function menuItem(template: Element, slot: string, label: string, iconPath: stri
 }
 
 /**
- * Keeps Switchboard's items after a divider at the bottom of a card's More actions menu or a table row's Row actions menu, for a card whose issue the hub lists:
+ * Keeps Switchboard's items after a divider at the bottom of a card's More actions menu or a table row's Row actions menu, for a card whose issue the server lists:
  * Open in Switchboard (PRD R69), and outside Done, Snooze in Switchboard or, on a snoozed card, Unsnooze in Switchboard (PRD R66).
  * Items that already match the card are left alone, so a pass that changes nothing makes no mutation. A menu without a plain
  * GitHub item to copy gets none.

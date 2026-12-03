@@ -15,7 +15,7 @@ const gitTimeout = { timeout: ciTimeouts.testTimeout ?? (process.platform === 'w
 
 describe('the pre-commit hook with only workspace files staged', gitTimeout, () => {
   const PRECOMMIT = fileURLToPath(new URL('../../../tools/precommit.mjs', import.meta.url));
-  // The hook's `narrow` list names web and hub.
+  // The hook's `narrow` list names web and server.
   const WORKSPACES = { 'packages/core': '@switchboard/core', 'packages/web': '@switchboard/web', 'packages/server': '@switchboard/server', 'packages/claude': '@switchboard/claude' };
 
   /**

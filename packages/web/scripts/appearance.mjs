@@ -121,7 +121,7 @@ const capture = (run, part, dir) =>
   });
 
 // Every run captures into current; a baseline replaces appearance/baseline only once every check passed. The runs and their parts capture at
-// once: each part has its own browser, profile folder, fake hub on a port the system picks and log, and a run's parts share its shots folder.
+// once: each part has its own browser, profile folder, fake server on a port the system picks and log, and a run's parts share its shots folder.
 const target = join(ROOT, 'current');
 const failed = [];
 

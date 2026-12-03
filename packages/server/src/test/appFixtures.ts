@@ -4,10 +4,10 @@ import type { Exec } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createHubApp, parseAction, parseReport } from '../app.js';
+import { createServerApp, parseAction, parseReport } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
-import { postToHub } from '../lifecycle/client.js';
+import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
 import type { RouteContext, RouteHandler } from '../routes/http.js';
 import { declared } from '../routes/test/declared.js';
@@ -15,10 +15,10 @@ import { SOURCE_SET } from '@switchboard/protocol/listHeaderRoutes';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
 import { appServerRunner, tempHome, until } from './helpers.js';
-import type { HubApp } from '../lifecycle/serve.js';
+import type { ServerApp } from '../lifecycle/serve.js';
 import type { RuntimeDeps } from '../runtime.js';
 
-/** The hub's answer to a declared route's body, as its router passes the body on once the caller's access and page key check out. */
+/** The server's answer to a declared route's body, as its router passes the body on once the caller's access and page key check out. */
 /** By default the caller is this computer's page that holds the body's `window`. */
 export const routeOf =
   (app: { routes?: readonly RouteHandler[] | undefined }, path: string) =>
@@ -28,7 +28,7 @@ export const routeOf =
     return handler.answer(body, context).then((reply) => declared(handler.route, reply));
   };
 /** A page's source icon, which turns a source on or off as the list header posts it. */
-export const toggleSource = (app: HubApp, body: Record<string, unknown>) => routeOf(app, SOURCE_SET.path)(body);
+export const toggleSource = (app: ServerApp, body: Record<string, unknown>) => routeOf(app, SOURCE_SET.path)(body);
 
 
 
@@ -53,7 +53,7 @@ afterEach(async () => {
   temp.remove();
 });
 
-/** Answers only the hub's Node.js check. */
+/** Answers only the server's Node.js check. */
 export const noCli: Exec = async (file, args) => {
   if (file === 'node' && args.join(' ') === '--version') {
     return { code: 0, stdout: 'v24.0.0\n', stderr: '', missing: false, timedOut: false };
@@ -79,8 +79,8 @@ export function writeSettings(settings: unknown): void {
 
 
 export async function start(log: (line: string) => void = () => {}) {
-  // A settings file the hub cannot use leaves the default installHooks on, so the Codex hooks' trust exchange is stubbed too.
-  const app = await createHubApp({ home: temp.home, log, deps: { exec: noCli, runners: { codex: fakeCodex().codex! } } });
+  // A settings file the server cannot use leaves the default installHooks on, so the Codex hooks' trust exchange is stubbed too.
+  const app = await createServerApp({ home: temp.home, log, deps: { exec: noCli, runners: { codex: fakeCodex().codex! } } });
   closers.push(() => app.close());
 
   return app;

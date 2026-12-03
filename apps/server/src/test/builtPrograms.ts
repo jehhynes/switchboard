@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Attachment, HolderClient, parseHolderRecord, recordPath } from '@switchboard/holder';
 import type { HolderRecord } from '@switchboard/holder';
-import { withoutRealAgents } from './hubProcess.js';
+import { withoutRealAgents } from './serverProcess.js';
 
 /**
  * The Built holder tests (docs/testing.md), on a build folder that `folder` names once it is ready: apps/server's standalone
@@ -109,21 +109,21 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
       client.close();
     }, 30_000);
 
-    it.runIf(process.platform === 'win32')('starts the hub and the holder without the native binary, and fails only a spawn, with the reason', async () => {
+    it.runIf(process.platform === 'win32')('starts the server and the holder without the native binary, and fails only a spawn, with the reason', async () => {
       for (const folder of ['prebuilds/win32-x64', 'build/Release']) {
         rmSync(join(holderDir(), 'node_modules', 'node-pty', folder, 'conpty.node'), { force: true });
       }
 
-      const home = join(scratch(), 'home-hub');
+      const home = join(scratch(), 'home-server');
 
       mkdirSync(home);
-      // As the hub spawn tests do: its own Claude and Codex homes, and a PATH with no real Claude or Codex.
-      run(join(folder(), 'hub.js'), [`--home=${home}`, '--browser-port=0', '--page-port=0'], {
+      // As the server spawn tests do: its own Claude and Codex homes, and a PATH with no real Claude or Codex.
+      run(join(folder(), 'server.js'), [`--home=${home}`, '--browser-port=0', '--page-port=0'], {
         ...withoutRealAgents(),
         CLAUDE_CONFIG_DIR: join(home, '.claude'),
         CODEX_HOME: join(home, '.codex'),
       });
-      await until(() => (existsSync(join(home, '.switchboard', 'hub.json')) ? true : null), 'hub record');
+      await until(() => (existsSync(join(home, '.switchboard', 'server.json')) ? true : null), 'server record');
 
       const holderFolder = join(scratch(), 'home-native');
 

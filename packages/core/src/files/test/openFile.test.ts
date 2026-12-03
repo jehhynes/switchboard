@@ -10,7 +10,7 @@ let dir: string;
 let root: string;
 
 beforeEach(() => {
-  dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'hub-files-')));
+  dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'server-files-')));
   root = join(dir, 'root');
   mkdirSync(join(root, 'sub'), { recursive: true });
   mkdirSync(join(dir, 'outside'), { recursive: true });

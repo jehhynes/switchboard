@@ -38,7 +38,7 @@ describe('OperationQueries', () => {
       expect(store.operations.find('a', 'new-session', 'one')).toEqual({ input: 'i1', result: '{"workItemId":1}' });
       // Another sign-in or command has its own operations.
       expect(store.operations.find('b', 'new-session', 'one')).toBeNull();
-      expect(store.operations.find('a', 'page-conversation', 'one')).toBeNull();
+      expect(store.operations.find('a', 'page-session', 'one')).toBeNull();
       expect(() => store.operations.save('a', 'new-session', 'one', { input: 'i2', result: '{}' }, 2_000)).toThrow();
       expect(store.operations.find('a', 'new-session', 'one')).toEqual({ input: 'i1', result: '{"workItemId":1}' });
       // A save drops the operations older than they are kept.

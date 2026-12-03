@@ -5,7 +5,7 @@ import type { ChangesList } from '../../changes/changes.js';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
-import { hubAnswer } from '../../test/pageFixtures.js';
+import { serverAnswer } from '../../test/pageFixtures.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -155,7 +155,7 @@ describe('the Changes file view', () => {
         return { status, ok: status === 200, headers: new Headers(answer.etag === undefined ? {} : { ETag: answer.etag }), json: async () => answer.body } as unknown as Response;
       }
 
-      return { status: 200, ok: true, headers: new Headers(), json: async () => hubAnswer(url, init) } as unknown as Response;
+      return { status: 200, ok: true, headers: new Headers(), json: async () => serverAnswer(url, init) } as unknown as Response;
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module, filePollMs, loadMermaid });
     const source = FakeSource.last!;

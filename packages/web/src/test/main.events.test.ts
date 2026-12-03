@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodePageEvent, PAGE_EVENTS } from '@switchboard/protocol/events';
 import { startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { artifact, FakeSource, listGroup, listRow, message, scope, session, hubAnswer } from './pageFixtures.js';
+import { artifact, FakeSource, listGroup, listRow, message, scope, session, serverAnswer } from './pageFixtures.js';
 import { UNDECLARED } from '../../scripts/browser-process.mjs';
 
 describe('the page stream events', () => {
@@ -39,7 +39,7 @@ describe('the page stream events', () => {
     });
 
     const start = () => {
-      const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => '' }) as unknown as Response);
+      const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
       const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
 
       return { page, source: FakeSource.last! };
@@ -55,7 +55,7 @@ describe('the page stream events', () => {
 
       source.emit('message', { message: { ...message('m2', 2), ord: 'second' } });
       source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 7 as unknown as string })])] });
-      expect(warn.mock.calls).toEqual([['Switchboard: the hub sent an event in another form: message: message: ord: Expected a number.'], ['Switchboard: the hub sent an event in another form: list: groups: [0] rows: [0] title: Expected text.']]);
+      expect(warn.mock.calls).toEqual([['Switchboard: the server sent an event in another form: message: message: ord: Expected a number.'], ['Switchboard: the server sent an event in another form: list: groups: [0] rows: [0] title: Expected text.']]);
       // The form the web tests' setup and the browser checks watch for.
       expect(warn.mock.calls.filter(([text]) => UNDECLARED.test(String(text)))).toHaveLength(2);
       expect(shown()).toEqual(['m1']);

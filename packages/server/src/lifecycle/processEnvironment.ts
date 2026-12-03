@@ -1,5 +1,5 @@
 /**
- * Removes `NO_COLOR` and `FORCE_COLOR` from the hub's own environment at startup, before it starts a holder, a session or another hub. A
+ * Removes `NO_COLOR` and `FORCE_COLOR` from the server's own environment at startup, before it starts a holder, a session or another server. A
  * Claude session's Bash tool sets `NO_COLOR=1`, and a held Claude Code without colour draws its suggested prompt as typed text (mechanics M149).
  */
 export function dropColourOverrides(env: NodeJS.ProcessEnv): void {
@@ -10,7 +10,7 @@ export function dropColourOverrides(env: NodeJS.ProcessEnv): void {
   }
 }
 
-/** Remove VS Code window and build variables so the hub and the CLIs it starts do not target the originating window (GC M26, M49). */
+/** Remove VS Code window and build variables so the server and the CLIs it starts do not target the originating window (GC M26, M49). */
 export function spawnEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const result: NodeJS.ProcessEnv = {};
 

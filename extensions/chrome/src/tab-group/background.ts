@@ -1,10 +1,10 @@
 import { GROUP_TITLE, answerLink, linkOpener, linkRequest, placedKinds } from './tabs.js';
 import type { Tabs } from './tabs.js';
-import type { HubRoutes } from '../bridge/hub.js';
+import type { ServerRoutes } from '../bridge/server.js';
 import type { MessageHandler } from '../bridge/messages.js';
 import type { IframeSender } from '../embedding/iframe.js';
 
-export function tabGroupHandler(routes: Promise<HubRoutes>): MessageHandler<IframeSender> {
+export function tabGroupHandler(routes: Promise<ServerRoutes>): MessageHandler<IframeSender> {
   const kinds = placedKinds(chrome.storage.session);
   const tabs: Tabs = {
     window: () => chrome.windows.getLastFocused({ windowTypes: ['normal'] }).then((window) => window.id ?? null, () => null),
@@ -55,7 +55,7 @@ export function tabGroupHandler(routes: Promise<HubRoutes>): MessageHandler<Ifra
     if (String((message as { type?: unknown } | null)?.type).startsWith('iframe-')) return false;
     const link = linkRequest(message);
 
-    void routes.then(async (hub) => sendResponse(link !== null ? await answerLink(link, sender.origin, hub.origin, open) : null));
+    void routes.then(async (server) => sendResponse(link !== null ? await answerLink(link, sender.origin, server.origin, open) : null));
     return true;
   };
   chrome.tabs.onRemoved.addListener((tabId) => {

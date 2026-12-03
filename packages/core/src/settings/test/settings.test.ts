@@ -161,7 +161,7 @@ describe('parseSettings', () => {
     expect(loaded({ dock: {} })).toMatchObject({ warnings: [unused('dock')] });
     expect(loaded({ dock: 'review' })).toMatchObject({ warnings: [unused('dock')] });
     expect(loaded({ web: { chromePane: true } })).toMatchObject({ warnings: [unused('web.chromePane')] });
-    // Spoken replies, spoken alerts, personas and the hub's dictation were removed; their settings load with any value.
+    // Spoken replies, spoken alerts, personas and the server's dictation were removed; their settings load with any value.
     const retired = ['voice', 'style', 'speed', 'expressive', 'outputDevice', 'halfDuplexTailMs', 'duplex', 'personas', 'playbookPersonas', 'spokenAlerts', 'alertOn', 'alertAnswerSeconds', 'operatorName', 'enabled', 'awayMinutes', 'micIdleMinutes', 'endPauseMs', 'inputDevice', 'matchThreshold', 'pitchLowFactor', 'pitchMinLowShare', 'roomHold', 'roomHoldSeconds'];
     expect(loaded({ voice: { ...Object.fromEntries(retired.map((key, index) => [key, index % 2 === 0 ? 'x' : -1])), needsYouSound: false } })).toMatchObject({
       warnings: retired.map((key) => unused(`voice.${key}`)),

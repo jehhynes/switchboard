@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { listGroup, listRow, message, sendAnswer, reply, session, scope, FakeSource, hubAnswer } from './pageFixtures.js';
+import { listGroup, listRow, message, sendAnswer, reply, session, scope, FakeSource, serverAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
 
 describe('the page against late answers', () => {
@@ -30,7 +30,7 @@ describe('the page against late answers', () => {
 
       const reply = (answer: { status: number; body: unknown }) => ({ status: answer.status, ok: answer.status === 200, json: async () => answer.body, text: async () => '' }) as unknown as Response;
 
-      return held.test(url) ? new Promise<Response>((resolve) => pending.push({ url, resolve: (answer) => resolve(reply(answer)) })) : Promise.resolve(reply({ status: 200, body: hubAnswer(url, init) }));
+      return held.test(url) ? new Promise<Response>((resolve) => pending.push({ url, resolve: (answer) => resolve(reply(answer)) })) : Promise.resolve(reply({ status: 200, body: serverAnswer(url, init) }));
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
 
@@ -135,7 +135,7 @@ describe('the page against late answers', () => {
     page.close();
   });
 
-  it("unlocks a card whose answer was refused after the hub took it", async () => {
+  it("unlocks a card whose answer was refused after the server took it", async () => {
     const { page, source } = start(/send/);
 
     helloFor(source, 1, 3, [reply('r1', 1, { opening: 'Pick:\n- A) x\n- B) y' })]);
@@ -357,7 +357,7 @@ describe('the page against late answers', () => {
     expect(input.value).toBe('Also, fix it');
     key('Enter');
     await flush();
-    // Send stops dictation at once, so words heard after it are not part of the message, and the hub tags the message from `dictated`.
+    // Send stops dictation at once, so words heard after it are not part of the message, and the server tags the message from `dictated`.
     expect(FakeRecognition.last!.aborted).toBe(true);
     expect(mic().getAttribute('data-on')).toBe('true');
     expect(sends().at(-1)).toEqual({ scopeGen: 3, window: 'pk', opId: expect.any(String), sessionId: 's1', launch: 'L', text: 'Also, fix it', dictated: true });
@@ -510,7 +510,7 @@ describe('the page against late answers', () => {
     pending.shift()!.resolve({ status: 200, body: sendAnswer('m5') });
     await flush();
 
-    // A dictated message a stopped hub left unsent comes back dictated; a typed one does not.
+    // A dictated message a stopped server left unsent comes back dictated; a typed one does not.
     source.emit('message', { message: message('m9', 9, { workItemId: 1, origin: 'voice', delivery: 'not-sent', error: 'The holder did not answer.', text: 'run the tests' }), giveBack: true });
     expect(input.value).toBe('run the tests');
     key('Enter');

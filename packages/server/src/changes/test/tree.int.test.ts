@@ -116,7 +116,7 @@ describe('PageTree.tree, ignored entries', gitTimeout, () => {
     expect(reply.etag).toMatch(/^[0-9a-f]{32}$/);
   });
 
-  it('shows .wip alone without folders from the hub', async () => {
+  it('shows .wip alone without folders from the server', async () => {
     const made = ignoring();
 
     expect(((await page(made.root).tree.tree('p')).body as TreeView).ignored).toEqual(['.wip/']);

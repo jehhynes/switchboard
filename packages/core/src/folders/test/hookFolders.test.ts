@@ -3,7 +3,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { hubRunning, lockAddress, scriptFolder, stoppedFolders } from '../hookFolders.js';
+import { serverRunning, lockAddress, scriptFolder, stoppedFolders } from '../hookFolders.js';
 
 describe('scriptHome', () => {
   it('reads the Switchboard folder of each script Switchboard installs, with either slash', () => {
@@ -14,7 +14,7 @@ describe('scriptHome', () => {
 
   it('reads no folder from another script or a folder not named .switchboard', () => {
     expect(scriptFolder('C:/Users/me/.ground-control/hook.mjs')).toBeNull();
-    expect(scriptFolder('C:/Users/me/.switchboard/hub.js')).toBeNull();
+    expect(scriptFolder('C:/Users/me/.switchboard/server.js')).toBeNull();
     expect(scriptFolder('C:/Users/me/.switchboard/tools/hook.mjs')).toBeNull();
     expect(scriptFolder('C:/Users/me/my.switchboard/hook.mjs')).toBeNull();
   });
@@ -25,11 +25,11 @@ describe('lockAddress', () => {
     expect(lockAddress('C:/Users/Me', 'win32')).toBe(lockAddress('c:\\users\\me', 'win32'));
     expect(lockAddress('C:/Users/me', 'win32')).toMatch(/^\\\\\.\\pipe\\switchboard-[0-9a-f]{16}$/);
     expect(lockAddress('C:/Users/me', 'win32')).not.toBe(lockAddress('C:/Users/you', 'win32'));
-    expect(lockAddress('/folder/me', 'linux')).toBe(join('/folder/me', '.switchboard', 'hub.sock'));
+    expect(lockAddress('/folder/me', 'linux')).toBe(join('/folder/me', '.switchboard', 'server.sock'));
   });
 });
 
-describe('hubRunning', () => {
+describe('serverRunning', () => {
   let profile: string;
 
   beforeEach(() => {
@@ -41,22 +41,22 @@ describe('hubRunning', () => {
     rmSync(profile, { recursive: true, force: true });
   });
 
-  it("is true while a process holds the Switchboard folder's lock, as a starting hub does before it writes hub.json, and false after", async () => {
+  it("is true while a process holds the Switchboard folder's lock, as a starting server does before it writes server.json, and false after", async () => {
     const switchboardFolder = join(profile, '.switchboard').replaceAll('\\', '/');
     const lock = createServer((socket) => socket.destroy());
 
-    expect(await hubRunning(switchboardFolder)).toBe(false);
+    expect(await serverRunning(switchboardFolder)).toBe(false);
     await new Promise<void>((done) => lock.listen(lockAddress(profile), done));
-    expect(await hubRunning(switchboardFolder)).toBe(true);
+    expect(await serverRunning(switchboardFolder)).toBe(true);
     await new Promise((done) => lock.close(done));
-    expect(await hubRunning(switchboardFolder)).toBe(false);
+    expect(await serverRunning(switchboardFolder)).toBe(false);
   });
 });
 
 describe('stoppedHomes', () => {
   const profile = 'C:/Users/me';
 
-  it('runs the plan once to learn the folders, and returns those whose hub does not run, checking each once', async () => {
+  it('runs the plan once to learn the folders, and returns those whose server does not run, checking each once', async () => {
     const asked: string[] = [];
     let plans = 0;
     const stopped = await stoppedFolders(
@@ -74,7 +74,7 @@ describe('stoppedHomes', () => {
     expect(asked.sort()).toEqual(['C:/a/.switchboard', 'C:/b/.switchboard']);
   });
 
-  it("never returns the profile's own folder, though its hub is down", async () => {
+  it("never returns the profile's own folder, though its server is down", async () => {
     const own = process.platform === 'win32' ? 'c:\\users\\ME\\.switchboard' : `${profile}/.switchboard`;
     const stopped = await stoppedFolders((stale) => [own, 'C:/a/.switchboard'].map(stale), async () => false, profile);
 

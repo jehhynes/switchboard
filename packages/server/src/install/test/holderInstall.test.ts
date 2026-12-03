@@ -106,7 +106,7 @@ describe('installHolder', () => {
     expect(existsSync(join(switchboardFolder, 'holder', 'notes.json'))).toBe(true);
   });
 
-  it('keeps a build a hub reserved in the last 10 minutes, and removes it once the reservation is older', async () => {
+  it('keeps a build a server reserved in the last 10 minutes, and removes it once the reservation is older', async () => {
     const switchboardFolder = temp();
     const old = 'cccccccccccccccc';
 

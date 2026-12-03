@@ -25,7 +25,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-// The first codex process among the hook's nearest ancestors, with its creation time as the hub reads it.
+// The first codex process among the hook's nearest ancestors, with its creation time as the server reads it.
 function codexProcess() {
   if (process.platform !== 'win32') {
     return codexProcessFromProc();
@@ -221,7 +221,7 @@ function runsScript(hook: unknown, scriptPath: string): boolean {
   return !/\s/.test(node) && NODE_NAME.test(node);
 }
 
-/** The Switchboard folder of an entry that runs a Switchboard script from a Switchboard folder other than this hub's, or null. */
+/** The Switchboard folder of an entry that runs a Switchboard script from a Switchboard folder other than this server's, or null. */
 function otherFolder(hook: unknown, own: readonly string[]): string | null {
   const parts = isRecord(hook) && typeof hook['command'] === 'string' ? /^(\S+) "([^"]+)"$/.exec(hook['command']) : null;
 
@@ -231,7 +231,7 @@ function otherFolder(hook: unknown, own: readonly string[]): string | null {
 /**
  * The hooks.json text with Switchboard's entries added, `{unchanged: true}` when all are there, or why the file is left alone.
  * Other hooks are kept as they are; an earlier Switchboard entry, found by its script, with another Node.js or other settings is replaced in place.
- * An entry that runs a script of another Switchboard folder whose hub is gone (`stale`) is removed, with its group when nothing else is left in it.
+ * An entry that runs a script of another Switchboard folder whose server is gone (`stale`) is removed, with its group when nothing else is left in it.
  */
 export function planCodexHooks(
   text: string | null,

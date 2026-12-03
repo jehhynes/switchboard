@@ -178,7 +178,7 @@ describe('sessions', () => {
       const history = [1, 2, 3, 4].map((id) => before.store.ticketHistory(id));
       before.store.close();
 
-      // The schema before the table: each done report the hub had not confirmed, a settled one included, started its outcome detail.
+      // The schema before the table: each done report the server had not confirmed, a settled one included, started its outcome detail.
       const raw = legacyDb(path);
       withScopeColumns(raw);
       raw.exec(`DROP TABLE doneChecks;

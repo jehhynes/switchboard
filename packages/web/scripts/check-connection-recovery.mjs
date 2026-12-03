@@ -1,5 +1,5 @@
-// Checks the page's offline and error handling against a fake hub in a real headless Chrome or Edge (testing.md § Required checks): a stopped
-// hub behind `tailscale serve` (502), one that hangs, a dropped stream for 1 s and for 10 s, the latter also on a desktop, where the list dims too, a half-open stream, a failed and a slow open, a
+// Checks the page's offline and error handling against a fake server in a real headless Chrome or Edge (testing.md § Required checks): a stopped
+// server behind `tailscale serve` (502), one that hangs, a dropped stream for 1 s and for 10 s, the latter also on a desktop, where the list dims too, a half-open stream, a failed and a slow open, a
 // send whose answer is lost, a restart onto the same and another build, with Update ready clear of the conversation's last item, a failed page.js, a theme.css that fails once and one that keeps failing, icon fonts that fail during an outage and load once it ends or keep failing, a lost sign-in, the route, scroll and draft after a reload, and
 // opening a work item on a wide page, a narrower one and a phone with no column moving.
 // The offline banner, Signed out and Update ready show at each size check-page-layout.mjs draws, in both schemes (sizes).
@@ -27,7 +27,7 @@ if (browsers.length === 0) {
   process.exit(2);
 }
 
-// ---- The fake hub ----
+// ---- The fake server ----
 const now = Date.now();
 const row = (id, title) => ({ workItemId: id, ticketId: id, title, priority: null, time: null, ticket: 'gh ' + id, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null });
 const titles = ['Fix the login redirect', 'Add the export button', 'Tidy the settings page'];
@@ -38,14 +38,14 @@ const items = (id) => Array.from({ length: 30 }, (_, i) => [
   { type: 'message', id: 'm' + id + '-' + i, sessionId: 's' + id, workItemId: id, at: now - 100_000 + i * 2_000, ord: i * 2, provisional: false, withdrawn: false, origin: 'typed', text: 'Work item ' + id + ': message ' + i, delivery: 'sent', error: null },
   { type: 'reply', id: 'r' + id + '-' + i, sessionId: 's' + id, at: now - 99_000 + i * 2_000, ord: i * 2 + 1, provisional: false, kind: 'reply', answers: null, opening: 'Reply ' + i + ' about ' + titles[id - 1] + '.', rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: null },
 ]).flat();
-// The hub's answer to Settings' read of a settings.json that is not valid JSON (readSettingsFile in packages/server/src/settings/config.ts).
-// The hub's providers answer with neither CLI found.
+// The server's answer to Settings' read of a settings.json that is not valid JSON (readSettingsFile in packages/server/src/settings/config.ts).
+// The server's providers answer with neither CLI found.
 const providersAnswer = { defaultProvider: 'claude', providers: [], installed: [], models: {}, modelChoices: {}, error: 'Neither Claude nor Codex is installed.' };
 const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: null, error: 'settings.json is not valid JSON: Unexpected end of JSON input' }, providers: ['claude', 'codex'], templateVariables: [], sourceKinds: ['github'], sourceLabels: { github: 'GitHub' }, inUse: {}, enabled: {}, configDir: 'C:/Users/someone/.switchboard' };
 const fresh = () => ({ down: null, delay: 0, selectFail: false, dropSendOnce: false, failJs: false, failCss: 0, failFonts: false, holdFonts: false, silent: false, build: 'b1', signedOut: false });
 let mode = fresh();
 const streams = new Set();
-// Requests a hanging hub never answered, closed once the scenario ends, since each holds one of the browser's few connections to the host.
+// Requests a hanging server never answered, closed once the scenario ends, since each holds one of the browser's few connections to the host.
 const hung = [];
 /** The font files the page asked for as fonts, in order; the service worker's copies of the shell are not counted. */
 const fontRequests = [];
@@ -85,7 +85,7 @@ const httpServer = createServer(async (req, res) => {
     if (mode.failJs && /^page-[0-9a-f]+\.js$|^page\.js$/.test(name)) return void res.writeHead(502).end();
     if (name.endsWith('.ttf')) {
       if (req.headers['sec-fetch-dest'] === 'font') fontRequests.push(name);
-      // The icon fonts fail as in an outage, the rest of the hub answering.
+      // The icon fonts fail as in an outage, the rest of the server answering.
       if (mode.failFonts) return void res.writeHead(502).end();
       if (mode.holdFonts) return void heldFonts.push(res);
     }
@@ -135,14 +135,14 @@ const httpServer = createServer(async (req, res) => {
     if (name === 'send') {
       sends.push(body.opId);
 
-      // The hub takes the message, and the answer is lost on the way back.
+      // The server takes the message, and the answer is lost on the way back.
       if (mode.dropSendOnce) {
         mode.dropSendOnce = false;
         req.socket.destroy();
         return;
       }
 
-      // The message the hub stored, open until its typing settles.
+      // The message the server stored, open until its typing settles.
       const workItemId = Number(String(body.sessionId).slice(1));
       const message = { type: 'message', id: 'x-' + body.opId, sessionId: body.sessionId, workItemId, at: Date.now(), ord: 1_000 + sends.length, provisional: true, withdrawn: false, origin: 'typed', text: body.text, delivery: 'open', error: null };
 
@@ -150,7 +150,7 @@ const httpServer = createServer(async (req, res) => {
       return;
     }
 
-    // The list header's, the New session form's, the list rows', Held sessions' and the devices' commands answer as the hub's do, and so do a
+    // The list header's, the New session form's, the list rows', Held sessions' and the devices' commands answer as the server's do, and so do a
     // read of earlier items and the page's seen, focus and tabs.
     const answer = name === 'held-list' ? { held: [] } : name === 'held-stop' ? { stopped: body.id } : name === 'held-open' ? { opening: true } : name === 'page-holder-restart' ? { started: true } : name === 'page-pair' ? { url: `https://pc.tail.ts.net/page?t=${'a'.repeat(64)}`, code: 'ABCD-EFGH', host: 'pc.tail.ts.net', expiresAt: Date.now() + 5 * 60_000 } : name === 'page-devices' ? { devices: [] } : name === 'page-device-revoke' ? { revoked: 1 } : name === 'seen' ? { unread: 0 } : name === 'page-focus' ? { focused: body.focused } : name === 'page-tabs' ? { tabs: { tab: typeof body.tab === 'string' ? body.tab : null, closed: body.close === undefined ? [] : [body.close] } } : name === 'history' ? { items: [], more: false } : name === 'page-settings-read' ? settingsRead : ['page-source', 'page-poll', 'page-notice-dismiss', 'row-action', 'pool-action', 'row-move', 'row-command', 'card-draft', 'card-dismiss'].includes(name) ? { done: true } : name === 'row-open' ? { opened: true } : name === 'page-search' ? { rows: [], more: false } : name === 'providers' ? providersAnswer : name === 'page-folders' ? { recent: [], repoRoots: [], worktrees: [], computer: [] } : {};
 
@@ -158,12 +158,12 @@ const httpServer = createServer(async (req, res) => {
     return;
   }
 
-  // The open work item's worktree has no changes, as the hub answers (packages/protocol/src/changeRoutes.ts CHANGES).
+  // The open work item's worktree has no changes, as the server answers (packages/protocol/src/changeRoutes.ts CHANGES).
   if (url.pathname === '/v1/conversation/changes') {
     return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ scopeGen, base: 'b0', head: 'b0', from: 'base', to: 'worktree', commits: [], commitsMore: false, rows: [], stages: { committed: 0, staged: 0, working: 0, untracked: 0 }, shown: 0, total: 0 }));
   }
 
-  // The worktree's files and its branch's stack, read beside its changes, as the hub answers for a clone on a detached HEAD (changeRoutes.ts TREE,
+  // The worktree's files and its branch's stack, read beside its changes, as the server answers for a clone on a detached HEAD (changeRoutes.ts TREE,
   // STACK).
   if (url.pathname === '/v1/conversation/tree') {
     return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ scopeGen, paths: [], ignored: [], more: false }));
@@ -175,7 +175,7 @@ const httpServer = createServer(async (req, res) => {
 
   res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}');
 });
-// The hub's tick, unless a half-open stream is wanted.
+// The server's tick, unless a half-open stream is wanted.
 setInterval(() => {
   if (!mode.silent) for (const stream of streams) stream.write('event: tick\ndata: {}\n\n');
 }, 15_000).unref();
@@ -226,7 +226,7 @@ try {
   let id = 0;
 
   await new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('DevTools refused the connection')); });
-  /** The first answer or event of the fake hub that the page could not read by its declaration, which fails the scenario it came in. */
+  /** The first answer or event of the fake server that the page could not read by its declaration, which fails the scenario it came in. */
   let undeclared = null;
 
   socket.onmessage = (message) => {
@@ -236,7 +236,7 @@ try {
     replies.get(data.id)?.(data);
   };
 
-  // A page that never loads, as an older build's against a hanging hub, never answers an evaluate: each command gives up after 20 s.
+  // A page that never loads, as an older build's against a hanging server, never answers an evaluate: each command gives up after 20 s.
   const send = async (method, params = {}) => {
     const reply = await new Promise((done, fail) => {
       const timer = setTimeout(() => fail(new Error(method + ' did not answer in 20 s')), 20_000);
@@ -359,7 +359,7 @@ try {
   await scheme('dark');
 
   const scenarios = {
-    // A stopped hub behind tailscale serve answers 502 with an empty body: the kept page shows its own screen, not the browser's error page.
+    // A stopped server behind tailscale serve answers 502 with an empty body: the kept page shows its own screen, not the browser's error page.
     'start-502': async () => {
       const found = [];
 
@@ -373,7 +373,7 @@ try {
       setMode({ down: null });
       return found;
     },
-    // A sleeping PC: the hub never answers. The kept page paints within the race's 3 s, in the theme, then says it cannot reach the hub.
+    // A sleeping PC: the server never answers. The kept page paints within the race's 3 s, in the theme, then says it cannot reach the server.
     'start-hang': async () => {
       const found = [];
 
@@ -424,7 +424,7 @@ try {
       setMode({ failCss: 0 });
       return found;
     },
-    // theme.css keeps failing: the page says it did not load completely, and its Reload page loads it whole once the hub answers.
+    // theme.css keeps failing: the page says it did not load completely, and its Reload page loads it whole once the server answers.
     'stylesheet-failed': async () => {
       const found = [];
 
@@ -473,7 +473,7 @@ try {
       await shot('blip-1s');
       return found;
     },
-    // A 10 s drop, as a hub restart behind tailscale serve: the banner after 4 s, then back in place with no reload.
+    // A 10 s drop, as a server restart behind tailscale serve: the banner after 4 s, then back in place with no reload.
     'lost-10s': async () => {
       const found = [];
 
@@ -487,12 +487,12 @@ try {
       await shot('stream-lost');
       await wait(3_000);
       setMode({ down: null });
-      if (!(await until('document.querySelector(".conn-banner") === null && document.querySelectorAll("#panel .timeline > li").length > 10', 20_000))) found.push('the banner stayed after the hub came back');
+      if (!(await until('document.querySelector(".conn-banner") === null && document.querySelectorAll("#panel .timeline > li").length > 10', 20_000))) found.push('the banner stayed after the server came back');
       if (!(await marked())) found.push('the page reloaded');
       await shot('stream-back');
       return found;
     },
-    // The icon fonts fail during an outage, as a 502 from tailscale serve: once the hub is back the page loads them again, with no reload, and
+    // The icon fonts fail during an outage, as a 502 from tailscale serve: once the server is back the page loads them again, with no reload, and
     // the tab strip has the widths it has with them.
     'font-back': async () => {
       const found = [];
@@ -511,7 +511,7 @@ try {
       await drop();
       if (!(await until('document.querySelector(".conn-banner")', 8_000))) found.push('no offline banner');
       setMode({ down: null, failFonts: false });
-      if (!(await until('document.querySelector(".conn-banner") === null', 20_000))) found.push('the banner stayed after the hub came back');
+      if (!(await until('document.querySelector(".conn-banner") === null', 20_000))) found.push('the banner stayed after the server came back');
       // Each face that failed has a loaded face of its family and range now.
       if (!(await until(JSON.stringify(failed) + '.every((one) => [...document.fonts].some((face) => face.status === "loaded" && face.family + " " + face.unicodeRange === one))', 8_000))) found.push('the fonts did not load after reconnecting: ' + (await evaluate(fontStates)));
       if (!(await until('JSON.stringify(' + tabWidths + ') === ' + JSON.stringify(JSON.stringify(normal)), 3_000))) found.push('the tabs are ' + JSON.stringify(await evaluate(tabWidths)) + ' wide, not ' + JSON.stringify(normal));
@@ -530,7 +530,7 @@ try {
       await drop();
       if (!(await until('document.querySelector(".conn-banner")', 8_000))) found.push('no offline banner');
       setMode({ down: null, holdFonts: false });
-      if (!(await until('document.querySelector(".conn-banner") === null', 20_000))) found.push('the banner stayed after the hub came back');
+      if (!(await until('document.querySelector(".conn-banner") === null', 20_000))) found.push('the banner stayed after the server came back');
       await wait(500);
       heldFonts.splice(0).forEach((res) => res.writeHead(502).end());
       if (!(await until(fontFailed, 3_000))) found.push('no font failed: ' + (await evaluate(fontStates)));
@@ -556,7 +556,7 @@ try {
         await drop();
         if (!(await until('document.querySelector(".conn-banner")', 8_000))) found.push('outage ' + outage + ': no offline banner');
         setMode({ down: null });
-        if (!(await until('document.querySelector(".conn-banner") === null', 20_000))) found.push('outage ' + outage + ': the banner stayed after the hub came back');
+        if (!(await until('document.querySelector(".conn-banner") === null', 20_000))) found.push('outage ' + outage + ': the banner stayed after the server came back');
         await wait(3_000);
         const asked = fontRequests.slice(before).sort();
 
@@ -576,7 +576,7 @@ try {
 
       try {
         await open(1);
-        // The Changes column reads its list once the work item opens; the hub goes down only after it answered, so the shot does not catch
+        // The Changes column reads its list once the work item opens; the server goes down only after it answered, so the shot does not catch
         // the read refused or answered by chance.
         if (!(await until('document.body.innerText.includes("No changes since the merge base.")', 8_000))) found.push('the Changes column did not read its list');
         setMode({ down: 502 });
@@ -589,7 +589,7 @@ try {
         }
         await shot('stream-lost-wide');
         setMode({ down: null });
-        if (!(await until('document.querySelector(".conn-banner") === null', 20_000))) found.push('the banner stayed after the hub came back');
+        if (!(await until('document.querySelector(".conn-banner") === null', 20_000))) found.push('the banner stayed after the server came back');
       } finally {
         setMode({ down: null });
         await send('Emulation.setDeviceMetricsOverride', PHONE);
@@ -660,7 +660,7 @@ try {
               for (const stream of streams) stream.destroy();
               streams.clear();
               if (!(await open(1))) found.push(value + ' ' + size + ': work item 1 did not open');
-              // Where the Changes column shows, the hub changes only after it answered, as in lost-wide.
+              // Where the Changes column shows, the server changes only after it answered, as in lost-wide.
               if (!(await until('(() => { const column = document.querySelector("#detail"); return column === null || column.getClientRects().length === 0 || document.body.innerText.includes("No changes since the merge base."); })()', 8_000))) found.push(value + ' ' + size + ': the Changes column did not read its list');
               setMode(patch);
               await drop();
@@ -678,7 +678,7 @@ try {
 
       return found;
     },
-    // The hub takes a message and its answer is lost: the retry has the same opId, so it is typed once.
+    // The server takes a message and its answer is lost: the retry has the same opId, so it is typed once.
     'send-lost': async () => {
       const found = [];
 

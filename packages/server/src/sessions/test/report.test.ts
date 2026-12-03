@@ -27,7 +27,7 @@ function withAcme() {
 }
 
 describe('the built-in report tools', () => {
-  it('take the report forms the hub and the CLI took before the registry', () => {
+  it('take the report forms the server and the CLI took before the registry', () => {
     expect(parseReport({ sessionId: 's1', kind: 'task', prompt: ' ' })).toEqual({ sessionId: 's1', kind: 'task', prompt: ' ', repo: null, title: null });
     expect(parseReport({ sessionId: 's1', kind: 'approval', prompt: ' ' })).toMatchObject({ prompt: ' ' });
     expect(parseReport({ sessionId: 's1', kind: 'worktree', path: 'wt/1' })).toEqual({ sessionId: 's1', kind: 'worktree', path: 'wt/1' });
@@ -39,7 +39,7 @@ describe('the built-in report tools', () => {
 });
 
 describe('a report tool added by registration alone (target-architecture.md § 5.4)', () => {
-  it('is parsed by the CLI and the hub, and listed in the usage text, only once it is registered', () => {
+  it('is parsed by the CLI and the server, and listed in the usage text, only once it is registered', () => {
     const tools = withAcme();
     const body = reportBody(['acme', 's1', '--note', ' Ready '], null, tools);
 

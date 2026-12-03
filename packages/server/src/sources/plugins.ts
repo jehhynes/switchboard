@@ -6,7 +6,7 @@ import type { Result, Schema, SourcePlugin } from '@switchboard/core';
 import { githubPlugin } from '@switchboard/github';
 import { zohoPlugin } from '@switchboard/zoho';
 
-/** The plugins every hub has. */
+/** The plugins every server has. */
 export const BUILT_IN_PLUGINS: readonly SourcePlugin[] = [githubPlugin, zohoPlugin];
 
 const KIND = /^[a-z0-9][a-z0-9-]*$/;
@@ -124,7 +124,7 @@ export function pluginSet(loaded: ReadonlyArray<[string, Loaded]> = [], initial:
 }
 
 /**
- * Imports the modules the `plugins` setting names (PRD R1). A module is imported once per path, so a changed build loads when the hub
+ * Imports the modules the `plugins` setting names (PRD R1). A module is imported once per path, so a changed build loads when the server
  * restarts. `current` is the set of the settings in force.
  */
 export class PluginRegistry {

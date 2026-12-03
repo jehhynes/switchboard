@@ -3,7 +3,7 @@
 // generic file codicon. Any list of files on the page draws its icons with `FileIcon` or `fileIconClass`.
 import type { VNode } from 'preact';
 
-/** The mapping generate-seti-icons.mjs writes to src/seti/file-icons.json, which the hub serves as /page/file-icons.json. */
+/** The mapping generate-seti-icons.mjs writes to src/seti/file-icons.json, which the server serves as /page/file-icons.json. */
 export interface FileIconMap {
   source: string;
   /** The icon of a file nothing else matches. */

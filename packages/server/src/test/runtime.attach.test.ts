@@ -285,7 +285,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       other.runtime.stop();
     });
 
-    it('names an attach that resumes the session while it runs, and refuses an attach while the hub is paused', async () => {
+    it('names an attach that resumes the session while it runs, and refuses an attach while the server is paused', async () => {
       const resumed = deferred();
       const codeMode = resumer({ resumeHeld: async () => (await resumed.promise, { launchId: 'launch-2' }) });
       const context = await attaching(codeMode);
@@ -490,7 +490,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       context.runtime.stop();
     });
 
-    it('stores the launch before the spawn, so a hub restarted during it holds the live process under that launch', async () => {
+    it('stores the launch before the spawn, so a server restarted during it holds the live process under that launch', async () => {
       const spawned = deferred();
       const never = deferred();
       const codeMode = resumer();
@@ -830,7 +830,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       const cannotType = context.runtime.heldCannotType();
 
-      expect(cannotType).toMatch(/^The terminal holder is from an older build and cannot accept messages from Switchboard\. Open the session in a terminal to type there\. To update it, run \S+ "[^"]+\/\.switchboard\/hub\.js" holder stop --all, review the sessions listed, then run it again with --yes; those sessions will stop\.$/);
+      expect(cannotType).toMatch(/^The terminal holder is from an older build and cannot accept messages from Switchboard\. Open the session in a terminal to type there\. To update it, run \S+ "[^"]+\/\.switchboard\/server\.js" holder stop --all, review the sessions listed, then run it again with --yes; those sessions will stop\.$/);
       expect(context.runtime.heldHolder()).toMatchObject({ protocol: 1 });
       await expect(context.runtime.writeHeld('s1', 'x')).rejects.toThrow(new NotWritten(cannotType!));
       context.runtime.stop();

@@ -1,5 +1,5 @@
 import type { PageRow } from '@switchboard/protocol';
-import { BROWSER_EXTENSION_ID, EXTENSION_PORT } from '@switchboard/core/hubRecord';
+import { BROWSER_EXTENSION_ID, EXTENSION_PORT } from '@switchboard/core/serverRecord';
 import { knownLinkView, type LinkContext, type LinkView } from '@switchboard/core/linkKinds';
 
 /** Must match the key-derived ID verified by extensions/chrome/src/test/manifest.test.ts. */
@@ -11,8 +11,8 @@ export function frameUrl(url: string): boolean {
   try {
     const value = new URL(url);
     const loopback = (host: string): boolean => host === '127.0.0.1' || host === 'localhost';
-    const hub = new URL(location.href);
-    if (value.origin === hub.origin || (loopback(value.hostname) && (value.port === String(EXTENSION_PORT) || (loopback(hub.hostname) && value.protocol === hub.protocol && value.port === hub.port)))) return false;
+    const server = new URL(location.href);
+    if (value.origin === server.origin || (loopback(value.hostname) && (value.port === String(EXTENSION_PORT) || (loopback(server.hostname) && value.protocol === server.protocol && value.port === server.port)))) return false;
     return url.length <= 2048 && (value.protocol === 'http:' || value.protocol === 'https:') && value.username === '' && value.password === '';
   } catch {
     return false;

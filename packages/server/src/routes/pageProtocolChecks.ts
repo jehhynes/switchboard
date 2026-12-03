@@ -1,6 +1,6 @@
 /**
- * The views the hub sends the web page, checked against the fields the page reads (`@switchboard/protocol`, architecture.md § Conversation API):
- * a hub view that no longer carries one of them fails the hub's build, so the page's types cannot drift from what the hub sends.
+ * The views the server sends the web page, checked against the fields the page reads (`@switchboard/protocol`, architecture.md § Conversation API):
+ * a server view that no longer carries one of them fails the server's build, so the page's types cannot drift from what the server sends.
  */
 
 import type { ScreenPrompt } from '@switchboard/conversation';

@@ -11,7 +11,7 @@ const WEEK_AGO = new Date(NOW - 8 * 86_400_000);
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hub-uploads-'));
+  dir = mkdtempSync(join(tmpdir(), 'server-uploads-'));
 });
 
 afterEach(() => {
@@ -92,7 +92,7 @@ describe('files a web page attaches', () => {
   });
 
   it('deletes only its own and the Conversation view\'s files older than a week, never another file, a folder or anything through a link', () => {
-    const target = mkdtempSync(join(tmpdir(), 'hub-uploads-target-'));
+    const target = mkdtempSync(join(tmpdir(), 'server-uploads-target-'));
 
     try {
       for (const name of ['attached-20261101-101010-abcdef-a.txt', 'pasted-20261101-101010-abcdef.png', 'important.txt', 'pasted-20261101-101010-abcdef.png.bak']) {

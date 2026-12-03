@@ -15,7 +15,7 @@ import { EMPTY } from '../../shell/pageState.js';
 import type { SessionView } from '@switchboard/protocol';
 import { PAGE_ASSETS } from '../../../dist/index.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
-import { hubAnswer } from '../../test/pageFixtures.js';
+import { serverAnswer } from '../../test/pageFixtures.js';
 
 class FakeSource {
   static all: FakeSource[] = [];
@@ -390,7 +390,7 @@ describe('the console', () => {
     expect(host.querySelector<HTMLElement>('.console-note')!.hidden).toBe(true);
   });
 
-  it('sends a long paste in order in pieces the hub takes, and drops what follows a refused piece, saying how much', async () => {
+  it('sends a long paste in order in pieces the server takes, and drops what follows a refused piece, saying how much', async () => {
     let calls = 0;
     const { host, term, typed } = mounted(async (data) => (data !== '' && ++calls === 2 ? 'The session has ended.' : null));
     const paste = 'a'.repeat(CONSOLE_INPUT_CHARS) + '\u{1F600}' + 'b'.repeat(CONSOLE_INPUT_CHARS);
@@ -997,7 +997,7 @@ describe('the Console tab', () => {
     );
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
-      return { status: 200, ok: true, json: async () => hubAnswer(url, init, { done: true }), text: async () => '' } as unknown as Response;
+      return { status: 200, ok: true, json: async () => serverAnswer(url, init, { done: true }), text: async () => '' } as unknown as Response;
     });
 
     document.body.replaceChildren(root);
@@ -1045,7 +1045,7 @@ describe('the Console tab', () => {
         },
       }),
     );
-    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init, { done: true }), text: async () => '' }) as unknown as Response);
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init, { done: true }), text: async () => '' }) as unknown as Response);
     const width = window.innerWidth;
 
     window.innerWidth = 900;
@@ -1152,7 +1152,7 @@ describe('loading the console', () => {
     return loading;
   };
 
-  it('gives the console once both its script and its styles load, and none when either fails, as after a hub update', async () => {
+  it('gives the console once both its script and its styles load, and none when either fails, as after a server update', async () => {
     const module = { mountConsole: () => null } as unknown as ConsoleModule;
 
     (globalThis as { switchboardConsole?: ConsoleModule }).switchboardConsole = module;

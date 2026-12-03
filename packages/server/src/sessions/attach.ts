@@ -16,7 +16,7 @@ export interface AttachLink {
 export interface AttachDeps {
   /** The Switchboard session ID. */
   sessionId: string;
-  /** Posts `POST /attach`; a string says why no hub could be asked. */
+  /** Posts `POST /attach`; a string says why no server could be asked. */
   post(body: { sessionId: string }): Promise<{ status: number; error: string | null; body: unknown } | string>;
   /** Attaches to the holder; `Attachment.open` by default. */
   open?(options: AttachOptions): Promise<AttachLink>;
@@ -38,7 +38,7 @@ function isHolder(body: unknown): body is { port: number; token: string; session
 }
 
 /**
- * `hub.js attach <session ID>` (architecture.md § Attach client): attaches the terminal to a Code Mode session through the hub, which resumes it
+ * `server.js attach <session ID>` (architecture.md § Attach client): attaches the terminal to a Code Mode session through the server, which resumes it
  * when it has ended. After an exit, a refusal or a lost connection it waits for Enter and attaches again, so the terminal stays the session's.
  * Resolves 0 once input ends.
  */

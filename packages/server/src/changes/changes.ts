@@ -611,13 +611,13 @@ export async function readChanges(
   };
 }
 
-/** The most bytes of each side of a diff, and of its patch, the hub sends; past them a diff shows its patch alone, or nothing. */
+/** The most bytes of each side of a diff, and of its patch, the server sends; past them a diff shows its patch alone, or nothing. */
 export const SIDE_MAX_BYTES = 4 * 1024 * 1024;
 export const PATCH_MAX_BYTES = 4 * 1024 * 1024;
 /** The most bytes of a patch and both sides together; past it the sides are left out. */
 export const DIFF_MAX_BYTES = 8 * 1024 * 1024;
 
-/** The hub's `diff` answer for one change row (architecture.md § Web page). */
+/** The server's `diff` answer for one change row (architecture.md § Web page). */
 export interface DiffView {
   path: string;
   from?: string;
@@ -756,7 +756,7 @@ export interface PageChangesDeps {
   folders?(scope: PageScope): Promise<string[]>;
 }
 
-/** The hub's `file` answer: a file read whole, on disk or at the base, for the page's file view. */
+/** The server's `file` answer: a file read whole, on disk or at the base, for the page's file view. */
 export interface FileView {
   path: string;
   side: 'disk' | 'base';
@@ -1324,7 +1324,7 @@ export class PageChanges {
     }
 
     if (this.deps.viewed === undefined) {
-      return { status: 409, body: { error: 'This hub keeps no viewed ticks.' } };
+      return { status: 409, body: { error: 'This server keeps no viewed ticks.' } };
     }
 
     const read = await readChanges(scope.cwd!, this.deps.git, false, range);

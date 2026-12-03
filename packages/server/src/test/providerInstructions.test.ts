@@ -20,18 +20,18 @@ describe("the providers' instructions", () => {
     expect(INSTRUCTIONS['codex']).toBe(CODEX_INSTRUCTIONS);
   });
 
-  it('give every contract the hub wrote before they moved into the providers, byte for byte', () => {
+  it('give every contract the server wrote before they moved into the providers, byte for byte', () => {
     const contracts = fixture<{ provider: string; reports: string[]; contract: string }[]>('core/src/reports/test/fixtures/contracts.json');
     const tools = reportTools();
 
     expect(new Set(contracts.map((one) => one.provider))).toEqual(new Set(['claude', 'codex']));
 
     for (const { provider, reports, contract } of contracts) {
-      expect(sessionContract('s-1', 'node "C:/h/hub.js" report', reports, INSTRUCTIONS[provider]!.ask, tools)).toBe(contract);
+      expect(sessionContract('s-1', 'node "C:/h/server.js" report', reports, INSTRUCTIONS[provider]!.ask, tools)).toBe(contract);
     }
   });
 
-  it('give the conversation rules the hub wrote before they moved into the providers, byte for byte', () => {
+  it('give the conversation rules the server wrote before they moved into the providers, byte for byte', () => {
     const rules = fixture<{ provider: string; dir: string; rules: string }[]>('conversation/src/test/fixtures/rules.json');
 
     expect(rules.map((one) => one.provider)).toEqual(['claude', 'claude', 'codex', 'codex']);

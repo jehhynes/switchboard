@@ -4,7 +4,7 @@ import { SLOW_SEND_MS, sentLine } from '../conversation.js';
 
 const steps = (over: Partial<InputSteps> = {}): InputSteps => ({ queuedAt: 0, startedAt: 0, readyAt: 10, waited: null, reads: 3, readMs: 20, pastedAt: 20, echoAt: 40, missed: null, enterAt: 50, enters: 1, confirmedAt: 700, ...over }) as InputSteps;
 
-describe("a sent message's hub log line (operator decision 2026-11-25)", () => {
+describe("a sent message's server log line (operator decision 2026-11-25)", () => {
   it('is a short debug line when the message went quickly and every step was seen', () => {
     expect(sentLine(steps(), 900)).toEqual({ line: 'message sent in 0.9 s', level: 'debug' });
   });

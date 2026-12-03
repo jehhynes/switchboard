@@ -45,7 +45,7 @@ describe('attachment chips', () => {
 });
 
 describe('attachment uploads', () => {
-  it('retries one failed browser request and keeps the attached file when the hub answers', async () => {
+  it('retries one failed browser request and keeps the attached file when the server answers', async () => {
     localStorage.clear();
     const fetch = vi.fn()
       .mockRejectedValueOnce(new TypeError('Load failed'))
@@ -76,7 +76,7 @@ describe('attachment uploads', () => {
     expect(refused).toHaveBeenCalledWith(1, 'shot.png was not attached: Switchboard did not answer (TypeError: Load failed).');
   });
 
-  it('does not retry a hub refusal', async () => {
+  it('does not retry a server refusal', async () => {
     localStorage.clear();
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 }));
     const refused = vi.fn();
@@ -114,7 +114,7 @@ describe('attachment uploads', () => {
     }
   });
 
-  it('drops the chip when the hub answers in a form the declaration does not read', async () => {
+  it('drops the chip when the server answers in a form the declaration does not read', async () => {
     localStorage.clear();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ path: 7 }), { status: 200 }));
@@ -132,7 +132,7 @@ describe('attachment uploads', () => {
     }
   });
 
-  it('gives up on an upload the hub does not answer within its deadline', async () => {
+  it('gives up on an upload the server does not answer within its deadline', async () => {
     localStorage.clear();
     const deadlines: Array<() => void> = [];
     const fetch = vi.fn(() => new Promise<Response>(() => {}));

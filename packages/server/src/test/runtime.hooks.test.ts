@@ -191,7 +191,7 @@ describe('Runtime', () => {
 
     cli.nodeResult = { code: null, stdout: '', stderr: 'spawn node ENOENT', missing: true, timedOut: false };
     await runtime.startup();
-    expect(runtime.snapshot().errors.hooks).toBe("Node.js was not found at node on the PATH Claude Code and Codex get from the hub, so Switchboard's hooks and session reports there cannot run. Install it or set sessions.nodePath.");
+    expect(runtime.snapshot().errors.hooks).toBe("Node.js was not found at node on the PATH Claude Code and Codex get from the server, so Switchboard's hooks and session reports there cannot run. Install it or set sessions.nodePath.");
 
     cli.nodeResult = fail('bad option');
     runtime.reload(config({ nodePath: '/opt/node/bin/node' }));
@@ -241,7 +241,7 @@ describe('Runtime', () => {
     await activity.settled();
 
     expect(cli.nodeEnvs.slice(1).map(firstOnPath).sort()).toEqual([bin, undefined].sort());
-    expect(runtime.snapshot().errors.hooks).toBe("Node.js was not found at node on the PATH Claude Code gets from the hub, so Switchboard's hooks and session reports there cannot run. Install it or set sessions.nodePath.");
+    expect(runtime.snapshot().errors.hooks).toBe("Node.js was not found at node on the PATH Claude Code gets from the server, so Switchboard's hooks and session reports there cannot run. Install it or set sessions.nodePath.");
   });
 
   it("writes a new sessions.nodePath into both agents' hooks and the report command on reload", async () => {
@@ -259,7 +259,7 @@ describe('Runtime', () => {
 
     expect(claudeCommands()).toEqual([node]);
     expect(codex.trustCalls).toBe(2);
-    expect(runtime.reportCommand).toBe(`${node} "${join(home, '.switchboard').replaceAll('\\', '/')}/hub.js" report`);
+    expect(runtime.reportCommand).toBe(`${node} "${join(home, '.switchboard').replaceAll('\\', '/')}/server.js" report`);
   });
 
   it('installs both agents\' hooks when sessions.installHooks turns on, and drops their errors when it turns off', async () => {

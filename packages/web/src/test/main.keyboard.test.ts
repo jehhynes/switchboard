@@ -3,7 +3,7 @@ import type { PageGroup, PageRow } from '@switchboard/protocol';
 import { startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { PAGE_ASSETS } from '@switchboard/web';
-import { hubAnswer } from './pageFixtures.js';
+import { serverAnswer } from './pageFixtures.js';
 
 const css = PAGE_ASSETS['page.css']!.body;
 
@@ -38,7 +38,7 @@ const start = (groups: PageGroup[]): Source => {
     fetch: (async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: JSON.parse(init?.body ?? '{}') });
       if (gate !== null && url.endsWith('/select')) await gate;
-      return { status: refused && url.endsWith('/select') ? 409 : 200, ok: true, json: async () => (refused && url.endsWith('/select') ? { error: 'No longer available.' } : url.endsWith('/row-action') ? { done: true } : hubAnswer(url, init)), text: async () => '' } as Response;
+      return { status: refused && url.endsWith('/select') ? 409 : 200, ok: true, json: async () => (refused && url.endsWith('/select') ? { error: 'No longer available.' } : url.endsWith('/row-action') ? { done: true } : serverAnswer(url, init)), text: async () => '' } as Response;
     }) as typeof fetch,
     openUrl: (url) => opened.push(url),
   });
@@ -449,7 +449,7 @@ it('keeps the selection on the open work item while the focus, a hover or a row 
   expect(root.querySelector('.row-menu')).not.toBeNull();
   expect(marked()).toEqual([['item:1', 'true']]);
   key(document.activeElement as HTMLElement, 'Escape');
-  // Enter opens the focused row, which is selected at once, while it opens, and stays selected once the hub shows it.
+  // Enter opens the focused row, which is selected at once, while it opens, and stays selected once the server shows it.
   el('.row[data-row="item:2"]').focus();
   key(el('.row[data-row="item:2"]'), 'Enter');
   expect(marked()).toEqual([['item:2', 'true']]);
@@ -503,7 +503,7 @@ it('selects a work item before its scope comes, and shows a refusal under the re
   expect(el('.opening-why').textContent).toBe('No longer available.');
 });
 
-it('selects the work item the hub shows by itself, as New session opens one, over the one the page last asked for', async () => {
+it('selects the work item the server shows by itself, as New session opens one, over the one the page last asked for', async () => {
   const source = start([group('review', [row(1), row(2), row(3)])]);
   const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, conversations: [], workItemId: id, cwd: 'D:/scratch', sessionId: null });
   el('.row[data-row="item:2"]').click();

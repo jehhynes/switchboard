@@ -15,7 +15,7 @@ const CHROME_PERMISSIONS = ['downloads', 'storage', 'tabs', 'tabGroups', 'alarms
 
 /**
  * The Chrome manifest changed for Firefox, which runs a background script instead of a service worker, needs an add-on ID, and
- * matches nothing with a match pattern that has a port, so the hub's host permission covers every port of its host (mechanics M52). The Chrome
+ * matches nothing with a match pattern that has a port, so the server's host permission covers every port of its host (mechanics M52). The Chrome
  * pane's `key`, `externally_connectable` and the permissions of the pane and the tab group are left out: Firefox has neither a key-derived ID nor messages
  * from web pages, so it has no pane and does not group the page's links.
  * The version adds the build number to Chrome's, because addons.mozilla.org signs each version once.

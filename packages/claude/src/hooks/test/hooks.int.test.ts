@@ -162,7 +162,7 @@ describe('contract hook', () => {
     });
     await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
     port = (httpServer.address() as AddressInfo).port;
-    writeFileSync(join(dir, 'hub.json'), JSON.stringify({ port, token: 't0k' }));
+    writeFileSync(join(dir, 'server.json'), JSON.stringify({ port, token: 't0k' }));
   });
 
   afterEach(async () => {
@@ -185,7 +185,7 @@ describe('contract hook', () => {
 
   const compact = { session_id: 'native-1', hook_event_name: 'SessionStart', source: 'compact' };
 
-  it("prints the hub's contract for the session as SessionStart context", async () => {
+  it("prints the server's contract for the session as SessionStart context", async () => {
     const result = await run(compact);
 
     expect(result.status).toBe(0);
@@ -201,7 +201,7 @@ describe('contract hook', () => {
     expect(requests).toEqual([{ authorization: 'Bearer t0k', path: '/contract', body: { nativeSessionId: 'native-1', source: 'resume' } }]);
   });
 
-  it('prints nothing and exits 0 for another session, a subagent, bad input, or a hub that is gone', async () => {
+  it('prints nothing and exits 0 for another session, a subagent, bad input, or a server that is gone', async () => {
     reply = { status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } };
     expect(await run(compact)).toEqual({ status: 0, stdout: '' });
 
@@ -217,11 +217,11 @@ describe('contract hook', () => {
     expect(await run(compact)).toEqual({ status: 0, stdout: '' });
     httpServer.listen(0, '127.0.0.1');
 
-    rmSync(join(dir, 'hub.json'));
+    rmSync(join(dir, 'server.json'));
     expect(await run(compact)).toEqual({ status: 0, stdout: '' });
   });
 
-  it("stops waiting for a hub that does not answer before Claude's 10-second hook timeout", async () => {
+  it("stops waiting for a server that does not answer before Claude's 10-second hook timeout", async () => {
     // The installed hook waits 5 seconds; this run waits 300 ms, so the test does not sit out the real wait.
     expect(CONTRACT_HOOK_WAIT_MS).toBe(5_000);
     expect(CONTRACT_HOOK_SOURCE).toContain('signal: AbortSignal.timeout(5000),');

@@ -22,7 +22,7 @@ export interface ReportStore extends FactLog<ReportFact> {
 /** The records read from the session's work item. */
 const ITEM_READS: ReadonlySet<keyof ReportReads> = new Set(['ticketId', 'latest', 'repoRoots', 'followUps']);
 
-/** What the hub loads a report transition's declared records from, besides the store. */
+/** What the server loads a report transition's declared records from, besides the store. */
 export interface ReportConfig {
   /** For the repo roots (PRD R68). */
   settings: Settings;

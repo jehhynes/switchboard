@@ -22,7 +22,7 @@ export type NewSessionEvent = { type: 'new-session'; repoRoot: string; provider?
 /** A live Claude session the operator started outside Switchboard, as the roster lists it (PRD R81). */
 export type RegisterEvent = { type: 'register'; nativeSessionId: string; shortId: string; cwd: string; title: string };
 /**
- * A ticket report: the session's ad-hoc work item continues as the work item of the source's ticket the hub read, with `playbook` when
+ * A ticket report: the session's ad-hoc work item continues as the work item of the source's ticket the server read, with `playbook` when
  * the report names one (PRD R83).
  */
 export type TicketEvent = { type: 'ticket'; sessionId: string; source: string; sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; playbook: string | null };

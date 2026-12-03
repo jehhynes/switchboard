@@ -17,7 +17,7 @@ const SESSION = '0f1e2d3c-aaaa-bbbb-cccc-000000000001';
 const CLAUDE = claudeTempName();
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hub-local-'));
+  dir = mkdtempSync(join(tmpdir(), 'server-local-'));
   work = join(dir, 'work');
   temp = join(dir, 'temp');
   mkdirSync(join(work, '.wip', 'artifacts', 'w1'), { recursive: true });
@@ -129,13 +129,13 @@ describe('allowedPath', () => {
   });
 
   it('never takes a single file inside a never folder, such as the Switchboard folder, by any spelling or link', async () => {
-    const keys = join(dir, 'home', 'hub.json');
+    const keys = join(dir, 'home', 'server.json');
 
     mkdirSync(join(dir, 'home'));
     writeFileSync(keys, '{"token":"fake"}');
     symlinkSync(join(dir, 'home'), join(dir, 'linked-home'), 'junction');
     expect(await allowedPath({ ...roots, files: [keys], never: [join(dir, 'home')] }, keys)).toBeNull();
-    expect(await allowedPath({ ...roots, files: [join(dir, 'linked-home', 'hub.json')], never: [join(dir, 'home')] }, join(dir, 'linked-home', 'hub.json'))).toBeNull();
+    expect(await allowedPath({ ...roots, files: [join(dir, 'linked-home', 'server.json')], never: [join(dir, 'home')] }, join(dir, 'linked-home', 'server.json'))).toBeNull();
     expect(await allowedPath({ ...roots, files: [keys], never: [join(dir, 'missing')] }, keys)).toBeNull();
     expect(await allowedPath({ ...roots, files: [keys], never: [join(dir, 'outside')] }, keys)).toBe(await realpath(keys));
     // Nor through a root that holds it, as a session working in the home folder makes its .switchboard one.
@@ -550,7 +550,7 @@ describe('mainCheckout', () => {
 describe('pasteText', () => {
   const switchboardFolder = (): string => join(dir, 'home');
 
-  // A never folder that does not resolve refuses every single file, so the Switchboard folder exists, as the hub's does.
+  // A never folder that does not resolve refuses every single file, so the Switchboard folder exists, as the server's does.
   beforeEach(() => mkdirSync(switchboardFolder()));
 
   it('reads a drafted text as Copy pastes it, without a byte order mark or trailing whitespace', async () => {

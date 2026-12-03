@@ -11,7 +11,7 @@ export interface ExtensionPort {
 
 /**
  * Extension port, serving each extension route at `/<name>` (packages/core/src/routes/extensionRoutes.ts). A
- * browser extension cannot read `hub.json`, so the port is fixed. It sends no CORS headers, so web pages cannot read it, and it refuses a Host
+ * browser extension cannot read `server.json`, so the port is fixed. It sends no CORS headers, so web pages cannot read it, and it refuses a Host
  * other than the loopback address, against DNS rebinding.
  */
 export function listenExtension(port: number, handlers: readonly ExtensionRouteHandler[]): Promise<ExtensionPort> {
@@ -19,7 +19,7 @@ export function listenExtension(port: number, handlers: readonly ExtensionRouteH
   const httpServer: Server = createServer((request, response) => {
     const listening = (httpServer.address() as { port: number }).port;
     const hosts = new Set([`127.0.0.1:${listening}`, `localhost:${listening}`]);
-    // Split rather than parse, because `new URL` throws on a target such as `//[`, which would end the hub.
+    // Split rather than parse, because `new URL` throws on a target such as `//[`, which would end the server.
     const [path = '', query = ''] = (request.url ?? '').split('?');
     const reply = (status: number, body: unknown) => {
       response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });

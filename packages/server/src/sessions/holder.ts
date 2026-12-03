@@ -12,7 +12,7 @@ import { currentHolderBuild, reserveHolderBuild } from '../install/holderInstall
 export const HOLDER_START_MS = 10_000;
 const POLL_MS = 100;
 
-/** The holder calls the hub makes; `HolderClient` provides them. */
+/** The holder calls the server makes; `HolderClient` provides them. */
 export interface HolderConnection {
   readonly welcome: { protocol: number; build: string; pid: number; features?: string[] };
   readonly compatible: boolean;
@@ -59,7 +59,7 @@ export interface HolderLinkDeps {
   killTree?(pid: number): Promise<{ error: string } | null>;
 }
 
-/** The holder's environment: the hub's without VS Code's runtime and window variables. */
+/** The holder's environment: the server's without VS Code's runtime and window variables. */
 function holderEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !/^(ELECTRON_|VSCODE_)/i.test(name) && name.toUpperCase() !== 'NODE_OPTIONS'));
 }
@@ -80,7 +80,7 @@ function launchDetached(nodePath: string, args: string[], logPath: string): void
 }
 
 /**
- * The hub's link to the terminal holder of its Switchboard folder (architecture.md § Terminal holder): one connection, kept while it lasts. `find(true)` starts
+ * The server's link to the terminal holder of its Switchboard folder (architecture.md § Terminal holder): one connection, kept while it lasts. `find(true)` starts
  * a holder when none runs, and replaces one of another protocol once it holds no live session.
  */
 export class HolderLink {
@@ -388,7 +388,7 @@ export class HolderLink {
     const build = currentHolderBuild(this.deps.switchboardFolder);
 
     if (build === null || !(await reserveHolderBuild(this.deps.switchboardFolder, build))) {
-      return { error: `The terminal holder is not installed in ${join(this.deps.switchboardFolder, 'holder')}; run hub.js install (npm run install-local) to install it.` };
+      return { error: `The terminal holder is not installed in ${join(this.deps.switchboardFolder, 'holder')}; run server.js install (npm run install-local) to install it.` };
     }
 
     try {

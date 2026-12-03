@@ -5,7 +5,7 @@ import { renderMarkdown } from '../../markdown/markdown.js';
 import type { DiffModule } from '../../diff/types.js';
 import { LINK_ANSWER_MS, startPage } from '../../main.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
-import { hubAnswer } from '../../test/pageFixtures.js';
+import { serverAnswer } from '../../test/pageFixtures.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -169,7 +169,7 @@ describe('web links with the browser pane', () => {
 
       const status = url.endsWith('/pane-open') ? (options.paneOpen ?? 200) : 200;
 
-      return { status, ok: status === 200, json: async () => (status === 200 ? hubAnswer(url, init) : { error: 'The Chrome pane is not connected.' }) } as unknown as Response;
+      return { status, ok: status === 200, json: async () => (status === 200 ? serverAnswer(url, init) : { error: 'The Chrome pane is not connected.' }) } as unknown as Response;
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, standalone: () => options.installed, local: options.local ?? true, openUrl: (url) => opened.push(url), toExtension: options.toExtension ?? (async () => ({ ok: true })) });
     const source = FakeSource.last!;
@@ -339,7 +339,7 @@ describe('local file tabs', () => {
 
       const path = new URLSearchParams(url.slice(url.indexOf('?'))).get('path') ?? '';
       // The Changes tab's routes answer an empty list and a tree of one picture, for a folder link that opens the explorer.
-      const changes = url.startsWith('/v1/conversation/changes?') ? { scopeGen: 3, base: 'b0', head: 'c1', from: 'base', to: 'worktree', commits: [], commitsMore: false, rows: [], stages: { committed: 0, staged: 0, working: 0, untracked: 0 }, total: 0, shown: 0 } : url.startsWith('/v1/conversation/tree?') ? { scopeGen: 3, paths: ['.wip/shots/a.png', 'src/a.ts'], ignored: [], more: false } : hubAnswer(url, init);
+      const changes = url.startsWith('/v1/conversation/changes?') ? { scopeGen: 3, base: 'b0', head: 'c1', from: 'base', to: 'worktree', commits: [], commitsMore: false, rows: [], stages: { committed: 0, staged: 0, working: 0, untracked: 0 }, total: 0, shown: 0 } : url.startsWith('/v1/conversation/tree?') ? { scopeGen: 3, paths: ['.wip/shots/a.png', 'src/a.ts'], ignored: [], more: false } : serverAnswer(url, init);
       const answer = url.startsWith('/v1/conversation/local-file?') ? (answers[path] ?? { status: 404, body: { error: 'none' } }) : { status: 200, body: changes };
       if (url.startsWith('/v1/conversation/local-file?')) {
         validators.push((init?.headers as Record<string, string> | undefined)?.['If-None-Match'] ?? null);
@@ -349,7 +349,7 @@ describe('local file tabs', () => {
         await new Promise<void>((resolve) => (held!.release = resolve));
       }
 
-      // The hub's ETag is a hash of the view; the view itself stands for it here.
+      // The server's ETag is a hash of the view; the view itself stands for it here.
       const etag = answer.status === 200 ? JSON.stringify(answer.body) : null;
       const status = etag !== null && (init?.headers as Record<string, string> | undefined)?.['If-None-Match'] === etag ? 304 : answer.status;
 
@@ -372,7 +372,7 @@ describe('local file tabs', () => {
   const tabs = () => [...root.querySelectorAll<HTMLElement>('.local-tab')].map((tab) => [tab.querySelector('.tab-label')!.textContent, tab.classList.contains('selected')]);
   const localGets = () => gets.filter((url) => url.startsWith('/v1/conversation/local-file'));
 
-  it('opens a Markdown file a reply links to in a closable tab, its pictures from the hub and its links in tabs of their own', async () => {
+  it('opens a Markdown file a reply links to in a closable tab, its pictures from the server and its links in tabs of their own', async () => {
     start();
     link('Review').click();
     await flush();
@@ -508,7 +508,7 @@ describe('local file tabs', () => {
     expect(wraps.at(-1)).toBe(false);
   });
 
-  it('opens a file: URI link in a file tab at its line, asking the hub for the decoded path', async () => {
+  it('opens a file: URI link in a file tab at its line, asking the server for the decoded path', async () => {
     answers['D:/w/src/a b.ts'] = { status: 200, body: file({ path: 'D:/w/src/a b.ts', name: 'a b.ts', contents: 'const b = 2;' }) };
     start();
     link('uri').click();
@@ -552,7 +552,7 @@ describe('local file tabs', () => {
     expect(root.querySelector('.timeline')).not.toBeNull();
   });
 
-  it("opens a link on a paired device's page too, and shows why the hub refuses a folder or a file outside the working folder", async () => {
+  it("opens a link on a paired device's page too, and shows why the server refuses a folder or a file outside the working folder", async () => {
     const refusal = { status: 404, body: { error: 'On a paired device, only files in the session’s working folder and its work item’s worktree and repository open, not folders or files elsewhere.' } };
 
     answers['D:/w/.wip/shots/'] = refusal;
@@ -635,7 +635,7 @@ describe('local file tabs', () => {
       expect(files).toHaveLength(1);
     });
 
-    it('keeps what it shows while the hub does not answer or refuses, says when the file is gone, and shows it once it is back', async () => {
+    it('keeps what it shows while the server does not answer or refuses, says when the file is gone, and shows it once it is back', async () => {
       start(true, 10);
       link('Review').click();
       await flush();

@@ -1,13 +1,13 @@
-import type { HubRecord } from '@switchboard/core';
+import type { ServerRecord } from '@switchboard/core';
 import { call } from './http.js';
 
-/** Ask a hub to stop. True when it agreed. */
-export async function stopHub(record: HubRecord): Promise<boolean> {
+/** Ask a server to stop. True when it agreed. */
+export async function stopServer(record: ServerRecord): Promise<boolean> {
   return (await call(record.port, 'POST', '/shutdown', record.token))?.status === 200;
 }
 
-/** Posts JSON to the hub. Null when it does not answer in time; otherwise the status, the error the hub gave if any, and the parsed body. */
-export async function postToHub(record: HubRecord, path: string, body: unknown, timeoutMs: number): Promise<{ status: number; error: string | null; body: unknown } | null> {
+/** Posts JSON to the server. Null when it does not answer in time; otherwise the status, the error the server gave if any, and the parsed body. */
+export async function postToServer(record: ServerRecord, path: string, body: unknown, timeoutMs: number): Promise<{ status: number; error: string | null; body: unknown } | null> {
   const reply = await call(record.port, 'POST', path, record.token, timeoutMs, body);
 
   if (reply === null) {

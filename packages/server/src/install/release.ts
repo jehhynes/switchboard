@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { hubBundlePath, switchboardFolderOf } from '@switchboard/core';
+import { serverBundlePath, switchboardFolderOf } from '@switchboard/core';
 import { installBundle } from './bundle.js';
 import { installHolder } from './holderInstall.js';
 import { installBrowserExtension } from './browserExtension.js';
@@ -14,7 +14,7 @@ export const RELEASE_FILE = 'release.json';
 
 /** The parts a release must carry, each with what an error calls it and whether a part's files hold what it needs. */
 const REQUIRED_PARTS: Record<string, { title: string; holds(files: string[]): boolean }> = {
-  hub: { title: 'the hub bundle', holds: (files) => files.includes('hub.js') },
+  server: { title: 'the server bundle', holds: (files) => files.includes('server.js') },
   holder: { title: 'the terminal holder', holds: (files) => files.includes('holder/holder.js') && files.includes('holder/manifest.json') },
   holderNative: { title: "the terminal holder's native module", holds: (files) => files.some((file) => file.startsWith('holder/') && file.endsWith('.node')) },
   mermaid: { title: 'Mermaid', holds: (files) => files.includes('mermaid/mermaid.min.js') },
@@ -116,14 +116,14 @@ function alive(pid: number): boolean {
 }
 
 /**
- * Installs the release a build folder carries into the Switchboard folder (architecture.md § Hub lifecycle). It copies the files release.json lists into a
+ * Installs the release a build folder carries into the Switchboard folder (architecture.md § Server lifecycle). It copies the files release.json lists into a
  * staging folder of the Switchboard folder and checks each against its hash, so an incomplete or changed release fails before anything installed changes.
  * Then it switches: the holder build first, since its install lock can refuse, then Mermaid, the diff viewer and the browser extension, and
- * the hub bundle last, which a running hub restarts onto. A running holder keeps running from its own build folder. Answers whether the hub
- * bundle changed, or the error; after an error the installed hub bundle is the one before. One install runs at a time in a Switchboard folder, so two cannot
- * leave a hub and holder from different releases: another is refused while it runs.
+ * the server bundle last, which a running server restarts onto. A running holder keeps running from its own build folder. Answers whether the server
+ * bundle changed, or the error; after an error the installed server bundle is the one before. One install runs at a time in a Switchboard folder, so two cannot
+ * leave a server and holder from different releases: another is refused while it runs.
  */
-export async function installRelease(dist: string, home: string): Promise<{ hub: boolean } | { error: string }> {
+export async function installRelease(dist: string, home: string): Promise<{ server: boolean } | { error: string }> {
   const files = readRelease(dist);
 
   if ('error' in files) {
@@ -152,7 +152,7 @@ export async function installRelease(dist: string, home: string): Promise<{ hub:
 }
 
 /** Stages, checks and switches a release while its install holds the lock. */
-async function switchRelease(dist: string, home: string, files: ReleaseFiles): Promise<{ hub: boolean } | { error: string }> {
+async function switchRelease(dist: string, home: string, files: ReleaseFiles): Promise<{ server: boolean } | { error: string }> {
   const stagingRoot = join(switchboardFolderOf(home), 'staging');
   const staged = join(stagingRoot, String(process.pid));
 
@@ -207,7 +207,7 @@ async function switchRelease(dist: string, home: string, files: ReleaseFiles): P
       }
 
       installBrowserExtension(join(staged, 'chrome'), web);
-      return { hub: installBundle(join(staged, 'hub.js'), hubBundlePath(home)) };
+      return { server: installBundle(join(staged, 'server.js'), serverBundlePath(home)) };
     } catch (error) {
       return { error: `The release could not be installed: ${(error as Error).message}` };
     }
@@ -216,7 +216,7 @@ async function switchRelease(dist: string, home: string, files: ReleaseFiles): P
   }
 }
 
-/** Whether a folder is a build folder: one with a hub bundle and a release manifest. */
+/** Whether a folder is a build folder: one with a server bundle and a release manifest. */
 export function isBuildFolder(dist: string): boolean {
-  return existsSync(join(dist, 'hub.js')) && existsSync(join(dist, RELEASE_FILE));
+  return existsSync(join(dist, 'server.js')) && existsSync(join(dist, RELEASE_FILE));
 }

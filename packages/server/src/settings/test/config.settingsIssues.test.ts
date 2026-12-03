@@ -9,8 +9,8 @@ import { pluginSet } from '../../sources/plugins.js';
 import { tempHome } from '../../test/helpers.js';
 
 /**
- * settings.json files, and what the hub made of each before its issues carried paths and scopes: the loaded values, warnings and errors, each
- * check error's message, and the sources whose own keys disable them. The paths and scopes were added from the hub that gives them; the page's
+ * settings.json files, and what the server made of each before its issues carried paths and scopes: the loaded values, warnings and errors, each
+ * check error's message, and the sources whose own keys disable them. The paths and scopes were added from the server that gives them; the page's
  * tests place the same issues on the fields the messages were placed on before.
  */
 const CASES = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'settings-issues.json'), 'utf8')) as Array<{

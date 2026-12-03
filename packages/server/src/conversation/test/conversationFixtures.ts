@@ -28,7 +28,7 @@ import { declaredAnswers } from './sessionRouteCalls.js';
 export let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hub-conversation-'));
+  dir = mkdtempSync(join(tmpdir(), 'server-conversation-'));
 });
 
 afterEach(() => {

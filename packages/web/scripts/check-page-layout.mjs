@@ -134,13 +134,13 @@ if (browsers.length === 0) {
   process.exit(2);
 }
 
-// The providers as the hub describes them, each with its package's own mark, read from its source rather than imported, as the page runs no
+// The providers as the server describes them, each with its package's own mark, read from its source rather than imported, as the page runs no
 // provider code.
 const markOf = (pkg) => /const ICON =\s*'([^']+)'/.exec(readFileSync(fileURLToPath(new URL(`../../${pkg}/src/provider.ts`, import.meta.url)), 'utf8'))[1];
 const PROVIDERS = [{ id: 'claude', label: 'Claude', icon: markOf('claude') }, { id: 'codex', label: 'Codex', icon: markOf('codex') }];
 
 const SOURCE_FIELDS = JSON.parse(readFileSync(new URL('../src/settings/test/fixtures/sourceFields.json', import.meta.url), 'utf8'));
-// Claude's and Codex's settings as the hub sends them, offering the modes this check offered before the providers declared them.
+// Claude's and Codex's settings as the server sends them, offering the modes this check offered before the providers declared them.
 const OFFERED_MODES = { claude: ['default', 'auto'], codex: ['default'] };
 const PROVIDER_SETTINGS = Object.fromEntries(
   Object.entries(JSON.parse(readFileSync(new URL('../src/settings/test/fixtures/providerSettings.json', import.meta.url), 'utf8'))).map(([id, settings]) => [
@@ -149,7 +149,7 @@ const PROVIDER_SETTINGS = Object.fromEntries(
   ]),
 );
 
-// The page with a fake stream and fetch in place of the hub's: a work item with a long conversation, one with none, and the list.
+// The page with a fake stream and fetch in place of the server's: a work item with a long conversation, one with none, and the list.
 const fake = `<script>
 const view = new URLSearchParams(location.search).get('view');
 const hcase = new URLSearchParams(location.search).get('hcase');
@@ -211,7 +211,7 @@ const zohoError = { id: 'source:zoho', class: 'action', text: 'zoho: Zoho Desk r
 const orphanNotice = { id: 'orphans:x', class: 'action', text: '2 held sessions without a work item.', at: minutesAgo(125), dismissible: true, action: { kind: 'held', label: 'Review' } };
 const notices = view === 'notices-1' || view === 'holder' ? [older] : view === 'notices-3' || view === 'notices-open' ? [zohoError, orphanNotice, older] : [];
 const providers = ${JSON.stringify(PROVIDERS)};
-// The hub's providers answer with neither CLI found, as on the machine the checks run on.
+// The server's providers answer with neither CLI found, as on the machine the checks run on.
 const providersAnswer = { defaultProvider: 'claude', providers: [], installed: [], models: {}, modelChoices: {}, error: 'Neither Claude nor Codex is installed.' };
 // The New session form's starting places, none of them on this machine.
 const folderPlaces = { recent: [], repoRoots: [], worktrees: [], computer: [] };
@@ -230,14 +230,14 @@ const groups = [...(everyGroup ? [ready, blocked] : []), { key: 'progress', titl
 const narrow = view === 'narrow' ? 200 : view?.startsWith('narrow-') ? Number(view.slice(7)) : null;
 const listing = view === 'list' || view === 'more-menu' || view === 'row-menu' || inPlace || narrow !== null || ['notices-1', 'notices-3', 'notices-open', 'notice-toast'].includes(view);
 const open = !listing && !view?.startsWith('settings');
-// The opening view asks for work item 1 by its address and the hub never sends its scope, so the placeholder stays (opening.tsx).
+// The opening view asks for work item 1 by its address and the server never sends its scope, so the placeholder stays (opening.tsx).
 const loading = view === 'opening';
 if (narrow !== null) document.head.insertAdjacentHTML('beforeend', '<style>#list { width: ' + narrow + 'px !important; min-width: 0 !important; max-width: none !important; }</style>');
 // A title longer than any header here fits, so the header shows how much of it is left beside the main control.
 const longTitle = 'Call Center dialer stops receiving incoming calls when its registration lapses';
 const scope = open && !loading ? { kind: 'page', key: 'k', folder: 'D:/w', title: longTitle, scopeGen: 3, conversations: [{ workItemId: 1, title: longTitle, sessionId: 's', state: 'idle', conversation: 'full', unread: 0, sessionTitle: 'switchboard · dev:build · github 1' }], workItemId: 1, cwd: 'D:/w', sessionId: 's' } : null;
 const session = { id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, ...(view === 'limited' ? { limit: { until: now + 5_400_000, retry: false } } : {}), ...(view === 'context' ? { provider: 'claude', context: { used: 120000, window: 200000, compactAt: 167000, model: 'claude-opus-4-5' } } : { context: { used: 618_000, window: 1_000_000, compactAt: 967_000, model: 'claude-opus-5-5' } }) };
-// The context meter's details (architecture.md § Context meter), as the hub answers them for a Claude session.
+// The context meter's details (architecture.md § Context meter), as the server answers them for a Claude session.
 // Reset times in each of timeAt's forms, whatever the day the check runs: today's (11:59 PM), another day's this year (Wednesday, September 30, or
 // the 29th on that day) and next year's, the longest.
 const today = new Date();
@@ -280,7 +280,7 @@ class FakeSource {
   constructor() {
     this.listeners = {};
     window.__source = this;
-    // The one-time notice the hub sends after a holder restart that went well, shown as a toast.
+    // The one-time notice the server sends after a holder restart that went well, shown as a toast.
     if (view === 'notice-toast') setTimeout(() => this.emit('notice', { notice: { id: 'holder-restarted:1', text: 'Held sessions restarted and 2 sessions resumed.', at: now } }), 120);
     setTimeout(() => this.emit('hello', { key: 'pk', groups, header, scope, sessions: open && !loading ? [session] : [], items, more: false, state: view === 'history' || view?.startsWith('history-state') ? { id: 'st', sessionId: 's', shortId: 'a3f9', endedAt: hcase === 'ended' ? now - 60000 : null, at: now - 240000, headline: 'Fix built; two tests still failing', body: 'Rebuilt the dialer registration refresh so a lapsed SIP registration renews itself.\\n\\n- **Done:** \`RegistrationMonitor\` renews 30 s before expiry; 14 of 16 tests pass.\\n- **Next:** fix \`Reconnect_AfterLapse_RestoresInbound\` and \`Renew_DuringCall_KeepsCall\`.\\n- **Needs you:** nothing yet.', stale: hcase === 'ended' ? 'session' : hcase === 'turn' ? 'turn' : null, unread: hcase !== 'ended' && hcase !== 'turn' } : view === 'tabs' ? { id: 'st', sessionId: 's', at: now, headline: 'Built', body: 'Built.', stale: null, unread: true } : null, artifacts, unread: 0, ...(view === 'links' ? { settings: { iframeBrowser: true } } : {}) }), 20);
     // The tabs view's artifacts change after the page first shows them, so each is unread until its tab shows it.
@@ -294,7 +294,7 @@ class FakeSource {
   emit(type, data) { for (const listener of this.listeners[type] ?? []) listener({ data: JSON.stringify({ type, ...data }) }); }
 }
 window.EventSource = FakeSource;
-// On the list, the same list again every 120 ms, as a busy hub sends it, and line 2 as each frame starts, that is as the last frame painted it.
+// On the list, the same list again every 120 ms, as a busy server sends it, and line 2 as each frame starts, that is as the last frame painted it.
 // Frames while a web font loads are skipped: a frame can lay out the loaded font before the set's loadingdone, which refits the pills' tab
 // stops (main.ts, fitListLinks), and a font load is not a list sent again.
 if (listing) {
@@ -332,7 +332,7 @@ const historyView = { key: 'gh 1', title: longTitle, url: 'https://github.com/o/
   { key: 'ticket', workItemId: null, title: 'Ticket', status: '', tone: null, facts: ['Assignment, pool, snoozes and worktree'], prompt: null, entries: [he('d1', 1600, { category: 'ticket', icon: 'issues', text: 'Switchboard first saw the ticket, assigned to you' })] },
 ] };
 // Settings reads a file with checkboxes on General and in the playbooks' table.
-// GitHub's and Zoho's settings as their plugins declare them; the hub's tests check that it sends the same.
+// GitHub's and Zoho's settings as their plugins declare them; the server's tests check that it sends the same.
 const SOURCE_FIELDS = ${JSON.stringify(SOURCE_FIELDS)};
 const PROVIDER_SETTINGS = ${JSON.stringify(PROVIDER_SETTINGS)};
 const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: { sessions: { codeMode: true }, web: { tailscale: true }, sources: { github: { repo: 'o/r', logins: ['me'], repoRoot: 'D:/git/r' }, zoho: { orgId: '700000001', agentId: '400000002', tokenCommand: 'zoho-token', scopeField: 'Team', scopeValue: 'Dev', poolTeams: ['Support'], repoRoot: 'D:/git/r' }, wiki: { forum: 'https://example.com/forum', categories: ['Bugs', 'Questions'], repoRoot: 'D:/git/r' } }, schedules: { weekly: { playbook: 'dev:build', repoRoot: 'D:/git/r', every: 'week', day: 'mon', at: '09:00' } }, playbooks: { 'dev:build': { description: 'Build it', template: 'Build.', reports: ['done', 'approval'] }, 'dev:plan': { description: 'Plan it', template: 'Plan.', autoStart: true } } }, error: null }, providers: ['claude', 'codex'], providerSettings: PROVIDER_SETTINGS, providerLabels: { claude: 'Claude', codex: 'Codex' }, templateVariables: [], sourceKinds: ['github', 'zoho', 'wiki'], sourceLabels: { github: 'GitHub', zoho: 'Zoho Desk', wiki: 'Wiki' }, sourceFields: { ...SOURCE_FIELDS, wiki: [{ key: 'forum', label: 'Forum address', type: 'text', help: 'The forum its topics come from.', placeholder: 'https://example.com/forum' }, { key: 'categories', label: 'Categories', type: 'list', help: 'One per line. Only topics in these categories are read.' }, { key: 'includeClosed', label: 'Include closed topics', type: 'boolean', help: 'A closed topic stays yours.', placeholder: 'false' }, { key: 'pageSize', label: 'Page size', type: 'integer', help: 'Topics read per request.', placeholder: '50', advanced: true }] }, inUse: {}, enabled: { github: true, zoho: true, wiki: true }, configDir: 'C:/Users/someone/.switchboard' };
@@ -351,14 +351,14 @@ const changeRoute = (url) => (url.includes('/v1/conversation/changes') ? changes
 const treeOf = (dir) => (dir === '.wip' ? { scopeGen: 3, dir, paths: [], ignored: ['.wip/artifacts/', '.wip/notes.md', '.wip/registration-trace.txt'], more: false } : dir !== null ? { scopeGen: 3, dir, paths: [], ignored: [], more: false } : { scopeGen: 3, paths: [...changesList.rows.map((row) => row.path), 'README.md', 'package.json', 'docs/' + viewed.name], ignored: ['.wip/', 'out/', 'src/dialer/registration.log'], more: false });
 // Held sessions: one of a work item and one without.
 const heldRows = [{ session: 'h1', item: 'gh 1', nativeSessionId: '2f1c0a7e-1d2b-4c3d-9e8f-0a1b2c3d4e5f', cwd: 'D:/git/switchboard.worktrees/some-long-branch-name', state: 'idle', idle: '4m', memory: '182 MB', clients: 1, orphan: false, exited: false, terminal: {} }, { session: 'h2', item: '(no work item)', nativeSessionId: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', cwd: 'D:/git/r', state: 'running', idle: '0s', memory: '240 MB', clients: 0, orphan: true, exited: false, terminal: null }];
-// The selects and controls posted, and in the IN_PLACE views a select's work item soon after its answer, as the hub sends it.
+// The selects and controls posted, and in the IN_PLACE views a select's work item soon after its answer, as the server sends it.
 window.__posts = [];
 window.fetch = async (url, init) => {
   if (String(url).endsWith('/select') || String(url).endsWith('/row-action')) window.__posts.push({ url: String(url), body: JSON.parse(init.body) });
   if (inPlace && String(url).endsWith('/select')) setTimeout(() => window.__source.emit('hello', { key: 'pk', groups, header, scope: { kind: 'page', key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 4, conversations: [{ workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }], workItemId: 1, cwd: 'D:/w', sessionId: 's' }, sessions: [session], items: [], more: false, state: null, artifacts: [], unread: 0 }), 30);
   return answer(url, init);
 };
-// The hub's answers to select, seen, page-focus, page-tabs, a session's prompt read and the Held sessions' and devices' commands, in the form their declarations read, and {} for other commands.
+// The server's answers to select, seen, page-focus, page-tabs, a session's prompt read and the Held sessions' and devices' commands, in the form their declarations read, and {} for other commands.
 const selectionAnswer = (url, init) => { const sent = init && typeof init.body === 'string' ? JSON.parse(init.body) : {}; const name = url.split('?')[0].split('/').pop(); return name === 'select' ? { scopeGen: 4 } : name === 'seen' ? { unread: 0 } : name === 'page-focus' ? { focused: sent.focused } : name === 'page-tabs' ? { tabs: { tab: typeof sent.tab === 'string' ? sent.tab : null, closed: sent.close === undefined ? [] : [sent.close] } } : name === 'prompt' ? { prompt: null } : name === 'held-stop' ? { stopped: sent.id } : name === 'held-open' ? { opening: true } : name === 'page-holder-restart' ? { started: true } : name === 'page-device-revoke' ? { revoked: 1 } : {}; };
 const answer = async (url, init) => ({ status: 200, ok: true, headers: new Headers(), json: async () => (changeRoute(String(url)) ?? (String(url).endsWith('/held-list') ? { held: heldRows } : String(url).endsWith('/page-devices') ? { devices: pairDevices } : String(url).endsWith('/page-pair') ? pairing : String(url).endsWith('/page-history') ? { view: historyView, categories: [{ key: 'state', label: 'States', icon: 'pulse' }, { key: 'you', label: 'You', icon: 'account' }, { key: 'session', label: 'Sessions', icon: 'terminal' }, { key: 'report', label: 'Reports', icon: 'comment' }, { key: 'triage', label: 'Triage', icon: 'filter' }, { key: 'ticket', label: 'Ticket', icon: 'issues' }] } : String(url).endsWith('/page-settings-read') ? settingsRead : String(url).endsWith('/providers') ? providersAnswer : String(url).endsWith('/page-folders') ? folderPlaces : String(url).endsWith('/page-settings-check') ? { issues: [] } : String(url).endsWith('/context-details') ? { details: contextDetails } : ['page-source', 'page-poll', 'page-notice-dismiss', 'row-action', 'pool-action', 'row-move', 'row-command', 'card-draft', 'card-dismiss'].some((name) => String(url).endsWith('/' + name)) ? { done: true } : String(url).endsWith('/row-open') ? { opened: true } : String(url).endsWith('/page-search') ? { rows: [], more: false } : String(url).endsWith('/history') ? { items: [], more: false } : selectionAnswer(String(url), init))), text: async () => (String(url).includes('/v1/conversation/artifact/') ? (fileKind === 'code' ? codeText : planText) : '') });
 const matchMedia = window.matchMedia.bind(window);
@@ -1583,7 +1583,7 @@ function failures(view, size, m) {
 
 const httpServer = createServer((request, response) => {
   const path = new URL(request.url, 'http://x').pathname;
-  // The diff viewer's modules, which the build writes beside the page's (build.mjs) and the hub serves under the page's build.
+  // The diff viewer's modules, which the build writes beside the page's (build.mjs) and the server serves under the page's build.
   const diffFile = /^\/page\/diff\/[^/]+\/([\w./-]+\.(js|json))$/.exec(path);
 
   if (diffFile !== null && !diffFile[1].includes('..') && existsSync(join(DIFF_DIR, diffFile[1]))) {
@@ -1656,7 +1656,7 @@ try {
 
   await new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('DevTools refused the connection')); });
   /**
-   * The first answer or event of the fake hub that the page could not read by its declaration, which fails the check; it also fails each DevTools command
+   * The first answer or event of the fake server that the page could not read by its declaration, which fails the check; it also fails each DevTools command
    * waiting then or sent later, as a page that could not read its answer may never draw what a wait looks for.
    */
   let undeclared = null;
@@ -2023,7 +2023,7 @@ try {
           if (held.blurred.page !== 0 || held.blurred.header !== held.header) found.push('the page stayed scrolled after the composer lost the focus: ' + JSON.stringify(held.blurred));
         }
 
-        // The toast and the console's foot, which the fake hub never raises, drawn with their own classes so their touch targets are measured.
+        // The toast and the console's foot, which the fake server never raises, drawn with their own classes so their touch targets are measured.
         if (view === 'conversation') await evaluate(PROBES);
 
         // Every control's touch target, where the view opened and then down each scroller, a view's height at a time, so a control out of

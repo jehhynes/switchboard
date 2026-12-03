@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join, posix, resolve, win32 } from 'node:path';
-import { hubConfigPath, readHubConfig, resolveConfigDir, switchboardFolderOf, writeHubConfig } from '@switchboard/core';
+import { serverConfigPath, readServerConfig, resolveConfigDir, switchboardFolderOf, writeServerConfig } from '@switchboard/core';
 
 /**
  * Parses JSON with comments and trailing commas, as VS Code's settings.json allows; null when it is not that. Commas and comment marks
@@ -81,8 +81,8 @@ export function vscodeSettingsPath(deps: ConfigFolderDeps): string {
   return path.join(base, 'Code', 'User', 'settings.json');
 }
 
-/** Where a config folder came from: config.json, the `--config` flag, the running hub, VS Code's setting, or the default. */
-export type ConfigSource = 'file' | 'flag' | 'hub' | 'vscode' | 'default';
+/** Where a config folder came from: config.json, the `--config` flag, the running server, VS Code's setting, or the default. */
+export type ConfigSource = 'file' | 'flag' | 'server' | 'vscode' | 'default';
 
 export type LoadedConfigFolder = { dir: string; source: ConfigSource; notices: string[] } | { error: string };
 
@@ -95,23 +95,23 @@ function readText(path: string): string | null {
 }
 
 /**
- * The config folder the hub uses (architecture.md § Config folder). config.json wins, so a `--config` that differs is ignored with a notice; a
- * config.json that cannot be used is an error, so the hub never falls back to a folder without the operator's playbooks. Without config.json the
- * folder is imported once, from `--config`, the running hub's folder (which a login entry or an earlier start chose), VS Code's `switchboard.configDir` (read only), else the Switchboard folder,
+ * The config folder the server uses (architecture.md § Config folder). config.json wins, so a `--config` that differs is ignored with a notice; a
+ * config.json that cannot be used is an error, so the server never falls back to a folder without the operator's playbooks. Without config.json the
+ * folder is imported once, from `--config`, the running server's folder (which a login entry or an earlier start chose), VS Code's `switchboard.configDir` (read only), else the Switchboard folder,
  * and written to config.json unless \`persist\` is false, as for a dry run.
  */
 export function loadConfigFolder(deps: ConfigFolderDeps, flag: string | null, options: { persist?: boolean; running?: string | null } = {}): LoadedConfigFolder {
   const persist = options.persist ?? true;
-  const file = readHubConfig(deps.home);
+  const file = readServerConfig(deps.home);
   const notices: string[] = [];
 
   if (file !== null && 'error' in file) {
-    return { error: `${file.error}; fix it, or run hub.js config set configDir <folder>` };
+    return { error: `${file.error}; fix it, or run server.js config set configDir <folder>` };
   }
 
   if (file !== null) {
     if (flag && resolve(flag) !== file.dir) {
-      notices.push(`--config=${flag} is ignored: ${hubConfigPath(deps.home)} names ${file.dir}; hub.js config set configDir <folder> changes it.`);
+      notices.push(`--config=${flag} is ignored: ${serverConfigPath(deps.home)} names ${file.dir}; server.js config set configDir <folder> changes it.`);
     }
 
     return { dir: file.dir, source: 'file', notices };
@@ -123,7 +123,7 @@ export function loadConfigFolder(deps: ConfigFolderDeps, flag: string | null, op
     }
 
     if (options.running) {
-      return { dir: resolve(options.running), source: 'hub' };
+      return { dir: resolve(options.running), source: 'server' };
     }
 
     const settingsPath = vscodeSettingsPath(deps);
@@ -151,10 +151,10 @@ export function loadConfigFolder(deps: ConfigFolderDeps, flag: string | null, op
 
   try {
     if (persist) {
-      writeHubConfig(deps.home, found.dir);
+      writeServerConfig(deps.home, found.dir);
     }
   } catch (error) {
-    notices.push(`${hubConfigPath(deps.home)} could not be written, so the config folder is imported again at the next start: ${String(error)}`);
+    notices.push(`${serverConfigPath(deps.home)} could not be written, so the config folder is imported again at the next start: ${String(error)}`);
   }
 
   return { ...found, notices };
@@ -163,26 +163,26 @@ export function loadConfigFolder(deps: ConfigFolderDeps, flag: string | null, op
 const SOURCES: Record<ConfigSource, string> = {
   file: 'from config.json',
   flag: 'imported from --config',
-  hub: 'imported from the running hub',
+  server: 'imported from the running server',
   vscode: "imported from VS Code's switchboard.configDir",
   default: 'the Switchboard folder, since nothing named another',
 };
 
-export const CONFIG_USAGE = 'Usage: hub.js config [get configDir | set configDir <folder>]\n';
+export const CONFIG_USAGE = 'Usage: server.js config [get configDir | set configDir <folder>]\n';
 
 export interface ConfigCli extends ConfigFolderDeps {
-  /** The running hub's config folder, or null when none answers. */
+  /** The running server's config folder, or null when none answers. */
   running(): Promise<string | null>;
-  /** `hub.js restart`: restarts the running hub, so it reads config.json again, and answers its exit code. */
+  /** `server.js restart`: restarts the running server, so it reads config.json again, and answers its exit code. */
   restart(): Promise<number>;
   out(text: string): void;
   err(text: string): void;
 }
 
 /**
- * `hub.js config`: shows the config folder, prints it alone with `get configDir`, or sets it with `set configDir <folder>` and restarts a running
- * hub that reads another folder (architecture.md § Config folder). Exit codes: 0 done, 1 usage or refused, 3 config.json could not be used or
- * written, or as `hub.js restart`.
+ * `server.js config`: shows the config folder, prints it alone with `get configDir`, or sets it with `set configDir <folder>` and restarts a running
+ * server that reads another folder (architecture.md § Config folder). Exit codes: 0 done, 1 usage or refused, 3 config.json could not be used or
+ * written, or as `server.js restart`.
  */
 export async function runConfig(rest: readonly string[], cli: ConfigCli): Promise<number> {
   const [verb, key, value, ...extra] = rest;
@@ -216,9 +216,9 @@ export async function runConfig(rest: readonly string[], cli: ConfigCli): Promis
     }
 
     try {
-      writeHubConfig(cli.home, resolved.dir);
+      writeServerConfig(cli.home, resolved.dir);
     } catch (error) {
-      cli.err(`${hubConfigPath(cli.home)} could not be written: ${String(error)}\n`);
+      cli.err(`${serverConfigPath(cli.home)} could not be written: ${String(error)}\n`);
       return 3;
     }
 
@@ -227,7 +227,7 @@ export async function runConfig(rest: readonly string[], cli: ConfigCli): Promis
     const running = await cli.running();
 
     if (running === null) {
-      cli.out('The hub reads it when it starts.\n');
+      cli.out('The server reads it when it starts.\n');
       return 0;
     }
 
@@ -255,10 +255,10 @@ export async function runConfig(rest: readonly string[], cli: ConfigCli): Promis
     return 0;
   }
 
-  cli.out(`configDir: ${loaded.dir} (${SOURCES[loaded.source]}, ${hubConfigPath(cli.home)})\n`);
+  cli.out(`configDir: ${loaded.dir} (${SOURCES[loaded.source]}, ${serverConfigPath(cli.home)})\n`);
 
   if (running !== null && running !== loaded.dir) {
-    cli.out(`The running hub reads ${running}; hub.js restart moves it to ${loaded.dir}.\n`);
+    cli.out(`The running server reads ${running}; server.js restart moves it to ${loaded.dir}.\n`);
   }
 
   return 0;

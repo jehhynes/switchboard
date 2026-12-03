@@ -1,12 +1,12 @@
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
-import { answers, hubBundlePath, hubLogPath, lockAddress, logLine, reportTools, reportUsage, switchboardFolderOf, usageLine } from '@switchboard/core';
+import { answers, serverBundlePath, serverLogPath, lockAddress, logLine, reportTools, reportUsage, switchboardFolderOf, usageLine } from '@switchboard/core';
 import type { LogLevel } from '@switchboard/core';
 import { linkKinds } from '@switchboard/core/linkKinds';
 import { githubIssue, githubPullRequest } from '@switchboard/github/links';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { ATTACH_TIMEOUT_MS, BUILT_IN_PROVIDERS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createHubApp, dropColourOverrides, logWriter, findHub, gitBashRoot, handledBody, holdSupervisorLock, HubSupervisor, isSnapshotWorker, pendingHandover, postToHub, readStopped, recordedHubPid, registerTitle, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, stopHub, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody } from '@switchboard/server';
+import { ATTACH_TIMEOUT_MS, BUILT_IN_PROVIDERS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, handledBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, registerTitle, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody } from '@switchboard/server';
 
 declare const __SWITCHBOARD_VERSION__: string | undefined;
 
@@ -14,51 +14,51 @@ declare const __SWITCHBOARD_VERSION__: string | undefined;
 const VERSION = typeof __SWITCHBOARD_VERSION__ === 'string' ? __SWITCHBOARD_VERSION__ : '0.0.0-dev';
 
 const REPORT_TIMEOUT_MS = 10_000;
-/** Longer than the hub's Claude roster read, 15 seconds, which a registration waits for. */
+/** Longer than the server's Claude roster read, 15 seconds, which a registration waits for. */
 const REGISTER_TIMEOUT_MS = 30_000;
 
 /** The report tools the `report` command parses (PRD R23). */
 const REPORT_TOOLS = reportTools();
 
 /**
- * Posts a session command to the running hub, and when the hub answers 503 because it is handing over to a new build, which it does before
- * handling the command, posts it again to the hub that takes over, until `timeoutMs` has passed (architecture.md § Hub lifecycle). Null when no
- * hub answers.
+ * Posts a session command to the running server, and when the server answers 503 because it is handing over to a new build, which it does before
+ * handling the command, posts it again to the server that takes over, until `timeoutMs` has passed (architecture.md § Server lifecycle). Null when no
+ * server answers.
  */
-async function postCommand(home: string, path: string, body: unknown, timeoutMs: number): Promise<Awaited<ReturnType<typeof postToHub>>> {
+async function postCommand(home: string, path: string, body: unknown, timeoutMs: number): Promise<Awaited<ReturnType<typeof postToServer>>> {
   const deadline = Date.now() + timeoutMs;
-  let hub = await findHub(home, timeoutMs);
+  let server = await findServer(home, timeoutMs);
 
   for (;;) {
-    const reply = hub === null ? null : await postToHub(hub, path, body, Math.max(1000, deadline - Date.now()));
+    const reply = server === null ? null : await postToServer(server, path, body, Math.max(1000, deadline - Date.now()));
 
-    if (hub === null || reply === null || reply.status !== 503) {
+    if (server === null || reply === null || reply.status !== 503) {
       return reply;
     }
 
-    const restarting = hub.token;
+    const restarting = server.token;
 
-    hub = null;
+    server = null;
 
-    while (hub === null) {
+    while (server === null) {
       if (Date.now() > deadline) {
         return reply;
       }
 
       await new Promise((done) => setTimeout(done, 250));
 
-      const next = await findHub(home);
+      const next = await findServer(home);
 
-      hub = next !== null && next.token !== restarting ? next : null;
+      server = next !== null && next.token !== restarting ? next : null;
     }
   }
 }
 
-/** Why the hub took no command: the process `hub.json` names runs but the hub did not answer, or none runs. */
-function noHub(home: string): string {
-  const pid = recordedHubPid(home);
+/** Why the server took no command: the process `server.json` names runs but the server did not answer, or none runs. */
+function noServer(home: string): string {
+  const pid = recordedServerPid(home);
 
-  return pid === null ? 'The Switchboard hub is not running' : `The Switchboard hub (pid ${pid}) did not answer`;
+  return pid === null ? 'The Switchboard server is not running' : `The Switchboard server (pid ${pid}) did not answer`;
 }
 
 function flag(argv: readonly string[], name: string): string | null {
@@ -87,7 +87,7 @@ async function ticket(home: string, argv: readonly string[]): Promise<number> {
   const reply = await postCommand(home, '/ticket', native ? { ...body, nativeSessionId: native } : body, REPORT_TIMEOUT_MS);
 
   if (reply === null) {
-    process.stderr.write(`${noHub(home)}; run the command again, which answers the contract of a work item it moved.\n`);
+    process.stderr.write(`${noServer(home)}; run the command again, which answers the contract of a work item it moved.\n`);
     return 2;
   }
 
@@ -102,7 +102,7 @@ async function ticket(home: string, argv: readonly string[]): Promise<number> {
   return 0;
 }
 
-/** Exit codes: 0 recorded, 1 usage, 2 no hub, 3 refused (architecture.md § Session reports). */
+/** Exit codes: 0 recorded, 1 usage, 2 no server, 3 refused (architecture.md § Session reports). */
 async function report(home: string, argv: readonly string[]): Promise<number> {
   if (argv[0] === 'handled') {
     const body = handledBody(argv, REPORT_TOOLS);
@@ -112,7 +112,7 @@ async function report(home: string, argv: readonly string[]): Promise<number> {
     }
     const nativeSessionId = process.env['CLAUDE_CODE_SESSION_ID'];
     const reply = await postCommand(home, '/handled', { ...body, nativeSessionId }, REPORT_TIMEOUT_MS);
-    if (reply === null) { process.stderr.write(`${noHub(home)}.\n`); return 2; }
+    if (reply === null) { process.stderr.write(`${noServer(home)}.\n`); return 2; }
     if (reply.status !== 200) { process.stderr.write(`Refused: ${reply.error ?? reply.status}\n`); return reply.status === 400 ? 1 : 3; }
     process.stdout.write(`${JSON.stringify(reply.body)}\n`);
     return 0;
@@ -128,12 +128,12 @@ async function report(home: string, argv: readonly string[]): Promise<number> {
     return 1;
   }
 
-  // Claude names the reporting copy, so the hub can refuse a copy a fork retired (PRD R78).
+  // Claude names the reporting copy, so the server can refuse a copy a fork retired (PRD R78).
   const native = process.env['CLAUDE_CODE_SESSION_ID'];
   const reply = await postCommand(home, '/report', native ? { ...body, nativeSessionId: native } : body, REPORT_TIMEOUT_MS);
 
   if (reply === null) {
-    process.stderr.write(`${noHub(home)}, so the report was not recorded.\n`);
+    process.stderr.write(`${noServer(home)}, so the report was not recorded.\n`);
     return 2;
   }
 
@@ -167,7 +167,7 @@ async function register(home: string, argv: readonly string[]): Promise<number> 
   const reply = await postCommand(home, '/register', { nativeSessionId: native, title }, REGISTER_TIMEOUT_MS);
 
   if (reply === null) {
-    process.stderr.write(`${noHub(home)}; run the command again, which answers the contract of a session it registered.\n`);
+    process.stderr.write(`${noServer(home)}; run the command again, which answers the contract of a session it registered.\n`);
     return 2;
   }
 
@@ -196,10 +196,10 @@ function attach(home: string, argv: readonly string[]): Promise<number> {
   return runAttach({
     sessionId: argv[0]!,
     post: async (body) => {
-      const hub = await findHub(home);
-      const reply = hub === null ? null : await postToHub(hub, '/attach', body, ATTACH_TIMEOUT_MS);
+      const server = await findServer(home);
+      const reply = server === null ? null : await postToServer(server, '/attach', body, ATTACH_TIMEOUT_MS);
 
-      return reply ?? `${noHub(home)}.`;
+      return reply ?? `${noServer(home)}.`;
     },
     size: () => ({ cols: process.stdout.columns || 120, rows: process.stdout.rows || 40 }),
     write: (text) => process.stdout.write(text),
@@ -218,11 +218,11 @@ function attach(home: string, argv: readonly string[]): Promise<number> {
 function holder(home: string, argv: readonly string[]): Promise<number> {
   return runHolder(argv, {
     post: async (path, body) => {
-      const hub = await findHub(home, REPORT_TIMEOUT_MS);
+      const server = await findServer(home, REPORT_TIMEOUT_MS);
       // A stop waits for the holder's kill, which answers within 15 seconds.
-      const reply = hub === null ? null : await postToHub(hub, path, body, REGISTER_TIMEOUT_MS);
+      const reply = server === null ? null : await postToServer(server, path, body, REGISTER_TIMEOUT_MS);
 
-      return reply ?? noHub(home);
+      return reply ?? noServer(home);
     },
     holder: () => connectHolder(switchboardFolderOf(home)),
     installed: () => currentHolderBuild(switchboardFolderOf(home)),
@@ -245,7 +245,7 @@ function holder(home: string, argv: readonly string[]): Promise<number> {
 
 /**
  * Prints a one-time link to the web page; with `pair`, a pairing link and code for another device; with `devices`, the signed-in devices; with
- * `revoke`, signs every device out, or with an ID that one (architecture.md § Web page, § Remote access). Exit codes: 0 done, 2 no hub, 3 refused.
+ * `revoke`, signs every device out, or with an ID that one (architecture.md § Web page, § Remote access). Exit codes: 0 done, 2 no server, 3 refused.
  */
 async function web(home: string, rest: readonly string[]): Promise<number> {
   const words = rest.filter((argument) => !argument.startsWith('--'));
@@ -253,16 +253,16 @@ async function web(home: string, rest: readonly string[]): Promise<number> {
   const known = verb === 'link' ? words.length === 0 : verb === 'revoke' ? words.length <= 2 : (verb === 'pair' || verb === 'devices') && words.length === 1;
 
   if (!known) {
-    process.stderr.write(`Usage: hub.js web [pair | devices | revoke [<device ID>]]\n`);
+    process.stderr.write(`Usage: server.js web [pair | devices | revoke [<device ID>]]\n`);
     return 1;
   }
 
   const route = verb === 'link' ? '/page/link' : `/page/${verb}`;
-  const hub = await findHub(home, REPORT_TIMEOUT_MS);
-  const reply = hub === null ? null : await postToHub(hub, route, verb === 'revoke' && id !== undefined ? { id } : {}, REPORT_TIMEOUT_MS);
+  const server = await findServer(home, REPORT_TIMEOUT_MS);
+  const reply = server === null ? null : await postToServer(server, route, verb === 'revoke' && id !== undefined ? { id } : {}, REPORT_TIMEOUT_MS);
 
   if (reply === null) {
-    process.stderr.write(`${noHub(home)}.\n`);
+    process.stderr.write(`${noServer(home)}.\n`);
     return 2;
   }
 
@@ -312,39 +312,39 @@ async function web(home: string, rest: readonly string[]): Promise<number> {
 }
 
 /**
- * Installs the release a build folder carries into the Switchboard folder (architecture.md § Hub lifecycle): the running hub restarts onto the hub bundle
- * once quiet, and `--wait` waits for that, as `hub.js restart` does. Run as `apps/server/dist/install/hub.js install` (`npm run install-local`).
- * Exit codes: 0 installed, 1 usage or not a build folder, 3 the release incomplete or not installed, leaving the installed hub bundle, or the
- * config folder not imported, 4 with `--wait`, the hub not restarted within 60 seconds.
+ * Installs the release a build folder carries into the Switchboard folder (architecture.md § Server lifecycle): the running server restarts onto the server bundle
+ * once quiet, and `--wait` waits for that, as `server.js restart` does. Run as `apps/server/dist/install/server.js install` (`npm run install-local`).
+ * Exit codes: 0 installed, 1 usage or not a build folder, 3 the release incomplete or not installed, leaving the installed server bundle, or the
+ * config folder not imported, 4 with `--wait`, the server not restarted within 60 seconds.
  */
 async function install(home: string, rest: readonly string[], bundle: string | undefined): Promise<number> {
   const dist = bundle === undefined ? null : dirname(resolve(bundle));
 
   if (rest.some((argument) => argument !== '--wait') || dist === null) {
-    process.stderr.write('Usage: <build folder>/hub.js install [--wait] [--home=<dir>]\n');
+    process.stderr.write('Usage: <build folder>/server.js install [--wait] [--home=<dir>]\n');
     return 1;
   }
 
-  if (!isBuildFolder(dist) || resolve(dist, 'hub.js') === resolve(hubBundlePath(home))) {
-    process.stderr.write(`Run the hub.js of a Switchboard build folder, such as apps/server/dist/install; ${dist} carries no release manifest.\n`);
+  if (!isBuildFolder(dist) || resolve(dist, 'server.js') === resolve(serverBundlePath(home))) {
+    process.stderr.write(`Run the server.js of a Switchboard build folder, such as apps/server/dist/install; ${dist} carries no release manifest.\n`);
     return 1;
   }
 
-  // Found before the bundle is replaced: once it is, the hub can restart onto it by itself, and then no hub answers for a moment.
-  const running = await findHub(home);
+  // Found before the bundle is replaced: once it is, the server can restart onto it by itself, and then no server answers for a moment.
+  const running = await findServer(home);
   const installed = await installRelease(dist, home);
 
   if ('error' in installed) {
-    process.stderr.write(`${installed.error}\nThe installed hub bundle is unchanged.\n`);
+    process.stderr.write(`${installed.error}\nThe installed server bundle is unchanged.\n`);
     return 3;
   }
 
-  const build = buildOf(hubBundlePath(home));
+  const build = buildOf(serverBundlePath(home));
 
-  process.stdout.write(`${installed.hub ? 'Installed' : 'Already installed:'} hub build ${build} in ${hubBundlePath(home)}.\n`);
+  process.stdout.write(`${installed.server ? 'Installed' : 'Already installed:'} server build ${build} in ${serverBundlePath(home)}.\n`);
 
-  // The installed hub starts on config.json's folder, so import it now (architecture.md § Config folder).
-  // A running hub's folder is what a window or a login entry chose, and its restart onto this build reads config.json.
+  // The installed server starts on config.json's folder, so import it now (architecture.md § Config folder).
+  // A running server's folder is what a window or a login entry chose, and its restart onto this build reads config.json.
   const loaded = loadConfigFolder(configDeps(home), null, { running: running?.configDir ?? null });
 
   if ('error' in loaded) {
@@ -364,25 +364,25 @@ async function install(home: string, rest: readonly string[], bundle: string | u
   }
 
   if (!rest.includes('--wait')) {
-    process.stdout.write(`The running hub (pid ${running.pid}, build ${running.build}) restarts onto it once it is quiet; hub.js restart waits for that.\n`);
+    process.stdout.write(`The running server (pid ${running.pid}, build ${running.build}) restarts onto it once it is quiet; server.js restart waits for that.\n`);
     return failed;
   }
 
-  process.stdout.write(`The running hub (pid ${running.pid}, build ${running.build}) restarts onto it once it is quiet; waiting for that.\n`);
+  process.stdout.write(`The running server (pid ${running.pid}, build ${running.build}) restarts onto it once it is quiet; waiting for that.\n`);
 
-  // Asking reports what the restart waits for, and tries again a build whose successor failed. The hub may already be handing over, having seen
+  // Asking reports what the restart waits for, and tries again a build whose successor failed. The server may already be handing over, having seen
   // the new bundle itself, and then refuses or does not answer; the wait below covers that too.
-  const reply = await postToHub(running, '/restart', {}, REPORT_TIMEOUT_MS);
+  const reply = await postToServer(running, '/restart', {}, REPORT_TIMEOUT_MS);
   const waiting = reply?.status === 200 ? (reply.body as { waiting: string | null }).waiting : null;
 
   if (waiting !== null) {
     process.stdout.write(`It waits until it is quiet: ${waiting}.\n`);
   }
 
-  const found = await newHub(home, running.token);
+  const found = await newServer(home, running.token);
 
   if (found === null) {
-    process.stderr.write(`The hub has not restarted within ${RESTART_WAIT_MS / 1000} seconds; it restarts once it is quiet. See ${hubLogPath(home)}.\n`);
+    process.stderr.write(`The server has not restarted within ${RESTART_WAIT_MS / 1000} seconds; it restarts once it is quiet. See ${serverLogPath(home)}.\n`);
     return 4;
   }
 
@@ -390,15 +390,15 @@ async function install(home: string, rest: readonly string[], bundle: string | u
   return failed;
 }
 
-/** How long `hub.js restart` waits for the new hub. */
+/** How long `server.js restart` waits for the new server. */
 const RESTART_WAIT_MS = 60_000;
 
-/** The hub that took over from the hub with `token`, within `hub.js restart`'s wait, or null. */
-async function newHub(home: string, token: string): Promise<Awaited<ReturnType<typeof findHub>>> {
+/** The server that took over from the server with `token`, within `server.js restart`'s wait, or null. */
+async function newServer(home: string, token: string): Promise<Awaited<ReturnType<typeof findServer>>> {
   for (const deadline = Date.now() + RESTART_WAIT_MS; Date.now() < deadline; ) {
     await new Promise((done) => setTimeout(done, 250));
 
-    const found = await findHub(home);
+    const found = await findServer(home);
 
     if (found !== null && found.token !== token) {
       return found;
@@ -409,20 +409,20 @@ async function newHub(home: string, token: string): Promise<Awaited<ReturnType<t
 }
 
 /**
- * Restarts the running hub onto the installed bundle once it is quiet, and waits for the new hub (architecture.md § Hub lifecycle). Exit codes: 0
- * restarted, 1 usage, 2 no hub, 3 refused, 4 not restarted within 60 seconds.
+ * Restarts the running server onto the installed bundle once it is quiet, and waits for the new server (architecture.md § Server lifecycle). Exit codes: 0
+ * restarted, 1 usage, 2 no server, 3 refused, 4 not restarted within 60 seconds.
  */
 async function restart(home: string, rest: readonly string[]): Promise<number> {
   if (rest.length > 0) {
-    process.stderr.write('Usage: hub.js restart\n');
+    process.stderr.write('Usage: server.js restart\n');
     return 1;
   }
 
-  const hub = await findHub(home, REPORT_TIMEOUT_MS);
-  const reply = hub === null ? null : await postToHub(hub, '/restart', {}, REPORT_TIMEOUT_MS);
+  const server = await findServer(home, REPORT_TIMEOUT_MS);
+  const reply = server === null ? null : await postToServer(server, '/restart', {}, REPORT_TIMEOUT_MS);
 
-  if (hub === null || reply === null) {
-    process.stderr.write(`${noHub(home)}.\n`);
+  if (server === null || reply === null) {
+    process.stderr.write(`${noServer(home)}.\n`);
     return 2;
   }
 
@@ -433,25 +433,25 @@ async function restart(home: string, rest: readonly string[]): Promise<number> {
 
   const { installed, waiting } = reply.body as { installed: string; waiting: string | null };
 
-  process.stdout.write(`Restarting the hub (pid ${hub.pid}, build ${hub.build}) onto build ${installed}${waiting === null ? '' : `; it waits until it is quiet: ${waiting}`}.\n`);
+  process.stdout.write(`Restarting the server (pid ${server.pid}, build ${server.build}) onto build ${installed}${waiting === null ? '' : `; it waits until it is quiet: ${waiting}`}.\n`);
 
-  const found = await newHub(home, hub.token);
+  const found = await newServer(home, server.token);
 
   if (found !== null) {
     process.stdout.write(`Restarted: pid ${found.pid}, build ${found.build}.\n`);
     return 0;
   }
 
-  process.stderr.write(`The hub has not restarted within ${RESTART_WAIT_MS / 1000} seconds; it restarts once it is quiet. See ${hubLogPath(home)}.\n`);
+  process.stderr.write(`The server has not restarted within ${RESTART_WAIT_MS / 1000} seconds; it restarts once it is quiet. See ${serverLogPath(home)}.\n`);
   return 4;
 }
 
-const START_USAGE = `Usage: hub.js start [--config=<dir>] [--no-wait] [${START_FLAGS.filter((name) => name !== 'config').map((name) => `--${name}=<value>`).join('] [')}]\n`;
+const START_USAGE = `Usage: server.js start [--config=<dir>] [--no-wait] [${START_FLAGS.filter((name) => name !== 'config').map((name) => `--${name}=<value>`).join('] [')}]\n`;
 
 /**
- * Starts the installed hub detached, when none runs for the Switchboard folder, with the runtime that runs this command, and waits for it (architecture.md
- * § Hub lifecycle); `--no-wait`, for a login start or a link, returns once it is started. Exit codes: 0 running or started, 1 usage or no
- * installed hub, 4 not started.
+ * Starts the installed server detached, when none runs for the Switchboard folder, with the runtime that runs this command, and waits for it (architecture.md
+ * § Server lifecycle); `--no-wait`, for a login start or a link, returns once it is started. Exit codes: 0 running or started, 1 usage or no
+ * installed server, 4 not started.
  */
 async function start(home: string, rest: readonly string[]): Promise<number> {
   const passed = rest.filter((argument) => argument !== '--no-wait');
@@ -461,17 +461,17 @@ async function start(home: string, rest: readonly string[]): Promise<number> {
     return 1;
   }
 
-  const running = await findHub(home);
+  const running = await findServer(home);
 
   if (running !== null) {
-    process.stdout.write(`The hub is already running: pid ${running.pid}, build ${running.build}, config folder ${running.configDir}.\n`);
+    process.stdout.write(`The server is already running: pid ${running.pid}, build ${running.build}, config folder ${running.configDir}.\n`);
     return 0;
   }
 
-  const bundle = hubBundlePath(home);
+  const bundle = serverBundlePath(home);
 
   if (!existsSync(bundle)) {
-    process.stderr.write(`No hub is installed in ${bundle}; run npm run install-local in the repository, or hub.js install from a build folder, first.\n`);
+    process.stderr.write(`No server is installed in ${bundle}; run npm run install-local in the repository, or server.js install from a build folder, first.\n`);
     return 1;
   }
 
@@ -491,7 +491,7 @@ async function start(home: string, rest: readonly string[]): Promise<number> {
   const child = startDetached(process.execPath, bundle, home, [`--home=${home}`, `--config=${configDir}`, ...passed.filter((argument) => !argument.startsWith('--config='))], { rotate });
 
   if (rest.includes('--no-wait')) {
-    process.stdout.write(`Starting the hub (pid ${child.pid}); its output goes to ${hubLogPath(home)}.\n`);
+    process.stdout.write(`Starting the server (pid ${child.pid}); its output goes to ${serverLogPath(home)}.\n`);
     return 0;
   }
 
@@ -503,24 +503,24 @@ async function start(home: string, rest: readonly string[]): Promise<number> {
   for (const deadline = Date.now() + START_WAIT_MS; Date.now() < deadline; ) {
     await new Promise((done) => setTimeout(done, 100));
 
-    const found = await findHub(home);
+    const found = await findServer(home);
 
     if (found !== null) {
-      process.stdout.write(`Started the hub: pid ${found.pid}, build ${found.build}, config folder ${found.configDir}.\n`);
+      process.stdout.write(`Started the server: pid ${found.pid}, build ${found.build}, config folder ${found.configDir}.\n`);
       return 0;
     }
 
     if (ended.code !== null) {
-      process.stderr.write(`The hub exited with code ${ended.code}; see ${hubLogPath(home)}.\n`);
+      process.stderr.write(`The server exited with code ${ended.code}; see ${serverLogPath(home)}.\n`);
       return 4;
     }
   }
 
-  process.stderr.write(`The hub did not start within ${START_WAIT_MS / 1000} seconds; see ${hubLogPath(home)}.\n`);
+  process.stderr.write(`The server did not start within ${START_WAIT_MS / 1000} seconds; see ${serverLogPath(home)}.\n`);
   return 4;
 }
 
-/** Runs `hub.js autostart` with the real registry or desktop entries (architecture.md § Hub lifecycle). */
+/** Runs `server.js autostart` with the real registry or desktop entries (architecture.md § Server lifecycle). */
 async function autostart(home: string, rest: readonly string[]): Promise<number> {
   return runAutostart(rest, {
     platform: process.platform,
@@ -535,9 +535,9 @@ async function autostart(home: string, rest: readonly string[]): Promise<number>
     home: resolve(home),
     runtime: process.execPath,
     electron: process.versions['electron'] !== undefined,
-    bundle: hubBundlePath(home),
+    bundle: serverBundlePath(home),
     configDir: async (persist) => {
-      const loaded = loadConfigFolder(configDeps(home), null, { persist, running: (await findHub(home))?.configDir ?? null });
+      const loaded = loadConfigFolder(configDeps(home), null, { persist, running: (await findServer(home))?.configDir ?? null });
 
       return 'error' in loaded ? loaded : loaded.dir;
     },
@@ -567,18 +567,18 @@ function configDeps(home: string): { home: string; osHome: string; platform: Nod
 function config(home: string, rest: readonly string[]): Promise<number> {
   return runConfig(rest, {
     ...configDeps(home),
-    running: async () => (await findHub(home))?.configDir ?? null,
+    running: async () => (await findServer(home))?.configDir ?? null,
     restart: () => restart(home, []),
     out: (text) => process.stdout.write(text),
     err: (text) => process.stderr.write(text),
   });
 }
 
-const SUPERVISE_USAGE = `Usage: hub.js supervise [--config=<dir>] [--grace-ms=<ms>] [--check-ms=<ms>] [--restart-delay-ms=<ms>] [${START_FLAGS.filter((name) => name !== 'config').map((name) => `--${name}=<value>`).join('] [')}]\n`;
+const SUPERVISE_USAGE = `Usage: server.js supervise [--config=<dir>] [--grace-ms=<ms>] [--check-ms=<ms>] [--restart-delay-ms=<ms>] [${START_FLAGS.filter((name) => name !== 'config').map((name) => `--${name}=<value>`).join('] [')}]\n`;
 
 /**
- * Runs the supervisor that the autostart task or unit starts: it starts the installed hub again, with this runtime and the config folder `--config`
- * names, else the one config.json names (architecture.md § Config folder), when the hub has gone without `hub.js --stop` (architecture.md § Hub lifecycle), passing on the serving flags as `hub.js start` does. It logs to the hub log. Exit codes: 0 asked to stop or another
+ * Runs the supervisor that the autostart task or unit starts: it starts the installed server again, with this runtime and the config folder `--config`
+ * names, else the one config.json names (architecture.md § Config folder), when the server has gone without `server.js --stop` (architecture.md § Server lifecycle), passing on the serving flags as `server.js start` does. It logs to the server log. Exit codes: 0 asked to stop or another
  * supervisor runs, 1 usage or an Electron runtime.
  */
 async function supervise(home: string, rest: readonly string[]): Promise<number> {
@@ -592,21 +592,21 @@ async function supervise(home: string, rest: readonly string[]): Promise<number>
   }
 
   if (process.platform !== 'win32' && process.platform !== 'linux') {
-    process.stderr.write(`hub.js supervise works on Windows and Linux, not ${process.platform}.\n`);
+    process.stderr.write(`server.js supervise works on Windows and Linux, not ${process.platform}.\n`);
     return 1;
   }
 
   if (process.versions['electron'] !== undefined) {
-    process.stderr.write('Run hub.js supervise with Node.js, so the hubs it starts do not run on an Electron runtime such as VS Code\'s.\n');
+    process.stderr.write('Run server.js supervise with Node.js, so the servers it starts do not run on an Electron runtime such as VS Code\'s.\n');
     return 1;
   }
 
-  const bundle = hubBundlePath(home);
-  // Without --config the hub reads config.json each time it starts, so hub.js config set holds for the hubs this starts too.
+  const bundle = serverBundlePath(home);
+  // Without --config the server reads config.json each time it starts, so server.js config set holds for the servers this starts too.
   const configArgs = named === null ? [] : [`--config=${resolve(named)}`];
   const log = (line: string, level: LogLevel = 'info'): void => {
     try {
-      appendFileSync(hubLogPath(home), logLine(new Date(), level, `supervisor: ${line}`));
+      appendFileSync(serverLogPath(home), logLine(new Date(), level, `supervisor: ${line}`));
     } catch {
       // A log that cannot be written must not stop the supervisor.
     }
@@ -614,18 +614,18 @@ async function supervise(home: string, rest: readonly string[]): Promise<number>
   const grace = flag(rest, 'grace-ms');
   const check = flag(rest, 'check-ms');
   const restartDelay = flag(rest, 'restart-delay-ms');
-  const supervisor = new HubSupervisor({
-    hubLocked: () => answers(lockAddress(home)),
+  const supervisor = new ServerSupervisor({
+    serverLocked: () => answers(lockAddress(home)),
     handover: () => pendingHandover(home) !== null,
     stopped: () => readStopped(home),
     start: () => {
       if (!existsSync(bundle)) {
-        return `no hub is installed in ${bundle}`;
+        return `no server is installed in ${bundle}`;
       }
 
       try {
-        // The supervisor starts a hub only once it found the hub lock free.
-        startDetached(process.execPath, bundle, home, [`--home=${home}`, ...configArgs, ...passed], { rotate: true }).on('error', (error) => log(`the hub did not start: ${error.message}`, 'warn'));
+        // The supervisor starts a server only once it found the server lock free.
+        startDetached(process.execPath, bundle, home, [`--home=${home}`, ...configArgs, ...passed], { rotate: true }).on('error', (error) => log(`the server did not start: ${error.message}`, 'warn'));
         return null;
       } catch (error) {
         return String(error);
@@ -642,7 +642,7 @@ async function supervise(home: string, rest: readonly string[]): Promise<number>
   mkdirSync(switchboardFolderOf(home), { recursive: true });
 
   const lock = await holdSupervisorLock(home, () => {
-    log('stopping: asked by hub.js autostart');
+    log('stopping: asked by server.js autostart');
     supervisor.stop();
   });
 
@@ -651,11 +651,11 @@ async function supervise(home: string, rest: readonly string[]): Promise<number>
     return 0;
   }
 
-  // Checked once the lock is held, so hub.js autostart off either finds this supervisor on its lock or has written the marker first.
+  // Checked once the lock is held, so server.js autostart off either finds this supervisor on its lock or has written the marker first.
   if (existsSync(supervisorOffPath(home))) {
     lock.close();
-    log('not starting: hub.js autostart off removed the supervisor; hub.js autostart on turns it on again');
-    process.stdout.write('hub.js autostart off removed the supervisor; run hub.js autostart on to turn it on again.\n');
+    log('not starting: server.js autostart off removed the supervisor; server.js autostart on turns it on again');
+    process.stdout.write('server.js autostart off removed the supervisor; run server.js autostart on to turn it on again.\n');
     return 0;
   }
 
@@ -666,14 +666,14 @@ async function supervise(home: string, rest: readonly string[]): Promise<number>
     });
   }
 
-  log(`watching the hub for ${home} as pid ${process.pid}, starting it with ${named === null ? 'the config folder config.json names' : `config folder ${resolve(named)}`}`);
+  log(`watching the server for ${home} as pid ${process.pid}, starting it with ${named === null ? 'the config folder config.json names' : `config folder ${resolve(named)}`}`);
   await supervisor.run();
   lock.close();
 
   return 0;
 }
 
-/** Where the serving hub's error lines go: its standard error, or hub.log by path once that was rotated away (`logWriter`). */
+/** Where the serving server's error lines go: its standard error, or server.log by path once that was rotated away (`logWriter`). */
 let writeError = (text: string): void => {
   process.stderr.write(text);
 };
@@ -683,7 +683,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const bundle = process.argv[1];
 
   if (argv[0] === 'report' || argv[0] === 'register' || argv[0] === 'attach' || argv[0] === 'holder' || argv[0] === 'web' || argv[0] === 'restart' || argv[0] === 'install' || argv[0] === 'start' || argv[0] === 'autostart' || argv[0] === 'config' || argv[0] === 'supervise') {
-    // A session runs `<home folder>/.switchboard/hub.js report …`, so the bundle's location names its home folder; a build folder's bundle names none.
+    // A session runs `<home folder>/.switchboard/server.js report …`, so the bundle's location names its home folder; a build folder's bundle names none.
     const home = flag(argv, 'home') || bundleHome(bundle, homedir());
     const rest = argv.slice(1).filter((argument) => !argument.startsWith('--home'));
 
@@ -695,16 +695,16 @@ async function main(argv: readonly string[]): Promise<number> {
   const home = flag(argv, 'home') || homedir();
 
   if (flag(argv, 'stop') !== null) {
-    const running = await findHub(home);
-    const stopped = running !== null && (await stopHub(running));
+    const running = await findServer(home);
+    const stopped = running !== null && (await stopServer(running));
 
-    process.stdout.write(stopped ? 'Stopped the hub.\n' : 'No hub is running for this Switchboard folder.\n');
+    process.stdout.write(stopped ? 'Stopped the server.\n' : 'No server is running for this Switchboard folder.\n');
 
     return 0;
   }
 
   const idle = Number(flag(argv, 'idle-ms'));
-  // How long a start that finds the hub lock held waits for a hub to answer; shorter for tests.
+  // How long a start that finds the server lock held waits for a server to answer; shorter for tests.
   const wait = Number(flag(argv, 'wait-ms'));
   const codeModeIdle = flag(argv, 'code-mode-idle-ms');
 
@@ -714,7 +714,7 @@ async function main(argv: readonly string[]): Promise<number> {
     return 1;
   }
 
-  // --browser-port=0 serves no extension port, and --page-port=0 the web page only on the control port, for a second hub such as a test's.
+  // --browser-port=0 serves no extension port, and --page-port=0 the web page only on the control port, for a second server such as a test's.
   const extensionPort = flag(argv, 'browser-port');
   const pagePort = flag(argv, 'page-port');
 
@@ -727,24 +727,24 @@ async function main(argv: readonly string[]): Promise<number> {
   const takeover = flag(argv, 'takeover');
 
   if (takeover !== null && !/^[1-9]\d*$/.test(takeover)) {
-    process.stderr.write(`--takeover takes the pid of the hub to take over from, not "${takeover}".\n`);
+    process.stderr.write(`--takeover takes the pid of the server to take over from, not "${takeover}".\n`);
 
     return 1;
   }
 
-  // A successor's bundle has loaded, so the hub it takes over from can hand over (architecture.md § Hub lifecycle).
+  // A successor's bundle has loaded, so the server it takes over from can hand over (architecture.md § Server lifecycle).
   if (takeover !== null) {
     reportReady();
   }
 
   const build = bundle === undefined ? 'unknown' : buildOf(bundle);
-  const writeLine = logWriter(hubLogPath(home), (text) => process.stdout.write(text));
-  writeError = logWriter(hubLogPath(home), (text) => process.stderr.write(text), 2);
+  const writeLine = logWriter(serverLogPath(home), (text) => process.stdout.write(text));
+  writeError = logWriter(serverLogPath(home), (text) => process.stderr.write(text), 2);
   const log = (line: string, level: LogLevel = 'info') => writeLine(logLine(new Date(), level, line));
   const loaded = loadConfigFolder(configDeps(home), flag(argv, 'config'));
 
   if ('error' in loaded) {
-    writeError(logLine(new Date(), 'error', `hub: did not start: ${loaded.error}`));
+    writeError(logLine(new Date(), 'error', `server: did not start: ${loaded.error}`));
 
     return 1;
   }
@@ -754,16 +754,16 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   const configDir = loaded.dir;
-  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createHubApp({ home, configDir, log, ...(codeModeIdle === null ? {} : { codeModeIdleMs: Number(codeModeIdle) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: hubBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: hubBundlePath(home), args: argv, env: process.env, logPath: hubLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
+  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ home, configDir, log, ...(codeModeIdle === null ? {} : { codeModeIdleMs: Number(codeModeIdle) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
 
   if ('existing' in result) {
-    log(`hub: a second start found the hub already running on port ${result.existing.port}; it exited`, 'debug');
+    log(`server: a second start found the server already running on port ${result.existing.port}; it exited`, 'debug');
 
     return 0;
   }
 
   if ('refused' in result) {
-    writeError(logLine(new Date(), 'warn', `hub: did not start: ${result.refused}.`));
+    writeError(logLine(new Date(), 'warn', `server: did not start: ${result.refused}.`));
 
     return 1;
   }
@@ -776,9 +776,9 @@ async function main(argv: readonly string[]): Promise<number> {
   return -1;
 }
 
-/** Why the hub did not start, with what to do where Switchboard knows it. */
+/** Why the server did not start, with what to do where Switchboard knows it. */
 function failedStart(error: unknown): string {
-  const newer = /schema version (\d+), newer than this hub supports \((\d+)\)/.exec(String(error));
+  const newer = /schema version (\d+), newer than this server supports \((\d+)\)/.exec(String(error));
 
   return newer === null
     ? (error instanceof Error && error.stack !== undefined ? error.stack.replace(/^Error: /, '') : String(error))
@@ -796,22 +796,22 @@ process.emitWarning = ((warning: string | Error, ...rest: unknown[]) => {
 }) as typeof process.emitWarning;
 
 process.on('uncaughtException', (error) => {
-  writeError(logLine(new Date(), 'error', `hub: unexpected error: ${error instanceof Error && error.stack !== undefined ? error.stack.replace(/^Error: /, '') : String(error)}`));
+  writeError(logLine(new Date(), 'error', `server: unexpected error: ${error instanceof Error && error.stack !== undefined ? error.stack.replace(/^Error: /, '') : String(error)}`));
   process.exit(1);
 });
 
 process.on('unhandledRejection', (error) => {
-  writeError(logLine(new Date(), 'error', `hub: unexpected error in a promise nothing awaited: ${error instanceof Error && error.stack !== undefined ? error.stack.replace(/^Error: /, '') : String(error)}`));
+  writeError(logLine(new Date(), 'error', `server: unexpected error in a promise nothing awaited: ${error instanceof Error && error.stack !== undefined ? error.stack.replace(/^Error: /, '') : String(error)}`));
 });
 
-// Every hub.js command, the supervisor and `start` included, so nothing it starts inherits them (mechanics M149).
+// Every server.js command, the supervisor and `start` included, so nothing it starts inherits them (mechanics M149).
 dropColourOverrides(process.env);
 
-// The link kinds, in the order a URL is tried, for the hub and its snapshot worker.
+// The link kinds, in the order a URL is tried, for the server and its snapshot worker.
 linkKinds.add('github-pull-request', githubPullRequest);
 linkKinds.add('github-issue', githubIssue);
 
-// The hub runs its own bundle again as its snapshot worker (architecture.md § Hub lifecycle).
+// The server runs its own bundle again as its snapshot worker (architecture.md § Server lifecycle).
 if (isSnapshotWorker()) {
   runSnapshotWorker(BUILT_IN_PROVIDERS);
 } else {
@@ -822,7 +822,7 @@ if (isSnapshotWorker()) {
       }
     })
     .catch((error: unknown) => {
-      writeError(logLine(new Date(), 'error', `hub: did not start: ${failedStart(error)}`));
+      writeError(logLine(new Date(), 'error', `server: did not start: ${failedStart(error)}`));
       process.exit(1);
     });
 }

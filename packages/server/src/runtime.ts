@@ -42,13 +42,13 @@ export { PULL_REQUESTS_FOCUS_MS } from './code-host/pullRequests.js';
 
 export const ROSTER_MS = 30_000;
 export const MARKER_MS = 5_000;
-/** How long a marker change waits for the hook's other writes before the hub reads the markers. */
+/** How long a marker change waits for the hook's other writes before the server reads the markers. */
 export const MARKER_SETTLE_MS = 50;
-/** How long the hub waits to watch the activity folder again after the watch failed or the folder was removed. */
+/** How long the server waits to watch the activity folder again after the watch failed or the folder was removed. */
 export const MARKER_WATCH_RETRY_MS = 1_000;
 /** How often a tick ends snoozes whose wake time has passed (PRD R49). */
 export const WAKE_MS = 60_000;
-/** How often the hub deletes the activity markers of sessions it does not know, besides at start. */
+/** How often the server deletes the activity markers of sessions it does not know, besides at start. */
 export const MARKER_PRUNE_MS = 24 * 60 * 60 * 1000;
 /** When the source is read again after a done report it lists as assigned; GitHub issue search lags an unassignment by seconds (mechanics M34). */
 export const RECHECK_MS = 30_000;
@@ -56,13 +56,13 @@ export const RECHECK_MS = 30_000;
 const NODE_CHECK_TIMEOUT_MS = 10_000;
 /** How long input to a held session after its turn defers its end, for the prompt's marker to be read. */
 export const INPUT_SETTLE_MS = 60_000;
-/** How long after a turn end the hub keeps reading the transcript for a limit line written after the turn's marker (mechanics M100). */
+/** How long after a turn end the server keeps reading the transcript for a limit line written after the turn's marker (mechanics M100). */
 export const LIMIT_READ_MS = 120_000;
 /** Why a message cannot be typed into a session (architecture.md § Typing a message). */
 export const SESSION_RELAUNCHED = 'The session restarted while you typed. Send the message again.';
-/** What each flow action is doing, as a restart onto a new build names it while it waits (architecture.md § Hub lifecycle). */
+/** What each flow action is doing, as a restart onto a new build names it while it waits (architecture.md § Server lifecycle). */
 const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': 'a session is being ended' };
-/** Why a held session cannot be typed into: its holder is from an older build; `stopAll` is the command that replaces it (`hub.js holder stop --all`). */
+/** Why a held session cannot be typed into: its holder is from an older build; `stopAll` is the command that replaces it (`server.js holder stop --all`). */
 export function holderCannotType(stopAll: string): string {
   return `The terminal holder is from an older build and cannot accept messages from Switchboard. Open the session in a terminal to type there. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
 }
@@ -92,7 +92,7 @@ export const BUILT_IN_PROVIDERS: ProviderDeclarations = [
 const PROVIDERS = ['claude', 'codex'] as const;
 type BuiltInProvider = (typeof PROVIDERS)[number];
 const RUNNER_KEYS: readonly RunnerKey[] = [...PROVIDERS, 'codeMode', 'codexAppServer'];
-/** Each runner's sessions as the hub log names them. */
+/** Each runner's sessions as the server log names them. */
 const RUNNER_NAMES: Record<RunnerKey, string> = { claude: 'Claude', codex: 'Codex', codeMode: 'Code Mode', codexAppServer: 'Codex app-server' };
 
 function runnerKey(session: { provider: Provider; codeMode?: boolean; execution?: 'app-server' | null }): RunnerKey {
@@ -116,7 +116,7 @@ export interface RuntimeDeps {
   now(): number;
   sleep(ms: number): Promise<void>;
   newSessionId(): string;
-  /** The report tools: the reports the hub takes, their checks and transitions (PRD R23). */
+  /** The report tools: the reports the server takes, their checks and transitions (PRD R23). */
   reports: Registry<ReportTool>;
   /** Claude's settings.json, where the hooks are installed: the operator's profile's even when the Switchboard folder is overridden. */
   claudeSettings: string;
@@ -135,7 +135,7 @@ export interface RuntimeDeps {
   holder?: Partial<Pick<HolderLinkDeps, 'connect' | 'lockHeld' | 'launch' | 'killTree'>>;
   /** Makes a work item's artifact folder before its held session starts; a stub for tests, whose session folders do not exist. */
   makeArtifactsDir?(dir: string): void;
-  /** The hub's running operations, which the restart onto a new build waits for; each operation the runtime starts runs under it. */
+  /** The server's running operations, which the restart onto a new build waits for; each operation the runtime starts runs under it. */
   activity: Activity;
 }
 
@@ -149,7 +149,7 @@ export function processAlive(pid: number): boolean {
   }
 }
 
-/** A report the hub takes at `/report`: its session, its kind and the arguments its tool declares. */
+/** A report the server takes at `/report`: its session, its kind and the arguments its tool declares. */
 export type ReportBody = { sessionId: string; kind: string } & Record<string, unknown>;
 
 /** Runs the core: turns timers, source reads, CLI results and requests into events, and runs the actions they decide. */
@@ -185,7 +185,7 @@ export class Runtime {
   private readonly rechecks = new Set<number>();
   /** Repeated warnings, such as a roster that cannot be read on each poll, logged at most once an hour. */
   private readonly repeated = new RepeatedLog((line, level) => this.deps.log(line, level), () => this.deps.now());
-  /** Triage model mismatches already logged since this hub started. */
+  /** Triage model mismatches already logged since this server started. */
   private readonly triageModelWarned = new Set<string>();
   private markerWatcher: FSWatcher | null = null;
   private markerRead: NodeJS.Timeout | null = null;
@@ -199,7 +199,7 @@ export class Runtime {
   private rosterRead: Promise<void> | null = null;
   /** A read was asked for while one ran, so it runs again once that read finishes. */
   private rosterAgain = false;
-  /** Sessions a stopped hub left starting that a runner could not settle yet. */
+  /** Sessions a stopped server left starting that a runner could not settle yet. */
   private unreconciled = new Set<string>();
   private reconcileMessages = new Map<string, string>();
   /** One runner per agent, chosen by each session's provider (PRD R22), and one for Code Mode sessions (PRD R93). */
@@ -208,7 +208,7 @@ export class Runtime {
   private readonly holder: HolderLink;
   /** Each session's end and resume that run now, and the attach and input reservations that defer a held session's end (PRD R95). */
   private readonly lanes: SessionLanes;
-  /** Attaches to and resumes held Claude sessions, which a roster read also holds again when a stopped hub resumed one (PRD R95). */
+  /** Attaches to and resumes held Claude sessions, which a roster read also holds again when a stopped server resumed one (PRD R95). */
   private readonly heldResume: HeldResume;
   /** The state each live session's latest marker or roster entry showed, so a held turn end yields to a later state, such as its next turn (`deferTurnEnds`); `apply` drops a session once it ends. */
   private readonly observed = new Map<string, SessionState>();
@@ -221,7 +221,7 @@ export class Runtime {
   private heldError: string | null = null;
   /** Orphans logged, so each is logged once. */
   private readonly orphansLogged = new Set<string>();
-  /** The last restart of the terminal holder since the hub started (architecture.md § Restarting the holder). */
+  /** The last restart of the terminal holder since the server started (architecture.md § Restarting the holder). */
   private holderRestart: HolderRestartState | null = null;
   /** The holder build and installed build the last snapshot showed, so a change of either sends a new one. */
   private holderShown = '';
@@ -229,9 +229,9 @@ export class Runtime {
   private readonly guarded = new Map<string, number[]>();
   /** The transcript size last read for a limit, per session, so an unchanged transcript is not read again (architecture.md § Rate limits). */
   private readonly limitReads = new Map<string, string>();
-  /** The turn ends read for a limit since the hub started, by session, launch and turn end time. */
+  /** The turn ends read for a limit since the server started, by session, launch and turn end time. */
   private readonly limitTurns = new Set<string>();
-  /** Sessions the hub is continuing after their limit now, so a tick does not continue one twice. */
+  /** Sessions the server is continuing after their limit now, so a tick does not continue one twice. */
   private readonly continuing = new Set<string>();
 
   constructor(
@@ -382,12 +382,12 @@ export class Runtime {
 
   /** The report command prefix sessions run (architecture.md § Session reports). */
   get reportCommand(): string {
-    return `${this.config.settings.sessions.nodePath} "${this.switchboardFolder.replaceAll('\\', '/')}/hub.js" report`;
+    return `${this.config.settings.sessions.nodePath} "${this.switchboardFolder.replaceAll('\\', '/')}/server.js" report`;
   }
 
   /** The command that ends the terminal holder and its sessions, so the next session starts the installed build. */
   get holderStopCommand(): string {
-    return `${this.config.settings.sessions.nodePath} "${this.switchboardFolder.replaceAll('\\', '/')}/hub.js" holder stop --all`;
+    return `${this.config.settings.sessions.nodePath} "${this.switchboardFolder.replaceAll('\\', '/')}/server.js" holder stop --all`;
   }
 
   /** The connected holder's `welcome`, for `POST /holder/list`; null while none is connected. */
@@ -443,7 +443,7 @@ export class Runtime {
   }
 
   /**
-   * Stops each live held session as `hub.js holder stop --all --yes` does, ends the holder and starts the installed build, then resumes each session
+   * Stops each live held session as `server.js holder stop --all --yes` does, ends the holder and starts the installed build, then resumes each session
    * that was active, as the web page's Resume does. A session started in the old holder meanwhile is stopped and resumed too, for up to 3 rounds.
    */
   private async runHolderRestart(): Promise<void> {
@@ -561,7 +561,7 @@ export class Runtime {
   /**
    * Holds the turn end of a session whose conversation can only be read asynchronously, as a Codex thread's live reply waits for its history,
    * until it is read, so the flow sees a question card (PRD R103): an `idle` marker, or a roster read's `idle` entry, as after a turn end the
-   * paused hub dropped. Each session's turn end applies once its own read ends. Returns the part of the event to apply now, or null. A later
+   * paused server dropped. Each session's turn end applies once its own read ends. Returns the part of the event to apply now, or null. A later
    * state of the session, or a later marker or roster entry with another state, such as its next turn's, drops the held turn end.
    */
   private deferTurnEnds(event: FlowEvent): FlowEvent | null {
@@ -637,7 +637,7 @@ export class Runtime {
       if (session === null || session.state === 'ended') this.observed.delete(id);
     }
 
-    // The event is in the store, so an action a pause for a restart holds back runs once the hub resumes, as after a failed handover.
+    // The event is in the store, so an action a pause for a restart holds back runs once the server resumes, as after a failed handover.
     for (const action of result.actions) {
       this.deps.activity.whenResumed(() => this.track(ACTION_REASONS[action.type], () => this.run(action)));
     }
@@ -653,7 +653,7 @@ export class Runtime {
 
     this.config = config;
 
-    // Hook commands name the Node.js, and Codex's trust needs its CLI; each change, and turning hooks on or off, applies without a hub restart.
+    // Hook commands name the Node.js, and Codex's trust needs its CLI; each change, and turning hooks on or off, applies without a server restart.
     if (after.nodePath !== before.nodePath || after.claudePath !== before.claudePath || after.codexPath !== before.codexPath) {
       this.track('Node.js is being checked', () => this.checkNode());
     }
@@ -760,7 +760,7 @@ export class Runtime {
   }
 
   /**
-   * Runs `<sessions.nodePath> --version` with the PATH each agent the hub starts gets: the hub's, with an absolute path's directory of that
+   * Runs `<sessions.nodePath> --version` with the PATH each agent the server starts gets: the server's, with an absolute path's directory of that
    * agent first. A Claude background session started by an already running Claude service has that service's environment instead.
    */
   private async checkNode(): Promise<void> {
@@ -784,7 +784,7 @@ export class Runtime {
 
     this.nodeError =
       missing.length > 0
-        ? `Node.js was not found at ${nodePath} on the PATH ${missing.join(' and ')} get${missing.length === 1 ? 's' : ''} from the hub, so Switchboard's hooks and session reports there cannot run. Install it or set sessions.nodePath.`
+        ? `Node.js was not found at ${nodePath} on the PATH ${missing.join(' and ')} get${missing.length === 1 ? 's' : ''} from the server, so Switchboard's hooks and session reports there cannot run. Install it or set sessions.nodePath.`
         : failed !== undefined
           ? `${nodePath} --version failed, so Switchboard's hooks and session reports may not run: ${failed.result.timedOut ? 'it did not finish' : failed.result.stderr.trim() || `exit code ${String(failed.result.code)}`}.`
           : null;
@@ -820,7 +820,7 @@ export class Runtime {
     );
   }
 
-  /** Settles sessions a stopped hub left starting; one the runner cannot tell about yet is asked about again at the next roster read. */
+  /** Settles sessions a stopped server left starting; one the runner cannot tell about yet is asked about again at the next roster read. */
   private async reconcile(starting: Session[]): Promise<Reconciled[]> {
     const results: Reconciled[] = [];
     for (const key of RUNNER_KEYS) {
@@ -838,7 +838,7 @@ export class Runtime {
           this.unreconciled.add(result.sessionId);
           if (result.attention === true) this.send({ type: 'session-start-pending', sessionId: result.sessionId, message: result.pending });
           if (this.reconcileMessages.get(result.sessionId) !== result.pending) {
-            this.deps.log(`session ${result.sessionId} left starting by the hub that stopped is not settled yet: ${result.pending}`, 'warn');
+            this.deps.log(`session ${result.sessionId} left starting by the server that stopped is not settled yet: ${result.pending}`, 'warn');
             this.reconcileMessages.set(result.sessionId, result.pending);
           }
           continue;
@@ -954,7 +954,7 @@ export class Runtime {
     }
   }
 
-  /** True while any session may be running, so the hub stays up for its reports (PRD R43). */
+  /** True while any session may be running, so the server stays up for its reports (PRD R43). */
   hasActiveSessions(): boolean {
     return this.deps.store.sessions.activeSessions().length > 0;
   }
@@ -1175,7 +1175,7 @@ export class Runtime {
 
     const fresh = checked.filter((id) => !stale.has(id));
 
-    // Only a session already ended when the read began can be one a stopped hub resumed.
+    // Only a session already ended when the read began can be one a stopped server resumed.
     for (const entry of observed.filter((one) => !stale.has(one.sessionId) && endedBefore.has(one.sessionId))) {
       this.heldResume.revive(entry.sessionId);
     }
@@ -1198,7 +1198,7 @@ export class Runtime {
       this.send({ type: 'held-idle', sessionId });
     }
 
-    // An end deferred while a terminal is attached, including one a stopped hub left, is tried again (PRD R95).
+    // An end deferred while a terminal is attached, including one a stopped server left, is tried again (PRD R95).
     for (const session of this.deps.store.sessions.activeSessions()) {
       if (session.codeMode === true && session.releasing && !session.released && !this.lanes.ending(session.id)) {
         this.track(ACTION_REASONS['stop-session'], () => this.run({ type: 'stop-session', sessionId: session.id, provider: session.provider, shortId: session.shortId, reason: 'release', codeMode: true }));
@@ -1283,7 +1283,7 @@ export class Runtime {
 
         this.send({ type: 'marker', sessionId: session.id, ...observed, ...(limit === null ? {} : { limit }) });
       } else if (session.state === 'idle' || session.state === 'failed') {
-        // Each turn end is read at least once after a hub start, so a limit a stopped hub had not read yet is found (architecture.md § Rate limits).
+        // Each turn end is read at least once after a server start, so a limit a stopped server had not read yet is found (architecture.md § Rate limits).
         const turn = `${session.id} ${session.launchId ?? ''} ${session.stateAt}`;
 
         if (this.deps.now() - session.stateAt < LIMIT_READ_MS || !this.limitTurns.has(turn)) {
@@ -1356,7 +1356,7 @@ export class Runtime {
   /**
    * Continues each held session or app-server thread whose limit's next attempt is due, by typing Claude Code's own continue text through the
    * conversation, when it is still its work item's running session under the launch the limit was found in. Input in its terminal since the
-   * limit, other than the hub's own typing, leaves it to the operator (architecture.md § Rate limits).
+   * limit, other than the server's own typing, leaves it to the operator (architecture.md § Rate limits).
    */
   async continueLimited(): Promise<void> {
     const now = this.deps.now();
@@ -1406,7 +1406,7 @@ export class Runtime {
   }
 
   /**
-   * When a terminal attached to the held session last typed a key, which the hub's own typing never sets (architecture.md § Typing a message):
+   * When a terminal attached to the held session last typed a key, which the server's own typing never sets (architecture.md § Typing a message):
    * null for never, undefined when the holder cannot tell.
    */
   private async keyAt(sessionId: string): Promise<number | null | undefined> {
@@ -1420,7 +1420,7 @@ export class Runtime {
   }
 
   /**
-   * Why the hub no longer continues a session after `limit`, or null while it still should: the session still waits on that limit, under the
+   * Why the server no longer continues a session after `limit`, or null while it still should: the session still waits on that limit, under the
    * launch it was found in, as its work item's latest session, with the work item running and its ticket not snoozed.
    */
   private limitStale(sessionId: string, limit: SessionLimit): string | null {
@@ -1439,7 +1439,7 @@ export class Runtime {
   }
 
   /**
-   * Logs a report the hub refused before the flow saw it, such as a bad request or a worktree report naming no git worktree (PRD R59).
+   * Logs a report the server refused before the flow saw it, such as a bad request or a worktree report naming no git worktree (PRD R59).
    * Only the report's kind and its short text fields are kept: never a prompt.
    */
   refuseReport(sessionId: string, fields: Record<string, unknown>, message: string): void {
@@ -1883,7 +1883,7 @@ export class Runtime {
     };
   }
 
-  /** Runs `work` as an operation the restart and stop wait for; a failure is logged, and one the paused hub refused is skipped. */
+  /** Runs `work` as an operation the restart and stop wait for; a failure is logged, and one the paused server refused is skipped. */
   private track(reason: string, work: () => Promise<void>): void {
     void this.deps.activity
       .run(reason, work)
@@ -1899,7 +1899,7 @@ export class Runtime {
 
   /**
    * Reads the holder's list for the held sessions (architecture.md § Visibility of held sessions), whether or not a Code Mode session is active, so
-   * the orphans of a reset store show. Without a holder record it never connects, so a hub that never held a session does nothing.
+   * the orphans of a reset store show. Without a holder record it never connects, so a server that never held a session does nothing.
    */
   private async readHeld(): Promise<void> {
     const found = existsSync(recordPath(this.switchboardFolder)) ? await this.holder.find(false) : { gone: true as const };
@@ -1930,7 +1930,7 @@ export class Runtime {
     this.heldError = null;
     this.heldEntries = [...entries];
 
-    // A Codex terminal whose end failed, or that a stopped hub left, still keeps its ended session's thread loaded, so it is ended again; a session
+    // A Codex terminal whose end failed, or that a stopped server left, still keeps its ended session's thread loaded, so it is ended again; a session
     // still releasing is left to its release, which a new turn can cancel.
     for (const entry of entries.filter((one) => one.exitedAt === null && !this.lanes.ending(one.session))) {
       const session = this.deps.store.sessions.session(entry.session);
@@ -2164,7 +2164,7 @@ export class Runtime {
     }
 
     // Input after the turn's own end, by its marker's time, may be a prompt whose marker has not been written yet, so the end waits for it a while (PRD R95).
-    // After a compaction the turn end's own time is gone, and the time the hub applied it can be later than newer activity, so any recent activity counts.
+    // After a compaction the turn end's own time is gone, and the time the server applied it can be later than newer activity, so any recent activity counts.
     const turnEnd = compacted ? -Infinity : (reading?.at ?? session.stateAt);
     const recent = (at: number | null | undefined) => at != null && at > turnEnd && this.deps.now() - at < INPUT_SETTLE_MS;
     const typed = !('error' in activity) && (recent(activity.lastInputAt) || (compacted && recent(activity.lastOutputAt)));
@@ -2214,7 +2214,7 @@ export class Runtime {
           (error) => ({ error: `Reading ${action.ticket.ref} failed: ${messageOf(error)}` }),
         );
 
-        // A triage the hub's stop interrupted is not a failure: it runs again when the hub starts.
+        // A triage the server's stop interrupted is not a failure: it runs again when the server starts.
         if (this.stopped) {
           return;
         }
@@ -2232,7 +2232,7 @@ export class Runtime {
         const text = triageText(context.context, this.deps.now(), action.handled, stale);
         const model = triageModel(provider, action.model, this.providers.all());
         if (model !== action.model && !this.triageModelWarned.has(`${provider} ${action.model}`)) {
-          // Once per hub start: the setting does not change between triages.
+          // Once per server start: the setting does not change between triages.
           this.triageModelWarned.add(`${provider} ${action.model}`);
           const label = this.providers.get(provider)?.label ?? provider;
           this.deps.log(`triage: the model ${action.model} is not a ${label} model, so triage uses ${label}'s default. Change Settings › Triage › Model.`, 'warn');
@@ -2442,7 +2442,7 @@ export interface ConversationReader {
   read(sessionIds: string[]): void;
   /** Reads a session's conversation that can only be read asynchronously; null when nothing is held back. */
   catchUp(sessionId: string): Promise<void> | null;
-  /** Types the text into the session as the hub's own message after its usage limit; why not when it cannot (architecture.md § Rate limits). */
+  /** Types the text into the session as the server's own message after its usage limit; why not when it cannot (architecture.md § Rate limits). */
   continueAfterLimit?(sessionId: string, text: string, guard: () => string | null): string | null;
 }
 

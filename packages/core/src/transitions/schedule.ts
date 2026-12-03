@@ -1,6 +1,6 @@
 import type { CommandFact } from './commandHistory.js';
 import type { NewTicket, NewWorkItem, Outcome, ScheduleState } from './domain.js';
-import type { HubFact } from './hubHistory.js';
+import type { ServerFact } from './serverHistory.js';
 import type { Ticket, WorkItemStatus } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
 import { WEEKDAYS } from '../settings/settings.js';
@@ -147,7 +147,7 @@ export function runNow({ schedule, open, playbook }: RunNowRecords, event: RunSc
   return { changes: run(playbook, schedule, true, now), fact: { type: 'schedule-run' } };
 }
 
-/** The schedules whose state the store keeps but settings.json no longer names, which the hub forgets and records as removed (PRD R82). */
+/** The schedules whose state the store keeps but settings.json no longer names, which the server forgets and records as removed (PRD R82). */
 export function removedSchedules(states: readonly Pick<ScheduleState, 'name'>[], configured: Readonly<Record<string, ScheduleSettings>>): string[] {
   return states.filter(({ name }) => configured[name] === undefined).map(({ name }) => name);
 }
@@ -164,16 +164,16 @@ export interface ScheduleCheckRecords {
 /** One schedule's check at a tick, which records two events: the check itself and, when a time came due, the due run. */
 export interface ScheduleCheck {
   /** A known schedule's changed definition, or its return after removal, which the check's event records; null otherwise. */
-  changed: Extract<HubFact, { type: 'schedule-changed' }> | null;
+  changed: Extract<ServerFact, { type: 'schedule-changed' }> | null;
   ticket: ScheduleTicketChange;
   state: ScheduleState;
   /** A time that came due since the last check, with its run, null while one is still open; null when none came due. */
-  due: { fact: Extract<HubFact, { type: 'schedule-due' }>; run: RunChanges | null } | null;
+  due: { fact: Extract<ServerFact, { type: 'schedule-due' }>; run: RunChanges | null } | null;
 }
 
 /**
  * PRD R82: keeps the schedule's ticket, and gives a schedule that came due since its last check a run, unless it has an open one. The state
- * holds when it was last checked and its `scheduleText` then, so a time that passed while the hub was stopped runs once at the next tick, and
+ * holds when it was last checked and its `scheduleText` then, so a time that passed while the server was stopped runs once at the next tick, and
  * a schedule changed or added again starts from now instead of catching up.
  */
 export function checkSchedule({ ticket, state, open, playbook }: ScheduleCheckRecords, name: string, schedule: ScheduleSettings, now: number): ScheduleCheck {

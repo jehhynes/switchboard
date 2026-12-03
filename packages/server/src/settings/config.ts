@@ -18,7 +18,7 @@ export interface Config {
   settings: Settings;
   /** Why settings.json was rejected; the previous settings and playbooks stay in force (PRD R42). */
   settingsError: string | null;
-  /** The retired settings the loaded file still holds, which the hub logs; none when the file was rejected. */
+  /** The retired settings the loaded file still holds, which the server logs; none when the file was rejected. */
   settingsWarnings: string[];
   playbooks: Map<string, Playbook>;
   /** The playbooks left out, each invalid on its own. */
@@ -197,7 +197,7 @@ function readText(path: string): string | null {
   }
 }
 
-/** Writes through a temporary file, so the hub's reload never reads a half-written file. */
+/** Writes through a temporary file, so the server's reload never reads a half-written file. */
 function writeAtomic(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(`${path}.tmp`, text);
@@ -215,9 +215,9 @@ export function checkSettings(value: unknown, providers: ProviderDeclarations, e
 const pluginIssues = (plugins: PluginSet): Issue[] => plugins.errors.map((message) => ({ path: 'plugins', message, scope: 'file' }));
 
 /**
- * Every error the hub would report for these settings, with the settings `providers` declare: the file's own, which reject it whole (PRD R42), then the keys of each source
+ * Every error the server would report for these settings, with the settings `providers` declare: the file's own, which reject it whole (PRD R42), then the keys of each source
  * in `enabled`, which disable that source, unknown variables in `setupPrompt`, and each playbook's, which leave that playbook out.
- * Unknown template variables are included because the hub finds them only when rendering fails, and a schedule's playbook because only a run
+ * Unknown template variables are included because the server finds them only when rendering fails, and a schedule's playbook because only a run
  * fails on it.
  */
 export function checkErrors(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): Issue[] {
@@ -300,7 +300,7 @@ export interface SettingsFile {
 
 /**
  * settings.json's value with `voice.expandReplies`, which Brief replies replaced, moved to its inverse `voice.briefReplies` unless that is set, so
- * the editors show Brief replies as the hub reads it and their next save writes only the new key; a value that is not true or false, old or new,
+ * the editors show Brief replies as the server reads it and their next save writes only the new key; a value that is not true or false, old or new,
  * is left for the editors to show as an error.
  */
 export function withBriefReplies(value: Json): Json {

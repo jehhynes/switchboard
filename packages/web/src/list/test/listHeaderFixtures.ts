@@ -6,7 +6,7 @@ import { html } from '../../test/html.js';
 import type { SearchView } from '../listHeader.js';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
-import { PROVIDERS, hubAnswer } from '../../test/pageFixtures.js';
+import { PROVIDERS, serverAnswer } from '../../test/pageFixtures.js';
 
 export class FakeSource {
   static last: FakeSource | null = null;
@@ -44,7 +44,7 @@ export const closed = (): SearchView => ({ open: false, query: '', filter: '', r
 
   beforeEach(() => {
     posts = [];
-    // The hub's answers to the list header's commands once done.
+    // The server's answers to the list header's commands once done.
     answers = Object.fromEntries(['/page-source', '/page-poll', '/page-notice-dismiss'].map((name) => [name, { status: 200, body: { done: true } }]));
     root = document.createElement('div');
     document.body.replaceChildren(root);
@@ -63,7 +63,7 @@ export const closed = (): SearchView => ({ open: false, query: '', filter: '', r
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.endsWith(one));
-      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
+      const answer = name === undefined ? { status: 200, body: serverAnswer(url, init) } : answers[name]!;
 
       await answer.wait;
 

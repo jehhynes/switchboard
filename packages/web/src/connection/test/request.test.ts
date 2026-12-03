@@ -32,12 +32,12 @@ function deps(answers: Array<{ status: number; body?: unknown } | 'down' | 'hang
 }
 
 describe('requests', () => {
-  it('classifies statuses, and tries again only no answer, a timeout and an unavailable hub', () => {
+  it('classifies statuses, and tries again only no answer, a timeout and an unavailable server', () => {
     expect([200, 204, 401, 403, 409, 400, 404, 500, 502, 503, 504].map(failureOf)).toEqual([null, null, 'signedOut', 'refused', 'refused', 'bad', 'bad', 'bad', 'unavailable', 'unavailable', 'unavailable']);
     expect((['network', 'timeout', 'unavailable', 'signedOut', 'refused', 'bad', null] as const).map(transient)).toEqual([true, true, true, false, false, false, false]);
   });
 
-  it("says no answer, a hang, a stalled body and a proxy's empty 502 in plain words, and keeps the hub's own reason for a refusal", async () => {
+  it("says no answer, a hang, a stalled body and a proxy's empty 502 in plain words, and keeps the server's own reason for a refusal", async () => {
     vi.useFakeTimers();
 
     const options = { timeout: 1_000, now: () => Date.now() };
@@ -54,10 +54,10 @@ describe('requests', () => {
     expect(await one({ status: 502 })).toEqual({ status: 502, body: { error: FAILURE_TEXT.unavailable }, failure: 'unavailable' });
     expect(await one({ status: 503, body: { error: 'Switchboard is restarting onto a new build; try again in a few seconds.' } })).toMatchObject({ body: { error: 'Switchboard is restarting. Try again in a moment.' } });
     expect(await one({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' }, failure: 'refused' });
-    // A refusal for a stale scope generation reads in the page's words by its code, whatever the hub's text says.
+    // A refusal for a stale scope generation reads in the page's words by its code, whatever the server's text says.
     expect(await one({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } })).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' }, failure: 'refused' });
     expect(await one({ status: 409, body: { error: 'The page moved on to another conversation.', code: 'scope-changed' } })).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' }, failure: 'refused' });
-    // The same text without the code is another refusal, which keeps the hub's words.
+    // The same text without the code is another refusal, which keeps the server's words.
     expect(await one({ status: 409, body: { error: "The window's conversation changed." } })).toEqual({ status: 409, body: { error: "The window's conversation changed." }, failure: 'refused' });
     expect(await one({ status: 500 })).toEqual({ status: 500, body: { error: 'That did not work (status 500). Try again.' }, failure: 'bad' });
     expect(await one({ status: 200, body: { ok: 1 } })).toEqual({ status: 200, body: { ok: 1 }, failure: null });

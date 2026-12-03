@@ -1,4 +1,4 @@
-// The builds hub.js install copies into the Switchboard folder (architecture.md § Hub lifecycle): the hub bundle, the terminal holder with its
+// The builds server.js install copies into the Switchboard folder (architecture.md § Server lifecycle): the server bundle, the terminal holder with its
 // native module, Mermaid, the web page's diff viewer and the browser extension, listed in release.json. apps/server/build.cjs writes them to
 // apps/server/dist/install for npm run install-local.
 const crypto = require('node:crypto');
@@ -34,7 +34,7 @@ function copyNodePty(holderDir) {
   try {
     source = path.dirname(require.resolve('node-pty/package.json'));
   } catch {
-    // An optional dependency npm could not build here; the release then lacks the holder's native module, and hub.js install refuses it.
+    // An optional dependency npm could not build here; the release then lacks the holder's native module, and server.js install refuses it.
     console.warn('node-pty is not installed, so the release has no terminal holder native module and cannot be installed.');
     return;
   }
@@ -76,7 +76,7 @@ function writeRelease(outdir) {
   const under = (dir) => (fs.existsSync(path.join(outdir, dir)) ? filesUnder(path.join(outdir, dir)).map((file) => `${dir}/${file}`) : []);
   const holder = under('holder');
   const parts = {
-    hub: ['hub.js'],
+    server: ['server.js'],
     holder: holder.filter((file) => !file.endsWith('.node')),
     holderNative: holder.filter((file) => file.endsWith('.node')),
     mermaid: ['mermaid/mermaid.min.js'],
@@ -123,8 +123,8 @@ function copyWebAssets(outdir) {
 }
 
 /**
- * The esbuild configs of the hub bundle and the terminal holder, written under `outdir`. Every config builds from
- * apps/server, so the hub bundle is the same file, and the same build, wherever it is written.
+ * The esbuild configs of the server bundle and the terminal holder, written under `outdir`. Every config builds from
+ * apps/server, so the server bundle is the same file, and the same build, wherever it is written.
  */
 function carriedConfigs(outdir, version) {
   const out = path.resolve(outdir);
@@ -135,7 +135,7 @@ function carriedConfigs(outdir, version) {
   const release = after('release', () => writeRelease(out));
 
   return [
-    { ...common, entryPoints: { hub: 'src/main.ts' }, define: { __SWITCHBOARD_VERSION__: JSON.stringify(version) }, outdir: out, sourcemap: true, plugins: [release] },
+    { ...common, entryPoints: { server: 'src/main.ts' }, define: { __SWITCHBOARD_VERSION__: JSON.stringify(version) }, outdir: out, sourcemap: true, plugins: [release] },
     // The terminal holder runs on the operator's Node.js because node-pty is a native module (mechanics M76).
     // node-pty stays outside the bundle: it loads its binaries, a worker script and a console-list agent from its own folder.
     // After each build, watch mode included, the folder gets node-pty and a new manifest, so it can be installed.
@@ -145,7 +145,7 @@ function carriedConfigs(outdir, version) {
 
 /**
  * Writes the carried builds and their release manifest into `outdir`, in the layout installRelease reads (packages/server/src/install/release.ts). With `watch`, keeps rebuilding the
- * hub and holder builds until the process ends.
+ * server and holder builds until the process ends.
  */
 async function buildCarried(outdir, { version, watch = false }) {
   copyWebAssets(outdir);

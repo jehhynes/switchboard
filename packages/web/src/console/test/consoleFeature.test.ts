@@ -145,7 +145,7 @@ describe('the Console feature (consoleFeature.ts)', () => {
     expect(one.querySelectorAll('.console')).toHaveLength(1);
   });
 
-  it("types keys through console-input with the page's scope generation then, and says why the hub refused them", async () => {
+  it("types keys through console-input with the page's scope generation then, and says why the server refused them", async () => {
     const refused = build({ answer: { status: 409, body: { error: 'The session was launched again.' }, failure: 'refused' } });
     const typed = build();
 

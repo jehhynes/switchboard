@@ -64,7 +64,7 @@ describe('Activity', () => {
     expect(ran).toEqual(['read']);
   });
 
-  it('starts held work in order once the last pause ends, once each, and holds the rest again when a start pauses the hub', () => {
+  it('starts held work in order once the last pause ends, once each, and holds the rest again when a start pauses the server', () => {
     const activity = new Activity();
     const started: string[] = [];
     let again: { resume(): void } | null = null;

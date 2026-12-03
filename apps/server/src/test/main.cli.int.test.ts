@@ -2,13 +2,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname } from 'node:path';
-import { hubRecordPath } from '@switchboard/core';
+import { serverRecordPath } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
-import { home, useTestHome, start, startWith } from './hubProcess.js';
+import { home, useTestHome, start, startWith } from './serverProcess.js';
 
 useTestHome();
 
-describe('hub entry point', () => {
+describe('server entry point', () => {
   it('prints the report usage text it printed before the report registry, and the ticket and handled commands their own line', async () => {
     const usage = JSON.parse(readFileSync(new URL('../../../../packages/core/src/reports/test/fixtures/reportUsage.json', import.meta.url), 'utf8')) as { all: string; handled: string; ticket: string };
 
@@ -35,8 +35,8 @@ describe('hub entry point', () => {
     });
     await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
     const { port } = httpServer.address() as AddressInfo;
-    mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
-    writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
+    mkdirSync(dirname(serverRecordPath(home)), { recursive: true });
+    writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
     try {
       const registered = await startWith({ CLAUDE_CODE_SESSION_ID: 'native' }, 'report', 'handled', 's1', 'https://github.com/o/r/issues/7').exited;
       expect(registered).toMatchObject({ code: 0, stdout: '{"assignmentKey":"I:A"}\n' });
@@ -49,7 +49,7 @@ describe('hub entry point', () => {
     }
   });
 
-  it('waits longer than a second for a slow hub to answer its status check', async () => {
+  it('waits longer than a second for a slow server to answer its status check', async () => {
     const httpServer = createServer((req, res) => {
       if (req.method === 'GET') {
         setTimeout(() => res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid })), 1500);
@@ -61,8 +61,8 @@ describe('hub entry point', () => {
     });
     await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
     const { port } = httpServer.address() as AddressInfo;
-    mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
-    writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
+    mkdirSync(dirname(serverRecordPath(home)), { recursive: true });
+    writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     try {
       expect(await start('report', 'stage', 's1', 'Planning').exited).toMatchObject({ code: 0, stdout: 'recorded\n' });
@@ -72,7 +72,7 @@ describe('hub entry point', () => {
     }
   });
 
-  it('posts a report again to the hub that takes over when the running hub answers that it is restarting', async () => {
+  it('posts a report again to the server that takes over when the running server answers that it is restarting', async () => {
     const posts: string[] = [];
     const fake = (answer: number, token: string) =>
       createServer((req, res) => {
@@ -85,10 +85,10 @@ describe('hub entry point', () => {
         req.on('end', () => {
           posts.push(`${token} ${answer}`);
           res.writeHead(answer, { 'Content-Type': 'application/json' });
-          res.end(answer === 503 ? JSON.stringify({ error: 'The hub is restarting onto a new build; try again in a few seconds.' }) : '{}');
+          res.end(answer === 503 ? JSON.stringify({ error: 'The server is restarting onto a new build; try again in a few seconds.' }) : '{}');
 
           if (answer === 503) {
-            writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b2', configDir: home, execPath: process.execPath, port: ports[1], token: 'new', pid: process.pid, startedAt: 'now' }));
+            writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b2', configDir: home, execPath: process.execPath, port: ports[1], token: 'new', pid: process.pid, startedAt: 'now' }));
           }
         });
       });
@@ -100,8 +100,8 @@ describe('hub entry point', () => {
       ports.push((httpServer.address() as AddressInfo).port);
     }
 
-    mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
-    writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b1', configDir: home, execPath: process.execPath, port: ports[0], token: 'old', pid: process.pid, startedAt: 'now' }));
+    mkdirSync(dirname(serverRecordPath(home)), { recursive: true });
+    writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b1', configDir: home, execPath: process.execPath, port: ports[0], token: 'old', pid: process.pid, startedAt: 'now' }));
 
     try {
       expect(await start('report', 'stage', 's1', 'Planning').exited).toMatchObject({ code: 0, stdout: 'recorded\n' });
@@ -114,19 +114,19 @@ describe('hub entry point', () => {
     }
   });
 
-  it('says a hub whose recorded process runs did not answer, rather than that none runs', async () => {
+  it('says a server whose recorded process runs did not answer, rather than that none runs', async () => {
     const closed = createServer();
     await new Promise<void>((done) => closed.listen(0, '127.0.0.1', done));
     const { port } = closed.address() as AddressInfo;
     await new Promise<void>((done) => closed.close(() => done()));
-    mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
-    writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
+    mkdirSync(dirname(serverRecordPath(home)), { recursive: true });
+    writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
-    expect(await start('report', 'stage', 's1', 'Planning').exited).toMatchObject({ code: 2, stderr: `The Switchboard hub (pid ${process.pid}) did not answer, so the report was not recorded.\n` });
-    expect(await start('report', 'handled', 's1', 'https://github.com/o/r/issues/7').exited).toMatchObject({ code: 2, stderr: `The Switchboard hub (pid ${process.pid}) did not answer.\n` });
+    expect(await start('report', 'stage', 's1', 'Planning').exited).toMatchObject({ code: 2, stderr: `The Switchboard server (pid ${process.pid}) did not answer, so the report was not recorded.\n` });
+    expect(await start('report', 'handled', 's1', 'https://github.com/o/r/issues/7').exited).toMatchObject({ code: 2, stderr: `The Switchboard server (pid ${process.pid}) did not answer.\n` });
   });
 
-  it("sends the reporting Claude copy from CLAUDE_CODE_SESSION_ID, and prints the hub's refusal (PRD R78)", async () => {
+  it("sends the reporting Claude copy from CLAUDE_CODE_SESSION_ID, and prints the server's refusal (PRD R78)", async () => {
     const bodies: unknown[] = [];
     const httpServer = createServer((req, res) => {
       let text = '';
@@ -144,8 +144,8 @@ describe('hub entry point', () => {
     });
     await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
     const { port } = httpServer.address() as AddressInfo;
-    mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
-    writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
+    mkdirSync(dirname(serverRecordPath(home)), { recursive: true });
+    writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     try {
       const refused = await startWith({ CLAUDE_CODE_SESSION_ID: 'old-copy' }, 'report', 'stage', 's1', 'Planning').exited;
@@ -161,16 +161,16 @@ describe('hub entry point', () => {
     }
   });
 
-  it('registers the Claude session from CLAUDE_CODE_SESSION_ID and prints its contract, with exit codes for usage, no hub and refusal (PRD R81)', async () => {
+  it('registers the Claude session from CLAUDE_CODE_SESSION_ID and prints its contract, with exit codes for usage, no server and refusal (PRD R81)', async () => {
     const native = { CLAUDE_CODE_SESSION_ID: '9273f594-1111-4222-8333-444455556666' };
 
     expect(await startWith(native, 'register').exited).toMatchObject({ code: 1, stderr: 'Usage: register --title <text>\n' });
     expect(await startWith({ CLAUDE_CODE_SESSION_ID: undefined }, 'register', '--title', 'Fix it').exited).toMatchObject({ code: 1, stderr: 'Only a Claude Code session can register: CLAUDE_CODE_SESSION_ID is not set.\n' });
-    expect(await startWith(native, 'register', '--title', 'Fix it').exited).toMatchObject({ code: 2, stderr: 'The Switchboard hub is not running; run the command again, which answers the contract of a session it registered.\n' });
+    expect(await startWith(native, 'register', '--title', 'Fix it').exited).toMatchObject({ code: 2, stderr: 'The Switchboard server is not running; run the command again, which answers the contract of a session it registered.\n' });
 
     const bodies: unknown[] = [];
     const replies = [
-      { status: 200, body: { key: 'adhoc 4', already: false, contract: 'Report to Switchboard with these commands:\n- node hub.js report done s9, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.' } },
+      { status: 200, body: { key: 'adhoc 4', already: false, contract: 'Report to Switchboard with these commands:\n- node server.js report done s9, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.' } },
       { status: 200, body: { key: 'adhoc 4', already: true, contract: 'Report to Switchboard with these commands:' } },
       { status: 409, body: { error: 'This session is a copy of adhoc 4, which Switchboard continues in its latest copy.' } },
     ];
@@ -191,13 +191,13 @@ describe('hub entry point', () => {
     });
     await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
     const { port } = httpServer.address() as AddressInfo;
-    mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
-    writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
+    mkdirSync(dirname(serverRecordPath(home)), { recursive: true });
+    writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     try {
       expect(await startWith(native, 'register', '--title', 'Fix the badge').exited).toMatchObject({
         code: 0,
-        stdout: 'Registered as adhoc 4.\n\nReport to Switchboard with these commands:\n- node hub.js report done s9, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n',
+        stdout: 'Registered as adhoc 4.\n\nReport to Switchboard with these commands:\n- node server.js report done s9, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n',
       });
       expect(await startWith(native, 'register', '--title=Again').exited).toMatchObject({ code: 0, stdout: 'Already registered as adhoc 4.\n\nReport to Switchboard with these commands:\n' });
       expect(await startWith(native, 'register', '--title', 'Copy').exited).toMatchObject({ code: 3, stderr: 'Refused: This session is a copy of adhoc 4, which Switchboard continues in its latest copy.\n' });
@@ -208,13 +208,13 @@ describe('hub entry point', () => {
     }
   });
 
-  it('attaches by session ID through the hub, printing a refusal and asking again on Enter until input ends', async () => {
+  it('attaches by session ID through the server, printing a refusal and asking again on Enter until input ends', async () => {
     expect(await start('attach').exited).toMatchObject({ code: 1, stderr: 'Usage: attach <session ID>\n' });
 
     const down = start('attach', 's1');
 
     down.child.stdin!.end();
-    expect(await down.exited).toMatchObject({ code: 0, stdout: 'The Switchboard hub is not running. Press Enter to try again, or close this terminal.\r\n' });
+    expect(await down.exited).toMatchObject({ code: 0, stdout: 'The Switchboard server is not running. Press Enter to try again, or close this terminal.\r\n' });
 
     const bodies: unknown[] = [];
     const httpServer = createServer((req, res) => {
@@ -233,8 +233,8 @@ describe('hub entry point', () => {
     });
     await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
     const { port } = httpServer.address() as AddressInfo;
-    mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
-    writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
+    mkdirSync(dirname(serverRecordPath(home)), { recursive: true });
+    writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     try {
       const attach = start('attach', 's1');
@@ -261,10 +261,10 @@ describe('hub entry point', () => {
     }
   });
 
-  it('lists and stops held sessions through the hub, with exit codes for usage, refusal and nothing answering', async () => {
+  it('lists and stops held sessions through the server, with exit codes for usage, refusal and nothing answering', async () => {
     expect(await start('holder').exited).toMatchObject({ code: 1, stderr: expect.stringContaining('Usage:\n  holder list\n') });
     expect(await start('holder', 'list').exited).toMatchObject({ code: 0, stdout: 'No terminal holder is running.\n' });
-    expect(await start('holder', 'stop', 's1').exited).toMatchObject({ code: 2, stderr: 'The Switchboard hub is not running, and no terminal holder is running.\n' });
+    expect(await start('holder', 'stop', 's1').exited).toMatchObject({ code: 2, stderr: 'The Switchboard server is not running, and no terminal holder is running.\n' });
 
     const bodies: unknown[] = [];
     const replies = [
@@ -289,8 +289,8 @@ describe('hub entry point', () => {
     });
     await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
     const { port } = httpServer.address() as AddressInfo;
-    mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
-    writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
+    mkdirSync(dirname(serverRecordPath(home)), { recursive: true });
+    writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     try {
       expect(await start('holder', 'list').exited).toMatchObject({ code: 0, stdout: expect.stringMatching(/^Work item +Switchboard ID.*\ngh 7 +s1 +n1 +D:\/git\/widgets +idle +0m +- +1\n$/) });
@@ -306,9 +306,9 @@ describe('hub entry point', () => {
     }
   });
 
-  it('refuses hub.js autostart usage errors before reading or changing any login start', async () => {
+  it('refuses server.js autostart usage errors before reading or changing any login start', async () => {
     for (const args of [['autostart', 'maybe'], ['autostart', 'on', 'off'], ['autostart', 'on', '--force']]) {
-      expect(await start(...args).exited).toMatchObject({ code: 1, stdout: '', stderr: 'Usage: hub.js autostart [on | off] [--dry-run]\n' });
+      expect(await start(...args).exited).toMatchObject({ code: 1, stdout: '', stderr: 'Usage: server.js autostart [on | off] [--dry-run]\n' });
     }
   });
 });

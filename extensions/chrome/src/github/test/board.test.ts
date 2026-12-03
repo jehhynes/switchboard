@@ -402,7 +402,7 @@ describe('watchBoard', () => {
     expect([positioned!.matches(rule[1]!), fixed!.matches(rule[1]!)]).toEqual([true, false]);
   });
 
-  it('shows every card when the hub does not answer', async () => {
+  it('shows every card when the server does not answer', async () => {
     board();
     watch = watchBoard(document, async () => null);
     await vi.advanceTimersByTimeAsync(0);

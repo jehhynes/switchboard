@@ -36,7 +36,7 @@ describe('the diff viewer in the Switchboard folder', () => {
     const web = join(mkdtempSync(join(tmpdir(), 'sb-diff-home-')), 'web');
     const badFile = carried('eeeeeeeeeeeeeeee');
 
-    writeFileSync(join(badFile, 'manifest.json'), JSON.stringify({ build: 'eeeeeeeeeeeeeeee', files: ['../../hub.js'] }));
+    writeFileSync(join(badFile, 'manifest.json'), JSON.stringify({ build: 'eeeeeeeeeeeeeeee', files: ['../../server.js'] }));
     expect(installDiffViewer(join(web, 'none'), web)).toBeNull();
     expect(installDiffViewer(carried('../escape'), web)).toBeNull();
     expect(installDiffViewer(badFile, web)).toBeNull();
@@ -68,7 +68,7 @@ describe('pageAsset', () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'hub-page-'));
+    dir = mkdtempSync(join(tmpdir(), 'server-page-'));
   });
 
   afterEach(() => {
@@ -90,7 +90,7 @@ describe('pageAsset', () => {
     expect(String(pageAsset('mermaid.min.js', dir)?.body)).toBe('mermaid');
     expect(pageAsset('xterm.css', dir)).toBeNull();
     expect(pageAsset('toString', dir)).toBeNull();
-    expect(pageAsset('../hub.json', dir)).toBeNull();
+    expect(pageAsset('../server.json', dir)).toBeNull();
   });
 
   it('serves each shell file for good, gzipped, under the hashed name the page loads it by, which the page names with its boot script allowed by its hash', () => {

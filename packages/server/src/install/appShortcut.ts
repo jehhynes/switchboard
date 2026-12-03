@@ -1,10 +1,10 @@
 import { BROWSER_EXTENSION_ID } from '@switchboard/core';
 
-/** A portable MS-SHLLINK file. It names a browser on the receiving computer, never a path on the hub. */
+/** A portable MS-SHLLINK file. It names a browser on the receiving computer, never a path on the server. */
 export function appShortcut(origin: string, query: URLSearchParams): Buffer {
   const page = new URL(origin);
   if (page.origin !== origin || page.username !== '' || page.password !== '' ||
-      !(page.protocol === 'https:' || (page.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(page.hostname)))) throw new Error('Invalid hub origin.');
+      !(page.protocol === 'https:' || (page.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(page.hostname)))) throw new Error('Invalid server origin.');
   for (const key of query.keys()) {
     if (!['browser', 'profile', 'installation', 'icon'].includes(key) || query.getAll(key).length !== 1) throw new Error('Invalid shortcut option.');
   }
@@ -57,13 +57,13 @@ export function appShortcut(origin: string, query: URLSearchParams): Buffer {
 
 /**
  * A portable GNOME launcher (freedesktop Desktop Entry) for Chrome on Linux. It names `google-chrome` on the receiving computer's PATH and the
- * icon the extension saved there, never a path on the hub. Its StartupWMClass is the Wayland app ID Chrome gives the extension's app window,
+ * icon the extension saved there, never a path on the server. Its StartupWMClass is the Wayland app ID Chrome gives the extension's app window,
  * so the window groups under the launcher's icon (mechanics M160).
  */
 export function linuxAppShortcut(origin: string, query: URLSearchParams): string {
   const page = new URL(origin);
   if (page.origin !== origin || page.username !== '' || page.password !== '' ||
-      !(page.protocol === 'https:' || (page.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(page.hostname)))) throw new Error('Invalid hub origin.');
+      !(page.protocol === 'https:' || (page.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(page.hostname)))) throw new Error('Invalid server origin.');
   for (const key of query.keys()) {
     if (!['system', 'browser', 'profile', 'icon'].includes(key) || query.getAll(key).length !== 1) throw new Error('Invalid shortcut option.');
   }

@@ -5,7 +5,7 @@ import { html } from './html.js';
 import { CHAT_MAX, CHAT_MIN, loadMermaid, SIDE_MAX, SIDE_MIN, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import type { DiffModule } from '../diff/types.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, serverAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -34,7 +34,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.includes(one));
-      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
+      const answer = name === undefined ? { status: 200, body: serverAnswer(url, init) } : answers[name]!;
 
       await answer.wait;
 
@@ -247,7 +247,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('opens a work item on the tab the hub keeps for it while that still applies, Console or an artifact, else on Changes', async () => {
+  it('opens a work item on the tab the server keeps for it while that still applies, Console or an artifact, else on Changes', async () => {
     window.innerWidth = 1920;
     onTestFinished(() => {
       vi.unstubAllGlobals();
@@ -300,7 +300,7 @@ describe('the page in use', () => {
     // Too narrow for any tab but Console, chosen: every artifact is in More.
     click('#detail [data-side="console"]');
     click('#detail [data-action="tab-menu"]');
-    // By the hub's file times alone: an artifact with an older time than the page's clock is still new.
+    // By the server's file times alone: an artifact with an older time than the page's clock is still new.
     expect(root.querySelector('#detail .tab-menu [data-path="chat/new.md"] .unread-dot')).not.toBeNull();
     expect(root.querySelector('#detail .tab-menu [data-path="chat/plan.md"] .unread-dot')).toBeNull();
     page.close();
@@ -514,7 +514,7 @@ describe('the page in use', () => {
 
     root.querySelector<HTMLElement>('#detail .artifact-tab.selected .tab-close')!.click();
     expect(selected()!.dataset['path']).toBe('chat/a2.md');
-    // Closed, its tab is gone for the work item, kept in the hub for every device; the tab shown in its place is no choice, so it is not kept.
+    // Closed, its tab is gone for the work item, kept in the server for every device; the tab shown in its place is no choice, so it is not kept.
     expect(paths()).not.toContain('chat/a1.md');
     expect(kept().slice(before)).toEqual([expect.objectContaining({ workItemId: 1, close: { path: 'chat/a1.md', updatedAt: 10_001 } })]);
     click('#detail [data-action="tab-menu"]');
@@ -523,7 +523,7 @@ describe('the page in use', () => {
     click('#detail .tab-menu [data-path="chat/a1.md"]');
     expect(selected()!.getAttribute('data-path')).toBe('chat/a1.md');
     expect(posts.filter((post) => post.url.endsWith('/page-tabs')).at(-2)?.body).toMatchObject({ workItemId: 1, reopen: 'chat/a1.md' });
-    // The hub sends this page's own changes back as `tabs`, each with its request's opId, its close after the reopen here: neither moves anything
+    // The server sends this page's own changes back as `tabs`, each with its request's opId, its close after the reopen here: neither moves anything
     // or keeps anything. Nor does another device's older event in which the artifact was open, though it holds the reopen's state before the
     // reopen's own echo.
     const echoed = kept().length;
@@ -640,7 +640,7 @@ describe('the page in use', () => {
     more().click();
     expect(menu()).toBeNull();
 
-    // Another work item, opened from its row by a key or by the hub, closes it.
+    // Another work item, opened from its row by a key or by the server, closes it.
     openMore();
     click('#list .row[data-work-item="2"]');
     expect(menu()).toBeNull();
@@ -938,7 +938,7 @@ describe('the page in use', () => {
     // A plugin's own logo, in its colour, for a source such as Wiki.
     expect(shown(4)).toEqual(['source-logo wiki custom', 'wiki ', 'wiki 311', 'wiki 311']);
     expect(key(4).querySelector('svg path')!.getAttribute('d')).toBe('M0 0h20v16H0z');
-    // A source with no logo shows the plug and its whole key, and a key another repository's prefix starts, which the hub sends no number for, shows whole.
+    // A source with no logo shows the plug and its whole key, and a key another repository's prefix starts, which the server sends no number for, shows whole.
     expect(shown(2)).toEqual(['codicon codicon-plug source-logo', null, 'forum 4', 'forum 4']);
     expect(shown(5)).toEqual(['source-logo github', null, 'dash 63', 'dash 63']);
     // No unseen fit boxes: the list's width alone decides what shows.
@@ -978,7 +978,7 @@ describe('the page in use', () => {
     const watch = new MutationObserver((records) => records.forEach((record) => changes.push(`${record.type} ${(record.target as Element).className ?? ''} ${record.attributeName ?? ''}`)));
 
     watch.observe(root.querySelector('#list')!, { subtree: true, attributes: true, childList: true, characterData: true });
-    // A busy hub resends the same list with every session event.
+    // A busy server resends the same list with every session event.
     for (let again = 0; again < 5; again++) {
       source.emit('list', { groups });
       await flush();

@@ -10,7 +10,7 @@ import type { StackData, StackLink } from '@switchboard/protocol';
 import { fullTime } from '@switchboard/conversation/messageMeta';
 import { setUseCommitterDate, usesCommitterDate } from '../../changes/commitDate.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
-import { hubAnswer } from '../../test/pageFixtures.js';
+import { serverAnswer } from '../../test/pageFixtures.js';
 
 import { FakeSource, sha, BASE, C1, C2, C3, FORK, NOW, COMMITS, LIST, UNCOMMITTED, link, STACK, session, scope, repositoryFixtures } from './repositoryFixtures.js';
 describe('the repository tree', () => {
@@ -182,7 +182,7 @@ describe('the repository tree', () => {
     expect(menu()).toBeNull();
   });
 
-  it('shows the ignored entries the hub lists muted, reads an ignored folder only when it opens, and says why one cannot be read', async () => {
+  it('shows the ignored entries the server lists muted, reads an ignored folder only when it opens, and says why one cannot be read', async () => {
     fixture.ignoredTop = ['.wip/', 'out/', 'src/match/pool.log'];
     fixture.folderAnswers.set('.wip', { status: 200, body: { scopeGen: 3, dir: '.wip', paths: [], ignored: ['.wip/artifacts/', '.wip/notes.md'], more: false } });
     fixture.folderAnswers.set('.wip/artifacts', { status: 200, body: { scopeGen: 3, dir: '.wip/artifacts', paths: [], ignored: [], more: false } });

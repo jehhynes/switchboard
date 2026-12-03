@@ -1,5 +1,5 @@
 // The page's input to the session it shows (architecture.md § Web page): an answer to a native request, a resume, a key on the prompt its
-// terminal shows, the console's keys and a file the composer attaches. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen` and with the hub's reason.
+// terminal shows, the console's keys and a file the composer attaches. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen` and with the server's reason.
 // The routes whose answers use the conversation's types (send, the prompt, the context details, the commands) are declared in
 // packages/protocol's sessionRoutes.ts.
 import { COMMAND_MS, PAGE_COMMAND_PATH, UPLOAD_MS } from './route.js';
@@ -102,9 +102,9 @@ export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export type UploadQuery = {
   /** The `scopeGen` the page showed, as digits. */
   scopeGen: string;
-  /** The file's name, which the hub keeps in the name it writes. */
+  /** The file's name, which the server keeps in the name it writes. */
   name: string;
-  /** `1` for the page's second try after no answer, which the hub logs. */
+  /** `1` for the page's second try after no answer, which the server logs. */
   retry?: '1';
 };
 

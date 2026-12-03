@@ -64,7 +64,7 @@ describe('Runtime', () => {
     await vi.waitFor(() => expect(failed.store.work.workItem(1)).toMatchObject({ status: 'done', doneReason: 'session' }));
   });
 
-  it('rechecks at startup a done report the hub stopped before checking again', async () => {
+  it('rechecks at startup a done report the server stopped before checking again', async () => {
     const { store, source, runtime, activity, recheck } = setup();
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
@@ -127,7 +127,7 @@ describe('Runtime', () => {
     expect(logs).toContain('session s1: accepted its done report for #8 without a second check of github, which took over 6 s to answer');
     expect(source.polls).toBe(3);
   });
-  it('queues the recheck behind a read in flight, and skips it after the hub stops', async () => {
+  it('queues the recheck behind a read in flight, and skips it after the server stops', async () => {
     const { store, source, runtime, activity, recheck } = setup();
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');

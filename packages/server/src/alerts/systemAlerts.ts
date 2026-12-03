@@ -33,10 +33,10 @@ const runHelper: RunHelper = (file, args, env, input) =>
     child.once('close', (code) => resolve({ code, stdout, stderr }));
   });
 
-/** How the notifier starts a helper that outlives the hub; calls `failed` when it cannot start. */
+/** How the notifier starts a helper that outlives the server; calls `failed` when it cannot start. */
 export type DetachHelper = (file: string, args: string[], env: NodeJS.ProcessEnv, failed: (error: Error) => void) => void;
 
-/** Starts `file` in its own process group, unreferenced, so it outlives the hub. */
+/** Starts `file` in its own process group, unreferenced, so it outlives the server. */
 export const detachHelper: DetachHelper = (file, args, env, failed) => {
   const child = spawn(file, args, { stdio: 'ignore', detached: true, env, shell: false });
 
@@ -45,8 +45,8 @@ export const detachHelper: DetachHelper = (file, args, env, failed) => {
 };
 
 /**
- * The shell script a Linux notification runs, detached from the hub so that a click on a notification the message tray kept still opens its
- * URL after the hub restarts. Its arguments: the program that opens the URL, the URL, then notify-send's arguments. A notify-send older than
+ * The shell script a Linux notification runs, detached from the server so that a click on a notification the message tray kept still opens its
+ * URL after the server restarts. Its arguments: the program that opens the URL, the URL, then notify-send's arguments. A notify-send older than
  * libnotify 0.7.9 has no --action and fails, so the notification is shown again without one.
  */
 export const NOTIFY_SCRIPT = [
@@ -139,7 +139,7 @@ export function systemNotifier(
           const { file, args } = browserCommand(alert.url, platform);
           const notify = ['--app-name=Switchboard', ...(sound ? [] : ['--hint=boolean:suppress-sound:true']), '--', alert.title, alert.reason];
 
-          // Its exit is not seen, since the helper outlives the hub; only a shell that cannot start is logged.
+          // Its exit is not seen, since the helper outlives the server; only a shell that cannot start is logged.
           detach('sh', ['-c', NOTIFY_SCRIPT, 'switchboard-notify', file, ...args, ...notify], clean, failed('notify-send'));
         }
 

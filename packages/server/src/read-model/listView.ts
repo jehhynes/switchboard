@@ -58,7 +58,7 @@ export interface RowText {
 }
 
 /**
- * A session's terminal window (PRD R28, R71): `args` for the agent's CLI, which the hub names in `executable` when it sends the view; `name` is
+ * A session's terminal window (PRD R28, R71): `args` for the agent's CLI, which the server names in `executable` when it sends the view; `name` is
  * the window's `sb:` name, one per session; `handoff` is the Open in Codex stop that runs first (PRD R70); `active` marks a session resumed
  * elsewhere, whose terminal is only brought forward, else its item window opens it.
  */
@@ -71,7 +71,7 @@ export interface SessionTerminal {
   title: string;
   handoff: { workItemId: number; sessionId: string } | null;
   active: boolean;
-  /** A Code Mode session's attach terminal (PRD R95); the hub runs `hub.js` with `sessions.nodePath`. */
+  /** A Code Mode session's attach terminal (PRD R95); the server runs `server.js` with `sessions.nodePath`. */
   codeMode?: true;
   execution?: 'app-server';
   executable?: string;
@@ -142,7 +142,7 @@ export interface ListRow {
   /** The terminal app window Open in terminal opens (PRD R28); null when the row offers none. */
   terminal: SessionTerminal | null;
   /**
-   * The hub controls in the right-click menu, each with its codicon glyph and the action it runs; Snooze carries no wake time.
+   * The server controls in the right-click menu, each with its codicon glyph and the action it runs; Snooze carries no wake time.
    * A control with `confirm` posts only after the operator confirms, such as Delete (PRD R120); one with `input` posts the text the operator
    * enters as the action's `field`, such as Start with guidance… (PRD R77), and with `choice`, a changed choice as the action's `choice.field`,
    * such as Start with guidance…'s playbook (PRD R35).
@@ -163,7 +163,7 @@ export interface ListRow {
   mainTitle: string | null;
   /** The drafted texts Copy offers on an `awaiting-approval` row (PRD R60); empty otherwise. */
   pastes: { label: string; file: string }[];
-  /** The row's controls that open something rather than run a hub action, each with its message: Open changes, History, Open report. */
+  /** The row's controls that open something rather than run a server action, each with its message: Open changes, History, Open report. */
   commands: { label: string; glyph: string; command: Record<string, unknown> }[];
   /** What the search box matches: the title, key, linked pull requests and issues, playbook, group and branch (PRD R63, R71). */
   search: string;
@@ -262,10 +262,10 @@ function heldRow(snapshot: Snapshot, one: HeldSession, now: number, windows: str
   const { item, nativeSessionId, idle, memory } = heldTexts(one, now);
   const owner = one.workItemId === null ? undefined : snapshot.workItems.find((entry) => entry.id === one.workItemId);
   const session = owner?.sessions.find((entry) => entry.id === one.session);
-  // Only a session the hub attaches to has an attach command: `hub.js attach` takes no session in its own terminal.
+  // Only a session the server attaches to has an attach command: `server.js attach` takes no session in its own terminal.
   const terminal = owner === undefined || session === undefined || one.orphan || session.view.terminal !== 'attach' ? null : attachSessionTerminal(owner, session, windows);
 
-  // The page names the work item by its key and title; `hub.js holder list` keeps the key alone.
+  // The page names the work item by its key and title; `server.js holder list` keeps the key alone.
   return { session: one.session, item: owner === undefined ? item : `${item} · ${owner.ticket.title}`, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null, terminal };
 }
 
@@ -332,7 +332,7 @@ function itemRow(item: WorkItemView, now: number, namespaces: Record<string, str
     window: windowOf(item, windows),
     open: openOf(item, windows),
     terminal: menuTerminal(item, windows),
-    controls: hubControls(controls),
+    controls: serverControls(controls),
     main: main?.label ?? null,
     mainGlyph: main === null ? null : CONTROL_GLYPHS[main.icon],
     mainTitle: main === null ? null : mainTitle(item, main),
@@ -374,7 +374,7 @@ function poolRow(entry: PoolView, now: number, namespaces: Record<string, string
     window: null,
     open: entry.focus === null ? null : { type: 'url', url: entry.focus },
     terminal: null,
-    controls: hubControls(controls),
+    controls: serverControls(controls),
     main: main?.label ?? null,
     mainGlyph: main === null ? null : CONTROL_GLYPHS[main.icon],
     mainTitle: main?.label ?? null,
@@ -482,7 +482,7 @@ export function openOf(item: WorkItemView, windows: string): RowOpen | null {
   const latest = item.sessions.at(-1) ?? null;
   const active = activeSession(item);
 
-  // A session the hub attaches to opens its attach terminal, which the hub sends the item window for this open, except during a turn that does
+  // A session the server attaches to opens its attach terminal, which the server sends the item window for this open, except during a turn that does
   // not wait on the operator (PRD R28, R95).
   if (latest?.view.terminal === 'attach') {
     return active?.state === 'starting' || active?.state === 'running' ? null : { type: 'session', sessionId: latest.id, cwd: latest.cwd, provider: latest.provider };
@@ -553,8 +553,8 @@ function terminalName(item: WorkItemView, windows: string, suffix: string): { na
   return { name, title: `${item.ticket.title} · sb:${name}` };
 }
 
-/** The controls the hub runs; Copy and the controls that open something are in `pastes` and `commands` (PRD R71). */
-function hubControls(controls: Control[]): ListRow['controls'] {
+/** The controls the server runs; Copy and the controls that open something are in `pastes` and `commands` (PRD R71). */
+function serverControls(controls: Control[]): ListRow['controls'] {
   return controls.flatMap((control) =>
     control.message['type'] === 'action' && control.id !== undefined
       ? [

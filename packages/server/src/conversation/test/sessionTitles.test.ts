@@ -8,7 +8,7 @@ let dir: string;
 let now = 0;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hub-session-titles-'));
+  dir = mkdtempSync(join(tmpdir(), 'server-session-titles-'));
   now = 1_000;
 });
 

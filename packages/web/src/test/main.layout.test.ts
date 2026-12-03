@@ -3,7 +3,7 @@ import { timeline } from '../conversation/timelineModel.js';
 import { html } from './html.js';
 import { CHAT_MIN, DRAWER_HIDE_MS, DRAWER_REVEAL_MS, loadMermaid, SIDE_MAX, startPage, SWIPE_OPEN } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, hubAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -32,7 +32,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.includes(one));
-      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
+      const answer = name === undefined ? { status: 200, body: serverAnswer(url, init) } : answers[name]!;
 
       await answer.wait;
 

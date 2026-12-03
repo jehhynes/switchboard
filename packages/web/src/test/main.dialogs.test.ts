@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, serverAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -12,7 +12,7 @@ describe('the page in use', () => {
 
   beforeEach(() => {
     posts = [];
-    // The list rows' commands answer as the hub's do.
+    // The list rows' commands answer as the server's do.
     answers = { '/row-action': { status: 200, body: { done: true } }, '/pool-action': { status: 200, body: { done: true } }, '/row-move': { status: 200, body: { done: true } }, '/row-command': { status: 200, body: { done: true } } };
     installed = false;
     root = document.createElement('div');
@@ -32,7 +32,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.includes(one));
-      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
+      const answer = name === undefined ? { status: 200, body: serverAnswer(url, init) } : answers[name]!;
 
       await answer.wait;
 

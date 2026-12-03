@@ -21,9 +21,9 @@ import type { PageAccess, PageOrigin, RemoteAccess } from '../access/pageAccess.
 import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';
 import { openFileSync } from '@switchboard/core/openFile';
 import type { OpenedFd } from '@switchboard/core/openFile';
-import { HUB_LOG_LINES, HUB_LOG_MAX_LINES } from '../log/hubLog.js';
-import type { LogName, LogTail } from '../log/hubLog.js';
-import { LOG_FILES } from '../log/hubLog.js';
+import { SERVER_LOG_LINES, SERVER_LOG_MAX_LINES } from '../log/serverLog.js';
+import type { LogName, LogTail } from '../log/serverLog.js';
+import { LOG_FILES } from '../log/serverLog.js';
 import { appShortcut, linuxAppShortcut } from '../install/appShortcut.js';
 import { zip } from '../install/browserExtension.js';
 import { TICK } from '@switchboard/protocol/events';
@@ -43,7 +43,7 @@ export interface Reply {
 export type ServedFile = { mime: string; bytes: Buffer } | { mime: string; handle: FileHandle; size: number };
 
 /**
- * An artifact's file, or a file an artifact uses, as the hub found it: its real path, its media type and whether it goes out under the sandbox,
+ * An artifact's file, or a file an artifact uses, as the server found it: its real path, its media type and whether it goes out under the sandbox,
  * and with `fd` the file opened, to be read no further than its checked `size`; without, the router opens `path` while it still names that file.
  */
 export interface ArtifactFile {
@@ -89,7 +89,7 @@ export type FileReply = { status: 200; body: null; file: ServedFile } | Refusal;
 /** A route handler's answer to `R`. */
 export type ReplyTo<R> = R extends Route<infer _, infer O> ? RouteReply<O> : R extends UploadRoute<infer _, infer O> ? RouteReply<O> : never;
 
-/** A declared route with the hub's handler for its parsed input (architecture.md § Web page). */
+/** A declared route with the server's handler for its parsed input (architecture.md § Web page). */
 /** A declared route the router finds by its whole path: any but an artifact route. */
 type PageRouteHandler = RouteHandler & { route: Exclude<RouteHandler['route'], ArtifactRoute> };
 
@@ -103,7 +103,7 @@ export interface RouteHandler {
   answer(body: unknown, context: RouteContext, bytes?: Buffer): Promise<Reply>;
 }
 
-/** Joins a declaration to the hub's handler, which runs only on input the declaration parsed. */
+/** Joins a declaration to the server's handler, which runs only on input the declaration parsed. */
 export function handleRoute<I, O>(route: Route<I, O>, handle: (input: I, context: RouteContext) => Promise<RouteReply<O>>): RouteHandler {
   return {
     route,
@@ -115,7 +115,7 @@ export function handleRoute<I, O>(route: Route<I, O>, handle: (input: I, context
   };
 }
 
-/** Joins an upload route's declaration to the hub's handler, which runs only on a query the declaration parsed, with the file's bytes. */
+/** Joins an upload route's declaration to the server's handler, which runs only on a query the declaration parsed, with the file's bytes. */
 export function handleUpload<I, O>(route: UploadRoute<I, O>, handle: (input: I, bytes: Buffer, context: RouteContext) => Promise<RouteReply<O>>): RouteHandler {
   return {
     route,
@@ -127,7 +127,7 @@ export function handleUpload<I, O>(route: UploadRoute<I, O>, handle: (input: I, 
   };
 }
 
-/** Joins a file route's declaration to the hub's handler, which answers a file or a refusal. */
+/** Joins a file route's declaration to the server's handler, which answers a file or a refusal. */
 export function handleFileRoute<I>(route: FileRoute<I>, handle: (input: I, context: RouteContext) => Promise<FileReply>): RouteHandler {
   return {
     route,
@@ -142,7 +142,7 @@ export function handleFileRoute<I>(route: FileRoute<I>, handle: (input: I, conte
 /** The 404 of an artifact route, for any name it does not serve, so a refusal tells nothing of why. */
 const NO_ARTIFACT: Reply = { status: 404, body: { error: 'No such artifact here.' } };
 
-/** Joins an artifact route's declaration to the hub's lookup of a name for a page key, null for any name it does not serve. */
+/** Joins an artifact route's declaration to the server's lookup of a name for a page key, null for any name it does not serve. */
 export function handleArtifact(route: ArtifactRoute, find: (name: string, context: RouteContext) => ArtifactFile | null): RouteHandler {
   return {
     route,
@@ -159,7 +159,7 @@ export interface HttpServerOptions {
   identity: ServerIdentity;
   onShutdown(): void;
   log?(line: string, level?: LogLevel): void;
-  /** `POST /restart`, from `hub.js restart`: restarts the hub onto the installed build once it is quiet (architecture.md § Hub lifecycle). */
+  /** `POST /restart`, from `server.js restart`: restarts the server onto the installed build once it is quiet (architecture.md § Server lifecycle). */
   onRestart?(): Reply;
   /** Handlers for authorized `POST` paths, given the parsed JSON body. */
   post?: Record<string, (body: unknown) => Promise<Reply>>;
@@ -171,9 +171,9 @@ export interface HttpServerOptions {
   windowClosed?: (key: string) => void;
   /** Opens a page's conversation stream for its page key, writing each SSE frame; null for a key no page holds. */
   conversation?: (key: string, write: (frame: string) => void) => { close(): void } | null;
-  /** The web page (architecture.md § Web page); without it the hub serves none. */
+  /** The web page (architecture.md § Web page); without it the server serves none. */
   page?: PageRoutes;
-  /** The hub's build, which `/page/ping` answers, so a page can tell a hub that serves another page. */
+  /** The server's build, which `/page/ping` answers, so a page can tell a server that serves another page. */
   build?: string;
   heartbeatMs?: number;
   now?: () => number;
@@ -184,8 +184,8 @@ export interface PageRoutes {
   access: PageAccess;
   /** The remote hosts and logins the page is served to through `tailscale serve` (architecture.md § Remote access); none without it. */
   remote?(): RemoteAccess;
-  /** The fixed hub.log tail, read only from the hub's injected Switchboard folder. */
-  hubLog?(lines: number, name: LogName): Promise<LogTail>;
+  /** The fixed server.log tail, read only from the server's injected Switchboard folder. */
+  serverLog?(lines: number, name: LogName): Promise<LogTail>;
   /** A file of the page itself, by its name under `/page/`, `index.html` for the page; null for none. */
   asset(name: string): { mime: string; body: Buffer | string; immutable?: boolean; gzip?: Buffer } | null;
   /**
@@ -223,13 +223,13 @@ const megabytes = (bytes: number): number => Math.floor(bytes / (1024 * 1024));
 const GZIP_MIN_BYTES = 1024;
 
 /**
- * The conversation commands a page may post with its cookie that are not declared routes. Its New session in this work item… is `page-conversation`, a new
+ * The conversation commands a page may post with its cookie that are not declared routes. Its New session in this work item… is `page-session`, a new
  * session of the work item the page shows.
  */
-export const PAGE_COMMANDS = new Set(['page-conversation', 'page-trace']);
+export const PAGE_COMMANDS = new Set(['page-session', 'page-trace']);
 
-/** The page routes only the hub token reaches, which the page's own routes never answer. */
-const HUB_PAGE_ROUTES = new Set(['/page/link', '/page/revoke', '/page/pair', '/page/devices']);
+/** The page routes only the server token reaches, which the page's own routes never answer. */
+const SERVER_PAGE_ROUTES = new Set(['/page/link', '/page/revoke', '/page/pair', '/page/devices']);
 
 /** Why a pairing link cannot be made with no remote host and login. */
 export const REMOTE_OFF = 'Pairing a device needs remote access: turn on Tailscale, or set the allowed hosts and logins, on the Devices page of Settings, and run tailscale serve.';
@@ -246,21 +246,21 @@ export interface HttpServer {
   remoteChanged(): void;
   /**
    * Serves the web page on `port` too, its fixed port (architecture.md § Web page), trying again while the port is taken for up to `waitMs`, as by a
-   * hub that is stopping. Answers null once it listens, or why not; a page link waits for the answer and then names this port, or the hub's own.
+   * server that is stopping. Answers null once it listens, or why not; a page link waits for the answer and then names this port, or the server's own.
    */
   listenPage(port: number, waitMs?: number): Promise<string | null>;
   /** Opens no more conversation streams, so nothing reads the app after it closes. */
   stopViews(): void;
-  /** `POST` requests on the hub's and the page's ports not yet answered, so the hub restarts only between them (architecture.md § Hub lifecycle). */
+  /** `POST` requests on the server's and the page's ports not yet answered, so the server restarts only between them (architecture.md § Server lifecycle). */
   inFlight(): number;
-  /** Answers every later `POST` 503 with `reason`, the first one given, while the hub hands over to its successor or stops. */
+  /** Answers every later `POST` 503 with `reason`, the first one given, while the server hands over to its successor or stops. */
   hold(reason: string): void;
   close(): Promise<void>;
 }
 
-/** How often each stream hears from the hub: a comment, or for a web page's stream a `tick` event, which its watchdog sees (architecture.md § Web page). */
+/** How often each stream hears from the server: a comment, or for a web page's stream a `tick` event, which its watchdog sees (architecture.md § Web page). */
 const HEARTBEAT_MS = 15_000;
-/** How long a page waits before it sends a `POST` the hub held during a restart again. */
+/** How long a page waits before it sends a `POST` the server held during a restart again. */
 const RETRY_AFTER_S = 2;
 /** How long the page's fixed port is tried again while taken. */
 const PAGE_PORT_WAIT_MS = 3_000;
@@ -301,13 +301,13 @@ function queryOf(params: URLSearchParams): Record<string, string> {
   return Object.fromEntries([...new Set(params.keys())].map((name) => [name, params.get(name)!]));
 }
 
-/** The 503 a client retries, for a `POST` while the hub hands over or stops. */
+/** The 503 a client retries, for a `POST` while the server hands over or stops. */
 function refuseHeld(response: ServerResponse, reason: string): void {
   response.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': String(RETRY_AFTER_S) });
   response.end(JSON.stringify({ error: reason }));
 }
 
-/** A `POST` handler's failure: 503, as a held request's, for an operation refused while the hub is paused for a restart; 500 otherwise. */
+/** A `POST` handler's failure: 503, as a held request's, for an operation refused while the server is paused for a restart; 500 otherwise. */
 function failed(response: ServerResponse, error: unknown): void {
   if (error instanceof Paused) {
     refuseHeld(response, error.message);
@@ -344,7 +344,7 @@ function jsonCompressed(request: IncomingMessage, response: ServerResponse, repl
 }
 
 /**
- * Loopback HTTP server. `/hub` is public identity; everything else requires the token from `hub.json`.
+ * Loopback HTTP server. `/server` is public identity; everything else requires the token from `server.json`.
  * An open event stream marks a connected client and holds off idle exit.
  */
 export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
@@ -358,7 +358,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
   let inFlight = 0;
   let held: string | null = null;
 
-  /** Counts a `POST` until its answer, or answers it 503 while the hub hands over; true when it was answered. */
+  /** Counts a `POST` until its answer, or answers it 503 while the server hands over; true when it was answered. */
   const admit = (request: IncomingMessage, response: ServerResponse): boolean => {
     // `/restart` and `/shutdown` ask for the restart or the stop itself, so they do not hold it off.
     if (request.method !== 'POST' || request.url === '/restart' || request.url === '/shutdown') {
@@ -477,7 +477,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     endPages(hash);
     return { status: 200, body: { revoked: 1 } };
   };
-  // The declared page commands by path, among them the device routes the hub answers itself, whose caller is the page key's sign-in, and the
+  // The declared page commands by path, among them the device routes the server answers itself, whose caller is the page key's sign-in, and the
   // artifact routes by the start of their address.
   const routes = new Map<string, PageRouteHandler>();
   const artifactRoutes: RouteHandler[] = [];
@@ -518,11 +518,11 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         : `page: refused an upload from ${from}${retry} (${outcome})${bytes > 0 ? ` after ${size}` : ''}`, outcome === '200' && !mismatch ? 'debug' : 'warn');
     };
     const artifactRoute = artifactRoutes.find((one) => path.startsWith(one.route.path));
-    const isPageRoute = path === '/' || path === '/page' || path.startsWith('/page/') || path === '/v1/page/list' || path === '/v1/page/hub-log' || path.startsWith(EXTENSION_PATH) || artifactRoute !== undefined || (path === '/v1/conversation/events' && url.searchParams.has('page')) || path === '/v1/conversation/files' || path === '/v1/conversation/console' || (request.method === 'GET' && routes.get(path)?.route.method === 'GET');
+    const isPageRoute = path === '/' || path === '/page' || path.startsWith('/page/') || path === '/v1/page/list' || path === '/v1/page/server-log' || path.startsWith(EXTENSION_PATH) || artifactRoute !== undefined || (path === '/v1/conversation/events' && url.searchParams.has('page')) || path === '/v1/conversation/files' || path === '/v1/conversation/console' || (request.method === 'GET' && routes.get(path)?.route.method === 'GET');
     const bearer = request.headers.authorization !== undefined;
     const cookiePost = request.method === 'POST' && !bearer && path.startsWith('/v1/conversation/') && (request.headers.cookie !== undefined || isUpload);
 
-    if (page === undefined || (!isPageRoute && !cookiePost) || (request.method === 'POST' && HUB_PAGE_ROUTES.has(path))) {
+    if (page === undefined || (!isPageRoute && !cookiePost) || (request.method === 'POST' && SERVER_PAGE_ROUTES.has(path))) {
       return false;
     }
 
@@ -597,7 +597,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
       if (cookie === null) {
         response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-        response.end('This link was used or has expired. Open a new one with hub.js web.\n');
+        response.end('This link was used or has expired. Open a new one with server.js web.\n');
         return true;
       }
 
@@ -623,7 +623,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
       // A file that never changes under its name, as the diff viewer's under its build, is kept by the browser and goes gzipped when taken.
       const gzip = asset.gzip !== undefined && takesGzip(request.headers['accept-encoding']);
-      // The page learns the build of the hub that served it, so it can tell when a restarted hub serves another page; its ETag lets the browser
+      // The page learns the build of the server that served it, so it can tell when a restarted server serves another page; its ETag lets the browser
       // ask whether it changed.
       const body = name === 'index.html' ? String(asset.body).replaceAll('{{build}}', options.build ?? '') : asset.body;
       const csp = page.browser?.iframeEnabled?.() === true ? PAGE_CSP.replace("frame-ancestors 'none'", `frame-ancestors chrome-extension://${BROWSER_EXTENSION_ID}`) : PAGE_CSP;
@@ -654,7 +654,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       return true;
     }
 
-    // Whether the hub answers, which build, and whether this browser is signed in, for a page that lost its stream or could not start.
+    // Whether the server answers, which build, and whether this browser is signed in, for a page that lost its stream or could not start.
     if (request.method === 'GET' && path === '/page/ping') {
       response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify({ build: options.build ?? '', signedIn: page.access.allows(request.headers.cookie, origin) }));
@@ -677,26 +677,26 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     // Each signed-in request renews the cookie's Max-Age, as it renews the sign-in, so a computer in use stays signed in.
     response.setHeader('Set-Cookie', pageCookie(cookieValue(request.headers.cookie, PAGE_COOKIE)!, remote));
 
-    if (path === '/v1/page/hub-log') {
+    if (path === '/v1/page/server-log') {
       response.setHeader('Cache-Control', 'no-store');
       if (request.method !== 'GET') {
         response.setHeader('Allow', 'GET');
         json(response, 405, { error: 'The Switchboard log is read only.' });
-      } else if (page.hubLog === undefined) {
+      } else if (page.serverLog === undefined) {
         json(response, 404, { error: 'The Switchboard log is unavailable.' });
       } else {
         const value = url.searchParams.get('lines');
-        const lines = value === null ? HUB_LOG_LINES : Number(value);
-        const name = url.searchParams.get('log') ?? 'hub';
-        if ((value !== null && !/^[1-9]\d*$/.test(value)) || !Number.isSafeInteger(lines) || lines > HUB_LOG_MAX_LINES) {
-          json(response, 400, { error: `Choose 1 to ${HUB_LOG_MAX_LINES} lines.` });
+        const lines = value === null ? SERVER_LOG_LINES : Number(value);
+        const name = url.searchParams.get('log') ?? 'server';
+        if ((value !== null && !/^[1-9]\d*$/.test(value)) || !Number.isSafeInteger(lines) || lines > SERVER_LOG_MAX_LINES) {
+          json(response, 400, { error: `Choose 1 to ${SERVER_LOG_MAX_LINES} lines.` });
         } else if (!Object.hasOwn(LOG_FILES, name)) {
-          json(response, 400, { error: 'Choose the hub or holder log.' });
+          json(response, 400, { error: 'Choose the server or holder log.' });
         } else {
-          void page.hubLog(lines, name as LogName).then((tail) => {
+          void page.serverLog(lines, name as LogName).then((tail) => {
             // A revoked sign-in or removed remote login must not receive a pending read.
             if (!stillAllowed() || !page.access.allows(request.headers.cookie, origin)) {
-              json(response, 403, { error: 'Access to the hub log ended.' });
+              json(response, 403, { error: 'Access to the server log ended.' });
             } else {
               json(response, 200, tail);
             }
@@ -720,12 +720,12 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       return true;
     }
 
-    // The browser extension for this device: a remote copy reaches the hub through this origin.
+    // The browser extension for this device: a remote copy reaches the server through this origin.
     if (request.method === 'GET' && path === EXTENSION_DOWNLOAD) {
       const archive = page.browser?.download(remote ? origin.origin : null) ?? null;
 
       if (archive === null) {
-        json(response, 404, { error: 'This hub has no browser extension to give. Build extensions/chrome, then run npm run install-local.' });
+        json(response, 404, { error: 'This server has no browser extension to give. Build extensions/chrome, then run npm run install-local.' });
       } else {
         response.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="switchboard-extension.zip"', 'Content-Length': archive.length, 'Cache-Control': 'no-store' });
         response.end(archive);
@@ -1050,14 +1050,14 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       return;
     }
 
-    if (request.method === 'GET' && path === '/hub') {
+    if (request.method === 'GET' && path === '/server') {
       json(response, 200, options.identity);
     } else if (!authorized(request)) {
       json(response, 401, { error: 'unauthorized' });
     } else if (request.method === 'GET' && path === '/status') {
       json(response, 200, options.identity);
     } else if (request.method === 'POST' && path === '/page/link' && page !== undefined) {
-      // A one-time link to the web page, which `hub.js web` hands out (architecture.md § Web page), on the page's
+      // A one-time link to the web page, which `server.js web` hands out (architecture.md § Web page), on the page's
       // fixed port once it is known whether the page listens there.
       void pageReady.then(() =>
         json(response, 200, { url: `http://127.0.0.1:${pagePort ?? controlPort}/page?t=${page.access.token()}`, ...(pageNotice === null ? {} : { notice: pageNotice }) }),
@@ -1157,7 +1157,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
           const listened = (async (): Promise<string | null> => {
             for (const deadline = Date.now() + waitMs; ; ) {
               if (closing) {
-                return 'the hub is stopping';
+                return 'the server is stopping';
               }
 
               try {
@@ -1165,7 +1165,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
                 if (closing) {
                   one.close();
-                  return 'the hub is stopping';
+                  return 'the server is stopping';
                 }
 
                 pageServer = one;
@@ -1173,7 +1173,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
                 return null;
               } catch (error) {
                 if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE' || Date.now() >= deadline) {
-                  pageNotice = `The web page is not on port ${wanted} (${String(error)}), so this link names the control port, which changes at each hub start, and an installed page cannot reach it. Free port ${wanted} or set web.port in settings.json, then restart the hub.`;
+                  pageNotice = `The web page is not on port ${wanted} (${String(error)}), so this link names the control port, which changes at each server start, and an installed page cannot reach it. Free port ${wanted} or set web.port in settings.json, then restart the server.`;
                   return String(error);
                 }
 

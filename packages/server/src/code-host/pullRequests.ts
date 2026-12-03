@@ -30,7 +30,7 @@ export interface PullRequestStatusDeps {
   /** The link kinds that tell a pull request and its canonical key; those the composition root registered when omitted. */
   linkKinds?: Registry<LinkKind>;
   store: { work: Pick<Store['work'], 'workItemsWithStatus' | 'linksFor'> };
-  /** The hub's running operations; every read runs under it. */
+  /** The server's running operations; every read runs under it. */
   activity: Activity;
   /** A pull request status the snapshot shows changed. */
   changed(): void;
@@ -91,7 +91,7 @@ export class PullRequestStatuses {
       .catch(ignorePaused)
       .catch((error: unknown) => this.deps.log(`pull requests not read: ${String(error)}`, 'error'))
       .finally(() => {
-        // A paused hub refused the read before it ran.
+        // A paused server refused the read before it ran.
         if (!started) {
           this.reading = false;
         }

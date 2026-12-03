@@ -11,14 +11,14 @@ const reply = (text: string, more = false, extra: Record<string, unknown> = {}) 
 const button = (label: string) => [...host.querySelectorAll('button')].find((node) => node.textContent === label);
 const click = async (label: string) => { await act(() => { button(label)!.click(); }); };
 const output = () => host.querySelector<HTMLElement>('[role=log]')!;
-const lines = () => [...host.querySelectorAll('.hub-log-line')].map((node) => node.textContent);
+const lines = () => [...host.querySelectorAll('.server-log-line')].map((node) => node.textContent);
 const status = () => host.querySelector('[role=status]')!.textContent!;
 const tick = async (ms = LOG_POLL_MS) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 const numbered = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `2026-11-22T12:00:${String(from + i).padStart(2, '0')}.000Z line ${from + i}\n`).join('');
 /** jsdom lays nothing out: each line is 20 px tall in a 100 px window. */
 const layout = () => {
   const node = output();
-  Object.defineProperty(node, 'scrollHeight', { configurable: true, get: () => node.querySelectorAll('.hub-log-line').length * 20 });
+  Object.defineProperty(node, 'scrollHeight', { configurable: true, get: () => node.querySelectorAll('.server-log-line').length * 20 });
   Object.defineProperty(node, 'clientHeight', { configurable: true, value: 100 });
 };
 const scrollTo = async (top: number) => { await act(() => { output().scrollTop = top; output().dispatchEvent(new Event('scroll')); }); };
@@ -35,7 +35,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('the hub log lines', () => {
+describe('the server log lines', () => {
   it('splits a read into lines and marks a last line with no newline yet', () => {
     expect(splitLines('a\r\nb\n')).toEqual({ rows: ['a', 'b'], partial: false });
     expect(splitLines('a\nb')).toEqual({ rows: ['a', 'b'], partial: true });
@@ -65,7 +65,7 @@ describe('the hub log lines', () => {
   });
 });
 
-describe('the hub log levels', () => {
+describe('the server log levels', () => {
   it('reads the time, level and area, counts a line before levels as info, and gives a stack frame the line above\'s', () => {
     const rows = parseRows(['2026-11-26T01:04:18.000Z warn  sessions: could not list', '    at read (x.js:1)', '2026-11-26T01:04:19.000Z voice target abc', '2026-11-26T01:04:20.000Z debug session bfd12580 (work item 3): sent', '2026-11-26T01:04:21.000Z info  work item 4: artifact updated: a.md', 'no stamp at the start']);
     expect(rows.map((row) => [row.level, row.area, row.continued])).toEqual([['warn', 'sessions', false], ['warn', 'sessions', true], ['info', 'voice', false], ['debug', 'session', false], ['info', 'work item', false], ['info', 'work item', true]]);
@@ -74,14 +74,14 @@ describe('the hub log levels', () => {
   });
 });
 
-describe('the hub log sheet', () => {
+describe('the server log sheet', () => {
   it('shows local times with a date line, colours warnings and errors, hides details until asked, and filters by level and area', async () => {
     const text = [
-      '2026-11-25T10:00:00.000Z info  hub: restarted on build b1',
+      '2026-11-25T10:00:00.000Z info  server: restarted on build b1',
       '2026-11-25T10:00:01.000Z debug voice: now for session s1',
       '2026-11-26T10:00:02.000Z warn  sessions: could not list running Codex sessions',
-      '2026-11-26T10:00:03.000Z error hub: unexpected error: boom',
-      '    at main (hub.js:1)',
+      '2026-11-26T10:00:03.000Z error server: unexpected error: boom',
+      '    at main (server.js:1)',
       '2026-11-26T10:00:04.000Z voice: an old line with no level',
     ].join('\n') + '\n';
     const read = vi.fn().mockResolvedValue(reply(text));
@@ -90,24 +90,24 @@ describe('the hub log sheet', () => {
     // Details are off by default: the debug line is hidden.
     expect(lines()).toHaveLength(5);
     expect(host.textContent).not.toContain('now for session');
-    const first = host.querySelector('.hub-log-line')!;
-    expect(first.querySelector('.hub-log-time')!.textContent).toBe(new Date('2026-11-25T10:00:00.000Z').toLocaleTimeString());
+    const first = host.querySelector('.server-log-line')!;
+    expect(first.querySelector('.server-log-time')!.textContent).toBe(new Date('2026-11-25T10:00:00.000Z').toLocaleTimeString());
     expect(first.getAttribute('title')).toBe('2026-11-25T10:00:00.000Z');
-    expect([...host.querySelectorAll('.hub-log-day')].map((node) => node.textContent)).toEqual(['2026-11-25T10:00:00.000Z', '2026-11-26T10:00:02.000Z'].map((at) => new Date(at).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })));
-    expect(host.querySelector('.hub-log-line.level-warn')!.textContent).toContain('could not list');
-    expect(host.querySelector('.hub-log-line.level-error:not(.continued)')!.textContent).toContain('boom');
+    expect([...host.querySelectorAll('.server-log-day')].map((node) => node.textContent)).toEqual(['2026-11-25T10:00:00.000Z', '2026-11-26T10:00:02.000Z'].map((at) => new Date(at).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })));
+    expect(host.querySelector('.server-log-line.level-warn')!.textContent).toContain('could not list');
+    expect(host.querySelector('.server-log-line.level-error:not(.continued)')!.textContent).toContain('boom');
     expect(host.querySelector('.continued')!.classList.contains('level-error')).toBe(true);
     await click('Details');
     expect(lines()).toHaveLength(6);
     expect(status()).toContain('6 lines');
     await click('1 error in loaded lines');
-    expect(lines()).toEqual([expect.stringContaining('boom'), '    at main (hub.js:1)']);
+    expect(lines()).toEqual([expect.stringContaining('boom'), '    at main (server.js:1)']);
     expect(status()).toContain('2 of 6 lines match');
     // Clicks between renders all count.
     await act(() => { for (const label of ['Errors', 'Info', 'Warnings', 'Details']) button(label)!.click(); });
     expect(['Errors', 'Warnings', 'Info', 'Details'].map((label) => button(label)!.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'true', 'true']);
     const select = host.querySelector<HTMLSelectElement>('select[aria-label=Area]')!;
-    expect([...select.options].map((one) => one.value)).toEqual(['', 'hub', 'sessions', 'voice']);
+    expect([...select.options].map((one) => one.value)).toEqual(['', 'server', 'sessions', 'voice']);
     await act(() => { select.value = 'voice'; select.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(lines()).toEqual([expect.stringContaining('now for session'), expect.stringContaining('an old line with no level')]);
     // Copy keeps the file's own text.
@@ -123,7 +123,7 @@ describe('the hub log sheet', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
-    expect(read).toHaveBeenCalledWith('/v1/page/hub-log?lines=500', expect.objectContaining({ credentials: 'same-origin', cache: 'no-store' }));
+    expect(read).toHaveBeenCalledWith('/v1/page/server-log?lines=500', expect.objectContaining({ credentials: 'same-origin', cache: 'no-store' }));
     expect(lines()).toHaveLength(2);
     expect(lines()[1]).toContain('ERROR <img src=x>');
     expect(host.querySelector('img')).toBeNull();
@@ -185,10 +185,10 @@ describe('the hub log sheet', () => {
     expect(status()).toContain('No log yet. It appears when Switchboard writes its first line.');
     read.mockResolvedValueOnce(reply('kept\n'));
     await tick();
-    read.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'Access to the hub log ended.' }) });
+    read.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'Access to the server log ended.' }) });
     await tick();
-    expect(status()).toContain('Not updating — Access to the hub log ended.; retrying');
-    expect(host.querySelector('.hub-log-failing')).not.toBeNull();
+    expect(status()).toContain('Not updating — Access to the server log ended.; retrying');
+    expect(host.querySelector('.server-log-failing')).not.toBeNull();
     expect(lines()).toEqual(['kept']);
     read.mockResolvedValueOnce({ ok: true, json: async () => ({ text: 'kept\nnew\n', more: true, limited: true, missing: false, file: 'f1', size: size += 100 }) });
     await tick();
@@ -241,14 +241,14 @@ describe('the hub log sheet', () => {
     await flush();
     layout();
     await scrollTo(60);
-    const earlier = host.querySelector('.hub-log-earlier')!;
+    const earlier = host.querySelector('.server-log-earlier')!;
     // The button is above the first line, inside the scroller.
-    expect(earlier.compareDocumentPosition(host.querySelector('.hub-log-line')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(host.querySelector('.hub-log-line')!.textContent).toContain('line 11');
+    expect(earlier.compareDocumentPosition(host.querySelector('.server-log-line')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(host.querySelector('.server-log-line')!.textContent).toContain('line 11');
     read.mockResolvedValueOnce(reply(numbered(1, 21), false));
     await click('Load earlier lines');
     await flush();
-    expect(read.mock.calls.at(-1)![0]).toBe('/v1/page/hub-log?lines=510');
+    expect(read.mock.calls.at(-1)![0]).toBe('/v1/page/server-log?lines=510');
     expect(lines()[0]).toContain('line 1');
     expect(lines()).toHaveLength(20);
     // Ten lines of 20 px were drawn above: the view moved down by 200 px, so line 14 is still at the top.
@@ -347,16 +347,16 @@ describe('the hub log sheet', () => {
     expect(lines().at(-1)).toBe('two');
   });
 
-  it('says when the hub left out lines older builds wrote, and offers no earlier lines', async () => {
-    const read = vi.fn().mockResolvedValue(reply('2026-11-26T10:00:00.000Z info  hub: started\n', false, { earlierWithheld: true }));
+  it('says when the server left out lines older builds wrote, and offers no earlier lines', async () => {
+    const read = vi.fn().mockResolvedValue(reply('2026-11-26T10:00:00.000Z info  server: started\n', false, { earlierWithheld: true }));
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     expect(host.textContent).toContain('Lines from before this build are not shown, since they can hold draft and spoken text.');
     expect(button('Load earlier lines')).toBeUndefined();
     // A rotated log holds no withheld lines, so the note goes.
-    read.mockResolvedValue(reply('2026-11-27T10:00:00.000Z info  hub: rotated\n', false, { file: 'f2' }));
+    read.mockResolvedValue(reply('2026-11-27T10:00:00.000Z info  server: rotated\n', false, { file: 'f2' }));
     await tick();
-    expect(lines()).toEqual([expect.stringMatching(/hub: rotated$/)]);
+    expect(lines()).toEqual([expect.stringMatching(/server: rotated$/)]);
     expect(host.textContent).not.toContain('Lines from before this build are not shown');
   });
 
@@ -371,20 +371,20 @@ describe('the hub log sheet', () => {
   });
 
   it('picks the terminal holder log, starting the view again, and offers no voice log', async () => {
-    const read = vi.fn().mockResolvedValue(reply('2026-11-26T01:00:00.000Z info  hub: started\n'));
+    const read = vi.fn().mockResolvedValue(reply('2026-11-26T01:00:00.000Z info  server: started\n'));
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     const picker = host.querySelector<HTMLSelectElement>('select[aria-label=Log]')!;
-    expect([...picker.options].map((one) => one.textContent)).toEqual(['Switchboard', 'Terminal holder']);
+    expect([...picker.options].map((one) => one.textContent)).toEqual(['Server', 'Terminal holder']);
     read.mockResolvedValue(reply('2026-11-26T01:00:00.000Z info  Listening on 127.0.0.1:1\n', false, { file: 'h1' }));
     await act(() => { picker.value = 'holder'; picker.dispatchEvent(new Event('change', { bubbles: true })); });
     await flush();
-    expect(read.mock.calls.at(-1)![0]).toBe('/v1/page/hub-log?lines=500&log=holder');
+    expect(read.mock.calls.at(-1)![0]).toBe('/v1/page/server-log?lines=500&log=holder');
     expect(lines()).toEqual([expect.stringContaining('Listening on 127.0.0.1:1')]);
     // A new file of another log is no replacement: no note says the log was cut.
     expect(host.textContent).not.toContain('replaced or cut');
     read.mockResolvedValue({ ok: true, json: async () => ({ text: '', more: false, limited: false, missing: true, file: '', size: 0 }) });
-    await act(() => { picker.value = 'hub'; picker.dispatchEvent(new Event('change', { bubbles: true })); });
+    await act(() => { picker.value = 'server'; picker.dispatchEvent(new Event('change', { bubbles: true })); });
     await flush();
     expect(status()).toContain('No log yet. It appears when Switchboard writes its first line.');
   });
@@ -404,7 +404,7 @@ describe('the hub log sheet', () => {
     hidden.mockReturnValue(false);
     await act(() => { document.dispatchEvent(new Event('visibilitychange')); });
     await flush();
-    expect(read.mock.calls.at(-1)![0]).toBe('/v1/page/hub-log?lines=501');
+    expect(read.mock.calls.at(-1)![0]).toBe('/v1/page/server-log?lines=501');
     expect(lines()).toEqual(['older', 'recent']);
   });
 });

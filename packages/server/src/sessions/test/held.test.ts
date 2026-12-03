@@ -16,7 +16,7 @@ const OWNER: TerminalOwner = { session: 'o1', workItemId: 7, key: 'gh 7', native
  * A loopback holder that reads requests with the holder's own parser. `older` drops `owner` from a spawn and its list, as a holder from before
  * the field does, since its parser builds each message from the fields it knows.
  */
-/** The connections to the loopback holders, which the hub keeps open; ended after each test so its server can close. */
+/** The connections to the loopback holders, which the server keeps open; ended after each test so its server can close. */
 const sockets = new Set<Socket>();
 
 async function loopbackHolder(older: boolean): Promise<{ socketServer: Server; port: number; kills: string[] }> {
@@ -62,7 +62,7 @@ async function loopbackHolder(older: boolean): Promise<{ socketServer: Server; p
   return { socketServer, port: (socketServer.address() as AddressInfo).port, kills };
 }
 
-describe('orphans across holder and hub versions (architecture.md § Visibility of held sessions)', () => {
+describe('orphans across holder and server versions (architecture.md § Visibility of held sessions)', () => {
   let socketServer: Server | null = null;
 
   afterEach(async () => {
@@ -78,7 +78,7 @@ describe('orphans across holder and hub versions (architecture.md § Visibility 
   it.each([
     ['a new holder, from owner data alone', false, 'display text', OWNER],
     ['an older holder, which drops owner data, from the label', true, `switchboard · ad-hoc · gh 7 ${NATIVE}`, OWNER],
-    ['a terminal an older hub spawned without owner data, from the label', false, `switchboard · ad-hoc · gh 7 ${NATIVE}`, undefined],
+    ['a terminal an older server spawned without owner data, from the label', false, `switchboard · ad-hoc · gh 7 ${NATIVE}`, undefined],
   ])('lists and stops an orphan with %s', async (_name, older, label, owner) => {
     const holder = await loopbackHolder(older);
 

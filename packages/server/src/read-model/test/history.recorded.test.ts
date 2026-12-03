@@ -45,7 +45,7 @@ function playbooks(): Map<string, Playbook> {
 const ISSUE = { sourceKey: '77', ref: '#77', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://example.com/acme/app/issues/77', assigned: true, pool: false, sortAt: null, enteredAt: null as number | null };
 const ticket = (key: string, fields: Partial<typeof ISSUE> = {}) => ({ ...ISSUE, sourceKey: key, ref: `#${key}`, title: `Issue ${key}`, url: `https://example.com/acme/app/issues/${key}`, ...fields });
 
-/** Drives a real store through the flow, and returns every ticket's History as the hub sends it. */
+/** Drives a real store through the flow, and returns every ticket's History as the server sends it. */
 class Run {
   readonly store = Store.open(':memory:');
   now = T0;
@@ -64,13 +64,13 @@ class Run {
     this.now += MINUTE;
   }
 
-  /** `withoutFacts`: as a hub before typed facts logged the same events. */
+  /** `withoutFacts`: as a server before typed facts logged the same events. */
   views({ withoutFacts = false }: { withoutFacts?: boolean } = {}): unknown[] {
     const views: unknown[] = [];
 
     for (let id = 1; this.store.ticketHistory(id) !== null; id++) {
       const history = JSON.parse(JSON.stringify(this.store.ticketHistory(id))) as TicketHistory;
-      // Hubs before facts kept a poll's handled-assignment releases in its detail.
+      // Servers before facts kept a poll's handled-assignment releases in its detail.
       const old = (event: HistoryEvent): HistoryEvent => ({ ...event, fact: null, detail: event.fact?.type === 'handled-released' ? { ...event.detail, assignmentChanges: event.fact.released } : event.detail });
       const logged = withoutFacts ? { ...history, events: history.events.map(old) } : history;
 
@@ -167,9 +167,9 @@ function approvalRun(): Run {
   return run;
 }
 
-/** The session's pending done check, as the hub reads it to schedule the second read (PRD R10). */
+/** The session's pending done check, as the server reads it to schedule the second read (PRD R10). */
 const pendingCheck = (run: Run, sessionId: string) => run.store.sessions.doneCheck(sessionId)!.attempt;
-/** A done check the hub scheduled for an earlier report. */
+/** A done check the server scheduled for an earlier report. */
 const STALE_CHECK = 0;
 
 /**
@@ -373,7 +373,7 @@ function scheduleRun(): Run {
 
 /**
  * Markers and roster reads across two tickets: a question, its detail changing alone, a limit a marker and a roster read carry, a session the
- * roster no longer lists, and a marker for an ended session; a start that waits, a held session the holder lost, and the hub's other
+ * roster no longer lists, and a marker for an ended session; a start that waits, a held session the holder lost, and the server's other
  * observations (PRD R41, R70, R94, R95, R111).
  */
 function observationRun(): Run {
@@ -454,7 +454,7 @@ describe('History of recorded runs', () => {
     await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-commands.json');
   });
 
-  it('reads the same for session observations, handled assignments that end, and the hub\'s other events', async () => {
+  it('reads the same for session observations, handled assignments that end, and the server\'s other events', async () => {
     const views = { observation: observationRun().views(), handledEnd: handledEndRun().views() };
 
     await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-observations.json');
@@ -575,7 +575,7 @@ describe('History of recorded runs', () => {
     expect(facts(adhocRun(), 3)).toEqual(['handled: handled-reported', 'handled: handled-reported']);
     // A schedule's first sighting is worded from its changes.
     expect(facts(scheduleRun(), 1)).toEqual(['schedule: -', 'schedule: schedule-due', 'tick: -', 'session-started: session-started', 'schedule: schedule-due', 'report: report', 'run-schedule: schedule-run', 'schedule: schedule-changed', 'schedule: schedule-removed']);
-    // The hub's observations with no fact yet, such as a start that waits or a lost holder, are worded from their changes.
+    // The server's observations with no fact yet, such as a start that waits or a lost holder, are worded from their changes.
     expect(facts(observationRun(), 1).slice(4)).toEqual(['marker: observed', 'marker: observed', 'marker: observed', 'marker: observed', 'marker: observed', 'marker: observed', 'marker: observed', 'roster: observed', 'roster: observed']);
     expect(facts(observationRun(), 2).slice(3)).toEqual(['session-start-pending: -', 'session-started: session-started', 'roster: observed', 'roster: observed']);
     expect(facts(observationRun(), 3).slice(-2)).toEqual(['marker: observed', 'holder-lost: -']);

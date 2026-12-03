@@ -3,23 +3,23 @@ import { join } from 'node:path';
 import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { hubRecordPath, parseHubRecord, Store, switchboardFolderOf } from '@switchboard/core';
+import { serverRecordPath, parseServerRecord, Store, switchboardFolderOf } from '@switchboard/core';
 import type { BoardTicket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { findHub } from '../discover.js';
+import { findServer } from '../discover.js';
 import { buildOf } from '../../install/bundle.js';
 import { call } from '../http.js';
-import { holdHubLock, releaseHubLock } from '../hubLock.js';
+import { holdServerLock, releaseServerLock } from '../serverLock.js';
 import { PageAccess } from '../../access/pageAccess.js';
 import { handoverPath, writeHandover } from '../restart.js';
 import { runServer } from '../serve.js';
 import { readStopped } from '../supervise.js';
-import type { HubApp, ServeResult, ServeOptions, Served } from '../serve.js';
+import type { ServerApp, ServeResult, ServeOptions, Served } from '../serve.js';
 import { openStream, tempHome, until } from '../../test/helpers.js';
 import { home, running, serve, served, recordOnDisk } from './serveFixtures.js';
 
 describe('runServer restart onto a new build', () => {
-  const app = (quiet: () => string | null): HubApp => ({
+  const app = (quiet: () => string | null): ServerApp => ({
     post: {},
     busy: () => false,
     pause: () => {
@@ -30,9 +30,9 @@ describe('runServer restart onto a new build', () => {
     close: () => {},
   });
 
-  it('lets a successor wait for the lock of the hub it takes over from, and take its record once that hub stops', async () => {
+  it('lets a successor wait for the lock of the server it takes over from, and take its record once that server stops', async () => {
     const first = served(await serve());
-    // In one process both hubs have this pid, which the successor takes for the hub it replaces.
+    // In one process both servers have this pid, which the successor takes for the server it replaces.
     const second = serve({ takeover: process.pid });
 
     await new Promise((done) => setTimeout(done, 300));
@@ -45,7 +45,7 @@ describe('runServer restart onto a new build', () => {
     expect(recordOnDisk()).toEqual(taken.record);
   });
 
-  it('stands a successor down when another hub took the lock, and refuses when the lock is not handed over in time', async () => {
+  it('stands a successor down when another server took the lock, and refuses when the lock is not handed over in time', async () => {
     const first = served(await serve());
 
     expect(await serve({ takeover: 1 })).toEqual({ existing: first.record });
@@ -53,23 +53,23 @@ describe('runServer restart onto a new build', () => {
     mkdirSync(switchboardFolderOf(home), { recursive: true });
     await first.stop('test');
 
-    const lock = await holdHubLock(home);
+    const lock = await holdServerLock(home);
 
     try {
-      expect(await serve({ takeover: 1, restart: { bundle: join(home, 'none.js'), successor: async () => ({ error: 'unused' }), takeoverWaitMs: 200 } })).toEqual({ refused: 'the hub (pid 1) did not hand over the hub lock within 0.2 seconds' });
+      expect(await serve({ takeover: 1, restart: { bundle: join(home, 'none.js'), successor: async () => ({ error: 'unused' }), takeoverWaitMs: 200 } })).toEqual({ refused: 'the server (pid 1) did not hand over the server lock within 0.2 seconds' });
     } finally {
-      await releaseHubLock(lock!);
+      await releaseServerLock(lock!);
     }
   });
 
-  it('ends the successor instead of handing over when the hub was asked to stop while the successor loaded', async () => {
+  it('ends the successor instead of handing over when the server was asked to stop while the successor loaded', async () => {
     const lines: string[] = [];
     const cancelled: string[] = [];
-    const bundle = join(switchboardFolderOf(home), 'hub.js');
-    let hub: Served | null = null;
+    const bundle = join(switchboardFolderOf(home), 'server.js');
+    let server: Served | null = null;
 
     mkdirSync(switchboardFolderOf(home), { recursive: true });
-    hub = served(
+    server = served(
       await serve({
         log: (line) => lines.push(line),
         browserPort: null,
@@ -78,7 +78,7 @@ describe('runServer restart onto a new build', () => {
           bundle,
           checkMs: 20,
           successor: async () => {
-            await hub!.stop('a client asked it to stop');
+            await server!.stop('a client asked it to stop');
             return { pid: process.pid, cancel: () => cancelled.push('cancel'), exited: new Promise<void>(() => {}) };
           },
         },
@@ -87,10 +87,10 @@ describe('runServer restart onto a new build', () => {
     writeFileSync(bundle, 'the new build');
     await until(() => (cancelled.length > 0 ? true : null));
 
-    expect(lines.filter((line) => line.startsWith('hub: stopping') || line.startsWith('hub: restart '))).toEqual(['hub: stopping: a client asked it to stop', `hub: restart onto build ${buildOf(bundle)} waits: the hub is stopping`]);
+    expect(lines.filter((line) => line.startsWith('server: stopping') || line.startsWith('server: restart '))).toEqual(['server: stopping: a client asked it to stop', `server: restart onto build ${buildOf(bundle)} waits: the server is stopping`]);
   });
 
-  it('makes a hub started during a handover wait for the successor the handover names, rather than take the lock first', async () => {
+  it('makes a server started during a handover wait for the successor the handover names, rather than take the lock first', async () => {
     mkdirSync(switchboardFolderOf(home), { recursive: true });
     writeHandover(home, process.pid);
 
@@ -119,7 +119,7 @@ describe('runServer restart onto a new build', () => {
   });
 
   it('withdraws the handover when the successor exits before it takes over, though another process now has its pid', async () => {
-    const bundle = join(switchboardFolderOf(home), 'hub.js');
+    const bundle = join(switchboardFolderOf(home), 'server.js');
     const lines: string[] = [];
     const exit = vi.fn();
     let die: () => void = () => {};
@@ -142,7 +142,7 @@ describe('runServer restart onto a new build', () => {
 
     expect(exit).toHaveBeenCalledWith(0);
     expect(existsSync(handoverPath(home))).toBe(false);
-    expect(lines).toContain(`hub: the new hub (pid ${process.pid}) exited before it took over; hub.js start or its supervisor starts one`);
+    expect(lines).toContain(`server: the new server (pid ${process.pid}) exited before it took over; server.js start or its supervisor starts one`);
 
     const started = Date.now();
 
@@ -151,7 +151,7 @@ describe('runServer restart onto a new build', () => {
   });
 
   it('waits while a request is answered or the app is busy, then hands its lock, port and record to the successor and exits', async () => {
-    const bundle = join(switchboardFolderOf(home), 'hub.js');
+    const bundle = join(switchboardFolderOf(home), 'server.js');
     const lines: string[] = [];
     const exit = vi.fn();
     let busy: string | null = 'a session is starting';
@@ -182,7 +182,7 @@ describe('runServer restart onto a new build', () => {
 
     const slow = call(old.record.port, 'POST', '/slow', old.record.token, 5000, {});
 
-    // The request is being answered before the app stops being busy, or the hub could hand over in between.
+    // The request is being answered before the app stops being busy, or the server could hand over in between.
     await until(() => (release !== null ? true : null));
     busy = null;
     await until(() => (lines.some((line) => line.includes('waits: a request is being answered')) ? true : null));
@@ -199,22 +199,22 @@ describe('runServer restart onto a new build', () => {
     expect(taken.record.build).toBe('b2');
     expect(old.record.restarts).toBe(true);
     expect(taken.record.restarts).toBeUndefined();
-    expect(await call(old.record.port, 'GET', '/hub', null, 300)).toBeNull();
-    expect(lines.filter((line) => line.startsWith('hub: restarting') || line.startsWith('hub: pid') || line.startsWith('hub: stopping'))).toEqual([
-      `hub: restarting from build b1 onto build ${buildOf(bundle)} (it is installed)`,
-      'hub: stopping: restarting onto the installed build',
-      `hub: pid ${process.pid} took over with build b2`,
+    expect(await call(old.record.port, 'GET', '/server', null, 300)).toBeNull();
+    expect(lines.filter((line) => line.startsWith('server: restarting') || line.startsWith('server: pid') || line.startsWith('server: stopping'))).toEqual([
+      `server: restarting from build b1 onto build ${buildOf(bundle)} (it is installed)`,
+      'server: stopping: restarting onto the installed build',
+      `server: pid ${process.pid} took over with build b2`,
     ]);
   });
 
   it('records no deliberate stop when it stops to hand over, so the supervisor waits for the successor', async () => {
-    const bundle = join(switchboardFolderOf(home), 'hub.js');
+    const bundle = join(switchboardFolderOf(home), 'server.js');
     const exit = vi.fn();
 
     mkdirSync(switchboardFolderOf(home), { recursive: true });
     served(await serve({ exit, browserPort: null, app: async () => app(() => null), restart: { bundle, checkMs: 20, successor: async () => ({ pid: process.pid, cancel: () => {}, exited: new Promise<void>(() => {}) }) } }));
     writeFileSync(bundle, 'the new build');
-    // The old hub has stopped and removed its record; the successor has not started yet.
+    // The old server has stopped and removed its record; the successor has not started yet.
     await until(() => (recordOnDisk() === null ? true : null));
     expect(readStopped(home)).toBeNull();
 
@@ -224,7 +224,7 @@ describe('runServer restart onto a new build', () => {
   });
 
   it('keeps running when the handover cannot be written', async () => {
-    const bundle = join(switchboardFolderOf(home), 'hub.js');
+    const bundle = join(switchboardFolderOf(home), 'server.js');
     const exit = vi.fn();
     const lines: string[] = [];
     const cancel = vi.fn();
@@ -240,9 +240,9 @@ describe('runServer restart onto a new build', () => {
       }),
     );
     writeFileSync(bundle, 'the new build');
-    await until(() => (lines.some((line) => line.startsWith('hub: restart failed')) ? true : null));
-    expect(lines.find((line) => line.startsWith('hub: restart failed'))).toMatch(/^hub: restart failed: the handover could not be written: .+; this hub keeps running$/);
+    await until(() => (lines.some((line) => line.startsWith('server: restart failed')) ? true : null));
+    expect(lines.find((line) => line.startsWith('server: restart failed'))).toMatch(/^server: restart failed: the handover could not be written: .+; this server keeps running$/);
     expect([exit.mock.calls.length, cancel.mock.calls.length]).toEqual([0, 1]);
-    expect(lines.some((line) => line.startsWith('hub: stopping'))).toBe(false);
+    expect(lines.some((line) => line.startsWith('server: stopping'))).toBe(false);
   });
 });

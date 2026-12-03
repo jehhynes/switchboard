@@ -107,7 +107,7 @@ describe("a tick's schedule check (PRD R82)", () => {
     expect(check({ playbook: { ...CLEANUP, autoStart: true } }, at(9, 16, 12)).due?.run?.item.status).toBe('queued');
   });
 
-  it('runs a time that passed while the hub was stopped once, and none at a check after it', () => {
+  it('runs a time that passed while the server was stopped once, and none at a check after it', () => {
     expect(check({}, at(9, 20, 8)).due?.fact).toEqual({ type: 'schedule-due', dueAt: at(9, 16, 12), skipped: false });
     expect(check({ state: checked(at(9, 16, 12)) }, at(9, 16, 12, 1)).due).toBeNull();
   });

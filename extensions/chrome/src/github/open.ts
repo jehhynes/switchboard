@@ -3,7 +3,7 @@ import { itemHref } from './board.js';
 import { PILL } from './pills.js';
 
 /**
- * The web page's address for a ticket's card (PRD R69, R121): its work item's conversation, or the page for a pool ticket or a card the hub has
+ * The web page's address for a ticket's card (PRD R69, R121): its work item's conversation, or the page for a pool ticket or a card the server has
  * not sent.
  */
 export function pageOpenUrl(origin: string, card: Pick<BoardTicket, 'workItemId'> | undefined): string {

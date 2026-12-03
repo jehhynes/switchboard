@@ -2,7 +2,7 @@
  * Structured questions (architecture.md § Conversation view, PRD R103): numbered questions with lettered options, each option on a line of its
  * own, which a reply asks in its Markdown. Each question carries an id (`{#slug}`), an optional bold topic, a context paragraph and options
  * with a label and a description of what choosing it changes. The view and the web page draw them as a card answered one question at a time,
- * whose Send posts the structured answer and the hub writes the `[answers]` message (`answerMessage`). A question stays open until it is
+ * whose Send posts the structured answer and the server writes the `[answers]` message (`answerMessage`). A question stays open until it is
  * answered, withdrawn, replaced or dismissed (`questionLedger`). Imports nothing, so a browser bundle takes it through
  * `@switchboard/conversation/questions`.
  */
@@ -720,10 +720,10 @@ export function cardLinks(items: readonly LinkItem[]): CardLinks {
 
 // ---- Answers (the [answers] message) ----
 
-/** The tag that starts the answer message the hub writes; a Switchboard tag like `[voice]`. */
+/** The tag that starts the answer message the server writes; a Switchboard tag like `[voice]`. */
 export const ANSWERS_TAG = '[answers]';
 
-/** What a message gave one question, as the hub stores it on the message (`answers`): by the reply that asked it and its slug. */
+/** What a message gave one question, as the server stores it on the message (`answers`): by the reply that asked it and its slug. */
 export interface StoredAnswer {
   replyId: string;
   slug: string;
@@ -800,7 +800,7 @@ export function answerBrief(question: Question, letters: readonly string[], othe
 }
 
 /**
- * The message the hub writes for answers (design § 4): `[answers]`, then one line per question in the order given,
+ * The message the server writes for answers (design § 4): `[answers]`, then one line per question in the order given,
  * `- <slug>: <question as plain text> → <answer>`. Entries with no pick, no comment and no dismissal are left out; empty when none is left.
  */
 export function answerMessage(entries: readonly AnswerEntry[]): string {
@@ -835,7 +835,7 @@ function loneLetter(text: string): string | null {
 }
 
 /**
- * The questions a message answers (design § 4), read once when the hub stores it, against the questions open then (`open`, in ask order):
+ * The questions a message answers (design § 4), read once when the server stores it, against the questions open then (`open`, in ask order):
  * `[answers]` lines by slug, their comment after `Comment:` or the older `Other:`; `slug B`, `slug: B, C`, `slug comment: …` or `slug other: …`; a lone letter, "comment: …" or "other: …" for `current`, the open card's
  * current question, or the only open question; and legacy "1A", "2 Other: …" against the newest card's open questions only. Letters a question
  * does not offer are dropped; empty when it answers none.
@@ -1284,7 +1284,7 @@ export function questionLedger(
   return { cards: sorted, questions, open: openSorted.map((one) => one.key), answers };
 }
 
-// ---- The card's draft: where the operator is in a card, kept by the hub ----
+// ---- The card's draft: where the operator is in a card, kept by the server ----
 
 /** What the operator picked for a question so far: the letters, and the comment, null or empty for none. */
 export interface CardPick {

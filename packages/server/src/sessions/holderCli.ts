@@ -19,7 +19,7 @@ export interface HolderIdentity {
 }
 
 /**
- * The holder calls the CLI makes while the hub is down; `list` and `kill` are the same in every protocol. Each fails at the holder client's
+ * The holder calls the CLI makes while the server is down; `list` and `kill` are the same in every protocol. Each fails at the holder client's
  * request deadline, so a holder that stopped answering fails the command rather than hang it.
  */
 export interface HolderControl {
@@ -32,7 +32,7 @@ export interface HolderControl {
 }
 
 export interface HolderCliDeps {
-  /** Posts to the hub; a string says why no hub answered. */
+  /** Posts to the server; a string says why no server answered. */
   post(path: '/holder/list' | '/holder/stop', body: unknown): Promise<{ status: number; error: string | null; body: unknown } | string>;
   /** The holder `holder.json` names, or null when there is none or it does not answer. */
   holder(): Promise<HolderControl | null>;
@@ -119,9 +119,9 @@ export function heldTable(held: readonly HeldSession[], now: number): string {
 }
 
 /**
- * `hub.js holder list`, `hub.js holder stop <id>` and `hub.js holder stop --all [--yes]` (architecture.md § Visibility of held sessions): through
- * the hub when it answers, else through the holder, with the work item key and Claude session ID its labels give. Exit codes: 0 done, 1 usage,
- * 2 neither the hub nor the holder answered (stop), 3 refused or not found.
+ * `server.js holder list`, `server.js holder stop <id>` and `server.js holder stop --all [--yes]` (architecture.md § Visibility of held sessions): through
+ * the server when it answers, else through the holder, with the work item key and Claude session ID its labels give. Exit codes: 0 done, 1 usage,
+ * 2 neither the server nor the holder answered (stop), 3 refused or not found.
  */
 export async function runHolder(argv: readonly string[], deps: HolderCliDeps): Promise<number> {
   const [command, id, ...rest] = argv;
@@ -203,15 +203,15 @@ export async function runHolder(argv: readonly string[], deps: HolderCliDeps): P
 
 /**
  * `holder stop --all`: names the holder and the live sessions that end with it, which can be resumed afterwards; with `--yes` it stops each
- * (through the hub when it answers, so the flow records the stop, else in the holder, which closes the pseudo-terminal and ends the process
+ * (through the server when it answers, so the flow records the stop, else in the holder, which closes the pseudo-terminal and ends the process
  * tree), asks the holder to exit, and ends the holder's process tree when it has not exited within 10 seconds. A holder from an older build,
  * which cannot type, is replaced this way: the next Code Mode session starts the installed build.
  */
 async function stopAll(confirmed: boolean, deps: HolderCliDeps): Promise<number> {
   const reply = await deps.post('/holder/list', {});
-  const hub = typeof reply !== 'string';
+  const server = typeof reply !== 'string';
 
-  if (hub && reply.status !== 200) {
+  if (server && reply.status !== 200) {
     deps.err(`Refused: ${reply.error ?? `status ${reply.status}`}\n`);
     return 3;
   }
@@ -224,10 +224,10 @@ async function stopAll(confirmed: boolean, deps: HolderCliDeps): Promise<number>
   }
 
   try {
-    const held = hub ? (reply.body as { sessions: HeldSession[] }).sessions : (await holder.list()).map(heldFromHolder);
+    const held = server ? (reply.body as { sessions: HeldSession[] }).sessions : (await holder.list()).map(heldFromHolder);
     const live = held.filter((one) => one.exitedAt === null);
 
-    const told = hub ? (reply.body as { installed?: string | null }).installed : undefined;
+    const told = server ? (reply.body as { installed?: string | null }).installed : undefined;
 
     deps.out(holderLine(holder.welcome, told !== undefined ? told : deps.installed()));
     deps.out(live.length === 0 ? 'It holds no live session.\n' : `${live.length === 1 ? 'This held session ends' : `These ${live.length} held sessions end`} with it; each can be resumed afterwards:\n${heldTable(live, deps.now())}`);
@@ -238,7 +238,7 @@ async function stopAll(confirmed: boolean, deps: HolderCliDeps): Promise<number>
     }
 
     for (const one of live) {
-      const stopped = hub ? await deps.post('/holder/stop', { id: one.session }) : await holder.kill(one.session).then(() => null, (error: Error) => error.message);
+      const stopped = server ? await deps.post('/holder/stop', { id: one.session }) : await holder.kill(one.session).then(() => null, (error: Error) => error.message);
 
       if (typeof stopped === 'string') {
         deps.err(`Held session ${one.session} did not stop: ${stopped}\n`);

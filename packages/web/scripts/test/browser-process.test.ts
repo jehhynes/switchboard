@@ -154,7 +154,7 @@ describe("a check's watch for answers the declarations refuse", () => {
 
   it("takes the page's warnings of an answer or an event in another form, and nothing else", () => {
     const answer = 'Switchboard: /v1/conversation/select answered in another form: scopeGen: Expected a number.';
-    const event = 'Switchboard: the hub sent an event in another form: list: groups: Expected a list.';
+    const event = 'Switchboard: the server sent an event in another form: list: groups: Expected a list.';
 
     expect(undeclaredAnswer(logged('warning', answer))).toBe(answer);
     expect(undeclaredAnswer(logged('warning', event))).toBe(event);

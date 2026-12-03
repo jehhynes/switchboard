@@ -13,7 +13,7 @@ const COPIED_MS = 3_000;
 type Tail = { text: string; more: boolean; limited: boolean; missing: boolean; file?: string; size?: number; withheld?: string; earlierWithheld?: boolean };
 
 /** The logs the view can show, each read through the same route. */
-export const LOG_SOURCES = [{ value: 'hub', label: 'Switchboard', writer: 'Switchboard' }, { value: 'holder', label: 'Terminal holder', writer: 'the terminal holder' }] as const;
+export const LOG_SOURCES = [{ value: 'server', label: 'Server', writer: 'Switchboard' }, { value: 'holder', label: 'Terminal holder', writer: 'the terminal holder' }] as const;
 type Source = (typeof LOG_SOURCES)[number]['value'];
 
 /** A read's lines without their line endings, and whether the last one has no newline yet. */
@@ -93,7 +93,7 @@ function lastTime(rows: readonly string[]): string | null {
   return null;
 }
 
-/** The view's lines: `drawn` is what shows; `latest` what the hub last answered, which differs from `drawn` only while not following. */
+/** The view's lines: `drawn` is what shows; `latest` what the server last answered, which differs from `drawn` only while not following. */
 type Model = {
   drawn: string[];
   latest: string[];
@@ -110,9 +110,9 @@ type Model = {
   note: string | null;
   file: string;
   size: number;
-  /** Why the hub gives this log no lines yet. */
+  /** Why the server gives this log no lines yet. */
   withheld: string | null;
-  /** The hub leaves out the lines older builds wrote, which can hold draft and spoken text. */
+  /** The server leaves out the lines older builds wrote, which can hold draft and spoken text. */
   earlierWithheld: boolean;
 };
 
@@ -122,7 +122,7 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
   const [, redraw] = useState(0);
   const model = useRef<Model>(EMPTY);
   const [filter, setFilter] = useState('');
-  const [source, setSource] = useState<Source>('hub');
+  const [source, setSource] = useState<Source>('server');
   const [wrap, setWrap] = useState(false);
   const [paused, setPaused] = useState(false);
   const [scrolledUp, setScrolledUp] = useState(false);
@@ -219,7 +219,7 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
       pending = controller;
       setBusy(true);
       try {
-        const response = await read(`/v1/page/hub-log?lines=${lines}${source === 'hub' ? '' : `&log=${source}`}`, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
+        const response = await read(`/v1/page/server-log?lines=${lines}${source === 'server' ? '' : `&log=${source}`}`, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
         const body = await response.json();
         if (closed || pending !== controller) return;
         if (!response.ok) throw new Error(body.error ?? 'The Switchboard log could not be read.');
@@ -288,7 +288,7 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
   const canLoadEarlier = m.loaded && !m.missing && !m.atStart && !m.limited && m.latest.length < LOG_MAX_LINES;
   const time = lastTime(m.drawn);
   const live = error !== null
-    ? <span class="hub-log-failing">Not updating — {error}; retrying</span>
+    ? <span class="server-log-failing">Not updating — {error}; retrying</span>
     : following
       ? <span>● Live{time === null ? '' : ` — last line ${time}`}{checkedAt === null ? '' : `, checked ${Math.max(0, Math.round((clock - checkedAt) / 1000))} s ago`}</span>
       : m.waiting > 0
@@ -308,9 +308,9 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
   let day = '';
 
   return (
-    <div class="hub-log">
-      <div class="hub-log-tools">
-        <select class="dialog-input hub-log-source" aria-label="Log" value={source} onChange={(event) => {
+    <div class="server-log">
+      <div class="server-log-tools">
+        <select class="dialog-input server-log-source" aria-label="Log" value={source} onChange={(event) => {
           wantEarlier.current = false;
           anchor.current = null;
           model.current = EMPTY;
@@ -327,16 +327,16 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
         <label><input type="checkbox" checked={wrap} onChange={(event) => setWrap(event.currentTarget.checked)} /> Wrap</label>
         <button type="button" class="dialog-button secondary" onClick={() => void copy()} disabled={shown.length === 0}>Copy shown lines</button>
       </div>
-      <div class="hub-log-tools hub-log-levels" role="group" aria-label="Show lines">
-        {LEVELS.map(({ level, label }) => <button type="button" class={`hub-log-chip level-${level}`} aria-pressed={levels.has(level)} onClick={() => toggle(level)}>{label}</button>)}
-        <select class="dialog-input hub-log-area" aria-label="Area" value={area} onChange={(event) => setArea(event.currentTarget.value)}>
+      <div class="server-log-tools server-log-levels" role="group" aria-label="Show lines">
+        {LEVELS.map(({ level, label }) => <button type="button" class={`server-log-chip level-${level}`} aria-pressed={levels.has(level)} onClick={() => toggle(level)}>{label}</button>)}
+        <select class="dialog-input server-log-area" aria-label="Area" value={area} onChange={(event) => setArea(event.currentTarget.value)}>
           <option value="">All areas</option>
           {areas.map((one) => <option value={one}>{one}</option>)}
         </select>
-        {errors === 0 ? null : <button type="button" class="hub-log-errors" onClick={() => setLevels(new Set<Level>(['error']))}>{errors === 1 ? '1 error' : `${errors.toLocaleString()} errors`} in loaded lines</button>}
+        {errors === 0 ? null : <button type="button" class="server-log-errors" onClick={() => setLevels(new Set<Level>(['error']))}>{errors === 1 ? '1 error' : `${errors.toLocaleString()} errors`} in loaded lines</button>}
       </div>
-      <div class="hub-log-live">
-        <p class="hub-log-note" role="status">{live}{' · '}{matches}{further}{copied === '' ? '' : ` · ${copied}`}</p>
+      <div class="server-log-live">
+        <p class="server-log-note" role="status">{live}{' · '}{matches}{further}{copied === '' ? '' : ` · ${copied}`}</p>
         {following
           ? <button type="button" class="dialog-button secondary" onClick={() => setPaused(true)}>Pause</button>
           : <button type="button" class="dialog-button secondary" onClick={toLatest}>{m.waiting > 0 ? 'Jump to latest' : 'Resume'}</button>}
@@ -344,7 +344,7 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
       {m.note === null ? null : <p class="dialog-detail">{m.note}</p>}
       {m.earlierWithheld && m.atStart ? <p class="dialog-detail">Lines from before this build are not shown, since they can hold draft and spoken text.</p> : null}
       {m.limited ? <p class="dialog-detail">Only the last 4 MiB is shown; earlier and very long lines are left out.</p> : null}
-      <div class={`hub-log-output${wrap ? ' wrap' : ''}`} ref={output} tabIndex={0} role="log" aria-label="Switchboard log text" onScroll={(event) => {
+      <div class={`server-log-output${wrap ? ' wrap' : ''}`} ref={output} tabIndex={0} role="log" aria-label="Switchboard log text" onScroll={(event) => {
         const node = event.currentTarget;
         const atEnd = node.scrollHeight - node.scrollTop - node.clientHeight < 24;
         if (atEnd && scrolledUp) {
@@ -354,7 +354,7 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
         } else if (!atEnd && !scrolledUp) setScrolledUp(true);
       }}>
         {canLoadEarlier || (m.latest.length >= LOG_MAX_LINES && !m.atStart)
-          ? <div class="hub-log-earlier">
+          ? <div class="server-log-earlier">
             {m.latest.length >= LOG_MAX_LINES
               ? <span class="dialog-detail">Showing the newest {LOG_MAX_LINES.toLocaleString()} lines.</span>
               : <button type="button" class="dialog-button secondary" disabled={busy && wantEarlier.current} onClick={() => {
@@ -365,14 +365,14 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
           : null}
         {shownRows.map((row) => {
           const date = row.at === null ? '' : row.at.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-          const divider = date !== '' && date !== day && !row.continued ? <div class="hub-log-day">{date}</div> : null;
+          const divider = date !== '' && date !== day && !row.continued ? <div class="server-log-day">{date}</div> : null;
           if (date !== '' && !row.continued) day = date;
           return (
             <>
               {divider}
               {row.continued || row.at === null
-                ? <div class={`hub-log-line continued level-${row.level}`}>{row.raw}</div>
-                : <div class={`hub-log-line level-${row.level}`} title={row.at.toISOString()}><span class="hub-log-time">{row.at.toLocaleTimeString()}</span> <span class="hub-log-level">{row.level.padEnd(5)}</span> {row.text}</div>}
+                ? <div class={`server-log-line continued level-${row.level}`}>{row.raw}</div>
+                : <div class={`server-log-line level-${row.level}`} title={row.at.toISOString()}><span class="server-log-time">{row.at.toLocaleTimeString()}</span> <span class="server-log-level">{row.level.padEnd(5)}</span> {row.text}</div>}
             </>
           );
         })}

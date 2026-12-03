@@ -195,7 +195,7 @@ describe('the page console stream', () => {
     // An ended registered session resumes in the holder (PRD R81).
     expect(noConsole(held({ codeMode: false, registered: true, state: 'ended', provider: 'claude', nativeSessionId: 'n1' } as Partial<Session>))).toBeNull();
     expect(noConsole(held({ codeMode: false, registered: true, state: 'idle', provider: 'claude', nativeSessionId: 'n1' } as Partial<Session>))).toBe('This session runs in your own Claude window, so it has a console here only once it ends there.');
-    // So does one an earlier hub ran in Claude's background service (PRD R93).
+    // So does one an earlier server ran in Claude's background service (PRD R93).
     expect(noConsole(held({ codeMode: false, state: 'ended', provider: 'claude', nativeSessionId: 'n1' } as Partial<Session>))).toBeNull();
 
     // A Codex app-server session with a thread has its console: the view starts its Codex terminal.

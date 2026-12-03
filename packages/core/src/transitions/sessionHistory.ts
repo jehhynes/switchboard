@@ -21,7 +21,7 @@ export type SessionFact =
   | { type: 'stop-failed'; reason: 'operator' | 'release'; message: string }
   | { type: 'held-resumed' }
   | { type: 'limit-found'; limit: LimitFact }
-  /** `error`: why the hub could not type the continue text; null when it did (PRD R111). */
+  /** `error`: why the server could not type the continue text; null when it did (PRD R111). */
   | { type: 'limit-attempted'; attempt: number; error: string | null }
   | { type: 'limit-skipped' };
 

@@ -1,5 +1,5 @@
 // The web page's History tab (architecture.md § Web page): the ticket's head, the session's state pinned at the head of one timeline, and the
-// ticket's activity with every state a session wrote (PRD R59, R98), from the views the hub builds, drawn by the page's own code.
+// ticket's activity with every state a session wrote (PRD R59, R98), from the views the server builds, drawn by the page's own code.
 import type { VNode } from 'preact';
 import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, HistoryView, PageRow, StateView } from '@switchboard/protocol';
 import { fullTime } from '@switchboard/conversation/messageMeta';
@@ -35,7 +35,7 @@ export interface HistoryUi {
 
 export const EMPTY_HISTORY_UI: HistoryUi = { hidden: [], query: '', sections: {}, runs: [], state: null, chips: false };
 
-/** The History the page shows: its ticket, the hub's view and chips once read, why the last read failed, and the operator's settings. */
+/** The History the page shows: its ticket, the server's view and chips once read, why the last read failed, and the operator's settings. */
 export interface HistoryOpen {
   ticketId: number;
   key: string;
@@ -151,7 +151,7 @@ export function historyAction(link: HistoryLink, local = true): Record<string, s
 /** A link: a button that opens it on the page, or, for one the page cannot open, its label with its target in the tooltip. */
 function Link({ link, local }: { link: HistoryLink; local: boolean }) {
   const action = historyAction(link, local);
-  // A session shows in the conversation here, not in the terminal or the panel the hub's label names.
+  // A session shows in the conversation here, not in the terminal or the panel the server's label names.
   const label = action?.['data-action'] === 'history-session' ? 'Show session' : link.label;
   const title =
     action?.['data-action'] === 'history-folder'

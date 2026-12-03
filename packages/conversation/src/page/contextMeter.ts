@@ -1,13 +1,13 @@
 /**
  * The composer's context meter (architecture.md § Context meter), drawn by the web page: a small ring that
  * fills with the share of the session's context in use, toward its auto-compact threshold, with the numbers in its tooltip and a Compact action
- * in its menu. Also the hub's reading of a context size against the model's window. Imports only core's time formats, for browser bundles.
+ * in its menu. Also the server's reading of a context size against the model's window. Imports only core's time formats, for browser bundles.
  */
 
 import { timeAgo, timeAt } from '@switchboard/core/time';
 
 /**
- * A session's context size as the hub reads it (architecture.md § Context meter): `used` tokens in its latest request; `window` the model's
+ * A session's context size as the server reads it (architecture.md § Context meter): `used` tokens in its latest request; `window` the model's
  * context window and `compactAt` the size at which it compacts by itself, each null when not known; `model` the model that answered, null when
  * not known.
  */
@@ -38,8 +38,8 @@ export interface UsageWindow {
 
 /**
  * The context meter's details, which the page asks for on demand (`context-details`, architecture.md § Context meter): the model and effort,
- * the latest request's tokens by kind, the last compaction the hub knows of, the plan usage windows, and the limit the session is stopped at.
- * `windows` is null where Switchboard reads no plan usage, as for Claude, and empty for Codex until its first update after the hub started.
+ * the latest request's tokens by kind, the last compaction the server knows of, the plan usage windows, and the limit the session is stopped at.
+ * `windows` is null where Switchboard reads no plan usage, as for Claude, and empty for Codex until its first update after the server started.
  */
 export interface ContextDetails {
   provider: 'claude' | 'codex';
@@ -274,7 +274,7 @@ function detailsHtml(details: ContextDetails, now: number): string {
 /**
  * The context meter (architecture.md § Context meter): an icon button with a ring that fills toward the auto-compact threshold, in the
  * description colour, the warning colour from `CONTEXT_WARN` and the error colour from `CONTEXT_FULL`, dashed while the size is unknown; its
- * details are its tooltip and accessible name. A click opens its menu: the details, Show details, which the front end answers by asking the hub
+ * details are its tooltip and accessible name. A click opens its menu: the details, Show details, which the front end answers by asking the server
  * for `ContextDetails` once, and, for a session the composer can talk to (`compact`), Compact, which asks to confirm before the front end sends
  * `/compact`. Nothing without a session.
  */

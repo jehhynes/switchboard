@@ -24,7 +24,7 @@ import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, fakeRunner, FakeCodex, writeMarker } from './runtimeFixtures.js';
 import { appServerRunner, busyWith, until } from './helpers.js';
-import { HubRestart } from '../lifecycle/restart.js';
+import { ServerRestart } from '../lifecycle/restart.js';
 
 describe('handled assignment reports', () => {
   const url = 'https://github.com/acme/widgets/issues/7';
@@ -341,7 +341,7 @@ describe('Runtime', () => {
     expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'Issue 7 was not found in acme/widgets.' });
   });
 
-  it('runs source and roster reads as operations a restart waits for, and skips each the paused hub refuses', async () => {
+  it('runs source and roster reads as operations a restart waits for, and skips each the paused server refuses', async () => {
     const { source, runtime, activity } = setup();
     const gate = deferred();
 
@@ -365,7 +365,7 @@ describe('Runtime', () => {
     expect(source.polls).toBe(1);
   });
 
-  it('names the triage and the start a hub restart waits for while they run, and nothing once settled', async () => {
+  it('names the triage and the start a server restart waits for while they run, and nothing once settled', async () => {
     const read = deferred();
     const started = deferred();
     const codeMode = fakeRunner({ start: async (action) => (await started.promise, { shortId: 'short', nativeSessionId: action.nativeSessionId!, launchId: action.launchId! }) });
@@ -388,7 +388,7 @@ describe('Runtime', () => {
     expect(busyWith(activity)).toEqual([]);
   });
 
-  it('skips a flow action the paused hub refuses, without logging a failure', async () => {
+  it('skips a flow action the paused server refuses, without logging a failure', async () => {
     const { store, runtime, activity, logs } = setup();
     const paused = activity.pause();
 
@@ -446,7 +446,7 @@ describe('Runtime', () => {
 
     expect(store.sessions.session('s1')?.state).toBe('starting');
     expect(store.work.workItem(1)).toMatchObject({ status: 'running', error: 'The terminal holder did not confirm the start: The connection closed.' });
-    // A restart does not wait for it: the next hub settles it when it starts, as this one does at its next check.
+    // A restart does not wait for it: the next server settles it when it starts, as this one does at its next check.
     expect(busyWith(activity)).toEqual([]);
 
     await runtime.readRoster();
@@ -510,7 +510,7 @@ describe('Runtime', () => {
     }
   });
 
-  it('leaves a triage the hub stopped during its context read to run again, not failed', async () => {
+  it('leaves a triage the server stopped during its context read to run again, not failed', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const { store, source, runtime, activity } = setup();
@@ -721,7 +721,7 @@ describe('Runtime', () => {
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
     await activity.settled();
-    // A session Switchboard does not hold, which Claude's roster follows, as an earlier hub's Claude background session (PRD R93).
+    // A session Switchboard does not hold, which Claude's roster follows, as an earlier server's Claude background session (PRD R93).
     store.sessions.updateSession('s1', { codeMode: false, launchId: null, released: true });
     const native = store.sessions.session('s1')!.nativeSessionId!;
 
@@ -746,7 +746,7 @@ describe('Runtime', () => {
     expect(reads()).toBe(before + 1);
     expect(store.sessions.session('s1')?.state).toBe('ended');
 
-    // The marker time is the hook's clock, so a resume counts even when it is earlier than the hub's end time.
+    // The marker time is the hook's clock, so a resume counts even when it is earlier than the server's end time.
     now = T0 + 60_000;
     roster = [{ sessionId: native, pid: 200, kind: 'interactive', cwd: 'D:/w', status: 'busy' }];
     writeFileSync(join(dir, `${native}.json`), JSON.stringify({ sessionId: native, event: 'UserPromptSubmit', at: T0 - 1 }));
@@ -921,9 +921,9 @@ describe('Runtime', () => {
     expect(cli.calls.at(-1)).toEqual(['git', 'worktree', 'list', '--porcelain']);
 
     expect(await runtime.report({ sessionId: 's1', kind: 'worktree', path: 'D:/elsewhere' })).toEqual({ refused: 'D:/elsewhere is not a git worktree.' });
-    // The flow never sees this report, so the hub logs the refusal itself (PRD R59).
+    // The flow never sees this report, so the server logs the refusal itself (PRD R59).
     expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', actor: 'session', sessionId: 's1', detail: { kind: 'worktree', path: 'D:/elsewhere' }, refused: 'D:/elsewhere is not a git worktree.' });
-    // A request the hub rejects keeps only the report's kind and short fields, never its prompt.
+    // A request the server rejects keeps only the report's kind and short fields, never its prompt.
     runtime.refuseReport('s1', { sessionId: 's1', kind: 'task', prompt: 'secret plan', title: 'Fix', repo: 7 }, 'Expected {…}.');
     expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', sessionId: 's1', detail: { kind: 'task', title: 'Fix' }, refused: 'Expected {…}.' });
     expect(JSON.stringify(store.ticketHistory(1)!.events.at(-1))).not.toContain('secret plan');
@@ -994,7 +994,7 @@ describe('Runtime', () => {
 });
 
 describe('follow-up actions of a turn end during a failed restart onto a new build (PRD R116)', () => {
-  it('starts the queued work item a turn end freed a slot for while the hub was paused, once the handover fails, and only once', async () => {
+  it('starts the queued work item a turn end freed a slot for while the server was paused, once the handover fails, and only once', async () => {
     const held = fakeRunner();
     const { runtime, activity, store } = setup(config({ concurrency: 1 }), () => T0, { codeMode: held });
 
@@ -1005,15 +1005,15 @@ describe('follow-up actions of a turn end during a failed restart onto a new bui
     expect(store.work.workItemsWithStatus('queued')).toHaveLength(1);
 
     const logs: string[] = [];
-    const restart = new HubRestart({
+    const restart = new ServerRestart({
       build: 'b1',
       installed: () => 'b2',
       pause: () => activity.pause(),
       successor: async () => ({ pid: 42, cancel: () => undefined, exited: Promise.resolve() }),
-      // The first session's turn ends while the hub is paused for the handover, which then fails before this hub let go of anything.
+      // The first session's turn ends while the server is paused for the handover, which then fails before this server let go of anything.
       handOver: async () => {
         runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
-        // The flow gave the queued work item the freed slot; its session starts only once the hub runs again.
+        // The flow gave the queued work item the freed slot; its session starts only once the server runs again.
         expect(store.sessions.session('s2')?.state).toBe('starting');
         expect(held.starts).toEqual(['s1']);
         return { error: 'the handover file could not be written' };
@@ -1023,7 +1023,7 @@ describe('follow-up actions of a turn end during a failed restart onto a new bui
 
     await restart.check();
     await activity.settled();
-    expect(logs).toContain('hub: restart failed: the handover file could not be written; this hub keeps running');
+    expect(logs).toContain('server: restart failed: the handover file could not be written; this server keeps running');
     expect(store.sessions.session('s1')?.state).toBe('idle');
     expect(held.starts).toEqual(['s1', 's2']);
     expect(store.sessions.session('s2')?.state).not.toBe('starting');

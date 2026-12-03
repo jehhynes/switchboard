@@ -353,7 +353,7 @@ export class ScreenReader {
   ) {}
 
   /**
-   * A screen copy an earlier hub process published and left waiting, as a restart does: it waits again from now, so its transcript copy replaces
+   * A screen copy an earlier server process published and left waiting, as a restart does: it waits again from now, so its transcript copy replaces
    * it in place or it is withdrawn as any other copy would be.
    */
   adopt(key: string, handle: number, newest: boolean): void {

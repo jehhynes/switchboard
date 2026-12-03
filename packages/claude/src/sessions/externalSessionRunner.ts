@@ -27,8 +27,8 @@ export interface ExternalSessionRunnerDeps {
 
 /**
  * The Claude sessions Switchboard does not hold (architecture.md § Claude Code runner): registered sessions in the operator's own windows, followed
- * through `claude agents` until they end (PRD R81), and ended ones an earlier hub ran in Claude's background service, which it stops with `claude stop`
- * when the hub ends them at startup. It starts none, and it installs the Claude hooks every Claude session reads.
+ * through `claude agents` until they end (PRD R81), and ended ones an earlier server ran in Claude's background service, which it stops with `claude stop`
+ * when the server ends them at startup. It starts none, and it installs the Claude hooks every Claude session reads.
  */
 export class ExternalSessionRunner implements SessionRunner {
   private readonly transcripts: Transcripts;
@@ -100,12 +100,12 @@ export class ExternalSessionRunner implements SessionRunner {
     return readings;
   }
 
-  /** Stops an earlier hub's Claude background session when the hub ends it at startup (PRD R93); a registered session is never stopped here (PRD R81). */
+  /** Stops an earlier server's Claude background session when the server ends it at startup (PRD R93); a registered session is never stopped here (PRD R81). */
   stop(target: SessionTarget, _reason: StopReason): Promise<{ error: string } | null> {
     return target.shortId === null ? Promise.resolve({ error: 'The session has no short ID to stop.' }) : stopSession(this.deps.claudePath(), target.shortId, this.deps.exec);
   }
 
-  /** No Claude session this runner follows starts, so one a stopped hub left starting failed (PRD R43). */
+  /** No Claude session this runner follows starts, so one a stopped server left starting failed (PRD R43). */
   reconcile(sessions: Session[]): Promise<Reconciled[]> {
     return Promise.resolve(sessions.map((session) => ({ sessionId: session.id, failed: 'Switchboard stopped while the session was starting.' })));
   }

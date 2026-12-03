@@ -98,7 +98,7 @@ describe('systemNotifier', () => {
     expect(logs).toEqual(['system notification not shown: none on freebsd']);
   });
 
-  it('shows each alert on Linux through a detached shell that outlives the hub, with the URL and notify-send arguments as its own arguments', () => {
+  it('shows each alert on Linux through a detached shell that outlives the server, with the URL and notify-send arguments as its own arguments', () => {
     const logs: string[] = [];
     const { calls, run } = fakeRun();
     const detached: Array<{ file: string; args: string[] }> = [];

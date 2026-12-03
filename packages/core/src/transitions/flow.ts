@@ -79,7 +79,7 @@ export function reopenRefusal(item: Pick<WorkItem, 'id' | 'status'>, ticketItems
   return ticket.handledAssignmentKey == null ? null : "Another session handles the ticket's assignment.";
 }
 
-/** A report tool's input with its kind, as the hub parsed and checked it (reports.ts). */
+/** A report tool's input with its kind, as the server parsed and checked it (reports.ts). */
 export type ReportInput = { kind: string } & Record<string, unknown>;
 
 export type StopReason = 'operator' | 'release';
@@ -123,9 +123,9 @@ export type FlowEvent =
   | { type: 'marker'; sessionId: string; state: LiveState; detail: string | null; limit?: LimitReading | null }
   /** A limit read after the turn end's marker, such as Claude Code's own wait written just after its Stop (mechanics M100). */
   | { type: 'limit-found'; sessionId: string; limit: LimitReading }
-  /** The hub typed the continue text into a session waiting on its limit, or could not, with why (architecture.md § Rate limits). */
+  /** The server typed the continue text into a session waiting on its limit, or could not, with why (architecture.md § Rate limits). */
   | { type: 'limit-attempt'; sessionId: string; error: string | null }
-  /** The hub did not continue a session waiting on its limit, because the operator acted in its terminal since. */
+  /** The server did not continue a session waiting on its limit, because the operator acted in its terminal since. */
   | { type: 'limit-skipped'; sessionId: string; reason: string }
   | { type: 'release-cancelled'; sessionId: string }
   /** The terminal holder that held this Code Mode session is gone (PRD R94). */
@@ -135,19 +135,19 @@ export type FlowEvent =
    * thread has had no turn for it (PRD R107).
    */
   | { type: 'held-idle'; sessionId: string }
-  /** `POST /attach` is about to resume this ended Code Mode session under this launch, stored first so a hub restart during the spawn can recognize it (PRD R95). */
+  /** `POST /attach` is about to resume this ended Code Mode session under this launch, stored first so a server restart during the spawn can recognize it (PRD R95). */
   /** `adopt`: an ended registered session becomes held as its resume starts, in Code Mode only when it ran in it (PRD R81). */
   | { type: 'held-resuming'; sessionId: string; launchId: string; adopt?: { codeMode: boolean } }
   /**
-   * `POST /attach` resumed this ended Code Mode session in the holder under a new launch, or the hub found it live under its stored launch (PRD R95),
-   * or the hub resumed this ended Codex app-server thread under a new launch (PRD R107).
+   * `POST /attach` resumed this ended Code Mode session in the holder under a new launch, or the server found it live under its stored launch (PRD R95),
+   * or the server resumed this ended Codex app-server thread under a new launch (PRD R107).
    */
   | { type: 'held-resumed'; sessionId: string; launchId: string }
   /** A report tool's input, by its kind (reports.ts). */
   | { type: 'report'; sessionId: string; report: ReportInput }
   /**
-   * The hub's recheck of a done report whose first read still listed the ticket as assigned (PRD R10). `attempt` is the session's done check
-   * when the hub scheduled the read, so a check of a superseded report changes nothing.
+   * The server's recheck of a done report whose first read still listed the ticket as assigned (PRD R10). `attempt` is the session's done check
+   * when the server scheduled the read, so a check of a superseded report changes nothing.
    */
   | { type: 'done-checked'; sessionId: string; attempt: number; assigned: boolean }
   /**
@@ -173,7 +173,7 @@ export type FlowEvent =
   /** `guidance` is added to the task session's prompt (PRD R77); `playbook` replaces triage's choice (PRD R35); `prompt` replaces an ad-hoc one (PRD R77). */
   | { type: 'start'; workItemId: number; guidance?: string | null; playbook?: string | null; prompt?: string | null }
   /**
-   * The hub started: Claude sessions an earlier hub ran in Claude's background service, and Codex sessions it ran as `codex exec`, end, since nothing
+   * The server started: Claude sessions an earlier server ran in Claude's background service, and Codex sessions it ran as `codex exec`, end, since nothing
    * observes them now (PRD R93, R107).
    */
   | { type: 'end-legacy' }
@@ -191,7 +191,7 @@ export type FlowAction =
       /** The runner that starts it (PRD R22). */
       provider: Provider;
       cwd: string;
-      /** The repository whose clone `cwd` must be, when a `{name}` pattern resolved it; the hub refuses a folder that is not a checkout. */
+      /** The repository whose clone `cwd` must be, when a `{name}` pattern resolved it; the server refuses a folder that is not a checkout. */
       clone?: string;
       /** The first message. */
       prompt: string;
@@ -211,14 +211,14 @@ export interface FlowContext {
   now: number;
   settings: Settings;
   playbooks: ReadonlyMap<string, Playbook>;
-  /** The report command prefix, `<sessions.nodePath> "<Switchboard folder>/hub.js" report`. */
+  /** The report command prefix, `<sessions.nodePath> "<Switchboard folder>/server.js" report`. */
   report: string;
   /** The report tools, which decide the reports a session offers and apply those with a transition. */
   reports: Registry<ReportTool>;
   newSessionId(): string;
   /** A random UUID, for a launch the flow chooses. */
   newUuid(): string;
-  /** The choices of `provider` for a new session of it, such as IDs a restarted hub finds it by (ProviderKind.prepare); none for an unknown one. */
+  /** The choices of `provider` for a new session of it, such as IDs a restarted server finds it by (ProviderKind.prepare); none for an unknown one. */
   prepare(provider: Provider): SessionLaunch;
   /** The settings `provider` declares, which give a new session's permission mode and model; none for an unknown one. */
   providerSettings(provider: Provider): ProviderSettings | undefined;
@@ -534,7 +534,7 @@ export function eventRecord(store: Store, event: FlowEvent, at: number): EventRe
   return { at, type: event.type, actor: actorOf(event.type), ...subjectOf(store, event), detail: detailOf(store, event) };
 }
 
-/** Logs an event the hub refused before the flow saw it, such as a worktree report naming no git worktree. */
+/** Logs an event the server refused before the flow saw it, such as a worktree report naming no git worktree. */
 export function recordRefusal(store: Store, event: FlowEvent, at: number, message: string): void {
   const record = eventRecord(store, event, at);
 
@@ -546,7 +546,7 @@ export function recordRefusal(store: Store, event: FlowEvent, at: number, messag
   }
 }
 
-/** Decides what one event changes and which actions the hub runs. Call it inside one store transaction. */
+/** Decides what one event changes and which actions the server runs. Call it inside one store transaction. */
 export function handle(store: Store, event: FlowEvent, context: FlowContext): FlowResult {
   const flow = new Flow(store, context);
 
@@ -558,7 +558,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
       store.recordFact({ type: 'snooze-ended' });
     }
 
-    // The hub ticks every minute, so a schedule's run starts within a minute of its time (PRD R82).
+    // The server ticks every minute, so a schedule's run starts within a minute of its time (PRD R82).
     if (event.type === 'tick') {
       applySchedules(store, { schedules: context.settings.schedules, playbooks: context.playbooks }, context.now);
     }
@@ -1351,7 +1351,7 @@ class Flow {
       return;
     }
 
-    // A session waiting on its limit keeps its process, which may be waiting for the reset itself, until the hub resumes it or gives up
+    // A session waiting on its limit keeps its process, which may be waiting for the reset itself, until the server resumes it or gives up
     // (architecture.md § Rate limits).
     if (waitsOnLimit(session)) {
       return;
@@ -1386,7 +1386,7 @@ class Flow {
     }
   }
 
-  /** The hub typed the continue text, or could not: the next attempt waits by the backoff in case no turn starts (architecture.md § Rate limits). */
+  /** The server typed the continue text, or could not: the next attempt waits by the backoff in case no turn starts (architecture.md § Rate limits). */
   private limitAttempt(sessionId: string, _error: string | null): void {
     const session = this.store.sessions.session(sessionId);
     const limit = session?.rateLimit;
@@ -1398,7 +1398,7 @@ class Flow {
     this.store.sessions.updateSession(sessionId, { rateLimit: { ...limit, attempts: limit.attempts + 1, attemptedAt: this.now, nextAt: this.now + backoff(limit.attempts) } });
   }
 
-  /** The operator acted in the session's terminal during the wait, so the hub leaves the session to them (architecture.md § Rate limits). */
+  /** The operator acted in the session's terminal during the wait, so the server leaves the session to them (architecture.md § Rate limits). */
   private limitSkipped(sessionId: string): void {
     const session = this.store.sessions.session(sessionId);
 
@@ -1628,7 +1628,7 @@ class Flow {
   }
 
   /**
-   * The hub started (PRD R93, R107): a Claude session that ran in Claude's background service under an earlier hub, or a Codex session it ran as
+   * The server started (PRD R93, R107): a Claude session that ran in Claude's background service under an earlier server, or a Codex session it ran as
    * `codex exec`, is ended, since nothing observes or releases it now. Its work item waits on the operator with why, as when the holder stops;
    * opening a Claude one resumes it in the terminal holder. A registered session in the operator's own window is still followed through Claude's
    * roster (PRD R81).
@@ -2039,7 +2039,7 @@ class Flow {
     // A playbook's permission mode and model were checked against its own provider, so a new session in another takes the sessions' own.
     const launchPlaybook = fresh !== null && provider !== (playbook?.provider ?? sessions.provider) ? null : playbook;
     const reports = sessionReports(this.context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !interactive || (report !== 'done' && report !== 'approval'));
-    // Stored before the start, so a hub restarted during it finds the session.
+    // Stored before the start, so a server restarted during it finds the session.
     const launch = this.context.prepare(provider);
     // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it (PRD R77).
     const guided = kind === 'task' && !approved && fresh === null;

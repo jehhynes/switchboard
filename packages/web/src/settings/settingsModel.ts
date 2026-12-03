@@ -20,7 +20,7 @@ export interface FieldOption {
  * it, empty for none; `placeholder` is the value that applies when it is empty; `fallback` a checkbox's value when the key is absent;
  * `listDefault` a list whose default is not empty, so an absent key shows the default and an emptied list is saved as `[]`. Adjacent checkboxes
  * with the same `group` share one row under that label. An empty text or number field shows `hint`, else "Default: <placeholder>"; `unit`
- * follows a number field, and `required` marks a field the hub needs.
+ * follows a number field, and `required` marks a field the server needs.
  */
 export interface Field {
   path: string;
@@ -123,10 +123,10 @@ export function withCurrent(options: readonly FieldOption[], current: Json | und
   return typeof current === 'string' && current !== '' && !options.some((option) => option.value === current) ? [...options, { value: current, label: `${current} (missing)` }] : [...options];
 }
 
-/** A provider's name as the hub gives it, else its ID. */
+/** A provider's name as the server gives it, else its ID. */
 const providerName = (state: EditorState, provider: string): string => state.config.providerLabels?.[provider] || provider;
 
-/** The agent sessions run in when `sessions.provider` is unset: the hub's first provider. */
+/** The agent sessions run in when `sessions.provider` is unset: the server's first provider. */
 const defaultProvider = (state: EditorState): string | undefined => state.config.providers[0];
 
 type ProviderPlace = 'card' | 'programs' | 'experiments';
@@ -134,7 +134,7 @@ type ProviderPlace = 'card' | 'programs' | 'experiments';
 /** Where Settings puts a provider's field: on its Sessions card, or for a rarely changed one on Advanced, a path under Programs and the rest under Experiments. */
 const placeOf = (entry: Declared): ProviderPlace => (entry.advanced !== true ? 'card' : entry.type === 'path' ? 'programs' : 'experiments');
 
-/** The fields the providers declare for `place`, in the hub's order of providers. */
+/** The fields the providers declare for `place`, in the server's order of providers. */
 const providerFields = (state: EditorState, place: ProviderPlace, provider?: string): Field[] =>
   (provider === undefined ? state.config.providers : [provider]).flatMap((id) => (state.config.providerSettings[id]?.fields ?? []).filter((entry) => placeOf(entry) === place).map((entry) => declaredField(entry, `sessions.${entry.key}`)));
 
@@ -277,7 +277,7 @@ export class EditorState {
     return this.errors.filter((issue) => issue.scope !== 'playbook' || !paths.some((path) => issue.path === path || issue.path.startsWith(`${path}.`)));
   }
 
-  /** The New source page's kind: the one chosen, else the first the hub offers. */
+  /** The New source page's kind: the one chosen, else the first the server offers. */
   get newSourceKind(): string {
     return this.newSource.kind !== '' ? this.newSource.kind : (this.config.sourceKinds[0] ?? '');
   }
@@ -362,7 +362,7 @@ export class EditorState {
     return this.draft !== null && JSON.stringify(this.draft) !== (this.config.settings.value === undefined ? 'null' : JSON.stringify(this.config.settings.value));
   }
 
-  /** Whether settings.json changed on disk after the draft started, so the hub refuses to save the draft. */
+  /** Whether settings.json changed on disk after the draft started, so the server refuses to save the draft. */
   get changedOnDisk(): boolean {
     return this.draft !== null && this.draftVersion !== this.config.settings.version;
   }
@@ -532,7 +532,7 @@ export function applyPlaybookField(playbook: PlaybookFields, key: string, input:
     const listed = [...playbook.reports.filter((report) => report !== kind), ...(checked ? [kind] : [])];
     const reports = REPORT_KINDS.filter((report) => listed.includes(report));
 
-    // The hub accepts approvalSends only beside the approval report, so the draft drops it with the report.
+    // The server accepts approvalSends only beside the approval report, so the draft drops it with the report.
     return { ...playbook, reports, approvalSends: playbook.approvalSends && reports.includes('approval') };
   }
 
@@ -558,7 +558,7 @@ export function applyPlaybookField(playbook: PlaybookFields, key: string, input:
     case 'returnOf':
       return { ...playbook, returnOf: [...new Set(input.split(/[\n,]/).map((line) => line.trim()).filter((line) => line !== ''))] };
     case 'kind':
-      // The hub accepts reports only on a task playbook and rates only on a triage one, so the draft drops the other kind's keys.
+      // The server accepts reports only on a task playbook and rates only on a triage one, so the draft drops the other kind's keys.
       return input === 'triage' ? { ...playbook, kind: 'triage', reports: [], approvalSends: false, returnOf: [], focus: null } : { ...playbook, kind: 'task', rates: false };
     case 'workdir':
       return { ...playbook, workdir: input === 'repoRoot' ? 'repoRoot' : 'worktree' };
@@ -641,11 +641,11 @@ export function tableCell(playbook: PlaybookFields, path: string): TableCell | n
 export const applyPlaybookCell = (playbook: PlaybookFields, path: string, checked: boolean): PlaybookFields =>
   path === 'workdir' ? applyPlaybookField(playbook, 'workdir', checked ? 'repoRoot' : 'worktree') : applyPlaybookField(playbook, path, '', checked);
 
-/** The keys of a playbook entry, which the hub accepts and the page has fields for, in the order it writes them. */
+/** The keys of a playbook entry, which the server accepts and the page has fields for, in the order it writes them. */
 export const PLAYBOOK_KEYS = ['description', 'kind', 'autoStart', 'requiresWorktree', 'workdir', 'reports', 'approvalSends', 'returnOf', 'focus', 'rates', 'provider', 'permissionMode', 'model', 'template'];
 
 /**
- * An entry's fields, or null and why it cannot be read: it is not an object, has a key the hub does not know, or a key has the wrong JSON type.
+ * An entry's fields, or null and why it cannot be read: it is not an object, has a key the server does not know, or a key has the wrong JSON type.
  * Absent and null keys take their defaults.
  */
 export function readPlaybook(node: Json | undefined): { fields: PlaybookFields | null; error: string | null } {
@@ -731,7 +731,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
   };
   const fallback = setting('sessions.provider') ?? defaultProvider(state) ?? '';
   const runs = playbook.provider ?? fallback;
-  // The agent's own settings give the mode and model a playbook that sets none runs with; an agent the hub does not offer has none.
+  // The agent's own settings give the mode and model a playbook that sets none runs with; an agent the server does not offer has none.
   const declared = state.config.providerSettings[runs];
   const modeField = declared?.fields.find((entry) => entry.key === declared.launch.permissionMode);
   const mode = (declared === undefined ? null : setting(`sessions.${declared.launch.permissionMode}`)) ?? (typeof modeField?.default === 'string' ? modeField.default : '');
@@ -1611,9 +1611,9 @@ function namespacePage(state: EditorState, space: string): PageView {
   return { ...base, message: null, table: { columns, rows } };
 }
 
-/** How to change the config folder, which the hub keeps outside settings.json (architecture.md § Config folder). */
+/** How to change the config folder, which the server keeps outside settings.json (architecture.md § Config folder). */
 export function configFolderHelp(): string {
-  return 'Change it with hub.js config set configDir <folder>; Settings then reads the new folder.';
+  return 'Change it with server.js config set configDir <folder>; Settings then reads the new folder.';
 }
 
 export function settingsPage(state: EditorState, title: string, sections: readonly Section[], buttons: PageButton[], notes: string[], lede: string | null = null): PageView {

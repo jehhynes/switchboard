@@ -50,7 +50,7 @@ export class RowCommands {
   readonly #rowCommands = new Map<string, Promise<RouteReply<{ done: true }>>>();
 
   /**
-   * `row-action` (`ROW_ACTION`, architecture.md § Web page): one of the hub's row controls on the page's selected work item, named by its ID,
+   * `row-action` (`ROW_ACTION`, architecture.md § Web page): one of the server's row controls on the page's selected work item, named by its ID,
    * rechecked against its row when it runs. 403 for a key that is not a page's or another work item, 409 for a stale `scopeGen` and with the
    * refusal, such as a control the row no longer offers.
    */
@@ -73,7 +73,7 @@ export class RowCommands {
       return done;
     }
 
-    const why = this.deps.rowAction === undefined ? 'This hub runs no actions from the page.' : this.deps.rowAction(workItemId, nameOf(control), controlExtra(control));
+    const why = this.deps.rowAction === undefined ? 'This server runs no actions from the page.' : this.deps.rowAction(workItemId, nameOf(control), controlExtra(control));
     const answer = doneOr(why);
 
     keepLast(this.#rowActions, `${window} ${opId}`, answer);
@@ -96,7 +96,7 @@ export class RowCommands {
       return done;
     }
 
-    const why = this.deps.poolAction === undefined ? 'This hub runs no actions from the page.' : this.deps.poolAction(ticketId, nameOf(control), controlExtra(control));
+    const why = this.deps.poolAction === undefined ? 'This server runs no actions from the page.' : this.deps.poolAction(ticketId, nameOf(control), controlExtra(control));
     const answer = doneOr(why);
 
     keepLast(this.#rowActions, `${window} ${opId}`, answer);
@@ -119,7 +119,7 @@ export class RowCommands {
       return done;
     }
 
-    const why = this.deps.rowMove === undefined ? 'This hub runs no actions from the page.' : this.deps.rowMove(workItemId, after);
+    const why = this.deps.rowMove === undefined ? 'This server runs no actions from the page.' : this.deps.rowMove(workItemId, after);
     const answer = doneOr(why);
 
     keepLast(this.#rowActions, `${window} ${opId}`, answer);
@@ -127,7 +127,7 @@ export class RowCommands {
   }
 
   /**
-   * `row-command` (`ROW_COMMAND`, architecture.md § Web page): Open in VS Code on the page's selected work item, which the hub starts VS Code for;
+   * `row-command` (`ROW_COMMAND`, architecture.md § Web page): Open in VS Code on the page's selected work item, which the server starts VS Code for;
    * refused as `row-action` is. A repeated `opId` answers the first result.
    */
   async rowCommand(window: string, { scopeGen, opId, workItemId, label }: RowCommand): Promise<ReplyTo<typeof ROW_COMMAND>> {
@@ -157,7 +157,7 @@ export class RowCommands {
 
     // VS Code is waited for until it starts, so a repeat of the opId meanwhile waits for the same answer instead of starting it again.
     const answering = (async () => {
-      const why = this.deps.rowCommand === undefined ? 'This hub opens no VS Code window for the page.' : await this.deps.rowCommand!(workItemId, label);
+      const why = this.deps.rowCommand === undefined ? 'This server opens no VS Code window for the page.' : await this.deps.rowCommand!(workItemId, label);
 
       return doneOr(why);
     })();
@@ -171,7 +171,7 @@ export class RowCommands {
   }
 
   /**
-   * `row-open` (`ROW_OPEN`, architecture.md § Web page): the installed page's link, opened by the hub in the default browser, for any work item or
+   * `row-open` (`ROW_OPEN`, architecture.md § Web page): the installed page's link, opened by the server in the default browser, for any work item or
    * pool ticket the page lists, since its list already holds every row's links; 403 for a key that is not a page's, 409 with why not, such as a
    * URL the row no longer holds. A repeated `opId` answers the first result.
    */
@@ -186,7 +186,7 @@ export class RowCommands {
       return done;
     }
 
-    const why = this.deps.rowOpen === undefined ? 'This hub opens no links for the page.' : this.deps.rowOpen('workItemId' in open ? `item:${open.workItemId}` : `ticket:${open.ticketId}`, open.url);
+    const why = this.deps.rowOpen === undefined ? 'This server opens no links for the page.' : this.deps.rowOpen('workItemId' in open ? `item:${open.workItemId}` : `ticket:${open.ticketId}`, open.url);
     const answer: RouteReply<{ opened: true }> = why === null ? { status: 200, body: { opened: true } } : { status: 409, body: { error: why } };
 
     keepLast(this.#rowOpens, `${window} ${open.opId}`, answer);

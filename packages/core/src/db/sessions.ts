@@ -36,7 +36,7 @@ function isLimit(value: unknown): value is SessionLimit {
 const SESSION: Columns<Session> = {
   id: text,
   workItemId: number,
-  // Not checked: hubs before pick sessions were removed stored `pick`.
+  // Not checked: servers before pick sessions were removed stored `pick`.
   kind: textAs<SessionKind>(),
   // A provider ID, which the provider registry resolves; an unregistered one still reads, so it is not checked here.
   provider: text,
@@ -47,7 +47,7 @@ const SESSION: Columns<Session> = {
   stateAt: number,
   turnAt: optionalNumber,
   stateDetail: optionalText,
-  // Not checked: the first hubs stored `blocked`.
+  // Not checked: the first servers stored `blocked`.
   outcome: optional(textAs<SessionOutcome>()),
   outcomeDetail: optionalText,
   startedAt: number,

@@ -54,7 +54,7 @@ describe('installHooks', () => {
     expect(readFileSync(settings, 'utf8')).toBe('{ broken');
   });
 
-  it("removes the entries of a Switchboard folder whose hub does not run, and keeps a running hub's", async () => {
+  it("removes the entries of a Switchboard folder whose server does not run, and keeps a running server's", async () => {
     const switchboardFolder = join(dir, '.switchboard');
     const settings = join(dir, '.claude', 'settings.json');
     const stopped = 'C:/Temp/sb-live-home-a/.switchboard';

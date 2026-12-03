@@ -18,7 +18,7 @@ interface FakeLink {
   close(): void;
 }
 
-/** A terminal and hub the test drives: `replies` answers each `POST /attach` in turn. */
+/** A terminal and server the test drives: `replies` answers each `POST /attach` in turn. */
 function terminal(replies: Reply[], open?: (options: AttachOptions) => Promise<FakeLink>) {
   const state = {
     out: [] as string[],
@@ -63,7 +63,7 @@ function terminal(replies: Reply[], open?: (options: AttachOptions) => Promise<F
   return { state, run: runAttach(deps) };
 }
 
-describe('hub.js attach (architecture.md § Attach client)', () => {
+describe('server.js attach (architecture.md § Attach client)', () => {
   it('attaches at the terminal size in raw mode, writes the replay and output, and passes input and size changes', async () => {
     const { state, run } = terminal([HOLDER]);
 
@@ -112,10 +112,10 @@ describe('hub.js attach (architecture.md § Attach client)', () => {
     expect(await run).toBe(0);
   });
 
-  it('says when the hub is not running and asks it again on Enter', async () => {
-    const { state, run } = terminal(['The Switchboard hub is not running.', HOLDER]);
+  it('says when the server is not running and asks it again on Enter', async () => {
+    const { state, run } = terminal(['The Switchboard server is not running.', HOLDER]);
 
-    await vi.waitFor(() => expect(state.out).toEqual([`The Switchboard hub is not running. ${RETRY}\r\n`]));
+    await vi.waitFor(() => expect(state.out).toEqual([`The Switchboard server is not running. ${RETRY}\r\n`]));
     expect(state.links).toEqual([]);
 
     state.type('\n');
@@ -124,7 +124,7 @@ describe('hub.js attach (architecture.md § Attach client)', () => {
     expect(await run).toBe(0);
   });
 
-  it("prints the hub's refusal, and waits for Enter", async () => {
+  it("prints the server's refusal, and waits for Enter", async () => {
     const { state, run } = terminal([{ status: 409, error: 'Session abc still has 1 process from its previous run (pid 7). Stop them or wait for them to end.', body: null }, { status: 404, error: null, body: null }]);
 
     await vi.waitFor(() => expect(state.out).toEqual([`Refused: Session abc still has 1 process from its previous run (pid 7). Stop them or wait for them to end.\r\n${RETRY}\r\n`]));

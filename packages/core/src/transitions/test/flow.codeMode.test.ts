@@ -524,7 +524,7 @@ describe('launchOptions', () => {
   });
 });
 
-describe('sessions an earlier hub ran in the background (PRD R93)', () => {
+describe('sessions an earlier server ran in the background (PRD R93)', () => {
   const task = (h: Harness): string => {
     const [triage] = h.poll(issue('7'));
 
@@ -600,7 +600,7 @@ describe('sessions an earlier hub ran in the background (PRD R93)', () => {
     expect(failed.item(1)).toMatchObject({ status: 'failed', error: MESSAGES.setupWithoutWorktree });
   });
 
-  it('ends a Codex session an earlier hub ran as codex exec, saying to resume it with codex resume (PRD R107)', () => {
+  it('ends a Codex session an earlier server ran as codex exec, saying to resume it with codex resume (PRD R107)', () => {
     const h = new Harness({ settings: settings({ sessions: { provider: 'codex' } }) });
     const [triage] = h.poll(issue('7'));
 

@@ -121,7 +121,7 @@ describe('activity log', () => {
     expect(events.filter((event) => event.refused !== null)).toHaveLength(1);
   });
 
-  it('logs a refusal the hub made before the flow saw the event', () => {
+  it('logs a refusal the server made before the flow saw the event', () => {
     const h = new Harness();
     const sessionId = running(h);
 

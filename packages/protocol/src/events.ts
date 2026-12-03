@@ -1,4 +1,4 @@
-// The events of the page's conversation stream (`/v1/conversation/events`), each declared once with its payload: the hub emits through the
+// The events of the page's conversation stream (`/v1/conversation/events`), each declared once with its payload: the server emits through the
 // declaration and the web page decodes each frame by it (architecture.md § Web page). A field the page defaults when it is left out is optional.
 import { decodeEvent } from '@switchboard/core/event';
 import type { Decoded, StreamEvent } from '@switchboard/core/event';
@@ -88,7 +88,7 @@ const settings = objectOf<PageSettings>({
   diffWrap: absentOr(stringSchema),
 });
 
-/** A work item's tabs, which the hub keeps for every device: the tab shown and the artifacts closed, each at the version closed. */
+/** A work item's tabs, which the server keeps for every device: the tab shown and the artifacts closed, each at the version closed. */
 export interface PageTabs {
   tab: string | null;
   closed: Array<{ path: string; updatedAt: number }>;
@@ -99,7 +99,7 @@ const tabs = objectOf<PageTabs>({ tab: nullOr(stringSchema), closed: arrayOf(obj
 // The conversation's reads and send answer with them too (viewRoutes.ts, sessionRoutes.ts).
 export { item as itemSchema, message as messageSchema, tabs as pageTabsSchema };
 
-/** The hub's whole state for the stream's window: on each new stream, and again when its scope changes. */
+/** The server's whole state for the stream's window: on each new stream, and again when its scope changes. */
 export interface Hello {
   protocol?: number;
   /** The page key, which every command names; only a page's stream has one, with its list. */
@@ -140,7 +140,7 @@ export const HELLO: StreamEvent<'hello', Hello> = {
   }),
 };
 
-/** The page's list, with its header when the hub has one. */
+/** The page's list, with its header when the server has one. */
 export const LIST: StreamEvent<'list', { groups?: PageGroup[]; header?: PageHeader }> = {
   name: 'list',
   payload: objectOf<{ groups?: PageGroup[]; header?: PageHeader }>({ groups: absentOr(arrayOf(group)), header: absentOr(header) }),
@@ -196,7 +196,7 @@ export const NEEDS: StreamEvent<'needs', { items: NeedsItem[]; sound?: boolean }
 export const NOTICE: StreamEvent<'notice', { notice: InfoNotice }> = { name: 'notice', payload: objectOf({ notice: objectOf<InfoNotice>({ id: stringSchema, text: stringSchema, at: numberSchema }) }) };
 
 /** settings.json changed on disk. */
-export const CONFIG: StreamEvent<'config', Record<string, never>> = { name: 'config', payload: objectOf({}) };
+export const SETTINGS_RELOADED: StreamEvent<'settings-reloaded', Record<string, never>> = { name: 'settings-reloaded', payload: objectOf({}) };
 
 /** Another device ticked a changed file viewed at its content hash, or cleared its tick, in a Changes range (`''` for uncommitted). */
 export interface Viewed {
@@ -215,11 +215,11 @@ export const VIEWED: StreamEvent<'viewed', Viewed> = {
 /** A work item's tabs changed; `opId` goes to the page whose request changed them. */
 export const TABS: StreamEvent<'tabs', { workItemId: number; tabs: PageTabs; opId?: string }> = { name: 'tabs', payload: objectOf<{ workItemId: number; tabs: PageTabs; opId?: string }>({ workItemId: numberSchema, tabs, opId: absentOr(stringSchema) }) };
 
-/** The hub's keep-alive, which the page's watchdog sees. */
+/** The server's keep-alive, which the page's watchdog sees. */
 export const TICK: StreamEvent<'tick', Record<string, never>> = { name: 'tick', payload: objectOf({}) };
 
 /** Every event of the page's stream. */
-export const PAGE_EVENTS = [HELLO, LIST, SCOPE, CONVERSATIONS, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, CONFIG, VIEWED, TABS, TICK] as const;
+export const PAGE_EVENTS = [HELLO, LIST, SCOPE, CONVERSATIONS, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, VIEWED, TABS, TICK] as const;
 
 /** An event of the page's stream, as the page reads it. */
 export type PageEvent = Decoded<(typeof PAGE_EVENTS)[number]>;

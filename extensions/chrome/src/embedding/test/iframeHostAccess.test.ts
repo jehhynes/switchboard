@@ -22,7 +22,7 @@ describe('host offline shell', () => {
   it('refuses unknown offline origins and forgets trust on an explicit rejection', async () => {
     const r = rig(); r.access('offline'); await r.hostAccess.refresh();
     expect(r.shell).toHaveBeenLastCalledWith(false); expect(r.authority).toHaveBeenLastCalledWith(false);
-    expect(r.note).toHaveBeenLastCalledWith('Cannot reach Switchboard. Connect once to verify this hub, then retry.');
+    expect(r.note).toHaveBeenLastCalledWith('Cannot reach Switchboard. Connect once to verify this server, then retry.');
     r.access('enabled'); await r.hostAccess.refresh();
     r.access('refused'); await r.hostAccess.refresh(); expect(r.remembered()).toBe(false); expect(r.shell).toHaveBeenLastCalledWith(false);
     r.access('offline'); await r.hostAccess.refresh(); expect(r.shell).toHaveBeenLastCalledWith(false);
@@ -69,7 +69,7 @@ describe('host offline shell', () => {
     const hostAccess = new IframeHostAccess({ probe, remembered: async () => { throw new Error('storage'); }, remember: vi.fn(), authority, shell, note, leave: vi.fn() });
     const pending = hostAccess.refresh(); await hostAccess.refresh(); expect(probe).toHaveBeenCalledTimes(1);
     finish('offline'); await pending; expect(authority).toHaveBeenLastCalledWith(false); expect(shell).toHaveBeenLastCalledWith(false);
-    expect(note).toHaveBeenLastCalledWith('Cannot read the extension’s saved hub. Reload the extension and retry.');
+    expect(note).toHaveBeenLastCalledWith('Cannot read the extension’s saved server. Reload the extension and retry.');
   });
 });
 
@@ -96,7 +96,7 @@ describe('host access probe', () => {
     expect(await iframeAccess(read, local, null)).toBe('refused'); expect(read).toHaveBeenCalledTimes(2);
     expect(await iframeAccess(async () => new Response('{"enabled":true,"origins":[]}'), local, null)).toBe('refused');
   });
-  it('names the cause of a refusal the hub explains, and no cause for another', async () => {
+  it('names the cause of a refusal the server explains, and no cause for another', async () => {
     const off = { refused: 'Embedded browser tabs is off. Turn it on in Settings › Advanced, then retry.' };
     expect(await iframeProbe(async () => new Response('{"error":"unauthorized"}', { status: 401 }), origin, origin)).toEqual({ refused: 'This browser is not signed in to Switchboard. Sign in, then retry.' });
     expect(await iframeProbe(async () => new Response('{"error":"The page is not served as this name."}', { status: 403 }), origin, origin)).toEqual({ refused: 'Switchboard refused: The page is not served as this name.' });

@@ -60,10 +60,10 @@ export interface ArtifactServed {
 
 /** Conversation API version (architecture.md § Conversation API). */
 export const CONVERSATION_PROTOCOL = 1;
-/** What a conversation poll is, as a restart onto a new build or a stopping hub names it while it waits. */
+/** What a conversation poll is, as a restart onto a new build or a stopping server names it while it waits. */
 const CONVERSATION_READ = 'conversations are being read';
 
-/** How often the hub polls provider adapters for conversation changes. */
+/** How often the server polls provider adapters for conversation changes. */
 export const CONVERSATION_POLL_MS = 300;
 
 /** Items a window's `hello` and each `history` page carry. */
@@ -84,15 +84,15 @@ export interface SessionView {
   reason: string | null;
   requests?: NativeRequest[];
   /**
-   * While the session waits for a usage or rate limit to reset (architecture.md § Rate limits): when it resumes, and `retry` when that is the hub's
-   * next attempt rather than the reset. Absent from an older hub.
+   * While the session waits for a usage or rate limit to reset (architecture.md § Rate limits): when it resumes, and `retry` when that is the server's
+   * next attempt rather than the reset. Absent from an older server.
    */
   limit?: { until: number; retry: boolean; throttle?: boolean } | null;
-  /** The session's context size (architecture.md § Context meter), null while not known. Absent from an older hub. */
+  /** The session's context size (architecture.md § Context meter), null while not known. Absent from an older server. */
   context?: ContextView | null;
   /**
    * While the session is `running` with its turn ended and background tasks it started still run, so it is in no turn: how many of each kind
-   * (all zero when the hook writer did not record their types); null otherwise. Absent from an older hub.
+   * (all zero when the hook writer did not record their types); null otherwise. Absent from an older server.
    */
   background?: BackgroundCounts | null;
 }
@@ -146,14 +146,14 @@ export function stateView(state: ConversationState, session: Session | null, sho
 export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, hooks: boolean): SessionView {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = session.state !== 'waiting' ? null : session.stateDetail === PERMISSION_PROMPT ? 'permission' : session.stateDetail === START_PROMPT ? 'start-prompt' : 'question';
-  // A message to an ended session may resume it first (PRD R107); an ended session the hub attaches to resumes through its attach terminal.
+  // A message to an ended session may resume it first (PRD R107); an ended session the server attaches to resumes through its attach terminal.
   const resumable = shown.messageResumes;
   const conversation = shown.noMessages !== null ? 'none' : (session.state === 'ended' && !resumable) || (shown.needsHooks && !hooks) ? 'read-only' : 'full';
   const reason =
     shown.noMessages !== null
       ? shown.noMessages
       : session.state === 'ended' && !resumable
-        ? // The page's Resume resumes a session the hub attaches to (PRD R109); a session with nothing to attach to has nothing to resume.
+        ? // The page's Resume resumes a session the server attaches to (PRD R109); a session with nothing to attach to has nothing to resume.
           shown.terminal === 'attach'
           ? 'The session has ended. Resume it to send a message.'
           : SESSION_ENDED
@@ -182,7 +182,7 @@ function artifactChange(change: { artifact: Artifact } | { path: string; removed
   return 'artifact' in change ? { artifact: change.artifact } : { artifact: { path: change.path }, removed: true };
 }
 
-/** When a held session waiting on its limit resumes: Claude Code's own reset when it waits itself, else the hub's next attempt. */
+/** When a held session waiting on its limit resumes: Claude Code's own reset when it waits itself, else the server's next attempt. */
 function limitOf(session: Session, shown: ProviderSessionView): { until: number; retry: boolean; throttle?: boolean } | null {
   const limit = session.rateLimit;
 
@@ -267,7 +267,7 @@ const CARD_GONE = 'That card is no longer in the conversation.';
 export interface ConversationServiceDeps {
   adapters?(changed: ConversationChanged): ConversationAdapter[];
   store: Store;
-  /** The hub's running operations: each typed message runs under it from when it is stored until its outcome (architecture.md § Hub lifecycle). */
+  /** The server's running operations: each typed message runs under it from when it is stored until its outcome (architecture.md § Server lifecycle). */
   activity: Activity;
   pageScopes: PageScopes;
   /** Claude's `projects` folder, under `CLAUDE_CONFIG_DIR` or `~/.claude`. */
@@ -326,21 +326,21 @@ export interface ConversationServiceDeps {
   uploads?: string;
   /** A session's questions were settled outside a turn, as by a dismissal, which can end its wait on them (PRD R103). */
   questionsSettled?(sessionId: string): void;
-  /** The Switchboard folder, whose files an artifact tag never makes artifacts, since it holds the hub's keys and sign-ins. */
+  /** The Switchboard folder, whose files an artifact tag never makes artifacts, since it holds the server's keys and sign-ins. */
   switchboardFolder?: string;
   /** Hears each file an artifact tag named, by real path, with its session's folder, so Explore learns its ignored folder (`learnExplorerFolder`). */
   artifactTagged?(cwd: string, real: string): void;
   log(line: string, level?: LogLevel): void;
 }
 
-/** How long the hub gathers a session's changes before it sends its windows the questions again. */
+/** How long the server gathers a session's changes before it sends its windows the questions again. */
 export const QUESTIONS_SETTLE_MS = 40;
 
-/** A sent message slower than this, from its queueing to its outcome, gets a warning in the hub log. */
+/** A sent message slower than this, from its queueing to its outcome, gets a warning in the server log. */
 export const SLOW_SEND_MS = 3_000;
 
 /**
- * The hub log's line for a sent message (operator decision 2026-11-25): a warning when it took over `SLOW_SEND_MS` or its text was not seen in
+ * The server log's line for a sent message (operator decision 2026-11-25): a warning when it took over `SLOW_SEND_MS` or its text was not seen in
  * the input box, else a debug line, since the conversation already shows each message.
  */
 export function sentLine(steps: InputSteps, now: number): { line: string; level: LogLevel } {
@@ -362,7 +362,7 @@ export function sentLine(steps: InputSteps, now: number): { line: string; level:
 type Send = <N extends string, T>(event: StreamEvent<N, T>, payload: NoInfer<T>) => void;
 
 /**
- * The conversation layer in the hub (architecture.md § Conversation): it follows every live Code Mode session's transcript, and its screen while it
+ * The conversation layer in the server (architecture.md § Conversation): it follows every live Code Mode session's transcript, and its screen while it
  * works, keeps the conversation in the store, and serves each window the conversation of its own work item's current session only.
  */
 export class ConversationService {
@@ -409,11 +409,11 @@ export class ConversationService {
   }
 
   /**
-   * Typed messages a stopped hub left being typed, by session, settled once a window showing the session opens its stream, so a message that
+   * Typed messages a stopped server left being typed, by session, settled once a window showing the session opens its stream, so a message that
    * was not sent reaches a composer.
    */
   readonly #leftOpen = new Map<string, ConversationMessage[]>();
-  /** Messages a stopped hub left that were settled not sent while no window showed their session, by session, given back when one does. */
+  /** Messages a stopped server left that were settled not sent while no window showed their session, by session, given back when one does. */
   readonly #toGiveBack = new Map<string, ConversationMessage[]>();
 
   start(): void {
@@ -422,9 +422,9 @@ export class ConversationService {
   }
 
   /**
-   * A message the stopped hub was typing is never typed again: one never pasted is not sent; a pasted one is sent when the transcript has it or
+   * A message the stopped server was typing is never typed again: one never pasted is not sent; a pasted one is sent when the transcript has it or
    * the input box no longer holds it, and not sent when the box still holds it, which is cleared, only in the launch it was typed into
-   * (architecture.md § Typing a message). One not sent goes back to the composer of the windows showing the session, since this hub does not
+   * (architecture.md § Typing a message). One not sent goes back to the composer of the windows showing the session, since this server does not
    * know which window sent it.
    */
   #settleLeftOpen(messages: ConversationMessage[]): void {
@@ -436,7 +436,7 @@ export class ConversationService {
       }
     };
 
-    this.deps.log(`session ${message.sessionId}: message${messages.length === 1 ? '' : 's'} ${messages.map((one) => one.id).join(', ')} left open by a stopped hub ${messages.length === 1 ? 'is' : 'are'} settled from the transcript and the screen`);
+    this.deps.log(`session ${message.sessionId}: message${messages.length === 1 ? '' : 's'} ${messages.map((one) => one.id).join(', ')} left open by a stopped server ${messages.length === 1 ? 'is' : 'are'} settled from the transcript and the screen`);
 
     if (session === null) { giveBack({delivery:'not-sent',error:RESTARTED_UNTYPED}); return; }
     // The input box holds the message as it was typed, with its tags; messages typed as one, joined.
@@ -444,8 +444,8 @@ export class ConversationService {
     const adapter = this.#adapter(session);
 
     if (adapter === undefined) return;
-    // The settling can clear the input box, so a hub restart waits for it until each message has its outcome; one the paused hub refuses stays
-    // open for the next hub.
+    // The settling can clear the input box, so a server restart waits for it until each message has its outcome; one the paused server refuses stays
+    // open for the next server.
     void this.deps.activity
       .run('a message is being sent', () => {
         const outcomes = Promise.all(messages.map((one) => new Promise<void>((done) => this.#sending.set(one.id, done))));
@@ -476,15 +476,15 @@ export class ConversationService {
     this.#external.clear();
     for (const adapter of this.#adapters) adapter.close();
 
-    // A send still running records no outcome now, so it ends here rather than hold the hub's activity; the next hub settles its message.
+    // A send still running records no outcome now, so it ends here rather than hold the server's activity; the next server settles its message.
     for (const done of this.#sending.values()) done();
     this.#sending.clear();
     await Promise.allSettled(this.#polls);
   }
 
   /**
-   * Polls each provider independently; an unfinished poll skips its next tick. A poll runs as an operation a hub restart waits for, and a tick
-   * while the hub is paused for a restart or stopping reads nothing.
+   * Polls each provider independently; an unfinished poll skips its next tick. A poll runs as an operation a server restart waits for, and a tick
+   * while the server is paused for a restart or stopping reads nothing.
    */
   async poll(): Promise<void> {
     if (this.#closed) return;
@@ -572,8 +572,8 @@ export class ConversationService {
 
   /**
    * Reads the conversation of a session whose replies may be held back and only read asynchronously, as a Codex thread's before its history is
-   * imported; null when nothing is held back, so its turn's end can be decided now (PRD R103). The read runs as an operation a hub restart
-   * waits for, as a poll does; while the hub is paused for a restart or stopping it reads nothing, so no read outlives the store.
+   * imported; null when nothing is held back, so its turn's end can be decided now (PRD R103). The read runs as an operation a server restart
+   * waits for, as a poll does; while the server is paused for a restart or stopping it reads nothing, so no read outlives the store.
    */
   catchUp(sessionId: string): Promise<void> | null {
     const session = this.#closed ? null : this.deps.store.sessions.session(sessionId);
@@ -829,7 +829,7 @@ export class ConversationService {
   }
 
   /**
-   * `card-draft` (`CARD_DRAFT`, design § 5.2): where the operator is in a card and the picks so far, kept by the hub and sent to every page
+   * `card-draft` (`CARD_DRAFT`, design § 5.2): where the operator is in a card and the picks so far, kept by the server and sent to every page
    * showing the session. Refused with 403 outside the page's scope, 409 for a stale `scopeGen` or a card no longer in the conversation.
    */
   cardDraft(window: string, { scopeGen, sessionId, card, draft }: CardDraftChange): ReplyTo<typeof CARD_DRAFT> {
@@ -1089,7 +1089,7 @@ export class ConversationService {
 
     for (const key of this.pages()) {
       // The sender too, with its request's opId, so it knows which `tabs` first carries its change: the stream's order makes the last `tabs`
-      // the hub's latest, whichever device's request came first.
+      // the server's latest, whichever device's request came first.
       if (this.deps.pageScopes.scope(key)?.workItemId === id) {
         this.#send(key, TABS, { workItemId: id, tabs, ...(key === window && opId !== undefined ? { opId } : {}) });
       }
@@ -1119,7 +1119,7 @@ export class ConversationService {
       return { status: 409, body: { error: 'The session has not ended.' } };
     }
 
-    const why = this.deps.resumeSession === undefined ? 'This hub cannot resume a session from the page.' : await this.deps.resumeSession(sessionId);
+    const why = this.deps.resumeSession === undefined ? 'This server cannot resume a session from the page.' : await this.deps.resumeSession(sessionId);
 
     if (why !== null) {
       return { status: 409, body: { error: why } };
@@ -1666,7 +1666,7 @@ export class ConversationService {
 
 
   /**
-   * `page-history {window, ticketId}` (architecture.md § Web page): a ticket's History, built by the hub
+   * `page-history {window, ticketId}` (architecture.md § Web page): a ticket's History, built by the server
    * (`historyView`), with the filter chips' categories: `{view, categories}`. 403 for a key that is not a page's, 409 for a ticket the store
    * does not know.
    */
@@ -1905,7 +1905,7 @@ export class ConversationService {
   send(window: string, input: SendInput): ReplyTo<typeof SEND> {
     const { scopeGen, opId, sessionId, launch, command, dictated } = input;
     const given = 'answers' in input ? input.answers : null;
-    // A card's Send posts its answers, whose text the hub writes (`answerMessage`).
+    // A card's Send posts its answers, whose text the server writes (`answerMessage`).
     const text = 'text' in input ? input.text : '';
 
     const scope = this.deps.pageScopes.scope(window);
@@ -1982,7 +1982,7 @@ export class ConversationService {
   }
 
   /**
-   * Types the hub's continue text into a session waiting on its usage limit (architecture.md § Rate limits), as a typed message no window sent:
+   * Types the server's continue text into a session waiting on its usage limit (architecture.md § Rate limits), as a typed message no window sent:
    * through the same guarded input, so it waits for an empty input box and is never typed twice. Why not, for a session that cannot take it.
    */
   continueAfterLimit(sessionId: string, text: string, guard: () => string | null = () => null): string | null {
@@ -2022,7 +2022,7 @@ export class ConversationService {
   ): ConversationMessage {
     const sessionId = session.id;
     const dictated = options.dictated === true;
-    // What it answers, resolved once now against the questions open (design § 4); a command or the hub's own message none.
+    // What it answers, resolved once now against the questions open (design § 4); a command or the server's own message none.
     const answers = options.answers ?? (options.command || window === null ? [] : this.#resolveTyped(sessionId, text, dictated ? 'voice' : 'typed'));
     const added: Omit<ConversationMessage, 'ord'> = {
       id: `m-${this.deps.newId()}`,
@@ -2062,7 +2062,7 @@ export class ConversationService {
       ...(options.guard === undefined ? { combine: toLaunch ?? '' } : {}),
     });
 
-    // The send runs until its outcome, so a hub restart waits for it; one the paused hub refuses is not sent.
+    // The send runs until its outcome, so a server restart waits for it; one the paused server refuses is not sent.
     const sending = this.deps.activity.run(
       'a message is being sent',
       () =>
@@ -2111,7 +2111,7 @@ export class ConversationService {
 
   /**
    * A typed message's outcome; a message its transcript entry already confirmed stays sent. `giveBack` asks every window showing the session to
-   * put a message that was not sent back in its composer, for one whose sender this hub does not know.
+   * put a message that was not sent back in its composer, for one whose sender this server does not know.
    */
   #delivered(id: string, outcome: DeliveryOutcome, giveBack = false): void {
     this.#sending.get(id)?.();
@@ -2172,14 +2172,14 @@ export class ConversationService {
     this.#changed(message.sessionId, { type: 'message', message: this.deps.store.conversations.message(id)! });
   }
 
-  /** Ends the send of each typed message this hub is sending, by message ID, once its outcome is in. */
+  /** Ends the send of each typed message this server is sending, by message ID, once its outcome is in. */
   readonly #sending = new Map<string, () => void>();
   /** Each typed message's input steps, from its typing's end until its outcome is logged. */
   readonly #steps = new Map<string, InputSteps>();
   readonly #repeated = new RepeatedLog((line, level) => this.deps.log(line, level), () => this.deps.now());
 
   /**
-   * One hub log line per typed message with the duration of each step of its input transaction (architecture.md § Typing a message).
+   * One server log line per typed message with the duration of each step of its input transaction (architecture.md § Typing a message).
    */
   #logTiming(id: string, message: ConversationMessage | null, outcome: DeliveryOutcome): void {
     const steps = this.#steps.get(id);
@@ -2250,11 +2250,11 @@ export class ConversationService {
   }
 
   /**
-   * `page-conversation {window, scopeGen, opId, text, provider?}` (architecture.md § Web page): the dropdown's New session in this work item… on the page, sent
+   * `page-session {window, scopeGen, opId, text, provider?}` (architecture.md § Web page): the dropdown's New session in this work item… on the page, sent
    * with the draft's first message. Starts a new session of the work item the page shows, never one the page names, with `text` as its prompt, in
    * `provider` or else its latest session's; its earlier sessions stay listed, read-only. Shows the new session and answers `{workItemId, sessionId}`.
    * 403 for a key that is not a page's or a page with no selection, 409 for a stale `scopeGen` and with the flow's refusal. A repeated `opId` of
-   * the same sign-in, from the same page, the page reconnected under a new key or after a hub restart, answers the first session and starts none
+   * the same sign-in, from the same page, the page reconnected under a new key or after a server restart, answers the first session and starts none
    * while the page shows its work item and sends the same text and provider; 409 when it does not.
    */
   pageConversation(body: Record<string, unknown>): { status: number; body: unknown } {

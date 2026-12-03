@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 
 /**
- * The hub's git (architecture.md § Web page, Changes): every git command the hub runs starts here, read-only, in an explicit folder, with a cleaned
+ * The server's git (architecture.md § Web page, Changes): every git command the server runs starts here, read-only, in an explicit folder, with a cleaned
  * environment, a deadline and bounded output. Nothing is fetched and no lock is taken.
  */
 
@@ -35,12 +35,12 @@ const GIT_TIMEOUT_MS = 30_000;
 const GIT_MAX_BYTES = 64 * 1024 * 1024;
 const STDERR_MAX_CHARS = 64 * 1024;
 
-/** The `GIT_*` variables git reads from the hub's environment; any other, such as `GIT_DIR` or `GIT_EXTERNAL_DIFF`, could point it elsewhere or change its output. */
+/** The `GIT_*` variables git reads from the server's environment; any other, such as `GIT_DIR` or `GIT_EXTERNAL_DIFF`, could point it elsewhere or change its output. */
 const GIT_KEPT = new Set(['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_NOSYSTEM']);
 
 /**
  * git without a shell, never taking the index lock a session's own git commands need (`GIT_OPTIONAL_LOCKS=0`), with paths as literal pathspecs,
- * paths printed unquoted, and no prompt. The hub's other `GIT_*` variables are left out.
+ * paths printed unquoted, and no prompt. The server's other `GIT_*` variables are left out.
  */
 export function gitEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith('GIT_') || GIT_KEPT.has(name.toUpperCase())));

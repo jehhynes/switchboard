@@ -364,7 +364,7 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
   const recheck = deferred();
   const activity = extra.activity ?? new Activity();
 
-  // The holder's record, which the hub reads to connect to it; a test with its own holder writes its own.
+  // The holder's record, which the server reads to connect to it; a test with its own holder writes its own.
   if (extra.holder === undefined) {
     mkdirSync(join(home, '.switchboard'), { recursive: true });
     writeFileSync(recordPath(join(home, '.switchboard')), JSON.stringify({ protocol: PROTOCOL, build: 'b', port: 4100, token: 'holder-token', pid: holder.welcome.pid, startedAt: '2026-11-18T00:00:00.000Z' }));

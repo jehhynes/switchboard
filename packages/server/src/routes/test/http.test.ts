@@ -30,7 +30,7 @@ function withPage(opens: { count: number } = { count: 0 }): Pick<HttpServerOptio
   };
 }
 
-/** Signs in to the page with a one-time link and opens a page's conversation stream; null when the hub refuses it. */
+/** Signs in to the page with a one-time link and opens a page's conversation stream; null when the server refuses it. */
 async function openPage(s: HttpServer): Promise<{ close(): void } | null> {
   const link = new URL(JSON.parse((await call(s.port, 'POST', '/page/link', s.token))!.body).url);
   const cookie = await new Promise<string>((resolve) => request({ host: '127.0.0.1', port: s.port, path: `${link.pathname}${link.search}` }, (response) => (response.resume(), resolve(String(response.headers['set-cookie']).split(';')[0]!))).end());
@@ -39,10 +39,10 @@ async function openPage(s: HttpServer): Promise<{ close(): void } | null> {
 }
 
 describe('listenHttp', () => {
-  it('answers /hub without a token', async () => {
+  it('answers /server without a token', async () => {
     http = await listenHttp({ identity, onShutdown: () => {} });
 
-    const reply = await call(http.port, 'GET', '/hub', null);
+    const reply = await call(http.port, 'GET', '/server', null);
 
     expect(reply?.status).toBe(200);
     expect(JSON.parse(reply!.body)).toEqual(identity);
@@ -132,14 +132,14 @@ describe('listenHttp routes and state', () => {
     expect((await call(http.port, 'POST', '/echo', null, 2000, {}))?.status).toBe(401);
   });
 
-  it('opens no page stream once views stop, because the hub then closes the app behind them', async () => {
+  it('opens no page stream once views stop, because the server then closes the app behind them', async () => {
     const opens = { count: 0 };
 
     http = await listenHttp({ identity, onShutdown: () => {}, ...withPage(opens) });
 
     expect(await openPage(http)).not.toBeNull();
     await until(() => (http.clients() === 1 ? true : null));
-    // The hub's stop: views stop, the app closes, and requests on open connections still arrive before the server closes.
+    // The server's stop: views stop, the app closes, and requests on open connections still arrive before the server closes.
     http.stopViews();
     expect(await openPage(http)).toBeNull();
     expect(opens.count).toBe(1);
@@ -171,10 +171,10 @@ describe('listenHttp restart support', () => {
     // A page waits this long before it sends the command again.
     expect((await fetch(`http://127.0.0.1:${http.port}/fast`, { method: 'POST', headers: { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, body: '{}' })).headers.get('retry-after')).toBe('2');
     expect(http.inFlight()).toBe(0);
-    expect((await call(http.port, 'GET', '/hub', null, 2000))?.status).toBe(200);
+    expect((await call(http.port, 'GET', '/server', null, 2000))?.status).toBe(200);
   });
 
-  it('answers a POST whose operation the paused hub refused as it answers a held one, and any other failure 500', async () => {
+  it('answers a POST whose operation the paused server refused as it answers a held one, and any other failure 500', async () => {
     http = await listenHttp({ identity, onShutdown: () => {}, post: { '/paused': () => Promise.reject(new Paused()), '/broken': () => Promise.reject(new Error('disk full')) } });
 
     const paused = await fetch(`http://127.0.0.1:${http.port}/paused`, { method: 'POST', headers: { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, body: '{}' });

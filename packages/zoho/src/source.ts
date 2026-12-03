@@ -248,7 +248,7 @@ export class ZohoSource implements Source {
     private readonly get: DeskGet,
     private readonly now: () => number = Date.now,
     readonly name = 'zoho',
-    /** Finds the links in the ticket's thread (PRD R61); the hub passes the link kinds it knows. */
+    /** Finds the links in the ticket's thread (PRD R61); the server passes the link kinds it knows. */
     private readonly findLinks: SourcePluginContext['findLinks'] = () => [],
   ) {}
 

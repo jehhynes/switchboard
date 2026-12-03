@@ -6,7 +6,7 @@ import { sessionFolderKey, isSessionFolder } from '@switchboard/core';
 import { SKIPPED } from '../files/filePicker.js';
 
 /**
- * A folder as the hub records it: its real path, which resolves links and, on Windows, the case of each name, so every spelling of one folder
+ * A folder as the server records it: its real path, which resolves links and, on Windows, the case of each name, so every spelling of one folder
  * gives one path; null for a path that is not a readable folder, or one whose name ends in `.code-workspace`, which `windowOf` would read as a
  * workspace file (`isSessionFolder`).
  */
@@ -58,7 +58,7 @@ function within(folder: string, root: string): boolean {
 }
 
 /**
- * The hub's folder check for new work (PRD R122): `path` as a canonical folder, which resolves links, when it is an absolute path to a readable
+ * The server's folder check for new work (PRD R122): `path` as a canonical folder, which resolves links, when it is an absolute path to a readable
  * folder and, for a paired device (`roots` given), when it is one of `roots` or inside one, so no link leads a paired device out of them;
  * else why not.
  */

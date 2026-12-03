@@ -117,7 +117,7 @@ describe('ExternalSessionRunner', () => {
     expect(runner(vi.fn<Exec>(), { hooks: () => false }).markers([session()]).size).toBe(0);
   });
 
-  it('starts and releases no session, since every Claude session Switchboard starts is held, and stops an earlier hub\'s with claude stop (PRD R93)', async () => {
+  it('starts and releases no session, since every Claude session Switchboard starts is held, and stops an earlier server\'s with claude stop (PRD R93)', async () => {
     const exec = vi.fn<Exec>();
     const claude = runner(exec);
 

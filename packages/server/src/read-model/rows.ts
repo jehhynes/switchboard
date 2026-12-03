@@ -189,7 +189,7 @@ export function controlsOf(item: WorkItemView): Control[] {
 
   controls.push(commentControl(item));
 
-  // Runs in the item window, not the hub (PRD R57).
+  // Runs in the item window, not the server (PRD R57).
   if (item.worktree !== null) {
     controls.push({ label: 'Open changes', icon: 'diff-multiple', message: { type: 'changes', path: item.worktree.path, key: shownKey(item.ticket, undefined), title: item.ticket.title } });
   }
@@ -200,7 +200,7 @@ export function controlsOf(item: WorkItemView): Control[] {
     controls.push({ label: 'Open in terminal', icon: 'terminal', message: terminal });
   }
 
-  // A starting session has no short ID to stop yet, except one the hub reaches in its terminal, which it ends there (PRD R120).
+  // A starting session has no short ID to stop yet, except one the server reaches in its terminal, which it ends there (PRD R120).
   const heldStart = session?.state === 'starting' && session.view.terminal !== null;
 
   if (session?.state !== 'starting' || heldStart) {
@@ -222,8 +222,8 @@ function deleteConfirm(item: WorkItemView, stops: boolean): NonNullable<Control[
 }
 
 /**
- * Open in terminal (PRD R28): the hub's attach terminal, which opens in every state and resumes an ended session in the holder; the session's own
- * terminal on its native ID, which the hub runs; else its CLI's resume once it has ended (mechanics M31). Null while a registered session lives in
+ * Open in terminal (PRD R28): the server's attach terminal, which opens in every state and resumes an ended session in the holder; the session's own
+ * terminal on its native ID, which the server runs; else its CLI's resume once it has ended (mechanics M31). Null while a registered session lives in
  * the operator's own window (PRD R81).
  */
 export function terminalCommand(item: WorkItemView): Record<string, unknown> | null {
@@ -252,7 +252,7 @@ export function terminalCommand(item: WorkItemView): Record<string, unknown> | n
 }
 
 /**
- * A Code Mode session's attach terminal (PRD R95), which runs `hub.js attach <Switchboard session ID>` and resumes an ended session; the
+ * A Code Mode session's attach terminal (PRD R95), which runs `server.js attach <Switchboard session ID>` and resumes an ended session; the
  * Switchboard session ID, unlike the Claude one, survives `/clear`, `/branch` and `/resume`.
  */
 export function attachTerminal(ticket: { source: string; sourceKey: string; repoRoot?: string }, session: Pick<ShownSession, 'id' | 'provider' | 'cwd' | 'shortId' | 'view'>): Record<string, unknown> {
@@ -320,7 +320,7 @@ export function isStoppableSession(session: ShownSession | null): session is Sho
 
 /**
  * A wait the operator answers by attaching to the session in a terminal: a prompt before it starts (PRD R41), a permission prompt (PRD R70), or
- * any wait of a session the hub holds (PRD R95).
+ * any wait of a session the server holds (PRD R95).
  */
 function waitsInTerminal(session: ShownSession | null): boolean {
   return waitsToStart(session) || waitsOnPermission(session) || (session?.view.held === true && session.state === 'waiting');
@@ -528,7 +528,7 @@ export function ticketKey(ticket: { source: string; sourceKey: string; repoRoot?
   return `${sourceLabel(ticket.source)} ${ticket.sourceKey}`;
 }
 
-/** How rows shorten repository keys (PRD R27), from the hub's snapshot. */
+/** How rows shorten repository keys (PRD R27), from the server's snapshot. */
 export interface RepoKeys {
   /** Each source's home repository, `owner/name` in lowercase, or empty. */
   homes: Record<string, string>;
@@ -639,7 +639,7 @@ export function limitTime(at: number, now: number | null, full = false): string 
 
 /**
  * Line 3's limit text for a work item whose latest session stopped at a usage or rate limit (architecture.md § Rate limits): when it resumes, the
- * reset Claude Code waits for itself, else the hub's next attempt; for a session the operator continues, when the limit resets.
+ * reset Claude Code waits for itself, else the server's next attempt; for a session the operator continues, when the limit resets.
  */
 export function limitTexts(item: WorkItemView, now: number): { text: string; title: string }[] {
   const session = item.sessions.at(-1);

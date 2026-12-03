@@ -42,7 +42,7 @@ function cardAnswers(value: unknown): CardAnswer[] | null {
 }
 
 /**
- * A message typed in the composer, or a card's answers, whose text the hub writes; `command` for a slash command from the composer's list,
+ * A message typed in the composer, or a card's answers, whose text the server writes; `command` for a slash command from the composer's list,
  * `dictated` for a draft the page dictated into. `launch` is the session's launch the page showed.
  */
 export type Send = { scopeGen: number; opId: string; sessionId: string; launch: string | null; command?: boolean; dictated?: boolean } & ({ text: string } | { answers: CardAnswer[] });
@@ -127,7 +127,7 @@ const slugSchema: Schema<string> = { parse: (value) => (isSlug(value) ? { value 
 export type CardDraftChange = { scopeGen: number; opId: string; sessionId: string; card: string; draft: CardDraft };
 
 /**
- * Keeps a card's draft in the page's current session (PRD R103): where the operator is in the card and the picks so far, which the hub sends
+ * Keeps a card's draft in the page's current session (PRD R103): where the operator is in the card and the picks so far, which the server sends
  * every page showing the session in a `questions` event. 409 for a card no longer in the conversation.
  */
 export const CARD_DRAFT: Route<CardDraftChange, { done: true }> = {

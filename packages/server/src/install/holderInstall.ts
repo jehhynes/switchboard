@@ -15,15 +15,15 @@ export interface HolderManifest {
 }
 
 export const MANIFEST_FILE = 'manifest.json';
-/** Names the build a hub starts, in `<Switchboard folder>/holder/`. */
+/** Names the build a server starts, in `<Switchboard folder>/holder/`. */
 export const CURRENT_FILE = 'current.json';
-/** Touched in a build's folder when a hub starts a holder from it, so an install in another window does not remove it meanwhile. */
+/** Touched in a build's folder when a server starts a holder from it, so an install in another window does not remove it meanwhile. */
 export const IN_USE_FILE = 'in-use';
 /** A build folder's name: its 16-hex build ID. */
 const BUILD_NAME = /^[0-9a-f]{16}$/;
 /** A copy an install left behind: `<build>.<pid>.tmp` while copying, `<build>.<pid>.<time>.old` when moved aside. */
 const LEFTOVER_NAME = /^[0-9a-f]{16}\.(\d+\.tmp|\d+\.\d+\.old)$/;
-/** A build a hub reserved more recently than this is kept. */
+/** A build a server reserved more recently than this is kept. */
 const RECENT_MS = 10 * 60_000;
 const LOCK_WAIT_MS = 10_000;
 
@@ -46,7 +46,7 @@ function complete(dir: string, build: string): boolean {
   return manifest?.build === build && manifest.files.every((file) => existsSync(join(dir, file)));
 }
 
-/** The holder build a hub starts, or null when none is installed. */
+/** The holder build a server starts, or null when none is installed. */
 export function currentHolderBuild(switchboardFolder: string): string | null {
   try {
     const raw = JSON.parse(readFileSync(join(switchboardFolder, HOLDER_DIR, CURRENT_FILE), 'utf8')) as { build?: unknown };
@@ -93,7 +93,7 @@ function alive(pid: number): boolean {
   }
 }
 
-/** Runs `work` while holding the install lock of the Switchboard folder, so windows activating at once and a hub reserving a build take turns. */
+/** Runs `work` while holding the install lock of the Switchboard folder, so windows activating at once and a server reserving a build take turns. */
 async function withInstallLock<T>(switchboardFolder: string, work: () => T, waitMs = LOCK_WAIT_MS): Promise<T | { error: string }> {
   let lock: Lock | null = null;
 
@@ -118,7 +118,7 @@ async function withInstallLock<T>(switchboardFolder: string, work: () => T, wait
 /**
  * Installs the holder build the extension carries into `<Switchboard folder>/holder/<build>/` and names it current. Each build has its own folder because
  * Windows refuses to replace a native module a running holder has loaded (mechanics M76). A complete installed build is never replaced; an
- * incomplete one is moved aside and copied again. Other build folders are removed, except the running holder's and one a hub reserved in the last
+ * incomplete one is moved aside and copied again. Other build folders are removed, except the running holder's and one a server reserved in the last
  * 10 minutes. Returns the build, or the error; a failure affects only Code Mode starts.
  */
 export async function installHolder(source: string, switchboardFolder: string, running: (pid: number) => boolean = alive, now: () => number = Date.now): Promise<{ build: string } | { error: string }> {

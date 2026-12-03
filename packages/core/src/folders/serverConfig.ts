@@ -2,14 +2,14 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { switchboardFolderOf } from './paths.js';
 
-/** The hub's own settings file, `<home folder>/.switchboard/config.json`, which names the config folder (architecture.md § Config folder). */
-export function hubConfigPath(home: string): string {
+/** The server's own settings file, `<home folder>/.switchboard/config.json`, which names the config folder (architecture.md § Config folder). */
+export function serverConfigPath(home: string): string {
   return join(switchboardFolderOf(home), 'config.json');
 }
 
 /** The config folder config.json names: null when there is no file, else the folder or why the file cannot be used. */
-export function readHubConfig(home: string): { dir: string } | { error: string } | null {
-  const path = hubConfigPath(home);
+export function readServerConfig(home: string): { dir: string } | { error: string } | null {
+  const path = serverConfigPath(home);
   let text: string;
 
   try {
@@ -36,8 +36,8 @@ export function readHubConfig(home: string): { dir: string } | { error: string }
 }
 
 /** Writes the config folder into config.json, keeping any other keys, through a temporary file so a reader never sees half a file. */
-export function writeHubConfig(home: string, configDir: string): void {
-  const path = hubConfigPath(home);
+export function writeServerConfig(home: string, configDir: string): void {
+  const path = serverConfigPath(home);
   let kept: Record<string, unknown> = {};
 
   try {

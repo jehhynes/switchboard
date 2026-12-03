@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { posix, win32 } from 'node:path';
 import type { SessionTerminal } from './read-model/listView.js';
 
-/** What the hub starts on this computer for the web page (architecture.md § Web page); each throws when it cannot start. */
+/** What the server starts on this computer for the web page (architecture.md § Web page); each throws when it cannot start. */
 export interface Launcher {
   /** Opens an http or https URL in the default browser. */
   openUrl(url: string): void;
@@ -44,7 +44,7 @@ export function browserCommand(url: string, platform: NodeJS.Platform = process.
   return { file: platform === 'darwin' ? 'open' : 'xdg-open', args: [url] };
 }
 
-/** The environment a launched program gets: the hub's, without the Electron and VS Code variables that would make VS Code run as Node. */
+/** The environment a launched program gets: the server's, without the Electron and VS Code variables that would make VS Code run as Node. */
 export function launchEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !/^(ELECTRON_|VSCODE_)/i.test(name)));
 }

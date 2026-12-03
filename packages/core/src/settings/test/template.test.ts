@@ -24,19 +24,19 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
     expect(task).toEqual({ text: 'Work on 7 as {{session.id}}.\n\n' });
     expect(sessionPrompt((task as { text: string }).text, 's-1')).toBe('Work on 7 as s-1.');
 
-    expect(sessionContract('s-1', 'node "C:/h/hub.js" report', ['link', 'approval', 'done', 'worktree', 'stage'], ASK, TOOLS)).toBe(
+    expect(sessionContract('s-1', 'node "C:/h/server.js" report', ['link', 'approval', 'done', 'worktree', 'stage'], ASK, TOOLS)).toBe(
       [
         `Report to Switchboard with these commands:`,
-        `- node "C:/h/hub.js" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.`,
+        `- node "C:/h/server.js" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.`,
         `  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.`,
-        `- node "C:/h/hub.js" report worktree s-1 <path>, when you create a worktree.`,
-        `- node "C:/h/hub.js" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.`,
-        `- node "C:/h/hub.js" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.`,
+        `- node "C:/h/server.js" report worktree s-1 <path>, when you create a worktree.`,
+        `- node "C:/h/server.js" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.`,
+        `- node "C:/h/server.js" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.`,
         `  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.`,
         `  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.`,
         `  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.`,
-        `- node "C:/h/hub.js" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.`,
-        `- node "C:/h/hub.js" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.`,
+        `- node "C:/h/server.js" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.`,
+        `- node "C:/h/server.js" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.`,
         ``,
         `When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question.`,
       ].join('\n'),

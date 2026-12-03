@@ -6,11 +6,11 @@ import type { PageEvent, PageSettings } from '@switchboard/protocol/events';
 
 /** What the page shows, kept from its conversation stream (architecture.md § Web page). */
 export interface PageState {
-  /** The page key the hub gave in `hello`, which every command names. */
+  /** The page key the server gave in `hello`, which every command names. */
   key: string | null;
   connected: boolean;
   groups: PageGroup[];
-  /** What the list's header shows: the sources of the hub's list header; null before the hub sent it. */
+  /** What the list's header shows: the sources of the server's list header; null before the server sent it. */
   header: PageHeader | null;
   /** The selected work item's group, its current session and what it shows; null before the page selected one. */
   scope: ScopeView | null;
@@ -23,7 +23,7 @@ export interface PageState {
   /** The work item's artifact folder from `hello`, against which an artifact's pictures outside it are read; null or absent when it has none. */
   artifactsDir?: string | null;
   unread: number;
-  /** The session's questions as the hub keeps them (PRD R103): the open count, the oldest open card and the card drafts; null before the hub sent them. */
+  /** The session's questions as the server keeps them (PRD R103): the open count, the oldest open card and the card drafts; null before the server sent them. */
   questions: QuestionsView | null;
   /** Fold reply details (`voice.briefReplies`) and Show message times and notes (`web.messageTimes`), from the `hello` and each `settings` event. */
   briefReplies: boolean;
@@ -68,11 +68,11 @@ const notSent = (item: ItemView): boolean => item.type === 'message' && item.del
 
 const newestFirst = (artifacts: ArtifactView[]): ArtifactView[] => [...artifacts].sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path));
 
-/** The label of the control that starts VS Code on the work item (`OPEN_IN_VSCODE` in the hub's page.ts). */
+/** The label of the control that starts VS Code on the work item (`OPEN_IN_VSCODE` in the server's page.ts). */
 export const OPEN_IN_VSCODE = 'Open in VS Code';
 
 /**
- * The groups without Open in VS Code, for a paired device's page (PRD R126): VS Code starts on the computer that runs the hub, where the
+ * The groups without Open in VS Code, for a paired device's page (PRD R126): VS Code starts on the computer that runs the server, where the
  * operator using the device is not, and a phone or tablet cannot run it.
  */
 export function withoutVsCode(groups: PageGroup[]): PageGroup[] {
@@ -118,7 +118,7 @@ export function applyEvent(state: PageState, event: PageEvent, local = true): Pa
     case 'reply':
       return { ...state, items: upsert(state.items, event.reply) };
     case 'state':
-      // The hub sends each window the state of its own scope, and a new scope with a new `hello`.
+      // The server sends each window the state of its own scope, and a new scope with a new `hello`.
       return { ...state, state: event.state };
     case 'artifact': {
       const rest = state.artifacts.filter((one) => one.path !== event.artifact.path);

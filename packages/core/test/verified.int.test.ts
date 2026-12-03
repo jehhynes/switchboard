@@ -80,7 +80,7 @@ describe('verified trees', gitTimeout, () => {
 
     recordPass(file, cleanTree(dir, key)!);
     commit('web');
-    commit('hub');
+    commit('server');
     expect(passedAncestor(dir, file, key)).toEqual({ commit: second, changed: ['packages/server/x.ts', 'packages/web/x.ts'] });
 
     // HEAD's own pass does not count, and a pass with other packages installed does not either.

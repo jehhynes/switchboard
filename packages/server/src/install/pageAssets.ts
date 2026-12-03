@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { PAGE_ASSETS } from '@switchboard/web';
 
-/** Mermaid's self-contained build, which the extension installs in `<Switchboard folder>/web/` beside the hub bundle, since it is too large to carry in it. */
+/** Mermaid's self-contained build, which the extension installs in `<Switchboard folder>/web/` beside the server bundle, since it is too large to carry in it. */
 export const PAGE_MERMAID = 'mermaid.min.js';
 
-/** A page file the hub serves: its type and bytes, and for the audio worklet and the diff viewer's files that they never change under their name, the diff viewer's going gzipped. */
+/** A page file the server serves: its type and bytes, and for the audio worklet and the diff viewer's files that they never change under their name, the diff viewer's going gzipped. */
 export interface PageFileAsset {
   mime: string;
   body: Buffer | string;
@@ -124,7 +124,7 @@ function diffAsset(name: string, switchboardFolder: string): PageFileAsset | nul
 }
 
 /**
- * A file of the web page (architecture.md § Web page): the page's own files, carried in the hub bundle so they always match the hub, Mermaid
+ * A file of the web page (architecture.md § Web page): the page's own files, carried in the server bundle so they always match the server, Mermaid
  * and the diff viewer's files from the Switchboard folder; null for any other name.
  */
 export function pageAsset(name: string, switchboardFolder: string): PageFileAsset | null {

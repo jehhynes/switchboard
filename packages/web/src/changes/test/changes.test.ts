@@ -8,7 +8,7 @@ import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import type { PageRow } from '@switchboard/protocol';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
-import { hubAnswer } from '../../test/pageFixtures.js';
+import { serverAnswer } from '../../test/pageFixtures.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -233,7 +233,7 @@ describe('the Changes list', () => {
           ? (diffAnswers[diffPath] ?? { status: 200, body: { path: diffPath, status: 'M', patch: 'diff --git a/x b/x', old: 'a', new: 'b', binary: false, tooLarge: null } })
           : url.startsWith('/v1/conversation/changes')
             ? (answers.shift() ?? { status: 200, body: structuredClone(LIST) })
-            : { status: 200, body: hubAnswer(url, init) };
+            : { status: 200, body: serverAnswer(url, init) };
 
       if (diffPath !== null) {
         gets.push(url);
@@ -445,7 +445,7 @@ describe('the Changes list', () => {
     expect(rangeButton().textContent).toBe('All changes');
   });
 
-  it("says why when the hub refuses, and says when the worktree matches its base", async () => {
+  it("says why when the server refuses, and says when the worktree matches its base", async () => {
     answers.push({ status: 409, body: { error: 'D:/w is not in a git repository.' } }, { status: 200, body: { ...LIST, rows: [], shown: 0, total: 0 } });
     start();
     await openList();
@@ -545,7 +545,7 @@ describe('the Changes list', () => {
     expect(gets.filter((one) => one.startsWith('VIEWED'))).toEqual(['VIEWED docs/a.md h-a true 3', 'VIEWED docs/a.md h-a false 3']);
     expect((box() as HTMLInputElement).checked).toBe(false);
 
-    // Ticked, unticked and ticked again: the page and the hub already agree once the first answers.
+    // Ticked, unticked and ticked again: the page and the server already agree once the first answers.
     box().click();
     box().click();
     box().click();

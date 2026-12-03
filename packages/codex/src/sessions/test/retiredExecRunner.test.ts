@@ -17,12 +17,12 @@ afterEach(() => {
   rmSync(switchboardFolder, { recursive: true, force: true });
 });
 
-/** The trust call and the running hubs the hook install sees. */
+/** The trust call and the running servers the hook install sees. */
 class Fake {
   trusted: ReadonlySet<string>[] = [];
   trustResult: string | null = null;
-  /** Switchboard folders whose hub holds its lock. */
-  runningHubs = new Set<string>();
+  /** Switchboard folders whose server holds its lock. */
+  runningServers = new Set<string>();
 
   runner(): RetiredExecRunner {
     return new RetiredExecRunner({
@@ -35,13 +35,13 @@ class Fake {
         this.trusted.push(commands);
         return this.trustResult;
       },
-      hubRunning: async (other) => this.runningHubs.has(other),
+      serverRunning: async (other) => this.runningServers.has(other),
     });
   }
 }
 
 describe('sessions (PRD R107)', () => {
-  it('starts, follows and stops no codex exec run, and fails one a stopped hub left starting', async () => {
+  it('starts, follows and stops no codex exec run, and fails one a stopped server left starting', async () => {
     const runner = new Fake().runner();
 
     expect(await runner.start({ type: 'start-session', sessionId: 's1', workItemId: 1, kind: 'task', provider: 'codex', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'bypassPermissions', model: null })).toEqual({ error: EXEC_RETIRED });
@@ -62,13 +62,13 @@ describe('installHooks', () => {
     expect([...fake.trusted[0]!]).toEqual([`node "${join(switchboardFolder, 'codex-hook.mjs').replaceAll('\\', '/')}"`, `node "${join(switchboardFolder, 'contract.mjs').replaceAll('\\', '/')}"`]);
   });
 
-  it("removes the entries of a Switchboard folder whose hub does not run, and keeps a running hub's", async () => {
+  it("removes the entries of a Switchboard folder whose server does not run, and keeps a running server's", async () => {
     const fake = new Fake();
     const stopped = 'C:/Temp/sb-live-home-a/.switchboard';
     const running = 'C:/Temp/sb-live-home-b/.switchboard';
     const entry = (other: string) => ({ hooks: [{ type: 'command', command: `node "${other}/codex-hook.mjs"`, timeout: 5 }] });
 
-    fake.runningHubs.add(running);
+    fake.runningServers.add(running);
     mkdirSync(codexHome, { recursive: true });
     writeFileSync(join(codexHome, 'hooks.json'), JSON.stringify({ hooks: { Stop: [entry(stopped), entry(running)] } }));
 

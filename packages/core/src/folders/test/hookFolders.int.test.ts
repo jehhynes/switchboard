@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { answers } from '../answers.js';
 import { lockAddress } from '../hookFolders.js';
 
-describe('a busy hub lock', () => {
+describe('a busy server lock', () => {
   let profile: string;
 
   beforeEach(() => {
@@ -20,7 +20,7 @@ describe('a busy hub lock', () => {
 
   it('answers within its timeout that a hung listener holds the lock, once its pipe or socket queue is full', async () => {
     const address = lockAddress(profile);
-    // A hub whose event loop is blocked: the OS accepts the first few connections for it (four pipe instances on Windows, the backlog on
+    // A server whose event loop is blocked: the OS accepts the first few connections for it (four pipe instances on Windows, the backlog on
     // Linux), and the next one waits on Windows and is refused with EAGAIN on Linux.
     const hung = spawn(process.execPath, ['-e', "require('node:net').createServer().listen({ path: process.env.ADDRESS, backlog: 1 }, () => process.send('ready', () => { for (;;); }))"], {
       env: { ...process.env, ADDRESS: address },

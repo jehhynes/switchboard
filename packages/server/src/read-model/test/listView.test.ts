@@ -202,7 +202,7 @@ describe('listView', () => {
     ]);
     expect(row(item(1, { status: 'done', doneAt: NOW, ticket: blocked(one) })).details).toEqual([{ text: 'Finished by the session', title: null, tone: null }]);
 
-    // An older hub's snapshot has no blockers.
+    // An older server's snapshot has no blockers.
     const { blockers: _omitted, ...older } = item(1).ticket;
     expect(row(item(1, { status: 'unstarted', ticket: older })).details).toEqual([]);
 
@@ -251,7 +251,7 @@ describe('listView', () => {
     expect(row(item(1, { status: 'unstarted' })).details).toEqual([]);
   });
 
-  it('gives a row only the controls the hub runs, with their actions', () => {
+  it('gives a row only the controls the server runs, with their actions', () => {
     expect(row(item(7, { status: 'awaiting-approval', worktree, pastes: [{ id: 1, workItemId: 7, label: 'Reply', file: 'D:/r.md', reportedAt: NOW }] })).controls).toEqual([
       { id: 'approve', label: 'Approve', glyph: '\u{eab2}', action: { type: 'approve', workItemId: 7 } },
       { id: 'mark-done', label: 'Mark done', glyph: '\u{eba4}', action: { type: 'mark-done', workItemId: 7 } },

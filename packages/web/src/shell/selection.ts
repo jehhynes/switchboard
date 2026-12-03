@@ -1,5 +1,5 @@
 // The selection slice: opening a work item (architecture.md § Web page, Opening a work item). One operation holds the page's latest choice,
-// the select request that asks the hub for it, and how the choice shows until the hub shows it. Only this module writes the slice.
+// the select request that asks the server for it, and how the choice shows until the server shows it. Only this module writes the slice.
 import type { Store } from './store.js';
 
 /** A work item and the session of it to show: an earlier one, read-only, or null for its current one. */
@@ -17,9 +17,9 @@ export interface Placeholder {
 interface Selection {
   /** The latest choice's identity; each choice takes the next, and a later one wins over an earlier one still waiting. */
   readonly choice: number;
-  /** What the page asks the hub to show; null before any choice. */
+  /** What the page asks the server to show; null before any choice. */
   readonly target: Target | null;
-  /** What the hub last took for this page key; null while unknown. */
+  /** What the server last took for this page key; null while unknown. */
   readonly bound: Target | null;
   /** The select on its way, with the page key it went on; one at a time. */
   readonly request: { readonly target: Target; readonly key: string } | null;
@@ -37,9 +37,9 @@ export type Answered = 'taken' | 'failed' | 'refused' | 'late';
 export interface SelectionDeps {
   /** The page key of the stream; null before its `hello`. */
   key(): string | null;
-  /** What the hub shows the page: its scope's work item and earlier session; null with none. */
+  /** What the server shows the page: its scope's work item and earlier session; null with none. */
   shown(): Target | null;
-  /** Sends `select` for the target, answering its status and the hub's reason for a refusal. */
+  /** Sends `select` for the target, answering its status and the server's reason for a refusal. */
   send(target: Target): Promise<{ status: number; error: string }>;
   /** Runs after each answer for the current stream has changed the slice, before the next select is asked. */
   answered(target: Target, outcome: Answered, error: string): void;
@@ -52,7 +52,7 @@ export function selection(store: Store, deps: SelectionDeps) {
   const slice = store.own<'selection', Selection>('selection', { choice: 0, target: null, bound: null, request: null, placeholder: null, underHead: null });
   const update = (change: Partial<Selection>): void => slice.set({ ...slice.get(), ...change });
 
-  /** Asks the hub for the target, unless it took it already or a select is on its way; the answer asks again for a target chosen meanwhile. */
+  /** Asks the server for the target, unless it took it already or a select is on its way; the answer asks again for a target chosen meanwhile. */
   const ask = (): void => {
     const now = slice.get();
     const key = deps.key();
@@ -128,7 +128,7 @@ export function selection(store: Store, deps: SelectionDeps) {
     /** Chooses a session of the shown work item, under the shown head. */
     chooseSession: (target: Target): void => update({ target, underHead: target.workItemId }),
     /**
-     * Settles the choice: nothing is asked while the page shows what the hub last took, or what it shows with nothing taken since; an answer
+     * Settles the choice: nothing is asked while the page shows what the server last took, or what it shows with nothing taken since; an answer
      * whose scope has not come yet is corrected by asking again.
      */
     settle: (): void => {
@@ -155,20 +155,20 @@ export function selection(store: Store, deps: SelectionDeps) {
       ask();
       return true;
     },
-    /** Back from an open that failed: the work item the hub still shows is the page's again; answers it, null with none. */
+    /** Back from an open that failed: the work item the server still shows is the page's again; answers it, null with none. */
     leave: (): number | null => {
       const shown = deps.shown();
 
       update({ placeholder: null, underHead: null, target: shown, bound: shown });
       return shown?.workItemId ?? null;
     },
-    /** The hub shows the work item's new current session, so the page asks for no earlier one again. */
+    /** The server shows the work item's new current session, so the page asks for no earlier one again. */
     followCurrent: (): void => {
       const now = slice.get();
 
       update({ target: now.target && { ...now.target, sessionId: null }, bound: now.bound && { ...now.bound, sessionId: null } });
     },
-    /** A new scope came: a pending choice ends with one that comes while no select is outstanding, its own or one the hub showed itself. */
+    /** A new scope came: a pending choice ends with one that comes while no select is outstanding, its own or one the server showed itself. */
     scoped: (): void => {
       const now = slice.get();
 

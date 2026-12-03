@@ -890,7 +890,7 @@ const ENTITIES: Record<string, ChangeEntity> = {
 /** Longest text kept in a logged field or event detail. */
 const LOGGED_TEXT = 2000;
 
-/** All database access. The hub is the only process that opens the database. */
+/** All database access. The server is the only process that opens the database. */
 export class Store {
   readonly #db: DatabaseSync;
   /** The web page's sign-ins and their devices. */
@@ -942,7 +942,7 @@ export class Store {
 
     if (version > MIGRATIONS.length) {
       db.close();
-      throw new Error(`The database is schema version ${version}, newer than this hub supports (${MIGRATIONS.length}).`);
+      throw new Error(`The database is schema version ${version}, newer than this server supports (${MIGRATIONS.length}).`);
     }
 
     // A table rebuild drops a parent table, which fails with foreign keys on; each migration checks them before it commits.
@@ -975,7 +975,7 @@ export class Store {
   }
 
   /**
-   * Opens the database for reading only, as the hub's snapshot worker does (architecture.md § Hub lifecycle); the hub's own connection has
+   * Opens the database for reading only, as the server's snapshot worker does (architecture.md § Server lifecycle); the server's own connection has
    * migrated it, so a schema of another version is refused.
    */
   static openReadOnly(path: string): Store {

@@ -40,7 +40,7 @@ import { until } from '../../test/helpers.js';
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hub-page-'));
+  dir = mkdtempSync(join(tmpdir(), 'server-page-'));
 });
 
 afterEach(() => {
@@ -111,7 +111,7 @@ function sendBytes(port: number, path: string, headers: Record<string, string>, 
   });
 }
 
-/** A `changes` answer as the hub sends it, long enough to be gzipped. */
+/** A `changes` answer as the server sends it, long enough to be gzipped. */
 const CHANGED: ChangesList = {
   scopeGen: 1,
   base: 'b'.repeat(40),
@@ -142,7 +142,7 @@ describe('the web page routes', () => {
   // The remote hosts and logins the served page reads, none until a test sets them.
   let remoteAccess: RemoteAccess = { hosts: [], logins: [] };
 
-  async function serve(hubLog: PageRoutes['hubLog'] = async (lines, name) => ({ text: `2026-11-22T12:00:00Z ${lines} lines${name === 'hub' ? '' : ` of ${name}`}\n`, more: lines < 1000, limited: false, missing: false, file: 'f', size: 1 }), heartbeatMs?: number, asset?: PageRoutes['asset']) {
+  async function serve(serverLog: PageRoutes['serverLog'] = async (lines, name) => ({ text: `2026-11-22T12:00:00Z ${lines} lines${name === 'server' ? '' : ` of ${name}`}\n`, more: lines < 1000, limited: false, missing: false, file: 'f', size: 1 }), heartbeatMs?: number, asset?: PageRoutes['asset']) {
     const iframe = { enabled: false };
     const uploadLogs: string[] = [];
     remoteAccess = { hosts: [], logins: [] };
@@ -167,7 +167,7 @@ describe('the web page routes', () => {
     const page: PageRoutes = {
       access: new PageAccess(store.access),
       remote: () => remoteAccess,
-      hubLog,
+      serverLog,
       browser: {
         iframeEnabled: () => iframe.enabled,
         download: (origin) => zip([{ name: 'switchboard-extension/remote.json', body: Buffer.from(JSON.stringify({ origin })) }]),
@@ -221,7 +221,7 @@ describe('the web page routes', () => {
       },
       post: {
         '/v1/conversation/new-conversation': async () => ({ status: 200, body: {} }),
-        '/v1/conversation/page-conversation': async (body) => { posted.push(body); return { status: 200, body: { workItemId: 4 } }; },
+        '/v1/conversation/page-session': async (body) => { posted.push(body); return { status: 200, body: { workItemId: 4 } }; },
       },
       routes: [
         ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED].map((route: Route<unknown, unknown>) =>
@@ -231,7 +231,7 @@ describe('the web page routes', () => {
             return { status: 200, body: { command: route.path.slice('/v1/conversation/'.length) } };
           }),
         ),
-        // The worktree's reads: the list as the hub sends it, under an ETag, and a picture's bytes.
+        // The worktree's reads: the list as the server sends it, under an ETag, and a picture's bytes.
         handleRoute(CHANGES, async (input, context) => {
           posted.push(input);
           contexts.push(context);
@@ -251,7 +251,7 @@ describe('the web page routes', () => {
 
           reads.push({ artifact: name, ...context });
 
-          // An external artifact's file comes open with its checked size, as the hub's service hands it over.
+          // An external artifact's file comes open with its checked size, as the server's service hands it over.
           if (key === 'page-1' && (name === '@1/report.md' || name === '@1/empty.md')) {
             writeFileSync(external, '# Report grown later');
             return { path: external, mime: 'text/markdown; charset=utf-8', sandboxed: false, fd: openSync(external, 'r'), size: name === '@1/empty.md' ? 0 : 8 };
@@ -270,13 +270,13 @@ describe('the web page routes', () => {
 
           return key === 'page-1' ? artifactFile(folder, name) : null;
         }),
-        // A file the composer attaches, answered with the path the hub wrote it to.
+        // A file the composer attaches, answered with the path the server wrote it to.
         handleUpload(UPLOAD, async (input, bytes, { key, remote }) => {
           uploaded.push({ key, remote, ...input, bytes: bytes.toString('utf8') });
           return { status: 200, body: { path: 'C:\\Temp\\a.txt', image: false } };
         }),
         ...[DIFF, FILE, STACK, TREE, SEARCH].map((route: Route<unknown, unknown>) => handleRoute(route, async () => ({ status: 409, body: { error: 'This conversation has no folder yet.' } }))),
-        // Held sessions, answered as the hub answers them.
+        // Held sessions, answered as the server answers them.
         handleRoute(HELD_LIST, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { held: [] } }; }),
         handleRoute(HELD_STOP, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { stopped: input.id } }; }),
         handleRoute(HELD_OPEN, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { opening: true } }; }),
@@ -290,14 +290,14 @@ describe('the web page routes', () => {
     return { posted, contexts, reads, uploaded, uploadLogs, closed, consoles, url, folder, installed, browserPosts, iframe, access: page.access, open: () => page.opened() };
   }
 
-  it('serves a read-only hub log tail only to a signed-in page with a valid line count', async () => {
+  it('serves a read-only server log tail only to a signed-in page with a valid line count', async () => {
     await serve();
     const link = new URL(JSON.parse((await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).body).url);
     const exchange = await send(http.port, 'GET', `${link.pathname}${link.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
-    const get = (query = '', headers = { Cookie: cookie }) => send(http.port, 'GET', `/v1/page/hub-log${query}`, headers);
+    const get = (query = '', headers = { Cookie: cookie }) => send(http.port, 'GET', `/v1/page/server-log${query}`, headers);
     expect((await get('', { Cookie: 'sb_page=forged' })).status).toBe(401);
-    expect((await send(http.port, 'GET', '/v1/page/hub-log', {})).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/server-log', {})).status).toBe(401);
     const tail = await get();
     expect(tail.status).toBe(200);
     expect(tail.headers['cache-control']).toBe('no-store');
@@ -305,17 +305,17 @@ describe('the web page routes', () => {
     expect(JSON.parse((await get('?lines=1000')).body).more).toBe(false);
     for (const count of ['0', '-1', '1.5', 'abc', '', '20001', 'Infinity']) expect((await get(`?lines=${count}`)).status).toBe(400);
     // The picker's logs are fixed names, never a path.
-    expect(JSON.parse((await get('?lines=5&log=hub')).body).text).toBe('2026-11-22T12:00:00Z 5 lines\n');
+    expect(JSON.parse((await get('?lines=5&log=server')).body).text).toBe('2026-11-22T12:00:00Z 5 lines\n');
     expect(JSON.parse((await get('?log=holder')).body).text).toBe('2026-11-22T12:00:00Z 500 lines of holder\n');
-    for (const name of ['', 'Hub', 'voice', '../hub', 'C:/private/hub.log', 'toString', '__proto__']) {
+    for (const name of ['', 'Server', 'voice', '../server', 'C:/private/server.log', 'toString', '__proto__']) {
       const refused = await get(`?log=${encodeURIComponent(name)}`);
       expect(refused.status).toBe(400);
-      expect(JSON.parse(refused.body)).toEqual({ error: 'Choose the hub or holder log.' });
+      expect(JSON.parse(refused.body)).toEqual({ error: 'Choose the server or holder log.' });
     }
-    expect((await send(http.port, 'POST', '/v1/page/hub-log', { Cookie: cookie })).status).toBe(405);
+    expect((await send(http.port, 'POST', '/v1/page/server-log', { Cookie: cookie })).status).toBe(405);
   });
 
-  it('allows the hub log on a paired device only through its allowed host and Tailscale login', async () => {
+  it('allows the server log on a paired device only through its allowed host and Tailscale login', async () => {
     await serve();
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
     const headers = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': 'alex@example.com' };
@@ -323,19 +323,19 @@ describe('the web page routes', () => {
     const link = new URL(pairing.url);
     const exchange = await send(http.port, 'GET', `${link.pathname}${link.search}`, headers);
     const Cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
-    expect((await send(http.port, 'GET', '/v1/page/hub-log', headers)).status).toBe(401);
-    expect((await send(http.port, 'GET', '/v1/page/hub-log', { ...headers, Cookie })).status).toBe(200);
-    expect((await send(http.port, 'GET', '/v1/page/hub-log', { ...headers, Cookie, 'Tailscale-User-Login': 'someone@example.com' })).status).toBe(403);
-    expect((await send(http.port, 'GET', '/v1/page/hub-log', { Cookie })).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/server-log', headers)).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/server-log', { ...headers, Cookie })).status).toBe(200);
+    expect((await send(http.port, 'GET', '/v1/page/server-log', { ...headers, Cookie, 'Tailscale-User-Login': 'someone@example.com' })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/v1/page/server-log', { Cookie })).status).toBe(401);
     remoteAccess = { hosts: [], logins: [] };
-    expect((await send(http.port, 'GET', '/v1/page/hub-log', { ...headers, Cookie })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/v1/page/server-log', { ...headers, Cookie })).status).toBe(403);
   });
 
-  it('withholds a pending hub log read when access is revoked and reports read failures without paths', async () => {
+  it('withholds a pending server log read when access is revoked and reports read failures without paths', async () => {
     let release: (() => void) | undefined;
     let fail = false;
     await serve(async () => {
-      if (fail) throw new Error('EACCES C:/private/hub.log');
+      if (fail) throw new Error('EACCES C:/private/server.log');
       await new Promise<void>((done) => { release = done; });
       return { text: 'private', more: false, limited: false, missing: false, file: 'f', size: 7 };
     });
@@ -343,11 +343,11 @@ describe('the web page routes', () => {
     const exchange = await send(http.port, 'GET', `${link.pathname}${link.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
     fail = true;
-    const failure = await send(http.port, 'GET', '/v1/page/hub-log', { Cookie: cookie });
+    const failure = await send(http.port, 'GET', '/v1/page/server-log', { Cookie: cookie });
     expect(failure.status).toBe(500);
     expect(JSON.parse(failure.body)).toEqual({ error: 'The Switchboard log could not be read.' });
     fail = false;
-    const pending = send(http.port, 'GET', '/v1/page/hub-log', { Cookie: cookie });
+    const pending = send(http.port, 'GET', '/v1/page/server-log', { Cookie: cookie });
     await until(() => release ?? null);
     await send(http.port, 'POST', '/page/revoke', { Authorization: `Bearer ${http.token}` });
     release!();
@@ -419,7 +419,7 @@ describe('the web page routes', () => {
     expect((await send(port, 'GET', '/page/', { Cookie: cookie, Host: `127.0.0.1:${http.port}` })).status).toBe(403);
     expect((await send(port, 'GET', '/status', { Authorization: `Bearer ${http.token}` })).status).toBe(404);
     expect((await send(port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).status).toBe(404);
-    expect((await send(port, 'GET', '/hub', {})).status).toBe(404);
+    expect((await send(port, 'GET', '/server', {})).status).toBe(404);
 
     // The page's commands work there with the cookie and that port's own origin only.
     const stream = request({ host: '127.0.0.1', port, path: '/v1/conversation/events?page=1&installed=1', headers: { Host: `127.0.0.1:${port}`, Cookie: cookie } }, (response) => response.resume());
@@ -427,7 +427,7 @@ describe('the web page routes', () => {
     stream.on('error', () => {});
     stream.end();
     await until(() => (http.clients() === 1 ? true : null));
-    // The installed app says so as it opens its stream; the hub learns the page's address on its fixed port.
+    // The installed app says so as it opens its stream; the server learns the page's address on its fixed port.
     expect(installed).toEqual([true]);
     expect(await http.pageUrl()).toBe(`http://127.0.0.1:${port}/page/`);
 
@@ -486,7 +486,7 @@ describe('the web page routes', () => {
     expect(new URL((JSON.parse((await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).body) as { url: string }).url).port).toBe(String(port));
   });
 
-  it('keeps a sign-in across a hub restart, renews its cookie as the page loads, and says when a browser is not signed in', async () => {
+  it('keeps a sign-in across a server restart, renews its cookie as the page loads, and says when a browser is not signed in', async () => {
     const { url } = await serve();
     const exchange = await send(http.port, 'GET', `${url.pathname}${url.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
@@ -769,8 +769,8 @@ describe('the web page routes', () => {
 
     expect(posted).toHaveLength(handled);
 
-    expect(PAGE_COMMANDS).toEqual(new Set(['page-conversation', 'page-trace']));
-    // The hub's dictation was removed with its commands.
+    expect(PAGE_COMMANDS).toEqual(new Set(['page-session', 'page-trace']));
+    // The server's dictation was removed with its commands.
     for (const command of ['talk-here', 'mic', 'mic-timing', 'composer', 'page-voice-state', 'page-voice-ticket', 'page-device-voice', 'page-voice-enroll', 'page-voice-computer']) {
       expect(PAGE_COMMANDS.has(command)).toBe(false);
     }
@@ -952,7 +952,7 @@ describe('the web page routes', () => {
 
         outbound.on('error', reject);
         outbound.write(text.slice(0, 5));
-        // The hub has checked the request's headers once it holds the first bytes of its body.
+        // The server has checked the request's headers once it holds the first bytes of its body.
         setTimeout(() => {
           remoteAccess = { hosts: [], logins: [] };
           outbound.end(text.slice(5));
@@ -1019,7 +1019,7 @@ describe('the web page routes', () => {
       slow.write('{"window":');
       return { slow, answer: () => answered };
     };
-    const generic = slowly('/v1/conversation/page-conversation');
+    const generic = slowly('/v1/conversation/page-session');
     const declared = slowly(SOURCE_SET.path);
 
     await new Promise((done) => setTimeout(done, 50));
@@ -1038,7 +1038,7 @@ describe('the web page routes', () => {
     local.destroy();
   });
 
-  it('revokes every sign-in only with the hub token and ends the open pages\' streams', async () => {
+  it('revokes every sign-in only with the server token and ends the open pages\' streams', async () => {
     const { url, closed } = await serve();
     const exchange = await send(http.port, 'GET', `${url.pathname}${url.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
@@ -1095,7 +1095,7 @@ describe('the web page routes', () => {
 
     const shown = await send(http.port, 'GET', '/page/', { Cookie: cookie });
 
-    // The page names the build of the hub that served it.
+    // The page names the build of the server that served it.
     expect(shown).toMatchObject({ status: 200, body: '<html>page b7</html>' });
     expect(shown.headers['content-security-policy']).toContain("frame-ancestors 'none'");
     expect((await send(http.port, 'GET', '/page/missing.js', { Cookie: cookie })).status).toBe(404);
@@ -1333,7 +1333,7 @@ describe('the web page routes', () => {
     expect(uploadLogs.filter((line) => line === 'page: refused an upload from an unknown page (403)')).toHaveLength(1);
     expect(uploadLogs.join('\n')).not.toContain('notes one.txt');
     expect(uploadLogs.join('\n')).not.toContain(cookie);
-    // A window's GET, or the hub token, reaches no upload: the route is the page's alone.
+    // A window's GET, or the server token, reaches no upload: the route is the page's alone.
     expect((await send(http.port, 'GET', path, { Cookie: cookie })).status).toBe(401);
     expect((await sendBytes(http.port, path, { Authorization: `Bearer ${http.token}` }, bytes)).status).toBe(404);
     expect(uploaded).toHaveLength(4);
@@ -1674,7 +1674,7 @@ describe('the web page routes', () => {
     const notJson = await sendBytes(http.port, SETTINGS_SAVE.path, { 'Content-Type': 'application/json', Origin: here, Cookie: ada }, Buffer.from('{"window":'));
 
     expect([notJson.status, JSON.parse(notJson.body)]).toEqual([400, { error: 'body is not JSON', code: 'invalid-input' }]);
-    // The hub token reaches no page command.
+    // The server token reaches no page command.
     expect((await send(http.port, 'POST', SETTINGS_READ.path, { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
 
     // A paired device's own page is refused a local-only route.
@@ -1752,7 +1752,7 @@ describe('the web page routes', () => {
       expect([path, refused.status, JSON.parse(refused.body)]).toEqual([path, status, error]);
     }
 
-    // The hub token reaches none of them.
+    // The server token reaches none of them.
     expect((await send(http.port, 'POST', SOURCES_POLL.path, { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
 
     // A paired device's page may use them with its own page key, never with this computer's.
@@ -1838,7 +1838,7 @@ describe('the web page routes', () => {
     }
 
     expect(posted).toEqual([]);
-    // The hub token reaches none of them.
+    // The server token reaches none of them.
     expect((await send(http.port, 'POST', PROVIDER_LIST.path, { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
 
     // A paired device's page may use them with its own page key, never with this computer's, and its handlers learn it is remote.
@@ -1943,7 +1943,7 @@ describe('the web page routes', () => {
     }
 
     expect(posted).toEqual([]);
-    // The hub token reaches none of them.
+    // The server token reaches none of them.
     expect((await send(http.port, 'POST', SELECT.path, { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, { window: 'page-1', workItemId: 4 })).status).toBe(404);
 
     // A paired device's page may use them with its own page key, never with this computer's.
@@ -2123,7 +2123,7 @@ describe('the web page routes', () => {
       [SEND.path, message, message],
       [SEND.path, { ...message, opId: 'o2', launch: null, text: '/review', command: true }, { ...message, opId: 'o2', launch: null, text: '/review', command: true }],
       [SEND.path, { ...message, opId: 'o3', dictated: true }, { ...message, opId: 'o3', dictated: true }],
-      // A card's answers, whose text the hub writes: a text sent beside them is dropped.
+      // A card's answers, whose text the server writes: a text sent beside them is dropped.
       [SEND.path, { ...message, opId: 'o4', answers: [card, { ...card, slug: 'keep-route', letters: [], other: 'later' }] }, { scopeGen: 3, opId: 'o4', sessionId: 's1', launch: 'L', answers: [card, { ...card, slug: 'keep-route', letters: [], other: 'later' }] }],
       [CARD_DRAFT.path, draft, draft],
       // A card no question was picked in yet, at its first question.

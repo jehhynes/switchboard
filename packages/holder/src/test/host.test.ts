@@ -143,7 +143,7 @@ describe('sessions', () => {
     client.close();
   });
 
-  it("lists a session's owner as its spawn gave it, a long key included, and none for a spawn without one, as an older hub's", async () => {
+  it("lists a session's owner as its spawn gave it, a long key included, and none for a spawn without one, as an older server's", async () => {
     const state = await started();
     const client = await HolderClient.connect({ port: state.port, token: TOKEN });
     const owner = { session: 's1', workItemId: 7, key: `acme ${'k'.repeat(500)}`, nativeSessionId: 'n1', role: 'agent' };
@@ -398,7 +398,7 @@ describe('sessions', () => {
       await until(() => expect(starts).toHaveLength(1));
       expect(state.host.live()).toBe(1);
       expect(state.live).toEqual([1]);
-      // Refused with the starting session named, for a hub from before starts were listed.
+      // Refused with the starting session named, for a server from before starts were listed.
       await expect(client.shutdown()).rejects.toMatchObject({ message: 'The terminal holder is starting a session.', refused: true, starting: ['s1'] });
       expect(state.shutdowns).toBe(0);
       starts[0]!.reject(new Error('The program did not start within 15 seconds.'));

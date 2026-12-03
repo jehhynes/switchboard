@@ -29,7 +29,7 @@ const recordOf = <T>(schema: Schema<T>): Schema<Record<string, T>> => ({
   },
 });
 
-/** The providers whose CLI the hub finds, in its order, with each one's configured model and the form's model choices. */
+/** The providers whose CLI the server finds, in its order, with each one's configured model and the form's model choices. */
 export interface ProviderList {
   defaultProvider: string;
   providers: ProviderDescriptor[];
@@ -72,7 +72,7 @@ export interface FolderListing {
   /** Its parent, or null at a drive's root or, on a paired device, at the top of an allowed folder. */
   parent: string | null;
   folders: { name: string; path: string }[];
-  /** Whether more subfolders were left out than the hub lists. */
+  /** Whether more subfolders were left out than the server lists. */
   more: boolean;
 }
 
@@ -97,7 +97,7 @@ export const FOLDERS: Route<{ path: string | null }, FolderPlaces | FolderListin
 export type NewSessionRun = 'now' | 'queue' | 'wait';
 
 export type NewSession = {
-  /** The form's operation ID, the same for its retries, so the hub creates once. */
+  /** The form's operation ID, the same for its retries, so the server creates once. */
   opId: string;
   folder: string;
   provider: string;
@@ -116,8 +116,8 @@ export interface NewSessionMade {
 
 /**
  * A standalone session, or with `run` `queue` or `wait` and a first message an ad-hoc task (PRD R6); the work item opens on the page. 400
- * for a folder the page may not use or a provider that is not registered, 409 with the hub's refusal. A repeated `opId` of the same sign-in, also
- * after a reconnect or a hub restart, answers the first success, and 409 with other fields.
+ * for a folder the page may not use or a provider that is not registered, 409 with the server's refusal. A repeated `opId` of the same sign-in, also
+ * after a reconnect or a server restart, answers the first success, and 409 with other fields.
  */
 export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
   method: 'POST',
@@ -138,7 +138,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
   timeoutMs: COMMAND_MS,
 };
 
-/** Runs a schedule the list header offers now; its run opens on the page. 400 for another schedule, 409 with the hub's refusal; a repeated `opId` answers the first success. */
+/** Runs a schedule the list header offers now; its run opens on the page. 400 for another schedule, 409 with the server's refusal; a repeated `opId` answers the first success. */
 export const SCHEDULE_RUN: Route<{ opId: string; schedule: string }, { done: true; workItemId: number }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-adhoc`,

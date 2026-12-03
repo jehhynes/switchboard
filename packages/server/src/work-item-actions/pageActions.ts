@@ -5,14 +5,14 @@ import type { RefusalCode } from '@switchboard/core/route';
 import type { ControlName, RowActionId } from '@switchboard/core/rowRoutes';
 
 
-/** The hub's row actions the page may run through `row-action`, each on one work item. */
+/** The server's row actions the page may run through `row-action`, each on one work item. */
 export const PAGE_ACTIONS = ['start', 'pick', 'retriage-pool', 'approve', 'retry', 'stop', 'mark-done', 'reopen', 'snooze', 'restore', 'comment', 'move', 'reset-position', 'delete'] as const;
 export type PageActionType = (typeof PAGE_ACTIONS)[number];
 
 /** The groups of the row menu (`MenuOf`), in its order, with a separator between them; what the row opens comes before `asking`. */
 export type PageActionGroup = 'main' | 'work' | 'state' | 'notes' | 'order' | 'asking';
 
-/** The text a control asks for before it runs, without the action fields it fills, which stay in the hub: the row's input dialog. */
+/** The text a control asks for before it runs, without the action fields it fills, which stay in the server: the row's input dialog. */
 export interface PageInput {
   question: string;
   detail: string;
@@ -46,7 +46,7 @@ const ORDER_ACTIONS = new Set<string>(['move', 'reset-position']);
 const CONTROL_ICONS = new Map<string, string>(Object.entries(CONTROL_GLYPHS).map(([name, glyph]) => [glyph, name]));
 
 /**
- * The page's controls for a list row: the hub's row controls whose action is in `PAGE_ACTIONS`, grouped and ordered as the row menu: the row's
+ * The page's controls for a list row: the server's row controls whose action is in `PAGE_ACTIONS`, grouped and ordered as the row menu: the row's
  * main control, its work, its state, its notes (Add comment…), its order in Ready for review, then the controls that ask first. Stop session asks first on
  * the page, as Delete does.
  */
@@ -79,12 +79,12 @@ export interface PageActionExtra {
   choice?: string | null;
 }
 
-/** Why the hub runs no control the row does not offer now. */
+/** Why the server runs no control the row does not offer now. */
 const NOT_OFFERED = 'This work item can no longer do that.';
 
 /**
- * The action `row-action` posts for a work item's list row, by the control's ID: the hub's own
- * control's action, never the page's, with Snooze's `until` and `comment`, and an input's text and changed choice set as the fields the hub's
+ * The action `row-action` posts for a work item's list row, by the control's ID: the server's own
+ * control's action, never the page's, with Snooze's `until` and `comment`, and an input's text and changed choice set as the fields the server's
  * control names; why not when the row does not offer it now (`not-offered`) or the answer does not do (a text or a changed choice is needed,
  * and a choice must be one offered).
  */

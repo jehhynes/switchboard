@@ -1,5 +1,5 @@
 /**
- * The web page's console (architecture.md § Web page): a held session's terminal drawn with xterm.js from the hub's console stream. It shows the
+ * The web page's console (architecture.md § Web page): a held session's terminal drawn with xterm.js from the server's console stream. It shows the
  * session at the size the program draws, scaling its font down until the screen fits the pane, so a console that only watches never
  * re-wraps the screen or changes the session's size, and xterm.js's own scrollbar is its only scroller. Focusing it makes it type: the keys
  * the operator presses go to the session, and the session takes the console's size, so the program redraws for it; blurring it makes it watch again. Mouse reporting stays

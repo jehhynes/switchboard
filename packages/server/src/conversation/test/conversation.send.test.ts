@@ -24,7 +24,7 @@ import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { dir, stored, pageOn, FakeHeld, settled, setupSend } from './conversationFixtures.js';
 import { busyWith } from '../../test/helpers.js';
-import { HubRestart } from '../../lifecycle/restart.js';
+import { ServerRestart } from '../../lifecycle/restart.js';
 import { decodePageEvent, SETTINGS } from '@switchboard/protocol/events';
 import { sendVia } from './sessionRouteCalls.js';
 
@@ -72,7 +72,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(JSON.stringify(mine.frames)).not.toContain('pastedAt');
   });
 
-  it('runs a typed message as an operation a hub restart waits for until its outcome, and sends none the paused hub refuses', async () => {
+  it('runs a typed message as an operation a server restart waits for until its outcome, and sends none the paused server refuses', async () => {
     const { service, open, body, store, held, activity } = setupSend();
     const mine = open(2);
 
@@ -91,7 +91,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(mine.frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-2', delivery: 'not-sent', error: 'Switchboard is restarting onto a new build; try again in a few seconds.' } });
   });
 
-  it("ends a running send when the service stops, so the hub's stop does not wait for it", async () => {
+  it("ends a running send when the service stops, so the server's stop does not wait for it", async () => {
     const held = new FakeHeld();
     // The typing never gets the input box, so the send runs until the stop.
     held.reserve = () => new Promise(() => {});
@@ -127,13 +127,13 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(reads).toBe(1);
   });
 
-  it('runs a conversation read as an operation a hub restart waits for, then restarts once it ends', async () => {
+  it('runs a conversation read as an operation a server restart waits for, then restarts once it ends', async () => {
     let release = () => {};
     const adapter = { supports: () => false, poll: () => new Promise<void>((done) => (release = done)), readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
     const { service, activity } = setupSend(new FakeHeld(), { adapters: () => [adapter] });
     const lines: string[] = [];
     const calls: string[] = [];
-    const restart = new HubRestart({
+    const restart = new ServerRestart({
       build: 'b1',
       installed: () => 'b2',
       pause: () => activity.pause(),
@@ -146,17 +146,17 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(busyWith(activity)).toEqual(['conversations are being read']);
     await restart.check();
     expect(calls).toEqual([]);
-    expect(lines).toEqual(['hub: restart onto build b2 waits: conversations are being read']);
+    expect(lines).toEqual(['server: restart onto build b2 waits: conversations are being read']);
 
     release();
     await read;
     await restart.check();
 
     expect(calls).toEqual(['successor', 'handOver']);
-    expect(lines.at(-1)).toBe('hub: restarting from build b1 onto build b2 (it is installed)');
+    expect(lines.at(-1)).toBe('server: restarting from build b1 onto build b2 (it is installed)');
   });
 
-  it('reads no conversation at a poll while the hub is paused, and reads again once it resumes', async () => {
+  it('reads no conversation at a poll while the server is paused, and reads again once it resumes', async () => {
     let reads = 0;
     const adapter = { supports: () => false, poll: async () => void reads++, readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
     const { service, activity } = setupSend(new FakeHeld(), { adapters: () => [adapter] });
@@ -171,7 +171,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     service.stop();
   });
 
-  it("types the hub's continue text after a usage limit through the same guarded input, with no window, and refuses a session it cannot type into (architecture.md § Rate limits)", async () => {
+  it("types the server's continue text after a usage limit through the same guarded input, with no window, and refuses a session it cannot type into (architecture.md § Rate limits)", async () => {
     const { service, held, store } = setupSend();
 
     expect(service.continueAfterLimit('s2', 'Continue.')).toBeNull();
@@ -279,7 +279,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(await refused({ text: '  \n ' })).toEqual({ status: 400, body: { error: 'The message is empty.', code: 'invalid-input' } });
     expect(await refused({ text: 'x'.repeat(10_001) })).toEqual({ status: 400, body: { error: 'The message is longer than 10,000 characters.', code: 'invalid-input' } });
     expect(await refused({ launch: 'launch-0' })).toEqual({ status: 409, body: { error: 'The session restarted while you typed. Send the message again.' } });
-    held.cannotType_ = 'The terminal holder is from an older build and cannot type. To switch to this build, run hub.js holder stop --all.';
+    held.cannotType_ = 'The terminal holder is from an older build and cannot type. To switch to this build, run server.js holder stop --all.';
     expect(await refused({})).toEqual({ status: 409, body: { error: held.cannotType_ } });
     held.cannotType_ = null;
     setHooks(false);
@@ -433,7 +433,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     ]);
   });
 
-  it('settles a dictated message a stopped hub left open by the text it typed, tags included', async () => {
+  it('settles a dictated message a stopped server left open by the text it typed, tags included', async () => {
     const { store, make, held, scopes, view } = setupSend();
 
     store.conversations.addMessage({ id: 'm-spoken', sessionId: 's2', workItemId: 2, at: NOW, origin: 'voice', text: 'half typed', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'op-s', pastedAt: NOW, launch: 'launch-1' });
@@ -449,7 +449,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(held.box).toBe('');
   });
 
-  it('settles messages a stopped hub left open once a window shows their session: never typed again, cleared only in their launch, and given back to its composer', async () => {
+  it('settles messages a stopped server left open once a window shows their session: never typed again, cleared only in their launch, and given back to its composer', async () => {
     const { store, make, held, logs, scopes, view, activity } = setupSend();
     const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null };
     const stream = (service: ConversationService) => {
@@ -473,7 +473,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(store.conversations.message('m-held')?.delivery).toBe('open');
 
-    // Messages a stopped hub left wait for a window, not for this hub, so they do not hold off a hub restart.
+    // Messages a stopped server left wait for a window, not for this server, so they do not hold off a server restart.
     expect(busyWith(activity)).toEqual([]);
 
     const frames = stream(service);
@@ -491,9 +491,9 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       { id: 'm-untyped', delivery: 'not-sent', error: 'Switchboard restarted before typing the message. Send it again.', giveBack: true },
       { id: 'm-held', delivery: 'not-sent', error: 'Claude Code did not take the message, so Switchboard cleared it from the input box. Send it again.', giveBack: true },
     ]);
-    expect(logs).toContain('session s2: message m-held left open by a stopped hub is settled from the transcript and the screen');
+    expect(logs).toContain('session s2: message m-held left open by a stopped server is settled from the transcript and the screen');
 
-    // One typed into an earlier launch of the session, or by a hub that kept no launch, is never cleared.
+    // One typed into an earlier launch of the session, or by a server that kept no launch, is never cleared.
     held.box = 'other launch';
     store.conversations.addMessage({ ...typed, id: 'm-resumed', text: 'other launch', opId: 'op-c', pastedAt: NOW, launch: 'launch-0' });
     store.conversations.addMessage({ ...typed, id: 'm-old', text: 'other launch', opId: 'op-d', pastedAt: NOW });
@@ -536,7 +536,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     third.stop();
   });
 
-  it('settles messages a stopped hub left pasted together as the one text they were typed as', async () => {
+  it('settles messages a stopped server left pasted together as the one text they were typed as', async () => {
     const { store, make, held, logs, scopes, view, activity } = setupSend();
     const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null, pastedAt: NOW, launch: 'launch-1' };
 
@@ -552,11 +552,11 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     service.stop();
     expect(held.writes).toEqual(['\u0015']);
     expect(held.box).toBe('');
-    expect(logs).toContain('session s2: messages m-first, m-second left open by a stopped hub are settled from the transcript and the screen');
+    expect(logs).toContain('session s2: messages m-first, m-second left open by a stopped server are settled from the transcript and the screen');
     expect(logs.filter((line) => line.includes('not-sent: Claude Code did not take the message, so Switchboard cleared it'))).toHaveLength(2);
   });
 
-  it("settles another provider's messages a stopped hub left open one by one, whatever their paste time", async () => {
+  it("settles another provider's messages a stopped server left open one by one, whatever their paste time", async () => {
     const resolved: string[][] = [];
     const adapter = {
       supports: () => true,

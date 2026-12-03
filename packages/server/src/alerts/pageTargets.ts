@@ -2,7 +2,7 @@ import type { AlertSurface } from '@switchboard/core';
 
 /**
  * The open web pages that raise needs-you alerts (PRD R65): whether each runs as the installed app and may show notifications, and when it
- * last opened or gained focus, so one page, the one used last, acts for the hub.
+ * last opened or gained focus, so one page, the one used last, acts for the server.
  */
 export class PageTargets {
   readonly #pages = new Map<string, { installed: boolean; at: number; notifies: boolean }>();

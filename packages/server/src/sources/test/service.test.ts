@@ -70,7 +70,7 @@ describe('SourcesService', () => {
     expect(events[0]).toEqual({ type: 'poll', source: 'github', tickets: [issue('7')], assignments: [] });
     expect(busyWith(activity)).toEqual([]);
 
-    // A paused hub refuses the read, which is skipped.
+    // A paused server refuses the read, which is skipped.
     const paused = activity.pause();
     await service.poll('github');
     paused.resume();

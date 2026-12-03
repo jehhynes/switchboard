@@ -13,7 +13,7 @@ import { BUILT_IN_SESSIONS, PROVIDERS, providerSettings } from '../../providers/
 export const T0 = Date.UTC(2026, 9, 3, 12, 0, 0);
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
-export const REPORT = 'node "C:/home/.switchboard/hub.js" report';
+export const REPORT = 'node "C:/home/.switchboard/server.js" report';
 
 const PLAYBOOKS: Record<string, unknown> = {
   'triage:github': { description: 'GitHub triage', kind: 'triage', template: 'Classify the GitHub issue.' },
@@ -76,7 +76,7 @@ export class Harness {
   readonly reports = reportTools();
   #sessions = 0;
   #uuids = 0;
-  /** Sessions whose conversation holds an unanswered question card, as the hub reads it (PRD R103). */
+  /** Sessions whose conversation holds an unanswered question card, as the server reads it (PRD R103). */
   readonly questionCards = new Set<string>();
 
   /**
@@ -141,7 +141,7 @@ export class Harness {
     return action.sessionId;
   }
 
-  /** Makes a started Claude session one an earlier hub ran in Claude's background service, which no hub starts now (PRD R93). */
+  /** Makes a started Claude session one an earlier server ran in Claude's background service, which no server starts now (PRD R93). */
   legacy(sessionId: string): string {
     this.store.sessions.updateSession(sessionId, { codeMode: false, withoutCodeMode: false, launchId: null });
 

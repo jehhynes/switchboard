@@ -436,19 +436,19 @@ export interface BoardTicket {
   /** The playbook the list row shows, `<namespace>:triage` during triage, or null before triage chooses one. */
   playbook: string | null;
   group: Group;
-  /** The row's mark (PRD R27), or null when the row shows none. A hub older than this field sends none. */
+  /** The row's mark (PRD R27), or null when the row shows none. A server older than this field sends none. */
   mark?: Mark | null;
   snoozed: boolean;
-  /** The list row's stripe (PRD R27), which colours the pill: null when the row has none. A hub older than this field sends none. */
+  /** The list row's stripe (PRD R27), which colours the pill: null when the row has none. A server older than this field sends none. */
   stripe?: 'error' | 'warning' | 'turn' | null;
-  /** The URLs of the ticket's links (PRD R52), so a pull request page finds its ticket (PRD R69). A hub older than R69 sends none. */
+  /** The URLs of the ticket's links (PRD R52), so a pull request page finds its ticket (PRD R69). A server older than R69 sends none. */
   links?: string[];
-  /** The work item the card shows, which the web page opens on another device (PRD R121); null for a pool ticket. A hub older than R121 sends none. */
+  /** The work item the card shows, which the web page opens on another device (PRD R121); null for a pool ticket. A server older than R121 sends none. */
   workItemId?: number | null;
 }
 
 /**
- * An ended Claude session that is not held yet: a registered one (PRD R81), or one an earlier hub ran in Claude's background service (PRD R93).
+ * An ended Claude session that is not held yet: a registered one (PRD R81), or one an earlier server ran in Claude's background service (PRD R93).
  * Opening it resumes it in the terminal holder, where it becomes a held session (PRD R95).
  */
 export function resumesHeld(session: Pick<Session, 'codeMode' | 'provider' | 'state' | 'nativeSessionId'>): boolean {

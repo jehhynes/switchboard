@@ -106,7 +106,7 @@ describe('ConversationService artifacts', () => {
     const report = join(real, 'research', 'report', 'summary.md');
     const page = join(real, 'w12', 'plans', 'page.html');
 
-    for (const [path, text] of [[report, '---\nkind: research\ntitle: Speech engines\n---\n'], [page, '<title>Page</title>'], [join(real, 'w12', 'plans', 'page', 'a.png'), ''], [join(real, 'w12', 'plans', 'secret.txt'), ''], [join(real, 'w12', '.git', 'config'), ''], [join(real, 'home', 'hub.json'), '{}'], [join(real, 'w12', '.wip', 'artifacts', 'w2', 'chat', 'copy.md'), '']] as const) {
+    for (const [path, text] of [[report, '---\nkind: research\ntitle: Speech engines\n---\n'], [page, '<title>Page</title>'], [join(real, 'w12', 'plans', 'page', 'a.png'), ''], [join(real, 'w12', 'plans', 'secret.txt'), ''], [join(real, 'w12', '.git', 'config'), ''], [join(real, 'home', 'server.json'), '{}'], [join(real, 'w12', '.wip', 'artifacts', 'w2', 'chat', 'copy.md'), '']] as const) {
       mkdirSync(join(path, '..'), { recursive: true });
       writeFileSync(path, text);
     }
@@ -118,7 +118,7 @@ describe('ConversationService artifacts', () => {
     const mine = openPage(2);
     const others = openPage(3);
 
-    tag('s2', [{ path: report.replaceAll('\\', '/') }, { path: 'plans/page.html', title: 'The page', kind: 'demo' }, { path: 'plans/missing.md' }, { path: '.git/config' }, { path: join(real, 'home', 'hub.json') }, { path: '.wip/artifacts/w2/chat/copy.md' }, { path: 'plans' }]);
+    tag('s2', [{ path: report.replaceAll('\\', '/') }, { path: 'plans/page.html', title: 'The page', kind: 'demo' }, { path: 'plans/missing.md' }, { path: '.git/config' }, { path: join(real, 'home', 'server.json') }, { path: '.wip/artifacts/w2/chat/copy.md' }, { path: 'plans' }]);
 
     expect(store.conversations.externalArtifacts(2).map((one) => one.path)).toEqual([report, page]);
     // Each file a tag named is offered to Explore with its session's folder, which learns its folder when git ignores it; refused tags are not.
@@ -129,7 +129,7 @@ describe('ConversationService artifacts', () => {
     expect(logged).toEqual(expect.arrayContaining([
       'session s2: artifact tag "plans/missing.md" ignored: no such file',
       'session s2: artifact tag ".git/config" ignored: in a .git folder',
-      `session s2: artifact tag ${JSON.stringify(join(real, 'home', 'hub.json'))} ignored: in the Switchboard folder`,
+      `session s2: artifact tag ${JSON.stringify(join(real, 'home', 'server.json'))} ignored: in the Switchboard folder`,
       'session s2: artifact tag ".wip/artifacts/w2/chat/copy.md" ignored: in the artifact folder, which lists it already',
       'session s2: artifact tag "plans" ignored: not a file',
     ]));
@@ -165,7 +165,7 @@ describe('ConversationService artifacts', () => {
     tag('s2', [{ path: join(real, 'top.md') }]);
     expect(store.conversations.externalArtifacts(2).map((one) => one.path)).toEqual([report, page, join(real, 'top.md')]);
     expect(served('@3/w12/plans/secret.txt')).toMatchObject({ path: join(real, 'w12', 'plans', 'secret.txt') });
-    expect(service.artifactFile(mine.key, '@3/home/hub.json')).toBeNull();
+    expect(service.artifactFile(mine.key, '@3/home/server.json')).toBeNull();
     expect(service.artifactFile(mine.key, '@3/w12/.git/config')).toBeNull();
     expect(service.artifactFile(mine.key, '@9/summary.md')).toBeNull();
     expect(service.artifactFile(others.key, '@1/summary.md')).toBeNull();
@@ -389,7 +389,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.pageTabs(phone.key, { workItemId, reopen: 'chat/b.md' }).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } });
     expect(store.pageState.pageTabs(workItemId)).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
     expect(service.hello(phone.key)['tabs']).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
-    // Every page showing the work item hears each change, the sender too, in the order the hub took them; a page elsewhere does not.
+    // Every page showing the work item hears each change, the sender too, in the order the server took them; a page elsewhere does not.
     expect(phone.frames.filter((frame) => frame.type === 'tabs')).toHaveLength(4);
     expect(page.frames.filter((frame) => frame.type === 'tabs')).toHaveLength(4);
     expect(page.frames.filter((frame) => frame.type === 'tabs').at(-1)).toMatchObject({ workItemId, tabs: { closed: [{ path: 'chat/old.md', updatedAt: 5 }] } });
@@ -485,7 +485,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.pageUpload(window, 1, 'a.png', png).status).toBe(403);
     expect(service.pageUpload(page.key, 0, 'a.png', png)).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
 
-    // The hub's answer is the one its declaration reads.
+    // The server's answer is the one its declaration reads.
     const written = declared(UPLOAD, service.pageUpload(page.key, 1, 'a.png', png));
     const path = (written.body as { path: string }).path;
 
@@ -686,7 +686,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
       const shown = ((await promptVia(service, { window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' })).body as { prompt: { id: string } }).prompt;
 
-      // The program redraws after the hub read the screen and before it types: the key is not written.
+      // The program redraws after the server read the screen and before it types: the key is not written.
       afterRead = () => emit('\u001b[2K');
       expect((await press('k1', shown.id)).body).toEqual({ error: 'The key was not sent: The terminal changed since its screen was read.' });
       expect(typed).toEqual([]);

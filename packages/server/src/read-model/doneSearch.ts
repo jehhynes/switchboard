@@ -1,5 +1,5 @@
 /**
- * The list's search of work done before its Done list (PRD R63): the page filters the rows it has, and asks the hub only when the operator widens
+ * The list's search of work done before its Done list (PRD R63): the page filters the rows it has, and asks the server only when the operator widens
  * the searched range past them.
  */
 import type { Link, ProviderDeclarations, Store, Ticket, WorkItem } from '@switchboard/core';

@@ -3,7 +3,7 @@ import type { Mark } from '@switchboard/core/group';
 import type { Snapshot, WorkItemView } from '../read-model/snapshot.js';
 
 /**
- * The work items on the operator's turn in `next` that were not in `previous` (PRD R65). None for the first build (`previous` null), so a hub
+ * The work items on the operator's turn in `next` that were not in `previous` (PRD R65). None for the first build (`previous` null), so a server
  * restart does not announce what already needed the operator. A snoozed item counts only once it wakes. An item that had a pending approval while
  * its session ran again does not count, because the operator was working in that session, nor does one that kept it through Done until the
  * operator reopened it.

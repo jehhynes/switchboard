@@ -10,7 +10,7 @@ import type { StackData, StackLink } from '@switchboard/protocol';
 import { fullTime } from '@switchboard/conversation/messageMeta';
 import { setUseCommitterDate, usesCommitterDate } from '../../changes/commitDate.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
-import { hubAnswer } from '../../test/pageFixtures.js';
+import { serverAnswer } from '../../test/pageFixtures.js';
 
 export class FakeSource {
   static last: FakeSource | null = null;
@@ -222,7 +222,7 @@ export function repositoryFixtures() {
         return json({ path: new URLSearchParams(url.slice(url.indexOf('?'))).get('path'), side: 'disk', contents: 'x', binary: false, tooLarge: false, bytes: 1, media: null, digest: 'd1' });
       }
 
-      return json(hubAnswer(url, init));
+      return json(serverAnswer(url, init));
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module });
     const source = FakeSource.last!;

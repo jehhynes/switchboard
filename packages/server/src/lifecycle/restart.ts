@@ -6,48 +6,48 @@ import { join } from 'node:path';
 import { switchboardFolderOf } from '@switchboard/core';
 import { buildOf } from '../install/bundle.js';
 
-/** How often the hub looks at the installed bundle and, while a restart waits, whether it is quiet. */
+/** How often the server looks at the installed bundle and, while a restart waits, whether it is quiet. */
 export const RESTART_CHECK_MS = 1_000;
 /** How long a successor has to load its bundle and report ready. */
 export const READY_TIMEOUT_MS = 30_000;
-/** How long a successor waits for the old hub's lock, and the old hub for the successor's record. */
+/** How long a successor waits for the old server's lock, and the old server for the successor's record. */
 export const TAKEOVER_WAIT_MS = 30_000;
 /** The message a successor sends over IPC once its bundle has loaded. */
-export const READY_MESSAGE = 'switchboard-hub-ready';
+export const READY_MESSAGE = 'switchboard-server-ready';
 
-/** A successor that reported ready and waits for the hub lock. */
+/** A successor that reported ready and waits for the server lock. */
 export interface Successor {
   /** Its process ID, which the handover file names. */
   pid: number;
-  /** Ends it, when the old hub cannot hand over after all. */
+  /** Ends it, when the old server cannot hand over after all. */
   cancel(): void;
   /** Resolves when it exits. */
   exited: Promise<void>;
 }
 
 export interface RestartDeps {
-  /** This hub's build. */
+  /** This server's build. */
   build: string;
   /** The installed bundle's build, or null when none is installed. */
   installed(): string | null;
-  /** Stops the hub admitting operations until `resume`, and names what still runs; the hub is quiet when `busy` is empty. */
+  /** Stops the server admitting operations until `resume`, and names what still runs; the server is quiet when `busy` is empty. */
   pause(): { busy: readonly string[]; resume(): void };
-  /** Starts the hub that takes over; resolves once it is ready, or with why it did not start. */
+  /** Starts the server that takes over; resolves once it is ready, or with why it did not start. */
   successor(): Promise<Successor | { error: string }>;
   /**
-   * Refuses new requests, stops this hub so the successor takes its lock, port and record, and exits; or, when it could not hand over before
-   * stopping anything, ends the successor and answers why, and this hub runs on.
+   * Refuses new requests, stops this server so the successor takes its lock, port and record, and exits; or, when it could not hand over before
+   * stopping anything, ends the successor and answers why, and this server runs on.
    */
   handOver(successor: Successor): Promise<void | { error: string }>;
   log(line: string, level?: LogLevel): void;
 }
 
 /**
- * Restarts the hub onto the installed bundle when that is another build, or when `hub.js restart` asks, once the hub is quiet
- * (architecture.md § Hub lifecycle). `check` runs on a timer.
+ * Restarts the server onto the installed bundle when that is another build, or when `server.js restart` asks, once the server is quiet
+ * (architecture.md § Server lifecycle). `check` runs on a timer.
  */
-export class HubRestart {
-  /** `hub.js restart` asked, so the restart runs whatever build is installed. */
+export class ServerRestart {
+  /** `server.js restart` asked, so the restart runs whatever build is installed. */
   #asked = false;
   /** An installed build whose successor did not start, tried again only when asked or once another build is installed. */
   #failed: string | null = null;
@@ -63,7 +63,7 @@ export class HubRestart {
     const installed = this.deps.installed();
 
     if (installed === null) {
-      return { refused: 'No hub bundle is installed.' };
+      return { refused: 'No server bundle is installed.' };
     }
 
     if (this.#handedOver) {
@@ -71,7 +71,7 @@ export class HubRestart {
     }
 
     this.#asked = true;
-    this.deps.log('hub: restart asked by hub.js restart', 'debug');
+    this.deps.log('server: restart asked by server.js restart', 'debug');
 
     const waiting = this.#running ? null : this.#busy();
 
@@ -85,7 +85,7 @@ export class HubRestart {
     return installed !== null && (this.#asked || (installed !== this.deps.build && installed !== this.#failed));
   }
 
-  /** What the hub is busy with, from a pause it ends at once, or null when it is quiet. */
+  /** What the server is busy with, from a pause it ends at once, or null when it is quiet. */
   #busy(): string | null {
     const paused = this.deps.pause();
 
@@ -110,7 +110,7 @@ export class HubRestart {
 
     if (blocker !== null) {
       if (blocker !== this.#waiting) {
-        this.deps.log(`hub: restart onto build ${installed} waits: ${blocker}`);
+        this.deps.log(`server: restart onto build ${installed} waits: ${blocker}`);
         this.#waiting = blocker;
       }
 
@@ -123,19 +123,19 @@ export class HubRestart {
     let paused: { resume(): void };
 
     try {
-      this.deps.log(`hub: restarting from build ${this.deps.build} onto build ${installed} (${this.#asked ? 'asked by hub.js restart' : 'it is installed'})`);
+      this.deps.log(`server: restarting from build ${this.deps.build} onto build ${installed} (${this.#asked ? 'asked by server.js restart' : 'it is installed'})`);
 
       const successor = await this.deps.successor();
 
       if ('error' in successor) {
-        this.deps.log(`hub: restart failed: ${successor.error}; this hub keeps running`, 'warn');
+        this.deps.log(`server: restart failed: ${successor.error}; this server keeps running`, 'warn');
         this.#failed = installed;
         this.#asked = false;
         this.#waiting = null;
         return;
       }
 
-      // The successor took a while to load; anything that started meanwhile puts the restart off. Otherwise the hub stays paused, so an
+      // The successor took a while to load; anything that started meanwhile puts the restart off. Otherwise the server stays paused, so an
       // operation asked for from here on is refused as the hold refuses a request.
       const late = this.deps.pause();
 
@@ -143,7 +143,7 @@ export class HubRestart {
         late.resume();
         successor.cancel();
         this.#waiting = late.busy.join('; ');
-        this.deps.log(`hub: restart onto build ${installed} waits: ${this.#waiting}`);
+        this.deps.log(`server: restart onto build ${installed} waits: ${this.#waiting}`);
         return;
       }
 
@@ -156,10 +156,10 @@ export class HubRestart {
 
     const refused = await this.deps.handOver(handedTo);
 
-    // Nothing was handed over: this hub keeps running its own build.
+    // Nothing was handed over: this server keeps running its own build.
     if (refused !== undefined) {
       paused.resume();
-      this.deps.log(`hub: restart failed: ${refused.error}; this hub keeps running`, 'warn');
+      this.deps.log(`server: restart failed: ${refused.error}; this server keeps running`, 'warn');
       this.#handedOver = false;
       this.#failed = installed;
       this.#asked = false;
@@ -169,7 +169,7 @@ export class HubRestart {
 }
 
 /**
- * The build of the installed bundle, read again only when its size or modification time changes, since the hub asks every second; null
+ * The build of the installed bundle, read again only when its size or modification time changes, since the server asks every second; null
  * while none is installed.
  */
 export function installedBuild(bundle: string): () => string | null {
@@ -196,10 +196,10 @@ export function installedBuild(bundle: string): () => string | null {
 }
 
 export interface SuccessorOptions {
-  /** The runtime of this hub: Node.js, or an Electron executable in Node mode. */
+  /** The runtime of this server: Node.js, or an Electron executable in Node mode. */
   execPath: string;
   bundle: string;
-  /** This hub's arguments, without any `--takeover`; `--takeover=<this pid>` is added. */
+  /** This server's arguments, without any `--takeover`; `--takeover=<this pid>` is added. */
   args: readonly string[];
   env: NodeJS.ProcessEnv;
   logPath: string;
@@ -209,7 +209,7 @@ export interface SuccessorOptions {
 }
 
 /**
- * Starts the installed bundle as the hub that takes over from this one, detached with its output appended to the hub log, and resolves once it
+ * Starts the installed bundle as the server that takes over from this one, detached with its output appended to the server log, and resolves once it
  * reports ready over IPC, which it does after loading its bundle and before waiting for the lock. One that exits first or does not report in
  * time is ended and its reason returned.
  */
@@ -222,7 +222,7 @@ export function startSuccessor(options: SuccessorOptions): Promise<Successor | {
   try {
     log = openSync(options.logPath, 'a');
   } catch (error) {
-    return Promise.resolve({ error: `the hub log cannot be opened: ${(error as Error).message}` });
+    return Promise.resolve({ error: `the server log cannot be opened: ${(error as Error).message}` });
   }
 
   return new Promise((resolve) => {
@@ -247,11 +247,11 @@ export function startSuccessor(options: SuccessorOptions): Promise<Successor | {
 
     const timer = setTimeout(() => {
       child.kill();
-      settle({ error: `the new hub did not report ready within ${readyMs / 1000} seconds` });
+      settle({ error: `the new server did not report ready within ${readyMs / 1000} seconds` });
     }, readyMs);
 
-    child.once('error', (error) => settle({ error: `the new hub did not start: ${error.message}` }));
-    child.once('exit', (code, signal) => settle({ error: `the new hub exited (${signal ?? `code ${code}`}) before it was ready` }));
+    child.once('error', (error) => settle({ error: `the new server did not start: ${error.message}` }));
+    child.once('exit', (code, signal) => settle({ error: `the new server exited (${signal ?? `code ${code}`}) before it was ready` }));
     child.on('message', (message) => {
       if (message !== READY_MESSAGE || settled) {
         return;
@@ -269,9 +269,9 @@ export function startSuccessor(options: SuccessorOptions): Promise<Successor | {
 }
 
 /**
- * In a successor started with `--takeover`: tells the old hub this bundle loaded, and lets go of the IPC channel so it does not hold this
- * process. The old hub disconnects once the message arrives, which can happen before the send completes here; disconnecting a closed channel
- * throws ERR_IPC_DISCONNECTED, which would end this hub.
+ * In a successor started with `--takeover`: tells the old server this bundle loaded, and lets go of the IPC channel so it does not hold this
+ * process. The old server disconnects once the message arrives, which can happen before the send completes here; disconnecting a closed channel
+ * throws ERR_IPC_DISCONNECTED, which would end this server.
  */
 export function reportReady(channel: Pick<NodeJS.Process, 'send' | 'connected' | 'disconnect'> = process): void {
   if (channel.send !== undefined) {
@@ -283,12 +283,12 @@ export function reportReady(channel: Pick<NodeJS.Process, 'send' | 'connected' |
   }
 }
 
-/** `<home folder>/.switchboard/hub-handover.json`: the successor a restarting hub hands over to, so a hub started meanwhile waits for it. */
+/** `<home folder>/.switchboard/server-handover.json`: the successor a restarting server hands over to, so a server started meanwhile waits for it. */
 export function handoverPath(home: string): string {
-  return join(switchboardFolderOf(home), 'hub-handover.json');
+  return join(switchboardFolderOf(home), 'server-handover.json');
 }
 
-/** Names the successor before the old hub lets go of the lock (architecture.md § Hub lifecycle). */
+/** Names the successor before the old server lets go of the lock (architecture.md § Server lifecycle). */
 export function writeHandover(home: string, pid: number, now: number = Date.now()): void {
   const path = handoverPath(home);
 
@@ -313,8 +313,8 @@ function alive(pid: number): boolean {
 }
 
 /**
- * The successor a restart hands over to, while its handover is under `TAKEOVER_WAIT_MS` old and its process runs; null otherwise. A hub start
- * that finds no hub then waits for this one rather than starting its own, which could take the lock first.
+ * The successor a restart hands over to, while its handover is under `TAKEOVER_WAIT_MS` old and its process runs; null otherwise. A server start
+ * that finds no server then waits for this one rather than starting its own, which could take the lock first.
  */
 export function pendingHandover(home: string, running: (pid: number) => boolean = alive, now: number = Date.now()): { pid: number } | null {
   try {

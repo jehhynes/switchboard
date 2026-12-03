@@ -1,6 +1,6 @@
 import type { SessionEntry } from '@switchboard/holder';
 
-/** A session the terminal holder lists, joined with the store when the hub reads it (architecture.md § Visibility of held sessions). */
+/** A session the terminal holder lists, joined with the store when the server reads it (architecture.md § Visibility of held sessions). */
 export interface HeldSession {
   /** The Switchboard session ID the holder holds it under. */
   session: string;
@@ -28,11 +28,11 @@ export type HolderRestartState =
   | { state: 'running'; at: number }
   | { state: 'done'; at: number; resumed: number; failed: { session: string; key: string | null; error: string }[]; error: string | null };
 
-/** The connected holder's build against the installed one, and the last restart since the hub started; `build` is null while none is connected. */
+/** The connected holder's build against the installed one, and the last restart since the server started; `build` is null while none is connected. */
 export interface HolderState {
   build: string | null;
   installed: string | null;
-  /** From an older build, as `hub.js holder list` marks it (`olderHolder`). */
+  /** From an older build, as `server.js holder list` marks it (`olderHolder`). */
   older: boolean;
   restart: HolderRestartState | null;
 }
@@ -44,7 +44,7 @@ export function idleText(ms: number): string {
   return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-/** A held session's columns as `hub.js holder list` and the page's Held sessions show them (PRD R94). */
+/** A held session's columns as `server.js holder list` and the page's Held sessions show them (PRD R94). */
 export function heldTexts(one: HeldSession, now: number): { item: string; nativeSessionId: string; idle: string; memory: string } {
   return {
     item: one.orphan && one.workItemId === null ? 'No work item' : (one.key ?? 'No work item'),
@@ -73,7 +73,7 @@ export function labelParts(label: string): { key: string | null; nativeSessionId
 }
 
 /**
- * The work item key and agent session ID the holder lists for a session: its owner data, else, for a session spawned by an older hub or listed
+ * The work item key and agent session ID the holder lists for a session: its owner data, else, for a session spawned by an older server or listed
  * by an older holder, its label's (`labelParts`).
  */
 export function ownerParts(entry: Pick<SessionEntry, 'label' | 'owner'>): { key: string | null; nativeSessionId: string | null } {
@@ -91,7 +91,7 @@ export function ownerParts(entry: Pick<SessionEntry, 'label' | 'owner'>): { key:
   return labelParts(entry.label);
 }
 
-/** The holder's own view of a session, without the store, as `hub.js holder list` shows it while the hub is down. */
+/** The holder's own view of a session, without the store, as `server.js holder list` shows it while the server is down. */
 export function heldFromHolder(entry: SessionEntry): HeldSession {
   return {
     session: entry.session,

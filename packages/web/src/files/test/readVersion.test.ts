@@ -9,7 +9,7 @@ describe('nextReadVersion', () => {
     const second = nextReadVersion();
 
     expect(first).not.toBe(second);
-    // Never a file view's ETag, which the hub quotes.
+    // Never a file view's ETag, which the server quotes.
     expect(first).toMatch(/^read \d+$/);
     vi.restoreAllMocks();
   });

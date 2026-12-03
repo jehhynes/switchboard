@@ -9,7 +9,7 @@ import type { PageScope } from '../access/pageScopes.js';
 
 /**
  * Which folders git ignores the Changes tree's Explore shows (operator decision 2026-11-27; architecture.md § Web page, Changes): `.wip`, which
- * holds the work item's artifact folder, the folders its source's `explorerFolders` names, and the folders the hub learned from artifact tags
+ * holds the work item's artifact folder, the folders its source's `explorerFolders` names, and the folders the server learned from artifact tags
  * that named a file in them. Everything else git ignores stays hidden, and `.git` and node_modules always do.
  */
 export const DEFAULT_EXPLORER_FOLDERS: readonly string[] = ['.wip'];

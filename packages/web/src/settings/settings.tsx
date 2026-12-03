@@ -1,5 +1,5 @@
 // The web page's Settings (architecture.md § Web page, PRD R54): a dialog over the whole page, drawn with Preact, posting the
-// hub's config routes as page commands. Its state, fields and pages are in settingsModel.ts.
+// server's config routes as page commands. Its state, fields and pages are in settingsModel.ts.
 import type { VNode } from 'preact';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@switchboard/core/settingsRoutes';
 import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
@@ -57,7 +57,7 @@ interface View {
   remote: RemoteView;
 }
 
-/** The paired devices as the hub last listed them, or null before Devices asked; the pairing link shown, or null; and a refusal. */
+/** The paired devices as the server last listed them, or null before Devices asked; the pairing link shown, or null; and a refusal. */
 interface RemoteView {
   devices: Device[] | null;
   pairing: Pairing | null;
@@ -91,7 +91,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
   let checkedEdits = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let saving: Promise<boolean> | null = null;
-  // Whether the hub's config event came while a save ran.
+  // Whether the server's settings-reloaded event came while a save ran.
   let reloadDue = false;
   // Whether Devices listed the devices since Settings opened, and each devices request, so an answer a close overtook is dropped.
   let devicesAsked = false;
@@ -99,7 +99,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
 
   /**
    * Devices' paired devices (architecture.md § Remote access): lists them, with `pair` a new pairing link first, or with `revoke` after
-   * signing one out, through the page's device commands, which the hub refuses from a paired device.
+   * signing one out, through the page's device commands, which the server refuses from a paired device.
    */
   const devices = async (action: { pair?: true; revoke?: string } = {}): Promise<void> => {
     const remote = view.remote;
@@ -448,7 +448,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     }
   };
 
-  /** Delete on a playbook's page: asks first, naming how many open work items use it, read from the hub now, since they change. */
+  /** Delete on a playbook's page: asks first, naming how many open work items use it, read from the server now, since they change. */
   const askDelete = async (): Promise<void> => {
     const current = state;
 
@@ -530,7 +530,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       return true;
     }
 
-    // The hub refuses a draft of a file that changed on disk; the bar says to Discard.
+    // The server refuses a draft of a file that changed on disk; the bar says to Discard.
     if (current.changedOnDisk) {
       return false;
     }
@@ -1265,7 +1265,7 @@ function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers }) {
   );
 }
 
-/** Where settings.json and the config folder are, which the hub keeps outside settings.json (architecture.md § Config folder). */
+/** Where settings.json and the config folder are, which the server keeps outside settings.json (architecture.md § Config folder). */
 function FileBlock({ state }: { state: EditorState }) {
   return (
     <>

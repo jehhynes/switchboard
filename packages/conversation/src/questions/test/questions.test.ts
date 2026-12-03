@@ -226,7 +226,7 @@ describe('withdraw lines and the markup the views hide', () => {
   });
 });
 
-describe('the answer message the hub writes (design § 4)', () => {
+describe('the answer message the server writes (design § 4)', () => {
   const [first, second, third] = parseQuestions(NEW);
 
   it('writes one line per answered question with its slug, its text, and the label alone', () => {

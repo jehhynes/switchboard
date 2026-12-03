@@ -33,7 +33,7 @@ export interface ConversationAdapter {
   requests?(session: Session): NativeRequest[];
   /** The session's context size as last read (architecture.md § Context meter), or null while it is not known. */
   context?(session: Session): ContextView | null;
-  /** The context meter's details, read when the page asks (architecture.md § Context meter), without the session's limit, which the hub adds. */
+  /** The context meter's details, read when the page asks (architecture.md § Context meter), without the session's limit, which the server adds. */
   details?(session: Session): Omit<ContextDetails, 'limit'> | Promise<Omit<ContextDetails, 'limit'>>;
   answer?(session: Session, id: string, answer: unknown): Promise<void>;
 }

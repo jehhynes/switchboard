@@ -1,4 +1,4 @@
-import { BROWSER_EXTENSION_ID } from '@switchboard/core/hubRecord';
+import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ListDialogFrame } from './listDialogFrame.js';

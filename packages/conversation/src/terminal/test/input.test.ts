@@ -69,7 +69,7 @@ describe('readInputScreen', () => {
     // A draft whose first line is empty still holds text on the lines below it.
     expect(await readInputScreen({ data: [RULE, '❯ ', '  second line', RULE].join('\r\n'), cols: 40, rows: 6 })).toMatchObject({ draft: 'second line' });
     expect(await readInputScreen({ data: [RULE, '❯ one', '  two', RULE, '  ⏵⏵ auto mode on'].join('\r\n'), cols: 40, rows: 6 })).toMatchObject({ draft: 'one\ntwo' });
-    // Without TERM, Claude Code 2.1.330 draws the prompt as ">" (hub.log 2026-11-22: no input box on any held session's screen); a quoted line
+    // Without TERM, Claude Code 2.1.330 draws the prompt as ">" (server.log 2026-11-22: no input box on any held session's screen); a quoted line
     // that is not under a rule is not the box.
     expect(await readInputScreen({ data: ['> quoted', '', RULE, '> hello there', RULE, '  ⏵⏵ auto mode on'].join('\r\n'), cols: 40, rows: 6 })).toEqual({ menu: false, draft: 'hello there', box: `${RULE}\n> hello there\n${RULE}` });
     expect(await readInputScreen({ data: ['> quoted', '', RULE, '> \u001b[2mTry "fix the build"\u001b[22m', RULE].join('\r\n'), cols: 40, rows: 6 })).toMatchObject({ draft: '', box: `${RULE}\n>\n${RULE}` });
@@ -291,7 +291,7 @@ describe('SessionInput', () => {
     const outcomes: InputOutcome[] = [];
     let steps: InputSteps | null = null;
 
-    // Claude Code 2.1.330 writes the request's blobs, over a megabyte, in the same flush as the message's line (hub.log 2026-11-22).
+    // Claude Code 2.1.330 writes the request's blobs, over a megabyte, in the same flush as the message's line (server.log 2026-11-22).
     session.after = Array.from({ length: 8 }, () => JSON.stringify({ type: 'api-request-blob', timestamp: new Date(T0).toISOString(), body: { role: 'user', text: 'x'.repeat(150_000) } }));
     await new SessionInput('s1', deps).send('Look into it', (outcome) => outcomes.push(outcome), { steps: (reported) => void (steps = reported) });
 
@@ -820,7 +820,7 @@ describe('SessionInput.resolve', () => {
     expect(reserved).toEqual(['launch-1']);
   });
 
-  it('settles a message a stopped hub left being typed: sent from the transcript or an empty box, cleared and not sent from a box holding it', async () => {
+  it('settles a message a stopped server left being typed: sent from the transcript or an empty box, cleared and not sent from a box holding it', async () => {
     const outcomes: InputOutcome[] = [];
 
     const confirmed = new FakeSession();

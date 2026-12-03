@@ -201,7 +201,7 @@ describe('readChanges', gitTimeout, () => {
     expect(read.view.rows.every((row) => row.status === 'U' && row.additions === 1)).toBe(true);
   });
 
-  it("reads the session's repository even when the hub's environment names another, as a commit hook's does", async () => {
+  it("reads the session's repository even when the server's environment names another, as a commit hook's does", async () => {
     const decoy = makeRepo({ 'decoy.txt': 'decoy\n' });
     const repo = makeRepo({ 'a.txt': 'a\n' });
 

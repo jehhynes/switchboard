@@ -1,9 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { hubRecordPath, switchboardFolderOf } from '@switchboard/core';
+import { serverRecordPath, switchboardFolderOf } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { findHub, readHubRecord } from '../discover.js';
+import { findServer, readServerRecord } from '../discover.js';
 import { listenHttp } from '../../routes/http.js';
 import { tempHome } from '../../test/helpers.js';
 
@@ -18,52 +18,52 @@ beforeEach(() => {
 afterEach(() => remove());
 
 function write(record: object): void {
-  writeFileSync(hubRecordPath(home), JSON.stringify(record));
+  writeFileSync(serverRecordPath(home), JSON.stringify(record));
 }
 
-describe('findHub', () => {
+describe('findServer', () => {
   it('is null with no record', async () => {
-    expect(readHubRecord(home)).toBeNull();
-    expect(await findHub(home)).toBeNull();
+    expect(readServerRecord(home)).toBeNull();
+    expect(await findServer(home)).toBeNull();
   });
 
   it('is null for a malformed record', async () => {
-    writeFileSync(hubRecordPath(home), '{"protocol":');
+    writeFileSync(serverRecordPath(home), '{"protocol":');
 
-    expect(await findHub(home)).toBeNull();
+    expect(await findServer(home)).toBeNull();
   });
 
-  it('accepts only a hub that answers with the recorded token and pid', async () => {
+  it('accepts only a server that answers with the recorded token and pid', async () => {
     const http = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: '0.1.0', pid: 4321 }, onShutdown: () => {} });
 
     try {
       const record = { protocol: 1, version: '0.1.0', build: 'b1', configDir: 'C:/cfg', execPath: '', port: http.port, token: http.token, pid: 4321, startedAt: 'now' };
 
       write(record);
-      expect(await findHub(home)).toEqual(record);
+      expect(await findServer(home)).toEqual(record);
 
       write({ ...record, token: 'wrong' });
-      expect(await findHub(home)).toBeNull();
+      expect(await findServer(home)).toBeNull();
 
       write({ ...record, pid: 1234 });
-      expect(await findHub(home)).toBeNull();
+      expect(await findServer(home)).toBeNull();
     } finally {
       await http.close();
     }
   });
 
-  it('rejects a server that is not a Switchboard hub', async () => {
+  it('rejects a server that is not a Switchboard server', async () => {
     const http = await listenHttp({ identity: { server: 'something-else', protocol: 1, version: '0.1.0', pid: 4321 }, onShutdown: () => {} });
 
     try {
       write({ protocol: 1, version: '0.1.0', build: 'b1', configDir: 'C:/cfg', execPath: '', port: http.port, token: http.token, pid: 4321, startedAt: 'now' });
-      expect(await findHub(home)).toBeNull();
+      expect(await findServer(home)).toBeNull();
     } finally {
       await http.close();
     }
   });
 
-  it('waits for a slow hub as long as the caller allows', async () => {
+  it('waits for a slow server as long as the caller allows', async () => {
     // Each answer comes 250 ms after its request, longer than the first call allows and well inside the second's 5 s.
     const http = createServer((_request, response) => void setTimeout(() => response.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.1.0', pid: 4321 })), 250));
 
@@ -73,8 +73,8 @@ describe('findHub', () => {
       const record = { protocol: 1, version: '0.1.0', build: 'b1', configDir: 'C:/cfg', execPath: '', port: (http.address() as AddressInfo).port, token: 't', pid: 4321, startedAt: 'now' };
 
       write(record);
-      expect(await findHub(home, 100)).toBeNull();
-      expect(await findHub(home, 5000)).toEqual(record);
+      expect(await findServer(home, 100)).toBeNull();
+      expect(await findServer(home, 5000)).toEqual(record);
     } finally {
       http.closeAllConnections();
       http.close();

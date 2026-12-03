@@ -8,7 +8,7 @@ import { loadMermaid, startPage } from '../main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../connection/connection.js';
 import { NAVIGATION_MS } from '../connection/request.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, PROVIDERS, hubAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, PROVIDERS, serverAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -37,7 +37,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.includes(one));
-      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
+      const answer = name === undefined ? { status: 200, body: serverAnswer(url, init) } : answers[name]!;
 
       await answer.wait;
 
@@ -66,13 +66,13 @@ describe('the page in use', () => {
   const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope: { ...scope, conversations: [...scope.conversations, { ...scope.conversations[0]!, workItemId: 2, title: 'Side' }] }, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, header: { notices: [], sources: [], repoRoots: [], schedules: [], providers: PROVIDERS }, ...patch });
 
-  it("puts back a message a stopped hub left unsent, only that, with why, and dictates with the browser's own speech recognition, telling the hub nothing", async () => {
+  it("puts back a message a stopped server left unsent, only that, with why, and dictates with the browser's own speech recognition, telling the server nothing", async () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
     onTestFinished(() => void vi.unstubAllGlobals());
     const { page, source } = start();
 
     hello(source);
-    // A message a stopped hub left, which every page showing the session takes back.
+    // A message a stopped server left, which every page showing the session takes back.
     source.emit('message', { message: message('m9', 9, { delivery: 'not-sent', error: 'The holder did not answer.', text: 'lost words' }), giveBack: true });
     // One this page did not send stays out of its composer.
     source.emit('message', { message: message('m8', 8, { delivery: 'not-sent', error: 'x', text: 'not mine' }) });
@@ -83,7 +83,7 @@ describe('the page in use', () => {
     expect(root.querySelector('.composer-footer > .composer-end > .composer-mic ~ .send')).not.toBeNull();
     expect(root.querySelector('.composer-mic')!.innerHTML).toBe(renderMicButton('off'));
 
-    // The click starts the browser's recognition; the hub hears of neither the mic nor the box's focus.
+    // The click starts the browser's recognition; the server hears of neither the mic nor the box's focus.
     const earlier = posts.length;
 
     click('.composer-mic [data-voice="mic"]');
@@ -119,7 +119,7 @@ describe('the page in use', () => {
   it("offers the same mic on a paired device's page, which needs no permission from this computer", () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
     onTestFinished(() => void vi.unstubAllGlobals());
-    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => '' }) as unknown as Response);
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false });
 
     hello(FakeSource.last!);
@@ -135,7 +135,7 @@ describe('the page in use', () => {
     let now = 10_000;
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
-      return { status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => '' } as unknown as Response;
+      return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => now });
 
@@ -154,7 +154,7 @@ describe('the page in use', () => {
     let now = 10_000;
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
-      return { status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => '' } as unknown as Response;
+      return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => now });
     const seenState = () => posts.filter((post) => post.url.endsWith('/seen') && (post.body['ids'] as string[]).includes('st-r1')).length;
@@ -530,7 +530,7 @@ describe('the page in use', () => {
       startPage(root, {
         fetch: (async (url: string, init?: { body?: string }) => {
           posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} });
-          return { status: 200, ok: true, json: async () => hubAnswer(url, init) };
+          return { status: 200, ok: true, json: async () => serverAnswer(url, init) };
         }) as unknown as typeof globalThis.fetch,
         EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false, openUrl: () => undefined,
         extensionInstallable: () => true, toExtension: async () => (extension ? { ok: true } : null),
@@ -675,7 +675,7 @@ describe('the page in use', () => {
     expect(root.querySelector('#panel')!.classList.contains('diff-pane')).toBe(true);
     const before = reads();
 
-    // Approve runs the approval prompt in a new session of the same work item: the hub sends `scope`, then its `hello`.
+    // Approve runs the approval prompt in a new session of the same work item: the server sends `scope`, then its `hello`.
     source.emit('scope', { scope: { ...scope, scopeGen: 4, sessionId: 's2' } });
     hello(source, { scope: { ...scope, scopeGen: 4, sessionId: 's2' }, sessions: [session({ id: 's2', title: 'Task session s2', state: 'running' })], items: [] });
     await flush();
@@ -731,7 +731,7 @@ describe('the page in use', () => {
     expect(selects()).toEqual([{ workItemId: 1, sessionId: 's1' }]);
     expect(root.querySelector('.artifact-tab.selected')?.getAttribute('data-path')).toBe('chat/plan.md');
 
-    // Choosing the current session again before the hub's scope for s1 came asks for it, so the late scope cannot win.
+    // Choosing the current session again before the server's scope for s1 came asks for it, so the late scope cannot win.
     openPicker();
     click('.conversation-menu [data-action="select"][data-work-item="1"]');
     await flush();
@@ -741,7 +741,7 @@ describe('the page in use', () => {
     await flush();
     expect(selects()).toHaveLength(3);
 
-    // The hub shows it read-only: the composer is off, the note says why and offers the current session, and the button names the session.
+    // The server shows it read-only: the composer is off, the note says why and offers the current session, and the button names the session.
     const shown = { ...listed, scopeGen: 4, sessionId: 's1', earlier: true };
 
     source.emit('scope', { scope: shown });
@@ -764,7 +764,7 @@ describe('the page in use', () => {
     openPicker();
     expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => row.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
 
-    // A new stream, as after a hub restart, asks for the same earlier session again.
+    // A new stream, as after a server restart, asks for the same earlier session again.
     hello(source, { key: 'pk2', scope: null, sessions: [], items: [] });
     await flush();
     expect(selects().slice(3)).toEqual([{ workItemId: 1, sessionId: 's1' }]);
@@ -778,7 +778,7 @@ describe('the page in use', () => {
     click('.conversation-menu [data-action="select"][data-work-item="1"]');
     await flush();
     expect(selects().at(-1)).toEqual({ workItemId: 1, sessionId: undefined });
-    // The note's button asks for the same, so it is not asked twice while the hub's scope is on its way.
+    // The note's button asks for the same, so it is not asked twice while the server's scope is on its way.
     click('.session-note [data-action="select"]');
     await flush();
     expect(selects()).toHaveLength(5);

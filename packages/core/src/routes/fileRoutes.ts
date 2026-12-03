@@ -1,5 +1,5 @@
 // The page's reads of a local file a link names and of the shown work item's artifacts (architecture.md § Web page, Local files and Artifacts).
-// A local file's input is its query, the target as the link named it; the hub's handler checks where it may read.
+// A local file's input is its query, the target as the link named it; the server's handler checks where it may read.
 import { PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { ArtifactRoute, FileRoute, Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from './schema.js';

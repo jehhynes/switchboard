@@ -11,7 +11,7 @@ const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta
 };
 
 describe('manifest', () => {
-  it('has the key whose ID the hub’s pane socket accepts', () => {
+  it('has the key whose ID the server’s pane socket accepts', () => {
     // Chrome's ID is the first 32 hex digits of the key's SHA-256, each digit written as a letter from a to p.
     const id = [...createHash('sha256').update(Buffer.from(manifest.key, 'base64')).digest('hex').slice(0, 32)].map((digit) => String.fromCharCode(97 + parseInt(digit, 16))).join('');
 

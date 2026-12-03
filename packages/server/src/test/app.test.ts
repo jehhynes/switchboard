@@ -6,22 +6,22 @@ import { Store } from '@switchboard/core';
 import type { Issue, SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Paused } from '../activity.js';
-import { claudeUsageOnce, createHubApp, noneInstalled, parseAction, parseReport } from '../app.js';
+import { claudeUsageOnce, createServerApp, noneInstalled, parseAction, parseReport } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
-import { postToHub } from '../lifecycle/client.js';
+import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
-import type { HubApp } from '../lifecycle/serve.js';
+import type { ServerApp } from '../lifecycle/serve.js';
 import { BUILT_IN_PROVIDERS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 
-/** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
+/** The needs-you alerts the server shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
 
 vi.mock('../alerts/systemAlerts.js', () => ({ systemNotifier: () => ({ notify: (alerts: unknown[], sound: boolean) => systemAlerts.push({ alerts: [...alerts], sound }) }) }));
@@ -228,7 +228,7 @@ describe('session provider metadata', () => {
     // Executable, as Linux requires of a CLI.
     writeFileSync(claude, '', { mode: 0o755 });
     writeSettings({ sessions: { provider: 'codex', installHooks: false, claudePath: claude, codexPath: join(temp.home, 'missing', 'codex.exe') } });
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
     expect(await routeOf(app, PROVIDER_LIST.path)({})).toMatchObject({ status: 200, body: { defaultProvider: 'codex', providers: [{ id: 'claude', label: 'Claude', icon: expect.stringMatching(/^M/) }], installed: ['claude'], models: { claude: '' }, modelChoices: { claude: expect.arrayContaining([{ id: 'opus', label: 'opus' }]) } } });
     const before = readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8');
@@ -238,7 +238,7 @@ describe('session provider metadata', () => {
 
   it('says which providers it looked for when it finds none', async () => {
     writeSettings({ sessions: { installHooks: false, claudePath: join(temp.home, 'missing', 'claude.exe'), codexPath: join(temp.home, 'missing', 'codex.exe') } });
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
     expect(await routeOf(app, PROVIDER_LIST.path)({})).toEqual({ status: 200, body: { defaultProvider: 'claude', providers: [], installed: [], models: {}, modelChoices: {}, error: 'Neither Claude nor Codex is installed.' } });
@@ -266,7 +266,7 @@ describe('loadConfig', () => {
   });
 });
 
-describe('createHubApp', () => {
+describe('createServerApp', () => {
   it('serves actions and reports, refusing what does not apply', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await start();
@@ -281,7 +281,7 @@ describe('createHubApp', () => {
     expect((app.runtime.snapshot() as { repoRoots: string[] }).repoRoots).toEqual(['D:/scratch']);
   });
 
-  it('handles session reports as operations a restart waits for, and refuses each while the hub is paused', async () => {
+  it('handles session reports as operations a restart waits for, and refuses each while the server is paused', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();
     const report = app.post['/report']!({ sessionId: 's9', kind: 'stage', stage: 'x' });
@@ -309,7 +309,7 @@ describe('createHubApp', () => {
     const status = JSON.stringify({ BackendState: 'Running', Self: { DNSName: 'pc.tail1.ts.net.', UserID: 7 }, User: { '7': { LoginName: 'Alex@Example.com' } } });
     const lines: string[] = [];
     const exec = async (file: string, args: string[]) => (file === 'tailscale' ? { code: 0, stdout: status, stderr: '', missing: false, timedOut: false } : noCli(file, args, { timeoutMs: 0 }));
-    const app = await createHubApp({ home: temp.home, log: (line) => lines.push(line), deps: { exec } });
+    const app = await createServerApp({ home: temp.home, log: (line) => lines.push(line), deps: { exec } });
 
     await until(() => (app.page!.remote!().hosts.length === 2 ? true : null));
     expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net', 'extra.example.net'], logins: ['a@example.com', 'alex@example.com'] });
@@ -321,7 +321,7 @@ describe('createHubApp', () => {
     writeSettings({ sessions: { installHooks: false }, web: { remoteHosts: ['extra.example.net'] } });
 
     const unset: string[] = [];
-    const plain = await createHubApp({ home: temp.home, log: (line) => unset.push(line), deps: { exec: noCli } });
+    const plain = await createServerApp({ home: temp.home, log: (line) => unset.push(line), deps: { exec: noCli } });
 
     closers.push(() => plain.close());
     expect(plain.page!.remote!()).toEqual({ hosts: ['extra.example.net'], logins: [] });
@@ -335,7 +335,7 @@ describe('createHubApp', () => {
     const lines: string[] = [];
     let asked = 0;
     const exec = async (file: string, args: string[]) => (file === 'tailscale' ? (asked++, { code: 0, stdout: status, stderr: '', missing: false, timedOut: false }) : noCli(file, args, { timeoutMs: 0 }));
-    const app = await createHubApp({ home: temp.home, log: (line) => lines.push(line), deps: { exec } });
+    const app = await createServerApp({ home: temp.home, log: (line) => lines.push(line), deps: { exec } });
     let changed = 0;
 
     closers.push(() => app.close());
@@ -360,13 +360,13 @@ describe('createHubApp', () => {
     await until(() => (asked === 2 ? true : null));
     expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net'], logins: ['a@example.com', 'alex@example.com'] });
 
-    // A change elsewhere in the file reads nothing again; the page's config event shows the reload ran.
+    // A change elsewhere in the file reads nothing again; the page's settings-reloaded event shows the reload ran.
     const before = changed;
     const frames: string[] = [];
 
     app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));
     writeSettings({ sessions: { installHooks: false, concurrency: 3 }, web: { remoteLogins: ['a@example.com'], tailscale: true } });
-    await until(() => (frames.some((frame) => frame.includes('\nevent: config\n')) ? true : null));
+    await until(() => (frames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
     expect(changed).toBe(before);
     expect(asked).toBe(2);
 
@@ -379,7 +379,7 @@ describe('createHubApp', () => {
 
   it('retires native pane commands even with an old setting', async () => {
     writeSettings({ sessions: { installHooks: false }, web: { chromePane: true } });
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
     for (const command of ['pane-pair', 'pane-open', 'pane-rect']) expect(app.post[`/v1/conversation/${command}`]).toBeUndefined();
   });
@@ -425,7 +425,7 @@ describe('createHubApp', () => {
 
       return noCli(file, args, { timeoutMs: 0 });
     };
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: roster } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: roster } });
     closers.push(() => app.close());
 
     expect(await app.post['/register']!({ nativeSessionId: native })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, title}.' } });
@@ -452,7 +452,7 @@ describe('createHubApp', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
     const url = 'https://github.com/o/r/issues/7';
     const source = { name: 'github', poll: async () => ({ tickets: [] }), keyOfBranch: () => null, context: async () => ({ context: '' }), assignmentAt: async () => ({ ticket: { sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url, open: true }, assignmentKey: 'I:A', assigned: false }) };
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source }) } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source }) } });
     closers.push(() => app.close());
     await toggleSource(app, { name: 'github', enabled: true });
     app.runtime.send({ type: 'register', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
@@ -481,7 +481,7 @@ describe('createHubApp', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
     let polls = 0;
     const makeSource = () => ({ source: { name: 'github', poll: async () => (polls++, { tickets: [] }), keyOfBranch: () => null, context: async () => ({ context: '' }) } });
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, makeSource } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli, makeSource } });
     closers.push(() => app.close());
 
     const page = app.page!.opened(false);
@@ -499,7 +499,7 @@ describe('createHubApp', () => {
   it('turns a source on and off in the store, leaving settings.json alone, and refuses an unknown source', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' }, adhoc: { repoRoot: 'D:/scratch' } } });
     const text = readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8');
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
     const states = () => (app.runtime.snapshot() as { sourceStates: unknown }).sourceStates;
     const enabled = async () => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { enabled: Record<string, boolean> }).enabled;
 
@@ -516,7 +516,7 @@ describe('createHubApp', () => {
     expect(await toggleSource(app, { name: 'zoho', enabled: 'yes' })).toEqual({ status: 400, body: { error: 'Expected {window, name, enabled}.', code: 'invalid-input' } });
     await app.close();
 
-    // The state is kept in the store, so a new hub starts the source again.
+    // The state is kept in the store, so a new server starts the source again.
     const again = await start();
 
     expect((again.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: true }]);
@@ -526,7 +526,7 @@ describe('createHubApp', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support' } } });
     const app = await start();
     const frames: string[] = [];
-    const configs = () => frames.filter((frame) => frame.includes('\nevent: config\n')).length;
+    const configs = () => frames.filter((frame) => frame.includes('\nevent: settings-reloaded\n')).length;
 
     app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));
     expect(await toggleSource(app, { name: 'forum', kind: 'forum', enabled: true })).toMatchObject({ status: 409 });
@@ -645,7 +645,7 @@ describe('createHubApp', () => {
     expect(JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'))).toEqual(value);
   });
 
-  it("gives a source plugin the hub's link finder, which finds only links of a known kind (PRD R61)", async () => {
+  it("gives a source plugin the server's link finder, which finds only links of a known kind (PRD R61)", async () => {
     const plugins = join(temp.home, 'plugins');
     mkdirSync(plugins, { recursive: true });
     // The ticket's title carries what the finder found in a text naming an issue twice, a pull request and a help page.

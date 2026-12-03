@@ -18,16 +18,16 @@ export interface SourceOptionsIssue {
   message: string;
 }
 
-/** What the hub gives a plugin to build a source. */
+/** What the server gives a plugin to build a source. */
 export interface SourcePluginContext {
   /** The bash executable that runs the operator's commands, such as Git Bash on Windows. */
   bash: string;
-  /** Each distinct link of a kind the hub knows in the texts, in order of first appearance, such as the GitHub issues a ticket's thread names (PRD R61). */
+  /** Each distinct link of a kind the server knows in the texts, in order of first appearance, such as the GitHub issues a ticket's thread names (PRD R61). */
   findLinks(texts: readonly string[]): SourceLink[];
 }
 
 /**
- * A source plugin (PRD R1): a built-in one, or the default export of a module that `plugins` names. The hub builds each source whose kind
+ * A source plugin (PRD R1): a built-in one, or the default export of a module that `plugins` names. The server builds each source whose kind
  * is the plugin's with `create`, and checks its keys with `optionsError`.
  */
 export interface SourcePlugin {

@@ -26,7 +26,7 @@ export interface SourcesDeps {
   /** Builds a polling source from its settings, or says why it cannot. Null for a source kind Switchboard does not know. */
   makeSource(name: string, settings: SourceSettings): { source: Source } | { error: string } | null;
   git: Git;
-  /** The hub's running operations; every source read runs under it. */
+  /** The server's running operations; every source read runs under it. */
   activity: Activity;
   /** Applies a poll, a failed poll or a found worktree to the flow. */
   send(event: SourceEvent): void;
@@ -132,7 +132,7 @@ export class SourcesService {
     return source === undefined ? Promise.resolve(null) : this.readAfter(name, source);
   }
 
-  /** Runs `operation` on the source after any read in flight, as a source read the hub's restart waits for. */
+  /** Runs `operation` on the source after any read in flight, as a source read the server's restart waits for. */
   operation<T>(name: string, operation: () => Promise<T>): Promise<T> {
     const queued = this.reads.get(name) ?? Promise.resolve();
     const read = this.deps.activity.run('a source is being read', () => queued.then(operation));
@@ -151,7 +151,7 @@ export class SourcesService {
     return read;
   }
 
-  /** Whether `source` is still the one built for `name`: not turned off or rebuilt since it was read, and the hub is not stopping. */
+  /** Whether `source` is still the one built for `name`: not turned off or rebuilt since it was read, and the server is not stopping. */
   current(name: string, source: Source): boolean {
     return !this.stopped && this.sources.get(name) === source;
   }
@@ -288,7 +288,7 @@ export class SourcesService {
 
   /** Polls the source and applies the result; null when the read failed. */
   private async readSource(name: string, source: Source): Promise<PolledTicket[] | null> {
-    // A queued read can start after the hub stopped or the source was turned off.
+    // A queued read can start after the server stopped or the source was turned off.
     if (!this.current(name, source)) {
       return null;
     }

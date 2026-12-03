@@ -60,7 +60,7 @@ function loopbackPeer(address: string | undefined): boolean {
 }
 
 /**
- * Where a page request came from (architecture.md § Remote access), or why it is refused. The hub listens on 127.0.0.1 only, so every request
+ * Where a page request came from (architecture.md § Remote access), or why it is refused. The server listens on 127.0.0.1 only, so every request
  * comes from this computer, a proxy such as `tailscale serve` included. A request with no proxy header is this computer's own and must name
  * `127.0.0.1:<port>` or `localhost:<port>`, against DNS rebinding. One with a proxy header must name an allowed remote host, as HTTPS, not as a
  * Funnel request, and carry an allowed `Tailscale-User-Login`, which `tailscale serve` sets from the device's owner and removes when a client
@@ -134,8 +134,8 @@ function hashOf(cookie: string): string {
 
 /**
  * The web page's credential (architecture.md § Web page, § Remote access): a one-time token in a link, which the page exchanges for a cookie it
- * cannot read. Tokens live in the hub's memory; a pairing token, for a remote host, also has a short code to type in its place. Each cookie is a
- * remembered sign-in for one device, kept in the store as its hash only with where it was made, so it outlives a hub restart until it goes unused
+ * cannot read. Tokens live in the server's memory; a pairing token, for a remote host, also has a short code to type in its place. Each cookie is a
+ * remembered sign-in for one device, kept in the store as its hash only with where it was made, so it outlives a server restart until it goes unused
  * for `PAGE_SESSION_MS` or is revoked, and it works only from where it was made: this computer, or the remote host and login it was paired through.
  */
 export class PageAccess {
@@ -244,7 +244,7 @@ export class PageAccess {
   }
 
   /**
-   * Whether a request's Cookie header carries a sign-in this hub gave out, not revoked and used within `PAGE_SESSION_MS`, made where the request
+   * Whether a request's Cookie header carries a sign-in this server gave out, not revoked and used within `PAGE_SESSION_MS`, made where the request
    * comes from, which counts as a use. A sign-in whose name does not say its system and browser, as one made before names were kept, takes
    * `label` when that one does; a full name stays.
    */
@@ -310,7 +310,7 @@ export class PageAccess {
   }
 
   /**
-   * Whether the sign-in with this stored key is still one this hub gave out, made where `origin` names and used within `PAGE_SESSION_MS`, as
+   * Whether the sign-in with this stored key is still one this server gave out, made where `origin` names and used within `PAGE_SESSION_MS`, as
    * `allows` checks a request's, without counting a use.
    */
   signedIn(hash: string, origin: PageOrigin): boolean {
@@ -334,7 +334,7 @@ export function deviceId(hash: string): string {
 export const PUBLIC_PAGE_FILES = new Set(['manifest.webmanifest', 'sw.js', 'switchboard-small.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']);
 
 /** What `/page/` answers a browser that is not signed in. */
-export const SIGNED_OUT_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#191a1b" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#fafafd" media="(prefers-color-scheme: light)"><title>Switchboard</title><style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0;display:grid;place-items:center;min-height:100vh;background:#191a1b;color:#bfbfbf;font:14px system-ui,sans-serif}main{max-width:28rem;padding:24px}h1{font-size:18px;font-weight:600;margin:0 0 8px}@media (prefers-color-scheme:light){body{background:#fafafd;color:#202020}}</style></head><body><main><h1>Not signed in</h1><p>This browser is not signed in to Switchboard. Open the page with a link from <code>hub.js web</code>.</p></main></body></html>';
+export const SIGNED_OUT_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#191a1b" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#fafafd" media="(prefers-color-scheme: light)"><title>Switchboard</title><style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0;display:grid;place-items:center;min-height:100vh;background:#191a1b;color:#bfbfbf;font:14px system-ui,sans-serif}main{max-width:28rem;padding:24px}h1{font-size:18px;font-weight:600;margin:0 0 8px}@media (prefers-color-scheme:light){body{background:#fafafd;color:#202020}}</style></head><body><main><h1>Not signed in</h1><p>This browser is not signed in to Switchboard. Open the page with a link from <code>server.js web</code>.</p></main></body></html>';
 
 /**
  * The pairing page's script: it upper-cases the typed code, drops all but letters and digits, keeps 8, and puts the dash after the fourth, keeping
@@ -366,7 +366,7 @@ export function cookieValue(header: string | undefined, name: string): string | 
   return null;
 }
 
-/** The page's own CSP: its own scripts and its inline boot script by hash, styles and fonts, its artifact frames from this origin, and no network beyond the hub. */
+/** The page's own CSP: its own scripts and its inline boot script by hash, styles and fonts, its artifact frames from this origin, and no network beyond the server. */
 export const PAGE_CSP = "default-src 'self'; script-src 'self' " + PAGE_SCRIPT_HASHES.join(' ') + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' data:; frame-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /** Whether a request's Host header names this server on the loopback, so a page reached through another name (DNS rebinding) is refused. */

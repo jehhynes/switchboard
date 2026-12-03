@@ -82,7 +82,7 @@ export class ScreenHold {
     return handle;
   }
 
-  /** A screen copy published before, by an earlier hub process; returns its new handle. */
+  /** A screen copy published before, by an earlier server process; returns its new handle. */
   adopt(replyId: string): number {
     const handle = ++this.#seq;
 

@@ -1,5 +1,5 @@
 // Files attached to a message from the composer (architecture.md § Web page): each work item's files, kept over a reload, each one's upload to
-// the hub, and their chips above the box.
+// the server, and their chips above the box.
 import { UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { upload as post } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
@@ -8,12 +8,12 @@ import { device } from '../shell/deviceStorage.js';
 
 /** Where the page keeps each work item's attached files, over a reload. */
 const ATTACHMENTS = 'switchboard.attachments';
-/** The largest file the composer attaches, the hub's limit. */
+/** The largest file the composer attaches, the server's limit. */
 export const MAX_ATTACH_BYTES = UPLOAD.maxBytes;
 /** The most files one message carries. */
 export const MAX_ATTACHMENTS = 10;
 
-/** A file attached to a work item's next message; `path` is null while the hub takes the file. */
+/** A file attached to a work item's next message; `path` is null while the server takes the file. */
 export interface Attached {
   id: number;
   name: string;
@@ -27,11 +27,11 @@ type Kept = Record<string, Array<{ name: string; path: string; image: boolean }>
 export interface AttachmentDeps extends RequestDeps {
   /** The work item the composer shows, or null. */
   shown(): number | null;
-  /** The hub did not take a work item's file, with why. */
+  /** The server did not take a work item's file, with why. */
   refused(workItemId: number, error: string): void;
   /** The shown work item's files changed. */
   changed(): void;
-  /** The hub answered 401: the page's sign-in is gone. */
+  /** The server answered 401: the page's sign-in is gone. */
   expired(): void;
 }
 
@@ -39,7 +39,7 @@ export interface Attachments {
   /** A work item's files, read from local storage the first time. */
   of(workItemId: number): Attached[];
   /**
-   * Sends files to the hub for a work item's next message, at most 10 MB each and 10 to a message, each as a chip at once; answers why any
+   * Sends files to the server for a work item's next message, at most 10 MB each and 10 to a message, each as a chip at once; answers why any
    * were refused.
    */
   add(workItemId: number, key: string, scopeGen: number, files: readonly File[]): string[];
@@ -85,7 +85,7 @@ export function attachments(deps: AttachmentDeps): Attachments {
     // Best effort: a device that cannot store them, such as one out of space, still sends the files; they are only lost on a reload.
     device.writeJson(ATTACHMENTS, all);
   };
-  /** Sends one file to the hub for the work item it was attached to, and puts its path on its chip, or drops the chip and says why. */
+  /** Sends one file to the server for the work item it was attached to, and puts its path on its chip, or drops the chip and says why. */
   const upload = async (workItemId: number, key: string, scopeGen: number, file: File, entry: Attached): Promise<void> => {
     let error: string | null = null;
 
@@ -192,7 +192,7 @@ export function attachments(deps: AttachmentDeps): Attachments {
   };
 }
 
-/** One attached file: a spinner while the hub takes it, then a file or picture icon, its name, and a button that removes it. */
+/** One attached file: a spinner while the server takes it, then a file or picture icon, its name, and a button that removes it. */
 function Chip({ file, onRemove }: { file: Attached; onRemove(id: number): void }) {
   const icon = file.path === null ? 'loading codicon-modifier-spin' : file.image ? 'file-media' : 'file';
 

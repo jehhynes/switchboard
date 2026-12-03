@@ -32,7 +32,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #buffered = new Map<string, Json[]>();
   #uncertainChecks = new Map<string, number>();
   #toolItems = new Map<string, Json>();
-  /** Each thread's context size from its latest `thread/tokenUsage/updated`, by session; unknown until the first after the hub started. */
+  /** Each thread's context size from its latest `thread/tokenUsage/updated`, by session; unknown until the first after the server started. */
   #contexts = new Map<string, ContextView>();
   /** Each thread's latest request's tokens by kind, from the same notification, by session. */
   #parts = new Map<string, ContextParts>();
@@ -55,7 +55,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   context(session: Session): ContextView | null { return this.supports(session) ? (this.#contexts.get(session.id) ?? null) : null; }
   /**
    * The context meter's details (architecture.md § Context meter): the model and effort of the thread's latest settings, else of its start, the
-   * latest request's tokens, its last compaction and the plan usage windows; the hub adds the session's limit.
+   * latest request's tokens, its last compaction and the plan usage windows; the server adds the session's limit.
    */
   details(session: Session): Omit<ContextDetails, 'limit'> {
     const settings = this.#current.get(session.id) ?? this.deps.runner.startSettings(session);
@@ -73,7 +73,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
   /**
    * Notes in the conversation a change of the thread's model, approvals, sandbox or collaboration mode away from what Switchboard started it
-   * with, as Codex's terminal makes with /model, /permissions or Shift+Tab, and their return; every later turn runs under them, the hub's
+   * with, as Codex's terminal makes with /model, /permissions or Shift+Tab, and their return; every later turn runs under them, the server's
    * included (mechanics M108). The instructions and service tier a terminal's first turn sets are not noted: they change neither.
    */
   #settingsChanged(session: Session, now: ThreadSettings): void {
@@ -178,7 +178,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #item(session: Session, item: Json, at: number): void {
     if (typeof item['id'] !== 'string') return;
     const time = typeof item['completedAtMs'] === 'number' ? item['completedAtMs'] : at || this.deps.now();
-    // A compaction's time is only one Codex recorded, or the hub's clock for one that arrived live; never made up for history.
+    // A compaction's time is only one Codex recorded, or the server's clock for one that arrived live; never made up for history.
     const recorded = typeof item['completedAtMs'] === 'number' ? item['completedAtMs'] : at;
     if (item['type'] === 'contextCompaction' && recorded > (this.#compacted.get(session.id) ?? 0)) this.#compacted.set(session.id, recorded);
     if (item['type'] === 'userMessage') {

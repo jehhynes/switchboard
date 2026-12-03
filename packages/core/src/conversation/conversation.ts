@@ -4,7 +4,7 @@ import type { Session, SessionState } from '../model.js';
  * What became of a message typed from the view (architecture.md § Typing a message): `open` while it waits or is being typed, `sent` once the
  * transcript has it or Claude Code's input box no longer holds it, and `not-sent` when nothing was typed or Claude Code did not take it. A Claude
  * message counted as sent that no transcript line shows in time is `unconfirmed`, until a line shows it. `refused`
- * is never stored: a spoken turn the hub refused before typing, sent to its window once (architecture.md § Dictation).
+ * is never stored: a spoken turn the server refused before typing, sent to its window once (architecture.md § Dictation).
  */
 export type MessageDelivery = 'open' | 'sent' | 'not-sent' | 'uncertain' | 'unconfirmed' | 'refused';
 
@@ -21,7 +21,7 @@ export interface ConversationMessage {
    */
   origin: 'terminal' | 'typed' | 'voice';
   text: string;
-  /** The transcript entry it came from, so a hub restart never imports it twice. */
+  /** The transcript entry it came from, so a server restart never imports it twice. */
   transcriptUuid: string | null;
   /** Sent while the session was busy and not yet received: the transcript's queue line has it, the line where Claude received it not yet. */
   provisional: boolean;
@@ -37,7 +37,7 @@ export interface ConversationMessage {
   opId: string | null;
   /** When a typed message's paste was written; only a transcript entry near it confirms the message. */
   pastedAt: number | null;
-  /** The launch of the session a typed message was sent to, so a message a stopped hub left being typed is settled only in that launch. */
+  /** The launch of the session a typed message was sent to, so a message a stopped server left being typed is settled only in that launch. */
   launch?: string | null;
   /**
    * The questions it answered or dismissed (PRD R103), resolved once when it was stored; null for a message stored before the column existed or
@@ -143,7 +143,7 @@ export function stateStale(state: Pick<ConversationState, 'sessionId' | 'turnEnd
   return state.turnEnded || !TURN_STATES.includes(session.state) ? 'turn' : null;
 }
 
-/** Where the transcript reader of a session stopped, so a hub restart resumes there. */
+/** Where the transcript reader of a session stopped, so a server restart resumes there. */
 export interface TranscriptCheckpoint {
   sessionId: string;
   transcript: string;
@@ -154,7 +154,7 @@ export interface TranscriptCheckpoint {
 }
 
 /**
- * Whether a path names a folder rather than a workspace file (architecture.md § Hub lifecycle, Platforms):
+ * Whether a path names a folder rather than a workspace file (architecture.md § Server lifecycle, Platforms):
  * workspace files end in `.code-workspace`.
  */
 export function isSessionFolder(folder: string): boolean {
@@ -163,7 +163,7 @@ export function isSessionFolder(folder: string): boolean {
 
 /**
  * How New session compares paths: `windowFileKey`, except that folders keep their case outside Windows and macOS,
- * so two Linux folders that differ only in case stay distinct (architecture.md § Hub lifecycle, Platforms).
+ * so two Linux folders that differ only in case stay distinct (architecture.md § Server lifecycle, Platforms).
  */
 export function sessionFolderKey(folder: string): string {
   const platform = (globalThis as { process?: { platform?: string } }).process?.platform;

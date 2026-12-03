@@ -5,8 +5,8 @@ import type { AssignmentFact, TicketKey } from './assignmentHistory.js';
 import { commandLine } from './commandHistory.js';
 import type { CommandFact } from './commandHistory.js';
 import type { HistoryLine } from './historyLine.js';
-import { hubLine } from './hubHistory.js';
-import type { HubFact } from './hubHistory.js';
+import { serverLine } from './serverHistory.js';
+import type { ServerFact } from './serverHistory.js';
 import { operatorActionLine } from './operatorActions.js';
 import type { OperatorActionFact } from './operatorActions.js';
 import type { Registry } from '../registry.js';
@@ -23,7 +23,7 @@ import type { TriageFact } from './triage.js';
  * A typed fact a transition records with its event, which its area's formatter words for History (target-architecture.md § 4.3). Events
  * logged before facts, and those of transitions that record none yet, are worded from their type, detail and changes.
  */
-export type HistoryFact = OperatorActionFact | AssignmentFact | TriageFact | ReportFact | ApprovalFact | CommandFact | SessionFact | ObservedFact | HubFact;
+export type HistoryFact = OperatorActionFact | AssignmentFact | TriageFact | ReportFact | ApprovalFact | CommandFact | SessionFact | ObservedFact | ServerFact;
 
 /**
  * What a formatter reads besides its fact: the ticket whose History shows it and the work item of the entry, null for the ticket's own; the
@@ -88,6 +88,6 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'schedule-removed':
     case 'schedule-changed':
     case 'schedule-due':
-      return hubLine(fact, context.now);
+      return serverLine(fact, context.now);
   }
 }

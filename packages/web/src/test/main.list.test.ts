@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, serverAnswer } from './pageFixtures.js';
 
 /** The Move controls' IDs by their labels. */
 const MOVES = { 'Move up': 'move-up', 'Move down': 'move-down', 'Move to top': 'move-to-top' } as const;
@@ -15,7 +15,7 @@ describe('the page in use', () => {
 
   beforeEach(() => {
     posts = [];
-    // The list rows' commands answer as the hub's do.
+    // The list rows' commands answer as the server's do.
     answers = { '/row-action': { status: 200, body: { done: true } }, '/pool-action': { status: 200, body: { done: true } }, '/row-move': { status: 200, body: { done: true } }, '/row-command': { status: 200, body: { done: true } } };
     installed = false;
     root = document.createElement('div');
@@ -35,7 +35,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.includes(one));
-      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
+      const answer = name === undefined ? { status: 200, body: serverAnswer(url, init) } : answers[name]!;
 
       await answer.wait;
 
@@ -82,7 +82,7 @@ describe('the page in use', () => {
     expect(posts.some((post) => post.url.endsWith('/select'))).toBe(false);
     expect(list.querySelector('.dragging, .drop-above, .drop-below')).toBeNull();
 
-    // Below the last row, the hub refuses: the toast says why.
+    // Below the last row, the server refuses: the toast says why.
     answers['/row-move'] = { status: 409, body: { error: 'The work item is not in Ready for review.' } };
     pointer(row(1), 'pointerdown', 60);
     pointer(list, 'pointermove', 150);
@@ -221,7 +221,7 @@ describe('the page in use', () => {
     // A copy that worked says so in the neutral toast.
     expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Copied Reply.');
 
-    // A draft the hub could not read says why, in the warning colours.
+    // A draft the server could not read says why, in the warning colours.
     answers['/row-paste'] = { status: 409, body: { error: 'Reply could not be read: the file is gone.' } };
     click('button.actions');
     click('.actions-menu [data-action="row-paste"]');

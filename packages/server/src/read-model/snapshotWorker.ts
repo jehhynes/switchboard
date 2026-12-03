@@ -6,7 +6,7 @@ import { listView } from './listView.js';
 import { buildSnapshot } from './snapshot.js';
 import type { SnapshotInputs } from './snapshot.js';
 
-/** Data the hub gives the snapshot worker when it starts it. */
+/** Data the server gives the snapshot worker when it starts it. */
 export interface SnapshotWorkerData {
   kind: 'snapshot';
   /** The store's database, which the worker opens read-only. */
@@ -42,12 +42,12 @@ export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, da
   });
 }
 
-/** Whether this thread is the hub's snapshot worker, which the hub bundle runs as its own worker script. */
+/** Whether this thread is the server's snapshot worker, which the server bundle runs as its own worker script. */
 export function isSnapshotWorker(): boolean {
   return parentPort !== null && (workerData as Partial<SnapshotWorkerData> | null)?.kind === 'snapshot';
 }
 
-/** The snapshot worker's entry, with the providers the hub registers. */
+/** The snapshot worker's entry, with the providers the server registers. */
 export function runSnapshotWorker(providers: ProviderDeclarations): void {
   serveSnapshots(parentPort!, workerData as SnapshotWorkerData, providers);
 }

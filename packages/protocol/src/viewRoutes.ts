@@ -1,5 +1,5 @@
 // The page's routes for the work item it shows (architecture.md § Conversation API, § Web page): the conversation's earlier items, a
-// ticket's History, and the tabs the hub keeps for every device. They are declared here, not in core, because they answer with the page's view
+// ticket's History, and the tabs the server keeps for every device. They are declared here, not in core, because they answer with the page's view
 // types.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from '@switchboard/core/route';
 import type { Route } from '@switchboard/core/route';
@@ -17,7 +17,7 @@ export type ConversationHistoryRequest = {
   scopeGen: number;
   sessionId: string;
   before: string | null;
-  /** At most this many; the hub caps it. */
+  /** At most this many; the server caps it. */
   limit?: number;
 };
 
@@ -63,7 +63,7 @@ const entry = viewOf<HistoryEntry>({
 });
 const section = viewOf<HistorySection>({ key: stringSchema, workItemId: nullOr(numberSchema), title: stringSchema, facts: arrayOf(stringSchema), entries: arrayOf(entry) });
 
-/** A ticket's History as the hub builds it, with the filter chips' categories. */
+/** A ticket's History as the server builds it, with the filter chips' categories. */
 export interface TicketHistory {
   view: HistoryView;
   categories: HistoryCategory[];
@@ -82,7 +82,7 @@ export const TICKET_HISTORY: Route<{ ticketId: number }, TicketHistory> = {
   timeoutMs: COMMAND_MS,
 };
 
-/** A change to the tabs the hub keeps for the page's work item; a field left out keeps what is kept. */
+/** A change to the tabs the server keeps for the page's work item; a field left out keeps what is kept. */
 export type TabsChange = {
   workItemId: number;
   /** The column's tab for the work item, `console` or `artifact:<path>`, or null for none. */

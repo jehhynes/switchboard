@@ -30,14 +30,14 @@ const RECORDS: ReportRecords = {
 const SUPERSEDED: ReportRecords = { ...RECORDS, latest: null };
 
 describe('the report tools (target-architecture.md § 5.4)', () => {
-  it('give every contract the hub wrote before the registry, byte for byte', () => {
+  it('give every contract the server wrote before the registry, byte for byte', () => {
     const contracts = fixture<{ provider: 'claude' | 'codex'; reports: string[]; contract: string }[]>('contracts.json');
 
     expect(contracts.length).toBeGreaterThan(60);
     const harness = new Harness();
 
     for (const { provider, reports, contract } of contracts) {
-      expect(sessionContract('s-1', 'node "C:/h/hub.js" report', reports, harness.instructions(provider)!.ask, tools)).toBe(contract);
+      expect(sessionContract('s-1', 'node "C:/h/server.js" report', reports, harness.instructions(provider)!.ask, tools)).toBe(contract);
     }
   });
 
@@ -213,7 +213,7 @@ describe('a report tool added by registration alone', () => {
     h.triaged(triage, 'dev:finish');
     const [start] = h.act({ type: 'start', workItemId: 1 });
 
-    expect(start).toMatchObject({ type: 'start-session', contract: expect.stringContaining('/hub.js" report acme s1 --note <text>, when acme asks for a note.\n') });
+    expect(start).toMatchObject({ type: 'start-session', contract: expect.stringContaining('/server.js" report acme s1 --note <text>, when acme asks for a note.\n') });
   });
 
   it('applies its transition and records the report in History; a session that started before it was registered is refused', () => {

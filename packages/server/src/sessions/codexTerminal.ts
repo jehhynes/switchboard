@@ -51,7 +51,7 @@ export function noCodexTerminal(session: Session): string | null {
 /**
  * Codex's own terminal app held in the terminal holder for an app-server session (architecture.md § Codex runner), started the first time a
  * console asks for it and ended with the session: `codex resume --no-alt-screen --remote <control socket> <thread>`, a second client of the
- * thread the hub drives, under the Switchboard session ID. A start and an end of one session run one at a time, in the order asked.
+ * thread the server drives, under the Switchboard session ID. A start and an end of one session run one at a time, in the order asked.
  */
 export class CodexTerminals {
   readonly #queues = new Map<string, Promise<unknown>>();

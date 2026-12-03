@@ -1,7 +1,7 @@
 import { afterEach, beforeEach } from 'vitest';
 
 /**
- * The extension's warnings that a hub answer did not parse by its route's declaration (hub.ts `parsedAnswer`). A stub's answer that the
+ * The extension's warnings that a server answer did not parse by its route's declaration (server.ts `parsedAnswer`). A stub's answer that the
  * declaration refuses fails its test, so a stub cannot drift from the route it stands in for; a test that sends one on purpose replaces
  * `console.warn` with its own implementation, which never reaches this one.
  */
@@ -25,6 +25,6 @@ afterEach(() => {
   consoleWarn = null;
 
   if (undeclared.length > 0) {
-    throw new Error(`The test's hub stub gave the extension an answer its declaration refuses:\n${undeclared.join('\n')}`);
+    throw new Error(`The test's server stub gave the extension an answer its declaration refuses:\n${undeclared.join('\n')}`);
   }
 });

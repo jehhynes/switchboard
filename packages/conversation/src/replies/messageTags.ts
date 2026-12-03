@@ -1,6 +1,6 @@
 /**
  * The tags Switchboard puts before a message it types (architecture.md § Dictation): it was dictated; also `[partial]`, `[spoken]`,
- * `[expressive]` and the interruption note, which builds before the hub's dictation and spoken replies were removed typed, so a message such a hub
+ * `[expressive]` and the interruption note, which builds before the server's dictation and spoken replies were removed typed, so a message such a server
  * typed still matches its transcript line.
  */
 const MESSAGE_TAGS = /^\s*(?:\[(?:spoken|expressive|voice|partial)\][ \t]*)+(?:\[(?:interrupted your reply (?:before its first words|after: "[^"]*"(?:; unspoken: "[^"]*")?)|heard all of your reply but: "[^"]*")\][ \t]*)?/i;

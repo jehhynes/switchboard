@@ -1,20 +1,20 @@
 import { isAbsolute, join, resolve } from 'node:path';
 
-/** The Switchboard folder holds state, the hub bundle and its log, and settings and playbooks unless a config folder is set. */
+/** The Switchboard folder holds state, the server bundle and its log, and settings and playbooks unless a config folder is set. */
 export function switchboardFolderOf(home: string): string {
   return join(home, '.switchboard');
 }
 
-export function hubRecordPath(home: string): string {
-  return join(switchboardFolderOf(home), 'hub.json');
+export function serverRecordPath(home: string): string {
+  return join(switchboardFolderOf(home), 'server.json');
 }
 
-export function hubLogPath(home: string): string {
-  return join(switchboardFolderOf(home), 'hub.log');
+export function serverLogPath(home: string): string {
+  return join(switchboardFolderOf(home), 'server.log');
 }
 
-export function hubBundlePath(home: string): string {
-  return join(switchboardFolderOf(home), 'hub.js');
+export function serverBundlePath(home: string): string {
+  return join(switchboardFolderOf(home), 'server.js');
 }
 
 

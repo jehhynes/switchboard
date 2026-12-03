@@ -204,7 +204,7 @@ describe('listenExtension', () => {
       expect(fake.calls).toEqual([]);
     });
 
-    it('serves no snooze route when the hub gives no snooze handler', async () => {
+    it('serves no snooze route when the server gives no snooze handler', async () => {
       httpServer = await listenExtension(0, routes({}));
 
       expect((await post(httpServer.port, JSON.stringify({ url: ISSUE, until: null }), { Origin: EXTENSION, 'Content-Type': JSON_TYPE })).status).toBe(404);

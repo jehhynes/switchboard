@@ -71,7 +71,7 @@ describe('pageActions', () => {
     expect(pageActionEvent(middle, { id: 'move-to-top' }, { until: null, comment: null })).toEqual({ event: { type: 'move', workItemId: ids[1], after: null } });
   });
 
-  it("asks for the control's input text, sets it and a changed choice as the hub's own fields, and refuses a blank text or a choice not offered", () => {
+  it("asks for the control's input text, sets it and a changed choice as the server's own fields, and refuses a blank text or a choice not offered", () => {
     const row = rowOf(item(1, { status: 'unstarted', playbook: 'dev:build', playbookChoices: ['dev:build', 'dev:fix'] }));
     const guided = pageActions(row).find((one) => one.label === 'Start with guidance…')!;
 

@@ -92,7 +92,7 @@ export interface TabKind extends StripKind {
    */
   readonly everyLayout?: true;
   /**
-   * How the hub keeps it as the operator's choice for the open work item (`page-tabs`): by its address's `t`, which `reopen` shows again as no
+   * How the server keeps it as the operator's choice for the open work item (`page-tabs`): by its address's `t`, which `reopen` shows again as no
    * choice of the operator's while it applies, false otherwise; or as no tab (`clears`), so the work item opens by the opening rules again.
    * None for a tab that lasts only while the page shows the work item.
    */

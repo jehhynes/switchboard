@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "Domain types, paths and contracts shared by the hub and the extension. Must not import vscode.",
+  "description": "Domain types, paths and contracts shared by the server and the extension. Must not import vscode.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -33,10 +33,10 @@
       "types": "./dist/folders/answers.d.ts",
       "default": "./dist/folders/answers.js"
     },
-    "./hubRecord": {
-      "source": "./src/folders/hubRecord.ts",
-      "types": "./dist/folders/hubRecord.d.ts",
-      "default": "./dist/folders/hubRecord.js"
+    "./serverRecord": {
+      "source": "./src/folders/serverRecord.ts",
+      "types": "./dist/folders/serverRecord.d.ts",
+      "default": "./dist/folders/serverRecord.js"
     },
     ".": {
       "source": "./src/index.ts",

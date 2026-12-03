@@ -74,7 +74,7 @@ export function handledBody(argv: readonly string[], tools: Registry<ReportTool>
   return argv[0] === 'handled' ? (cliBody(tools.get('handled')!, argv, null) as { sessionId: string; url: string; releaseKey: string | null } | null) : null;
 }
 
-/** A body from `report <kind> <sessionId> …` for a report the hub takes at `/report`, or null for bad usage. `root` is the Git Bash root the CLI ran under. */
+/** A body from `report <kind> <sessionId> …` for a report the server takes at `/report`, or null for bad usage. `root` is the Git Bash root the CLI ran under. */
 export function reportBody(argv: readonly string[], root: string | null = null, tools: Registry<ReportTool> = reportTools()): Record<string, unknown> | null {
   const kind = argv[0];
   const entry = kind === undefined ? undefined : tools.get(kind);
@@ -106,7 +106,7 @@ function cliValue(type: ArgType, raw: string, root: string | null): string {
 
 /**
  * The session ID and the arguments of `report <kind> <sessionId> …`, as the report's arguments declare them, or null for bad usage: a missing
- * argument, a flag given without a value, or a value the hub would refuse.
+ * argument, a flag given without a value, or a value the server would refuse.
  */
 function cliBody(entry: ReportTool, argv: readonly string[], root: string | null): Record<string, unknown> | null {
   const sessionId = argv[1];

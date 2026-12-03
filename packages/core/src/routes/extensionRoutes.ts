@@ -1,4 +1,4 @@
-// The browser extension's routes (architecture.md § Browser extension), each served on the hub's extension port under its name and
+// The browser extension's routes (architecture.md § Browser extension), each served on the server's extension port under its name and
 // on the web page's origin under `/v1/browser/`. The extension's service worker calls them; the page does not.
 import { MARK_TITLES } from '../list/group.js';
 import type { BoardTicket, Group, Mark } from '../list/group.js';
@@ -15,13 +15,13 @@ export function loopbackPath(route: ExtensionRoute<unknown, unknown>): string {
   return `/${route.path.slice(EXTENSION_PATH.length)}`;
 }
 
-/** A route of the browser extension's, which the hub serves on both ports. */
+/** A route of the browser extension's, which the server serves on both ports. */
 export type ExtensionRoute<I, O, M extends 'GET' | 'POST' = 'GET' | 'POST'> = Route<I, O, M> & { access: { extension: true } };
 
 /** No page key, from this computer's extension port or with the page's sign-in from a paired device. */
 const access = { localOnly: false, extension: true } as const;
 
-/** A read's query, whose parameters the hub ignores. */
+/** A read's query, whose parameters the server ignores. */
 const noInput: Schema<Record<string, never>> = objectOf<Record<string, never>>({});
 
 const url: Schema<string> = { parse: (value) => (typeof value === 'string' && value !== '' ? { value } : { error: 'Expected a URL.' }) };
@@ -40,7 +40,7 @@ const boardTicket = objectOf<BoardTicket>({
   url: stringSchema,
   playbook: nullOr(stringSchema),
   group: oneOf<Group>('blocked', 'review', 'progress', 'unstarted', 'done'),
-  // A hub older than the mark, the stripe, R69's links or R121's work item sends none of them.
+  // A server older than the mark, the stripe, R69's links or R121's work item sends none of them.
   mark: absentOr(nullOr(oneOf<Mark>(...(Object.keys(MARK_TITLES) as Mark[])))),
   snoozed: booleanSchema,
   stripe: absentOr(nullOr(oneOf('error', 'warning', 'turn'))),
@@ -58,7 +58,7 @@ export const BOARD_TICKETS: ExtensionRoute<Record<string, never>, { cards: Board
   timeoutMs: READ_MS,
 };
 
-/** What the hub answers a snooze or unsnooze it did; 404 for a URL no ticket in scope has, 409 with the core's refusal. */
+/** What the server answers a snooze or unsnooze it did; 404 for a URL no ticket in scope has, 409 with the core's refusal. */
 const done = objectOf<{ done: true }>({ done: trueSchema });
 
 export type UrlSnooze = { url: string; until: number | null };
@@ -90,7 +90,7 @@ export type IframeState = {
   origins?: string[];
 };
 
-/** Whether embedded link tabs are on, and on the extension port the page origins the hub vouches for (PRD R69, R125). */
+/** Whether embedded link tabs are on, and on the extension port the page origins the server vouches for (PRD R69, R125). */
 export const IFRAME: ExtensionRoute<Record<string, never>, IframeState, 'GET'> = {
   method: 'GET',
   path: `${EXTENSION_PATH}iframe`,

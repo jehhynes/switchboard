@@ -67,7 +67,7 @@ export function renderBanner(view: ConnectionView, now: number): VNode | null {
 
 /**
  * In the page's place: Can't reach Switchboard while a page that never connected is offline, with Start Switchboard on this computer only, which
- * can start it; Signed out once the hub says this browser's sign-in is gone. No work items show on either, since the page keeps none.
+ * can start it; Signed out once the server says this browser's sign-in is gone. No work items show on either, since the page keeps none.
  */
 export function renderScreen(view: ConnectionView, local: boolean, now: number): VNode | null {
   if (view.state === 'signedOut') {
@@ -76,7 +76,7 @@ export function renderScreen(view: ConnectionView, local: boolean, now: number):
         <div class="conn-screen-body">
           <img class="conn-screen-icon" src="icon-192.png" alt="" width="48" height="48" />
           <h2>Signed out</h2>
-          <p>{local ? 'This browser is signed out. Run node ~/.switchboard/hub.js web on this computer and open the link it prints.' : 'This device is signed out. Pair it again to continue.'}</p>
+          <p>{local ? 'This browser is signed out. Run node ~/.switchboard/server.js web on this computer and open the link it prints.' : 'This device is signed out. Pair it again to continue.'}</p>
           {local ? null : (
             <a class="conn-primary" href="/page/">
               Pair again
@@ -110,7 +110,7 @@ export function renderScreen(view: ConnectionView, local: boolean, now: number):
   );
 }
 
-/** The hub runs another build: the page reloads only when asked, so nothing typed, picked or playing is lost by surprise. */
+/** The server runs another build: the page reloads only when asked, so nothing typed, picked or playing is lost by surprise. */
 export function renderUpdate(view: ConnectionView): VNode | null {
   return !view.update || view.state === 'signedOut' ? null : (
     <div class="conn-update" role="status">

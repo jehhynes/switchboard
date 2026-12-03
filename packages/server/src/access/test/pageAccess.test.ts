@@ -14,7 +14,7 @@ import { until } from '../../test/helpers.js';
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hub-page-'));
+  dir = mkdtempSync(join(tmpdir(), 'server-page-'));
 });
 
 afterEach(() => {
@@ -124,7 +124,7 @@ describe('PageAccess', () => {
     expect(access.exchange('never-given')).toBeNull();
   });
 
-  it('remembers a sign-in across a hub restart by its hash only, until it goes unused for 30 days, renewing it with use', () => {
+  it('remembers a sign-in across a server restart by its hash only, until it goes unused for 30 days, renewing it with use', () => {
     let now = 1_000;
     const first = new PageAccess(store.access, () => now);
     const cookie = first.exchange(first.token())!;
@@ -133,7 +133,7 @@ describe('PageAccess', () => {
     expect(store.access.pageSession(hash)).toMatchObject({ createdAt: 1_000, usedAt: 1_000, host: null, login: null });
     expect(store.access.pageSession(cookie)).toBeNull();
 
-    // A new hub reads the same store; its tokens are its own.
+    // A new server reads the same store; its tokens are its own.
     const second = new PageAccess(store.access, () => now);
 
     now += PAGE_SESSION_MS - 1;
@@ -243,7 +243,7 @@ describe('remote access', () => {
     expect(pageOrigin({ host: 'pc.tail.ts.net' }, '127.0.0.1', 5000, remote)).toEqual({ refused: 'The page is served only as 127.0.0.1 or localhost.' });
     expect(pageOrigin(proxied, '127.0.0.1', 5000, remote)).toEqual({ host: 'pc.tail.ts.net', login: 'alex@example.com', origin: 'https://pc.tail.ts.net' });
     expect(pageOrigin({ ...proxied, host: 'PC.tail.ts.net:443', 'x-forwarded-host': 'PC.tail.ts.net:443' }, '::ffff:127.0.0.1', 5000, remote)).toMatchObject({ host: 'pc.tail.ts.net', origin: 'https://pc.tail.ts.net' });
-    // A peer that is not this computer is refused, though the hub listens on the loopback only.
+    // A peer that is not this computer is refused, though the server listens on the loopback only.
     expect(pageOrigin({ host: '127.0.0.1:5000' }, '192.168.1.5', 5000, remote)).toHaveProperty('refused');
     // A proxied request is never local, even when it names the loopback, so a tailnet client cannot pass for this computer.
     expect(pageOrigin({ ...proxied, host: '127.0.0.1:5000', 'x-forwarded-host': '127.0.0.1:5000' }, '127.0.0.1', 5000, remote)).toHaveProperty('refused');

@@ -3,18 +3,18 @@ import { join } from 'node:path';
 import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { hubRecordPath, parseHubRecord, Store, switchboardFolderOf } from '@switchboard/core';
+import { serverRecordPath, parseServerRecord, Store, switchboardFolderOf } from '@switchboard/core';
 import type { BoardTicket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { findHub } from '../discover.js';
+import { findServer } from '../discover.js';
 import { buildOf } from '../../install/bundle.js';
 import { call } from '../http.js';
-import { holdHubLock, releaseHubLock } from '../hubLock.js';
+import { holdServerLock, releaseServerLock } from '../serverLock.js';
 import { PageAccess } from '../../access/pageAccess.js';
 import { handoverPath, writeHandover } from '../restart.js';
 import { runServer } from '../serve.js';
 import { readStopped } from '../supervise.js';
-import type { HubApp, ServeResult, ServeOptions, Served } from '../serve.js';
+import type { ServerApp, ServeResult, ServeOptions, Served } from '../serve.js';
 import { openStream, tempHome, until } from '../../test/helpers.js';
 
 export let home: string;
@@ -41,7 +41,7 @@ afterEach(async () => {
 });
 
 /** An app with the web page, whose one page key is `key-1`. */
-export function pageApp(overrides: Partial<HubApp> = {}): HubApp {
+export function pageApp(overrides: Partial<ServerApp> = {}): ServerApp {
   return {
     post: {},
     busy: () => false,
@@ -55,7 +55,7 @@ export function pageApp(overrides: Partial<HubApp> = {}): HubApp {
   };
 }
 
-/** Signs in to the hub's page with a one-time link and opens a page's conversation stream with the cookie. */
+/** Signs in to the server's page with a one-time link and opens a page's conversation stream with the cookie. */
 export async function openPageStream(record: { port: number; token: string }): Promise<{ close(): void } | null> {
   const link = new URL(JSON.parse((await call(record.port, 'POST', '/page/link', record.token))!.body).url);
   const signIn = await new Promise<string>((resolve) => request({ host: '127.0.0.1', port: record.port, path: `${link.pathname}${link.search}` }, (response) => (response.resume(), resolve(String(response.headers['set-cookie']).split(';')[0]!))).end());
@@ -75,28 +75,28 @@ export async function serve(options: Partial<ServeOptions> = {}): Promise<ServeR
 
 export function served(result: ServeResult): Served {
   if (!('served' in result)) {
-    throw new Error('expected a served hub');
+    throw new Error('expected a served server');
   }
 
   return result.served;
 }
 
-/** A record of a hub that no longer answers: its port is this test's server, which answers as something other than a hub. */
+/** A record of a server that no longer answers: its port is this test's server, which answers as something other than a server. */
 export async function writeStale(): Promise<void> {
-  const other = createHttpServer((_request, response) => response.writeHead(404).end('not a hub'));
+  const other = createHttpServer((_request, response) => response.writeHead(404).end('not a server'));
 
   await new Promise<void>((done) => other.listen(0, '127.0.0.1', done));
   servers.push(other);
   mkdirSync(switchboardFolderOf(home), { recursive: true });
   writeFileSync(
-    hubRecordPath(home),
+    serverRecordPath(home),
     JSON.stringify({ protocol: 1, version: '0.0.1', build: 'old', port: (other.address() as { port: number }).port, token: 'stale', pid: 1, startedAt: '2026-01-01T00:00:00.000Z' }),
   );
 }
 
 export function recordOnDisk() {
   try {
-    return parseHubRecord(readFileSync(hubRecordPath(home), 'utf8'));
+    return parseServerRecord(readFileSync(serverRecordPath(home), 'utf8'));
   } catch {
     return null;
   }

@@ -7,10 +7,10 @@ import type { Schema } from '@switchboard/core/schema';
 import { pageRowSchema } from './events.js';
 import type { PageRow } from './index.js';
 
-/** A command's answer once the hub did it. */
+/** A command's answer once the server did it. */
 const done: Schema<{ done: true }> = { parse: (value) => (isObject(value) && value['done'] === true ? { value: { done: true } } : { error: 'Expected {done}.' }) };
 
-/** Turns one source on or off; 409 with the hub's refusal, such as an unknown source. */
+/** Turns one source on or off; 409 with the server's refusal, such as an unknown source. */
 export const SOURCE_SET: Route<{ name: string; enabled: boolean }, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-source`,
@@ -25,7 +25,7 @@ export const SOURCE_SET: Route<{ name: string; enabled: boolean }, { done: true 
   timeoutMs: COMMAND_MS,
 };
 
-/** Polls each source that is on now; 409 with the hub's refusal, such as no source on. */
+/** Polls each source that is on now; 409 with the server's refusal, such as no source on. */
 export const SOURCES_POLL: Route<Record<string, never>, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-poll`,

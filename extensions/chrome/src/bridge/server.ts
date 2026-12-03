@@ -1,7 +1,7 @@
 import { BOARD_TICKETS, IFRAME, SNOOZE, SNOOZED, UNSNOOZE, loopbackPath } from '@switchboard/core/extensionRoutes';
 import type { ExtensionRoute } from '@switchboard/core/extensionRoutes';
 
-/** The hub's extension port; equal to `EXTENSION_PORT` in @switchboard/core and the manifest's host permission. */
+/** The server's extension port; equal to `EXTENSION_PORT` in @switchboard/core and the manifest's host permission. */
 export const EXTENSION_PORT = 47615;
 
 /** An extension route's address on this computer's extension port. */
@@ -10,7 +10,7 @@ export function loopbackUrl(route: ExtensionRoute<unknown, unknown>): string {
 }
 
 /**
- * A hub answer parsed by its route's declaration, or null when the declaration refuses it, which the extension warns of, as the page does, so a
+ * A server answer parsed by its route's declaration, or null when the declaration refuses it, which the extension warns of, as the page does, so a
  * test's stub cannot drift from the route it stands in for.
  */
 export function parsedAnswer<O>(route: ExtensionRoute<unknown, O>, body: unknown): O | null {
@@ -37,7 +37,7 @@ export async function withinDeadline<T>(route: ExtensionRoute<unknown, unknown>,
       work(deadline.signal),
       new Promise<never>((_, fail) => {
         timer = setTimeout(() => {
-          fail(new Error('The hub did not answer.'));
+          fail(new Error('The server did not answer.'));
           deadline.abort();
         }, route.timeoutMs);
       }),
@@ -50,9 +50,9 @@ export async function withinDeadline<T>(route: ExtensionRoute<unknown, unknown>,
 /** Fetches a URL with the signal that ends the call at its deadline. */
 export type FetchWithSignal = (url: string, signal: AbortSignal) => Promise<Response>;
 
-/** Where the extension reads and posts to the hub. */
-export interface HubRoutes {
-  /** The web page's HTTPS origin on another device (PRD R121), or null for the hub on this computer. */
+/** Where the extension reads and posts to the server. */
+export interface ServerRoutes {
+  /** The web page's HTTPS origin on another device (PRD R121), or null for the server on this computer. */
   origin: string | null;
   snoozed: string;
   cards: string;
@@ -60,8 +60,8 @@ export interface HubRoutes {
   unsnooze: string;
 }
 
-/** The hub on this computer: its extension port. */
-export const LOCAL_ROUTES: HubRoutes = {
+/** The server on this computer: its extension port. */
+export const LOCAL_ROUTES: ServerRoutes = {
   origin: null,
   snoozed: loopbackUrl(SNOOZED),
   cards: loopbackUrl(BOARD_TICKETS),
@@ -71,8 +71,8 @@ export const LOCAL_ROUTES: HubRoutes = {
 
 
 /**
- * The web page's origin on this computer, such as `http://127.0.0.1:47616`, the first origin the hub's `GET /iframe` vouches for; null when the
- * hub does not answer or names none. The extension cannot read `hub.json`, and the page's port is a setting.
+ * The web page's origin on this computer, such as `http://127.0.0.1:47616`, the first origin the server's `GET /iframe` vouches for; null when the
+ * server does not answer or names none. The extension cannot read `server.json`, and the page's port is a setting.
  */
 export async function readLocalPage(fetchUrl: FetchWithSignal): Promise<string | null> {
   try {
@@ -88,11 +88,11 @@ export async function readLocalPage(fetchUrl: FetchWithSignal): Promise<string |
   }
 }
 
-/** The file the hub adds to a copy it gives another device, naming its web page's origin (architecture.md § Browser extension). */
+/** The file the server adds to a copy it gives another device, naming its web page's origin (architecture.md § Browser extension). */
 export const REMOTE_FILE = 'remote.json';
 
-/** The hub reached through the web page's origin on another device, whose browser routes take the page's sign-in cookie. */
-export function remoteRoutes(origin: string): HubRoutes {
+/** The server reached through the web page's origin on another device, whose browser routes take the page's sign-in cookie. */
+export function remoteRoutes(origin: string): ServerRoutes {
   return { origin, snoozed: `${origin}${SNOOZED.path}`, cards: `${origin}${BOARD_TICKETS.path}`, snooze: `${origin}${SNOOZE.path}`, unsnooze: `${origin}${UNSNOOZE.path}` };
 }
 
@@ -100,7 +100,7 @@ export function remoteRoutes(origin: string): HubRoutes {
  * The routes the extension's own `remote.json` names: the remote ones for an HTTPS origin, the loopback ones when the file is missing, as in the
  * build loaded from `dist`, or holds anything else.
  */
-export async function readRoutes(fetchUrl: (url: string) => Promise<Response>, url: string): Promise<HubRoutes> {
+export async function readRoutes(fetchUrl: (url: string) => Promise<Response>, url: string): Promise<ServerRoutes> {
   try {
     const response = await fetchUrl(url);
     const body: unknown = response.ok ? await response.json() : null;
@@ -112,8 +112,8 @@ export async function readRoutes(fetchUrl: (url: string) => Promise<Response>, u
   }
 }
 
-/** The URLs of snoozed tickets, or null when the hub does not answer by the route's deadline or answers with something else (PRD R56). */
-export async function readSnoozed(fetchUrl: FetchWithSignal, routes: HubRoutes = LOCAL_ROUTES): Promise<string[] | null> {
+/** The URLs of snoozed tickets, or null when the server does not answer by the route's deadline or answers with something else (PRD R56). */
+export async function readSnoozed(fetchUrl: FetchWithSignal, routes: ServerRoutes = LOCAL_ROUTES): Promise<string[] | null> {
   try {
     return await withinDeadline(SNOOZED, async (signal) => {
       const response = await fetchUrl(routes.snoozed, signal);

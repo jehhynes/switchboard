@@ -117,7 +117,7 @@ export function transcriptDetails(path: string | null): { model: string | null; 
 
 /**
  * A Claude session's context size, read from its transcript (architecture.md § Context meter): the latest main-chain request's size, the first
- * time from the last `CONTEXT_TAIL_BYTES` of the file and then from what was appended, so a hub restart reads it again without a turn, and the
+ * time from the last `CONTEXT_TAIL_BYTES` of the file and then from what was appended, so a server restart reads it again without a turn, and the
  * size its latest automatic compaction happened at, the session's own threshold. A new transcript file, after `/clear` or a resume, starts
  * unknown.
  */

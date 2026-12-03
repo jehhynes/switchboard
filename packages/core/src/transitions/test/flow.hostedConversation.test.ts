@@ -10,7 +10,7 @@ function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Ext
   return actions[0] as Extract<FlowAction, { type: T }>;
 }
 
-/** An empty standalone session started and its start confirmed, as the hub does for the page's New session. */
+/** An empty standalone session started and its start confirmed, as the server does for the page's New session. */
 function conversation(h: Harness): string {
   const start = only(h.act({ type: 'new-session', repoRoot: 'D:/git/support' }), 'start-session');
 

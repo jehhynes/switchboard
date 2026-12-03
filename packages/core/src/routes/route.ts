@@ -1,4 +1,4 @@
-// A hub route declared once, which the hub's router serves and the web page calls (architecture.md § Web page).
+// A server route declared once, which the server's router serves and the web page calls (architecture.md § Web page).
 import type { Schema } from './schema.js';
 
 /**
@@ -20,7 +20,7 @@ export const COMMAND_MS = 20_000;
 export const NAVIGATION_MS = 10_000;
 /** One try of a message's send, which the page tries again with the same `opId` on a transient failure. */
 export const SEND_TRY_MS = 10_000;
-/** The context meter's details: Claude's plan usage comes from a Claude Code process the hub gives 30 s. */
+/** The context meter's details: Claude's plan usage comes from a Claude Code process the server gives 30 s. */
 export const CONTEXT_DETAILS_MS = 40_000;
 /** An upload, which a slow phone connection needs for a large file. */
 export const UPLOAD_MS = 120_000;
@@ -29,7 +29,7 @@ export const UPLOAD_MS = 120_000;
 export const MAX_MESSAGE_CHARS = 10_000;
 
 /**
- * Why the hub refused a request, sent as a refusal's `code` beside its `error` text, so a client acts on the code and the text may change.
+ * Why the server refused a request, sent as a refusal's `code` beside its `error` text, so a client acts on the code and the text may change.
  * A refusal of the route's own work, such as the flow's refusal of a row action, has text only.
  */
 export const REFUSAL = {
@@ -43,7 +43,7 @@ export const REFUSAL = {
   device: 'device-not-allowed',
   /** A local-only route from a paired device (403). */
   localOnly: 'local-only',
-  /** A page key no open page holds, as after its stream ended or the hub restarted (403). */
+  /** A page key no open page holds, as after its stream ended or the server restarted (403). */
   pageClosed: 'page-closed',
   /** A page key that another sign-in or address holds (403). */
   otherSignIn: 'other-sign-in',
@@ -63,7 +63,7 @@ export type RefusalCode = (typeof REFUSAL)[keyof typeof REFUSAL];
 export const PAGE_COMMAND_PATH = '/v1/conversation/';
 
 /**
- * A page route: its path, the input the hub parses, the answer the page parses, who may call it and the page's deadline. A `POST`'s input is its
+ * A page route: its path, the input the server parses, the answer the page parses, who may call it and the page's deadline. A `POST`'s input is its
  * JSON body; a `GET`'s is its query, each parameter's text by its name, and its answer may carry an `ETag` the page sends back.
  */
 export interface Route<I, O, M extends 'GET' | 'POST' = 'GET' | 'POST'> {

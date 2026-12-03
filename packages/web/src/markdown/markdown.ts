@@ -637,7 +637,7 @@ function linkify(html: string, base?: (path: string) => string | null, link?: (h
 
 /**
  * A picture in its frame (`.picture`), with a note in its place, shown by the page when it cannot show the picture (`watchPictures`): when the
- * source names no file the page may read (`to` null), the hub refuses or lacks it, or it is on the web, which the page's CSP blocks. The
+ * source names no file the page may read (`to` null), the server refuses or lacks it, or it is on the web, which the page's CSP blocks. The
  * note names the picture by its alt text or file name, gives its source as a tooltip, and opens a web picture in a browser tab. `src`,
  * `alt` and `rest` are markdown-it's escaped attributes; `to` is escaped.
  */

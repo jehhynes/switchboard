@@ -1,4 +1,4 @@
-// The page's requests to its hub (architecture.md § Web page, Requests): every one ends within its timeout, so no lock waits on a hung
+// The page's requests to its server (architecture.md § Web page, Requests): every one ends within its timeout, so no lock waits on a hung
 // connection, and every failure reads as one plain sentence.
 
 import { REFUSAL } from '@switchboard/core/route';
@@ -9,15 +9,15 @@ export { COMMAND_MS, NAVIGATION_MS, READ_MS } from '@switchboard/core/route';
 export const RETRY_MS = [500, 1_000, 2_000, 4_000];
 
 /**
- * Why a request failed: no answer (`network`), none in time (`timeout`), the hub restarting or not behind `tailscale serve` (`unavailable`:
- * 502, 503, 504), the browser signed out (401), the hub refusing (`refused`: 403 or 409, with its reason), or anything else (`bad`).
+ * Why a request failed: no answer (`network`), none in time (`timeout`), the server restarting or not behind `tailscale serve` (`unavailable`:
+ * 502, 503, 504), the browser signed out (401), the server refusing (`refused`: 403 or 409, with its reason), or anything else (`bad`).
  */
 export type Failure = 'network' | 'timeout' | 'unavailable' | 'signedOut' | 'refused' | 'bad';
 
-/** What the page says for the hub's refusal of a command for a scope generation the page has not caught up with (`REFUSAL.scopeChanged`). */
+/** What the page says for the server's refusal of a command for a scope generation the page has not caught up with (`REFUSAL.scopeChanged`). */
 const CONVERSATION_CHANGED = 'You switched to another session, so that was not done. Try again.';
 
-/** What a failure says when the hub gave no reason of its own. */
+/** What a failure says when the server gave no reason of its own. */
 export const FAILURE_TEXT: Record<Failure, string> = {
   network: 'Switchboard is not reachable. Try again.',
   timeout: 'That took too long. Try again.',
@@ -181,11 +181,11 @@ async function once(fetcher: typeof fetch, url: string, init: RequestInit): Prom
     console.warn(`Switchboard: ${url} answered ${response.status}: ${String(body['error'] ?? '')}`);
   }
 
-  // The hub's own reason stands for a refusal or a bad request; an unreachable or restarting hub, or a proxy's empty 502, reads plainly.
+  // The server's own reason stands for a refusal or a bad request; an unreachable or restarting server, or a proxy's empty 502, reads plainly.
   if (failure === 'unavailable' || failure === 'signedOut') {
     body = { ...body, error: FAILURE_TEXT[failure] };
   } else if (failure !== null && typeof body['error'] !== 'string') {
-    // With no reason from the hub, the status is the only clue left (the operator's decision, 2026-11-25).
+    // With no reason from the server, the status is the only clue left (the operator's decision, 2026-11-25).
     body = { ...body, error: FAILURE_TEXT[failure].replace(/^([^.]*)\./, `$1 (status ${response.status}).`) };
   } else if (body['code'] === REFUSAL.scopeChanged) {
     body = { ...body, error: CONVERSATION_CHANGED };

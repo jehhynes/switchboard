@@ -65,7 +65,7 @@ describe('schedules (PRD R82)', () => {
     expect(items(h, 'review')).toMatchObject([{ playbook: 'ops:review', status: 'unstarted', queuedAt: null }]);
   });
 
-  it('runs once for every time that passed while the hub was stopped', () => {
+  it('runs once for every time that passed while the server was stopped', () => {
     const h = harness({ review: { playbook: 'ops:review', repoRoot: 'D:/git/research', every: 'day', day: null, at: 9 * 60 } });
     tick(h, at(12, 8));
 
@@ -229,7 +229,7 @@ describe('schedules (PRD R82)', () => {
       // The schema before schedule states: the definition in the ticket's sourceId and the last check in its lastPolledAt, null once removed.
       const raw = legacyDb(path);
       withoutScheduleStates(raw);
-      // A removed schedule kept its last check, as the old hub cleared only its sourceId.
+      // A removed schedule kept its last check, as the old server cleared only its sourceId.
       raw.exec(`PRAGMA user_version = ${MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE scheduleStates'))};
         UPDATE tickets SET lastPolledAt = ${at(15, 10)} WHERE sourceKey = 'nightly'`);
       expect(raw.prepare("SELECT sourceKey, sourceId, lastPolledAt FROM tickets WHERE source = 'schedule' ORDER BY sourceKey").all().map((row) => ({ ...row }))).toEqual([

@@ -343,7 +343,7 @@ describe('conversation store', () => {
     store.conversations.updateMessage('m3', { delivery: 'sent', transcriptUuid: 'u3' });
     expect(store.conversations.message('m3')).toMatchObject({ delivery: 'sent', transcriptUuid: 'u3', error: null });
     expect(store.conversations.typedAwaitingTranscript('s1').map((one) => one.id)).toEqual(['m1']);
-    // The hub settles these itself, so listing them changes nothing.
+    // The server settles these itself, so listing them changes nothing.
     expect(store.conversations.openMessages().map((one) => [one.id, one.delivery, one.pastedAt, one.launch])).toEqual([['m1', 'open', 1, 'launch-1'], ['m5', 'open', 1, null], ['m6', 'open', null, null]]);
     expect(store.conversations.openMessages()).toHaveLength(3);
   });
@@ -481,7 +481,7 @@ describe('conversation store', () => {
     store.close();
   });
 
-  it('counts a typed message left uncertain by an earlier hub as sent, keeping its place', () => {
+  it('counts a typed message left uncertain by an earlier server as sent, keeping its place', () => {
     const dir = mkdtempSync(join(tmpdir(), 'store-uncertain-'));
 
     dirs.push(dir);

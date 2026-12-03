@@ -1,7 +1,7 @@
 /**
- * The hub's reading of a session's questions (PRD R103, architecture.md § Conversation view): its ledger from the store, paged back to the
+ * The server's reading of a session's questions (PRD R103, architecture.md § Conversation view): its ledger from the store, paged back to the
  * cutover, over the questions retention deleted the replies of, with the questions the operator dismissed; the cutover itself, recorded at the
- * hub's first start on this version. `questionIndex` keeps one ledger per session and conversation revision, which the runtime and the
+ * server's first start on this version. `questionIndex` keeps one ledger per session and conversation revision, which the runtime and the
  * conversation service share.
  */
 import type { ConversationQueries, PageStateQueries } from '@switchboard/core';
@@ -12,7 +12,7 @@ import type { CarriedQuestion, LedgerItem, LedgerQuestion, QuestionLedger } from
 export const QUESTIONS_SINCE = 'questionsLedgerSince';
 /** How many of a session's messages and replies a ledger read takes at a time. */
 export const QUESTION_PAGE = 100;
-/** At most this many pages are read back, so a long conversation cannot hold up the hub. */
+/** At most this many pages are read back, so a long conversation cannot hold up the server. */
 export const QUESTION_PAGES_MAX = 50;
 /** The most sessions whose ledgers `questionIndex` keeps; the one used longest ago goes first. */
 export const QUESTION_INDEX_SESSIONS = 32;

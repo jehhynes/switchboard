@@ -322,7 +322,7 @@ export interface HeardTag {
 const HEARD_TAG = /<!--\s*heard:\s*([^=\n]{1,100}?)\s*=\s*([^\n]{1,100}?)\s*-->/gi;
 
 /**
- * The heard tags of a text, which sessions wrote while the hub's dictation boosted the terms they named, and the text without them, a tag alone on
+ * The heard tags of a text, which sessions wrote while the server's dictation boosted the terms they named, and the text without them, a tag alone on
  * its line with its line, so the view still hides them. A tag in inline code or a fenced code block, as when a reply explains the rule, is text.
  */
 export function splitHeard(text: string): { heard: HeardTag[]; text: string } {

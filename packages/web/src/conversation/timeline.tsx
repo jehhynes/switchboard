@@ -192,8 +192,8 @@ function Mark({ multi, checked }: { multi: boolean; checked: boolean }) {
 let ledgerOf: { items: PageState['items']; since: number | null; dismissed: string; carried: QuestionsView['carried']; ledger: QuestionLedger } | null = null;
 
 /**
- * The question ledger of the page's conversation (PRD R103), worked out again only when its items or the hub's questions change, with the
- * questions the hub carried past retention (`carriedInto`).
+ * The question ledger of the page's conversation (PRD R103), worked out again only when its items or the server's questions change, with the
+ * questions the server carried past retention (`carriedInto`).
  */
 export function pageLedger(state: PageState): QuestionLedger {
   const since = state.questions?.since ?? null;
@@ -201,7 +201,7 @@ export function pageLedger(state: PageState): QuestionLedger {
   const carried = state.questions?.carried;
 
   if (ledgerOf === null || ledgerOf.items !== state.items || ledgerOf.since !== since || ledgerOf.dismissed !== dismissed || ledgerOf.carried !== carried) {
-    // Until the hub says where the cutover is, every card follows the rules from before it, so no old card shows open.
+    // Until the server says where the cutover is, every card follows the rules from before it, so no old card shows open.
     const ledger = questionLedger(state.items as unknown as LedgerItem[], { since: since ?? Number.POSITIVE_INFINITY, dismissed: state.questions?.dismissed ?? [] });
 
     ledgerOf = { items: state.items, since, dismissed, carried, ledger: carriedInto(ledger, carried ?? [], state.items) };
@@ -211,9 +211,9 @@ export function pageLedger(state: PageState): QuestionLedger {
 }
 
 /**
- * Adds the questions the hub carried past retention to the page's ledger, as the hub's ledger has them now, but for a reply the page still holds,
- * whose card is under it. Being the hub's current state, they are not replayed against the page's items, which may be older than it; only an
- * answer the page holds that is stored linked to one still open settles it before the hub's next `questions` event.
+ * Adds the questions the server carried past retention to the page's ledger, as the server's ledger has them now, but for a reply the page still holds,
+ * whose card is under it. Being the server's current state, they are not replayed against the page's items, which may be older than it; only an
+ * answer the page holds that is stored linked to one still open settles it before the server's next `questions` event.
  */
 function carriedInto(ledger: QuestionLedger, carried: readonly LedgerQuestion[], items: PageState['items']): QuestionLedger {
   const held = new Set(items.map((item) => item.id));
@@ -268,7 +268,7 @@ function carriedInto(ledger: QuestionLedger, carried: readonly LedgerQuestion[],
 }
 
 /**
- * The cards of the Still open section: each card the hub carried past retention, whose reply the page does not hold, while one of its questions
+ * The cards of the Still open section: each card the server carried past retention, whose reply the page does not hold, while one of its questions
  * is open or its answer is still being sent, in ask order.
  */
 export function stillOpenCards(state: PageState, ledger: QuestionLedger = pageLedger(state)): string[] {

@@ -42,7 +42,7 @@ describe('the typed client', () => {
     warn.mockRestore();
   });
 
-  it("passes a refusal through with the hub's reasons", async () => {
+  it("passes a refusal through with the server's reasons", async () => {
     const refusal = { status: 409, body: { errors: ['settings.json changed on disk after the editor read it.'] } };
 
     expect(await call(posting(refusal).post, SETTINGS_SAVE, { value: {}, version: 'v1', configDir: 'C:/c' })).toEqual({ failed: refusal });
@@ -125,7 +125,7 @@ describe("the typed client's reads", () => {
     expect(sent.map((one) => one.cache)).toEqual([undefined, 'no-store']);
   });
 
-  it("passes a refusal through with the hub's reason and its other fields, and says why when the hub gave none", async () => {
+  it("passes a refusal through with the server's reason and its other fields, and says why when the server gave none", async () => {
     const stale = { error: 'The chosen commit is no longer on this branch.', stale: true };
 
     expect(await read(requesting(() => responding(409, stale)).deps, CHANGES, 'pk', { from: 'a'.repeat(40), to: 'b'.repeat(40) })).toEqual({ failed: { status: 409, body: stale } });
@@ -154,7 +154,7 @@ describe("the typed client's reads", () => {
     warn.mockRestore();
   });
 
-  it('answers no answer, and one past its deadline, as a failure that says the hub did not answer', async () => {
+  it('answers no answer, and one past its deadline, as a failure that says the server did not answer', async () => {
     expect(await read(requesting(() => Promise.reject(new TypeError('Failed to fetch'))).deps, TREE, 'pk', {})).toEqual({ failed: { status: 0, body: { error: 'Switchboard did not answer: TypeError: Failed to fetch' } } });
 
     const { deps, timers } = requesting(() => new Promise<Response>(() => {}));

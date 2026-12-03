@@ -1,7 +1,7 @@
 import type { Activity } from '../activity.js';
 
 /**
- * Each session's end and resume that the hub runs now, and what defers a held session's end: an attach client about to connect, or a message
+ * Each session's end and resume that the server runs now, and what defers a held session's end: an attach client about to connect, or a message
  * being typed (PRD R95). The runtime's stops and roster reads and the providers' attaches and resumes share it.
  */
 export class SessionLanes {

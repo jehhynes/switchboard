@@ -38,7 +38,7 @@ describe('Runtime', () => {
     expect(snapshot.workItems[0]).toMatchObject({ id: 1, status: 'running', ticket: { sourceKey: '8' }, triage: { playbook: 'dev:develop' }, sessions: [{ id: 's1' }] });
     expect(snapshot.playbooks).toEqual([{ name: 'dev:develop', description: 'Build it' }]);
     expect(snapshot.repoRoots).toEqual(['D:/git/widgets']);
-    expect(runtime.reportCommand).toBe(`node "${join(home, '.switchboard').replaceAll('\\', '/')}/hub.js" report`);
+    expect(runtime.reportCommand).toBe(`node "${join(home, '.switchboard').replaceAll('\\', '/')}/server.js" report`);
   });
 
   it('triages the pool, lists it oldest first, and starts the triaged playbook on a pick with fake runners', async () => {

@@ -42,7 +42,7 @@ describe("the diff viewer's item", () => {
     expect(JSON.stringify(item)).not.toContain('\\r');
   });
 
-  it('reads the patch alone when the hub left the sides out, and nothing for no patch or one that does not parse', () => {
+  it('reads the patch alone when the server left the sides out, and nothing for no patch or one that does not parse', () => {
     expect(diffItem({ path: 'a.ts', status: 'M', patch, old: null, new: null, binary: false, tooLarge: 'sides' }, 'v1')).toMatchObject({ type: 'diff' });
     expect(diffItem({ path: 'a.ts', status: 'M', patch: null, old: null, new: null, binary: true, tooLarge: null }, 'v1')).toBeNull();
     expect(diffItem({ path: 'a.ts', status: 'M', patch: 'not a patch', old: 'a', new: 'b', binary: false, tooLarge: null }, 'v1')).toBeNull();

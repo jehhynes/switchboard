@@ -106,7 +106,7 @@ describe('SessionConversation', () => {
     expect(changes.map((change) => change.type)).toEqual(['message', 'message', 'reply']);
   });
 
-  it('confirms dictated messages by their tagged lines, an earlier hub\'s [partial] line included, and hides a reply\'s heard tag', () => {
+  it('confirms dictated messages by their tagged lines, an earlier server\'s [partial] line included, and hides a reply\'s heard tag', () => {
     const { store, conversation, path, append, items, changes } = setup();
     const voice = { sessionId: 's1', workItemId: 7, origin: 'voice' as const, transcriptUuid: null, provisional: true, withdrawn: false, error: null, delivery: 'open' as const };
 
@@ -840,7 +840,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     expect(`${replies[0]!.type === 'reply' && replies[0]!.opening}`).toContain('Second part.');
   });
 
-  it('joins the lines of one API message across a hub restart, and adds none twice when the transcript is read again', () => {
+  it('joins the lines of one API message across a server restart, and adds none twice when the transcript is read again', () => {
     const { store, conversation, path, append, items } = setup();
     const block = (uuid: string, text: string) => JSON.stringify({ type: 'assistant', uuid, timestamp: iso(T0), madeBy: 'model', requestRef: 'q', message: { id: 'msg_1', role: 'assistant', model: 'claude', content: [{ type: 'text', text }] } });
     const lines = [user('u1', T0, 'Both?'), block('a1', 'First part.'), block('a2', 'Second part.')];
@@ -911,7 +911,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     expect(rewrite!.replaces).toBe(second!.id);
   });
 
-  it('names a sent message by its session as well, and links replies past lines read before a hub restart', () => {
+  it('names a sent message by its session as well, and links replies past lines read before a server restart', () => {
     const { store, conversation, path, append, items } = setup();
 
     append(chained(user('m1', T0, 'First?'), null), enqueue(T0 + 1, 'Second?'));
@@ -1031,7 +1031,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     expect(store.conversations.workItemStates(7)).toHaveLength(1);
   });
 
-  it('resumes at its checkpoint after a hub restart and imports nothing twice', () => {
+  it('resumes at its checkpoint after a server restart and imports nothing twice', () => {
     const first = setup();
 
     first.append(assistant('a1', T0, 'One.'));
@@ -1085,7 +1085,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     expect(first.items().map((item) => (item.type === 'reply' ? `${item.opening}<${item.answers}` : item.text.slice(0, 9)))).toEqual(['Question?', 'One.<m-1', 'Two.<m-1']);
   });
 
-  it('withdraws a screen copy a stopped hub left waiting when no transcript copy comes, and replaces one whose transcript copy comes', () => {
+  it('withdraws a screen copy a stopped server left waiting when no transcript copy comes, and replaces one whose transcript copy comes', () => {
     const { store, conversation, clock, path, append, items, advance, logs } = setup();
 
     conversation.readScreen(screen('● Never confirmed'));
@@ -1094,7 +1094,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     expect(items()).toMatchObject([{ source: 'screen', withdrawn: false }, { source: 'screen', withdrawn: false }]);
 
     const [never, later] = items().map((item) => (item as { id: string }).id);
-    // The hub restarts: a new process reads the same store.
+    // The server restarts: a new process reads the same store.
     const restarted = new SessionConversation('s1', 7, { store: store.conversations, now: () => clock.t, newId: () => 'n', onChange: () => {}, log: (line) => logs.push(line) });
 
     append(assistant('a1', clock.t + 100, 'Confirmed later, in full.'));
@@ -1109,7 +1109,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     expect(logs).toContain("session s1: removed a reply read from the screen, because Claude Code's transcript did not confirm it");
   });
 
-  it('grows the newest screen copy a stopped hub left in place, and lets a tagged transcript copy replace one by its opening', () => {
+  it('grows the newest screen copy a stopped server left in place, and lets a tagged transcript copy replace one by its opening', () => {
     const { store, conversation, clock, path, append, items, advance } = setup();
 
     conversation.readScreen(screen('● Done.', '  [status]', '  All good'));
@@ -1272,7 +1272,7 @@ describe('a typed message no transcript line confirms', () => {
     expect(logs.some((line) => line.startsWith("session s1: message counted as sent, but Claude Code's transcript does not show it"))).toBe(true);
   });
 
-  it('waits however long once its queue line is read, also after a hub restart, and is unconfirmed when the session ends without it', () => {
+  it('waits however long once its queue line is read, also after a server restart, and is unconfirmed when the session ends without it', () => {
     const { store, clock, conversation, path, append, changes } = setup();
 
     store.conversations.addMessage({ ...typed, id: 'm-queued', at: T0, text: 'After the agents', opId: 'op1', pastedAt: T0 });
@@ -1282,7 +1282,7 @@ describe('a typed message no transcript line confirms', () => {
     conversation.tick(true);
     expect(store.conversations.message('m-queued')).toMatchObject({ delivery: 'sent', provisional: true });
 
-    // A new hub indexes the lines read before it and finds the queue line.
+    // A new server indexes the lines read before it and finds the queue line.
     const again = new SessionConversation('s1', 7, { store: store.conversations, now: () => clock.t, newId: () => 'x', onChange: (change) => changes.push(change), log: () => {} });
 
     again.readTranscript(path);

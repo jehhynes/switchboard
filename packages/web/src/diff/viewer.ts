@@ -72,7 +72,7 @@ function lf(text: string, patch: string): string {
   return patch.includes('\r') ? text : text.replaceAll('\r\n', '\n');
 }
 
-/** The view's item for a file's diff: git's patch with both whole sides, or the patch alone when the hub left the sides out; null when it does not parse. */
+/** The view's item for a file's diff: git's patch with both whole sides, or the patch alone when the server left the sides out; null when it does not parse. */
 export function diffItem(data: DiffData, version: string): CodeViewItem<undefined> | null {
   // git's patch for one file starts with its `diff --git` line; anything else is not one.
   if (data.patch === null || !data.patch.startsWith('diff --git ')) {

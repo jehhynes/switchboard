@@ -171,11 +171,11 @@ export function linkRequest(message: unknown): LinkRequest | null {
 }
 
 /**
- * Answers the web page's link request (architecture.md § Browser extension): only the page of the hub this copy reaches is heard, a loopback
- * page for the hub on this computer, or the page's own origin for a copy on another device.
+ * Answers the web page's link request (architecture.md § Browser extension): only the page of the server this copy reaches is heard, a loopback
+ * page for the server on this computer, or the page's own origin for a copy on another device.
  */
-export async function answerLink(request: LinkRequest, origin: string | undefined, hubOrigin: string | null, open: (url: string, deadline?: number) => Promise<unknown>): Promise<{ links: true } | { opened: true } | { error: string }> {
-  const heard = origin !== undefined && (hubOrigin === null ? LOOPBACK_PAGE.test(origin) : origin === hubOrigin);
+export async function answerLink(request: LinkRequest, origin: string | undefined, serverOrigin: string | null, open: (url: string, deadline?: number) => Promise<unknown>): Promise<{ links: true } | { opened: true } | { error: string }> {
+  const heard = origin !== undefined && (serverOrigin === null ? LOOPBACK_PAGE.test(origin) : origin === serverOrigin);
 
   if (!heard) {
     return { error: 'Only the Switchboard page can ask this.' };

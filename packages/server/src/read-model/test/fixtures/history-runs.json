@@ -2026,7 +2026,7 @@
               "at": 1791378180000,
               "category": "triage",
               "icon": "circle-slash",
-              "text": "Triage cancelled because the hub stopped",
+              "text": "Triage cancelled because the server stopped",
               "lines": [
                 "Triage started"
               ],
@@ -2599,7 +2599,7 @@
               "at": 1791378360000,
               "category": "triage",
               "icon": "circle-slash",
-              "text": "Triage cancelled because the hub stopped",
+              "text": "Triage cancelled because the server stopped",
               "lines": [
                 "Pool triage discarded",
                 "Pool triage started"

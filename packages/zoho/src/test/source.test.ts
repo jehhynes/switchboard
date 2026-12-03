@@ -10,7 +10,7 @@ import type { DeskGet, DeskResult } from '../desk.js';
 import { TEAMS_TTL_MS, ZohoSource } from '../source.js';
 import { stripHtml } from '../text.js';
 
-// GitHub's link kinds, registered as the hub's composition root registers them, so the hub's link finder knows GitHub's links.
+// GitHub's link kinds, registered as the server's composition root registers them, so the server's link finder knows GitHub's links.
 linkKinds.add('github-pull-request', githubPullRequest);
 linkKinds.add('github-issue', githubIssue);
 
@@ -252,7 +252,7 @@ describe('ZohoSource.poll', () => {
 
       return detail[path] ?? { json: [] };
     });
-    // A new source for each poll, as after a hub restart or a settings reload, so only `current` names the tickets to read again.
+    // A new source for each poll, as after a server restart or a settings reload, so only `current` names the tickets to read again.
     const poll = (ids: (string | null)[]) => new ZohoSource(CONFIG, get).poll(ids.map((sourceId) => ({ sourceId }) as Ticket));
     const keys = async (ids: (string | null)[]) => ((await poll(ids)) as { tickets: { sourceKey: string }[] }).tickets.map((ticket) => ticket.sourceKey);
     const details = () => get.mock.calls.map(([path]) => path).filter((path) => /^\/tickets\/\d+$/.test(path));

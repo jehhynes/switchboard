@@ -2,17 +2,17 @@ import { MARK_GLYPHS, MARK_TITLES } from '@switchboard/core/group';
 import type { BoardTicket, Group } from '@switchboard/core/group';
 import { BOARD_TICKETS } from '@switchboard/core/extensionRoutes';
 import { PROJECT, REFRESH_MS, issueKey, itemHref, tableRows } from './board.js';
-import { LOCAL_ROUTES, parsedAnswer, withinDeadline } from '../bridge/hub.js';
-import type { FetchWithSignal, HubRoutes } from '../bridge/hub.js';
+import { LOCAL_ROUTES, parsedAnswer, withinDeadline } from '../bridge/server.js';
+import type { FetchWithSignal, ServerRoutes } from '../bridge/server.js';
 
 export const PILL = 'switchboard-pill';
 const GROUPS: Record<Group, string> = { blocked: 'Blocked on you', review: 'Ready for review', progress: 'In progress', unstarted: 'Unstarted', done: 'Done' };
 
 /**
- * The hub's board tickets (`GET /cards`), or null when the hub does not answer by the route's deadline or answers with something else, such
- * as a hub older than PRD R67.
+ * The server's board tickets (`GET /cards`), or null when the server does not answer by the route's deadline or answers with something else, such
+ * as a server older than PRD R67.
  */
-export async function readBoardTickets(fetchUrl: FetchWithSignal, routes: HubRoutes = LOCAL_ROUTES): Promise<BoardTicket[] | null> {
+export async function readBoardTickets(fetchUrl: FetchWithSignal, routes: ServerRoutes = LOCAL_ROUTES): Promise<BoardTicket[] | null> {
   try {
     return await withinDeadline(BOARD_TICKETS, async (signal) => {
       const response = await fetchUrl(routes.cards, signal);

@@ -175,7 +175,7 @@ export function relationOf(transcripts: Transcripts, nativeSessionId: string, cw
 
   const copy = transcripts.index(nativeSessionId, cwd);
 
-  // The session's transcripts are in its own project directory, so another project's are never read: reading every session's would block the hub.
+  // The session's transcripts are in its own project directory, so another project's are never read: reading every session's would block the server.
   if (copy?.key == null || copy.project !== projectSlug(session.cwd).toLowerCase()) {
     return 'unrelated';
   }

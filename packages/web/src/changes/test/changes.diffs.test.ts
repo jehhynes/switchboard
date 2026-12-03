@@ -6,7 +6,7 @@ import { startPage } from '../../main.js';
 import { keepWrap, storedWrap } from '../../files/wrapPreference.js';
 import type { PageRow } from '@switchboard/protocol';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
-import { hubAnswer } from '../../test/pageFixtures.js';
+import { serverAnswer } from '../../test/pageFixtures.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -231,7 +231,7 @@ describe('the Changes list', () => {
           ? (diffAnswers[diffPath] ?? { status: 200, body: { path: diffPath, status: 'M', patch: 'diff --git a/x b/x', old: 'a', new: 'b', binary: false, tooLarge: null } })
           : url.startsWith('/v1/conversation/changes')
             ? (answers.shift() ?? { status: 200, body: structuredClone(LIST) })
-            : { status: 200, body: hubAnswer(url, init) };
+            : { status: 200, body: serverAnswer(url, init) };
 
       if (diffPath !== null) {
         gets.push(url);
@@ -680,7 +680,7 @@ describe('the Changes list', () => {
     await flush();
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('src/new.ts false');
 
-    // Collapsed by its tick (unticked and ticked again), then the file changed and the hub dropped the tick: it expands.
+    // Collapsed by its tick (unticked and ticked again), then the file changed and the server dropped the tick: it expands.
     root.querySelectorAll<HTMLElement>('.diff-host .diff-viewed input')[1]!.click();
     for (let index = 0; index < 4; index++) {
       await flush();

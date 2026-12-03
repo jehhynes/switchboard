@@ -6,23 +6,23 @@ import { IFRAME, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SNOOZE, SNOOZED, 
 import type { ExtensionRoute } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createHubApp, parseAction, parseReport } from '../app.js';
+import { createServerApp, parseAction, parseReport } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
-import { postToHub } from '../lifecycle/client.js';
+import { postToServer } from '../lifecycle/client.js';
 import { call } from '../lifecycle/http.js';
 import { listenHttp } from '../routes/http.js';
 import { declared } from '../routes/test/declared.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
 import { openStream, tempHome, until } from './helpers.js';
-import type { HubApp } from '../lifecycle/serve.js';
+import type { ServerApp } from '../lifecycle/serve.js';
 import type { Reply } from '../routes/http.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
 import { SEND } from '@switchboard/protocol/sessionRoutes';
 
-/** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
+/** The needs-you alerts the server shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
 
 vi.mock('../alerts/systemAlerts.js', () => ({ systemNotifier: () => ({ notify: (alerts: unknown[], sound: boolean) => systemAlerts.push({ alerts: [...alerts], sound }) }) }));
@@ -33,7 +33,7 @@ beforeEach(() => {
 
 
 /** The app's answer to an extension route, from the extension port unless `loopback` is false, held to the route's declaration. */
-function extension(app: HubApp, route: ExtensionRoute<unknown, unknown>, body: unknown = {}, loopback = true): Promise<Reply> {
+function extension(app: ServerApp, route: ExtensionRoute<unknown, unknown>, body: unknown = {}, loopback = true): Promise<Reply> {
   const handler = app.extensionRoutes?.find((one) => one.route === route);
 
   if (handler === undefined) {
@@ -43,7 +43,7 @@ function extension(app: HubApp, route: ExtensionRoute<unknown, unknown>, body: u
   return handler.answer(body, { loopback }).then((reply) => declared(route, reply));
 }
 
-describe('createHubApp', () => {
+describe('createServerApp', () => {
   describe('plugin reloads', () => {
     /** Import progress of the plugin modules writePlugin writes, which run in this process. */
     const progress = globalThis as unknown as { pluginGates?: Record<string, Promise<void>>; pluginStages?: Record<string, 'importing' | 'imported'> };
@@ -78,8 +78,8 @@ describe('createHubApp', () => {
       return `~/plugins/${name}.mjs`;
     }
 
-    const kinds = async (app: Awaited<ReturnType<typeof createHubApp>>) => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[] }).sourceKinds;
-    const settingsError = (app: Awaited<ReturnType<typeof createHubApp>>) => (app.runtime.snapshot() as { errors: { settings: string | null } }).errors.settings;
+    const kinds = async (app: Awaited<ReturnType<typeof createServerApp>>) => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[] }).sourceKinds;
+    const settingsError = (app: Awaited<ReturnType<typeof createServerApp>>) => (app.runtime.snapshot() as { errors: { settings: string | null } }).errors.settings;
 
     it('accepts settings after a plugin missing at startup has been built', async () => {
       const value = { plugins: ['~/plugins/later.mjs'], sessions: { installHooks: false }, sources: { later: { userId: '1' } } };
@@ -101,7 +101,7 @@ describe('createHubApp', () => {
     it('keeps the plugins in force when the reloaded file is rejected (PRD R42)', async () => {
       const forum = writePlugin('forum', 'forum');
       writeSettings({ plugins: [forum], sessions: { installHooks: false }, sources: { forum: { userId: '1' } } });
-      const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+      const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
 
       writeSettings({ plugins: [], sessions: { installHooks: false }, sources: { forum: { userId: '1' }, zoho: { kind: 'github' } } });
@@ -116,7 +116,7 @@ describe('createHubApp', () => {
       const fast = writePlugin('fast', 'fast');
       const release = gate('slow');
       writeSettings({ sessions: { installHooks: false } });
-      const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+      const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
 
       writeSettings({ plugins: [slow], sessions: { installHooks: false }, sources: { slow: { userId: '1' } } });
@@ -136,7 +136,7 @@ describe('createHubApp', () => {
       const slow = writePlugin('slow', 'slow');
       const release = gate('slow');
       writeSettings({ sessions: { installHooks: false } });
-      const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+      const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
       const sources = () => (app.runtime.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name);
 
@@ -156,7 +156,7 @@ describe('createHubApp', () => {
       const slow = writePlugin('slow', 'slow');
       const release = gate('slow');
       writeSettings({ sessions: { installHooks: false }, sources: { zoho: { orgId: '1' } } });
-      const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+      const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
       const version = ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string } }).settings.version;
 
@@ -174,7 +174,7 @@ describe('createHubApp', () => {
     mkdirSync(configDir, { recursive: true });
     writeFileSync(join(configDir, 'settings.json'), JSON.stringify({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' } } }));
     writeSettings({ sessions: { installHooks: false } });
-    const app = await createHubApp({ home: temp.home, configDir, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ home: temp.home, configDir, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
     expect((app.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: false }]);
@@ -204,7 +204,7 @@ describe('createHubApp', () => {
     ticket('5', '', true, null);
     store.close();
 
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, now: () => 1000 } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli, now: () => 1000 } });
     closers.push(() => app.close());
 
     expect(await extension(app, SNOOZED)).toEqual({ status: 200, body: { urls: ['https://github.com/o/r/issues/1', 'https://github.com/o/r/issues/2'] } });
@@ -221,7 +221,7 @@ describe('createHubApp', () => {
     ticket('3', false, false);
     store.close();
 
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, now: () => 1000 } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli, now: () => 1000 } });
     closers.push(() => app.close());
 
     const done = { status: 200, body: { done: true } };
@@ -258,7 +258,7 @@ describe('createHubApp', () => {
 
     app.conversation!(app.page!.opened(false), (frame) => pageFrames.push(frame));
     writeSettings({ sessions: { installHooks: false, concurrency: 3 } });
-    await until(() => (pageFrames.some((frame) => frame.includes('\nevent: config\n')) ? true : null));
+    await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
     // The page's view reads the settings again too.
     writeSettings({ sessions: { installHooks: false, concurrency: 3 }, voice: { briefReplies: true } });
     await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings\n') && frame.includes('"briefReplies":true')) ? true : null));
@@ -314,7 +314,7 @@ describe('createHubApp', () => {
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ window: 'page-1', opId: 'o', value: {}, version: 'stale' })).toMatchObject({ status: 409 });
   });
 
-  it("answers the page's Settings routes over HTTP with the hub's own handlers, for the page that owns its key", async () => {
+  it("answers the page's Settings routes over HTTP with the server's own handlers, for the page that owns its key", async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();
     let key = '';

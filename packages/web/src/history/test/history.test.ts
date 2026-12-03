@@ -5,7 +5,7 @@ import type { HistoryHead, HistoryOpen } from '../history.js';
 import { html } from '../../test/html.js';
 import type { HistoryCategory, HistoryEntry, HistoryView, PageGroup, PageRow, StateView } from '@switchboard/protocol';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
-import { resizeTo, hubAnswer } from '../../test/pageFixtures.js';
+import { resizeTo, serverAnswer } from '../../test/pageFixtures.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -136,7 +136,7 @@ describe("the page's History (architecture.md § Web page)", () => {
 
     root = draw(open({ view: older }), pinned(), { playbook: null });
     expect(texts(root, '.hist-meta > *').slice(0, 2)).toEqual(['Done', 'dev:plan']);
-    // Its group comes first, holding the pinned state, the newer ones after it in the hub's order.
+    // Its group comes first, holding the pinned state, the newer ones after it in the server's order.
     expect([...root.querySelectorAll<HTMLElement>('.hist-group')].map((group) => group.dataset['section'])).toEqual(['w1', 'w2']);
     expect(root.querySelector('.hist-now')?.closest('.hist-group')?.getAttribute('data-section')).toBe('w1');
   });
@@ -320,7 +320,7 @@ describe("the page's History tab in use", () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
-      const answer = Object.entries(answers).find(([name]) => url.endsWith(name))?.[1] ?? { status: 200, body: hubAnswer(url, init) };
+      const answer = Object.entries(answers).find(([name]) => url.endsWith(name))?.[1] ?? { status: 200, body: serverAnswer(url, init) };
 
       return { status: answer.status, ok: answer.status === 200, json: async () => answer.body, text: async () => '' } as unknown as Response;
     });
@@ -356,7 +356,7 @@ describe("the page's History tab in use", () => {
     const fetch = vi.fn((url: string, init?: { body?: string }) =>
       url.endsWith('/page-history')
         ? new Promise<Response>((resolve) => releases.push((body) => resolve({ status: 200, ok: true, json: async () => body } as unknown as Response)))
-        : Promise.resolve({ status: 200, ok: true, json: async () => hubAnswer(url, init) } as unknown as Response),
+        : Promise.resolve({ status: 200, ok: true, json: async () => serverAnswer(url, init) } as unknown as Response),
     );
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => T0 });
     const source = FakeSource.last!;
@@ -453,7 +453,7 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
-  it('keeps the History it shows and says the read failed when the hub answers in a form the page does not read', async () => {
+  it('keeps the History it shows and says the read failed when the server answers in a form the page does not read', async () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     const { page, source } = start();
@@ -476,7 +476,7 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
-  it('shows a work item that the hub answered opening in a form the page does not read as not opened, and opens it on Try again', async () => {
+  it('shows a work item that the server answered opening in a form the page does not read as not opened, and opens it on Try again', async () => {
     answers['/select'] = { status: 200, body: { scopeGen: 'two' } };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { page, source } = start();

@@ -99,7 +99,7 @@ describe('Codex conversation adapter and shared service',()=>{
     ++p.appServer.generation;p.advance();await p.service.poll();
     expect(p.adapter().cannotSend(p.store.sessions.session('s1')!)).toContain('Codex conversation unavailable');
   });
-  it('refuses a message to an ended thread when the hub cannot resume it',async()=>{
+  it('refuses a message to an ended thread when the server cannot resume it',async()=>{
     const p=setup();await p.service.poll();
     p.store.sessions.updateSession('s1',{state:'ended',endedAt:1_000,released:true});
     const id=((await sendVia(p.service, p.body)).body as {message:{id:string}}).message.id;

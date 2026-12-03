@@ -1,6 +1,6 @@
 /**
  * The wire types of the conversation API and the page's list (architecture.md § Conversation API, § Web page): the fields the web page reads. The
- * page imports them, since it cannot import the hub, which bundles the page; the hub checks that its own views still carry them
+ * page imports them, since it cannot import the server, which bundles the page; the server checks that its own views still carry them
  * (`packages/server/src/routes/pageProtocolChecks.ts`), so a change on either side that breaks the other fails the build.
  */
 
@@ -24,14 +24,14 @@ export interface SessionView {
   /** `codex` for a Codex app-server session, whose native questions and approvals come as `requests`. */
   provider?: string;
   requests?: NativeRequest[];
-  /** While the session waits for a usage or rate limit to reset: when it resumes, and `retry` for the hub's next attempt. */
+  /** While the session waits for a usage or rate limit to reset: when it resumes, and `retry` for the server's next attempt. */
   /** `throttle` for a provider's rate limit rather than a usage limit (architecture.md § Rate limits). */
   limit?: { until: number; retry: boolean; throttle?: boolean } | null;
-  /** The session's context size, null while the hub cannot read it (architecture.md § Context meter). */
+  /** The session's context size, null while the server cannot read it (architecture.md § Context meter). */
   context?: ContextView | null;
   /**
    * While the session is `running` with its turn ended and background tasks it started still run, so it is in no turn: how many of each kind
-   * (architecture.md § Conversation view); null otherwise. Absent from an older hub.
+   * (architecture.md § Conversation view); null otherwise. Absent from an older server.
    */
   background?: BackgroundCounts | null;
 }
@@ -98,17 +98,17 @@ export interface MessageView {
   text: string;
   delivery: 'open' | 'sent' | 'uncertain' | 'unconfirmed' | 'not-sent' | 'refused' | null;
   error: string | null;
-  /** The questions it answered or dismissed, as the hub stored them (PRD R103); null or left out for one read by its text. */
+  /** The questions it answered or dismissed, as the server stored them (PRD R103); null or left out for one read by its text. */
   answers?: Array<{ replyId: string; slug: string; letters: string[]; other: string; via: 'card' | 'typed' | 'voice'; dismissed?: boolean }> | null;
 }
 
-/** A card's draft, which the hub keeps for every window and page (PRD R103): its current question by slug, and the picks so far. */
+/** A card's draft, which the server keeps for every window and page (PRD R103): its current question by slug, and the picks so far. */
 export interface CardDraftView {
   step: string | null;
   picks: Record<string, { letters: string[]; other: string | null }>;
 }
 
-/** A session's questions as the hub sends them (`questions` event, `hello.questions`). */
+/** A session's questions as the server sends them (`questions` event, `hello.questions`). */
 export interface QuestionsView {
   sessionId: string;
   /** The cutover: replies before it keep the rules from before question ids. */
@@ -122,8 +122,8 @@ export interface QuestionsView {
   /** The questions the operator dismissed, by key, with when and the newest conversation item then. */
   dismissed: Array<{ key: string; at: number; after: string | null }>;
   /**
-   * The questions of each card whose reply retention deleted, while one of them is open or its answer is still being sent, as the hub's ledger
-   * has them, in ask order; the web page draws their cards in its Still open section. Absent from a hub before it.
+   * The questions of each card whose reply retention deleted, while one of them is open or its answer is still being sent, as the server's ledger
+   * has them, in ask order; the web page draws their cards in its Still open section. Absent from a server before it.
    */
   carried?: LedgerQuestion[];
 }
@@ -146,7 +146,7 @@ export interface ReplyView {
 
 export type ItemView = MessageView | ReplyView;
 
-/** The state History shows at its top (`StateView` in the hub's `conversation.ts`). */
+/** The state History shows at its top (`StateView` in the server's `conversation.ts`). */
 export interface StateView {
   id: string;
   sessionId: string | null;
@@ -172,7 +172,7 @@ export interface ArtifactView {
   file?: string;
 }
 
-/** A row of the page's list: the hub's list row's three lines, mark and stripe (`PageRow` in the hub's `page.ts`). */
+/** A row of the page's list: the server's list row's three lines, mark and stripe (`PageRow` in the server's `page.ts`). */
 export interface PageRow {
   /** The work item's ID, or null on a pool ticket's row, which has no conversation and carries its ticket's ID instead. */
   workItemId: number | null;
@@ -206,7 +206,7 @@ export interface PageRow {
   /** What the list's search matches: the title, key, linked pull requests and issues, playbook, group and branch. */
   search: string;
   /**
-   * What the row opens, each with its codicon's name: Open in VS Code, which the hub runs with `row-command`, and Open report, whose draft
+   * What the row opens, each with its codicon's name: Open in VS Code, which the server runs with `row-command`, and Open report, whose draft
    * (`file`) the page opens in a file tab.
    */
   opens: Array<{ label: string; icon: string; file?: string }>;
@@ -218,7 +218,7 @@ export interface PageRow {
   history: { ticketId: number; key: string } | null;
 }
 
-/** A History filter chip's category (`CATEGORIES` in the hub's `history.ts`). */
+/** A History filter chip's category (`CATEGORIES` in the server's `history.ts`). */
 export interface HistoryCategory {
   key: string;
   label: string;
@@ -237,7 +237,7 @@ export interface HistoryLink {
   open: { type: string; [key: string]: unknown };
 }
 
-/** One History entry (`Entry` in the hub's `history.ts`). */
+/** One History entry (`Entry` in the server's `history.ts`). */
 export interface HistoryEntry {
   key: string;
   at: number;
@@ -259,7 +259,7 @@ export interface HistoryEntry {
   stage: boolean;
 }
 
-/** One History section: a work item's, or the ticket's (`Section` in the hub's `history.ts`). */
+/** One History section: a work item's, or the ticket's (`Section` in the server's `history.ts`). */
 export interface HistorySection {
   key: string;
   workItemId: number | null;
@@ -271,7 +271,7 @@ export interface HistorySection {
   entries: HistoryEntry[];
 }
 
-/** A ticket's History as the hub builds it (`HistoryView` in the hub's `history.ts`). */
+/** A ticket's History as the server builds it (`HistoryView` in the server's `history.ts`). */
 export interface HistoryView {
   key: string;
   title: string;
@@ -287,7 +287,7 @@ export interface HistoryView {
   sections: HistorySection[];
 }
 
-/** One header icon: the configured sources of one kind (`SourceGroup` in the hub's `listView.ts`). */
+/** One header icon: the configured sources of one kind (`SourceGroup` in the server's `listView.ts`). */
 export interface SourceGroup {
   kind: string;
   label?: string;
@@ -299,15 +299,15 @@ export interface SourceGroup {
   sources: Array<{ name: string; enabled: boolean }>;
 }
 
-/** What a notice's button does (`NoticeAction` in the hub's `notices.ts`); `settings` and `holder-restart` work on this computer's page only. */
+/** What a notice's button does (`NoticeAction` in the server's `notices.ts`); `settings` and `holder-restart` work on this computer's page only. */
 export type NoticeAction =
   | { kind: 'settings' | 'held' | 'poll'; label: string }
   | { kind: 'holder-restart'; label: string; confirm: { question: string; detail: string; action: string } };
 
 /**
- * A notice the list header's bell lists (`PageNotice` in the hub's `notices.ts`): `action` asks the operator to act and is counted on the
- * bell; `transient` is a state that ends by itself, listed but not counted. `at` is when the hub first showed it; `dismissible` notices
- * take ×, which the hub keeps for every device.
+ * A notice the list header's bell lists (`PageNotice` in the server's `notices.ts`): `action` asks the operator to act and is counted on the
+ * bell; `transient` is a state that ends by itself, listed but not counted. `at` is when the server first showed it; `dismissible` notices
+ * take ×, which the server keeps for every device.
  */
 export interface PageNotice {
   id: string;
@@ -325,7 +325,7 @@ export interface InfoNotice {
   at: number;
 }
 
-/** What the list's header shows besides the list (`PageHeader` in the hub's `page.ts`). */
+/** What the list's header shows besides the list (`PageHeader` in the server's `page.ts`). */
 export interface PageHeader {
   /** The bell's notices, oldest first; empty with none. */
   notices: PageNotice[];
@@ -334,11 +334,11 @@ export interface PageHeader {
   repoRoots: string[];
   /** The schedules the New session form can run now. */
   schedules: Array<{ name: string; playbook: string }>;
-  /** The registered providers, in display order; absent from an older hub. */
+  /** The registered providers, in display order; absent from an older server. */
   providers?: ProviderDescriptor[];
 }
 
-/** A prompt the session waits on in its terminal, as the hub read it from the screen (`ScreenPrompt` in the conversation package). */
+/** A prompt the session waits on in its terminal, as the server read it from the screen (`ScreenPrompt` in the conversation package). */
 export interface ScreenPrompt {
   id: string;
   lines: string[];
@@ -346,7 +346,7 @@ export interface ScreenPrompt {
   next: boolean;
 }
 
-/** One of a row's controls on the page (`PageAction` in the hub's `page.ts`), run with `row-action` by its ID; its label is presentation. */
+/** One of a row's controls on the page (`PageAction` in the server's `page.ts`), run with `row-action` by its ID; its label is presentation. */
 export interface PageAction {
   id: RowActionId;
   label: string;
@@ -417,7 +417,7 @@ export interface ChangesList {
   total: number;
 }
 
-/** The `diff` answer: git's patch from the base to disk and both whole sides, null where the file has none or the hub left it out. */
+/** The `diff` answer: git's patch from the base to disk and both whole sides, null where the file has none or the server left it out. */
 export interface DiffData {
   path: string;
   from?: string;

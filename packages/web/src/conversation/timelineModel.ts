@@ -4,7 +4,7 @@ import { selectedEntry } from '../shell/pageState.js';
 
 /**
  * When the shown session's part of the work item ends: for an earlier session, when the next session of the work item started; Infinity for the
- * current one, or when the hub sends no start.
+ * current one, or when the server sends no start.
  */
 export function sessionEnd(state: PageState): number {
   const scope = state.scope;
@@ -81,7 +81,7 @@ export function timeline(items: ItemView[], artifacts: readonly ArtifactView[], 
  * after a reply mid-turn and in a turn a task notification started, which answers no message.
  */
 export function inTurn(session: SessionView | null): boolean {
-  // `background` absent: an older hub, so only awaitingReply shows the row.
+  // `background` absent: an older server, so only awaitingReply shows the row.
   return session?.state === 'starting' || (session?.state === 'running' && session.background !== undefined && !session.background);
 }
 

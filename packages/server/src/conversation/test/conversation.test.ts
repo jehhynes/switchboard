@@ -301,7 +301,7 @@ describe('ConversationService', () => {
     expect(open(2).frames[0]).toMatchObject({ type: 'hello', unread: 1, items: [{ id: one, unread: true }, { id: two, unread: false }, { type: 'message', text: 'Next?' }], state: { unread: false } });
   });
 
-  it('reads a live session\'s transcript at once when the hub asks before a turn end, and nothing for an unknown session (PRD R103)', () => {
+  it('reads a live session\'s transcript at once when the server asks before a turn end, and nothing for an unknown session (PRD R103)', () => {
     const { service, transcript, reply, store } = setup();
 
     transcript('D:/w12', 'n2', [reply('a1', 'Which one?\n\n- A) This\n- B) That')]);
@@ -383,7 +383,7 @@ describe('ConversationService', () => {
     expect(mine.frames.find((frame) => frame.type === 'reply')).toMatchObject({ reply: { opening: 'Fixed.' } });
     expect(JSON.stringify(mine.frames)).not.toContain('Not yours.');
     expect(theirs.frames.filter((frame) => frame.type === 'state')).toMatchObject([{ state: { sessionId: 's3', headline: 'Not yours.' } }]);
-    // The store's work item, reply and turn fields stay in the hub.
+    // The store's work item, reply and turn fields stay in the server.
     const shown = mine.frames.filter((frame) => frame.type === 'state').at(-1)!['state'];
 
     expect(shown).not.toHaveProperty('workItemId');

@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EXTENSION_PORT as HUB_EXTENSION_PORT } from '@switchboard/core';
+import { EXTENSION_PORT as SERVER_EXTENSION_PORT } from '@switchboard/core';
 import { IFRAME, SNOOZED } from '@switchboard/core/extensionRoutes';
 import { describe, expect, it, vi } from 'vitest';
-import { EXTENSION_PORT, LOCAL_ROUTES, readLocalPage, readRoutes, readSnoozed, remoteRoutes } from '../hub.js';
-import { atDeadline, hungHub, stalledHub } from '../../test/deadline.js';
+import { EXTENSION_PORT, LOCAL_ROUTES, readLocalPage, readRoutes, readSnoozed, remoteRoutes } from '../server.js';
+import { atDeadline, hungServer, stalledServer } from '../../test/deadline.js';
 
 const reply = (status: number, body: string) => async () => new Response(body, { status });
 
 describe('readSnoozed', () => {
-  it('reads the URL list from the hub\'s extension port', async () => {
+  it('reads the URL list from the server\'s extension port', async () => {
     const fetchUrl = vi.fn(reply(200, '{"urls":["https://github.com/o/r/issues/1"]}'));
 
     expect(await readSnoozed(fetchUrl)).toEqual(['https://github.com/o/r/issues/1']);
@@ -33,21 +33,21 @@ describe('readSnoozed', () => {
     warn.mockRestore();
   });
 
-  it('returns null at its route\'s deadline when the hub does not answer or stops mid-answer, aborting the fetch', async () => {
+  it('returns null at its route\'s deadline when the server does not answer or stops mid-answer, aborting the fetch', async () => {
     vi.useFakeTimers();
 
     try {
       const signals: AbortSignal[] = [];
 
-      expect(await atDeadline(readSnoozed(hungHub(signals)), SNOOZED.timeoutMs)).toEqual({ before: 'pending', at: null });
-      expect(await atDeadline(readSnoozed(stalledHub(signals)), SNOOZED.timeoutMs)).toEqual({ before: 'pending', at: null });
+      expect(await atDeadline(readSnoozed(hungServer(signals)), SNOOZED.timeoutMs)).toEqual({ before: 'pending', at: null });
+      expect(await atDeadline(readSnoozed(stalledServer(signals)), SNOOZED.timeoutMs)).toEqual({ before: 'pending', at: null });
       expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('reads the hub through the page\'s origin for a copy another computer\'s hub gave (PRD R121)', async () => {
+  it('reads the server through the page\'s origin for a copy another computer\'s server gave (PRD R121)', async () => {
     const fetchUrl = vi.fn(reply(200, '{"urls":[]}'));
 
     expect(await readSnoozed(fetchUrl, remoteRoutes('https://pc.tail.ts.net'))).toEqual([]);
@@ -73,23 +73,23 @@ describe('readSnoozed', () => {
     expect(LOCAL_ROUTES.origin).toBeNull();
   });
 
-  it('uses the hub\'s port, which the manifest permits', () => {
+  it('uses the server\'s port, which the manifest permits', () => {
     const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '../..', 'manifest.json'), 'utf8'));
 
-    expect(EXTENSION_PORT).toBe(HUB_EXTENSION_PORT);
+    expect(EXTENSION_PORT).toBe(SERVER_EXTENSION_PORT);
     expect(manifest.host_permissions).toEqual(['http://*/*', 'https://*/*']);
   });
 });
 
 describe('readLocalPage (PRD R69)', () => {
-  it("names this computer's page by the first origin the hub's /iframe vouches for", async () => {
+  it("names this computer's page by the first origin the server's /iframe vouches for", async () => {
     const fetchUrl = vi.fn(reply(200, '{"enabled":false,"origins":["http://127.0.0.1:47616","http://localhost:47616"]}'));
 
     expect(await readLocalPage(fetchUrl)).toBe('http://127.0.0.1:47616');
     expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('http://127.0.0.1:47615/iframe', expect.any(AbortSignal));
   });
 
-  it('returns null without a hub, for an error status, and for an origin that is not loopback http', async () => {
+  it('returns null without a server, for an error status, and for an origin that is not loopback http', async () => {
     expect(await readLocalPage(async () => Promise.reject(new TypeError('Failed to fetch')))).toBeNull();
     expect(await readLocalPage(reply(503, '{"origins":["http://127.0.0.1:47616"]}'))).toBeNull();
     expect(await readLocalPage(reply(200, '{"enabled":true,"origins":[]}'))).toBeNull();
@@ -99,14 +99,14 @@ describe('readLocalPage (PRD R69)', () => {
     expect(await readLocalPage(reply(200, 'not json'))).toBeNull();
   });
 
-  it("returns null at its route's deadline when the hub does not answer or stops mid-answer, aborting the fetch", async () => {
+  it("returns null at its route's deadline when the server does not answer or stops mid-answer, aborting the fetch", async () => {
     vi.useFakeTimers();
 
     try {
       const signals: AbortSignal[] = [];
 
-      expect(await atDeadline(readLocalPage(hungHub(signals)), IFRAME.timeoutMs)).toEqual({ before: 'pending', at: null });
-      expect(await atDeadline(readLocalPage(stalledHub(signals)), IFRAME.timeoutMs)).toEqual({ before: 'pending', at: null });
+      expect(await atDeadline(readLocalPage(hungServer(signals)), IFRAME.timeoutMs)).toEqual({ before: 'pending', at: null });
+      expect(await atDeadline(readLocalPage(stalledServer(signals)), IFRAME.timeoutMs)).toEqual({ before: 'pending', at: null });
       expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
     } finally {
       vi.useRealTimers();

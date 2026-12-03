@@ -4,7 +4,7 @@ import { posts, answers, root, start, flush, click, review, hello, header, orpha
 
 describe('heldSessions', () => {
 
-  it('lists held sessions from both entry points, confirms Stop, refreshes, and shows hub refusals verbatim', async () => {
+  it('lists held sessions from both entry points, confirms Stop, refreshes, and shows server refusals verbatim', async () => {
     const { page, source } = start(false);
     const orphan = { session: 'orphan', item: 'No work item', nativeSessionId: '-', cwd: 'D:/scratch/<folder>', state: 'live', idle: '2h 5m', memory: '128 MB', clients: 0, orphan: true, exited: false, terminal: null };
     const owned = { ...orphan, session: 'owned', item: 'gh 8', nativeSessionId: 'native-8', state: 'idle', clients: 2, orphan: false, terminal: {} };

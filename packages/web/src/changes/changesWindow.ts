@@ -85,7 +85,7 @@ const GENERATED = /(^|\/)(package-lock\.json|[^/]*\.lock|[^/]*\.min\.[^/]+|[^/]*
 
 /**
  * Why a row starts collapsed and is read only when expanded: a binary file, a generated one, or one with more than {@link LARGE_LINES} changed
- * lines or too large for the hub to count; null for any other.
+ * lines or too large for the server to count; null for any other.
  */
 export function largeReason(row: { path: string; additions: number | null; deletions: number | null; binary: boolean }): 'binary' | 'generated' | 'large' | null {
   if (row.binary) {
@@ -96,7 +96,7 @@ export function largeReason(row: { path: string; additions: number | null; delet
     return 'generated';
   }
 
-  // No counts for a file that is not binary: the hub left it uncounted, as it does past its size caps.
+  // No counts for a file that is not binary: the server left it uncounted, as it does past its size caps.
   if (row.additions === null && row.deletions === null) {
     return 'large';
   }

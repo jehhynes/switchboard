@@ -10,7 +10,7 @@ import type { PageOpen } from '../work-item-actions/pageOpens.js';
 
 
 /**
- * A row of the page's list: the list row's three lines, its mark and its stripe, as the hub's list view built them (architecture.md § Web page); a work item's
+ * A row of the page's list: the list row's three lines, its mark and its stripe, as the server's list view built them (architecture.md § Web page); a work item's
  * with its ID, or a pool ticket's, which has no conversation, with its ticket's ID and no work item.
  */
 export interface PageRow {
@@ -37,11 +37,11 @@ export interface PageRow {
   stripe: ListRow['stripe'];
   /** A Ready for review row on the agent's turn, which the list dims. */
   dim: boolean;
-  /** The hub's row controls the page offers for the row, in menu order (architecture.md § Web page). */
+  /** The server's row controls the page offers for the row, in menu order (architecture.md § Web page). */
   actions: PageAction[];
   /** The label of the row's main control, shown as its button, when the page offers it; else null. */
   main: string | null;
-  /** The labels of the drafted texts Copy offers (PRD R60); the files stay in the hub. */
+  /** The labels of the drafted texts Copy offers (PRD R60); the files stay in the server. */
   pastes: string[];
   /** What the list's search matches: the title, key, linked pull requests and issues, playbook, group and branch (PRD R63). */
   search: string;

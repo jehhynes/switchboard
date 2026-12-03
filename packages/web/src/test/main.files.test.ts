@@ -3,7 +3,7 @@ import { html } from './html.js';
 import { PAGE_ASSETS } from '@switchboard/web';
 import { loadMermaid, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, hubAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -13,7 +13,7 @@ describe('the page in use', () => {
 
   beforeEach(() => {
     posts = [];
-    // The list rows' commands answer as the hub's do.
+    // The list rows' commands answer as the server's do.
     answers = { '/row-action': { status: 200, body: { done: true } }, '/pool-action': { status: 200, body: { done: true } }, '/row-move': { status: 200, body: { done: true } }, '/row-command': { status: 200, body: { done: true } } };
     installed = false;
     root = document.createElement('div');
@@ -33,7 +33,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.includes(one));
-      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
+      const answer = name === undefined ? { status: 200, body: serverAnswer(url, init) } : answers[name]!;
 
       await answer.wait;
 
@@ -161,7 +161,7 @@ describe('the page in use', () => {
     expect([...windowHead.children].map((node) => node.className)).toEqual(['codicon codicon-markdown artifact-type', 'artifact-title', 'artifact-age']);
     expect(time.textContent).toBe(time.getAttribute('title'));
     expect(time.textContent).toMatch(/^\d{4}-\d{2}-\d{2} /);
-    // Its pictures and links name the hub in full, since a blob: document has no base for the page's paths.
+    // Its pictures and links name the server in full, since a blob: document has no base for the page's paths.
     expect(html).toContain(`src="${location.origin}/v1/conversation/artifact/pk/chat/plan/pic.png"`);
     expect(html).toContain(`href="${location.origin}/v1/conversation/artifact/pk/chat/p.html"`);
     expect(html).not.toContain('data-action="artifact"');
@@ -221,7 +221,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("runs Open in VS Code through the hub and opens Open report's draft in a file tab from the menu's opens group, and shows a refusal", async () => {
+  it("runs Open in VS Code through the server and opens Open report's draft in a file tab from the menu's opens group, and shows a refusal", async () => {
     const { page, source } = start();
     const opens = [{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', file: 'D:/git/wt/1/reply.md' }];
 
@@ -270,7 +270,7 @@ describe('the page in use', () => {
     const files = () => [...root.querySelectorAll('#detail .local-tab .tab-label')].map((label) => label.textContent);
     const shownArtifact = () => root.querySelector<HTMLElement>('#detail .artifact-tab.selected')?.dataset['path'];
 
-    // A link to an artifact's file shows the artifact's tab once read, and no file tab; the link again reads it again, so the hub checks it.
+    // A link to an artifact's file shows the artifact's tab once read, and no file tab; the link again reads it again, so the server checks it.
     click('#panel a.path-link[data-target=".wip/artifacts/w1/chat/plan.md"]');
     await flush();
     expect(files()).toEqual([]);
@@ -328,7 +328,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     click('#detail .local-tab.selected [data-action="local-close"]');
     click('#detail [data-action="diff-tab"]');
 
-    // A read the hub refuses now, as on a paired device, says why and opens no artifact.
+    // A read the server refuses now, as on a paired device, says why and opens no artifact.
     answers['local-file'] = { status: 403, body: { error: 'This device can only open files in the work item’s folders.' } };
     click(link);
     await settle();

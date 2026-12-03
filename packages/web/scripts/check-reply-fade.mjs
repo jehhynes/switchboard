@@ -37,18 +37,18 @@ if (browsers.length === 0) {
   process.exit(2);
 }
 
-const PRIMARY = 'The rate-limit fix is now on top of the layout and Approve fixes, so all three are ready to install together, with one hub restart. Shall I install them now?';
+const PRIMARY = 'The rate-limit fix is now on top of the layout and Approve fixes, so all three are ready to install together, with one server restart. Shall I install them now?';
 /** Each reply's details after the primary response, and what the check expects of it; the last is the newest reply, shown whole. */
 const REPLIES = [
   { id: 'short', details: 'Nothing else changed.', folded: false },
-  { id: 'two-lines', details: 'The hub restarts once the sessions are quiet, which takes a minute or two on a busy afternoon, and the page reconnects on its own after it.', folded: false },
+  { id: 'two-lines', details: 'The server restarts once the sessions are quiet, which takes a minute or two on a busy afternoon, and the page reconnects on its own after it.', folded: false },
   { id: 'label-list', details: '**The three:**\n\n- the rate-limit fix, which waits out a 429 before the next poll\n- the layout fix, which keeps every column in place while a work item opens\n- the Approve fix, which sends the approval once\n\nEach has its tests, and the three pass together.', folded: true },
   { id: 'heading', details: '## What changed\n\nThe poller now reads the Retry-After header and waits that long before it asks again, instead of retrying at once and tripping the limit a second time.\n\n## Why\n\nGitHub counts every request against the hour, so a burst of retries used the whole hour in a few minutes.', folded: true },
-  { id: 'paragraphs', details: 'The poller now reads the Retry-After header and waits that long before it asks again, instead of retrying at once and tripping the limit a second time. GitHub counts every request against the hour, so a burst of retries used the whole hour in a few minutes.\n\nThe layout fix keeps every column in place while a work item opens, and the Approve fix sends the approval once, even after a double click.\n\nEach has its tests, and the three pass together.\n\nThe hub restarts once the sessions are quiet, which takes a minute or two on a busy afternoon, and the page reconnects on its own after it.', folded: true },
-  { id: 'newest', details: '**The three:**\n\n- the rate-limit fix, which waits out a 429 before the next poll\n- the layout fix, which keeps every column in place while a work item opens\n- the Approve fix, which sends the approval once\n\nThe hub restarts once the sessions are quiet, which takes a minute or two on a busy afternoon, and the page reconnects on its own after it.', folded: false, newest: true },
+  { id: 'paragraphs', details: 'The poller now reads the Retry-After header and waits that long before it asks again, instead of retrying at once and tripping the limit a second time. GitHub counts every request against the hour, so a burst of retries used the whole hour in a few minutes.\n\nThe layout fix keeps every column in place while a work item opens, and the Approve fix sends the approval once, even after a double click.\n\nEach has its tests, and the three pass together.\n\nThe server restarts once the sessions are quiet, which takes a minute or two on a busy afternoon, and the page reconnects on its own after it.', folded: true },
+  { id: 'newest', details: '**The three:**\n\n- the rate-limit fix, which waits out a 429 before the next poll\n- the layout fix, which keeps every column in place while a work item opens\n- the Approve fix, which sends the approval once\n\nThe server restarts once the sessions are quiet, which takes a minute or two on a busy afternoon, and the page reconnects on its own after it.', folded: false, newest: true },
 ];
 
-// The page with a fake stream and fetch in place of the hub's: one work item whose conversation is the replies above, with Collapse details on.
+// The page with a fake stream and fetch in place of the server's: one work item whose conversation is the replies above, with Collapse details on.
 const fake = '<script>' + String.raw`
 localStorage.removeItem('switchboard.route');
 ${linear ? "document.head.append(Object.assign(document.createElement('style'), { textContent: '.reply-fade { --sb-fade-curve: linear-gradient(to bottom, #000 var(--sb-fade-from), transparent calc(var(--sb-fade-from) + 3lh)) !important; }' }));" : ''}
@@ -73,7 +73,7 @@ class FakeSource {
   emit(type, data) { for (const listener of this.listeners[type] ?? []) listener({ data: JSON.stringify({ type, ...data }) }); }
 }
 window.EventSource = FakeSource;
-// The hub's answers to select, seen, page-focus, page-tabs and the card commands, in the form their declarations read, and {} for other commands.
+// The server's answers to select, seen, page-focus, page-tabs and the card commands, in the form their declarations read, and {} for other commands.
 const selectionAnswer = (url, init) => { const sent = init && typeof init.body === 'string' ? JSON.parse(init.body) : {}; const name = url.split('?')[0].split('/').pop(); return name === 'select' ? { scopeGen: 4 } : name === 'seen' ? { unread: 0 } : name === 'page-focus' ? { focused: sent.focused } : name === 'page-tabs' ? { tabs: { tab: typeof sent.tab === 'string' ? sent.tab : null, closed: sent.close === undefined ? [] : [sent.close] } } : name === 'card-draft' || name === 'card-dismiss' ? { done: true } : {}; };
 window.fetch = async (url, init) => ({ status: 200, ok: true, headers: new Headers(), json: async () => selectionAnswer(String(url), init), text: async () => '' });
 ` + '</script>';
@@ -185,7 +185,7 @@ try {
 
   await new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('DevTools refused the connection')); });
   /**
-   * The first answer or event of the fake hub that the page could not read by its declaration, which fails the check; it also fails each DevTools command
+   * The first answer or event of the fake server that the page could not read by its declaration, which fails the check; it also fails each DevTools command
    * waiting then or sent later, as a page that could not read its answer may never draw what a wait looks for.
    */
   let undeclared = null;

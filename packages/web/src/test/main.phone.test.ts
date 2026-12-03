@@ -4,7 +4,7 @@ import { collapsedGroups } from '../list/listState.js';
 import { startPage } from '../main.js';
 import { BACKOFF_MS, JITTER } from '../connection/connection.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, resizeTo, FakeSource, hubAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
 
 describe('the page', () => {
@@ -27,7 +27,7 @@ describe('the page', () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
-      return { status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => '' } as unknown as Response;
+      return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
 
@@ -36,7 +36,7 @@ describe('the page', () => {
   const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 
-  it("opens its stream again after a hub restart and offers a paired device's new build without ever reloading by itself", async () => {
+  it("opens its stream again after a server restart and offers a paired device's new build without ever reloading by itself", async () => {
     vi.useFakeTimers();
     onTestFinished(() => void vi.useRealTimers());
     history.replaceState(null, '', '#');
@@ -46,7 +46,7 @@ describe('the page', () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
-      return { status: 200, ok: true, json: async () => (url === '/page/ping' ? { build: 'b2' } : hubAnswer(url, init)), text: async () => '' } as unknown as Response;
+      return { status: 200, ok: true, json: async () => (url === '/page/ping' ? { build: 'b2' } : serverAnswer(url, init)), text: async () => '' } as unknown as Response;
     });
 
     window.innerWidth = 375;
@@ -56,11 +56,11 @@ describe('the page', () => {
     const hello = (key: string) => FakeSource.last!.emit('hello', { key, groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
 
     hello('pk');
-    // The hub restarts onto build b2: the page's stream fails until the new hub answers.
+    // The server restarts onto build b2: the page's stream fails until the new server answers.
     phone.emit('error', {});
     expect(phone.closed).toBe(true);
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0]! * (1 + JITTER));
-    // The page opens its stream again itself, after asking the hub's build.
+    // The page opens its stream again itself, after asking the server's build.
     expect(FakeSource.last).not.toBe(phone);
     hello('pk2');
     await vi.advanceTimersByTimeAsync(6_000);
@@ -337,7 +337,7 @@ it('steps back through history once for Back, select and Back in quick successio
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       const refused = refuse && url.endsWith('/select');
 
-      return { status: refused ? 404 : 200, ok: true, json: async () => (refused ? { error: 'That work item is gone.' } : hubAnswer(url, init)), text: async () => '' } as unknown as Response;
+      return { status: refused ? 404 : 200, ok: true, json: async () => (refused ? { error: 'That work item is gone.' } : serverAnswer(url, init)), text: async () => '' } as unknown as Response;
     });
     let refuse = false;
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
@@ -455,7 +455,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
   it("shows a refused open in the work item's place under its own title, with Try again and Back to the list", async () => {
     history.replaceState(null, '', '#');
 
-    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: url.endsWith('/select') ? 404 : 200, ok: !url.endsWith('/select'), json: async () => (url.endsWith('/select') ? { error: 'That work item is gone.' } : hubAnswer(url, init)), text: async () => '' }) as unknown as Response);
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: url.endsWith('/select') ? 404 : 200, ok: !url.endsWith('/select'), json: async () => (url.endsWith('/select') ? { error: 'That work item is gone.' } : serverAnswer(url, init)), text: async () => '' }) as unknown as Response);
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
 
     FakeSource.last!.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
@@ -498,7 +498,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       const refused = refuse && url.endsWith('/select');
 
-      return { status: refused ? 404 : 200, ok: !refused, json: async () => (refused ? { error: 'That work item is gone.' } : hubAnswer(url, init)), text: async () => '' } as unknown as Response;
+      return { status: refused ? 404 : 200, ok: !refused, json: async () => (refused ? { error: 'That work item is gone.' } : serverAnswer(url, init)), text: async () => '' } as unknown as Response;
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
     const source = FakeSource.last!;
@@ -684,7 +684,7 @@ it('shows the context meter as one ring in the composer, its numbers in the tool
         await new Promise<void>((done) => (release = done));
       }
 
-      const reply = url.endsWith('/context-details') ? answer : { status: 200, body: hubAnswer(url, init) };
+      const reply = url.endsWith('/context-details') ? answer : { status: 200, body: serverAnswer(url, init) };
 
       return { status: reply.status, ok: reply.status === 200, json: async () => reply.body, text: async () => JSON.stringify(reply.body) } as unknown as Response;
     });

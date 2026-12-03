@@ -6,15 +6,15 @@ import { rm } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
-import { hubLogPath, hubRecordPath, parseHubRecord } from '@switchboard/core';
-import type { HubRecord } from '@switchboard/core';
+import { serverLogPath, serverRecordPath, parseServerRecord } from '@switchboard/core';
+import type { ServerRecord } from '@switchboard/core';
 import { afterEach, beforeEach } from 'vitest';
 
 export const main = join(import.meta.dirname, '..', '..', 'dist', 'main.js');
 
 /** The files of a stub build folder, by release part. */
 const RELEASE_PARTS: Record<string, string[]> = {
-  hub: ['hub.js'],
+  server: ['server.js'],
   holder: ['holder/holder.js', 'holder/manifest.json'],
   holderNative: ['holder/pty.node'],
   mermaid: ['mermaid/mermaid.min.js'],
@@ -23,12 +23,12 @@ const RELEASE_PARTS: Record<string, string[]> = {
 };
 
 /**
- * Writes a build folder as apps/server/carried.cjs does, with the given hub bundle, a holder build and stubs for the other parts, and its
+ * Writes a build folder as apps/server/carried.cjs does, with the given server bundle, a holder build and stubs for the other parts, and its
  * release manifest. Call it again after changing a file, to list the new content.
  */
-export function writeBuildFolder(dist: string, hub: string, holderBuild = '0123456789abcdef'): void {
+export function writeBuildFolder(dist: string, server: string, holderBuild = '0123456789abcdef'): void {
   const files: Record<string, string> = {
-    'hub.js': hub,
+    'server.js': server,
     'holder/holder.js': '',
     'holder/pty.node': '',
     'holder/manifest.json': JSON.stringify({ build: holderBuild, files: ['holder.js', 'pty.node'] }),
@@ -52,18 +52,18 @@ export function writeBuildFolder(dist: string, hub: string, holderBuild = '01234
 export let home: string;
 const children: ChildProcess[] = [];
 
-/** Gives each test a temporary Switchboard folder, prints its hub log when the test fails, and ends the processes it started before removing it. */
+/** Gives each test a temporary Switchboard folder, prints its server log when the test fails, and ends the processes it started before removing it. */
 export function useTestHome(): void {
   beforeEach(() => {
     home = mkdtempSync(join(tmpdir(), 'switchboard-app-'));
   });
 
   afterEach(async ({ task }) => {
-    // A hub that hangs on CI shows what it did only here.
+    // A server that hangs on CI shows what it did only here.
     if (task.result?.state === 'fail') {
-      const log = hubLogPath(home);
+      const log = serverLogPath(home);
 
-      console.error(existsSync(log) ? `hub.log of the failed test:\n${readFileSync(log, 'utf8').slice(-8000)}` : 'The failed test wrote no hub.log.');
+      console.error(existsSync(log) ? `server.log of the failed test:\n${readFileSync(log, 'utf8').slice(-8000)}` : 'The failed test wrote no server.log.');
     }
 
     const running = children.splice(0).filter((child) => child.exitCode === null && child.signalCode === null);
@@ -119,7 +119,7 @@ export function withoutRealAgents(): Record<string, string | undefined> {
 
 export function launch(entry: string, extra: Record<string, string | undefined>, args: string[]): { child: ChildProcess; exited: Promise<{ code: number | null; stdout: string; stderr: string; pid: number | undefined }> } {
   // CLAUDE_CONFIG_DIR and CODEX_HOME keep hook installation inside the temporary Switchboard folder. PATH holds only a folder with Node.js alone and, on
-  // Windows, System32, so the hub runs no real Claude or Codex: an orphaned Codex app-server from the hook trust exchange held <Switchboard folder>/.codex
+  // Windows, System32, so the server runs no real Claude or Codex: an orphaned Codex app-server from the hook trust exchange held <Switchboard folder>/.codex
   // past the cleanup.
   const env: Record<string, string | undefined> = { ...withoutRealAgents(), CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex'), ...extra };
 
@@ -143,24 +143,24 @@ export function launch(entry: string, extra: Record<string, string | undefined>,
   return { child, exited: new Promise((resolve) => child.on('exit', (code) => resolve({ code, stdout, stderr, pid: child.pid }))) };
 }
 
-export function record(): HubRecord | null {
+export function record(): ServerRecord | null {
   try {
-    return parseHubRecord(readFileSync(hubRecordPath(home), 'utf8'));
+    return parseServerRecord(readFileSync(serverRecordPath(home), 'utf8'));
   } catch {
     return null;
   }
 }
 
-/** The test Switchboard folder's hub log, or a note that there is none, for a failure message. */
-export function hubLog(): string {
+/** The test Switchboard folder's server log, or a note that there is none, for a failure message. */
+export function serverLog(): string {
   try {
-    return `hub.log:\n${readFileSync(hubLogPath(home), 'utf8')}`;
+    return `server.log:\n${readFileSync(serverLogPath(home), 'utf8')}`;
   } catch {
-    return 'no hub.log';
+    return 'no server.log';
   }
 }
 
-export async function recorded(): Promise<HubRecord> {
+export async function recorded(): Promise<ServerRecord> {
   for (const deadline = Date.now() + 10_000; Date.now() < deadline; ) {
     const found = record();
 
@@ -171,10 +171,10 @@ export async function recorded(): Promise<HubRecord> {
     await new Promise((done) => setTimeout(done, 50));
   }
 
-  throw new Error('no hub.json was written');
+  throw new Error('no server.json was written');
 }
 
-export function status(found: HubRecord): Promise<number> {
+export function status(found: ServerRecord): Promise<number> {
   return new Promise((resolve) => {
     const outbound = request(
       { host: '127.0.0.1', port: found.port, path: '/status', headers: { Authorization: `Bearer ${found.token}` } },
@@ -203,7 +203,7 @@ export async function until<T>(check: () => T | null, within = 10_000): Promise<
   throw new Error('condition not met in time');
 }
 
-/** Stop the hub and wait for its process to release the test Switchboard folder. */
+/** Stop the server and wait for its process to release the test Switchboard folder. */
 export async function stopAndWait(): Promise<void> {
   const pid = record()?.pid;
 
@@ -220,12 +220,12 @@ export async function stopAndWait(): Promise<void> {
       }
     });
   } catch (error) {
-    throw new Error(`Hub pid ${pid} did not exit after --stop`, { cause: error });
+    throw new Error(`Server pid ${pid} did not exit after --stop`, { cause: error });
   }
 }
 
 /** The status a page's conversation stream answers with `cookie`, closed once its headers arrive. */
-export function pageStreamStatus(found: HubRecord, cookie: string): Promise<number> {
+export function pageStreamStatus(found: ServerRecord, cookie: string): Promise<number> {
   return new Promise((resolve) => {
     const outbound = request({ host: '127.0.0.1', port: found.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${found.port}`, Cookie: cookie } }, (response) => {
       resolve(response.statusCode ?? 0);
@@ -237,8 +237,8 @@ export function pageStreamStatus(found: HubRecord, cookie: string): Promise<numb
   });
 }
 
-/** Signs a browser in to the hub's page with a one-time link, answering its cookie. */
-export async function pageCookie(found: HubRecord): Promise<string> {
+/** Signs a browser in to the server's page with a one-time link, answering its cookie. */
+export async function pageCookie(found: ServerRecord): Promise<string> {
   const link = await new Promise<string>((resolve, reject) => {
     const outbound = request({ host: '127.0.0.1', port: found.port, method: 'POST', path: '/page/link', headers: { Authorization: `Bearer ${found.token}` } }, (response) => {
       let body = '';

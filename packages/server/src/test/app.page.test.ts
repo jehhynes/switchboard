@@ -6,15 +6,15 @@ import { RetiredExecRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createHubApp, parseAction, parseReport } from '../app.js';
+import { createServerApp, parseAction, parseReport } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
-import { postToHub } from '../lifecycle/client.js';
+import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
-import type { HubApp } from '../lifecycle/serve.js';
+import type { ServerApp } from '../lifecycle/serve.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { routeOf, temp, closers, noCli, fakeCodex, writeSettings, start } from './appFixtures.js';
 import { FOLDERS, NEW_SESSION } from '@switchboard/core/newSessionRoutes';
@@ -24,7 +24,7 @@ import { LOCAL_FILES_PAIRED_ONLY } from '../files/localFiles.js';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { DONE_SEARCH } from '@switchboard/protocol/listHeaderRoutes';
 
-/** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
+/** The needs-you alerts the server shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
 
 vi.mock('../alerts/systemAlerts.js', () => ({ systemNotifier: () => ({ notify: (alerts: unknown[], sound: boolean) => systemAlerts.push({ alerts: [...alerts], sound }) }) }));
@@ -33,9 +33,9 @@ beforeEach(() => {
   systemAlerts.length = 0;
 });
 
-/** A hub on the test's home whose own close the test may call first, as a hub restart does. */
+/** A server on the test's home whose own close the test may call first, as a server restart does. */
 async function reopened() {
-  const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
+  const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
   const closeOnce = app.close.bind(app);
   let closing: Promise<void> | null = null;
   const close = (): Promise<void> => (closing ??= Promise.resolve(closeOnce()));
@@ -44,7 +44,7 @@ async function reopened() {
   return Object.assign(app, { close });
 }
 
-describe('createHubApp', () => {
+describe('createServerApp', () => {
   it('searches Done rows before the Done list for the page (PRD R63)', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await start();
@@ -78,7 +78,7 @@ describe('createHubApp', () => {
     writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
     const other = join(temp.home, 'other');
     mkdirSync(other, { recursive: true });
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
     closers.push(() => app.close());
     const page = app.page!.opened(false, false, 'sign-in-a');
     const frames: string[] = [];
@@ -93,7 +93,7 @@ describe('createHubApp', () => {
     expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'two', folder: temp.home, provider: 'codex', model: null, prompt: 'Find the bug' })).status).toBe(200);
     expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'three', folder: other, provider: 'codex', prompt: 'Sweep the logs', run: 'queue', model: 'gpt-6.2-sol' })).status).toBe(200);
     expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'bad', folder: join(temp.home, 'gone'), provider: 'codex' })).status).toBe(400);
-    // A provider the hub has not registered is refused by name, never started as Claude.
+    // A provider the server has not registered is refused by name, never started as Claude.
     expect(await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'unknown', folder: temp.home, provider: 'gemini', prompt: 'Find the bug' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     for (const path of ['/dock/new-session', '/dock/folders']) {
       expect(app.post[path]).toBeUndefined();
@@ -129,7 +129,7 @@ describe('createHubApp', () => {
     writer.close();
   });
 
-  it('creates one work item for a New session or task request repeated after a lost answer, a reconnect and a hub restart, and refuses its operation ID with other details (PRD R122)', async () => {
+  it('creates one work item for a New session or task request repeated after a lost answer, a reconnect and a server restart, and refuses its operation ID with other details (PRD R122)', async () => {
     writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
     const app = await reopened();
     const session = { opId: 'one', folder: temp.home, provider: 'codex' };
@@ -153,7 +153,7 @@ describe('createHubApp', () => {
     await app.activity.settled();
     await app.close();
 
-    // After a hub restart.
+    // After a server restart.
     const restarted = await reopened();
     const after = restarted.page!.opened(false, false, 'sign-in-a');
     expect(await routeOf(restarted, NEW_SESSION.path)({ window: after, ...session })).toEqual(first);
@@ -166,7 +166,7 @@ describe('createHubApp', () => {
     writer.close();
   });
 
-  it("starts New session in this work item… once for a request repeated after a reconnect and a hub restart, and refuses its operation ID with other details (architecture.md § Web page)", async () => {
+  it("starts New session in this work item… once for a request repeated after a reconnect and a server restart, and refuses its operation ID with other details (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
     const app = await reopened();
     const page = app.page!.opened(false, false, 'sign-in-a');
@@ -179,10 +179,10 @@ describe('createHubApp', () => {
     writer.sessions.updateSession(writer.sessions.sessionsFor(1)[0]!.id, { state: 'idle' });
 
     /** Shows work item 1 on `key` and posts New session in this work item… with `text`, as a page that shows it does. */
-    const send = async (hub: HubApp, key: string, text: string) => {
-      const { scopeGen } = (await routeOf(hub, SELECT.path)({ window: key, opId: 's', workItemId: 1 })).body as { scopeGen: number };
+    const send = async (server: ServerApp, key: string, text: string) => {
+      const { scopeGen } = (await routeOf(server, SELECT.path)({ window: key, opId: 's', workItemId: 1 })).body as { scopeGen: number };
 
-      return hub.post['/v1/conversation/page-conversation']!({ window: key, scopeGen, opId: 'n', text, provider: 'codex' });
+      return server.post['/v1/conversation/page-session']!({ window: key, scopeGen, opId: 'n', text, provider: 'codex' });
     };
     const made = await send(app, page, 'Start over');
 
@@ -202,7 +202,7 @@ describe('createHubApp', () => {
 
   it("starts the page's New session in this work item… as a new session of the work item it shows, keeping the earlier one (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
     closers.push(() => app.close());
     const page = app.page!.opened(false, false, 'sign-in-a');
 
@@ -215,8 +215,8 @@ describe('createHubApp', () => {
     writer.sessions.updateSession(first.id, { state: 'idle' });
 
     const scopeGen = (await routeOf(app, SELECT.path)({ window: page, opId: 's', workItemId: 1 })).body as { scopeGen: number };
-    expect(await app.post['/v1/conversation/page-conversation']!({ window: page, scopeGen: scopeGen.scopeGen, opId: 'u', text: 'Start over', provider: 'gemini' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
-    const made = await app.post['/v1/conversation/page-conversation']!({ window: page, scopeGen: scopeGen.scopeGen, opId: 'n', text: 'Start over', provider: 'codex' });
+    expect(await app.post['/v1/conversation/page-session']!({ window: page, scopeGen: scopeGen.scopeGen, opId: 'u', text: 'Start over', provider: 'gemini' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
+    const made = await app.post['/v1/conversation/page-session']!({ window: page, scopeGen: scopeGen.scopeGen, opId: 'n', text: 'Start over', provider: 'codex' });
 
     expect(made).toMatchObject({ status: 200, body: { workItemId: 1 } });
     expect(writer.sessions.sessionsFor(1).map((one) => one.id)).toEqual([first.id, (made.body as { sessionId: string }).sessionId]);
@@ -228,7 +228,7 @@ describe('createHubApp', () => {
   it("opens a listed row's link, runs a pool ticket's control and Open in VS Code for the page only as each row offers it now (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const opened: string[] = [];
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: (url) => opened.push(url), openCode: (target) => { opened.push(`code ${target}`); } } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: (url) => opened.push(url), openCode: (target) => { opened.push(`code ${target}`); } } });
 
     closers.push(() => app.close());
     app.runtime.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/scratch', start: false });
@@ -272,7 +272,7 @@ describe('createHubApp', () => {
       }
       opened.push(target);
     };
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: () => { throw new Error('must not open a URL'); }, openCode } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: () => { throw new Error('must not open a URL'); }, openCode } });
 
     closers.push(() => app.close());
     app.runtime.send({ type: 'adhoc', prompt: 'Fix the $5 badge', repoRoot: 'D:/scratch', start: false });
@@ -306,7 +306,7 @@ describe('createHubApp', () => {
     expect(opened).toHaveLength(1);
     expect(opened[0]).toMatch(/[\\/]\.switchboard[\\/]windows[\\/][^\\/]+\.code-workspace$/);
 
-    // The hub writes the file itself; VS Code runs without any Switchboard extension, so nothing waits for a claim.
+    // The server writes the file itself; VS Code runs without any Switchboard extension, so nothing waits for a claim.
     const workspace = JSON.parse(readFileSync(opened[0]!, 'utf8')) as { folders: { path: string }[]; settings: Record<string, unknown> };
 
     expect(workspace.folders).toEqual([{ path: worktree }]);
@@ -335,8 +335,8 @@ describe('createHubApp', () => {
     await vi.waitFor(async () => expect((await local(plan)).body).toMatchObject({ kind: 'markdown', artifact: 'chat/plan.md' }), { timeout: 5_000 });
     expect((await local(report)).body).not.toHaveProperty('artifact');
 
-    // A draft a session names inside the Switchboard folder, which holds the hub's keys, never opens.
-    const keys = join(temp.home, '.switchboard', 'hub-keys.md');
+    // A draft a session names inside the Switchboard folder, which holds the server's keys, never opens.
+    const keys = join(temp.home, '.switchboard', 'server-keys.md');
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     writeFileSync(keys, 'fake token');
@@ -378,7 +378,7 @@ describe('createHubApp', () => {
 
   it("runs a row's control by its ID, and refuses one its row does not offer now with not-offered (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
 
@@ -415,7 +415,7 @@ describe('createHubApp', () => {
     expect(status(2)).toBe('done');
     expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 2, opId: 'a7', workItemId: 2, id: 'mark-done' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
 
-    // Done long ago, the selected work item leaves the list the hub builds, so no control of its row is offered.
+    // Done long ago, the selected work item leaves the list the server builds, so no control of its row is offered.
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     writer.work.updateWorkItem(2, { doneAt: Date.now() - 90 * 86_400_000 });
@@ -428,7 +428,7 @@ describe('createHubApp', () => {
 
   it("moves a Ready for review row for the page as a drag does, and refuses a row or a place outside Ready for review (PRD R73)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
 

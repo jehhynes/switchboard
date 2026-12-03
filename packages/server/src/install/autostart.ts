@@ -4,8 +4,8 @@ import { dirname, join, posix, win32 } from 'node:path';
 import { supervisorAddress, supervisorOffPath } from '../lifecycle/supervise.js';
 
 /**
- * What the login start and the `switchboard:` link run: `<runtime> <bundle> start --no-wait --home=<home folder>`. They name no config folder, so `hub.js start`
- * reads config.json and `hub.js config set` needs no new entries (architecture.md § Config folder).
+ * What the login start and the `switchboard:` link run: `<runtime> <bundle> start --no-wait --home=<home folder>`. They name no config folder, so `server.js start`
+ * reads config.json and `server.js config set` needs no new entries (architecture.md § Config folder).
  */
 export interface StartEntry {
   runtime: string;
@@ -88,7 +88,7 @@ export function supervisorName(entry: StartEntry, osHome: string, platform: Node
  * waits for it and exits with its exit code, which Task Scheduler's restart on failure reads.
  */
 export const HIDDEN_LAUNCHER = [
-  '// Written by hub.js autostart on: runs the Switchboard supervisor with no window.',
+  '// Written by server.js autostart on: runs the Switchboard supervisor with no window.',
   "var shell = new ActiveXObject('WScript.Shell');",
   'var parts = [];',
   'for (var i = 0; i < WScript.Arguments.length; i++) {',
@@ -130,7 +130,7 @@ function windowsSupervisor(entry: StartEntry, deps: AutostartDeps): { name: stri
 
 /**
  * The supervisor's Task Scheduler definition: it starts at the user's logon, hidden from Task Scheduler's list and with no window, with no time
- * limit, at normal priority, which the hub it starts inherits, and on battery. Task Scheduler starts it again a minute after a failure, and
+ * limit, at normal priority, which the server it starts inherits, and on battery. Task Scheduler starts it again a minute after a failure, and
  * every five minutes the logon trigger fires again, which starts it only when it is not running, in case a failure was not seen.
  */
 export function supervisorTaskXml(entry: StartEntry, deps: AutostartDeps): string {
@@ -141,7 +141,7 @@ export function supervisorTaskXml(entry: StartEntry, deps: AutostartDeps): strin
     '<?xml version="1.0" encoding="UTF-16"?>',
     '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
     '  <RegistrationInfo>',
-    `    <Description>${xmlText(`Starts the Switchboard hub for ${entry.home} again if it stops without hub.js --stop. Written by hub.js autostart on.`)}</Description>`,
+    `    <Description>${xmlText(`Starts the Switchboard server for ${entry.home} again if it stops without server.js --stop. Written by server.js autostart on.`)}</Description>`,
     '  </RegistrationInfo>',
     '  <Triggers>',
     '    <LogonTrigger>',
@@ -203,14 +203,14 @@ export function taskCommand(xml: string): string | null {
 }
 
 /**
- * The supervisor's systemd user unit. It runs with the graphical session, as the login start does, so the hubs it starts get that session's
- * environment. `KillMode=process` stops only the supervisor with the unit, never the hub it started, which runs on in the unit's control group.
+ * The supervisor's systemd user unit. It runs with the graphical session, as the login start does, so the servers it starts get that session's
+ * environment. `KillMode=process` stops only the supervisor with the unit, never the server it started, which runs on in the unit's control group.
  * systemd starts it again after a failure, waiting longer each time where it supports `RestartSteps`.
  */
 export function supervisorUnit(entry: StartEntry): string {
   return [
     '[Unit]',
-    `Description=Starts the Switchboard hub for ${entry.home} again if it stops without hub.js --stop. Written by hub.js autostart on.`,
+    `Description=Starts the Switchboard server for ${entry.home} again if it stops without server.js --stop. Written by server.js autostart on.`,
     'PartOf=graphical-session.target',
     'After=graphical-session.target',
     '',
@@ -274,7 +274,7 @@ function linuxPaths(entry: StartEntry, deps: AutostartDeps): { login: string; li
 }
 
 function desktopEntry(entry: StartEntry, extra: string[]): string {
-  return ['[Desktop Entry]', 'Type=Application', 'Name=Switchboard', 'Comment=Starts the Switchboard hub', `Exec=${desktopExec(startArguments(entry))}`, 'Terminal=false', 'NoDisplay=true', ...extra, ''].join('\n');
+  return ['[Desktop Entry]', 'Type=Application', 'Name=Switchboard', 'Comment=Starts the Switchboard server', `Exec=${desktopExec(startArguments(entry))}`, 'Terminal=false', 'NoDisplay=true', ...extra, ''].join('\n');
 }
 
 function execOf(text: string): string | null {
@@ -315,7 +315,7 @@ export async function autostartState(entry: StartEntry, deps: AutostartDeps): Pr
   return { login: read(paths.login, execOf), link: read(paths.link, execOf), supervisor: read(paths.unit, execStartOf), supervising: await deps.supervisorRunning(supervisorAddress(entry.home, deps.platform)) };
 }
 
-/** Whether a registered command starts this Switchboard folder's hub: its second quoted argument, the script Node runs, is this Switchboard folder's bundle. */
+/** Whether a registered command starts this Switchboard folder's server: its second quoted argument, the script Node runs, is this Switchboard folder's bundle. */
 export function namesBundle(command: string, entry: StartEntry, platform: NodeJS.Platform): boolean {
   const script = /^"[^"]*" "([^"]*)" "start"/.exec(command)?.[1];
 
@@ -362,7 +362,7 @@ export function onSteps(entry: StartEntry, deps: AutostartDeps): Step[] {
   ];
 }
 
-/** The steps that turn them off: each entry only while it starts this Switchboard folder's hub, and this Switchboard folder's supervisor whatever started it. */
+/** The steps that turn them off: each entry only while it starts this Switchboard folder's server, and this Switchboard folder's supervisor whatever started it. */
 export function offSteps(entry: StartEntry, state: AutostartState, deps: AutostartDeps): Step[] {
   const steps: Step[] = [];
   const ours = state.link !== null && namesBundle(state.link, entry, deps.platform);
@@ -381,13 +381,13 @@ export function offSteps(entry: StartEntry, state: AutostartState, deps: Autosta
     }
 
     // The task goes first, so its trigger starts no supervisor after this one stops. Deleting it leaves a running supervisor running, so the
-    // supervisor is then asked to exit, whatever started it, rather than Task Scheduler ending it, which could end the hub it started.
+    // supervisor is then asked to exit, whatever started it, rather than Task Scheduler ending it, which could end the server it started.
     // A supervisor the task launched just before has no lock to be asked on yet; the marker makes it exit once it takes the lock.
     if (supervisor) {
       const task = windowsSupervisor(entry, deps);
 
       steps.push(
-        { kind: 'write', path: supervisorOffPath(entry.home), content: 'hub.js autostart off removed the supervisor task.\n' },
+        { kind: 'write', path: supervisorOffPath(entry.home), content: 'server.js autostart off removed the supervisor task.\n' },
         { kind: 'run', command: task.schtasks, args: ['/delete', '/tn', task.name, '/f'] },
         { kind: 'remove', path: task.launcher },
       );
@@ -478,20 +478,20 @@ export interface AutostartCli extends AutostartDeps {
   runtime: string;
   /** Whether that runtime is VS Code's Electron. */
   electron: boolean;
-  /** The installed hub, `<home folder>/.switchboard/hub.js`. */
+  /** The installed server, `<home folder>/.switchboard/server.js`. */
   bundle: string;
-  /** The config folder `hub.js start` reads from config.json, imported first when there is none, or why config.json cannot be used. */
+  /** The config folder `server.js start` reads from config.json, imported first when there is none, or why config.json cannot be used. */
   configDir(persist: boolean): Promise<string | { error: string }>;
   exists(path: string): boolean;
   out(text: string): void;
   err(text: string): void;
 }
 
-export const AUTOSTART_USAGE = 'Usage: hub.js autostart [on | off] [--dry-run]\n';
+export const AUTOSTART_USAGE = 'Usage: server.js autostart [on | off] [--dry-run]\n';
 
 /**
- * `hub.js autostart`: shows, turns on or turns off the login-time start and the `switchboard:` link, which both run `hub.js start` for this Switchboard folder with
- * the Node.js that runs this command, and the supervisor, which runs `hub.js supervise` (architecture.md § Hub lifecycle). `--dry-run` prints the changes and makes none. Exit codes: 0 done, 1
+ * `server.js autostart`: shows, turns on or turns off the login-time start and the `switchboard:` link, which both run `server.js start` for this Switchboard folder with
+ * the Node.js that runs this command, and the supervisor, which runs `server.js supervise` (architecture.md § Server lifecycle). `--dry-run` prints the changes and makes none. Exit codes: 0 done, 1
  * usage or refused, 3 a change failed.
  */
 export async function runAutostart(rest: readonly string[], cli: AutostartCli): Promise<number> {
@@ -504,12 +504,12 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
   }
 
   if (cli.platform !== 'win32' && cli.platform !== 'linux') {
-    cli.err(`hub.js autostart works on Windows and Linux, not ${cli.platform}.\n`);
+    cli.err(`server.js autostart works on Windows and Linux, not ${cli.platform}.\n`);
     return 1;
   }
 
   if (cli.electron) {
-    cli.err(`Run hub.js autostart with Node.js, as node ${cli.bundle} autostart, so the hub does not start with VS Code's runtime.\n`);
+    cli.err(`Run server.js autostart with Node.js, as node ${cli.bundle} autostart, so the server does not start with VS Code's runtime.\n`);
     return 1;
   }
 
@@ -524,8 +524,8 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
     const running = state.supervising ? 'running' : 'not running';
 
     cli.out(
-      `Login start: ${state.login ?? 'off'}\nswitchboard: link: ${state.link === null ? 'off' : `${state.link}${ours ? '' : " (another Switchboard folder's hub)"}`}\n` +
-        `Supervisor: ${state.supervisor === null ? `off${state.supervising ? ", but one is running for this Switchboard folder" : ''}` : `${state.supervisor} (${supervisor ? running : `another Switchboard folder's hub; this Switchboard folder's is ${running}`})`}\n`,
+      `Login start: ${state.login ?? 'off'}\nswitchboard: link: ${state.link === null ? 'off' : `${state.link}${ours ? '' : " (another Switchboard folder's server)"}`}\n` +
+        `Supervisor: ${state.supervisor === null ? `off${state.supervising ? ", but one is running for this Switchboard folder" : ''}` : `${state.supervisor} (${supervisor ? running : `another Switchboard folder's server; this Switchboard folder's is ${running}`})`}\n`,
     );
     return 0;
   }
@@ -544,11 +544,11 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
     }
 
     if (!cli.exists(entry.bundle)) {
-      cli.err(`No hub is installed in ${entry.bundle}; run <extension folder>/dist/hub.js install first.\n`);
+      cli.err(`No server is installed in ${entry.bundle}; run <extension folder>/dist/server.js install first.\n`);
       return 1;
     }
 
-    // The entries start a hub on config.json's folder, so one that cannot be used would leave every login start refused.
+    // The entries start a server on config.json's folder, so one that cannot be used would leave every login start refused.
     const configDir = await cli.configDir(!flags.includes('--dry-run'));
 
     if (typeof configDir !== 'string') {
@@ -577,8 +577,8 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
 
   if (verb === 'on') {
     cli.out(
-      `The hub now starts at login, and ${LINK_URL} links start it, for ${entry.home}, with the config folder config.json names, now ${folder}.${state.link !== null && !ours ? ` This replaced the link that ran ${state.link}.` : ''}` +
-        ` A supervisor, the ${cli.platform === 'win32' ? `scheduled task "${name}"` : `systemd user unit ${name}`}, starts it again if it stops without hub.js --stop.\n`,
+      `The server now starts at login, and ${LINK_URL} links start it, for ${entry.home}, with the config folder config.json names, now ${folder}.${state.link !== null && !ours ? ` This replaced the link that ran ${state.link}.` : ''}` +
+        ` A supervisor, the ${cli.platform === 'win32' ? `scheduled task "${name}"` : `systemd user unit ${name}`}, starts it again if it stops without server.js --stop.\n`,
     );
   } else {
     const kept = [
@@ -590,8 +590,8 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
 
     cli.out(
       kept.length === 0
-        ? 'The hub no longer starts at login, switchboard: links no longer start it, and no supervisor starts it again.\n'
-        : `The ${list} ${kept.length === 1 ? 'starts' : 'start'} another hub, so ${kept.length === 1 ? 'it was' : 'they were'} left as ${kept.length === 1 ? 'it is' : 'they are'}; anything else of this Switchboard folder's is removed.\n`,
+        ? 'The server no longer starts at login, switchboard: links no longer start it, and no supervisor starts it again.\n'
+        : `The ${list} ${kept.length === 1 ? 'starts' : 'start'} another server, so ${kept.length === 1 ? 'it was' : 'they were'} left as ${kept.length === 1 ? 'it is' : 'they are'}; anything else of this Switchboard folder's is removed.\n`,
     );
   }
 

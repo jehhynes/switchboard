@@ -5,7 +5,7 @@ import { parseQuestions } from '@switchboard/conversation/questions';
 import { html } from './html.js';
 import { COMMENT_SETTLE_MS, loadMermaid, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, hubAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -34,7 +34,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.includes(one));
-      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
+      const answer = name === undefined ? { status: 200, body: serverAnswer(url, init) } : answers[name]!;
 
       await answer.wait;
 
@@ -177,7 +177,7 @@ describe('the page in use', () => {
       expect(posts.filter((post) => post.url.includes('/history'))).toHaveLength(1);
       expect(scrolled).toEqual(['reply:r1']);
 
-      // A read the hub refuses ends the jump with a warning, and asks no more.
+      // A read the server refuses ends the jump with a warning, and asks no more.
       hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1 })])], questions: { ...questions, oldest: 'reply:r0' }, items: [reply('r2', 3, { opening: 'Checking.', kind: 'aside' })], more: true });
       answers['/history'] = { status: 409, body: { error: 'Stale.' } };
       click('[data-work-item="1"] .questions');
@@ -247,7 +247,7 @@ describe('the page in use', () => {
       expect(root.classList.contains('off-conversation')).toBe(false);
       expect(scrolled).toEqual(['reply:r1', 'reply:r1']);
       expect(chip()!.hidden).toBe(true);
-      // The hub's count is every open question of the conversation, across cards, and the chip goes to the oldest.
+      // The server's count is every open question of the conversation, across cards, and the chip goes to the oldest.
       cardTop = -500;
       hello(source, { items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Checking.', kind: 'aside' })], questions: { sessionId: 's', since: 0, open: 3, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
       expect(chip()!.textContent).toBe('3 questions waiting');
@@ -310,7 +310,7 @@ describe('the page in use', () => {
       click('#composer .question-waiting');
       expect(scrolled).toEqual(['reply:gone']);
 
-      // One question at a time, with the draft on the hub and a send of the answered one only.
+      // One question at a time, with the draft on the server and a send of the answered one only.
       click('.still-open [data-action="card-pick"][data-letter="B"]');
       expect(posts.filter((post) => post.url.endsWith('/card-draft')).at(-1)?.body).toMatchObject({ sessionId: 's', card: 'reply:gone', draft: { step: 'port-choice', picks: { 'port-choice': { letters: ['B'], other: null } } } });
       expect(step()).toBe('port-choice');
@@ -338,7 +338,7 @@ describe('the page in use', () => {
       expect(section()).toBeNull();
       expect(chip.hidden).toBe(true);
 
-      // An answer the page holds settles it before the hub's next event.
+      // An answer the page holds settles it before the server's next event.
       hello(source, { items: [...items, message('m10', 10, { text: '[answers]', answers: [{ replyId: 'gone', slug: 'port-choice', letters: ['A'], other: '', via: 'card' }, { replyId: 'gone', slug: 'keep-route', letters: ['B'], other: '', via: 'card' }] })], questions });
       expect(section()).toBeNull();
 
@@ -348,8 +348,8 @@ describe('the page in use', () => {
       expect(root.querySelectorAll('.question-card')).toHaveLength(1);
       expect(root.querySelector('li[data-id="gone"] .question-card')).not.toBeNull();
 
-      // The hub's state is current, so a message the page holds from before it is not read against it again: a typed "B" that answered nothing
-      // then leaves the question open, and the answer the hub links to a question is shown with its message.
+      // The server's state is current, so a message the page holds from before it is not read against it again: a typed "B" that answered nothing
+      // then leaves the question open, and the answer the server links to a question is shown with its message.
       const linked = { ...gone[0]!, state: 'answered' as const, answer: { messageId: 'm11', letters: ['A'], other: '', via: 'card' as const, sending: false } };
 
       hello(source, { items: [message('m8', 8, { text: 'B' }), ...items, message('m11', 11, { text: '[answers]\n- port-choice: Which port? → A) 1', answers: [{ replyId: 'gone', slug: 'port-choice', letters: ['A'], other: '', via: 'card' }] })], questions: { ...questions, open: 1, carried: [linked, gone[1]!] } });
@@ -368,7 +368,7 @@ describe('the page in use', () => {
     }
   });
 
-  it('steps through a card one question at a time, keeps its draft on the hub, and sends the picks for the hub to write, showing a refusal on the card', async () => {
+  it('steps through a card one question at a time, keeps its draft on the server, and sends the picks for the server to write, showing a refusal on the card', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
     try {
@@ -392,7 +392,7 @@ describe('the page in use', () => {
       click('[data-action="card-back"]');
       expect(step()).toBe('port-choice');
       click('[data-action="card-next"]');
-      // The Comment field's text reaches the hub once the typing pauses.
+      // The Comment field's text reaches the server once the typing pauses.
       const other = root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
 
       other.value = 'keep it, for now';
@@ -400,7 +400,7 @@ describe('the page in use', () => {
       await vi.advanceTimersByTimeAsync(COMMENT_SETTLE_MS);
       expect(drafts().at(-1)).toEqual({ step: 'keep-route', picks: { 'port-choice': { letters: ['B'], other: null }, 'keep-route': { letters: [], other: 'keep it, for now' } } });
 
-      // The hub's draft, as another device changed it, shows once the hub has carried this page's last draft back to it.
+      // The server's draft, as another device changed it, shows once the server has carried this page's last draft back to it.
       source.emit('questions', { questions: { ...questions, drafts: { 'reply:r1': drafts().at(-1) } } });
       source.emit('questions', { questions: { ...questions, drafts: { 'reply:r1': { step: 'keep-route', picks: { 'port-choice': { letters: ['A'], other: null }, 'keep-route': { letters: ['A'], other: null } } } } } });
       expect(root.querySelector('[data-letter="A"]')!.getAttribute('aria-checked')).toBe('true');
@@ -421,7 +421,7 @@ describe('the page in use', () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(posts.find((post) => post.url.endsWith('/card-dismiss'))?.body).toMatchObject({ sessionId: 's', card: 'reply:r1', slug: 'keep-route', scopeGen: 3, opId: expect.stringMatching(/./) });
 
-      // A dismissal the hub refuses shows its reason on the card.
+      // A dismissal the server refuses shows its reason on the card.
       answers['/card-dismiss'] = { status: 409, body: { error: 'That question was dismissed.' } };
       click('[data-action="card-menu"]');
       click('[data-action="card-dismiss"]');
@@ -682,7 +682,7 @@ describe('the page in use', () => {
       await vi.advanceTimersByTimeAsync(COMMENT_SETTLE_MS / 2);
       // Typing in another card leaves this one's pause running.
       type('reply:r2', 'second');
-      // The hub's older draft, as another device last sent it, does not take the place of the text not sent yet.
+      // The server's older draft, as another device last sent it, does not take the place of the text not sent yet.
       source.emit('questions', { questions: { ...questions, drafts: { 'reply:r1': { step: 'port-choice', picks: { 'port-choice': { letters: ['A'], other: null } } } } } });
       expect(field('reply:r1').value).toBe('first');
       await vi.advanceTimersByTimeAsync(COMMENT_SETTLE_MS / 2);
@@ -753,7 +753,7 @@ describe('the page in use', () => {
     }
   });
 
-  it('keeps the newest Other text through a questions event from before the hub took it, so Send sends it', async () => {
+  it('keeps the newest Other text through a questions event from before the server took it, so Send sends it', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
     try {
@@ -768,7 +768,7 @@ describe('the page in use', () => {
       await vi.advanceTimersByTimeAsync(COMMENT_SETTLE_MS);
       expect(posts.filter((post) => post.url.endsWith('/card-draft')).at(-1)?.body['draft']).toEqual({ step: 'port-choice', picks: { 'port-choice': { letters: [], other: 'newest' } } });
 
-      // The hub answered; events it sent before it took the draft arrive after, with an older draft or none.
+      // The server answered; events it sent before it took the draft arrive after, with an older draft or none.
       source.emit('questions', { questions: { ...questions, drafts: { 'reply:r1': older } } });
       expect(field().value).toBe('newest');
       source.emit('questions', { questions: { ...questions, drafts: {} } });
@@ -808,7 +808,7 @@ describe('the page in use', () => {
       hello(source, { items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
       await vi.advanceTimersByTimeAsync(0);
 
-      // Its own draft carried back, then another device's, both before the hub's answer: the other device's shows once the answer comes.
+      // Its own draft carried back, then another device's, both before the server's answer: the other device's shows once the answer comes.
       let slow = held();
 
       answers['/card-draft'] = { status: 200, body: { done: true }, wait: slow.wait };
@@ -893,7 +893,7 @@ describe('the page in use', () => {
       const field = () => root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
       field().value = 'keep across reconnect';
       field().dispatchEvent(new Event('input', { bubbles: true }));
-      // The stream reconnects and the hub shows the same session at a new scope generation before the typing pauses.
+      // The stream reconnects and the server shows the same session at a new scope generation before the typing pauses.
       hello(source, { key: 'reconnected', items, questions, scope: { ...scope, scopeGen: 1 } });
       await vi.advanceTimersByTimeAsync(COMMENT_SETTLE_MS);
       expect(posts.filter((post) => post.url.endsWith('/card-draft')).at(-1)?.body).toMatchObject({ sessionId: 's', scopeGen: 1, draft: { picks: { 'port-choice': { other: 'keep across reconnect' } } } });
@@ -1046,7 +1046,7 @@ describe('the page in use', () => {
     }
   });
 
-  it('keeps newer Other text when an older draft the hub carried back times out, so Send sends the newer text', async () => {
+  it('keeps newer Other text when an older draft the server carried back times out, so Send sends the newer text', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { page, source } = start();
     let release = () => {};
@@ -1263,7 +1263,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("follows voice.briefReplies and web.messageTimes from the hub's settings on every page, a paired device's too, and drops the keys a device kept them in (operator decision 2026-11-26)", async () => {
+  it("follows voice.briefReplies and web.messageTimes from the server's settings on every page, a paired device's too, and drops the keys a device kept them in (operator decision 2026-11-26)", async () => {
     const items = [message('m1', 1), reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })];
     const stamps = () => root.querySelectorAll('.timeline .stamp').length;
     const { page, source } = start();
@@ -1287,7 +1287,7 @@ describe('the page in use', () => {
     localStorage.setItem('switchboard.briefReplies', '1');
     localStorage.setItem('switchboard.expandReplies', '0');
     localStorage.setItem('switchboard.messageDetails', '1');
-    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => '' }) as unknown as Response);
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
     const paired = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false });
 
     hello(FakeSource.last!, { items, settings: { briefReplies: false, messageTimes: false } });

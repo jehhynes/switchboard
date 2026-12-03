@@ -44,14 +44,14 @@ export class IframeHostAccess {
         if (access === 'refused') await this.deps.remember(false);
         this.deps.shell(false);
         this.deps.note(access === 'offline'
-          ? 'Cannot reach Switchboard. Connect once to verify this hub, then retry.'
+          ? 'Cannot reach Switchboard. Connect once to verify this server, then retry.'
           : typeof probed === 'string' ? 'Sign in to Switchboard and enable Embedded browser tabs, then retry.' : probed.refused);
       }
     } catch {
       if (this.#stopped) return;
       this.deps.authority(false);
       this.deps.shell(false);
-      this.deps.note('Cannot read the extension’s saved hub. Reload the extension and retry.');
+      this.deps.note('Cannot read the extension’s saved server. Reload the extension and retry.');
     }
   }
   async leave(): Promise<void> {
@@ -64,7 +64,7 @@ export class IframeHostAccess {
       this.deps.leave();
     } catch {
       this.deps.shell(false);
-      this.deps.note('Cannot clear the saved hub. Reload the extension and retry.');
+      this.deps.note('Cannot clear the saved server. Reload the extension and retry.');
     }
   }
 }

@@ -13,7 +13,7 @@ export type { Field, Issue, ProviderSettings };
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export type JsonObject = { [key: string]: Json };
 
-/** settings.json as the hub read it: its value, or null and the error when it is not valid JSON. */
+/** settings.json as the server read it: its value, or null and the error when it is not valid JSON. */
 export interface SettingsFile {
   path: string;
   version: string | null;
@@ -25,7 +25,7 @@ export interface SettingsFile {
 export interface EditorConfig {
   settings: SettingsFile;
   providers: readonly string[];
-  /** Each provider's name, by ID; absent from an older hub. */
+  /** Each provider's name, by ID; absent from an older server. */
   providerLabels?: Readonly<Record<string, string>>;
   /** Each provider's settings, by ID. */
   providerSettings: Readonly<Record<string, ProviderSettings>>;
@@ -53,7 +53,7 @@ export interface SettingsSaved {
   version: string;
 }
 
-/** A draft the hub saves: the whole file's value, the version the editor read, and the config folder it read it from. */
+/** A draft the server saves: the whole file's value, the version the editor read, and the config folder it read it from. */
 export type SettingsSave = {
   value: unknown;
   version: string | null;
@@ -70,12 +70,12 @@ export function clone<T extends Json | undefined>(value: T): T {
 /** The field types the editor draws: all but `map`. */
 const DRAWN_TYPES = ['text', 'integer', 'boolean', 'list', 'path', 'select'];
 
-/** The declared fields as the hub sent them, leaving out one the editor cannot draw, such as a map. */
+/** The declared fields as the server sent them, leaving out one the editor cannot draw, such as a map. */
 function drawnFields(value: unknown): Field[] {
   return Array.isArray(value) ? value.filter((field): field is Field => isObject(field) && typeof field['key'] === 'string' && typeof field['label'] === 'string' && DRAWN_TYPES.includes(String(field['type']))) : [];
 }
 
-/** A provider's settings as the hub sent them. */
+/** A provider's settings as the server sent them. */
 function providerSettings(value: unknown): ProviderSettings {
   const entry = isObject(value) ? value : {};
   const launch = isObject(entry['launch']) ? entry['launch'] : {};
@@ -87,7 +87,7 @@ function providerSettings(value: unknown): ProviderSettings {
   };
 }
 
-/** Reads the hub's answer to `page-settings-read`, taking a missing or mistyped part as empty. */
+/** Reads the server's answer to `page-settings-read`, taking a missing or mistyped part as empty. */
 export function parseConfig(body: Record<string, unknown>): EditorConfig {
   const settings = isObject(body['settings']) ? body['settings'] : {};
   const record = <T>(value: unknown, read: (entry: unknown) => T): Record<string, T> => (isObject(value) ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, read(entry)])) : {});
@@ -137,7 +137,7 @@ export const SETTINGS_CHECK: Route<{ settings: unknown }, SettingsCheck> = {
   timeoutMs: COMMAND_MS,
 };
 
-/** Writes the whole settings.json; the hub refuses with 409 and `{errors}` when the file changed since `version`, the config folder moved or the draft has errors. */
+/** Writes the whole settings.json; the server refuses with 409 and `{errors}` when the file changed since `version`, the config folder moved or the draft has errors. */
 export const SETTINGS_SAVE: Route<SettingsSave, SettingsSaved> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-settings-save`,

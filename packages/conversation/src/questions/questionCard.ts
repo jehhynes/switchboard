@@ -216,7 +216,7 @@ export function cardKeyAction(key: string, inField: boolean): { type: 'pick'; in
   return key === 'Enter' ? { type: 'forward' } : key === 'Backspace' ? { type: 'back' } : null;
 }
 
-/** Whether a message's text is an answer message the hub wrote, or one typed in its shape. */
+/** Whether a message's text is an answer message the server wrote, or one typed in its shape. */
 export function isAnswerMessage(text: string): boolean {
   return /^\s*(?:\[(?:voice|partial)\][ \t]*)*\[answers\]/i.test(text);
 }

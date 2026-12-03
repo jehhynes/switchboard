@@ -11,8 +11,8 @@ const get = (path: string, mode: RequestMode = 'cors', method = 'GET'): Request 
   return request;
 };
 
-/** A cache and a network: `hub` answers each fetch, as with a stopped hub (`down`), one behind `tailscale serve` (502), or one that never answers (`hang`). */
-function fakes(hub: 'up' | 'down' | 'hang' | number, kept = new Map<string, string>([['/page/', 'kept page'], ['/page/page-0123456789abcdef.js', 'kept script']])) {
+/** A cache and a network: `server` answers each fetch, as with a stopped server (`down`), one behind `tailscale serve` (502), or one that never answers (`hang`). */
+function fakes(server: 'up' | 'down' | 'hang' | number, kept = new Map<string, string>([['/page/', 'kept page'], ['/page/page-0123456789abcdef.js', 'kept script']])) {
   const fetched: string[] = [];
   const timers: Array<() => void> = [];
   const deps: ShellDeps = {
@@ -20,15 +20,15 @@ function fakes(hub: 'up' | 'down' | 'hang' | number, kept = new Map<string, stri
     fetch: async (request) => {
       fetched.push(new URL(request.url).pathname);
 
-      if (hub === 'down') {
+      if (server === 'down') {
         throw new TypeError('Failed to fetch');
       }
 
-      if (hub === 'hang') {
+      if (server === 'hang') {
         return new Promise<Response>(() => {});
       }
 
-      return new Response(hub === 'up' ? `hub ${new URL(request.url).pathname}` : '', { status: hub === 'up' ? 200 : hub });
+      return new Response(server === 'up' ? `server ${new URL(request.url).pathname}` : '', { status: server === 'up' ? 200 : server });
     },
     cached: async (path) => (kept.has(path) ? new Response(kept.get(path)) : undefined),
     setTimeout: (run, ms) => {
@@ -54,9 +54,9 @@ describe('the service worker', () => {
     expect(fetched).toEqual([]);
   });
 
-  it("loads the page from the hub when it answers in time, a sign-in page included, and the kept page when it does not, or answers 502, 503 or 504", async () => {
-    const page = async (hub: Parameters<typeof fakes>[0], late = false) => {
-      const { deps, timers } = fakes(hub);
+  it("loads the page from the server when it answers in time, a sign-in page included, and the kept page when it does not, or answers 502, 503 or 504", async () => {
+    const page = async (server: Parameters<typeof fakes>[0], late = false) => {
+      const { deps, timers } = fakes(server);
       const answer = shellResponse(get('/page/#w=3', 'navigate'), ORIGIN, deps)!;
 
       if (late) {
@@ -69,13 +69,13 @@ describe('the service worker', () => {
       return [response.status, await response.text()];
     };
 
-    expect(await page('up')).toEqual([200, 'hub /page/']);
+    expect(await page('up')).toEqual([200, 'server /page/']);
     expect(await page(401)).toEqual([401, '']);
     expect(await page('down')).toEqual([200, 'kept page']);
     expect(await page(502)).toEqual([200, 'kept page']);
     expect(await page(503)).toEqual([200, 'kept page']);
     expect(await page(504)).toEqual([200, 'kept page']);
-    // A hub that hangs, as a sleeping PC behind Tailscale: the kept page after the race's time.
+    // A server that hangs, as a sleeping PC behind Tailscale: the kept page after the race's time.
     expect(await page('hang', true)).toEqual([200, 'kept page']);
   });
 
@@ -89,12 +89,12 @@ describe('the service worker', () => {
     expect((await shellResponse(get('/page/', 'navigate'), ORIGIN, proxy.deps)!).status).toBe(502);
   });
 
-  it('serves a shell file from its kept copy, which never changes under its name, and from the hub when none is kept', async () => {
+  it('serves a shell file from its kept copy, which never changes under its name, and from the server when none is kept', async () => {
     const { deps, fetched } = fakes('up');
 
     expect(await (await shellResponse(get('/page/page-0123456789abcdef.js'), ORIGIN, deps))!.text()).toBe('kept script');
     expect(fetched).toEqual([]);
-    expect(await (await shellResponse(get('/page/icon-192.png'), ORIGIN, deps))!.text()).toBe('hub /page/icon-192.png');
+    expect(await (await shellResponse(get('/page/icon-192.png'), ORIGIN, deps))!.text()).toBe('server /page/icon-192.png');
   });
 
   it("keeps the whole shell on install or fails it, so the worker before stays, and keeps this build's cache and the one before on activate", async () => {

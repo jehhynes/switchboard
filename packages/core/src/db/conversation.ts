@@ -203,7 +203,7 @@ export class ConversationQueries {
   /** Advances every session's revision, for a write that names no session. */
   #revisionEpoch = 0;
   /**
-   * Called with a session's items, oldest first, just before retention deletes them, so the hub can keep what they hold that must outlive them
+   * Called with a session's items, oldest first, just before retention deletes them, so the server can keep what they hold that must outlive them
    * (its unresolved questions).
    */
   beforePrune: ((sessionId: string, items: ConversationItem[]) => void) | null = null;
@@ -380,7 +380,7 @@ export class ConversationQueries {
     return this.#messages("SELECT * FROM messages WHERE sessionId = ? AND origin IN ('typed', 'voice') AND transcriptUuid IS NULL AND pastedAt IS NOT NULL AND delivery <> 'not-sent' ORDER BY at, ord", sessionId);
   }
 
-  /** Typed messages a stopped hub left `open`, which the hub settles from the transcript and the screen. */
+  /** Typed messages a stopped server left `open`, which the server settles from the transcript and the screen. */
   openMessages(): ConversationMessage[] {
     return this.#messages("SELECT * FROM messages WHERE delivery IN ('open', 'uncertain') ORDER BY ord");
   }

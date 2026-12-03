@@ -1,15 +1,15 @@
 import { join, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { hubBundlePath, hubLogPath, hubRecordPath, resolveConfigDir, switchboardFolderOf } from '../paths.js';
+import { serverBundlePath, serverLogPath, serverRecordPath, resolveConfigDir, switchboardFolderOf } from '../paths.js';
 
 describe('paths', () => {
-  it('puts every hub file in the Switchboard folder under the given home folder', () => {
+  it('puts every server file in the Switchboard folder under the given home folder', () => {
     const home = join('C:', 'Users', 'someone');
 
     expect(switchboardFolderOf(home)).toBe(join(home, '.switchboard'));
-    expect(hubRecordPath(home)).toBe(join(home, '.switchboard', 'hub.json'));
-    expect(hubLogPath(home)).toBe(join(home, '.switchboard', 'hub.log'));
-    expect(hubBundlePath(home)).toBe(join(home, '.switchboard', 'hub.js'));
+    expect(serverRecordPath(home)).toBe(join(home, '.switchboard', 'server.json'));
+    expect(serverLogPath(home)).toBe(join(home, '.switchboard', 'server.log'));
+    expect(serverBundlePath(home)).toBe(join(home, '.switchboard', 'server.js'));
   });
 
   it('resolves the configDir setting: empty is the Switchboard folder, ~ is the osHome, and a relative path is refused', () => {

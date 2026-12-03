@@ -5,7 +5,7 @@ import type { FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
-import { sessionFolderKey, hubBundlePath, isAdhocSource, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
+import { sessionFolderKey, serverBundlePath, isAdhocSource, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
 import { SESSION_ENDED, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import { reportInput, reportTools } from '@switchboard/core';
 import type { FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
@@ -19,7 +19,7 @@ import { windowsDir, writeWorkspaceFile } from './access/workspaces.js';
 import { checkErrors, configOf, filePluginPaths, noKind, pluginPaths, readSettingsFile, readSettingsText, saveSettings } from './settings/config.js';
 import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
-import type { HubApp } from './lifecycle/serve.js';
+import type { ServerApp } from './lifecycle/serve.js';
 import { doneOr, handleArtifact, handleFileRoute, handleRoute, handleUpload } from './routes/http.js';
 import type { ReplyTo, RouteHandler, RouteReply } from './routes/http.js';
 import { BUILT_IN_PROVIDERS, Runtime } from './runtime.js';
@@ -35,7 +35,7 @@ import { SnapshotBuilder } from './read-model/snapshotBuilder.js';
 import type { Built } from './read-model/snapshotBuilder.js';
 import { PageScopes } from './access/pageScopes.js';
 import { tailscaleIdentity } from './access/tailscale.js';
-import { markHubLog, readLog } from './log/hubLog.js';
+import { markServerLog, readLog } from './log/serverLog.js';
 import { labelSessions } from './log/logLabels.js';
 import type { RemoteAccess } from './access/pageAccess.js';
 import { listRowOf, pageHeader, pageList, pageRow, poolRowOf } from './read-model/pageList.js';
@@ -67,7 +67,7 @@ import { BOARD_TICKETS, IFRAME, SNOOZE, SNOOZED, UNSNOOZE } from '@switchboard/c
 import { handleExtensionRoute } from './routes/extension.js';
 import type { ExtensionRouteHandler } from './routes/extension.js';
 import { browserExtensionZip } from './install/browserExtension.js';
-import { CONFIG, NOTICE, SETTINGS, VIEWED } from '@switchboard/protocol/events';
+import { SETTINGS_RELOADED, NOTICE, SETTINGS, VIEWED } from '@switchboard/protocol/events';
 import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { newSessionRoutes } from './new-session/newSession.js';
@@ -100,7 +100,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** A report body names a session, a report the hub takes at `/report`, and that report's arguments (PRD R23). */
+/** A report body names a session, a report the server takes at `/report`, and that report's arguments (PRD R23). */
 export function parseReport(body: unknown, tools: Registry<ReportTool> = reportTools()): ReportBody | null {
   const entry = isRecord(body) ? tools.get(String(body['kind'])) : undefined;
 
@@ -181,26 +181,26 @@ export interface AppOptions {
   /** Overrides for tests. */
   deps?: Partial<RuntimeDeps>;
   /**
-   * The script that runs the snapshot worker (architecture.md § Hub lifecycle): the hub bundle itself, which runs as the worker when started as
+   * The script that runs the snapshot worker (architecture.md § Server lifecycle): the server bundle itself, which runs as the worker when started as
    * one. Without it the snapshot is built on the main thread.
    */
   snapshotWorker?: string;
-  /** What the hub starts for the web page, such as the browser for a link; tests replace it. */
+  /** What the server starts for the web page, such as the browser for a link; tests replace it. */
   launch?: Launcher;
 }
 
-/** Opens the store, loads configuration, and runs the core for the hub process. */
-export async function createHubApp(options: AppOptions): Promise<HubApp & { runtime: Runtime; activity: Activity; routes: readonly RouteHandler[] }> {
+/** Opens the store, loads configuration, and runs the core for the server process. */
+export async function createServerApp(options: AppOptions): Promise<ServerApp & { runtime: Runtime; activity: Activity; routes: readonly RouteHandler[] }> {
   const switchboardFolder = switchboardFolderOf(options.home);
   const configDir = options.configDir ?? switchboardFolder;
 
   mkdirSync(configDir, { recursive: true });
 
   const store = Store.open(join(switchboardFolder, 'switchboard.db'));
-  // The hub's running operations, which the restart onto a new build waits for (architecture.md § Hub lifecycle).
+  // The server's running operations, which the restart onto a new build waits for (architecture.md § Server lifecycle).
   const activity = new Activity();
 
-  markHubLog(switchboardFolder);
+  markServerLog(switchboardFolder);
   const plugins = new PluginRegistry(options.home, undefined, options.sourcePlugins);
   // The providers settings.json is checked against: those the runtime registers.
   const providers = BUILT_IN_PROVIDERS;
@@ -238,7 +238,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     deps.log(`Code Mode idle limit: ${deps.codeModeIdleMs} ms`);
   }
 
-  // One line for the retired settings, so each start or reload says it once (architecture.md § Hub log).
+  // One line for the retired settings, so each start or reload says it once (architecture.md § Server log).
   const logWarnings = (loaded: Config): void => {
     const unused = loaded.settingsWarnings.map((warning) => UNUSED.exec(warning)?.[1]).filter((path): path is string => path !== undefined);
 
@@ -317,18 +317,18 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   /** settings.json or a source's state changed: every page's Settings reads the file again (PRD R54). */
   const configChanged = (): void => {
     for (const key of conversation.pages()) {
-      conversation.notify(key, CONFIG, {});
+      conversation.notify(key, SETTINGS_RELOADED, {});
     }
   };
   /**
    * What a terminal runs, from the settings as they are when it opens: the agent's CLI from `sessions.claudePath` or
-   * `sessions.codexPath` (PRD R28), or for a Code Mode session `hub.js attach <Switchboard session ID>` with `sessions.nodePath` (PRD R95).
+   * `sessions.codexPath` (PRD R28), or for a Code Mode session `server.js attach <Switchboard session ID>` with `sessions.nodePath` (PRD R95).
    */
   const terminalRun = (terminal: { provider?: unknown; codeMode?: unknown; execution?: unknown; sessionId?: unknown }): { executable: string; args?: string[] } => {
     const sessions = config.settings.sessions;
 
     if (terminal.codeMode === true) {
-      return { executable: sessions.nodePath, args: [hubBundlePath(options.home), 'attach', String(terminal.sessionId)] };
+      return { executable: sessions.nodePath, args: [serverBundlePath(options.home), 'attach', String(terminal.sessionId)] };
     }
     if (terminal.execution === 'app-server') {
       const codexHome = runtime.codexHome;
@@ -443,7 +443,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
   // The web page's console of a held session (architecture.md § Web page).
   /**
-   * Open in VS Code from the page (architecture.md § Web page): writes the row's workspace file and starts VS Code on it, after checking the row offers it now; why not, or null. VS Code runs without the Switchboard extension, so the hub
+   * Open in VS Code from the page (architecture.md § Web page): writes the row's workspace file and starts VS Code on it, after checking the row offers it now; why not, or null. VS Code runs without the Switchboard extension, so the server
    * leaves no command for the window.
    */
   const commandInWindow = async (workItemId: number, label: string): Promise<string | null> => {
@@ -608,7 +608,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   // The list rows' commands from the page (architecture.md § Web page).
   const rowCommands = new RowCommands({
     pageScopes: scopes,
-    // The page's row actions run the hub's own controls, rechecked against the row as it is now (architecture.md § Web page).
+    // The page's row actions run the server's own controls, rechecked against the row as it is now (architecture.md § Web page).
     rowAction: (workItemId, name, extra) => {
       const row = listRowOf(views().list, workItemId);
       const built = row === null ? { refused: 'This work item is no longer in the list.', code: REFUSAL.notOffered } : pageActionEvent(row, name, extra);
@@ -725,7 +725,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     const held = builder.buildNow().list.held?.find((one) => one.session === id);
     if (held === undefined) return { status: 404, body: { error: `No held session ${id}.` } };
     if (held.terminal === null) return { status: 409, body: { error: 'This held session has no terminal to open.' } };
-    if (launch.openTerminal === undefined) return { status: 409, body: { error: 'This hub cannot open the terminal app.' } };
+    if (launch.openTerminal === undefined) return { status: 409, body: { error: 'This server cannot open the terminal app.' } };
     try {
       await launch.openTerminal({ ...held.terminal, ...terminalRun(held.terminal) });
       return { status: 200, body: { opening: true } };
@@ -817,7 +817,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
       return { status: 200, body: { rows, more: found.more } };
     }),
-    // The providers a new session can start in, those whose CLI the hub finds, and their models (PRD R122): the configured model, then the
+    // The providers a new session can start in, those whose CLI the server finds, and their models (PRD R122): the configured model, then the
     // form's choices. `installed` is for a page from before `providers`.
     handleRoute(PROVIDER_LIST, async () => {
       const { settings, playbooks } = config;
@@ -1043,7 +1043,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
         return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
       },
-      // hub.js holder list and stop (PRD R94).
+      // server.js holder list and stop (PRD R94).
       '/holder/list': async () => ({ status: 200, body: { sessions: await runtime.listHeld(), holder: runtime.heldHolder(), installed: runtime.holderInstalled(), held: builder.buildNow().list.held ?? [] } }),
       '/holder/open': async (body) => (isRecord(body) && typeof body['id'] === 'string' && body['id'] !== '' ? openHeld(body['id']) : { status: 400, body: { error: 'Expected {id}.' } }),
       '/holder/stop': async (body) => {
@@ -1081,8 +1081,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         const result = await activity.run(REPORTING, () => runtime.handled(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.nativeSessionId));
         return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
       },
-      '/v1/conversation/page-conversation': async (body) => (isRecord(body) ? conversation.pageConversation(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, text, provider?}.' } }),
-      // Temporary (mechanics.md M176, M177): a tap or a page shift traced on a touch screen, into the hub's log.
+      '/v1/conversation/page-session': async (body) => (isRecord(body) ? conversation.pageConversation(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, text, provider?}.' } }),
+      // Temporary (mechanics.md M176, M177): a tap or a page shift traced on a touch screen, into the server's log.
       '/v1/conversation/page-trace': async (body) => {
         deps.log(`page trace: ${JSON.stringify(body).slice(0, 16000)}`);
         return { status: 200, body: {} };
@@ -1098,7 +1098,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     page: {
       access: new PageAccess(store.access, deps.now),
       remote: () => remote,
-      hubLog: (lines, name) => readLog(switchboardFolder, name, lines),
+      serverLog: (lines, name) => readLog(switchboardFolder, name, lines),
       asset: (name) => pageAsset(name, switchboardFolder),
       opened: (installed, _remote, signIn) => {
         const key = scopes.openPage();
@@ -1128,7 +1128,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     busy: () => runtime.hasActiveSessions(),
     pause: () => activity.pause(),
     // Stops admitting operations, stops the runtime's timers and watchers, waits for the running operations, conversation reads among them, and
-    // the read-model worker, then closes the store, so no operation reads or writes it closed (architecture.md § Hub lifecycle). The conversation
+    // the read-model worker, then closes the store, so no operation reads or writes it closed (architecture.md § Server lifecycle). The conversation
     // service stops after the operations, so a message being typed meanwhile gets its outcome.
     close: async () => {
       closing = true;
@@ -1152,7 +1152,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
       if (late) {
         // The stop does not wait longer, but the store stays open for what still runs and closes once it ends.
-        deps.log(`hub: stopped after waiting ${STOP_WORK_MS / 1000} s; the store closes once this ends: ${activity.pause().busy.join('; ')}`, 'warn');
+        deps.log(`server: stopped after waiting ${STOP_WORK_MS / 1000} s; the store closes once this ends: ${activity.pause().busy.join('; ')}`, 'warn');
         void quiet.then(() => store.close());
         return;
       }
@@ -1162,7 +1162,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   };
 }
 
-/** How long a stopping hub waits for its running operations before it stops without them; the next hub settles what they left. */
+/** How long a stopping server waits for its running operations before it stops without them; the next server settles what they left. */
 const STOP_WORK_MS = 30_000;
 
 /** What a session report, registration or ticket report is, as a restart onto a new build names it while it waits. */

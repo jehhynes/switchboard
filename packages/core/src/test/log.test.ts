@@ -8,8 +8,8 @@ import { logLine, plainError, RepeatedLog, rotateLog, seconds } from '../log.js'
 describe('log lines', () => {
   it('writes the UTC time, the level padded to five characters and the text, keeping a stack\'s later lines', () => {
     const at = new Date('2026-11-26T01:04:18.123Z');
-    expect(logLine(at, 'info', 'hub: started')).toBe('2026-11-26T01:04:18.123Z info  hub: started\n');
-    expect(logLine(at, 'error', 'hub: unexpected error\n    at main.js:1')).toBe('2026-11-26T01:04:18.123Z error hub: unexpected error\n    at main.js:1\n');
+    expect(logLine(at, 'info', 'server: started')).toBe('2026-11-26T01:04:18.123Z info  server: started\n');
+    expect(logLine(at, 'error', 'server: unexpected error\n    at main.js:1')).toBe('2026-11-26T01:04:18.123Z error server: unexpected error\n    at main.js:1\n');
     expect(logLine(at, 'debug', 'x')).toMatch(/Z debug x\n$/);
     expect(logLine(at, 'warn', 'x')).toMatch(/Z warn  x\n$/);
   });
@@ -52,13 +52,13 @@ describe('repeated warnings', () => {
   });
 });
 
-describe('log rotation (architecture.md § Hub log)', () => {
+describe('log rotation (architecture.md § Server log)', () => {
   let dir: string;
   afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 
   it('keeps a missing or small log, and renames one at the limit to .1, replacing the previous one', () => {
     dir = mkdtempSync(join(tmpdir(), 'switchboard-rotate-'));
-    const path = join(dir, 'hub.log');
+    const path = join(dir, 'server.log');
     expect(rotateLog(path, 10)).toBe('kept');
     writeFileSync(path, '123456789');
     expect(rotateLog(path, 10)).toBe('kept');
@@ -71,9 +71,9 @@ describe('log rotation (architecture.md § Hub log)', () => {
 
   it('renames a log another process holds open for appending, which goes on writing to the renamed file', async () => {
     dir = mkdtempSync(join(tmpdir(), 'switchboard-rotate-'));
-    const path = join(dir, 'hub.log');
+    const path = join(dir, 'server.log');
     writeFileSync(path, 'x'.repeat(20));
-    // The hub's own output: a detached child appending to the file through its inherited stdout, as hub.js start runs it.
+    // The server's own output: a detached child appending to the file through its inherited stdout, as server.js start runs it.
     const fd = openSync(path, 'a');
     const child = spawn(process.execPath, ['-e', "process.stdin.once('data', () => { process.stdout.write('after\\n'); process.exit(0); })"], { stdio: ['pipe', fd, fd] });
     closeSync(fd);
@@ -91,12 +91,12 @@ describe('log rotation (architecture.md § Hub log)', () => {
 
   it('appends a warning and keeps the log when the rename fails', () => {
     dir = mkdtempSync(join(tmpdir(), 'switchboard-rotate-'));
-    const path = join(dir, 'hub.log');
+    const path = join(dir, 'server.log');
     writeFileSync(path, 'x'.repeat(20));
-    // A folder in the way of hub.log.1 makes the rename fail on every platform.
+    // A folder in the way of server.log.1 makes the rename fail on every platform.
     mkdirSync(`${path}.1`);
     writeFileSync(join(`${path}.1`, 'keep'), '');
     expect(rotateLog(path, 10, new Date('2026-11-26T01:00:00Z'))).toBe('failed');
-    expect(readFileSync(path, 'utf8')).toMatch(/^x{20}2026-11-26T01:00:00\.000Z warn  hub: hub\.log is over 0 MB but could not be renamed to hub\.log\.1: .+; trying again at the next start\n$/);
+    expect(readFileSync(path, 'utf8')).toMatch(/^x{20}2026-11-26T01:00:00\.000Z warn  server: server\.log is over 0 MB but could not be renamed to server\.log\.1: .+; trying again at the next start\n$/);
   });
 });

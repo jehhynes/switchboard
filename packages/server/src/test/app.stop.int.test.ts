@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { Store } from '@switchboard/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createHubApp } from '../app.js';
+import { createServerApp } from '../app.js';
 import { noCli, temp, writeSettings } from './appFixtures.js';
 
 const WORKER = resolve(import.meta.dirname, '../../dist/read-model/snapshotWorkerMain.js');
@@ -11,7 +11,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('stopping the hub', () => {
+describe('stopping the server', () => {
   it('closes the store only once the read-model worker has ended', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const events: string[] = [];
@@ -26,7 +26,7 @@ describe('stopping the hub', () => {
       close.call(this);
     });
 
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli }, snapshotWorker: WORKER });
+    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli }, snapshotWorker: WORKER });
 
     // A change asks the worker for a build, which is still running when the stop begins.
     app.runtime.send({ type: 'adhoc', prompt: 'Build it', repoRoot: 'D:/scratch', start: false });

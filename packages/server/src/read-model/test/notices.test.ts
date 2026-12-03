@@ -11,8 +11,8 @@ const older: Notice = { id: 'holder-older:b1', class: 'action', text: 'The termi
 const result: Notice = { id: 'holder-result:5', class: 'action', text: 'The terminal holder did not restart.', dismiss: 'memory' };
 const restarting: Notice = { id: 'holder-restarting', class: 'transient', text: 'Restarting the terminal holder…', dismiss: null };
 
-/** A hub's notices over a store's kept dismissals, with open pages by key and sign-in, and what each page was sent. */
-function hub(kept: string[] = [], start = 1000) {
+/** A server's notices over a store's kept dismissals, with open pages by key and sign-in, and what each page was sent. */
+function server(kept: string[] = [], start = 1000) {
   let now = start;
   const pages = new Map<string, string | null>();
   const sent: Array<[string, InfoNotice]> = [];
@@ -34,7 +34,7 @@ function hub(kept: string[] = [], start = 1000) {
 
 describe('Notices header', () => {
   it('stamps each notice with when it first showed, keeps that time while it stays, and starts again when it comes back', () => {
-    const { notices, at } = hub();
+    const { notices, at } = server();
 
     expect(notices.header([error, restarting])).toEqual([
       { id: 'settings', class: 'action', text: 'Settings: bad JSON', at: 1000, dismissible: false, action: { kind: 'settings', label: 'Open Settings' } },
@@ -57,7 +57,7 @@ describe('Notices header', () => {
 
 describe('Notices observe and order', () => {
   it('forgets a notice that cleared while no page was open, so it counts from its return, and lists the oldest first', () => {
-    const { notices, at } = hub();
+    const { notices, at } = server();
 
     notices.observe([older]);
     at(2000);
@@ -75,22 +75,22 @@ describe('Notices observe and order', () => {
 });
 
 describe('Notices dismiss', () => {
-  it('dismisses one notice for every page, keeping one whose cause outlives the hub in the store and another in memory', () => {
-    const first = hub();
+  it('dismisses one notice for every page, keeping one whose cause outlives the server in the store and another in memory', () => {
+    const first = server();
 
     expect(first.notices.dismiss([error, older, result], 'holder-older:b1')).toBeNull();
     expect(first.notices.dismiss([error, older, result], 'holder-result:5')).toBeNull();
     expect(first.notices.header([error, older, result]).map((one) => one.id)).toEqual(['settings']);
     expect(first.kept()).toEqual(['holder-older:b1']);
 
-    // A new hub over the same store still hides the kept one; the one held in memory shows again, as its cause would be gone with the old hub.
-    const second = hub(first.kept());
+    // A new server over the same store still hides the kept one; the one held in memory shows again, as its cause would be gone with the old server.
+    const second = server(first.kept());
 
     expect(second.notices.header([error, older, result]).map((one) => one.id)).toEqual(['settings', 'holder-result:5']);
   });
 
   it('refuses an error, which clears only when fixed, a notice that is gone or already dismissed, and Dismiss all with nothing to dismiss', () => {
-    const { notices, saved } = hub();
+    const { notices, saved } = server();
 
     expect(notices.dismiss([error, older], 'settings')).toBe('This notice clears once its cause is fixed, so it cannot be dismissed.');
     expect(notices.dismiss([error, older], 'holder-older:other')).toBe('That notice is gone.');
@@ -102,7 +102,7 @@ describe('Notices dismiss', () => {
   });
 
   it('dismisses every dismissible notice with Dismiss all and leaves the errors and transient ones', () => {
-    const { notices, kept } = hub();
+    const { notices, kept } = server();
 
     expect(notices.dismiss([error, older, result, restarting], null)).toBeNull();
     expect(notices.header([error, older, result, restarting]).map((one) => one.id)).toEqual(['settings', 'holder-restarting']);
@@ -110,7 +110,7 @@ describe('Notices dismiss', () => {
   });
 
   it('keeps the newest kept dismissals only, and ignores what is not an ID in the store', () => {
-    const { notices, kept } = hub(['a', 'b'].concat(Array.from({ length: DISMISSALS_KEPT - 2 }, (_, index) => `old:${index}`)));
+    const { notices, kept } = server(['a', 'b'].concat(Array.from({ length: DISMISSALS_KEPT - 2 }, (_, index) => `old:${index}`)));
     const fresh: Notice = { ...older, id: 'holder-older:new' };
 
     expect(notices.dismiss([fresh], 'holder-older:new')).toBeNull();
@@ -122,7 +122,7 @@ describe('Notices dismiss', () => {
 });
 
 describe('keptDismissals', () => {
-  it('keeps a dismissal in the store, so a hub that opens it again hides the notice, and reads anything else there as none', () => {
+  it('keeps a dismissal in the store, so a server that opens it again hides the notice, and reads anything else there as none', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'switchboard-notices-')), 'switchboard.db');
     const deps = (store: Store) => ({ now: () => 0, ...keptDismissals(store.pageState), pages: () => [], signIn: () => null, send: () => {} });
     const first = Store.open(path);
@@ -145,7 +145,7 @@ describe('Notices one-time notices', () => {
   const restarted: InfoNotice = { id: 'holder-restarted:1000', text: 'Held sessions restarted and 2 sessions resumed.', at: 1000 };
 
   it('sends a one-time notice once to each open page, and again to none when it is announced again', () => {
-    const { notices, pages, sent } = hub();
+    const { notices, pages, sent } = server();
 
     pages.set('p1', 'computer').set('p2', 'phone');
     notices.announce([restarted]);
@@ -157,7 +157,7 @@ describe('Notices one-time notices', () => {
   });
 
   it('sends it to every page open when it is announced, two tabs of one sign-in included, and to neither again', () => {
-    const { notices, pages, sent } = hub();
+    const { notices, pages, sent } = server();
 
     pages.set('p1', 'computer').set('p2', 'computer');
     notices.announce([restarted]);
@@ -168,7 +168,7 @@ describe('Notices one-time notices', () => {
   });
 
   it('sends it to a page opened within INFO_SHOWN_MS by a device that has not had it, never to a reload, and to none after', () => {
-    const { notices, pages, sent, at } = hub();
+    const { notices, pages, sent, at } = server();
 
     pages.set('p1', 'computer');
     notices.announce([restarted]);
@@ -189,7 +189,7 @@ describe('Notices one-time notices', () => {
   });
 
   it('sends nothing for a notice older than INFO_SHOWN_MS when first announced, as after a page opens long after a restart', () => {
-    const { notices, pages, sent, at } = hub();
+    const { notices, pages, sent, at } = server();
 
     pages.set('p1', 'computer');
     at(1000 + INFO_SHOWN_MS);
@@ -199,7 +199,7 @@ describe('Notices one-time notices', () => {
   });
 
   it('counts a page without a known sign-in by its own key', () => {
-    const { notices, pages, sent } = hub();
+    const { notices, pages, sent } = server();
 
     pages.set('p1', null).set('p2', null);
     notices.announce([restarted]);

@@ -32,14 +32,14 @@ const ask = async (message: object): Promise<SnoozeAnswer> => {
   return typeof answer === 'object' && answer !== null ? (answer as SnoozeAnswer) : { error: 'The Switchboard extension did not answer.' };
 };
 
-// The web page's origin: this computer's, or the one whose hub gave this copy (PRD R121). Read ahead, so a click opens its tab while it still
+// The web page's origin: this computer's, or the one whose server gave this copy (PRD R121). Read ahead, so a click opens its tab while it still
 // counts as the operator's.
 let page: string | null = null;
 const PAGE_READ_MS = 30_000;
 const readPage = (): void => {
-  void chrome.runtime.sendMessage({ type: 'hub' }).then(
-    (hub) => {
-      const named = (hub as { page?: unknown } | null)?.page;
+  void chrome.runtime.sendMessage({ type: 'server' }).then(
+    (server) => {
+      const named = (server as { page?: unknown } | null)?.page;
 
       page = typeof named === 'string' ? named : null;
     },
@@ -56,7 +56,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') readPage();
 });
 
-// The web page opens at the ticket's work item in a new tab, in the click that asked for it; before the hub has named the page, the click reads it
+// The web page opens at the ticket's work item in a new tab, in the click that asked for it; before the server has named the page, the click reads it
 // again and says so.
 const open = (ticketUrl: string): void => {
   if (page === null) {

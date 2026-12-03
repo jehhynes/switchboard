@@ -13,7 +13,7 @@ describe('devicePairing', () => {
     expect(menuRows().slice(-6)).toEqual(['-', 'Check sources now', 'Reload page', 'Show Switchboard log', 'Get the browser extension…', 'Download app shortcut…']);
     expect(root.querySelector('.more-menu')?.textContent).not.toMatch(/voice/i);
     expect(root.querySelector('[data-action="list-settings"]')).toBeNull();
-    // A paired device's copy reaches the hub through this page, so it is loaded in this browser (PRD R121).
+    // A paired device's copy reaches the server through this page, so it is loaded in this browser (PRD R121).
     click('.more-menu [data-action="list-extension"]');
     expect(root.querySelector('#list-dialog .dialog-detail')?.textContent).toContain('signed in as this browser is, so load it in this browser');
     click('#list-dialog .dialog-close');
@@ -125,7 +125,7 @@ describe('devicePairing', () => {
   it('keeps the devices listed when listing them again fails', async () => {
     const page = await openPairing();
 
-    answers['/page-devices'] = { status: 500, body: { error: 'The hub is busy.' } };
+    answers['/page-devices'] = { status: 500, body: { error: 'The server is busy.' } };
     await newCode();
     expect([...root.querySelectorAll('#list-dialog .device-name')].map((one) => one.textContent)).toEqual(['Android · Chrome']);
     page.close();

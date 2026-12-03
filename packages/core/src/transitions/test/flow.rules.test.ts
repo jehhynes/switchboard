@@ -530,7 +530,7 @@ describe('registered sessions (PRD R81)', () => {
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, endedAt: null, launchId: 'l2' });
   });
 
-  it('becomes a Code Mode held session when it ran in Code Mode, a Claude background session from an earlier hub adopts too, and a Codex session never does', () => {
+  it('becomes a Code Mode held session when it ran in Code Mode, a Claude background session from an earlier server adopts too, and a Codex session never does', () => {
     const h = new Harness();
     register(h);
     h.act({ type: 'roster', sessions: [] });

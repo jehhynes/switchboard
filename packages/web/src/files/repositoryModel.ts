@@ -238,7 +238,7 @@ export const sameRange = (a: ChangeRange, b: ChangeRange): boolean => a.from ===
 export const rangeOf = (list: ChangesList): ChangeRange => ({ from: list.from, to: list.to });
 export const short = (sha: string): string => sha.slice(0, 7);
 
-/** Why a read gave no value: the hub's sentence, or `read`'s own. */
+/** Why a read gave no value: the server's sentence, or `read`'s own. */
 export function errorOf(answer: ReadAnswer<unknown>): string {
   return 'failed' in answer ? String(answer.failed.body['error']) : '';
 }
@@ -582,7 +582,7 @@ export class RepositoryModel {
   /**
    * Reads the file view's file again while it shows a file on disk and is in view, so a file the session changes shows its new version: after a
    * turn ends, on a reconnect and when the page shows, and on every `poll`, which leaves a read on its way to answer rather than asking for a
-   * newer one, so a slow hub still answers. A file at a commit or the base cannot change and is not read again.
+   * newer one, so a slow server still answers. A file at a commit or the base cannot change and is not read again.
    */
   refreshFile(poll = false): void {
     const open = this.file;
@@ -594,7 +594,7 @@ export class RepositoryModel {
 
   /**
    * Reads the file view's file. `again` sends the ETag it holds, so an unchanged file answers 304 and nothing is drawn, and keeps what it shows
-   * when the hub does not answer. A read asked for while another is on its way, unless by a poll (`newer` false), drops that read's answer and is
+   * when the server does not answer. A read asked for while another is on its way, unless by a poll (`newer` false), drops that read's answer and is
    * made once it is back. An answer for another file view, range or conversation is dropped.
    */
   async readFile(open: FileOpen, again = false, newer = true): Promise<void> {
@@ -621,7 +621,7 @@ export class RepositoryModel {
     try {
       const answered = await readRoute(this.deps.requests, FILE, key, { path: open.path, side: open.side, ...onlyRange(open.range) }, etag);
 
-      // A file read again keeps what it shows when the hub could not answer, and goes only when it is gone or refused.
+      // A file read again keeps what it shows when the server could not answer, and goes only when it is gone or refused.
       if ('unchanged' in answered || ('failed' in answered && again && answered.failed.status !== 404 && answered.failed.status !== 403)) {
         entry = null;
       } else if ('value' in answered) {

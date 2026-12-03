@@ -1,4 +1,4 @@
-// The report tools (PRD R23): one descriptor per report, from which the CLI's parsing and usage text, the hub's parsing, the session's contract,
+// The report tools (PRD R23): one descriptor per report, from which the CLI's parsing and usage text, the server's parsing, the session's contract,
 // the playbook editor's report options and History's line derive (target-architecture.md § 5.4). Browser-safe: the web page reads the options.
 import { firstLine } from '../transitions/adhoc.js';
 import type { ConversationState } from '../conversation/conversation.js';
@@ -35,9 +35,9 @@ export interface ReportArg<K extends string = string> {
   rest?: true;
   /** The CLI takes the flag given without a value as left out. */
   bare?: true;
-  /** The CLI refuses a blank value as bad usage, which the hub takes. */
+  /** The CLI refuses a blank value as bad usage, which the server takes. */
   cliNotBlank?: true;
-  /** Kept in History when the hub refuses the report; a prompt or free text never is (PRD R59). */
+  /** Kept in History when the server refuses the report; a prompt or free text never is (PRD R59). */
   kept?: true;
 }
 
@@ -120,7 +120,7 @@ export interface ReportChanges {
   followUp?: { parentId: number; prompt: string; title: string; repoRoot: string };
   /** The session whose outcome a done report sets (PRD R10). */
   reportedDone?: string;
-  /** The session whose done report waits for the hub's second read of its ticket, as a new attempt that replaces any earlier one (PRD R10). */
+  /** The session whose done report waits for the server's second read of its ticket, as a new attempt that replaces any earlier one (PRD R10). */
   doneCheck?: string;
   /** The session whose done report, awaiting its recheck, the report replaces, so the recheck settles nothing (PRD R10). */
   doneCheckDropped?: string;
@@ -132,7 +132,7 @@ export interface ReportChanges {
   workItem?: { id: number; patch: Partial<NewWorkItem> };
 }
 
-/** The hub's reads a report's check uses before its transition. */
+/** The server's reads a report's check uses before its transition. */
 export interface ReportReaders {
   /** The git worktree at `path`, or null when it is none. */
   worktree(path: string): Promise<{ path: string; branch: string | null } | null>;
@@ -160,7 +160,7 @@ export interface ReportTool<I = Record<string, unknown>, R extends keyof ReportR
   option?: { order: number; label: string; help: string };
   /** Reads before the transaction, which can refuse the report or complete its input. */
   check?(input: I, sessionId: string, read: ReportReaders): Promise<{ refused: string } | { input: I }>;
-  /** The records its transition reads, which the hub loads and no others. */
+  /** The records its transition reads, which the server loads and no others. */
   reads?: readonly R[];
   /** The transition; a report a skill runs through its own command and route has none. */
   apply?(records: ReportRecords<R>, input: I, now: number): Outcome<ReportChanges>;
@@ -271,7 +271,7 @@ export function reportUsage(tools: Registry<ReportTool>): string {
   return `Usage:\n${tools.all().filter(([, entry]) => entry.usage).map(([kind, entry]) => `  ${usageLine(kind, entry)}\n`).join('')}`;
 }
 
-/** The fields History keeps of a report the hub refused. */
+/** The fields History keeps of a report the server refused. */
 export function keptFields(tools: Registry<ReportTool>): string[] {
   return ['kind', ...new Set(tools.all().flatMap(([, entry]) => entry.args.filter((arg) => arg.kept === true).map((arg) => arg.key)))];
 }
@@ -333,7 +333,7 @@ const done = reportTool({
   option: { order: 1, label: 'Done', help: 'The session closes the work item. When off, the work item moves to Ready for review when its turn ends.' },
   check: async (_input, sessionId, read) => ({ input: { assigned: await read.stillAssigned(sessionId) } }),
   reads: ['latest'],
-  // A read that still lists the ticket waits for the hub's second read, because issue search lags an unassignment (PRD R10). A superseded or
+  // A read that still lists the ticket waits for the server's second read, because issue search lags an unassignment (PRD R10). A superseded or
   // setup session's report sets only its outcome.
   apply: ({ session, latest }, input) => {
     if (latest === null || session.kind !== 'task') {
@@ -363,7 +363,7 @@ const approval = reportTool({
   option: { order: 2, label: 'Approval', help: 'The session can leave a prompt for you to approve, such as one that posts its draft.' },
   reads: ['latest', 'doneCheck'],
   // The work is ready; Approve starts a new task session with the prompt that publishes it (PRD R23, R31). An approval after a done report the
-  // hub has not confirmed replaces it; a superseded or setup session changes nothing.
+  // server has not confirmed replaces it; a superseded or setup session changes nothing.
   apply: ({ session, latest, doneCheck }, input, now) => {
     if (latest === null || session.kind !== 'task') {
       return { changes: {} };
@@ -511,7 +511,7 @@ const question = reportTool({
   },
 });
 
-/** Moves the session's ad-hoc work item onto a source's ticket (PRD R83); History shows this line only for one the hub refused before the move. */
+/** Moves the session's ad-hoc work item onto a source's ticket (PRD R83); History shows this line only for one the server refused before the move. */
 const ticket = reportTool({
   args: [
     { key: 'url', meta: 'ticket url', type: 'url', kept: true },

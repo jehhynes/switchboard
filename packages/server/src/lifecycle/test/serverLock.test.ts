@@ -1,10 +1,10 @@
 import { mkdirSync } from 'node:fs';
 import { switchboardFolderOf } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
-import { holdHubLock, releaseHubLock } from '../hubLock.js';
+import { holdServerLock, releaseServerLock } from '../serverLock.js';
 import { tempHome as makeHome } from '../../test/helpers.js';
 
-/** A home with its Switchboard directory, as the hub creates it before taking the lock. */
+/** A home with its Switchboard directory, as the server creates it before taking the lock. */
 function tempHome(): { home: string; remove(): void } {
   const made = makeHome();
 
@@ -13,22 +13,22 @@ function tempHome(): { home: string; remove(): void } {
   return made;
 }
 
-describe('holdHubLock', () => {
+describe('holdServerLock', () => {
   it('lets one holder in at a time and frees the lock on release', async () => {
     const { home, remove } = tempHome();
 
     try {
-      const first = await holdHubLock(home);
+      const first = await holdServerLock(home);
 
       expect(first).not.toBeNull();
-      expect(await holdHubLock(home)).toBeNull();
+      expect(await holdServerLock(home)).toBeNull();
 
-      await releaseHubLock(first!);
+      await releaseServerLock(first!);
 
-      const second = await holdHubLock(home);
+      const second = await holdServerLock(home);
 
       expect(second).not.toBeNull();
-      await releaseHubLock(second!);
+      await releaseServerLock(second!);
     } finally {
       remove();
     }
@@ -39,13 +39,13 @@ describe('holdHubLock', () => {
     const two = tempHome();
 
     try {
-      const a = await holdHubLock(one.home);
-      const b = await holdHubLock(two.home);
+      const a = await holdServerLock(one.home);
+      const b = await holdServerLock(two.home);
 
       expect(a).not.toBeNull();
       expect(b).not.toBeNull();
-      await releaseHubLock(a!);
-      await releaseHubLock(b!);
+      await releaseServerLock(a!);
+      await releaseServerLock(b!);
     } finally {
       one.remove();
       two.remove();

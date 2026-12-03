@@ -32,7 +32,7 @@ export type TriageSucceededEvent = {
   stale?: boolean;
 };
 export type TriageFailedEvent = { type: 'triage-failed'; triageId: number; error: string; context: string | null };
-/** The hub stopped during triage. Nothing failed, so the work item is triaged again. */
+/** The server stopped during triage. Nothing failed, so the work item is triaged again. */
 export type TriageCancelledEvent = { type: 'triage-cancelled'; triageId: number };
 export type TriageEvent = TriageSucceededEvent | TriageFailedEvent | TriageCancelledEvent;
 
@@ -61,7 +61,7 @@ export function triageLine(fact: TriageFact): HistoryLine {
     case 'triage-failed':
       return { category: 'triage', icon: 'error', text: 'Triage failed', detail: fact.error, tone: 'error', says: ['error'] };
     case 'triage-cancelled':
-      return { category: 'triage', icon: 'circle-slash', text: 'Triage cancelled because the hub stopped', says: ['error'] };
+      return { category: 'triage', icon: 'circle-slash', text: 'Triage cancelled because the server stopped', says: ['error'] };
   }
 }
 

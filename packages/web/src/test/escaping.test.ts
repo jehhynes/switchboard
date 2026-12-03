@@ -20,7 +20,7 @@ const RULES: Array<[string, RegExp]> = [
 
 /** What a file breaks of the rules. */
 const broken = (text: string): string[] => RULES.flatMap(([rule, pattern]) => (pattern.test(text) ? [rule] : []));
-/** The one part that parses HTML: `trusted` turns the output of markdown-it and the shared renderers, never the hub's or the operator's text, into nodes. */
+/** The one part that parses HTML: `trusted` turns the output of markdown-it and the shared renderers, never the server's or the operator's text, into nodes. */
 const ALLOWED: Record<string, string[]> = { 'markdown/trusted.tsx': ['sets innerHTML'] };
 
 describe('escaping by default', () => {

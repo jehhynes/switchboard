@@ -4,7 +4,7 @@ import type { HeldSession } from '../sessions/held.js';
 import { errorNotices, setupNotices } from './rows.js';
 
 /**
- * The list header's notices (architecture.md § Web page, List header): one list the hub sends every page, each notice by a stable ID, with the
+ * The list header's notices (architecture.md § Web page, List header): one list the server sends every page, each notice by a stable ID, with the
  * dismissals kept here, so a × applies on every device and outlives a reload; and one-time notices, which go to the pages open as a toast.
  */
 
@@ -15,8 +15,8 @@ export type NoticeAction =
 
 /**
  * A notice as the list view builds it: `action` asks the operator to act, `transient` is a state that ends by itself. `dismiss` says
- * whether × dismisses it, and where the dismissal is kept: `kept` in the store, for a notice whose cause outlives a hub restart, `memory` for one
- * that ends with the hub, null for an error, which clears only when fixed.
+ * whether × dismisses it, and where the dismissal is kept: `kept` in the store, for a notice whose cause outlives a server restart, `memory` for one
+ * that ends with the server, null for an error, which clears only when fixed.
  */
 export interface Notice {
   id: string;
@@ -26,7 +26,7 @@ export interface Notice {
   action?: NoticeAction;
 }
 
-/** A notice as the page gets it: `at` is when this hub first showed it. */
+/** A notice as the page gets it: `at` is when this server first showed it. */
 export interface PageNotice {
   id: string;
   class: 'action' | 'transient';
@@ -47,7 +47,7 @@ export interface InfoNotice {
 export const INFO_SHOWN_MS = 120_000;
 /** How many kept dismissals the store holds, the newest; an older one's notice shows again if it comes back. */
 export const DISMISSALS_KEPT = 50;
-/** The `pagePrefs` entry that keeps the dismissals that outlive a hub restart. */
+/** The `pagePrefs` entry that keeps the dismissals that outlive a server restart. */
 export const DISMISSED_PREF = 'dismissedNotices';
 
 export interface NoticesDeps {
@@ -78,7 +78,7 @@ export class Notices {
   }
 
   /**
-   * Notes the notices there now, so each keeps when it first showed and one that goes and comes back counts from its return; the hub calls it on
+   * Notes the notices there now, so each keeps when it first showed and one that goes and comes back counts from its return; the server calls it on
    * each built view, whether or not a page is open.
    */
   observe(notices: readonly Notice[]): void {
@@ -246,7 +246,7 @@ export function noticesOf(snapshot: Snapshot): { notices: Notice[]; info: InfoNo
  * The holder's notices (architecture.md § Restarting the holder). The sessions a restart resumes are the live held ones whose session the
  * store holds active; one that is starting, running or waiting is in a turn, which the restart interrupts, so the confirmation names it. Out
  * of date is dismissed until the next install, since its ID names the installed build; a restart that went well is a one-time notice, and one
- * that failed stays until dismissed or the hub restarts.
+ * that failed stays until dismissed or the server restarts.
  */
 export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'workItems'>): { notices: Notice[]; info: InfoNotice[] } {
   const holder = snapshot.holder;

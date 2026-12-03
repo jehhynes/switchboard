@@ -37,7 +37,7 @@ export function classifierArgs(input: ClassifyInput): string[] {
 
 /**
  * Reads `structured_output` from `--output-format json`. A body-level error fails even when the process exits 0. Ratings count only when `rates`.
- * A focus outside `focusIds` is dropped, not an error, because the hub falls back to the playbook's page.
+ * A focus outside `focusIds` is dropped, not an error, because the server falls back to the playbook's page.
  */
 export function parseClassifierOutput(stdout: string, choices: TriageChoice[], rates: boolean, focusIds: string[]): ClassifyResult {
   let output: { is_error?: boolean; subtype?: string; result?: string; structured_output?: { playbook?: unknown; immediacy?: unknown; severity?: unknown; focus?: unknown } };

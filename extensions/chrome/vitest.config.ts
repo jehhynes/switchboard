@@ -6,7 +6,7 @@ import { ciTimeouts } from '../../tools/vitest-timeouts.js';
 
 lowPriority();
 
-// Board DOM and hub reads run in jsdom; main.ts and background.ts only wire them to Chrome.
+// Board DOM and server reads run in jsdom; main.ts and background.ts only wire them to Chrome.
 export default defineConfig({
   ...sourceResolution,
   test: {

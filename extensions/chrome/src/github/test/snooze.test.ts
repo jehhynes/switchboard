@@ -1,8 +1,8 @@
 import { SNOOZE, UNSNOOZE } from '@switchboard/core/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { postSnooze, postUnsnooze, snoozeMenus, snoozeMessage, unsnoozeMessage } from '../snooze.js';
-import { remoteRoutes } from '../../bridge/hub.js';
-import { atDeadline, hungHub, stalledHub } from '../../test/deadline.js';
+import { remoteRoutes } from '../../bridge/server.js';
+import { atDeadline, hungServer, stalledServer } from '../../test/deadline.js';
 import type { SnoozeAnswer, SnoozeMenus } from '../snooze.js';
 
 const ISSUE = 'https://github.com/github/roadmap/issues/1090';
@@ -11,7 +11,7 @@ const MONDAY = new Date(2026, 9, 5, 9, 54);
 const six = (month: number, day: number) => new Date(2026, month, day, 6).getTime();
 
 describe('postSnooze (PRD R66)', () => {
-  it('posts the URL and wake time as JSON to the hub\'s snooze route', async () => {
+  it('posts the URL and wake time as JSON to the server\'s snooze route', async () => {
     const fetchUrl = vi.fn(async (_url: string, _init: RequestInit) => new Response('{"done":true}', { status: 200 }));
 
     expect(await postSnooze(fetchUrl, ISSUE, 1_800_000_000_000)).toEqual({ done: true });
@@ -24,7 +24,7 @@ describe('postSnooze (PRD R66)', () => {
     });
   });
 
-  it('returns the hub\'s error, its status when the body has none, and a stopped hub', async () => {
+  it('returns the server\'s error, its status when the body has none, and a stopped server', async () => {
     const reply = (status: number, body: string) => async () => new Response(body, { status });
 
     expect(await postSnooze(reply(404, '{"error":"Switchboard has no ticket for x."}'), ISSUE, null)).toEqual({ error: 'Switchboard has no ticket for x.' });
@@ -36,18 +36,18 @@ describe('postSnooze (PRD R66)', () => {
 });
 
 describe('postSnooze and postUnsnooze at their route\'s deadline', () => {
-  it('show that Switchboard is not running when the hub does not answer or stops mid-answer, aborting the fetch', async () => {
+  it('show that Switchboard is not running when the server does not answer or stops mid-answer, aborting the fetch', async () => {
     vi.useFakeTimers();
 
     try {
       const signals: AbortSignal[] = [];
-      const posted = (hub: (url: string, signal: AbortSignal) => Promise<Response>) => (url: string, init: RequestInit) => hub(url, init.signal!);
+      const posted = (server: (url: string, signal: AbortSignal) => Promise<Response>) => (url: string, init: RequestInit) => server(url, init.signal!);
       const notRunning = { before: 'pending', at: { error: 'Switchboard is not running.' } };
 
-      expect(await atDeadline(postSnooze(posted(hungHub(signals)), ISSUE, null), SNOOZE.timeoutMs)).toEqual(notRunning);
-      expect(await atDeadline(postSnooze(posted(stalledHub(signals)), ISSUE, null), SNOOZE.timeoutMs)).toEqual(notRunning);
-      expect(await atDeadline(postUnsnooze(posted(hungHub(signals)), ISSUE), UNSNOOZE.timeoutMs)).toEqual(notRunning);
-      expect(await atDeadline(postUnsnooze(posted(stalledHub(signals)), ISSUE), UNSNOOZE.timeoutMs)).toEqual(notRunning);
+      expect(await atDeadline(postSnooze(posted(hungServer(signals)), ISSUE, null), SNOOZE.timeoutMs)).toEqual(notRunning);
+      expect(await atDeadline(postSnooze(posted(stalledServer(signals)), ISSUE, null), SNOOZE.timeoutMs)).toEqual(notRunning);
+      expect(await atDeadline(postUnsnooze(posted(hungServer(signals)), ISSUE), UNSNOOZE.timeoutMs)).toEqual(notRunning);
+      expect(await atDeadline(postUnsnooze(posted(stalledServer(signals)), ISSUE), UNSNOOZE.timeoutMs)).toEqual(notRunning);
       expect(signals.map((signal) => signal.aborted)).toEqual([true, true, true, true]);
     } finally {
       vi.useRealTimers();
@@ -80,7 +80,7 @@ describe('postSnooze and postUnsnooze on another device (PRD R121)', () => {
 });
 
 describe('postUnsnooze (PRD R66)', () => {
-  it('posts the URL as JSON to the hub\'s unsnooze route and returns the hub\'s error', async () => {
+  it('posts the URL as JSON to the server\'s unsnooze route and returns the server\'s error', async () => {
     const fetchUrl = vi.fn(async (_url: string, _init: RequestInit) => new Response('{"done":true}', { status: 200 }));
 
     expect(await postUnsnooze(fetchUrl, ISSUE)).toEqual({ done: true });
@@ -139,16 +139,16 @@ describe('snoozeMenus', () => {
   const status = () => menu()?.querySelector('[role="status"]')?.textContent;
 
   function start(snooze: (url: string, until: number | null) => Promise<SnoozeAnswer> = async () => ({ done: true }), unsnooze: (url: string) => Promise<SnoozeAnswer> = async () => ({ done: true })) {
-    const hub = { snooze: vi.fn(snooze), unsnooze: vi.fn(unsnooze) };
+    const server = { snooze: vi.fn(snooze), unsnooze: vi.fn(unsnooze) };
     const onChanged = vi.fn();
 
-    menus = snoozeMenus(document, hub, onChanged, () => MONDAY);
+    menus = snoozeMenus(document, server, onChanged, () => MONDAY);
 
-    return { hub, onChanged, menus };
+    return { server, onChanged, menus };
   }
 
   it('offers the R49 choices with their wake times in body, focuses the first after GitHub returns focus to its button, and sends the chosen one', async () => {
-    const { hub, onChanged, menus } = start();
+    const { server, onChanged, menus } = start();
 
     menus.choose(ISSUE, anchor);
 
@@ -167,7 +167,7 @@ describe('snoozeMenus', () => {
     expect(menu()?.querySelector('.switchboard-snooze-menu-heading')?.textContent).toBe('Snooze until');
 
     items()[3]!.click();
-    expect(hub.snooze).toHaveBeenCalledExactlyOnceWith(ISSUE, six(9, 12));
+    expect(server.snooze).toHaveBeenCalledExactlyOnceWith(ISSUE, six(9, 12));
     expect(items().every((item) => item.disabled)).toBe(true);
 
     await vi.waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
@@ -175,15 +175,15 @@ describe('snoozeMenus', () => {
   });
 
   it('sends null for Never', () => {
-    const { hub, menus } = start();
+    const { server, menus } = start();
 
     menus.choose(ISSUE, anchor);
     items()[6]!.click();
 
-    expect(hub.snooze).toHaveBeenCalledExactlyOnceWith(ISSUE, null);
+    expect(server.snooze).toHaveBeenCalledExactlyOnceWith(ISSUE, null);
   });
 
-  it('shows the hub\'s refusal in the menu and keeps the choices open', async () => {
+  it('shows the server\'s refusal in the menu and keeps the choices open', async () => {
     const { onChanged, menus } = start(async () => ({ error: 'The snooze time has passed.' }));
 
     menus.choose(ISSUE, anchor);
@@ -194,16 +194,16 @@ describe('snoozeMenus', () => {
     expect(onChanged).not.toHaveBeenCalled();
   });
 
-  it('unsnoozes with no popup, and shows the hub\'s refusal under the anchor', async () => {
-    const { hub, onChanged, menus } = start();
+  it('unsnoozes with no popup, and shows the server\'s refusal under the anchor', async () => {
+    const { server, onChanged, menus } = start();
 
     menus.unsnooze(ISSUE, anchor);
-    expect(hub.unsnooze).toHaveBeenCalledExactlyOnceWith(ISSUE);
+    expect(server.unsnooze).toHaveBeenCalledExactlyOnceWith(ISSUE);
     await vi.waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     expect(menu()).toBeNull();
-    expect(hub.snooze).not.toHaveBeenCalled();
+    expect(server.snooze).not.toHaveBeenCalled();
 
-    hub.unsnooze.mockResolvedValueOnce({ error: 'Switchboard is not running.' });
+    server.unsnooze.mockResolvedValueOnce({ error: 'Switchboard is not running.' });
     menus.unsnooze(ISSUE, anchor);
     await vi.waitFor(() => expect(status()).toBe('Switchboard is not running.'));
     expect(menu()!.querySelectorAll('[role="menuitem"]')).toHaveLength(0);

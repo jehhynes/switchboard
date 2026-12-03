@@ -8,7 +8,7 @@ let dir: string;
 let path: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hub-title-lines-'));
+  dir = mkdtempSync(join(tmpdir(), 'server-title-lines-'));
   path = join(dir, 'n.jsonl');
 });
 

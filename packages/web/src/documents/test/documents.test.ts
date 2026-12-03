@@ -36,7 +36,7 @@ describe('the documents (documents.ts)', () => {
         const path = new URL(String(url), 'http://hub').searchParams.get('path') ?? '';
 
         reads.push(path);
-        // The hub names the artifact a file is, by its real path.
+        // The server names the artifact a file is, by its real path.
         const named = now.artifacts.find((one) => `D:/w/${one.path}` === path);
 
         return new Response(JSON.stringify({ path, name: path.split('/').pop(), kind: 'text', contents: 'x', tooLarge: false, size: 1, entries: null, more: false, modified: null, ...(named === undefined ? {} : { artifact: named.path }) }), { status: 200 });
@@ -94,7 +94,7 @@ describe('the documents (documents.ts)', () => {
     expect(tabs().map((tab) => tab.subject)).toEqual(['chat/b.md']);
     expect(feature.artifactsKind.more!({ shown: now.shown.id, layout: 'wide' })).toHaveLength(1);
 
-    // Another device's event sent before the close leaves it closed; the close's own echo is the hub's word from then on.
+    // Another device's event sent before the close leaves it closed; the close's own echo is the server's word from then on.
     feature.tabsClosed(1, [], 'theirs');
     expect(tabs().map((tab) => tab.subject)).toEqual(['chat/b.md']);
     feature.tabsClosed(1, [{ path: 'chat/a.md', updatedAt: 1_000 }], 'op1');
@@ -112,7 +112,7 @@ describe('the documents (documents.ts)', () => {
   it('opens a closed artifact again only when chosen, posting its reopen, and stops waiting for a refused reopen', async () => {
     const { feature, posts, now, chosen, reads, choose } = build({ answer: { status: 409, body: { error: 'Not now.' }, failure: null } });
 
-    // A restored file tab the hub names as a closed artifact gives way to nothing, as no choice of the operator's.
+    // A restored file tab the server names as a closed artifact gives way to nothing, as no choice of the operator's.
     feature.helloClosed(1, [{ path: 'chat/a.md', updatedAt: 1_000 }]);
     feature.followWorkItem('item:1');
     feature.restoreFiles({ files: [{ target: 'D:/w/chat/a.md', line: null }], file: 0 });
@@ -129,7 +129,7 @@ describe('the documents (documents.ts)', () => {
     expect(feature.closedShown()).toBe(false);
     expect(now.saves).toBe(1);
 
-    // The hub refused it, so the next event's closed tabs stand: the artifact shown is closed again.
+    // The server refused it, so the next event's closed tabs stand: the artifact shown is closed again.
     await settle();
     feature.tabsClosed(1, [{ path: 'chat/a.md', updatedAt: 1_000 }], 'theirs');
     expect(feature.closedShown()).toBe(true);

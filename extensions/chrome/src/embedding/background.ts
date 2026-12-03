@@ -1,16 +1,16 @@
 import { downloadedIcon, shortcutIconFile, shortcutRequest } from './shortcut.js';
-import type { HubRoutes } from '../bridge/hub.js';
+import type { ServerRoutes } from '../bridge/server.js';
 import type { MessageHandler, MessageHandlers } from '../bridge/messages.js';
 import { IframeLauncher } from './iframeLaunch.js';
 import { IframeRules, iframeEnabled } from './iframe.js';
 import type { IframeLease, IframeSender } from './iframe.js';
 
-export function embeddingHandlers(routes: Promise<HubRoutes>): MessageHandlers<IframeSender> {
+export function embeddingHandlers(routes: Promise<ServerRoutes>): MessageHandlers<IframeSender> {
   const shortcut: MessageHandler<IframeSender> = (message, sender, sendResponse) => {
     if ((message as { type?: unknown } | null)?.type !== 'iframe-shortcut') return false;
-    void routes.then(async (hub) => {
-      sendResponse(await shortcutRequest(sender, hub.origin,
-        (origin) => iframeEnabled((url, signal) => fetch(url, { credentials: 'include', cache: 'no-store', signal }), origin, hub.origin),
+    void routes.then(async (server) => {
+      sendResponse(await shortcutRequest(sender, server.origin,
+        (origin) => iframeEnabled((url, signal) => fetch(url, { credentials: 'include', cache: 'no-store', signal }), origin, server.origin),
         async () => {
           const icon = shortcutIconFile(message);
           const bytes = new Uint8Array(await (await fetch(chrome.runtime.getURL(icon.asset))).arrayBuffer());
@@ -20,18 +20,18 @@ export function embeddingHandlers(routes: Promise<HubRoutes>): MessageHandlers<I
     }).catch(() => sendResponse({ error: 'Could not save the shortcut icon. Check browser downloads and try again.' }));
     return true;
   };
-  const iframe = routes.then((hub) => new IframeRules({
-    origin: hub.origin,
+  const iframe = routes.then((server) => new IframeRules({
+    origin: server.origin,
     now: () => Date.now(),
     tab: (id) => chrome.tabs.get(id).then((tab) => tab.url, () => undefined),
-    enabled: (origin) => iframeEnabled((url, signal) => fetch(url, { credentials: 'include', cache: 'no-store', signal }), origin, hub.origin),
+    enabled: (origin) => iframeEnabled((url, signal) => fetch(url, { credentials: 'include', cache: 'no-store', signal }), origin, server.origin),
     leases: async () => (await chrome.storage.session.get('iframeLeases'))['iframeLeases'] as Record<string, IframeLease> | undefined ?? {},
     save: (leases) => chrome.storage.session.set({ iframeLeases: leases }),
     rules: () => chrome.declarativeNetRequest.getSessionRules(),
     update: (removeRuleIds, addRules) => chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds, addRules }),
   }));
-  const launcher = routes.then((hub) => new IframeLauncher({
-    remote: hub.origin,
+  const launcher = routes.then((server) => new IframeLauncher({
+    remote: server.origin,
     host: chrome.runtime.getURL('iframeHost.html'),
     tabs: () => chrome.tabs.query({}),
     create: (url) => chrome.tabs.create({ url, active: true }),

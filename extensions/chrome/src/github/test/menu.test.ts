@@ -107,7 +107,7 @@ describe('watchCardMenus', () => {
     expect(item('Open in Switchboard')).toBe(open);
   });
 
-  it('offers Unsnooze on a snoozed card, only Open in Switchboard on a Done card, and nothing on a card the hub does not list', async () => {
+  it('offers Unsnooze on a snoozed card, only Open in Switchboard on a Done card, and nothing on a card the server does not list', async () => {
     start(card('unstarted', true));
     await openMenu();
     expect(labels().slice(-3)).toEqual(['---', 'Open in Switchboard', 'Unsnooze in Switchboard']);

@@ -13,8 +13,8 @@ export function scriptFolder(path: string): string | null {
 }
 
 /**
- * The address the hub holds for its lifetime, from the folder that holds its Switchboard folder: a named pipe on Windows, a socket
- * file elsewhere. Only one process can listen on it, and the OS releases a pipe when its process dies, so a crashed hub leaves no stale lock.
+ * The address the server holds for its lifetime, from the folder that holds its Switchboard folder: a named pipe on Windows, a socket
+ * file elsewhere. Only one process can listen on it, and the OS releases a pipe when its process dies, so a crashed server leaves no stale lock.
  */
 export function lockAddress(home: string, platform: NodeJS.Platform = process.platform): string {
   if (platform === 'win32') {
@@ -23,24 +23,24 @@ export function lockAddress(home: string, platform: NodeJS.Platform = process.pl
     return `\\\\.\\pipe\\switchboard-${key}`;
   }
 
-  return join(switchboardFolderOf(home), 'hub.sock');
+  return join(switchboardFolderOf(home), 'server.sock');
 }
 
-/** Whether a hub holds the lock of a Switchboard folder. A hub takes its lock before it installs hooks, so a starting hub counts. */
-export function hubRunning(switchboardFolder: string): Promise<boolean> {
+/** Whether a server holds the lock of a Switchboard folder. A server takes its lock before it installs hooks, so a starting server counts. */
+export function serverRunning(switchboardFolder: string): Promise<boolean> {
   return answers(lockAddress(dirname(switchboardFolder)));
 }
 
 const sameFolder = (a: string, b: string) => (process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b));
 
 /**
- * The other Switchboard folders a hook plan asks about whose hub is not running. `ask` runs the plan with a check that records each Switchboard folder
- * and keeps it. The user's own Switchboard folder (`~/.switchboard`) never counts: while its hub is down, an acceptance hub that shares the
+ * The other Switchboard folders a hook plan asks about whose server is not running. `ask` runs the plan with a check that records each Switchboard folder
+ * and keeps it. The user's own Switchboard folder (`~/.switchboard`) never counts: while its server is down, an acceptance server that shares the
  * operator's settings must not take away the hooks of the operator's sessions.
  */
 export async function stoppedFolders(
   ask: (stale: (switchboardFolder: string) => boolean) => unknown,
-  running: (switchboardFolder: string) => Promise<boolean> = hubRunning,
+  running: (switchboardFolder: string) => Promise<boolean> = serverRunning,
   home: string = homedir(),
 ): Promise<ReadonlySet<string>> {
   const folders = new Set<string>();

@@ -199,7 +199,7 @@ describe('repository reads', () => {
     expect(fixture.rows().map(([label]) => label)).toEqual(['newer.ts', 'newer.ts']);
   });
 
-  it('filters the Files tab by name, with any option, without asking the hub to search the text', async () => {
+  it('filters the Files tab by name, with any option, without asking the server to search the text', async () => {
     fixture.start();
     await fixture.openFilesTab();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

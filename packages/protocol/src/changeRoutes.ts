@@ -1,5 +1,5 @@
 // The Changes and Files tabs' reads of the shown conversation's worktree and its viewed ticks (architecture.md § Web page, Changes). They are
-// declared here, not in core, because they answer with the page's change types. A read's input is its query, each parameter as text; the hub's
+// declared here, not in core, because they answer with the page's change types. A read's input is its query, each parameter as text; the server's
 // handler checks what the text says, such as a plain relative path or a range's points.
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS } from '@switchboard/core/route';
 import type { FileRoute, Route } from '@switchboard/core/route';
@@ -18,7 +18,7 @@ const text = stringSchema;
 const optionalText = absentOr(stringSchema);
 const page = { localOnly: false };
 
-/** A range's points (`parseRange` in the hub), every change since the base when both are left out. */
+/** A range's points (`parseRange` in the server), every change since the base when both are left out. */
 export type Range = { from?: string; to?: string };
 
 const commit = viewOf<CommitInfo>({ sha: text, parent: nullOr(text), subject: text, authored: numberSchema, committed: numberSchema });
@@ -141,7 +141,7 @@ const link = viewOf<StackLink>({
   actions: objectOf<StackLink['actions']>({ expand: booleanSchema, diffSince: booleanSchema }),
 });
 
-/** `GET stack`: the current branch's stacked bases; `refresh` `1` reads past the hub's caches. */
+/** `GET stack`: the current branch's stacked bases; `refresh` `1` reads past the server's caches. */
 export const STACK: Route<{ refresh?: string }, StackData, 'GET'> = {
   method: 'GET',
   path: `${PAGE_COMMAND_PATH}stack`,

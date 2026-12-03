@@ -119,7 +119,7 @@ const ADHOC_SECTIONS: Record<ReturnType<typeof adhocLabel>, string> = { 'ad-hoc'
 /** Statuses that wait for the operator. */
 const NEEDS_YOU: ReadonlySet<string> = new Set(['unstarted', 'awaiting-approval', 'finished', 'blocked', 'failed']);
 
-/** Operator commands earlier hubs logged, which no command records now. */
+/** Operator commands earlier servers logged, which no command records now. */
 const OLD_COMMANDS: Record<string, { text: string; icon: string }> = {
   retriage: { text: 'You asked to triage it again', icon: 'filter' },
   answer: { text: 'You answered the question', icon: 'comment' },
@@ -180,7 +180,7 @@ function loggedFact(event: HistoryEvent, detail: Record<string, unknown>, ticket
       return { type: 'snoozed', until: typeof detail['until'] === 'number' ? detail['until'] : null, comment: text('comment') };
     case 'comment':
       return text('text') === null ? null : { type: 'commented', text: text('text')! };
-    // Hubs before facts kept a poll's handled-assignment releases in its detail (PRD R85).
+    // Servers before facts kept a poll's handled-assignment releases in its detail (PRD R85).
     case 'poll':
       return Array.isArray(detail['assignmentChanges']) ? { type: 'handled-released', released: detail['assignmentChanges'] as { ticketId: number; reason: 'unassigned' | 'reassigned' }[] } : null;
     case 'report':
@@ -198,7 +198,7 @@ function loggedFact(event: HistoryEvent, detail: Record<string, unknown>, ticket
       return { type: 'triage-failed', error: str(detail['error']) };
     case 'session-start-failed':
       return { type: 'session-start-failed', message: str(detail['message']) };
-    // Hubs that stopped a session to open its question logged the reason `open`, which no stop has now.
+    // Servers that stopped a session to open its question logged the reason `open`, which no stop has now.
     case 'stop-succeeded':
       return detail['reason'] === 'open' ? null : { type: 'stopped', reason: detail['reason'] === 'release' ? 'release' : 'operator' };
     case 'stop-failed':
@@ -296,7 +296,7 @@ export interface HistoryProviders {
 
 /**
  * What a click on a session opens: the session in its provider, unless it runs in its background process, lives in the operator's window it was
- * registered from (PRD R81), or has no native ID yet; then null. A session the hub attaches to opens in its attach terminal in every state, by
+ * registered from (PRD R81), or has no native ID yet; then null. A session the server attaches to opens in its attach terminal in every state, by
  * its Switchboard session ID (PRD R81, R93, R95).
  */
 export function sessionOpen(session: Session, shown: ProviderSessionView): EntryLink['open'] | null {
@@ -317,7 +317,7 @@ function targetLink(label: string, target: string): EntryLink {
   return { label, icon: /^https?:\/\//i.test(target) ? 'link-external' : 'file', title: target, open: { type: 'openUrl', url: target } };
 }
 
-/** Builds the entries of a ticket's History from the hub's /history reply. */
+/** Builds the entries of a ticket's History from the server's /history reply. */
 class Builder {
   readonly sessions = new Map<string, Session>();
   /** Each session's state as of the event being worded, so a change of the question alone keeps its state. */
@@ -495,7 +495,7 @@ class Builder {
         case 'ticket.pool':
           lines.push(after === true ? 'Entered the pool' : 'Left the pool');
           break;
-        // Hubs before schedule states logged a schedule's change of definition and its removal as its ticket's sourceId.
+        // Servers before schedule states logged a schedule's change of definition and its removal as its ticket's sourceId.
         case 'ticket.sourceId':
           if (isScheduleSource(this.history.ticket.source)) {
             lines.push(after === null ? 'The schedule was removed from settings.json' : `Runs ${str(after)}`);
@@ -623,7 +623,7 @@ class Builder {
     return entry;
   }
 
-  /** A source's changes belong to the ticket; the hub's go with the row they changed, such as a session it started from the queue. */
+  /** A source's changes belong to the ticket; the server's go with the row they changed, such as a session it started from the queue. */
   categoryOf(event: HistoryEvent, changes: HistoryChange[]): Category {
     const entity = changes[0]?.entity;
 

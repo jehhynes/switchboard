@@ -31,7 +31,7 @@ describe('packaged background startup', () => {
     expect(runtime).toHaveLength(1);
     const respond = vi.fn();
     for (const message of [
-      { type: 'hub' }, { type: 'cards' }, { type: 'snoozed' },
+      { type: 'server' }, { type: 'cards' }, { type: 'snoozed' },
       { type: 'snooze', url: 'https://github.com/acme/project/issues/1', until: null },
       { type: 'unsnooze', url: 'https://github.com/acme/project/issues/1' },
     ]) expect(runtime[0]!(message, {}, respond)).toBe(true);

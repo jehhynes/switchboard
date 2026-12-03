@@ -26,7 +26,7 @@ function playbooks(): Map<string, Playbook> {
 
 const ISSUE = { sourceKey: '77', ref: '#77', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://github.com/o/r/issues/77', assigned: true, pool: false, sortAt: null, enteredAt: null };
 
-/** Drives a real store through the flow, so the history is what the hub would return. */
+/** Drives a real store through the flow, so the history is what the server would return. */
 class Run {
   readonly store = Store.open(':memory:');
   now = T0;
@@ -37,7 +37,7 @@ class Run {
   }
 
   history(): TicketHistory {
-    // The hub sends the history as JSON.
+    // The server sends the history as JSON.
     return JSON.parse(JSON.stringify(this.store.ticketHistory(1))) as TicketHistory;
   }
 }
@@ -51,7 +51,7 @@ function approvedRun(): Run {
   run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: 'claude-sonnet-5' });
   run.now += 2 * MINUTE;
   run.send({ type: 'start', workItemId: 1 });
-  // A session an earlier hub ran in Claude's background service, whose history these tests read (PRD R93).
+  // A session an earlier server ran in Claude's background service, whose history these tests read (PRD R93).
   run.store.sessions.updateSession('s1', { codeMode: false, withoutCodeMode: false, launchId: null });
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
   run.now += MINUTE;
@@ -432,7 +432,7 @@ describe('History model', () => {
       [event('pick', 'operator', { guidance: 'Reply in Spanish.', playbook: 'support:defect' }, [], null), { text: 'You picked it from the pool as support:defect with guidance', detail: 'Reply in Spanish.' }],
       [event('register', 'operator', { cwd: 'D:/git/widgets' }, [], null), { text: 'You registered the session', category: 'you' }],
       [event('triage-failed', 'triage', { triageId: 1, error: 'Timed out' }, [change('triage', 'update', { error: [null, 'Timed out'] })], null), { text: 'Triage failed', detail: 'Timed out', category: 'triage', tone: 'error' }],
-      [event('triage-cancelled', 'hub', { triageId: 1 }, [change('triage', 'update', { error: [null, 'Cancelled.'] })], null), { text: 'Triage cancelled because the hub stopped', lines: [] }],
+      [event('triage-cancelled', 'hub', { triageId: 1 }, [change('triage', 'update', { error: [null, 'Cancelled.'] })], null), { text: 'Triage cancelled because the server stopped', lines: [] }],
       [event('worktree-found', 'hub', { path: 'D:/wt/77', branch: '77-fix' }, [change('worktree', 'insert', { path: [null, 'D:/wt/77'] })], null), { text: 'Found the worktree D:/wt/77 (77-fix)', lines: [] }],
       [event('roster', 'hub', null, [change('session', 'update', { state: ['running', 'idle'] }, { sessionId: 's1' })]), { text: 'Session abc12345 finished its turn', stateChange: true }],
       [event('roster', 'hub', null, [change('session', 'update', { state: ['running', 'failed'], stateDetail: [null, 'overloaded'] }, { sessionId: 's1' })]), { text: "Session abc12345's turn failed", detail: 'overloaded', tone: 'error' }],

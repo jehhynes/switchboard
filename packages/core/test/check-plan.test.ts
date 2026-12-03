@@ -4,33 +4,33 @@ import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked, workspaceGraph
 
 const REPO = fileURLToPath(new URL('../../..', import.meta.url));
 
-// The workspace graph in dependency order, cut down: hub takes web, the app takes hub and chrome.
+// The workspace graph in dependency order, cut down: server takes web, the app takes server and chrome.
 const WORKSPACES = [
   { name: 'core', deps: [] },
   { name: 'web', deps: ['core'] },
   { name: 'chrome', deps: ['core'] },
-  { name: 'hub', deps: ['core', 'web'] },
-  { name: 'app', deps: ['hub', 'chrome'] },
+  { name: 'server', deps: ['core', 'web'] },
+  { name: 'app', deps: ['server', 'chrome'] },
 ];
-const NARROW = { hub: { web: ['test/page.test.ts'] }, app: { web: ['test/install.test.ts'], chrome: ['test/install.test.ts'] } };
+const NARROW = { server: { web: ['test/page.test.ts'] }, app: { web: ['test/install.test.ts'], chrome: ['test/install.test.ts'] } };
 
 describe('checkPlan', () => {
   it('runs only the listed test files of dependents for a narrowed dependency', () => {
     const plan = checkPlan(WORKSPACES, ['web'], NARROW);
 
     expect([...plan.affected]).toEqual(['web']);
-    expect([...plan.partial]).toEqual([['hub', ['test/page.test.ts']], ['app', ['test/install.test.ts']]]);
-    expect([...plan.checked].sort()).toEqual(['app', 'hub', 'web']);
-    expect([...plan.toBuild].sort()).toEqual(['app', 'chrome', 'core', 'hub', 'web']);
+    expect([...plan.partial]).toEqual([['server', ['test/page.test.ts']], ['app', ['test/install.test.ts']]]);
+    expect([...plan.checked].sort()).toEqual(['app', 'server', 'web']);
+    expect([...plan.toBuild].sort()).toEqual(['app', 'chrome', 'core', 'server', 'web']);
   });
 
   it('checks every dependent in full when the dependency is not narrowed', () => {
-    expect([...checkPlan(WORKSPACES, ['core'], NARROW).affected].sort()).toEqual(['app', 'chrome', 'core', 'hub', 'web']);
+    expect([...checkPlan(WORKSPACES, ['core'], NARROW).affected].sort()).toEqual(['app', 'chrome', 'core', 'server', 'web']);
     expect(checkPlan(WORKSPACES, ['core'], NARROW).partial.size).toBe(0);
-    // Hub itself changed: the app runs in full, even though it narrows web too.
-    expect([...checkPlan(WORKSPACES, ['web', 'hub'], NARROW).affected].sort()).toEqual(['app', 'hub', 'web']);
-    expect([...checkPlan(WORKSPACES, ['chrome', 'web'], NARROW).partial]).toEqual([['hub', ['test/page.test.ts']], ['app', ['test/install.test.ts']]]);
-    expect([...checkPlan(WORKSPACES, ['web']).affected].sort()).toEqual(['app', 'hub', 'web']);
+    // Server itself changed: the app runs in full, even though it narrows web too.
+    expect([...checkPlan(WORKSPACES, ['web', 'server'], NARROW).affected].sort()).toEqual(['app', 'server', 'web']);
+    expect([...checkPlan(WORKSPACES, ['chrome', 'web'], NARROW).partial]).toEqual([['server', ['test/page.test.ts']], ['app', ['test/install.test.ts']]]);
+    expect([...checkPlan(WORKSPACES, ['web']).affected].sort()).toEqual(['app', 'server', 'web']);
   });
 
   it('tests the extension whose test reads the theme when the web workspace changes', () => {
@@ -105,7 +105,7 @@ describe('checkPlan in this repository', () => {
 
   it('refuses an unknown workspace', () => {
     expect(() => checkPlan(WORKSPACES, ['nope'])).toThrow('workspaces: nope is no workspace in package.json');
-    expect(() => checkPlan(WORKSPACES, ['web'], { hub: { webx: ['test/page.test.ts'] } })).toThrow('webx is no workspace');
+    expect(() => checkPlan(WORKSPACES, ['web'], { server: { webx: ['test/page.test.ts'] } })).toThrow('webx is no workspace');
     expect(() => checkPlan(WORKSPACES, ['web'], { hubx: { web: ['test/page.test.ts'] } })).toThrow('hubx is no workspace');
     expect(() => checkPlan([{ name: 'core', deps: [], testDeps: ['missing'] }], ['core'])).toThrow('missing is no workspace');
   });

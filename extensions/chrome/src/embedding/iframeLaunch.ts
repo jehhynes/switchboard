@@ -10,7 +10,7 @@ export interface IframeLaunchDeps {
   update(id: number, url?: string): Promise<unknown>;
   focus(window: number): Promise<unknown>;
 }
-/** Serializes launches so rapid clicks reuse one verified host for this hub. */
+/** Serializes launches so rapid clicks reuse one verified host for this server. */
 export class IframeLauncher {
   #queue: Promise<unknown> = Promise.resolve();
   constructor(private readonly deps: IframeLaunchDeps) {}

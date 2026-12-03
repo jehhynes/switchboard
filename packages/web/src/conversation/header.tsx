@@ -74,7 +74,7 @@ export function menuRows(row: PageRow, view: Pick<PageUiState, 'acting' | 'linkM
           ];
   const opens = [
     ...copy,
-    // Open report opens its draft in a file tab of the page; Open in VS Code asks the hub to start VS Code.
+    // Open report opens its draft in a file tab of the page; Open in VS Code asks the server to start VS Code.
     ...commands.map((one) => item(one.file === undefined ? { 'data-action': 'row-command', 'data-label': one.label } : { 'data-action': 'row-report', 'data-file': one.file, title: one.file }, one.icon, one.label)),
     // History, which opens the work item's History tab and shows it, in the header's menu and a row's (operator decision 2026-11-27: History is
     // a tab only on request), for every work item, since the tab shows its state without a ticket's History too; a pool ticket has no work item
@@ -138,7 +138,7 @@ function Actions({ row, view, workItem }: { row: PageRow | null; view: PageUiSta
 type Entry = NonNullable<PageState['scope']>['conversations'][number];
 type SessionRow = NonNullable<Entry['sessions']>[number];
 
-/** A session's provider's mark from the hub's provider descriptors; '' with no provider, or before the hub sent the descriptors. */
+/** A session's provider's mark from the server's provider descriptors; '' with no provider, or before the server sent the descriptors. */
 const markOf = (provider: string | undefined, state: PageState): string => {
   const providers = state.header?.providers;
 
@@ -210,7 +210,7 @@ function PickerLabel({ icon, mark = '', title, session }: { icon: VNode; mark?: 
 
 /**
  * A conversation as each of the dropdown's rows draws it: its current session's state
- * codicon, provider's mark and name as its CLI gives it (`sessionTitle`, the work item's title from a hub that sends none), for the selected work item.
+ * codicon, provider's mark and name as its CLI gives it (`sessionTitle`, the work item's title from a server that sends none), for the selected work item.
  */
 function ConversationLabel({ entry, state }: { entry: Entry; state: PageState }) {
   return (

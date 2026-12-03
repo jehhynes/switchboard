@@ -38,7 +38,7 @@ function node(from: Node): ComponentChild {
   return h(element.localName, props, ...[...element.childNodes].map(node));
 }
 
-/** Nodes for HTML a trusted renderer made (never text from the hub or the operator). */
+/** Nodes for HTML a trusted renderer made (never text from the server or the operator). */
 export function trusted(html: string): ComponentChild {
   if (html === '') {
     return null;

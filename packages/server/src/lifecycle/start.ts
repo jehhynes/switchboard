@@ -1,29 +1,29 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, closeSync, fstatSync, mkdirSync, openSync, statSync } from 'node:fs';
-import { hubLogPath, rotateLog, switchboardFolderOf } from '@switchboard/core';
+import { serverLogPath, rotateLog, switchboardFolderOf } from '@switchboard/core';
 import { spawnEnvironment } from './processEnvironment.js';
 
-/** The serving flags `hub.js start` passes on to the hub it starts (architecture.md § Hub lifecycle). */
+/** The serving flags `server.js start` passes on to the server it starts (architecture.md § Server lifecycle). */
 export const START_FLAGS = ['config', 'browser-port', 'page-port', 'idle-ms', 'code-mode-idle-ms'] as const;
 
-/** How long `hub.js start` waits for the hub's record; longer than a window's wait, since a login start shares the disk with everything else. */
+/** How long `server.js start` waits for the server's record; longer than a window's wait, since a login start shares the disk with everything else. */
 export const START_WAIT_MS = 15_000;
 
 /**
- * Starts `<runtime> <bundle> <args>` detached and without a window, with VS Code's variables removed and its output appended to `hub.log`, so the hub
- * outlives the command that started it. With `rotate`, which a caller passes once it found no hub holding the lock, a full `hub.log` is first
- * rotated (architecture.md § Hub log).
+ * Starts `<runtime> <bundle> <args>` detached and without a window, with VS Code's variables removed and its output appended to `server.log`, so the server
+ * outlives the command that started it. With `rotate`, which a caller passes once it found no server holding the lock, a full `server.log` is first
+ * rotated (architecture.md § Server log).
  */
 export function startDetached(runtime: string, bundle: string, home: string, args: readonly string[], options: { rotate?: boolean } = {}): ChildProcess {
   mkdirSync(switchboardFolderOf(home), { recursive: true });
 
-  // Only when no hub holds the lock: a running hub would go on writing to hub.log.1 while the page reads the new hub.log.
+  // Only when no server holds the lock: a running server would go on writing to server.log.1 while the page reads the new server.log.
   if (options.rotate === true) {
-    rotateLog(hubLogPath(home));
+    rotateLog(serverLogPath(home));
   }
 
-  const log = openSync(hubLogPath(home), 'a');
+  const log = openSync(serverLogPath(home), 'a');
 
   try {
     const child = spawn(runtime, [bundle, ...args], { env: spawnEnvironment(process.env), detached: true, stdio: ['ignore', log, log], windowsHide: true });
@@ -37,8 +37,8 @@ export function startDetached(runtime: string, bundle: string, home: string, arg
 }
 
 /**
- * The hub's log writer: its output, which its starter opened on hub.log, unless that file was rotated away, as when another start rotated it in
- * the moment before this hub took the lock; then the lines go to hub.log by path, so the page still sees them (architecture.md § Hub log). Checked
+ * The server's log writer: its output, which its starter opened on server.log, unless that file was rotated away, as when another start rotated it in
+ * the moment before this server took the lock; then the lines go to server.log by path, so the page still sees them (architecture.md § Server log). Checked
  * at each line, which costs two stats, so no line goes to the rotated file.
  */
 export function logWriter(path: string, out: (text: string) => void, outFd = 1): (text: string) => void {

@@ -1,11 +1,11 @@
 import type { HistoryLine } from './historyLine.js';
 import { timeAt } from '../time.js';
 
-// The facts of what the hub finds on its own, a snooze's end, a worktree found by its branch and a schedule's change or due run, and their
+// The facts of what the server finds on its own, a snooze's end, a worktree found by its branch and a schedule's change or due run, and their
 // History entries, kept apart from the flow so History's formatters import no settings or flow code.
 
-/** What the hub records in History when it finds a change itself (PRD R49, R59, R82). */
-export type HubFact =
+/** What the server records in History when it finds a change itself (PRD R49, R59, R82). */
+export type ServerFact =
   | { type: 'snooze-ended' }
   | { type: 'worktree-found'; path: string; branch: string }
   | { type: 'schedule-removed' }
@@ -14,8 +14,8 @@ export type HubFact =
   /** `skipped`: the run made no work item, because one is still open. */
   | { type: 'schedule-due'; dueAt: number; skipped: boolean };
 
-/** A hub fact's History entry; `now` words a due run's time. */
-export function hubLine(fact: HubFact, now: number): HistoryLine {
+/** A server fact's History entry; `now` words a due run's time. */
+export function serverLine(fact: ServerFact, now: number): HistoryLine {
   switch (fact.type) {
     case 'snooze-ended':
       return { category: 'ticket', icon: 'bell', text: 'Snooze ended', says: ['snoozed'] };

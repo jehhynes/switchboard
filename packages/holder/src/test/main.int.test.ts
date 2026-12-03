@@ -60,7 +60,7 @@ function newSwitchboardFolder(): string {
   return switchboardFolder;
 }
 
-/** Starts the built holder detached, as the hub does, and resolves its process once it exited or wrote a record. */
+/** Starts the built holder detached, as the server does, and resolves its process once it exited or wrote a record. */
 function startHolder(switchboardFolder: string, extra: string[] = []): { pid: number; exited: Promise<number | null> } {
   const child = spawn(process.execPath, [MAIN, `--home=${switchboardFolder}`, '--build=test-build', ...extra], { detached: true, stdio: 'ignore', windowsHide: true });
 

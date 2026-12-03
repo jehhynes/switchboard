@@ -85,7 +85,7 @@ export function localNote(entry: LocalEntry): string | null {
 }
 
 export interface LocalFilesDeps {
-  /** How the page's requests reach the hub, each within its route's deadline. */
+  /** How the page's requests reach the server, each within its route's deadline. */
   requests: RequestDeps;
   /** The page key, null before the stream's hello. */
   key(): string | null;
@@ -114,7 +114,7 @@ export interface LocalFilesDeps {
   shown(): string;
 }
 
-/** The page's side of local file links: opens and closes their tabs, reads each file from the hub and draws the one shown. */
+/** The page's side of local file links: opens and closes their tabs, reads each file from the server and draws the one shown. */
 export class LocalFilesController {
   readonly view: LocalFilesView = { tabs: [], open: null };
   #for: string | null = null;
@@ -150,8 +150,8 @@ export class LocalFilesController {
   }
 
   /**
-   * Opens a link's target in its own tab, or shows the tab it has, read again, at the line the link names; a target the hub reads as an artifact
-   * opens that artifact. Every open reads the file, so the hub checks it each time. Not `chosen` for a tab a restore puts back.
+   * Opens a link's target in its own tab, or shows the tab it has, read again, at the line the link names; a target the server reads as an artifact
+   * opens that artifact. Every open reads the file, so the server checks it each time. Not `chosen` for a tab a restore puts back.
    */
   open(target: string, line: number | null, chosen = true): void {
     let tab = this.view.tabs.find((one) => one.target === target || (one.entry.state === 'ok' && one.entry.data.path === target));
@@ -208,7 +208,7 @@ export class LocalFilesController {
   /**
    * Reads the tab shown again while it is in view, so a file changed on disk shows its new version (architecture.md § Web page, Local files): after
    * a turn ends, on a reconnect and when the page shows, so a failed read tries again; and on every `poll`, which leaves a read on its way to
-   * answer rather than asking for a newer one, so a slow hub still answers.
+   * answer rather than asking for a newer one, so a slow server still answers.
    */
   refresh(poll = false): void {
     const tab = this.shown();
@@ -220,7 +220,7 @@ export class LocalFilesController {
 
   /**
    * Reads a tab's file. `again` reads a tab already shown, sending the ETag it holds, so an unchanged file answers 304 and nothing is drawn; such a
-   * read keeps what the tab shows when the hub does not answer or refuses for a reason other than the file being gone, as while it restarts, and
+   * read keeps what the tab shows when the server does not answer or refuses for a reason other than the file being gone, as while it restarts, and
    * gives way to an artifact without the operator choosing it. A read asked for while another is on its way, unless by a poll (`newer` false),
    * waits for that read, drops its answer and is made then, so the answer shows the file as it is after the ask.
    */
@@ -337,7 +337,7 @@ export class LocalFilesController {
 
   /**
    * Handles a click on a local file link or a file tab; false for any other click. A paired device's page opens links too: the
-   * hub sends it only files in the session's working folder and its work item's checkouts, and says why it refuses any other (architecture.md § Remote access).
+   * server sends it only files in the session's working folder and its work item's checkouts, and says why it refuses any other (architecture.md § Remote access).
    */
   click(target: HTMLElement): boolean {
     const button = target.closest<HTMLElement>('[data-action]');
@@ -408,7 +408,7 @@ export class LocalFilesController {
   }
 }
 
-/** How the viewer shows a file the hub read: Markdown, code and text, a picture, a PDF, a recording or a video, else nothing but a note. */
+/** How the viewer shows a file the server read: Markdown, code and text, a picture, a PDF, a recording or a video, else nothing but a note. */
 export function viewKind(data: LocalFileData | null): ViewKind {
   if (data === null) {
     return 'code';

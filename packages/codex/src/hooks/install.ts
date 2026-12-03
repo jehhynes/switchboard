@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { executableDirOnPath, hubRunning, stoppedFolders } from '@switchboard/core';
+import { executableDirOnPath, serverRunning, stoppedFolders } from '@switchboard/core';
 import { CODEX_HOOK_SOURCE, codexHookCommands, planCodexHooks } from './hooks.js';
 import { readText } from '../sessions/records.js';
 import { trustHooks } from './trust.js';
@@ -17,8 +17,8 @@ export interface CodexHookDeps {
   /** The Node.js the hooks run (`sessions.nodePath`). */
   nodePath(): string;
   trust?: (commands: ReadonlySet<string>) => Promise<string | null>;
-  /** Whether another Switchboard folder's hub runs, so its hook entries stay. */
-  hubRunning?: (switchboardFolder: string) => Promise<boolean>;
+  /** Whether another Switchboard folder's server runs, so its hook entries stay. */
+  serverRunning?: (switchboardFolder: string) => Promise<boolean>;
 }
 
 /** Writes the hook script and Switchboard's entries in hooks.json, then has Codex trust them; the contract hook serves app-server threads. */
@@ -36,7 +36,7 @@ export async function installCodexHooks(deps: CodexHookDeps): Promise<string | n
     }
 
     const text = readText(hooksPath) || null;
-    const stopped = await stoppedFolders((stale) => planCodexHooks(text, hookPath, contractPath, nodePath, stale), deps.hubRunning ?? hubRunning);
+    const stopped = await stoppedFolders((stale) => planCodexHooks(text, hookPath, contractPath, nodePath, stale), deps.serverRunning ?? serverRunning);
     const plan = planCodexHooks(text, hookPath, contractPath, nodePath, (other) => stopped.has(other));
 
     if ('error' in plan) {

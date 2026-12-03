@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { SessionRunner } from '@switchboard/core';
 import type { Activity } from '../activity.js';
 
-/** The built-in providers as the hub registers them, with a stub mark. */
+/** The built-in providers as the server registers them, with a stub mark. */
 export const PROVIDERS = [
   { id: 'claude', label: 'Claude', icon: 'M0 0h24v24H0z' },
   { id: 'codex', label: 'Codex', icon: 'M0 0h24v24H0z' },
@@ -38,8 +38,8 @@ export async function until<T>(what: () => T | null | Promise<T | null>, within 
 }
 
 /**
- * Opens an event stream on the control port with `headers`, calling `onEvent` with each named event and its data line; null when the hub refuses it.
- * `onEnd` runs once when the hub ends it.
+ * Opens an event stream on the control port with `headers`, calling `onEvent` with each named event and its data line; null when the server refuses it.
+ * `onEnd` runs once when the server ends it.
  */
 export function openStream(port: number, path: string, headers: Record<string, string>, onEvent?: (event: string, data: string) => void, onEnd?: () => void): Promise<{ close(): void } | null> {
   return new Promise((resolve) => {

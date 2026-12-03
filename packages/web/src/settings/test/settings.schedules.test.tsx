@@ -97,7 +97,7 @@ describe('Settings schedules (architecture.md § Web page)', () => {
     entry('weekly').click();
     await vi.advanceTimersByTimeAsync(0);
 
-    // The fields the hub needs say so after their labels, and an example shows as one.
+    // The fields the server needs say so after their labels, and an example shows as one.
     expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['PlaybookRequired', 'Repo rootRequired', 'Runs', 'DayRequired', 'TimeRequired']);
     expect(control<HTMLInputElement>('schedules.weekly.at').placeholder).toBe('e.g. 09:00');
     // Only task playbooks run on a schedule.
@@ -155,7 +155,7 @@ describe('Settings schedules (architecture.md § Web page)', () => {
     expect(host.querySelector('.settings-bar')).toBeNull();
   });
 
-  it("places the hub's errors for an incomplete schedule on its fields and its page, and Save refuses while they stand", async () => {
+  it("places the server's errors for an incomplete schedule on its fields and its page, and Save refuses while they stand", async () => {
     await open((settings) => {
       const nightly = (settings as { schedules?: Record<string, Record<string, unknown>> }).schedules?.['nightly'];
 

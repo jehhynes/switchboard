@@ -3,7 +3,7 @@
 // place under the page's layers. It owns the `hostSelection` slice; the page composes it from the inputs below and reaches it through its
 // hooks (`PageFeature`) and what it returns.
 import type { PageRow, ScopeView } from '@switchboard/protocol';
-import { BROWSER_EXTENSION_ID } from '@switchboard/core/hubRecord';
+import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
 import type { PageFeature } from '../shell/feature.js';
 import type { PageLayers } from '../shell/layers.js';
 import type { TabSetPart } from '../shell/route.js';
@@ -69,7 +69,7 @@ export interface LinksInputs {
   review(): boolean;
   /** A row of the list by its key; null for one it does not have. */
   rowByKey(key: string): PageRow | null;
-  /** The page's scope, and the work item it asks the hub to show. */
+  /** The page's scope, and the work item it asks the server to show. */
   scope(): ScopeView | null;
   wanted(): number | null;
   /** Whether another work item is opening under its placeholder. */
@@ -89,7 +89,7 @@ export interface LinksInputs {
   choose(kind: TabKind): void;
   /** Shows a kind's tab as the operator's choice: keeps the conversation's place, chooses it and draws. */
   show(kind: TabKind): void;
-  /** Keeps the tab shown as the operator's choice for the work item, in the hub (`page-tabs`). */
+  /** Keeps the tab shown as the operator's choice for the work item, in the server (`page-tabs`). */
   saveTab(): void;
   /** Opens a work item, as a row's click does. */
   select(workItemId: number): void;
@@ -118,7 +118,7 @@ export interface LinksInputs {
 export interface Pool {
   /** The pool ticket's row key while one covers the work item, before the checks `row` makes; null with none. */
   shown(): string | null;
-  /** The row of the pool ticket shown: while the list has it, still as a pool ticket, and the hub has shown the page no other work item since. */
+  /** The row of the pool ticket shown: while the list has it, still as a pool ticket, and the server has shown the page no other work item since. */
   row(): PageRow | null;
   /** Shows a pool ticket's ticket, at `url` for one of its links, else at the tab it last showed; false where a pool ticket's click does not show it. */
   show(key: string, url?: string | null): boolean;
@@ -229,7 +229,7 @@ export function linksFeature(inputs: LinksInputs): Links {
   const showBrowser = (): boolean => browserTab() && itemLinks();
   /**
    * The pool ticket whose ticket the page shows in the Browser pane, in the place of a work item's conversation (PRD R125), by its row's key,
-   * and the work item the hub had the page on then; null with none. A pool ticket has no work item, so the hub is told nothing and keeps the
+   * and the work item the server had the page on then; null with none. A pool ticket has no work item, so the server is told nothing and keeps the
    * page's work item, which shows again when its row is chosen.
    */
   let poolKey: string | null = null;
@@ -563,7 +563,7 @@ export function linksFeature(inputs: LinksInputs): Links {
       const url = button?.dataset['url'] ?? '';
 
       if (action === 'iframe-open') {
-        // A pool ticket's link tab is its own, not the work item's the hub has the page on.
+        // A pool ticket's link tab is its own, not the work item's the server has the page on.
         if (poolRow() !== null) {
           // Without the extension, as after it stopped answering, the tab selects all the same, and its pane offers the link in a browser tab.
           if (!iframe.open(url)) {
@@ -606,7 +606,7 @@ export function linksFeature(inputs: LinksInputs): Links {
       }
 
       if (type === 'hello' || type === 'scope') {
-        // A new key or work item: the hub reads the column, and the work item's tabs, again.
+        // A new key or work item: the server reads the column, and the work item's tabs, again.
         setTimeout(reportFrames, 0);
       }
 

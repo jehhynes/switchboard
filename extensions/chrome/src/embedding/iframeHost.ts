@@ -1,5 +1,5 @@
 import { IframeHostAccess } from './iframeHostAccess.js';
-import { readRoutes, REMOTE_FILE } from '../bridge/hub.js';
+import { readRoutes, REMOTE_FILE } from '../bridge/server.js';
 import { iframePage, iframeProbe } from './iframe.js';
 import { HostFocus } from './hostFocus.js';
 import { consumeSelection } from './iframeSelection.js';
@@ -54,7 +54,7 @@ document.addEventListener('visibilitychange', resume);
 void (async () => {
   const routes = await readRoutes((url) => fetch(url), chrome.runtime.getURL(REMOTE_FILE));
   if (origin === null || iframePage(`${origin}/page/`, routes.origin) !== origin) {
-    note.textContent = 'This is not a configured Switchboard hub. Open the app from its signed-in page.';
+    note.textContent = 'This is not a configured Switchboard server. Open the app from its signed-in page.';
     return;
   }
   const saved = `iframe-host:${origin}`;

@@ -26,7 +26,7 @@ import { questionIndex, questionsSince, QUESTIONS_SINCE } from '../conversation/
 import { T0, home, playbook, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup, resume, resumedElsewhere } from './runtimeFixtures.js';
 import { PROVIDERS } from './helpers.js';
 import { CodexConversationAdapter } from '../conversation/codexConversation.js';
-import { HubRestart } from '../lifecycle/restart.js';
+import { ServerRestart } from '../lifecycle/restart.js';
 
 describe('focus (PRD R79)', () => {
   const ISSUE = 'https://github.com/o/r/issues/7';
@@ -332,7 +332,7 @@ describe('registered sessions (PRD R81)', () => {
 
     const result = await runtime.register(NATIVE, 'Fix the badge');
 
-    expect(result).toEqual({ key: 'adhoc 1', already: false, contract: expect.stringMatching(/^Report to Switchboard with these commands:\n- node ".*hub\.js" report stage s1 /) });
+    expect(result).toEqual({ key: 'adhoc 1', already: false, contract: expect.stringMatching(/^Report to Switchboard with these commands:\n- node ".*server\.js" report stage s1 /) });
     expect(runtime.contract(NATIVE)).toBe((result as { contract: string }).contract);
     expect(store.sessions.session('s1')).toMatchObject({ nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets', released: true, external: true });
     expect(runtime.snapshot().workItems).toMatchObject([{ status: 'running', ticket: { title: 'Fix the badge', repoRoot: 'D:/git/widgets' } }]);
@@ -677,7 +677,7 @@ describe('Codex sessions with a release pending (architecture.md § Codex runner
 
 describe('Codex turn ends during a failed restart onto a new build (PRD R116)', () => {
   /**
-   * A started Codex app-server session s1 in its first turn, whose conversation the hub has not read yet; `during` ends the turn while the hub is
+   * A started Codex app-server session s1 in its first turn, whose conversation the server has not read yet; `during` ends the turn while the server is
    * paused for a restart whose handover then fails, and `turns` is the thread's history as Codex then answers it.
    */
   async function turnEndDuringFailedHandover(turns: Json[], during: (deliver: (message: Json) => void) => void) {
@@ -736,12 +736,12 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     expect(h.store.work.workItem(item)?.status).toBe('running');
 
     const logs: string[] = [];
-    const restart = new HubRestart({
+    const restart = new ServerRestart({
       build: 'b1',
       installed: () => 'b2',
       pause: () => h.activity.pause(),
       successor: async () => ({ pid: 42, cancel: () => undefined, exited: Promise.resolve() }),
-      // The turn ends while the hub is paused for the handover, which then fails before this hub let go of anything.
+      // The turn ends while the server is paused for the handover, which then fails before this server let go of anything.
       handOver: async () => {
         status = 'idle';
         during(deliver);
@@ -752,8 +752,8 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     });
     await restart.check();
     await h.activity.settled();
-    expect(logs).toContain('hub: restart failed: the handover file could not be written; this hub keeps running');
-    // The paused hub dropped the turn end.
+    expect(logs).toContain('server: restart failed: the handover file could not be written; this server keeps running');
+    // The paused server dropped the turn end.
     expect(h.store.sessions.session('s1')?.state).toBe('running');
 
     return { ...h, item, unexpected, close: async () => { h.runtime.stop(); await service.stop(); h.store.close(); appServer.close(); } };
@@ -761,10 +761,10 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
 
   const prompt = { type: 'userMessage', id: 'u1', content: [{ type: 'text', text: 'Do it' }] };
 
-  it('settles a turn end the paused hub dropped at the next roster read once the handover fails, so the work item leaves running', async () => {
+  it('settles a turn end the paused server dropped at the next roster read once the handover fails, so the work item leaves running', async () => {
     const h = await turnEndDuringFailedHandover([{ id: 't1', status: 'completed', items: [prompt, { type: 'agentMessage', id: 'r1', text: 'Done.' }] }], () => {});
 
-    // The roster read the hub runs every ROSTER_MS reads the thread's state again.
+    // The roster read the server runs every ROSTER_MS reads the thread's state again.
     await h.runtime.readRoster();
     await h.activity.settled();
     expect(h.store.sessions.session('s1')?.state).toBe('idle');
@@ -775,7 +775,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
 
   it('shows the question card of a turn end the roster read settles after a failed handover, reading the held-back last reply first (PRD R103)', async () => {
     const question = { type: 'agentMessage', id: 'r1', text: 'Before I go on:\n\n1. Which port?\n   - A) 8765\n   - B) 8799' };
-    // The last reply arrives live while the hub has not read the thread's history yet, so it is held back until that read.
+    // The last reply arrives live while the server has not read the thread's history yet, so it is held back until that read.
     const h = await turnEndDuringFailedHandover([{ id: 't1', status: 'completed', items: [prompt, question] }], (deliver) => deliver({ method: 'item/completed', params: { threadId: 's1-thread', turnId: 't1', item: question } }));
 
     await h.runtime.readRoster();
@@ -994,7 +994,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     const ends = vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
 
     h.store.sessions.updateSession('s1', { state: 'ended', released: true });
-    // A release still running, as one a stopped hub left, is left to the release, which a new turn can cancel.
+    // A release still running, as one a stopped server left, is left to the release, which a new turn can cancel.
     h.store.sessions.updateSession('s2', { releasing: true });
     await h.runtime.listHeld();
     await h.activity.settled();
@@ -1048,7 +1048,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     const typed: string[] = [];
     const guards: Array<() => string | null> = [];
 
-    // The holder's last key from an attached terminal, which the hub's own typing never sets.
+    // The holder's last key from an attached terminal, which the server's own typing never sets.
     (context.runtime as unknown as { keyAt: () => Promise<number | null> }).keyAt = async () => typed_.keyAt;
     context.runtime.setConversationReader({ read: () => {}, catchUp: () => null, continueAfterLimit: (sessionId, text, guard) => (typed.push(`${sessionId}: ${text}`), guards.push(guard), null) });
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
@@ -1213,7 +1213,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     t.runtime.stop();
   });
 
-  it('reads once after a hub start a turn end older than two minutes that has no limit yet', async () => {
+  it('reads once after a server start a turn end older than two minutes that has no limit yet', async () => {
     const t = await heldWith([prompt, grace]);
 
     t.store.sessions.updateSession(t.id, { state: 'idle', stateAt: T0 - 10 * 60_000, rateLimit: null });

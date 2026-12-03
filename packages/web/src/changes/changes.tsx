@@ -90,7 +90,7 @@ export function listRef(list: ChangesList | null): string | null {
   return list === null ? null : list.to === 'worktree' ? fromRef(list) : `${fromRef(list)}..${list.to === 'HEAD' ? list.head : list.to}`;
 }
 
-/** The range a list's viewed ticks are kept under in the hub: empty for a range to disk, else `<from>..<to>` by commit IDs. */
+/** The range a list's viewed ticks are kept under in the server: empty for a range to disk, else `<from>..<to>` by commit IDs. */
 export function tickRange(list: ChangesList): string {
   return list.to === 'worktree' ? '' : `${list.from === 'base' ? (list.base ?? list.head) : list.from}..${list.to === 'HEAD' ? list.head : list.to}`;
 }
@@ -241,7 +241,7 @@ function Row({ row }: { row: ChangeRow }): VNode {
   );
 }
 
-/** What the Changes tab's bar says: how many files, uncommitted ones when the list has those alone, the lines added and deleted, and a first cut when the worktree has more than the hub lists; the tab's badge counts the viewed ones. */
+/** What the Changes tab's bar says: how many files, uncommitted ones when the list has those alone, the lines added and deleted, and a first cut when the worktree has more than the server lists; the tab's badge counts the viewed ones. */
 export function listNote(list: ChangesList): string {
   const kind = rangeKind(rangeOf(list), list.commits, list.base) === 'uncommitted' ? ' uncommitted' : '';
   const files = list.total === 1 ? `1${kind} file` : `${list.total}${kind} files`;
@@ -645,7 +645,7 @@ function slot(): HTMLElement {
   return element;
 }
 
-/** The page's side of the Changes tab: reads the list and the diffs from the hub, and answers the clicks and presses on the tab, its bar and its Go to menu. */
+/** The page's side of the Changes tab: reads the list and the diffs from the server, and answers the clicks and presses on the tab, its bar and its Go to menu. */
 export class ChangesController {
   readonly view: ChangesView = newChanges();
   #reading = 0;
@@ -1684,7 +1684,7 @@ export class ChangesController {
 
 
   /**
-   * Ticks a file viewed at the content the page shows, or clears its tick, in the hub, for every device; a file that changed since is read again
+   * Ticks a file viewed at the content the page shows, or clears its tick, in the server, for every device; a file that changed since is read again
    * rather than ticked.
    */
   async toggleViewed(path: string, posted?: ChangeRange): Promise<void> {
@@ -1706,7 +1706,7 @@ export class ChangesController {
     this.#tickCollapse(path, row.viewed);
     this.#viewedChanged();
 
-    // One post at a time per file, the last click's choice sent once the one on its way answers, so the hub ends where the page shows.
+    // One post at a time per file, the last click's choice sent once the one on its way answers, so the server ends where the page shows.
     if (this.#ticking.has(row)) {
       return;
     }

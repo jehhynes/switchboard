@@ -153,7 +153,7 @@ export function withScroll(places: Record<string, ScrollPlace>, key: string, pla
  * A work item's tabs as this device left them: the column's and the conversation pane's tab (`side`, `tab`) and the artifact shown, whether
  * the Changes tab was open and the file it was at, and the file tabs in their order with the one shown, so another work item and back, or a
  * reload, brings them back, and each page feature's part under its name (`TabSetPart`), as whether History is open and the link tabs. The artifact tabs follow
- * the work item's artifacts and the closed ones the hub keeps (architecture.md § Web page).
+ * the work item's artifacts and the closed ones the server keeps (architecture.md § Web page).
  */
 export interface TabSet {
   side: string;

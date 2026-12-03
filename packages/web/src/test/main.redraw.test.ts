@@ -2,7 +2,7 @@ import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 
 import { timeline } from '../conversation/timelineModel.js';
 import { SENT_NOTE_MS, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, hubAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
 
 describe('the page', () => {
@@ -25,7 +25,7 @@ describe('the page', () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
-      return { status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => '' } as unknown as Response;
+      return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
 
@@ -73,7 +73,7 @@ describe('the page', () => {
 
   it('draws a burst of events once, at the next frame, and a frame a draw since makes unneeded draws nothing', () => {
     const frames: Array<() => void> = [];
-    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => '' }) as unknown as Response);
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: (run) => void frames.push(run), now: () => 10_000 });
     const source = FakeSource.last!;
     const replies = () => root.querySelectorAll('#panel .reply[data-id]').length;
@@ -184,7 +184,7 @@ describe('the page', () => {
     root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
     expect(root.querySelector('#panel .notice')).toBeNull();
 
-    // Resume runs the hub's resume for the session shown; a refusal shows over the composer.
+    // Resume runs the server's resume for the session shown; a refusal shows over the composer.
     posts = [];
     root.querySelector<HTMLElement>('#note [data-action="resume"]')!.click();
     expect(root.querySelector<HTMLButtonElement>('#note [data-action="resume"]')!.disabled).toBe(true);

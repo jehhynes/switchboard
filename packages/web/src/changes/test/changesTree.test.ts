@@ -10,7 +10,7 @@ import type { StackData, StackLink } from '@switchboard/protocol';
 import { fullTime } from '@switchboard/conversation/messageMeta';
 import { setUseCommitterDate, usesCommitterDate } from '../commitDate.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
-import { hubAnswer } from '../../test/pageFixtures.js';
+import { serverAnswer } from '../../test/pageFixtures.js';
 
 import { FakeSource, sha, BASE, C1, C2, C3, FORK, NOW, COMMITS, LIST, UNCOMMITTED, link, STACK, session, scope, repositoryFixtures } from '../../files/test/repositoryFixtures.js';
 describe('tree helpers', () => {

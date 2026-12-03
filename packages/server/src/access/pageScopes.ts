@@ -5,17 +5,17 @@ import type { RefusalCode } from '@switchboard/core/route';
 import { windowOf } from './workspaces.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 
-/** Why the hub refuses a page key that no connected page holds, as after the page's stream ended or the hub restarted (403). */
+/** Why the server refuses a page key that no connected page holds, as after the page's stream ended or the server restarted (403). */
 export const PAGE_GONE = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
-/** Why the hub refuses a request about a work item or session from a connected page that has none open (403). */
+/** Why the server refuses a request about a work item or session from a connected page that has none open (403). */
 export const NOTHING_OPEN = 'This page has no work item open, so that was not done. Open one and try again.';
-/** Why the hub refuses a request about a work item, session or message outside what the page shows, as after it opened another (403). */
+/** Why the server refuses a request about a work item, session or message outside what the page shows, as after it opened another (403). */
 export const NOT_SHOWN = 'This page now shows another work item or session, so that was not done. Check what it shows and try again.';
-/** Why the hub refuses to select a work item it does not have, as after it was deleted, or a session that is not that work item's (403). */
+/** Why the server refuses to select a work item it does not have, as after it was deleted, or a session that is not that work item's (403). */
 export const GONE_ITEM = 'Switchboard has no such work item, or that session is not one of its sessions.';
-/** Why the hub refuses to mark seen a reply or status that is not in the session the page shows (403). */
+/** Why the server refuses to mark seen a reply or status that is not in the session the page shows (403). */
 export const NOT_IN_SESSION = 'That reply or status is not in the session this page shows.';
-/** Why the hub refuses a page key that another browser sign-in or origin holds (403). */
+/** Why the server refuses a page key that another browser sign-in or origin holds (403). */
 export const OTHER_SIGN_IN = "This page's connection belongs to another sign-in or address. Reload the page.";
 
 /** The 403 for a page whose connection ended. */

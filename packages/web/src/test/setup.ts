@@ -42,7 +42,7 @@ vi.mock('../main.js', async (importOriginal) => {
 });
 
 /**
- * The page's warnings that an answer or event did not parse by its declaration (connection/call.ts, main.ts). A fake hub's answer that the
+ * The page's warnings that an answer or event did not parse by its declaration (connection/call.ts, main.ts). A fake server's answer that the
  * declaration refuses fails its test, so a fake cannot drift from the route it stands in for; a test that sends one on purpose replaces
  * `console.warn` with its own implementation, which never reaches this one.
  */
@@ -92,6 +92,6 @@ afterEach(async () => {
   consoleWarn = null;
 
   if (undeclared.length > 0) {
-    throw new Error(`The test's fake hub gave the page an answer or event its declaration refuses:\n${undeclared.join('\n')}`);
+    throw new Error(`The test's fake server gave the page an answer or event its declaration refuses:\n${undeclared.join('\n')}`);
   }
 });

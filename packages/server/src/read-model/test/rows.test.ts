@@ -540,7 +540,7 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
     expect(text).toEqual({ text: `Usage limit · resumes ${time(RESET)}`, title: `${limit.message}\nClaude Code continues on its own after the reset; Switchboard continues it at ${time(RESET + 180_000)} if it has not.` });
   });
 
-  it("shows the hub's next attempt: resumes before the first, retries after one or without a reset time", () => {
+  it("shows the server's next attempt: resumes before the first, retries after one or without a reset time", () => {
     const held = (patch: object) => limitTexts(item(1, { status: 'running', sessions: [session({ provider: 'codex', execution: 'app-server', state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...limit, ...patch } })] }), NOW)[0]!.text;
 
     expect(held({ cli: false, nextAt: RESET + 60_000 })).toBe(`Usage limit · resumes ${time(RESET + 60_000)}`);

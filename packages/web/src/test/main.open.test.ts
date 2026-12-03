@@ -6,7 +6,7 @@ import { loadMermaid, startPage, SEND_RETRY_MS } from '../main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../connection/connection.js';
 import { NAVIGATION_MS } from '../connection/request.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, sendAnswer, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from './pageFixtures.js';
+import { message, sendAnswer, reply, session, scope, listRow, listGroup, artifact, FakeSource, serverAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -35,7 +35,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.includes(one));
-      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
+      const answer = name === undefined ? { status: 200, body: serverAnswer(url, init) } : answers[name]!;
 
       await answer.wait;
 
@@ -112,7 +112,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("keeps a send's opId over a refusal for an unbound key and a reload, and drops it once the hub took the message", async () => {
+  it("keeps a send's opId over a refusal for an unbound key and a reload, and drops it once the server took the message", async () => {
     const { page, source } = start();
 
     hello(source);
@@ -209,7 +209,7 @@ describe('the page in use', () => {
     expect(root.classList.contains('stale')).toBe(false);
     expect(input.disabled).toBe(false);
     expect(root.querySelector('.header .conn-dot')?.className).toBe('conn-dot live');
-    // The page asked the hub and opened a new stream, which brings no hello.
+    // The page asked the server and opened a new stream, which brings no hello.
     expect(FakeSource.last).not.toBe(source);
     expect(posts.some((post) => post.url === '/page/ping')).toBe(true);
     await vi.advanceTimersByTimeAsync(100);
@@ -283,7 +283,7 @@ describe('the page in use', () => {
 
     expect(screen.querySelector('h2')?.textContent).toBe("Switchboard is not reachable");
     expect(screen.querySelector('.conn-screen-status')?.textContent).toMatch(/^Trying again in \d+ s\.$/);
-    // Only this computer can start the hub.
+    // Only this computer can start the server.
     expect(screen.querySelector('a[href="switchboard:start"]')?.textContent).toBe('Start Switchboard');
     expect(root.classList.contains('unreachable')).toBe(true);
 
@@ -300,7 +300,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('shows the Signed out screen in place of the page once the hub says the sign-in is gone, and stops trying', async () => {
+  it('shows the Signed out screen in place of the page once the server says the sign-in is gone, and stops trying', async () => {
     vi.useFakeTimers();
 
     const { page, source } = start();
@@ -310,7 +310,7 @@ describe('the page in use', () => {
     source.emit('error', {});
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0]! * (1 + JITTER));
     expect(root.querySelector('.conn-screen h2')?.textContent).toBe('Signed out');
-    expect(root.querySelector('.conn-screen')?.textContent).toContain('This browser is signed out. Run node ~/.switchboard/hub.js web on this computer and open the link it prints.');
+    expect(root.querySelector('.conn-screen')?.textContent).toContain('This browser is signed out. Run node ~/.switchboard/server.js web on this computer and open the link it prints.');
     expect(root.querySelector('.header .conn-dot')?.getAttribute('aria-label')).toBe('Signed out');
 
     const pings = posts.filter((post) => post.url === '/page/ping').length;

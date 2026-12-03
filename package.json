@@ -25,7 +25,7 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "watch": "node tools/watch.mjs",
-    "install-local": "npm run build && node apps/server/dist/install/hub.js install --wait",
+    "install-local": "npm run build && node apps/server/dist/install/server.js install --wait",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
     "verify": "node tools/verify.mjs",

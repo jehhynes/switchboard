@@ -1,4 +1,4 @@
-// Holds a hub test's 200 answers to their route's declared response, so an answer that drifts from its declaration fails the test that got it.
+// Holds a server test's 200 answers to their route's declared response, so an answer that drifts from its declaration fails the test that got it.
 import type { ArtifactRoute, FileRoute, Route, UploadRoute } from '@switchboard/core/route';
 import type { Reply } from '../http.js';
 

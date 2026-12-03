@@ -1,29 +1,29 @@
-export const HUB_NAME = 'switchboard';
+export const SERVER_NAME = 'switchboard';
 export const PROTOCOL = 1;
-/** The hub's fixed loopback extension port, which the Chrome extension reads (PRD R56). */
+/** The server's fixed loopback extension port, which the Chrome extension reads (PRD R56). */
 export const EXTENSION_PORT = 47615;
 /** The browser extension's key-derived ID, checked by extensions/chrome/src/test/manifest.test.ts. */
 export const BROWSER_EXTENSION_ID = 'hlbibnhgkgnjkbfledhgjblacloneije';
 
-/** Contents of `hub.json`: how a client reaches the running hub. */
-export interface HubRecord {
+/** Contents of `server.json`: how a client reaches the running server. */
+export interface ServerRecord {
   protocol: number;
   version: string;
-  /** Hash of the hub bundle; differs between builds of one version. */
+  /** Hash of the server bundle; differs between builds of one version. */
   build: string;
   /** The folder holding settings.json. */
   configDir: string;
-  /** The hub's runtime, `process.execPath`: Node.js from `hub.js start` (PRD R71). */
+  /** The server's runtime, `process.execPath`: Node.js from `server.js start` (PRD R71). */
   execPath: string;
   port: number;
   token: string;
   pid: number;
   startedAt: string;
-  /** The hub restarts by itself onto the installed bundle when that is another build (architecture.md § Hub lifecycle); absent from an older hub. */
+  /** The server restarts by itself onto the installed bundle when that is another build (architecture.md § Server lifecycle); absent from an older server. */
   restarts?: boolean;
 }
 
-/** What the hub reports about itself. */
+/** What the server reports about itself. */
 export interface ServerIdentity {
   server: string;
   protocol: number;
@@ -46,7 +46,7 @@ function isInteger(value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): 
 }
 
 /** Null for anything that is not a complete record, such as a file caught mid-write. */
-export function parseHubRecord(text: string): HubRecord | null {
+export function parseServerRecord(text: string): ServerRecord | null {
   const raw = objectOf(text);
 
   if (
@@ -68,7 +68,7 @@ export function parseHubRecord(text: string): HubRecord | null {
   return { protocol: raw.protocol, version: raw.version, build: raw.build, configDir: raw.configDir, execPath: raw.execPath, port: raw.port, token: raw.token, pid: raw.pid, startedAt: raw.startedAt, ...(raw.restarts === true ? { restarts: true } : {}) };
 }
 
-export function parseHubIdentity(text: string): ServerIdentity | null {
+export function parseServerIdentity(text: string): ServerIdentity | null {
   const raw = objectOf(text);
 
   if (raw === null || typeof raw.server !== 'string' || !isInteger(raw.protocol, 1) || typeof raw.version !== 'string' || !isInteger(raw.pid, 1)) {

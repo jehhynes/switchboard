@@ -24,7 +24,7 @@ import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession } from './runtimeFixtures.js';
 import { busyWith } from './helpers.js';
-import { HubRestart } from '../lifecycle/restart.js';
+import { ServerRestart } from '../lifecycle/restart.js';
 
 describe('Code Mode sessions (PRD R93-R95)', () => {
   it('finishes the start check when the launch marker never arrives', async () => {
@@ -412,7 +412,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const { runtime, activity, store, service, session, lines, append } = await transcriptSession();
     const logs: string[] = [];
     const calls: string[] = [];
-    const restart = new HubRestart({
+    const restart = new ServerRestart({
       build: 'b1',
       installed: () => 'b2',
       pause: () => activity.pause(),
@@ -424,7 +424,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     runtime.send({ type: 'marker', sessionId: session.id, state: 'idle', detail: null });
     await restart.check();
     expect(calls).toEqual([]);
-    expect(logs).toEqual(['hub: restart onto build b2 waits: conversations are being read']);
+    expect(logs).toEqual(['server: restart onto build b2 waits: conversations are being read']);
 
     append(lines.question, lines.hooks, lines.duration);
     await activity.settled();
@@ -435,12 +435,12 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     await service.stop();
   });
 
-  it('starts no conversation read for a turn end while the hub is paused, so none outlives the stopping hub\'s store', async () => {
+  it('starts no conversation read for a turn end while the server is paused, so none outlives the stopping server\'s store', async () => {
     const { runtime, activity, store, service, session, sleeps } = await transcriptSession();
 
     activity.pause();
     runtime.send({ type: 'marker', sessionId: session.id, state: 'idle', detail: null });
-    // A read that started would have waited for its first retry at once, then read the store after the hub closed it.
+    // A read that started would have waited for its first retry at once, then read the store after the server closed it.
     expect(sleeps).toEqual([]);
     expect(busyWith(activity)).toEqual([]);
     expect(store.sessions.session(session.id)?.state).toBe('running');
@@ -448,17 +448,17 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     await service.stop();
   });
 
-  it('settles a turn end the paused hub dropped at the next marker scan once the handover fails, so the work item leaves running (PRD R116)', async () => {
+  it('settles a turn end the paused server dropped at the next marker scan once the handover fails, so the work item leaves running (PRD R116)', async () => {
     let marker: MarkerReading | null = null;
     const { runtime, activity, store, service, session, lines, append } = await transcriptSession({ markers: () => new Map(marker === null ? [] : [[session.nativeSessionId!, marker]]) });
     const logs: string[] = [];
-    const restart = new HubRestart({
+    const restart = new ServerRestart({
       build: 'b1',
       installed: () => 'b2',
       pause: () => activity.pause(),
       successor: async () => ({ pid: 42, cancel: () => undefined, exited: Promise.resolve() }),
-      // The Stop hook writes the idle marker while the hub is paused for the handover, before the transcript holds the turn's end, and the
-      // handover then fails before this hub let go of anything.
+      // The Stop hook writes the idle marker while the server is paused for the handover, before the transcript holds the turn's end, and the
+      // handover then fails before this server let go of anything.
       handOver: async () => {
         append(JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: new Date(T0).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] } }));
         marker = { at: T0, observed: { state: 'idle', detail: null }, recheck: false };
@@ -470,8 +470,8 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     await restart.check();
     await activity.settled();
-    expect(logs).toContain('hub: restart failed: the handover file could not be written; this hub keeps running');
-    // The paused hub dropped the turn end.
+    expect(logs).toContain('server: restart failed: the handover file could not be written; this server keeps running');
+    // The paused server dropped the turn end.
     expect(store.sessions.session(session.id)?.state).toBe('running');
 
     append(lines.hooks, lines.duration);
@@ -639,7 +639,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     context.runtime.stop();
   });
 
-  it('measures input against the turn end its marker records, not when the hub applied it, and skips an end the marker shows a new turn for', async () => {
+  it('measures input against the turn end its marker records, not when the server applied it, and skips an end the marker shows a new turn for', async () => {
     let now = T0 + 3_000;
     let marker = { at: T0, observed: { state: 'idle' as const, detail: null }, recheck: false };
     const codeMode = fakeRunner({ heldActivity: async () => ({ clients: 0, lastInputAt: T0 + 1_000 }), markers: () => new Map([['s1-native', marker]]) as never });
@@ -764,7 +764,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     context.runtime.stop();
   });
 
-  it('ends a held session a stopped hub left waiting to end, once, at the next roster read', async () => {
+  it('ends a held session a stopped server left waiting to end, once, at the next roster read', async () => {
     let answer = () => {};
     const codeMode = fakeRunner({ heldActivity: () => new Promise((done) => (answer = () => done({ clients: 0, lastInputAt: null }))) });
     const { runtime, activity, store } = await twoSessions(codeMode);

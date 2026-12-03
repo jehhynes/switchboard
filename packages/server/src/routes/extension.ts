@@ -10,13 +10,13 @@ export interface ExtensionContext {
   loopback: boolean;
 }
 
-/** An extension route with the hub's handler for its parsed input. */
+/** An extension route with the server's handler for its parsed input. */
 export interface ExtensionRouteHandler {
   route: ExtensionRoute<unknown, unknown>;
   answer(body: unknown, context: ExtensionContext): Promise<Reply>;
 }
 
-/** Joins an extension route's declaration to the hub's handler, which runs only on input the declaration parsed. */
+/** Joins an extension route's declaration to the server's handler, which runs only on input the declaration parsed. */
 export function handleExtensionRoute<I, O>(route: ExtensionRoute<I, O>, handle: (input: I, context: ExtensionContext) => Promise<RouteReply<O>>): ExtensionRouteHandler {
   return {
     route,

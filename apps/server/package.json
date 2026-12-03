@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "The hub entry point, and the standalone build that npm run install-local installs (dist/install). The tsc build in dist serves spawn tests.",
+  "description": "The server entry point, and the standalone build that npm run install-local installs (dist/install). The tsc build in dist serves spawn tests.",
   "main": "./dist/main.js",
   "scripts": {
     "build": "tsc -b && node build.cjs",

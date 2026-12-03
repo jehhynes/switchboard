@@ -6,7 +6,7 @@ import { isAdhocSource, isScheduleSource } from '../sources/builtInSources.js';
 /** A permission mode a provider declares (`ProviderSettings.permissionModes`). */
 export type PermissionMode = string;
 
-/** A provider's ID, which the hub's provider registry resolves (PRD R22). */
+/** A provider's ID, which the server's provider registry resolves (PRD R22). */
 export type Provider = string;
 
 /** Codex's session defaults; `sessions.permissionMode` and `sessions.model` are Claude's. */
@@ -24,9 +24,9 @@ export interface SessionSettings {
   permissionMode: PermissionMode;
   /** Empty means Claude's default model. */
   model: string;
-  /** The Claude Code CLI the hub and Open in terminal run; a bare name is looked up on the hub's or the item window's PATH. */
+  /** The Claude Code CLI the server and Open in terminal run; a bare name is looked up on the server's or the item window's PATH. */
   claudePath: string;
-  /** The Codex CLI the hub and Open in terminal run; a bare name is looked up on the hub's or the item window's PATH. */
+  /** The Codex CLI the server and Open in terminal run; a bare name is looked up on the server's or the item window's PATH. */
   codexPath: string;
   /** The Node.js that Switchboard's hooks and session reports run; a bare name is looked up on the running agent's PATH. */
   nodePath: string;
@@ -55,7 +55,7 @@ export interface SourceSettings {
   /** Folders git ignores that the Changes tree's Explore still shows in this source's worktrees, as plain paths relative to the worktree. */
   explorerFolders?: string[];
   options: Record<string, unknown>;
-  /** What the source's kind says of these keys (`SourcePlugin.describe`), which the hub sets when it loads the file; none means it says nothing. */
+  /** What the source's kind says of these keys (`SourcePlugin.describe`), which the server sets when it loads the file; none means it says nothing. */
   identity?: SourceIdentity;
 }
 
@@ -136,18 +136,18 @@ export interface ViewSettings {
 
 /** The web page (architecture.md § Web page). */
 export interface WebSettings {
-  /** The port the hub serves the page on, read at hub start, so an installed page keeps its address; 0 serves it only on the control port. */
+  /** The port the server serves the page on, read at server start, so an installed page keeps its address; 0 serves it only on the control port. */
   port: number;
   /** Embedded browser experiment; off by default. */
   iframeBrowser: boolean;
   /**
    * Names the page also answers as when a request comes through a local HTTPS proxy, `tailscale serve` (architecture.md § Remote access), such as
-   * `pc.tailnet.ts.net`; read at hub start. Empty by default, so the page answers only on this computer.
+   * `pc.tailnet.ts.net`; read at server start. Empty by default, so the page answers only on this computer.
    */
   remoteHosts: string[];
-  /** The `Tailscale-User-Login` values a remote request must carry, such as the operator's Tailscale login; read at hub start. */
+  /** The `Tailscale-User-Login` values a remote request must carry, such as the operator's Tailscale login; read at server start. */
   remoteLogins: string[];
-  /** At hub start, adds this machine's Tailscale name to `remoteHosts` and its owner's login to `remoteLogins`, from `tailscale status --json`. */
+  /** At server start, adds this machine's Tailscale name to `remoteHosts` and its owner's login to `remoteLogins`, from `tailscale status --json`. */
   tailscale: boolean;
   /** The diff viewer's layout on every page (PRD R118); `auto` by default. */
   diffLayout: DiffLayoutSetting;
@@ -173,7 +173,7 @@ export interface VoiceSettings {
 }
 
 export interface Settings {
-  /** Source plugin modules the hub loads, each an absolute path or one starting with `~` (PRD R1). */
+  /** Source plugin modules the server loads, each an absolute path or one starting with `~` (PRD R1). */
   plugins: string[];
   sessions: SessionSettings;
   triage: TriageSettings;
@@ -432,7 +432,7 @@ class Reader {
 // alerts.surface dock case, so they become errors.
 const RETIRED_SECTIONS = ['dock'];
 const RETIRED_WEB_KEYS = ['chromePane'];
-// Settings of spoken replies, spoken alerts, personas and the hub's dictation, which were removed.
+// Settings of spoken replies, spoken alerts, personas and the server's dictation, which were removed.
 const RETIRED_VOICE_KEYS = ['voice', 'style', 'speed', 'expressive', 'outputDevice', 'halfDuplexTailMs', 'duplex', 'personas', 'playbookPersonas', 'spokenAlerts', 'alertOn', 'alertAnswerSeconds', 'operatorName', 'enabled', 'awayMinutes', 'micIdleMinutes', 'endPauseMs', 'inputDevice', 'matchThreshold', 'pitchLowFactor', 'pitchMinLowShare', 'roomHold', 'roomHoldSeconds'];
 
 /** A warning for each retired setting in a settings.json value; alerts.surface dock loads as auto. */
@@ -474,7 +474,7 @@ export function settingsWarnings(value: unknown): Issue[] {
 
 /**
  * Parses `settings.json`, with the settings each of `providers` declares under `sessions`. Any error outside `playbooks` rejects the whole
- * file, so the hub keeps the last valid settings (PRD R42).
+ * file, so the server keeps the last valid settings (PRD R42).
  */
 export function parseSettings(text: string, providers: ProviderDeclarations): SettingsResult {
   let root: unknown;

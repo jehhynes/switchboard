@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { hubRunning, stoppedFolders } from '@switchboard/core';
+import { serverRunning, stoppedFolders } from '@switchboard/core';
 import { CONTRACT_HOOK_SOURCE, HOOK_SOURCE, planHooks } from './hooks.js';
 import type { Marker } from './hooks.js';
 
@@ -47,13 +47,13 @@ function writeAtomically(path: string, text: string): void {
 
 /**
  * Writes `<Switchboard folder>/hook.mjs` and `contract.mjs`, adds their entries to Claude's settings, and removes the entries of other
- * Switchboard folders whose hub does not run (`running`). Returns why settings were left alone, or null.
+ * Switchboard folders whose server does not run (`running`). Returns why settings were left alone, or null.
  */
 export async function installHooks(
   switchboardFolder: string,
   settingsPath: string,
   nodePath: string,
-  running: (switchboardFolder: string) => Promise<boolean> = hubRunning,
+  running: (switchboardFolder: string) => Promise<boolean> = serverRunning,
 ): Promise<string | null> {
   const hookPath = join(switchboardFolder, 'hook.mjs').replaceAll('\\', '/');
   const contractPath = join(switchboardFolder, 'contract.mjs').replaceAll('\\', '/');

@@ -81,7 +81,7 @@ describe('planHooks', () => {
     expect(settings.hooks.Stop).toEqual([{ hooks: [check] }, { hooks: [wrapped] }, { hooks: [ENTRY] }]);
   });
 
-  it('removes the entries of another Switchboard folder whose hub is gone, and keeps those of a running hub and of Ground Control', () => {
+  it('removes the entries of another Switchboard folder whose server is gone, and keeps those of a running server and of Ground Control', () => {
     const gone = 'C:/Temp/sb-live-home-a/.switchboard';
     const live = 'D:/acceptance/.switchboard';
     const entry = (script: string) => ({ type: 'command', command: 'node', args: [script], async: true, timeout: 5 });
@@ -102,7 +102,7 @@ describe('planHooks', () => {
     expect(hooks.SessionStart).toEqual([{ hooks: [ENTRY] }, { matcher: 'compact|resume', hooks: [CONTRACT_ENTRY] }]);
     expect(hooks.Setup).toBeUndefined();
     expect(hooks.PostToolUse).toEqual([{ matcher: 'Write', hooks: [{ type: 'command', command: 'fmt' }] }, { matcher: 'AskUserQuestion|ExitPlanMode', hooks: [ENTRY] }]);
-    // This hub's own home and Ground Control's are never checked.
+    // This server's own home and Ground Control's are never checked.
     expect([...new Set(asked)].sort()).toEqual([live, gone].sort());
     expect(planHooks(plan.text, HOOK, CONTRACT_HOOK, 'node', (switchboardFolder) => switchboardFolder !== live)).toEqual({ unchanged: true });
   });

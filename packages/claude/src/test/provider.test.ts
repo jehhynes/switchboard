@@ -8,7 +8,7 @@ import { CLAUDE_ALIASES, claudeLaunch, claudeModelChoices, claudeProvider } from
 
 const settings = (model: string, triage: string, claudePath = 'claude'): Settings => ({ ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, model, claudePath }, triage: { ...DEFAULT_SETTINGS.triage, model: triage } });
 const playbook = (model: string | null, provider: 'claude' | 'codex' | null): Playbook => ({ model, provider }) as Playbook;
-/** Another provider's models, as the hub's registry tells Claude which they are. */
+/** Another provider's models, as the server's registry tells Claude which they are. */
 const foreign = (model: string): boolean => model.startsWith('gpt-');
 const held = { attach: vi.fn() };
 const OUTPUT = readFileSync(join(import.meta.dirname, 'fixtures', 'classifier-output.json'), 'utf8');

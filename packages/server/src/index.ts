@@ -3,7 +3,7 @@ export * from './routes/extension.js';
 export * from './install/bundle.js';
 export * from './lifecycle/client.js';
 export * from './lifecycle/discover.js';
-export * from './lifecycle/hubLock.js';
+export * from './lifecycle/serverLock.js';
 export * from './lifecycle/serve.js';
 export * from './routes/http.js';
 export * from './lifecycle/processEnvironment.js';

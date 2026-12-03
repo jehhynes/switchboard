@@ -24,7 +24,7 @@ export type Select = {
 };
 
 /**
- * Shows a work item on the page, raising its `scopeGen`; the page gets `scope` and a fresh `hello`. 403 for a work item the hub does not know or
+ * Shows a work item on the page, raising its `scopeGen`; the page gets `scope` and a fresh `hello`. 403 for a work item the server does not know or
  * a session that is not the work item's. Not refused for a stale `scopeGen`, since it names its whole target. The answer is the new `scopeGen`,
  * which the page does not read: it takes the scope from the stream.
  */

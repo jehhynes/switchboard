@@ -15,7 +15,7 @@ function rig(remote: string | null = 'https://pc.tail.ts.net', check?: (origin: 
     leases: {} as Record<string, IframeLease>,
     rules: [] as IframeRule[],
     checks: [] as string[],
-    // While set, each hub check waits until the test answers it from `answers`.
+    // While set, each server check waits until the test answers it from `answers`.
     hang: false,
     answers: [] as Array<(enabled: boolean) => void>,
     // While set, each tab lookup waits until the test releases it from `lookups`.
@@ -60,7 +60,7 @@ describe('iframe header exceptions', () => {
     expect(r.state.rules).toEqual([]);
     expect(r.state.leases).toEqual({});
   });
-  it('restricts HTTP and HTTPS exceptions to one extension host tab and protects the exact hub origin', () => {
+  it('restricts HTTP and HTTPS exceptions to one extension host tab and protects the exact server origin', () => {
     expect(iframeRule(7, 'github.com', 1)).toEqual({
       id: 1,
       priority: 1,
@@ -108,7 +108,7 @@ describe('iframe header exceptions', () => {
     }
     expect(iframeRule(7, '[::1]:8080', 1).condition.initiatorDomains).toEqual(['hlbibnhgkgnjkbfledhgjblacloneije', '[::1]']);
   });
-  it('keeps the hub CSP with a higher priority rule bound to its exact origin and port', () => {
+  it('keeps the server CSP with a higher priority rule bound to its exact origin and port', () => {
     expect(iframePageRule(7, 'http://localhost:4000', 2)).toEqual({ id: 2, priority: 2, action: { type: 'allow' }, condition: { tabIds: [7], topDomains: ['hlbibnhgkgnjkbfledhgjblacloneije'], regexFilter: '^http://(localhost|127\\.0\\.0\\.1):4000/', resourceTypes: ['sub_frame'] } });
   });
   it('accepts the exact remote origin and loopback page, refusing other origins and paths', () => {
@@ -181,7 +181,7 @@ describe('iframe header exceptions', () => {
     expect(r.state.rules.map((rule) => rule.id)).toEqual([1, 2, 3, 4]);
     expect(r.state.rules[0]?.condition.regexFilter).toBe('^https?://desk\\.zoho\\.com/');
     expect(r.state.rules[1]?.condition.regexFilter).toBe('^https?://localhost:5000/');
-    // Only Zoho Desk, of the listed hosts, also gets its service-worker rule, before the hub's allow rule.
+    // Only Zoho Desk, of the listed hosts, also gets its service-worker rule, before the server's allow rule.
     expect(r.state.rules.map((rule) => [rule.condition.tabIds, rule.condition.resourceTypes])).toEqual([
       [[2147483640], ['sub_frame']], [[2147483640], ['sub_frame']], [[-1], ['xmlhttprequest']], [[2147483640], ['sub_frame']],
     ]);
@@ -222,9 +222,9 @@ describe('iframe header exceptions', () => {
   });
 });
 
-describe('iframe hub checks', () => {
+describe('iframe server checks', () => {
   afterEach(() => vi.useRealTimers());
-  it('closes and expires exceptions while a hub check is unanswered, and refuses an enable whose check misses its deadline', async () => {
+  it('closes and expires exceptions while a server check is unanswered, and refuses an enable whose check misses its deadline', async () => {
     vi.useFakeTimers();
     const r = rig();
     await r.enable({ ...sender, tab: { id: 8 } });
@@ -327,14 +327,14 @@ describe('iframe hub checks', () => {
     expect(r.state.rules).toEqual([]);
     expect(r.state.leases).toEqual({});
   });
-  it('says the hub did not answer when the real hub check reaches its deadline', async () => {
+  it('says the server did not answer when the real server check reaches its deadline', async () => {
     vi.useFakeTimers();
     try {
       const unanswered = (_url: string, signal: AbortSignal) => new Promise<Response>((_, fail) => signal.addEventListener('abort', () => fail(signal.reason)));
       const r = rig('https://pc.tail.ts.net', (origin) => iframeEnabled(unanswered, origin, 'https://pc.tail.ts.net'));
       const enabling = r.enable();
       await vi.advanceTimersByTimeAsync(IFRAME.timeoutMs);
-      expect(await enabling).toEqual({ error: 'Switchboard did not answer. Check that the hub is running, then retry.' });
+      expect(await enabling).toEqual({ error: 'Switchboard did not answer. Check that the server is running, then retry.' });
     } finally {
       vi.useRealTimers();
     }
@@ -344,7 +344,7 @@ describe('iframe hub checks', () => {
     const r = rig();
     await r.enable();
     r.state.fail = true;
-    expect(await r.enable()).toEqual({ error: 'Switchboard did not answer. Check that the hub is running, then retry.' });
+    expect(await r.enable()).toEqual({ error: 'Switchboard did not answer. Check that the server is running, then retry.' });
     expect(r.state.rules).toEqual([]);
     expect(r.state.leases).toEqual({});
     r.state.fail = false;
@@ -415,7 +415,7 @@ describe('iframe hub checks', () => {
 });
 
 describe('iframe host authentication', () => {
-  it('checks the fixed local hub before trusting any loopback page, and requires the configured remote origin', async () => {
+  it('checks the fixed local server before trusting any loopback page, and requires the configured remote origin', async () => {
     const asked: string[] = [];
     const reply = (body: unknown, ok = true) => ({ ok, json: async () => body }) as Response;
     const fetch = async (url: string) => {
@@ -441,7 +441,7 @@ describe('iframe host authentication', () => {
     ).toBe(false);
     expect(await iframeEnabled(async () => reply({ enabled: false }), 'https://pc.tail.ts.net', 'https://pc.tail.ts.net')).toBe(false);
   });
-  it('rejects a local hub check at IFRAME.timeoutMs across both addresses, and aborts the address still asked', async () => {
+  it('rejects a local server check at IFRAME.timeoutMs across both addresses, and aborts the address still asked', async () => {
     vi.useFakeTimers();
     try {
       const asked: string[] = [];
@@ -462,7 +462,7 @@ describe('iframe host authentication', () => {
       await vi.advanceTimersByTimeAsync(IFRAME.timeoutMs - 1);
       expect(result).toBeUndefined();
       await vi.advanceTimersByTimeAsync(1);
-      expect(result).toEqual(new Error('The hub did not answer.'));
+      expect(result).toEqual(new Error('The server did not answer.'));
       expect(asked).toEqual(['http://127.0.0.1:47615/iframe', 'http://127.0.0.1:4000/v1/browser/iframe']);
       expect(aborted).toEqual(['http://127.0.0.1:4000/v1/browser/iframe']);
     } finally {

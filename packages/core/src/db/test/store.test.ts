@@ -34,7 +34,7 @@ describe('Store', () => {
         (6, 1, 'dev:question', '/answer', 'failed', 'Triage playbook triage:github is not loaded.', 1, 12),
         (7, 1, 'dev:question', '/answer', 'failed', 'Workspace not trusted', 1, 13);
       INSERT INTO triages (ticketId, workItemId, startedAt, endedAt, playbook, error) VALUES (1, 3, 6, 7, NULL, 'Timed out.'), (1, 6, 2, 3, 'dev:question', NULL), (1, 7, 2, 3, 'dev:question', NULL);
-      INSERT INTO events (id, at, type, actor, ticketId, workItemId) VALUES (100, 11, 'retriage', 'operator', 1, 6), (101, 12, 'tick', 'hub', 1, 6), (102, 11, 'start', 'operator', 1, 7), (103, 13, 'session-start-failed', 'session', 1, 7);
+      INSERT INTO events (id, at, type, actor, ticketId, workItemId) VALUES (100, 11, 'retriage', 'operator', 1, 6), (101, 12, 'tick', 'server', 1, 6), (102, 11, 'start', 'operator', 1, 7), (103, 13, 'session-start-failed', 'session', 1, 7);
       INSERT INTO changes (eventId, ticketId, workItemId, entity, entityId, op, fields) VALUES
         (100, 1, 6, 'workItem', '6', 'update', '{"status":["finished","triaging"]}'),
         (101, 1, 6, 'workItem', '6', 'update', '{"status":["triaging","failed"],"error":[null,"Triage playbook triage:github is not loaded."]}'),
@@ -103,7 +103,7 @@ describe('Store', () => {
       INSERT INTO triages (id, ticketId, startedAt, endedAt, playbook) VALUES (1, 1, 1, 2, 'support:defect'), (2, 2, 1, 2, 'support:defect'), (3, 3, 1, 2, 'dev:question');
       INSERT INTO ticketClassifications VALUES (1, 'support:defect', NULL, NULL, 2);
       INSERT INTO sourceStates (name, enabled, volumeStartedAt, volumeLastAt, volumeInterval) VALUES ('community', 1, 1, 5, 300000);
-      INSERT INTO events (id, at, type, actor, ticketId) VALUES (10, 3, 'poll', 'hub', 1), (11, 4, 'volume-worked', 'hub', 1), (12, 5, 'volume-gap', 'hub', NULL), (13, 6, 'poll', 'hub', 2);
+      INSERT INTO events (id, at, type, actor, ticketId) VALUES (10, 3, 'poll', 'server', 1), (11, 4, 'volume-worked', 'server', 1), (12, 5, 'volume-gap', 'server', NULL), (13, 6, 'poll', 'server', 2);
       INSERT INTO changes (eventId, ticketId, entity, entityId, op, fields) VALUES
         (10, 1, 'ticket', '1', 'update', '{"inQueue":[true,false],"assigneeId":["other",null]}'),
         (13, 2, 'ticket', '2', 'update', '{"pool":[false,true],"inQueue":[false,true]}');
@@ -691,7 +691,7 @@ describe('Store', () => {
     raw.exec('PRAGMA user_version = 99');
     raw.close();
 
-    expect(() => Store.open(path)).toThrow(`The database is schema version 99, newer than this hub supports (${MIGRATIONS.length}).`);
+    expect(() => Store.open(path)).toThrow(`The database is schema version 99, newer than this server supports (${MIGRATIONS.length}).`);
   });
 
   it('gives a version 14 work item no parent, and lists the work items a parent created', () => {

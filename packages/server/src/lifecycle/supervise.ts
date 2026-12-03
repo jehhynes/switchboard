@@ -6,29 +6,29 @@ import type { Server } from 'node:net';
 import { join, posix } from 'node:path';
 import { answers, lockAddress, switchboardFolderOf } from '@switchboard/core';
 
-/** How often the supervisor checks the hub lock. */
+/** How often the supervisor checks the server lock. */
 export const SUPERVISE_CHECK_MS = 2_000;
-/** How long a supervisor that has seen no hub yet leaves the login start to start one, so the two do not race for the lock. */
+/** How long a supervisor that has seen no server yet leaves the login start to start one, so the two do not race for the lock. */
 export const SUPERVISE_GRACE_MS = 15_000;
-/** The wait before the second start since the hub last ran steadily; each further start doubles it, up to `SUPERVISE_MAX_MS`. */
+/** The wait before the second start since the server last ran steadily; each further start doubles it, up to `SUPERVISE_MAX_MS`. */
 export const SUPERVISE_BASE_MS = 10_000;
 export const SUPERVISE_MAX_MS = 300_000;
-/** How long the hub must hold its lock before its next crash counts as the first again. */
+/** How long the server must hold its lock before its next crash counts as the first again. */
 export const SUPERVISE_STABLE_MS = 600_000;
 
-/** What a hub that stopped on purpose leaves behind: its pid, when, and why. */
+/** What a server that stopped on purpose leaves behind: its pid, when, and why. */
 export interface StoppedRecord {
   pid: number;
   at: number;
   reason: string;
 }
 
-/** `<home folder>/.switchboard/hub-stopped.json`: the last hub stopped on purpose, so the supervisor does not start another. */
+/** `<home folder>/.switchboard/server-stopped.json`: the last server stopped on purpose, so the supervisor does not start another. */
 export function stoppedPath(home: string): string {
-  return join(switchboardFolderOf(home), 'hub-stopped.json');
+  return join(switchboardFolderOf(home), 'server-stopped.json');
 }
 
-/** Written by a hub that stops on purpose before it lets go of its lock; a restart onto a new build is not a stop. */
+/** Written by a server that stops on purpose before it lets go of its lock; a restart onto a new build is not a stop. */
 export function writeStopped(home: string, reason: string, now: number = Date.now()): void {
   const path = stoppedPath(home);
 
@@ -46,13 +46,13 @@ export function readStopped(home: string): StoppedRecord | null {
   }
 }
 
-/** Removed by the hub that takes the lock, so a later crash of that hub counts as one. */
+/** Removed by the server that takes the lock, so a later crash of that server counts as one. */
 export function clearStopped(home: string): void {
   rmSync(stoppedPath(home), { force: true });
 }
 
 /**
- * The supervisor's own lock: a named pipe beside the hub's on Windows, and an abstract socket on Linux, which has no file to outlive a crashed
+ * The supervisor's own lock: a named pipe beside the server's on Windows, and an abstract socket on Linux, which has no file to outlive a crashed
  * supervisor, so no start ever has to remove one another holds.
  */
 export function supervisorAddress(home: string, platform: NodeJS.Platform = process.platform): string {
@@ -122,7 +122,7 @@ export async function holdSupervisorLock(home: string, onStop: () => void): Prom
 }
 
 /**
- * `<home folder>/.switchboard/supervisor-off`: written by `hub.js autostart off` on Windows before it deletes the task, so a supervisor the task had
+ * `<home folder>/.switchboard/supervisor-off`: written by `server.js autostart off` on Windows before it deletes the task, so a supervisor the task had
  * already launched, which has yet to take its lock, exits once it has; `autostart on` removes it.
  */
 export function supervisorOffPath(home: string): string {
@@ -169,13 +169,13 @@ export async function stopSupervisor(home: string, waitMs = 5_000): Promise<bool
 }
 
 export interface SuperviseDeps {
-  /** Whether a hub process holds the hub lock, which a starting or hung hub does too. */
-  hubLocked(): Promise<boolean>;
-  /** Whether a hub restarting onto a new build is handing over to a successor that still runs. */
+  /** Whether a server process holds the server lock, which a starting or hung server does too. */
+  serverLocked(): Promise<boolean>;
+  /** Whether a server restarting onto a new build is handing over to a successor that still runs. */
   handover(): boolean;
-  /** The record of the last hub stopped on purpose, while no hub has taken the lock since. */
+  /** The record of the last server stopped on purpose, while no server has taken the lock since. */
   stopped(): StoppedRecord | null;
-  /** Starts the installed hub detached; answers why it could not, or null. */
+  /** Starts the installed server detached; answers why it could not, or null. */
   start(): string | null;
   now(): number;
   sleep(ms: number): Promise<void>;
@@ -186,17 +186,17 @@ export interface SuperviseDeps {
   restartDelayMs?: number;
 }
 
-/** The wait after the last start before the next, for the `attempts`th start since the hub last ran steadily, doubling from `baseMs`. */
+/** The wait after the last start before the next, for the `attempts`th start since the server last ran steadily, doubling from `baseMs`. */
 export function restartDelay(attempts: number, baseMs = SUPERVISE_BASE_MS): number {
   return attempts === 0 ? 0 : Math.min(baseMs * 2 ** (attempts - 1), SUPERVISE_MAX_MS);
 }
 
 /**
- * `hub.js supervise`: starts the hub again when it has gone without stopping on purpose (architecture.md § Hub lifecycle). It never starts a hub
- * while any process holds the hub lock or a restart onto a new build hands over, and a hub stopped with `hub.js --stop` stays stopped until
- * something else starts one. Starts back off while the hub keeps failing.
+ * `server.js supervise`: starts the server again when it has gone without stopping on purpose (architecture.md § Server lifecycle). It never starts a server
+ * while any process holds the server lock or a restart onto a new build hands over, and a server stopped with `server.js --stop` stays stopped until
+ * something else starts one. Starts back off while the server keeps failing.
  */
-export class HubSupervisor {
+export class ServerSupervisor {
   #stopping = false;
   #wake: (() => void) | null = null;
 
@@ -232,7 +232,7 @@ export class HubSupervisor {
     };
 
     while (!this.#stopping) {
-      if (await deps.hubLocked()) {
+      if (await deps.serverLocked()) {
         seen = true;
         said = null;
         upSince ??= deps.now();
@@ -248,20 +248,20 @@ export class HubSupervisor {
         const delay = restartDelay(attempts, deps.restartDelayMs);
 
         if (handingOver) {
-          say('the hub is handing over to a new build; waiting for the new hub');
+          say('the server is handing over to a new build; waiting for the new server');
         } else if (stopped !== null) {
-          say(`the hub (pid ${stopped.pid}) was stopped on purpose (${stopped.reason}); not starting it until something else does`);
+          say(`the server (pid ${stopped.pid}) was stopped on purpose (${stopped.reason}); not starting it until something else does`);
         } else if (!seen && lastStart === null && deps.now() - began < graceMs) {
           // The login start's turn.
         } else if (lastStart !== null && deps.now() - lastStart < delay) {
-          say(`the hub is not running; starting it again ${delay / 1000} seconds after the last start`);
+          say(`the server is not running; starting it again ${delay / 1000} seconds after the last start`);
         } else {
           const why = deps.start();
 
           lastStart = deps.now();
           attempts += 1;
           said = null;
-          deps.log(why !== null ? `could not start the hub: ${why}` : seen ? `the hub stopped without hub.js --stop; starting it again (start ${attempts} since it last ran steadily)` : 'no hub is running; starting one', why !== null ? 'warn' : 'info');
+          deps.log(why !== null ? `could not start the server: ${why}` : seen ? `the server stopped without server.js --stop; starting it again (start ${attempts} since it last ran steadily)` : 'no server is running; starting one', why !== null ? 'warn' : 'info');
         }
       }
 

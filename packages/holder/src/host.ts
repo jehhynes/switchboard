@@ -138,7 +138,7 @@ function flat(text: string): string {
 }
 
 /**
- * The scrollbacks an exited session keeps a snapshot of besides all of it: the sizes the hub reads, the screen alone and the conversation's
+ * The scrollbacks an exited session keeps a snapshot of besides all of it: the sizes the server reads, the screen alone and the conversation's
  * 400 lines (`SNAPSHOT_SCROLLBACK` in packages/conversation). A snapshot of another size gets the next larger one kept.
  */
 const KEPT_SCROLLBACKS = [0, 400];
@@ -867,7 +867,7 @@ export class Host {
   }
 
   /**
-   * Input from a client that is not attached, such as the hub typing a message: no resize and no `clients` count. It counts as input for
+   * Input from a client that is not attached, such as the server typing a message: no resize and no `clients` count. It counts as input for
    * `lastInputAt` and the revision, and as a key typed in a terminal (`keyAt`) only with `key`, as the web page's console sends its keys. With
    * `ifRev` it is refused once the revision has passed it, so input checked against a screen reaches only that screen.
    */
@@ -943,7 +943,7 @@ export class Host {
 
   #shutdown(connection: Connection, id: number): void {
     const live = this.live() - this.#starting.size;
-    // Every refusal names the starts, so the client can ask again once they end; a hub from before starts were listed reads them only here.
+    // Every refusal names the starts, so the client can ask again once they end; a server from before starts were listed reads them only here.
     const starting = this.#starting.size > 0 ? { starting: [...this.#starting.keys()] } : {};
 
     if (live > 0) {

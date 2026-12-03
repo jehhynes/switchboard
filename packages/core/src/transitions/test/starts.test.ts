@@ -180,7 +180,7 @@ describe('the start request', () => {
     expect(asked).toEqual(['acme', 'acme']);
   });
 
-  it('starts a provider that chooses nothing with no launch, leaving the hub to refuse an unknown provider', () => {
+  it('starts a provider that chooses nothing with no launch, leaving the server to refuse an unknown provider', () => {
     const { h } = acme();
     h.settings.sessions.provider = 'acme-retired';
     h.act({ type: 'adhoc', prompt: 'Tidy the docs', repoRoot: 'D:/git/acme' });

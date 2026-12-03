@@ -33,7 +33,7 @@ export interface HeldResumePorts {
   latest(session: Session): boolean;
   /** What a resume of the session starts with; null when no work item holds it. */
   launch(session: Session): ResumeLaunch | null;
-  /** The hub's end and resume in progress per session, and the attach reservations that defer an end. */
+  /** The server's end and resume in progress per session, and the attach reservations that defer an end. */
   lanes: {
     ending(sessionId: string): boolean;
     afterEnd(sessionId: string): Promise<void>;
@@ -57,7 +57,7 @@ export interface HeldResumePorts {
   followFrom(sessionId: string, transcript: string, offset: number): void;
   /** Tells the flow the session's resume starts, or that it is held again under a launch. */
   send(event: Extract<FlowEvent, { type: 'held-resuming' | 'held-resumed' }>): void;
-  /** Runs an attach as an operation the hub's restart waits for. */
+  /** Runs an attach as an operation the server's restart waits for. */
   run<T>(work: () => Promise<T>): Promise<T>;
   log(line: string, level?: 'warn'): void;
 }
@@ -191,7 +191,7 @@ export class HeldResume {
   }
 
   /**
-   * An ended Code Mode session the holder lists live was resumed by a hub that stopped before it recorded the resume; its launch was stored before
+   * An ended Code Mode session the holder lists live was resumed by a server that stopped before it recorded the resume; its launch was stored before
    * the spawn, so the session is held again under it (PRD R95).
    */
   revive(sessionId: string): void {
@@ -205,7 +205,7 @@ export class HeldResume {
   }
 
   /**
-   * How an ended session that was never held resumes in the holder, a registered one (PRD R81) or one an earlier hub ran in Claude's background
+   * How an ended session that was never held resumes in the holder, a registered one (PRD R81) or one an earlier server ran in Claude's background
    * service (PRD R93): refused while Claude's roster lists it with a process, as in the operator's window or the background service, since a resume
    * would run a second copy (mechanics M18), and without a transcript to resume; otherwise in Code Mode only when it ran in Code Mode, with the
    * permission mode and model it last ran with, where the transcript recorded them (mechanics M117).
@@ -255,7 +255,7 @@ export class HeldResume {
     const options = { permissionMode: adopted?.permissionMode ?? launch.permissionMode, model: adopted?.model ?? launch.model };
 
     return this.ports.lanes.resume(sessionId, async () => {
-      // Stored before the spawn, so a hub that stops during it finds the live process under this launch.
+      // Stored before the spawn, so a server that stops during it finds the live process under this launch.
       const launchId = this.ports.runner.newLaunchId?.() ?? randomUUID();
 
       // The conversation of an adopted session is followed from its first resume on: its transcript's earlier lines, often days of work in the

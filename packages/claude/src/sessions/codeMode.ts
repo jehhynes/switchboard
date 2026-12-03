@@ -36,16 +36,16 @@ const CREDENTIALS = /^(ANTHROPIC_AUTH_TOKEN|ANTHROPIC_CUSTOM_HEADERS|ANTHROPIC_A
 const CODE_MODE_VARIABLE = 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE';
 
 /**
- * Removed from the hub's environment: VS Code's runtime, Node.js options, credentials (mechanics M64), and the markers a parent Claude session
+ * Removed from the server's environment: VS Code's runtime, Node.js options, credentials (mechanics M64), and the markers a parent Claude session
  * leaves, which make a child think it is a subprocess, as claude-collab's list does. Other `CLAUDE_CODE_*` settings pass through.
- * `NO_COLOR` and `FORCE_COLOR` go too: a Claude session's Bash tool sets `NO_COLOR=1`, so a hub started from one passes it on, and Claude Code
+ * `NO_COLOR` and `FORCE_COLOR` go too: a Claude session's Bash tool sets `NO_COLOR=1`, so a server started from one passes it on, and Claude Code
  * without colour draws its suggested prompt as plain text, which typing then reads as a draft (mechanics M149).
  */
 const REMOVED =
   /^(ELECTRON_.*|VSCODE_.*|NODE_OPTIONS|CLAUDECODE|CLAUDE_PID|CLAUDE_AGENT_SDK_VERSION|CLAUDE_EFFORT|AI_AGENT|CLAUDE_CODE_(CHILD_SESSION|SESSION_ID|ENTRYPOINT|EXECPATH|SSE_PORT|SESSION_ATTENDED|MESSAGING_\w+|EMIT_STARTUP_TIMING|STARTUP_FAILURE_RESULTS|ENABLE_SDK_FILE_CHECKPOINTING|QUESTION_PREVIEW_FORMAT|ENABLE_TASKS|NO_FLICKER)|ANTHROPIC_AUTH_TOKEN|ANTHROPIC_CUSTOM_HEADERS|ANTHROPIC_API_KEY|NO_COLOR|FORCE_COLOR)$/i;
 
 /**
- * The environment of a Code Mode session's process, from the hub's: Code Mode on, the direct API, the launch, the work item's artifact folder
+ * The environment of a Code Mode session's process, from the server's: Code Mode on, the direct API, the launch, the work item's artifact folder
  * (`CLAUDE_ARTIFACTS_DIR`), `TERM` for the holder's xterm, and an absolute `sessions.claudePath`'s folder first on PATH. `CLAUDE_CONFIG_DIR` passes through as for background
  * sessions. A held session without Code Mode (`codeMode` false) gets neither Code Mode nor the direct API and keeps the credential variables, so
  * it runs as the operator's own `claude` does (PRD R81).
@@ -217,7 +217,7 @@ export function transcriptLaunch(text: string): TranscriptLaunch {
 
 /**
  * How much of a transcript's end `readTranscriptLaunch` reads. A Code Mode session writes a `repl-mode` line with each mode line, thousands in a
- * long transcript (mechanics M117), and a transcript can grow to hundreds of megabytes, which read whole would hold up the hub.
+ * long transcript (mechanics M117), and a transcript can grow to hundreds of megabytes, which read whole would hold up the server.
  */
 export const LAUNCH_TAIL_BYTES = 8 * 1024 * 1024;
 
@@ -373,7 +373,7 @@ export interface CodeModeRunnerDeps {
    * it no ID change is followed.
    */
   roster?(): Promise<Array<{ sessionId: string; pid?: number }> | { error: string }>;
-  /** The environment a session's is built from; the hub's by default. */
+  /** The environment a session's is built from; the server's by default. */
   environment?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
   /** The idle limit; `CODE_MODE_IDLE_MS` by default, shorter for tests and live acceptance. */
@@ -499,7 +499,7 @@ export class CodeModeRunner implements SessionRunner {
     const args = codeModeStartArgs(action, nativeSessionId, codeMode);
     const owner = this.owner(action.sessionId, action.workItemId, nativeSessionId);
     const spawned = await this.spawn(owner, `${action.name} ${nativeSessionId}`, args, action.cwd, launchId, artifactsDir(action.cwd, action.workItemId), codeMode);
-    // The process may run, so the start stays unconfirmed until the hub's next check with the holder (reconcile).
+    // The process may run, so the start stays unconfirmed until the server's next check with the holder (reconcile).
     const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: `The terminal holder did not confirm the start: ${why}` });
 
     if ('error' in spawned) {
@@ -900,7 +900,7 @@ export class CodeModeRunner implements SessionRunner {
     return failed(null);
   }
 
-  /** A session a stopped hub left starting is checked once with the holder; one it no longer holds failed to start (PRD R43). */
+  /** A session a stopped server left starting is checked once with the holder; one it no longer holds failed to start (PRD R43). */
   async reconcile(sessions: Session[]): Promise<Reconciled[]> {
     const found = await this.deps.holder(false);
 
@@ -920,7 +920,7 @@ export class CodeModeRunner implements SessionRunner {
           return { sessionId: session.id, failed: 'Switchboard stopped while the session was starting.' };
         }
 
-        // The banner came long before a restarted hub looks, so a marker without the evidence fails at once.
+        // The banner came long before a restarted server looks, so a marker without the evidence fails at once.
         const verdict = await this.verdict(found.holder, session.id, { nativeSessionId: session.nativeSessionId, launchId: session.launchId }, session.startedAt, session.startedAt - POLL_MS, session.withoutCodeMode !== true);
 
         if (verdict !== null && 'unread' in verdict) {

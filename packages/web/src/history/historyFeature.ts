@@ -1,4 +1,4 @@
-// The History feature (architecture.md § Web page): its tab, its open state, the hub reads that keep it current while it shows, and the States
+// The History feature (architecture.md § Web page): its tab, its open state, the server reads that keep it current while it shows, and the States
 // dialog. It owns the `history` slice; the page composes it from the inputs below and reaches it only through what it returns.
 import type { ComponentChild } from 'preact';
 import type { PageRow, ScopeView, StateView } from '@switchboard/protocol';
@@ -17,9 +17,9 @@ import { EMPTY_HISTORY_UI, expandable, historyStates, needsYou, renderHistory, r
 import type { HistoryHead, HistoryOpen, HistoryUi } from './history.js';
 import { historyKind } from './historyTab.js';
 
-/** How often an open History reads the hub again, so its times stay current. */
+/** How often an open History reads the server again, so its times stay current. */
 const HISTORY_REFRESH_MS = 30_000;
-/** How soon after a list change, or a new pinned state, an open History reads the hub again. */
+/** How soon after a list change, or a new pinned state, an open History reads the server again. */
 const HISTORY_CHANGE_MS = 1_000;
 
 /** What the History feature reads from the page and asks of it. */
@@ -92,13 +92,13 @@ export function historyFeature(inputs: HistoryInputs): History {
   const openFor = inputs.store.own<'history', number | null>('history', null);
   /** The History the History tab shows, the open work item's ticket's, or null before it first shows. */
   let shown: HistoryOpen | null = null;
-  /** Whether the History tab shows, so the feature reads the hub for it. */
+  /** Whether the History tab shows, so the feature reads the server for it. */
   let live = false;
   /** Each ticket's settings, which last while the page is open. */
   const uis = new Map<number, HistoryUi>();
   let tick: ReturnType<typeof setInterval> | null = null;
   let change: ReturnType<typeof setTimeout> | null = null;
-  // Each read of the hub, so an answer that a later read overtook is dropped.
+  // Each read of the server, so an answer that a later read overtook is dropped.
   let reads = 0;
   /** The work item whose History a row's menu chose before its `hello` came, to open once its kept tabs are back. */
   let onHello: number | null = null;
@@ -137,7 +137,7 @@ export function historyFeature(inputs: HistoryInputs): History {
     }
   };
 
-  /** Reads the shown History from the hub; a failed read keeps what it shows and says why. */
+  /** Reads the shown History from the server; a failed read keeps what it shows and says why. */
   const read = async (): Promise<void> => {
     const asked = shown;
 
@@ -469,7 +469,7 @@ export function historyFeature(inputs: HistoryInputs): History {
           const workItemId = Number(button.dataset['workItem']);
           const sessionId = button.dataset['session'] ?? '';
 
-          // An earlier session shows read-only; the hub shows the current one as the conversation.
+          // An earlier session shows read-only; the server shows the current one as the conversation.
           if (Number.isInteger(workItemId) && sessionId !== '') {
             inputs.openSession(workItemId, sessionId);
           }

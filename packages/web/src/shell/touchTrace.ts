@@ -1,4 +1,4 @@
-// Temporary (mechanics.md M176, M177): taps near the top bars, and every shift of the page's viewport, go to the hub's log as "page trace:"
+// Temporary (mechanics.md M176, M177): taps near the top bars, and every shift of the page's viewport, go to the server's log as "page trace:"
 // lines, so a fault seen on an iPhone can be read back. Remove before merging.
 
 const round = (value: number): number => Math.round(value * 10) / 10;

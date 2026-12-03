@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { hubBundlePath, switchboardFolderOf } from '@switchboard/core';
+import { serverBundlePath, switchboardFolderOf } from '@switchboard/core';
 import { HolderLink, buildOf } from '@switchboard/server';
 import type { HolderConnection } from '@switchboard/server';
 import { PROTOCOL, parseHolderRecord, recordPath } from '@switchboard/holder';
@@ -17,7 +17,7 @@ let root: string;
 let copy: string;
 
 beforeAll(() => {
-  root = mkdtempSync(join(tmpdir(), 'hub-install-'));
+  root = mkdtempSync(join(tmpdir(), 'server-install-'));
   copy = join(root, 'install');
   cpSync(BUILD, copy, { recursive: true });
 }, 120_000);
@@ -51,23 +51,23 @@ const manifestBuild =(dir: string): string => (JSON.parse(readFileSync(join(dir,
 
 describe('the standalone build (npm run install-local)', () => {
   it('runs in place, as npm run install-local runs it, although apps/server makes .js files modules', async () => {
-    const usage = await run([join(BUILD, 'hub.js'), 'install', '--now', `--home=${join(root, 'home-usage')}`]);
+    const usage = await run([join(BUILD, 'server.js'), 'install', '--now', `--home=${join(root, 'home-usage')}`]);
 
-    expect(usage).toMatchObject({ code: 1, stdout: '', stderr: 'Usage: <build folder>/hub.js install [--wait] [--home=<dir>]\n' });
+    expect(usage).toMatchObject({ code: 1, stdout: '', stderr: 'Usage: <build folder>/server.js install [--wait] [--home=<dir>]\n' });
   });
-  it('installs every carried build into a new home with no hub running', async () => {
+  it('installs every carried build into a new home with no server running', async () => {
     // Before any test below takes a native binary out of the copy.
     const home = join(root, 'home-install');
 
     mkdirSync(home);
 
-    const installed = await run([join(copy, 'hub.js'), 'install', '--wait', `--home=${home}`]);
+    const installed = await run([join(copy, 'server.js'), 'install', '--wait', `--home=${home}`]);
     const web = join(switchboardFolderOf(home), 'web');
 
     expect(installed.stderr).toBe('');
     expect(installed.code).toBe(0);
-    expect(installed.stdout).toBe(`Installed hub build ${buildOf(join(BUILD, 'hub.js'))} in ${hubBundlePath(home)}.\nConfig folder: ${switchboardFolderOf(home)}.\n`);
-    expect(readFileSync(hubBundlePath(home)).equals(readFileSync(join(BUILD, 'hub.js')))).toBe(true);
+    expect(installed.stdout).toBe(`Installed server build ${buildOf(join(BUILD, 'server.js'))} in ${serverBundlePath(home)}.\nConfig folder: ${switchboardFolderOf(home)}.\n`);
+    expect(readFileSync(serverBundlePath(home)).equals(readFileSync(join(BUILD, 'server.js')))).toBe(true);
 
     for (const program of ['holder']) {
       const build = manifestBuild(join(BUILD, program));
@@ -81,13 +81,13 @@ describe('the standalone build (npm run install-local)', () => {
     expect(readFileSync(join(web, 'chrome', 'manifest.json'), 'utf8')).toBe(readFileSync(join(BUILD, 'chrome', 'manifest.json'), 'utf8'));
 
     // The installed copy is not a build folder.
-    expect((await run([hubBundlePath(home), 'install', `--home=${home}`])).code).toBe(1);
+    expect((await run([serverBundlePath(home), 'install', `--home=${home}`])).code).toBe(1);
   }, 60_000);
-  it('starts the installed holder as the hub does, which welcomes a connection with its build', async () => {
+  it('starts the installed holder as the server does, which welcomes a connection with its build', async () => {
     const home = join(root, 'home-holder');
 
     mkdirSync(home);
-    expect((await run([join(copy, 'hub.js'), 'install', `--home=${home}`])).code).toBe(0);
+    expect((await run([join(copy, 'server.js'), 'install', `--home=${home}`])).code).toBe(0);
 
     const holderFolder = switchboardFolderOf(home);
     const link = new HolderLink({ switchboardFolder: holderFolder, nodePath: () => process.execPath, log: () => undefined, now: Date.now, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) });
@@ -128,15 +128,15 @@ describe('the standalone build (npm run install-local)', () => {
     const incomplete = join(root, 'incomplete');
 
     mkdirSync(home);
-    expect((await run([join(copy, 'hub.js'), 'install', `--home=${home}`])).code).toBe(0);
+    expect((await run([join(copy, 'server.js'), 'install', `--home=${home}`])).code).toBe(0);
 
-    // A newer hub bundle, listed in the release manifest, in a build that lacks the native module.
+    // A newer server bundle, listed in the release manifest, in a build that lacks the native module.
     cpSync(BUILD, incomplete, { recursive: true });
-    writeFileSync(join(incomplete, 'hub.js'), `${readFileSync(join(incomplete, 'hub.js'), 'utf8')}\n// newer\n`);
+    writeFileSync(join(incomplete, 'server.js'), `${readFileSync(join(incomplete, 'server.js'), 'utf8')}\n// newer\n`);
 
     const release = JSON.parse(readFileSync(join(incomplete, 'release.json'), 'utf8')) as { parts: Record<string, Record<string, string>> };
 
-    release.parts['hub'] = { 'hub.js': createHash('sha256').update(readFileSync(join(incomplete, 'hub.js'))).digest('hex') };
+    release.parts['server'] = { 'server.js': createHash('sha256').update(readFileSync(join(incomplete, 'server.js'))).digest('hex') };
     writeFileSync(join(incomplete, 'release.json'), JSON.stringify(release));
 
     const binaries = Object.keys(release.parts['holderNative']!);
@@ -144,14 +144,14 @@ describe('the standalone build (npm run install-local)', () => {
     expect(binaries.length).toBeGreaterThan(0);
     rmSync(join(incomplete, binaries[0]!));
 
-    const installed = await run([join(incomplete, 'hub.js'), 'install', `--home=${home}`]);
+    const installed = await run([join(incomplete, 'server.js'), 'install', `--home=${home}`]);
 
     expect(installed).toMatchObject({ code: 3, stdout: '' });
-    expect(installed.stderr).toBe(`The release in ${incomplete} is incomplete: ${binaries[0]} is missing or differs from release.json.\nThe installed hub bundle is unchanged.\n`);
-    expect(readFileSync(hubBundlePath(home)).equals(readFileSync(join(BUILD, 'hub.js')))).toBe(true);
+    expect(installed.stderr).toBe(`The release in ${incomplete} is incomplete: ${binaries[0]} is missing or differs from release.json.\nThe installed server bundle is unchanged.\n`);
+    expect(readFileSync(serverBundlePath(home)).equals(readFileSync(join(BUILD, 'server.js')))).toBe(true);
     expect(readdirSync(join(switchboardFolderOf(home), 'holder')).filter((entry) => /^[0-9a-f]{16}$/.test(entry))).toEqual([manifestBuild(join(BUILD, 'holder'))]);
   }, 60_000);
-  it('lets one of two installs started together run, leaving a hub and holder from one release', async () => {
+  it('lets one of two installs started together run, leaving a server and holder from one release', async () => {
     const home = join(root, 'home-race');
     const first = join(root, 'race-first');
     const second = join(root, 'race-second');
@@ -160,11 +160,11 @@ describe('the standalone build (npm run install-local)', () => {
     cpSync(BUILD, first, { recursive: true });
     cpSync(BUILD, second, { recursive: true });
 
-    // A second release, with its own hub bundle and holder build.
+    // A second release, with its own server bundle and holder build.
     const secondHolder = manifestBuild(join(BUILD, 'holder')) === 'ffffffffffffffff' ? 'eeeeeeeeeeeeeeee' : 'ffffffffffffffff';
     const holderManifest = JSON.parse(readFileSync(join(second, 'holder', 'manifest.json'), 'utf8')) as { build: string; files: string[] };
 
-    writeFileSync(join(second, 'hub.js'), `${readFileSync(join(second, 'hub.js'), 'utf8')}\n// second\n`);
+    writeFileSync(join(second, 'server.js'), `${readFileSync(join(second, 'server.js'), 'utf8')}\n// second\n`);
     writeFileSync(join(second, 'holder', 'holder.js'), `${readFileSync(join(second, 'holder', 'holder.js'), 'utf8')}\n// second\n`);
     writeFileSync(join(second, 'holder', 'manifest.json'), JSON.stringify({ ...holderManifest, build: secondHolder }));
 
@@ -178,20 +178,20 @@ describe('the standalone build (npm run install-local)', () => {
 
     writeFileSync(join(second, 'release.json'), JSON.stringify(release));
 
-    const results = await Promise.all([run([join(first, 'hub.js'), 'install', `--home=${home}`]), run([join(second, 'hub.js'), 'install', `--home=${home}`])]);
+    const results = await Promise.all([run([join(first, 'server.js'), 'install', `--home=${home}`]), run([join(second, 'server.js'), 'install', `--home=${home}`])]);
 
     for (const result of results) {
       if (result.code !== 0) {
-        expect(result).toEqual({ code: 3, stdout: '', stderr: `Another install into ${switchboardFolderOf(home)} is running. Run this one again when it ends.\nThe installed hub bundle is unchanged.\n` });
+        expect(result).toEqual({ code: 3, stdout: '', stderr: `Another install into ${switchboardFolderOf(home)} is running. Run this one again when it ends.\nThe installed server bundle is unchanged.\n` });
       }
     }
 
     expect(results.some((result) => result.code === 0)).toBe(true);
 
-    const hubIsSecond = readFileSync(hubBundlePath(home)).equals(readFileSync(join(second, 'hub.js')));
+    const serverIsSecond = readFileSync(serverBundlePath(home)).equals(readFileSync(join(second, 'server.js')));
 
-    expect(hubIsSecond || readFileSync(hubBundlePath(home)).equals(readFileSync(join(first, 'hub.js')))).toBe(true);
-    expect(JSON.parse(readFileSync(join(switchboardFolderOf(home), 'holder', 'current.json'), 'utf8'))).toEqual({ build: hubIsSecond ? secondHolder : manifestBuild(join(BUILD, 'holder')) });
+    expect(serverIsSecond || readFileSync(serverBundlePath(home)).equals(readFileSync(join(first, 'server.js')))).toBe(true);
+    expect(JSON.parse(readFileSync(join(switchboardFolderOf(home), 'holder', 'current.json'), 'utf8'))).toEqual({ build: serverIsSecond ? secondHolder : manifestBuild(join(BUILD, 'holder')) });
   }, 60_000);
 });
 

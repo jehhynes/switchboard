@@ -64,7 +64,7 @@ export interface Ticket {
   repo: string;
   /** The ad-hoc key of a ticket a ticket report moved to a source (PRD R83), so the key is not used again and the item window keeps its name. */
   adhocKey: string | null;
-  /** The open issues the source lists as blocking this ticket, from the last complete poll that saw it (PRD R90); absent from an older hub's snapshot. */
+  /** The open issues the source lists as blocking this ticket, from the last complete poll that saw it (PRD R90); absent from an older server's snapshot. */
   blockers?: TicketBlocker[];
 }
 
@@ -181,7 +181,7 @@ export interface Approval {
 export type ApprovalState = 'held' | 'kept' | 'none';
 
 /**
- * A task session's done report that waits for the hub's second read of its ticket, because the first read still listed the ticket as assigned
+ * A task session's done report that waits for the server's second read of its ticket, because the first read still listed the ticket as assigned
  * (PRD R10). A later done report starts a new attempt; a second read settles only the attempt it was scheduled for.
  */
 export interface DoneCheck {
@@ -234,7 +234,7 @@ export interface Session {
   releasing: boolean;
   /** The question a Codex session reported and waits on once its turn ends (PRD R70). */
   question: SessionQuestionReport | null;
-  /** The report tools its prompt offers, by kind; the hub refuses the rest (PRD R23). */
+  /** The report tools its prompt offers, by kind; the server refuses the rest (PRD R23). */
   reports: string[];
   /** Native IDs of the copies a fork replaced; they no longer change the session (PRD R78). */
   retiredIds: string[];
@@ -289,9 +289,9 @@ export interface SessionLimit extends LimitReading {
   at: number;
   launchId: string | null;
   attempts: number;
-  /** When the hub next continues the session, if it has not continued by then. */
+  /** When the server next continues the session, if it has not continued by then. */
   nextAt: number;
-  /** When the hub last typed the continue text; absent before its first attempt. */
+  /** When the server last typed the continue text; absent before its first attempt. */
   attemptedAt?: number;
 }
 

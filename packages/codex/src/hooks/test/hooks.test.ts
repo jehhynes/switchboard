@@ -88,7 +88,7 @@ describe('planCodexHooks', () => {
     expect(hooks['Stop']).toEqual([{ hooks: [check] }, { hooks: [shell] }, { hooks: [{ type: 'command', command: `node "${HOOK}"`, timeout: 5 }] }]);
   });
 
-  it('removes the entries of another Switchboard folder whose hub is gone, and keeps those of a Switchboard folder whose hub runs', () => {
+  it('removes the entries of another Switchboard folder whose server is gone, and keeps those of a Switchboard folder whose server runs', () => {
     const gone = 'C:/Temp/sb-live-home-a/.switchboard';
     const live = 'D:/acceptance/.switchboard';
     const entry = (switchboardFolder: string, script: string) => ({ type: 'command', command: `node "${switchboardFolder}/${script}"`, timeout: 5 });
@@ -113,7 +113,7 @@ describe('planCodexHooks', () => {
     expect(hooks['Interrupt']).toBeUndefined();
     expect(hooks['PreToolUse']).toEqual([{ matcher: 'x', hooks: [other] }, own()]);
     expect(hooks['PostToolUse']).toEqual([{ hooks: [entry('C:/tools', 'codex-hook.mjs')] }, own()]);
-    // This hub's own home is never checked.
+    // This server's own home is never checked.
     expect([...new Set(asked)].sort()).toEqual([live, gone].sort());
     expect(planCodexHooks(plan.text, HOOK, CONTRACT, 'node', (switchboardFolder) => switchboardFolder === gone)).toEqual({ unchanged: true });
   });

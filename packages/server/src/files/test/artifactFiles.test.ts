@@ -7,7 +7,7 @@ import { artifactFile } from '../artifactFiles.js';
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hub-page-'));
+  dir = mkdtempSync(join(tmpdir(), 'server-page-'));
 });
 
 afterEach(() => {

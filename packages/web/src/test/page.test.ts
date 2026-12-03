@@ -21,7 +21,7 @@ import { startPage } from '../main.js';
 import { DETAIL_MIN } from '../shell/layout.js';
 import type { MessageView, PageRow, ReplyView, SessionView, StateView } from '@switchboard/protocol';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, PROVIDERS, hubAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, PROVIDERS, serverAnswer } from './pageFixtures.js';
 
 /** History with no ticket History: the head and the pinned state alone. */
 const renderState = (state: StateView | null, now: number) => renderHistory(null, state, now, { key: 'gh 1', title: 'Fix it', sourceKind: null, playbook: null, status: null, needsYou: null, workItemId: 1, sessionId: 's' });
@@ -450,7 +450,7 @@ describe('drawing', () => {
     expect(draw({ state: 'running', background: { agents: 1, shells: 0, other: 0 } }).querySelector('.working.background')?.textContent).toBe('1 agent running');
     expect(draw({ state: 'idle' }).querySelector('.working')).toBeNull();
     expect(inTurn(session({ state: 'running', background: { agents: 1, shells: 0, other: 0 } }))).toBe(false);
-    // An older hub sends no `background`, so only an unanswered message shows the row.
+    // An older server sends no `background`, so only an unanswered message shows the row.
     expect(inTurn(session({ state: 'running' }))).toBe(false);
     expect(draw({ state: 'running' }).querySelector('.working')).toBeNull();
     expect(inTurn(session({ state: 'waiting' }))).toBe(false);
@@ -511,7 +511,7 @@ describe('drawing', () => {
     expect(html(backgroundRow(session({ state: 'running', background: null })))).toBe('');
     expect(html(backgroundRow(null))).toBe('');
 
-    // A reply answered the message, so no turn row is due; the background line shows until the hub's next state drops it.
+    // A reply answered the message, so no turn row is due; the background line shows until the server's next state drops it.
     const items = [message('m1', 1, { text: 'Go.' }), reply('r1', 2, { opening: 'Started.' })];
     const shown = html(renderTimeline({ ...EMPTY, connected: true, scope, session: background, items }, newView()));
     const host = document.createElement('div');
@@ -587,7 +587,7 @@ describe('drawing', () => {
     expect(header.querySelector('button.picker .unread-dot')).toBeNull();
   });
 
-  it("draws a row's three lines from the hub's list row: priority, title and time; comment, playbook, ticket, links and Returned; mark and details", () => {
+  it("draws a row's three lines from the server's list row: priority, title and time; comment, playbook, ticket, links and Returned; mark and details", () => {
     const root = document.createElement('div');
     const links: PageRow['links'] = [
       { label: 'PR #19002', url: 'https://github.com/o/r/pull/19002', kind: 'pr', badge: '19002', glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false },
@@ -733,7 +733,7 @@ describe('drawing', () => {
     expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('Review PR 21576');
     expect(root.querySelector('button.picker .provider')!.getAttribute('aria-label')).toBe('Codex');
     expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('Review PR 21576 · Fix it');
-    // From a hub that sends no session name, or a session named as its work item, the title alone, said once.
+    // From a server that sends no session name, or a session named as its work item, the title alone, said once.
     root.innerHTML = html(renderHeader({ ...EMPTY, connected: true, scope, session: session() }, newView()));
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
     expect(root.querySelector('button.picker .picker-session')).toBeNull();
@@ -801,7 +801,7 @@ describe('attaching files from the composer', () => {
         });
       }
 
-      return Promise.resolve({ status: 200, ok: true, json: async () => hubAnswer(url, init) } as unknown as Response);
+      return Promise.resolve({ status: 200, ok: true, json: async () => serverAnswer(url, init) } as unknown as Response);
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
     const source = FakeSource.last!;
@@ -826,7 +826,7 @@ describe('attaching files from the composer', () => {
     return event;
   };
 
-  it('puts + left of /, sends picked files to the hub as chips, and sends their paths as mentions after the text once all have arrived', async () => {
+  it('puts + left of /, sends picked files to the server as chips, and sends their paths as mentions after the text once all have arrived', async () => {
     const { page } = start();
     const composer = root.querySelector<HTMLElement>('#composer')!;
     const input = composer.querySelector('textarea')!;
@@ -879,7 +879,7 @@ describe('attaching files from the composer', () => {
     page.close();
   });
 
-  it("removes a chip and ends its upload, refuses a file too large or empty without sending it, says the hub's refusal, and keeps chips per work item over a reload", async () => {
+  it("removes a chip and ends its upload, refuses a file too large or empty without sending it, says the server's refusal, and keeps chips per work item over a reload", async () => {
     const first = start();
     const composer = root.querySelector<HTMLElement>('#composer')!;
     const error = () => root.querySelector('.toast.warning .toast-text')?.textContent ?? null;

@@ -32,14 +32,14 @@ export function claudeModelChoices(settings: Settings, playbooks: Iterable<Playb
 
 /**
  * Every Claude session is held in the terminal holder, in Code Mode as `sessions.codeMode` says at its start; resumes keep the mode (PRD R93).
- * Its Claude session ID and launch are chosen before the start, so a hub restarted during it finds the process in the holder.
+ * Its Claude session ID and launch are chosen before the start, so a server restarted during it finds the process in the holder.
  */
 export function claudeLaunch(settings: Settings, newUuid: () => string): SessionLaunch {
   return { codeMode: true, nativeSessionId: newUuid(), launchId: newUuid(), ...(settings.sessions.codeMode ? {} : { withoutCodeMode: true }) };
 }
 
 /**
- * What the hub can do with a Claude session: a held one, or an ended one that was never held, attaches and resumes in the terminal holder
+ * What the server can do with a Claude session: a held one, or an ended one that was never held, attaches and resumes in the terminal holder
  * (PRD R81, R93, R95); one in the operator's own window takes nothing.
  */
 export function claudeSession(session: Session, held: Pick<HeldResume, 'attach'>): SessionOps {
@@ -59,7 +59,7 @@ export function claudeSession(session: Session, held: Pick<HeldResume, 'attach'>
   };
 }
 
-/** Claude Code as the hub knows it before running it. */
+/** Claude Code as the server knows it before running it. */
 export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView };
 
 /**

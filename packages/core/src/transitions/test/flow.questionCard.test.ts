@@ -94,8 +94,8 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     h.store.close();
   });
 
-  it('settles as before for a Claude background session, a standalone session, a report, an unassigned ticket, or a hub that reads no cards', () => {
-    // A session Switchboard does not hold, such as one an earlier hub ran in the background, has no conversation the view reads.
+  it('settles as before for a Claude background session, a standalone session, a report, an unassigned ticket, or a server that reads no cards', () => {
+    // A session Switchboard does not hold, such as one an earlier server ran in the background, has no conversation the view reads.
     const background = harness({ codeMode: false });
     const [triage] = background.poll(issue('7'));
     background.triaged(triage, 'dev:read');
@@ -137,7 +137,7 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     expect(unassigned.status(1)).toBe('done');
     unassigned.store.close();
 
-    // A hub that reads no cards leaves the rule as it was.
+    // A server that reads no cards leaves the rule as it was.
     const none = harness();
     const plain = heldTask(none);
     none.act({ type: 'marker', sessionId: plain, state: 'idle', detail: null });

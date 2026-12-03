@@ -5,7 +5,7 @@ import { executableDirOnPath } from '@switchboard/core';
 export { cliEnvironment, spawnExec } from '@switchboard/core';
 export type { Exec, ExecOptions, ExecResult } from '@switchboard/core';
 
-/** The message for a Claude Code CLI the hub could not find. */
+/** The message for a Claude Code CLI the server could not find. */
 export function claudeNotFound(claudePath: string): string {
   return `Claude Code was not found at ${claudePath}. Install it or set sessions.claudePath.`;
 }

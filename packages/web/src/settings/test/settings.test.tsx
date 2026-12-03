@@ -8,12 +8,12 @@ import { PROVIDER_SETTINGS, providerSettings } from './providerSettings.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
-/** GitHub's and Zoho's settings as the hub sends them from their plugins' declarations; the hub's tests check it. */
+/** GitHub's and Zoho's settings as the server sends them from their plugins' declarations; the server's tests check it. */
 const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/sourceFields.json'), 'utf8')) as Record<string, unknown[]>;
 
 /**
- * The hub's issues for settings.json files, with the field and page each one's message was placed on, or the playbook it was shown on, when the
- * page placed errors by their text; the hub's tests check that it gives these issues for these files.
+ * The server's issues for settings.json files, with the field and page each one's message was placed on, or the playbook it was shown on, when the
+ * page placed errors by their text; the server's tests check that it gives these issues for these files.
  */
 const PLACEMENT = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/settingsPlacement.json'), 'utf8')) as Array<{
   name: string;
@@ -44,7 +44,7 @@ const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
 });
 
 describe('the Settings model (settingsModel.ts)', () => {
-  it('draws each provider the hub offers from its declared settings: its Sessions card, its Advanced fields, and a playbook’s mode and model', () => {
+  it('draws each provider the server offers from its declared settings: its Sessions card, its Advanced fields, and a playbook’s mode and model', () => {
     // Settings places the fields: an advanced path under Programs, another advanced field under Experiments, the rest on the provider's card.
     const acme = {
       fields: [
@@ -81,7 +81,7 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(fields.find((field) => field.path === 'provider')?.options).toEqual([{ value: '', label: 'From Sessions: Acme' }, { value: 'acme', label: 'Acme' }]);
     expect(fields.find((field) => field.path === 'permissionMode')).toMatchObject({ help: 'How Acme acts.', options: [{ value: '', label: 'From Sessions: bold' }, ...modes] });
     expect(fields.find((field) => field.path === 'model')?.hint).toBe('From Sessions: Acme’s default');
-    // A playbook of an agent the hub does not offer has no modes to choose, and no default of another agent's.
+    // A playbook of an agent the server does not offer has no modes to choose, and no default of another agent's.
     const other = playbookFields(state, { ...EMPTY_PLAYBOOK, provider: 'gone' });
     expect(other.find((field) => field.path === 'permissionMode')?.options).toEqual([{ value: '', label: 'From Sessions: ' }]);
     expect(other.find((field) => field.path === 'model')?.hint).toBe('From Sessions: gone’s default');
@@ -105,7 +105,7 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(sections[2]!.fields[1]).toMatchObject({ path: 'sources.helpdesk.limit', kind: 'integer', placeholder: '20' });
   });
 
-  it("draws GitHub's and Zoho's fields from the declarations the hub sends, with no table of its own", () => {
+  it("draws GitHub's and Zoho's fields from the declarations the server sends, with no table of its own", () => {
     const state = new EditorState(parseConfig(config({ sources: { github: {}, zoho: {} } })));
     const github = sourceFields(state, 'github').flatMap(section => section.fields);
     const zoho = sourceFields(state, 'zoho').flatMap(section => section.fields);
@@ -384,9 +384,9 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Experiments', 'Programs', 'Settings file'], labels: ['Code Mode', 'Embedded browser tabs', 'Claude Code path', 'Codex path', 'Node.js path', 'Install hooks'] });
     // Install hooks shows the file's false over its default true.
     expect(field<HTMLInputElement>('sessions.installHooks').checked).toBe(false);
-    // The hub keeps the config folder outside settings.json, so Advanced names it and how to change it, without a warning's colour.
+    // The server keeps the config folder outside settings.json, so Advanced names it and how to change it, without a warning's colour.
     expect(texts('[data-key="settings-file"] .settings-file')).toEqual(['C:/home/.switchboard/settings.json']);
-    expect(texts('[data-key="settings-config-folder"] .settings-help')).toEqual(['C:/home/.switchboard', 'Change it with hub.js config set configDir <folder>; Settings then reads the new folder.']);
+    expect(texts('[data-key="settings-config-folder"] .settings-help')).toEqual(['C:/home/.switchboard', 'Change it with server.js config set configDir <folder>; Settings then reads the new folder.']);
     expect(host.querySelector('.settings-note')).toBeNull();
     await go('sessions');
     expect(host.querySelector('.settings-file')).toBeNull();
@@ -891,11 +891,11 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     expect(texts('.settings-page .settings-error')).toEqual(['C:/s.json: Unexpected token } in JSON at position 4']);
     expect(host.querySelector('.settings-page .settings-message')?.textContent).toBe('Fix the file in an editor; the page reads it again when it changes.');
     expect(host.querySelector('.settings-status')?.textContent).toBe('settings.json cannot be read');
-    // The navigation stays, as the hub's answer names the file and the config folder.
+    // The navigation stays, as the server's answer names the file and the config folder.
     expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Devices', 'Advanced']);
   });
 
-  it('says why when the hub does not answer, and discards the draft with a notice when the config folder changes', async () => {
+  it('says why when the server does not answer, and discards the draft with a notice when the config folder changes', async () => {
     answers['page-settings-read'] = { status: 0, body: { error: 'Switchboard did not answer: offline' } };
     const { pane } = await opened();
 

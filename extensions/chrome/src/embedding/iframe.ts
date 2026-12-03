@@ -1,7 +1,7 @@
 import { frameUrl } from './iframeUrl.js';
-import { loopbackUrl, parsedAnswer, withinDeadline } from '../bridge/hub.js';
+import { loopbackUrl, parsedAnswer, withinDeadline } from '../bridge/server.js';
 import type { HostAccess, HostRefusal } from './iframeHostAccess.js';
-import { BROWSER_EXTENSION_ID } from '@switchboard/core/hubRecord';
+import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
 import { IFRAME } from '@switchboard/core/extensionRoutes';
 export const IFRAME_HOST_PATH = '/iframeHost.html';
 export const IFRAME_EXTENSION_ORIGIN = `chrome-extension://${BROWSER_EXTENSION_ID}`;
@@ -32,14 +32,14 @@ const DISABLED = 'Embedded browser tabs is off. Turn it on in Settings › Advan
 export const REASON_MS = 2_000;
 
 /**
- * Whether the hub lets this origin's host page run, with the cause of a refusal the hub explains: no sign-in (401), its own reason for
- * refusing the address (403), or the setting off. Local origins are vouched for by the fixed hub endpoint, never by the requesting page's server.
+ * Whether the server lets this origin's host page run, with the cause of a refusal the server explains: no sign-in (401), its own reason for
+ * refusing the address (403), or the setting off. Local origins are vouched for by the fixed server endpoint, never by the requesting page's server.
  */
 export function iframeProbe(fetchUrl: (url: string) => Promise<Response>, origin: string, remote: string | null): Promise<HostAccess | HostRefusal> {
   return probe(fetchUrl, origin, remote, true);
 }
 
-/** `explain` reads a 403's body for the hub's reason, for at most REASON_MS; without it a refusal's status alone answers, so no caller waits on a body. */
+/** `explain` reads a 403's body for the server's reason, for at most REASON_MS; without it a refusal's status alone answers, so no caller waits on a body. */
 async function probe(fetchUrl: (url: string) => Promise<Response>, origin: string, remote: string | null, explain: boolean): Promise<HostAccess | HostRefusal> {
   if (iframePage(`${origin}/page/`, remote) !== origin) return 'refused';
   const read = async (url: string): Promise<{ body: unknown } | 'offline' | 'refused' | HostRefusal> => {
@@ -79,7 +79,7 @@ export async function iframeAccess(fetchUrl: (url: string) => Promise<Response>,
 }
 
 /**
- * Whether the hub enables this origin, within the IFRAME route's deadline across every address it asks, including response bodies.
+ * Whether the server enables this origin, within the IFRAME route's deadline across every address it asks, including response bodies.
  * At the deadline it rejects and aborts outstanding fetches.
  */
 export async function iframeEnabled(fetchUrl: (url: string, signal: AbortSignal) => Promise<Response>, origin: string, remote: string | null): Promise<boolean> {
@@ -184,15 +184,15 @@ export function iframePage(url: string | undefined, remote: string | null): stri
 }
 
 /**
- * All rule and lease changes are serialized, including navigation and sign-out cleanup. Hub checks run outside that queue with a deadline, so
- * closing, navigation and expiry never wait on the hub; the queue rechecks the tab and the lease after the wait.
+ * All rule and lease changes are serialized, including navigation and sign-out cleanup. Server checks run outside that queue with a deadline, so
+ * closing, navigation and expiry never wait on the server; the queue rechecks the tab and the lease after the wait.
  */
 export class IframeRules {
   #queue: Promise<unknown> = Promise.resolve();
   /** Per tab, the latest enable; a disable or closure clears it, and an enable installs only while it is still the latest. */
   #enabling = new Map<number, object>();
   /**
-   * Per tab, the identity of the lease the last enable installed. A removal that decided on an older view, after a hub check or a tab lookup,
+   * Per tab, the identity of the lease the last enable installed. A removal that decided on an older view, after a server check or a tab lookup,
    * removes the lease only while it is still that one.
    */
   #installed = new Map<number, object>();
@@ -231,7 +231,7 @@ export class IframeRules {
           if (!stale) await this.#remove(id!);
           return { error };
         };
-        if (enabled === undefined) return refuse('Switchboard did not answer. Check that the hub is running, then retry.');
+        if (enabled === undefined) return refuse('Switchboard did not answer. Check that the server is running, then retry.');
         if (!enabled) return refuse('The iframe experiment is off or this browser is signed out of Switchboard.');
         // The page may navigate while its sign-in is checked.
         const current = iframeTab(await this.deps.tab(id!), this.deps.origin);

@@ -48,22 +48,22 @@ export function withConfigured(choices: readonly ModelChoice[], configured: stri
   return model === '' || choices.some((one) => one.id === model) ? [...choices] : [...choices, { id: model, label: model }];
 }
 
-/** Every Codex session runs as a thread of the hub's app-server, under a launch chosen before its start (PRD R107). */
+/** Every Codex session runs as a thread of the server's app-server, under a launch chosen before its start (PRD R107). */
 export function codexLaunch(newUuid: () => string): SessionLaunch {
   return { execution: 'app-server', launchId: newUuid() };
 }
 
-/** What the hub can do with a Codex session: an app-server session resumes its thread (PRD R107); a `codex exec` run takes nothing. */
+/** What the server can do with a Codex session: an app-server session resumes its thread (PRD R107); a `codex exec` run takes nothing. */
 export function codexSession(session: Session, threads: Pick<ThreadResume, 'resume' | 'resumedElsewhere'>): SessionOps {
   return session.execution !== 'app-server' ? {} : { resume: () => threads.resume(session.id), resumedElsewhere: () => threads.resumedElsewhere(session.id) };
 }
 
-/** Codex as the hub knows it before running it. */
+/** Codex as the server knows it before running it. */
 export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView };
 
 /**
- * Codex as a provider. `server` is the hub's app-server, `codexHome` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs
- * need, and `threads` resumes its sessions' threads. The model list is asked once per hub start; a failed or slow answer is asked again next time (PRD R122).
+ * Codex as a provider. `server` is the server's app-server, `codexHome` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs
+ * need, and `threads` resumes its sessions' threads. The model list is asked once per server start; a failed or slow answer is asked again next time (PRD R122).
  */
 export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: Pick<ThreadResume, 'resume' | 'resumedElsewhere'> }): ProviderKind {
   let listed: Promise<ModelChoice[]> | null = null;

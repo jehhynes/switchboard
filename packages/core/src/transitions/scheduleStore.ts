@@ -1,6 +1,6 @@
 import type { CommandFact } from './commandHistory.js';
 import type { Applied } from './domain.js';
-import type { HubFact } from './hubHistory.js';
+import type { ServerFact } from './serverHistory.js';
 import type { FactLog } from './historyLine.js';
 import { checkSchedule, removedSchedules, runNow, scheduleTicket } from './schedule.js';
 import type { RunChanges, RunScheduleEvent, SchedulePlaybook, ScheduleTicketChange } from './schedule.js';
@@ -12,7 +12,7 @@ import type { Playbook } from '../settings/playbook.js';
 import type { ScheduleSettings } from '../settings/settings.js';
 
 /** What the schedule transitions read and write; the walk records each check as an event of its own. */
-export interface ScheduleStore extends FactLog<HubFact> {
+export interface ScheduleStore extends FactLog<ServerFact> {
   work: Pick<WorkQueries, 'scheduleTicket' | 'insertTicket' | 'updateTicket' | 'workItemsForTicket' | 'insertWorkItem'>;
   schedules: Pick<ScheduleStateQueries, 'state' | 'states' | 'save' | 'remove'>;
   beginEvent(event: EventRecord, options: { logWithoutChanges: boolean }): void;
@@ -71,7 +71,7 @@ function scheduleEvent(now: number, ticketId: number | null, detail: Record<stri
 }
 
 /**
- * The hub's tick over the schedules (PRD R82): forgets each removed schedule, then checks each configured one, each step an event of its own
+ * The server's tick over the schedules (PRD R82): forgets each removed schedule, then checks each configured one, each step an event of its own
  * with its fact, as the check's records stood before it.
  */
 export function applySchedules(store: ScheduleStore, context: ScheduleContext, now: number): void {

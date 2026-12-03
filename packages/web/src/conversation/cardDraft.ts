@@ -2,11 +2,11 @@ import type { CardDraft as SharedDraft } from '@switchboard/conversation/questio
 
 
 /**
- * What the page keeps of a question card beside the hub's draft (PRD R103): a draft it changed whose `card-draft` the hub has not echoed yet, a
+ * What the page keeps of a question card beside the server's draft (PRD R103): a draft it changed whose `card-draft` the server has not echoed yet, a
  * Send under way, why the last was refused, and whether its header menu is open.
  */
 export interface CardDraft {
-  /** The draft as this page changed it, shown until the hub's `questions` event follows; null once it has. */
+  /** The draft as this page changed it, shown until the server's `questions` event follows; null once it has. */
   local: SharedDraft | null;
   /** `card-draft` posts not yet answered. */
   pending: number;
@@ -17,7 +17,7 @@ export interface CardDraft {
   /** How many drafts this page has sent, so only the newest one's answer counts. */
   gen?: number;
   sending: boolean;
-  /** The message the answer became, once the hub took it. */
+  /** The message the answer became, once the server took it. */
   sentId?: string | null;
   error: string | null;
   menuOpen: boolean;

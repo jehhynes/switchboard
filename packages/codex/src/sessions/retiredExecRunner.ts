@@ -6,7 +6,7 @@ import type { CodexHookDeps } from '../hooks/install.js';
 export const EXEC_RETIRED = 'Switchboard runs every Codex session on the Codex app-server; it no longer runs codex exec.';
 
 /**
- * The Codex sessions an earlier hub ran as `codex exec` runs, which the hub ends at startup and shows read only (architecture.md § Codex
+ * The Codex sessions an earlier server ran as `codex exec` runs, which the server ends at startup and shows read only (architecture.md § Codex
  * runner). It starts, follows and stops no session; its `installHooks` installs the Codex hooks.
  */
 export class RetiredExecRunner implements SessionRunner {

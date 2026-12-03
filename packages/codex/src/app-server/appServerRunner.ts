@@ -62,7 +62,7 @@ export class AppServerRunner implements SessionRunner {
   readonly #windows = new Map<string, UsageWindow & { full: boolean }>();
   /** The limit each session's last failed turn stopped at, which a later rate-limit update can give a reset. */
   readonly #limits = new Map<string, LimitReading>();
-  /** The settings each thread's first start or resume answer since the hub started reported, by thread ID. */
+  /** The settings each thread's first start or resume answer since the server started reported, by thread ID. */
   readonly #started = new Map<string, ThreadSettings>();
 
   constructor(readonly deps: AppServerRunnerDeps) {
@@ -145,7 +145,7 @@ export class AppServerRunner implements SessionRunner {
     }
   }
 
-  /** The plan usage windows the latest rate-limit updates gave, shortest first; none before the first update after the hub started. */
+  /** The plan usage windows the latest rate-limit updates gave, shortest first; none before the first update after the server started. */
   usageWindows(): UsageWindow[] {
     return [...this.#windows.values()].map(({ full: _full, ...window }) => window).sort((a, b) => (a.limit === null ? 0 : 1) - (b.limit === null ? 0 : 1) || (a.minutes ?? Infinity) - (b.minutes ?? Infinity));
   }
@@ -316,7 +316,7 @@ export class AppServerRunner implements SessionRunner {
   }
 
   /**
-   * The settings the session's thread ran with when this hub first started or joined it, as the daemon answered; else those its options give,
+   * The settings the session's thread ran with when this server first started or joined it, as the daemon answered; else those its options give,
    * or null with no `resumeOptions`. A settings change found later is measured against them (mechanics M108).
    */
   startSettings(session: Session): ThreadSettings | null {

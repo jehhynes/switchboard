@@ -7,7 +7,7 @@ import { applyPills, boardTicketsByIssue } from '../pills.js';
 const COLUMN = readFileSync(join(import.meta.dirname, 'fixtures', 'column.html'), 'utf8');
 
 describe('pageOpenUrl (PRD R69, R121)', () => {
-  it("opens the card's work item on the web page, or the page for a pool ticket, an unknown card or an older hub", () => {
+  it("opens the card's work item on the web page, or the page for a pool ticket, an unknown card or an older server", () => {
     expect(pageOpenUrl('http://127.0.0.1:47616', { workItemId: 7 })).toBe('http://127.0.0.1:47616/page/#w=7');
     expect(pageOpenUrl('https://pc.tail.ts.net', { workItemId: 42 })).toBe('https://pc.tail.ts.net/page/#w=42');
     expect(pageOpenUrl('https://pc.tail.ts.net', { workItemId: null })).toBe('https://pc.tail.ts.net/page/');

@@ -151,7 +151,7 @@ describe('session views', () => {
     await expect(`${JSON.stringify(recorded, null, 2)}\n`).toMatchFileSnapshot('./fixtures/session-views.json');
   });
 
-  it("offer nothing the hub cannot do for a session of a provider that is not registered, and never a built-in provider's", () => {
+  it("offer nothing the server cannot do for a session of a provider that is not registered, and never a built-in provider's", () => {
     for (const patch of [{ state: 'ended', endedAt: T0, released: true }, { state: 'idle', released: true }, { state: 'waiting', codeMode: true }, { execution: 'app-server', state: 'ended', endedAt: T0 }] as Partial<Session>[]) {
       const shown = views({ provider: 'acme', ...patch }, patch.state === 'ended' ? 'blocked' : 'running');
 

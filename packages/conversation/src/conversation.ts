@@ -14,7 +14,7 @@ import type { TranscriptEntry } from './transcript/transcript.js';
 import type { ScreenRead } from './terminal/screen.js';
 import { ConversationLog } from './log.js';
 
-/** The conversation queries the conversation layer makes; the hub passes the store's. */
+/** The conversation queries the conversation layer makes; the server passes the store's. */
 export type ConversationStore = Pick<
   ConversationQueries,
   | 'addMessage'
@@ -60,7 +60,7 @@ export interface ConversationDeps {
 
 /** After a resize, the screen is read again only after this long, and then whatever it shows counts as read (claude-collab findings). */
 export const RESIZE_SETTLE_MS = 1_000;
-/** A typed message's transcript entry may carry a time a little before the hub's record of its paste. */
+/** A typed message's transcript entry may carry a time a little before the server's record of its paste. */
 const TYPED_SLACK_MS = 2_000;
 /**
  * How long after its paste an entry still confirms a message the transcript did not confirm in time. A sent one has no limit: the transcript
@@ -109,7 +109,7 @@ const CLEAR = /^\/clear(?:\s|$)/;
 
 /**
  * How much of a transcript before the point a reader starts at is indexed for `#answered`, and how much of a new transcript's start is checked
- * for copied history. A transcript can grow to hundreds of megabytes, and reading it all would hold up the hub (architecture.md § Conversation).
+ * for copied history. A transcript can grow to hundreds of megabytes, and reading it all would hold up the server (architecture.md § Conversation).
  */
 export const INDEX_TAIL_BYTES = 8 * 1024 * 1024;
 export const COPIED_HEAD_BYTES = 1024 * 1024;
@@ -117,7 +117,7 @@ export const COPIED_HEAD_BYTES = 1024 * 1024;
 /** How many stored replies seed the screen reader, so the screen's old replies, redrawn, are never published again. */
 const SEED_REPLIES = 200;
 
-/** Whether two paths name the same transcript, whichever separators built them, as the hub's lookups and a stored checkpoint may differ. */
+/** Whether two paths name the same transcript, whichever separators built them, as the server's lookups and a stored checkpoint may differ. */
 function sameFile(a: string, b: string): boolean {
   return a.replaceAll('\\', '/') === b.replaceAll('\\', '/');
 }
@@ -148,7 +148,7 @@ export class SessionConversation extends ConversationLog {
     this.#hold = new ScreenHold((text, at, aside, via, replaces) => this.publish(text, at, aside, via, replaces), deps.hold);
     this.#reader = new ScreenReader((text, aside, replaces) => this.#hold.screen(text, aside, replaces), deps.now);
 
-    // A reply read after a hub restart answers the last message stored before it.
+    // A reply read after a server restart answers the last message stored before it.
     this.lastMessage = deps.store.latestMessageId(sessionId);
 
     let newest = true;
@@ -159,7 +159,7 @@ export class SessionConversation extends ConversationLog {
 
       this.#reader.saw(reply.opening);
 
-      // A screen copy still waiting when the hub stopped waits again, so it is replaced or withdrawn rather than left as a reply.
+      // A screen copy still waiting when the server stopped waits again, so it is replaced or withdrawn rather than left as a reply.
       if (reply.source === 'screen' && !reply.withdrawn) {
         this.#reader.adopt(key, this.#hold.adopt(reply.id), newest);
       }
@@ -185,7 +185,7 @@ export class SessionConversation extends ConversationLog {
       checkpoint = this.#switchTo(path, checkpoint);
     }
 
-    // After a hub restart, the lines read before it rebuild the index `#answered` follows.
+    // After a server restart, the lines read before it rebuild the index `#answered` follows.
     if (!this.#indexed) {
       this.#indexed = true;
 
@@ -409,7 +409,7 @@ export class SessionConversation extends ConversationLog {
 
   /**
    * The message a reply answers: the first operator's message line on the reply's `parentUuid` chain, which matched the API requests for every
-   * reply checked (claude-collab findings 2026-11-19); null when the chain leaves the lines this hub has read, such as after a restart.
+   * reply checked (claude-collab findings 2026-11-19); null when the chain leaves the lines this server has read, such as after a restart.
    */
   #answered(parent: string | null): string | null {
     for (let uuid = parent, steps = 0; uuid !== null && steps < 100_000; uuid = this.#parents.get(uuid) ?? null, steps++) {
@@ -452,7 +452,7 @@ export class SessionConversation extends ConversationLog {
   #indexed = false;
   /**
    * Typed messages whose queue line was read: Claude Code has them and takes them later, however long its turn runs, so time alone never makes
-   * one `unconfirmed`. After a hub restart, only the queue lines among those indexed count.
+   * one `unconfirmed`. After a server restart, only the queue lines among those indexed count.
    */
   readonly #queued = new Set<string>();
 
@@ -616,7 +616,7 @@ export class SessionConversation extends ConversationLog {
     const opening = parseReply(entry.text).opening;
     const shown = this.#waiting([key, ...drawn]) ?? this.#waiting([keyOf(opening), ...drawnKeysOf(opening)], this.#reader.adopted);
     const handle = shown === undefined ? undefined : this.#reader.take(shown);
-    // The store keeps which reply each API message became, so a hub restart between two of its lines still joins them.
+    // The store keeps which reply each API message became, so a server restart between two of its lines still joins them.
     const joined = entry.messageId === null ? null : this.deps.store.replyOfApiMessage(this.sessionId, entry.messageId);
 
     if (joined !== null && entry.messageId !== null) {

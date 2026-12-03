@@ -21,7 +21,7 @@ function option(name: string): string | undefined {
   return process.argv.find((arg) => arg.startsWith(prefix))?.slice(prefix.length);
 }
 
-/** One holder.log line in the hub log's format (as logLine in @switchboard/core writes it): time, level, text. */
+/** One holder.log line in the server log's format (as logLine in @switchboard/core writes it): time, level, text. */
 function log(message: string, level: 'error' | 'warn' | 'info' = 'info'): void {
   process.stdout.write(`${new Date().toISOString()} ${level.padEnd(5)} ${message}\n`);
 }

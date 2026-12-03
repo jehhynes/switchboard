@@ -1,17 +1,17 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { switchboardFolderOf } from '@switchboard/core';
-import { holdHubLock, releaseHubLock } from '@switchboard/server';
+import { holdServerLock, releaseServerLock } from '@switchboard/server';
 import { describe, expect, it } from 'vitest';
-import { home, useTestHome, start, record, recorded, status, until, stopAndWait } from './hubProcess.js';
+import { home, useTestHome, start, record, recorded, status, until, stopAndWait } from './serverProcess.js';
 
 useTestHome();
 
-/** One whole hub log line: its UTC timestamp, its level padded to five characters, and `text`. */
+/** One whole server log line: its UTC timestamp, its level padded to five characters, and `text`. */
 const stamped = (level: string, text: string): RegExp => new RegExp(`^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z ${level.padEnd(5)} ${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\n$`);
 
-describe('hub entry point', () => {
-  it('serves, refuses a second hub, and stops on --stop', async () => {
+describe('server entry point', () => {
+  it('serves, refuses a second server, and stops on --stop', async () => {
     const first = start('--idle-ms=60000');
     const found = await recorded();
 
@@ -22,11 +22,11 @@ describe('hub entry point', () => {
     const second = await start().exited;
 
     expect(second.code).toBe(0);
-    expect(second.stdout).toMatch(stamped('debug', `hub: a second start found the hub already running on port ${found.port}; it exited`));
+    expect(second.stdout).toMatch(stamped('debug', `server: a second start found the server already running on port ${found.port}; it exited`));
 
     const stop = await start('--stop').exited;
 
-    expect(stop.stdout).toBe('Stopped the hub.\n');
+    expect(stop.stdout).toBe('Stopped the server.\n');
     expect((await first.exited).code).toBe(0);
     expect(record()).toBeNull();
   });
@@ -56,10 +56,10 @@ describe('hub entry point', () => {
     const chosen = join(home, 'chosen');
 
     mkdirSync(chosen);
-    expect(await start('config', 'set', 'configDir', chosen).exited).toMatchObject({ code: 0, stdout: `The config folder is now ${resolve(chosen)}.\nThe hub reads it when it starts.\n` });
+    expect(await start('config', 'set', 'configDir', chosen).exited).toMatchObject({ code: 0, stdout: `The config folder is now ${resolve(chosen)}.\nThe server reads it when it starts.\n` });
     expect(await start('config', 'get', 'configDir').exited).toMatchObject({ code: 0, stdout: `${resolve(chosen)}\n` });
 
-    // A stale --config, such as an older login entry's, does not move the hub off the folder config.json names.
+    // A stale --config, such as an older login entry's, does not move the server off the folder config.json names.
     const second = start('--idle-ms=60000', `--config=${imported}`);
 
     expect((await recorded()).configDir).toBe(resolve(chosen));
@@ -72,45 +72,45 @@ describe('hub entry point', () => {
     const refused = await start('--idle-ms=60000').exited;
 
     expect(refused.code).toBe(1);
-    expect(refused.stderr).toMatch(stamped('error', `hub: did not start: ${join(switchboardFolderOf(home), 'config.json')} is not valid JSON; fix it, or run hub.js config set configDir <folder>`));
+    expect(refused.stderr).toMatch(stamped('error', `server: did not start: ${join(switchboardFolderOf(home), 'config.json')} is not valid JSON; fix it, or run server.js config set configDir <folder>`));
     expect(record()).toBeNull();
   }, 60_000);
 
-  it('reports when there is no hub to stop', async () => {
+  it('reports when there is no server to stop', async () => {
     const stop = await start('--stop').exited;
 
     expect(stop.code).toBe(0);
-    expect(stop.stdout).toBe('No hub is running for this Switchboard folder.\n');
+    expect(stop.stdout).toBe('No server is running for this Switchboard folder.\n');
   });
 
-  it('exits 1 when another process holds the lock and no hub answers', async () => {
+  it('exits 1 when another process holds the lock and no server answers', async () => {
     mkdirSync(switchboardFolderOf(home), { recursive: true });
 
-    const lock = await holdHubLock(home);
+    const lock = await holdServerLock(home);
 
     try {
-      // A short wait for a hub to answer, in place of the 5 seconds a start waits.
+      // A short wait for a server to answer, in place of the 5 seconds a start waits.
       const refused = await start('--wait-ms=200').exited;
 
       expect(refused.code).toBe(1);
-      expect(refused.stderr).toMatch(stamped('warn', "hub: did not start: another process holds the hub's lock but does not answer. It usually clears when that process exits; if it repeats, the lines above say which hub holds it."));
+      expect(refused.stderr).toMatch(stamped('warn', "server: did not start: another process holds the server's lock but does not answer. It usually clears when that process exits; if it repeats, the lines above say which server holds it."));
       expect(record()).toBeNull();
     } finally {
-      await releaseHubLock(lock!);
+      await releaseServerLock(lock!);
     }
   });
 
-  it('records reports through the running hub, with exit codes for usage, refusal and no hub', async () => {
+  it('records reports through the running server, with exit codes for usage, refusal and no server', async () => {
     const usage = await start('report', 'stage', 's1').exited;
 
     expect(usage.code).toBe(1);
     expect(usage.stderr).toContain('report stage <sessionId> <headline>');
 
-    const noHub = await start('report', 'stage', 's1', 'Planning').exited;
+    const noServer = await start('report', 'stage', 's1', 'Planning').exited;
 
-    expect(noHub).toMatchObject({ code: 2, stderr: 'The Switchboard hub is not running, so the report was not recorded.\n' });
+    expect(noServer).toMatchObject({ code: 2, stderr: 'The Switchboard server is not running, so the report was not recorded.\n' });
 
-    const hub = start('--idle-ms=60000');
+    const server = start('--idle-ms=60000');
     await recorded();
 
     const refused = await start('report', 'stage', 's1', 'Planning').exited;
@@ -120,11 +120,11 @@ describe('hub entry point', () => {
     expect(JSON.parse(readFileSync(join(home, '.codex', 'hooks.json'), 'utf8')).hooks.Stop).toHaveLength(1);
 
     await stopAndWait();
-    expect((await hub.exited).code).toBe(0);
+    expect((await server.exited).code).toBe(0);
   });
 
-  it('prints a web page link, pairs, lists and signs browsers out through the hub, with exit codes for usage, refusals and no hub', async () => {
-    const usage = 'Usage: hub.js web [pair | devices | revoke [<device ID>]]\n';
+  it('prints a web page link, pairs, lists and signs browsers out through the server, with exit codes for usage, refusals and no server', async () => {
+    const usage = 'Usage: server.js web [pair | devices | revoke [<device ID>]]\n';
 
     expect(await start('web', 'now').exited).toMatchObject({ code: 1, stderr: usage });
     expect(await start('web', 'pair', 'now').exited).toMatchObject({ code: 1, stderr: usage });
@@ -133,7 +133,7 @@ describe('hub entry point', () => {
     expect((await start('web', 'revoke').exited).code).toBe(2);
     expect(await start('--page-port=soon').exited).toMatchObject({ code: 1, stderr: '--page-port takes a port number, not "soon".\n' });
 
-    const hub = start('--idle-ms=60000');
+    const server = start('--idle-ms=60000');
     const found = await recorded();
     const link = await start('web').exited;
 
@@ -147,25 +147,25 @@ describe('hub entry point', () => {
     expect(await start('web', 'revoke', 'nope').exited).toMatchObject({ code: 3, stderr: 'Refused: Expected {id}, a device ID of 8 hex characters.\n' });
 
     await stopAndWait();
-    expect((await hub.exited).code).toBe(0);
+    expect((await server.exited).code).toBe(0);
   });
 
   it('takes --code-mode-idle-ms as a whole number of milliseconds and refuses anything else', async () => {
     expect(await start('--code-mode-idle-ms=soon').exited).toMatchObject({ code: 1, stderr: '--code-mode-idle-ms takes a whole number of milliseconds above 0, not "soon".\n' });
 
-    const hub = start('--idle-ms=60000', '--code-mode-idle-ms=60000');
+    const server = start('--idle-ms=60000', '--code-mode-idle-ms=60000');
 
     await recorded();
     await stopAndWait();
-    expect(await hub.exited).toMatchObject({ code: 0, stdout: expect.stringContaining('Code Mode idle limit: 60000 ms') });
+    expect(await server.exited).toMatchObject({ code: 0, stdout: expect.stringContaining('Code Mode idle limit: 60000 ms') });
   });
 
   it('exits after the idle time with no client and removes its record', async () => {
-    const hub = start('--idle-ms=200');
+    const server = start('--idle-ms=200');
 
     await recorded();
 
-    expect((await hub.exited).code).toBe(0);
+    expect((await server.exited).code).toBe(0);
     expect(record()).toBeNull();
   });
 });

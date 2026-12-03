@@ -5,12 +5,12 @@ describe('launcher (architecture.md § Web page)', () => {
   it('opens the terminal app with literal attach arguments and without session markers', async () => {
     const runs: Array<{ file: string; args: string[]; env: NodeJS.ProcessEnv }> = [];
     const run = (file: string, args: string[], env: NodeJS.ProcessEnv) => { runs.push({ file, args, env }); };
-    const terminal = { provider: 'claude' as const, sessionId: 's7', cwd: 'D:/scratch & work', name: 'sb:gh 7', title: 'Switchboard · gh 7', args: ['D:/home/hub.js', 'attach', 's7'], executable: 'D:\\node\\node.exe', active: false, handoff: null, codeMode: true as const };
+    const terminal = { provider: 'claude' as const, sessionId: 's7', cwd: 'D:/scratch & work', name: 'sb:gh 7', title: 'Switchboard · gh 7', args: ['D:/home/server.js', 'attach', 's7'], executable: 'D:\\node\\node.exe', active: false, handoff: null, codeMode: true as const };
     await launcher(run, 'win32', { Path: 'C:\\Windows', CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'outer', CLAUDE_CODE_MESSAGING_X: 'x', VSCODE_PID: '7', CLAUDE_CODE_USE_BEDROCK: '1' }).openTerminal!(terminal);
-    expect(runs).toEqual([{ file: 'wt.exe', args: ['-w', 'new', '--title', 'Switchboard · gh 7', '--suppressApplicationTitle', '-d', 'D:/scratch & work', '--', 'D:\\node\\node.exe', 'D:/home/hub.js', 'attach', 's7'], env: { Path: 'D:\\node;C:\\Windows', CLAUDE_CODE_USE_BEDROCK: '1' } }]);
+    expect(runs).toEqual([{ file: 'wt.exe', args: ['-w', 'new', '--title', 'Switchboard · gh 7', '--suppressApplicationTitle', '-d', 'D:/scratch & work', '--', 'D:\\node\\node.exe', 'D:/home/server.js', 'attach', 's7'], env: { Path: 'D:\\node;C:\\Windows', CLAUDE_CODE_USE_BEDROCK: '1' } }]);
     runs.length = 0;
-    await launcher(run, 'linux', { PATH: '/usr/bin' }).openTerminal!({ ...terminal, cwd: '/scratch & work', executable: '/opt/node/bin/node', args: ['/home/test/hub.js', 'attach', 's7'] });
-    expect(runs).toEqual([{ file: 'ptyxis', args: ['--new-window', '-T', 'Switchboard · gh 7', '-d', '/scratch & work', '--', '/opt/node/bin/node', '/home/test/hub.js', 'attach', 's7'], env: { PATH: '/opt/node/bin:/usr/bin' } }]);
+    await launcher(run, 'linux', { PATH: '/usr/bin' }).openTerminal!({ ...terminal, cwd: '/scratch & work', executable: '/opt/node/bin/node', args: ['/home/test/server.js', 'attach', 's7'] });
+    expect(runs).toEqual([{ file: 'ptyxis', args: ['--new-window', '-T', 'Switchboard · gh 7', '-d', '/scratch & work', '--', '/opt/node/bin/node', '/home/test/server.js', 'attach', 's7'], env: { PATH: '/opt/node/bin:/usr/bin' } }]);
     await expect(launcher(run, 'darwin').openTerminal!(terminal)).rejects.toThrow('The terminal app is supported on Windows and Linux only.');
     await expect(launcher(() => { throw new Error('not installed'); }, 'win32').openTerminal!(terminal)).rejects.toThrow('not installed');
     expect(runs).toHaveLength(1);
@@ -36,11 +36,11 @@ describe('launcher (architecture.md § Web page)', () => {
   it('escapes wt subcommand delimiters in every argument, keeping them literal in Ptyxis', async () => {
     const runs: string[][] = [];
     const run = (_file: string, args: string[]) => { runs.push(args); };
-    const terminal = { provider: 'claude' as const, sessionId: 's', name: 'sb:s', title: 'Title; new-tab cmd', cwd: 'D:/work;folder', executable: 'node;folder/node.exe', args: ['hub;file.js', 'attach', 's;7', 'already\\;escaped'], handoff: null, active: false };
+    const terminal = { provider: 'claude' as const, sessionId: 's', name: 'sb:s', title: 'Title; new-tab cmd', cwd: 'D:/work;folder', executable: 'node;folder/node.exe', args: ['server;file.js', 'attach', 's;7', 'already\\;escaped'], handoff: null, active: false };
     await launcher(run, 'win32', {}).openTerminal!(terminal);
-    expect(runs[0]).toEqual(['-w', 'new', '--title', 'Title\\; new-tab cmd', '--suppressApplicationTitle', '-d', 'D:/work\\;folder', '--', 'node\\;folder/node.exe', 'hub\\;file.js', 'attach', 's\\;7', 'already\\\\;escaped']);
+    expect(runs[0]).toEqual(['-w', 'new', '--title', 'Title\\; new-tab cmd', '--suppressApplicationTitle', '-d', 'D:/work\\;folder', '--', 'node\\;folder/node.exe', 'server\\;file.js', 'attach', 's\\;7', 'already\\\\;escaped']);
     await launcher(run, 'linux', {}).openTerminal!(terminal);
-    expect(runs[1]).toEqual(['--new-window', '-T', 'Title; new-tab cmd', '-d', 'D:/work;folder', '--', 'node;folder/node.exe', 'hub;file.js', 'attach', 's;7', 'already\\;escaped']);
+    expect(runs[1]).toEqual(['--new-window', '-T', 'Title; new-tab cmd', '-d', 'D:/work;folder', '--', 'node;folder/node.exe', 'server;file.js', 'attach', 's;7', 'already\\;escaped']);
     expect(runs).toHaveLength(2);
   });
 

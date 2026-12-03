@@ -13,7 +13,7 @@ import { PROVIDERS } from '../../test/helpers.js';
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hub-new-session-'));
+  dir = mkdtempSync(join(tmpdir(), 'server-new-session-'));
 });
 
 afterEach(() => {
@@ -92,7 +92,7 @@ describe("the New session form's routes (PRD R122)", () => {
     expect(shown).toEqual([[page, 71], ['k2', 72]]);
   });
 
-  it("makes the New session form's session or task in a folder the hub checks, once per opId, and remembers the folder", async () => {
+  it("makes the New session form's session or task in a folder the server checks, once per opId, and remembers the folder", async () => {
     const { answer, created, remembered, shown, page, changed } = setup();
     const folder = join(dir, 'work');
 

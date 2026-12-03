@@ -7,7 +7,7 @@ export interface ThreadResumePorts {
   session(id: string): Session | null;
   /** Whether the session is its work item's latest, which alone continues the work. */
   latest(session: Session): boolean;
-  /** The hub's end and resume in progress per session. */
+  /** The server's end and resume in progress per session. */
   lanes: {
     ending(sessionId: string): boolean;
     afterEnd(sessionId: string): Promise<void>;
@@ -18,7 +18,7 @@ export interface ThreadResumePorts {
   runner: { resumeThread(session: Session): Promise<void> } & Pick<SessionRunner, 'stop'>;
   /** Tells the flow the session is held again under a launch. */
   send(event: Extract<FlowEvent, { type: 'held-resumed' }>): void;
-  /** Runs a resume as an operation the hub's restart waits for. */
+  /** Runs a resume as an operation the server's restart waits for. */
   run<T>(work: () => Promise<T>): Promise<T>;
   /** Runs a resume no caller waits for, as such an operation; its failure is logged. */
   track(work: () => Promise<void>): void;

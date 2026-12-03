@@ -10,7 +10,7 @@ afterAll(() => removeRepos());
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
 
-describe("the hub's worktree routes", { timeout: process.platform === 'win32' ? 60_000 : 20_000 }, () => {
+describe("the server's worktree routes", { timeout: process.platform === 'win32' ? 60_000 : 20_000 }, () => {
   it("answer the page's selected work item's worktree through their declarations, and refuse a page with none", async () => {
     const repo = makeRepo({ 'src/a.ts': 'const alpha = 1;\n', 'shot.png': PNG });
 

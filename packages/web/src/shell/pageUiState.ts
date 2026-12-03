@@ -6,7 +6,7 @@ import type { DotView } from '../connection/connectionView.js';
 import { COLLAPSED_GROUPS } from '../list/listState.js';
 
 
-/** What the page keeps beside the hub's state: open folds, the open dropdown and the cards. */
+/** What the page keeps beside the server's state: open folds, the open dropdown and the cards. */
 export interface PageUiState {
   open: Set<string>;
   picker: boolean;

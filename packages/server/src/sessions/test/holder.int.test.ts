@@ -45,7 +45,7 @@ afterEach(async () => {
 
 /** A Switchboard folder with a holder build installed as activation installs it, whose script runs the checkout's built holder. */
 function newSwitchboardFolder(installed = true): string {
-  const switchboardFolder = mkdtempSync(join(tmpdir(), 'hub-holder-'));
+  const switchboardFolder = mkdtempSync(join(tmpdir(), 'server-holder-'));
   const dir = join(switchboardFolder, 'holder', BUILD);
 
   folders.push(switchboardFolder);
@@ -79,10 +79,10 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
   it('refuses to start a holder that is not installed', async () => {
     const switchboardFolder = newSwitchboardFolder(false);
 
-    expect(await link(switchboardFolder).link.find(true)).toEqual({ error: `The terminal holder is not installed in ${join(switchboardFolder, 'holder')}; run hub.js install (npm run install-local) to install it.` });
+    expect(await link(switchboardFolder).link.find(true)).toEqual({ error: `The terminal holder is not installed in ${join(switchboardFolder, 'holder')}; run server.js install (npm run install-local) to install it.` });
   });
 
-  it('starts the installed build detached, and a later hub finds the same holder with its sessions', async () => {
+  it('starts the installed build detached, and a later server finds the same holder with its sessions', async () => {
     const switchboardFolder = newSwitchboardFolder();
     const first = link(switchboardFolder);
     const started = await first.link.find(true);
@@ -104,7 +104,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
     expect(await first.link.find(true)).toEqual(started);
     first.link.close();
 
-    // A restarted hub: a new link, which starts no second holder.
+    // A restarted server: a new link, which starts no second holder.
     const second = link(switchboardFolder);
     const found = await second.link.find(true);
 

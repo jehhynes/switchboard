@@ -1,32 +1,32 @@
 import { snoozeChoices } from '@switchboard/core/snooze';
 import { SNOOZE, UNSNOOZE } from '@switchboard/core/extensionRoutes';
 import type { ExtensionRoute } from '@switchboard/core/extensionRoutes';
-import { LOCAL_ROUTES, parsedAnswer, withinDeadline } from '../bridge/hub.js';
-import type { HubRoutes } from '../bridge/hub.js';
+import { LOCAL_ROUTES, parsedAnswer, withinDeadline } from '../bridge/server.js';
+import type { ServerRoutes } from '../bridge/server.js';
 
-/** The hub's answer to a snooze or unsnooze: done, or the reason it was not. */
+/** The server's answer to a snooze or unsnooze: done, or the reason it was not. */
 export type SnoozeAnswer = { done: true } | { error: string };
 
 type FetchWithInit = (url: string, init: RequestInit) => Promise<Response>;
 
 const NOT_RUNNING = { error: 'Switchboard is not running.' };
 
-/** Posts a snooze to the hub (PRD R66). */
-export function postSnooze(fetchUrl: FetchWithInit, url: string, until: number | null, routes: HubRoutes = LOCAL_ROUTES): Promise<SnoozeAnswer> {
-  return postHub(fetchUrl, SNOOZE, routes.snooze, { url, until });
+/** Posts a snooze to the server (PRD R66). */
+export function postSnooze(fetchUrl: FetchWithInit, url: string, until: number | null, routes: ServerRoutes = LOCAL_ROUTES): Promise<SnoozeAnswer> {
+  return postServer(fetchUrl, SNOOZE, routes.snooze, { url, until });
 }
 
-/** Posts an unsnooze to the hub, which ends the ticket's snooze (PRD R66). */
-export function postUnsnooze(fetchUrl: FetchWithInit, url: string, routes: HubRoutes = LOCAL_ROUTES): Promise<SnoozeAnswer> {
-  return postHub(fetchUrl, UNSNOOZE, routes.unsnooze, { url });
+/** Posts an unsnooze to the server, which ends the ticket's snooze (PRD R66). */
+export function postUnsnooze(fetchUrl: FetchWithInit, url: string, routes: ServerRoutes = LOCAL_ROUTES): Promise<SnoozeAnswer> {
+  return postServer(fetchUrl, UNSNOOZE, routes.unsnooze, { url });
 }
 
 /**
- * The JSON content type is what the hub requires, because a web page cannot send it without a CORS preflight; the service
- * worker's host permission skips the preflight and its Origin is the extension's. A hub that does not answer by the route's
+ * The JSON content type is what the server requires, because a web page cannot send it without a CORS preflight; the service
+ * worker's host permission skips the preflight and its Origin is the extension's. A server that does not answer by the route's
  * deadline reads as a failed request.
  */
-async function postHub(fetchUrl: FetchWithInit, route: ExtensionRoute<unknown, { done: true }>, endpoint: string, body: unknown): Promise<SnoozeAnswer> {
+async function postServer(fetchUrl: FetchWithInit, route: ExtensionRoute<unknown, { done: true }>, endpoint: string, body: unknown): Promise<SnoozeAnswer> {
   try {
     return await withinDeadline(route, async (signal) => {
       let response: Response;
@@ -69,8 +69,8 @@ export function unsnoozeMessage(message: unknown): { url: string } | null {
 
 const MENU = 'switchboard-snooze-menu';
 
-/** The hub requests the snooze menus send, through the service worker. */
-export interface SnoozeHub {
+/** The server requests the snooze menus send, through the service worker. */
+export interface SnoozeServer {
   snooze(url: string, until: number | null): Promise<SnoozeAnswer>;
   unsnooze(url: string): Promise<SnoozeAnswer>;
 }
@@ -78,16 +78,16 @@ export interface SnoozeHub {
 export interface SnoozeMenus {
   /** Opens the R49 snooze choices under `anchor` and snoozes the ticket with the chosen one. */
   choose(url: string, anchor: Element): void;
-  /** Ends the ticket's snooze; a refusal shows the hub's error under `anchor`. */
+  /** Ends the ticket's snooze; a refusal shows the server's error under `anchor`. */
   unsnooze(url: string, anchor: Element): void;
   stop(): void;
 }
 
 /**
  * The snooze popups that the card menu's Switchboard items open (PRD R66). A popup lives in `body`, outside GitHub's cards, so
- * GitHub's renders and card clicks do not reach it. `onChanged` runs after the hub accepts a snooze or unsnooze.
+ * GitHub's renders and card clicks do not reach it. `onChanged` runs after the server accepts a snooze or unsnooze.
  */
-export function snoozeMenus(doc: Document, hub: SnoozeHub, onChanged: () => void, now: () => Date = () => new Date()): SnoozeMenus {
+export function snoozeMenus(doc: Document, server: SnoozeServer, onChanged: () => void, now: () => Date = () => new Date()): SnoozeMenus {
   let menu: HTMLElement | null = null;
 
   const close = (): void => {
@@ -149,7 +149,7 @@ export function snoozeMenus(doc: Document, hub: SnoozeHub, onChanged: () => void
         }
 
         status.textContent = '';
-        void hub.snooze(url, choice.until).then((answer) => {
+        void server.snooze(url, choice.until).then((answer) => {
           if ('done' in answer) {
             if (menu === list) {
               close();
@@ -181,7 +181,7 @@ export function snoozeMenus(doc: Document, hub: SnoozeHub, onChanged: () => void
   };
 
   const unsnooze = (url: string, anchor: Element): void => {
-    void hub.unsnooze(url).then((answer) => {
+    void server.unsnooze(url).then((answer) => {
       if ('done' in answer) {
         onChanged();
 

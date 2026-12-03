@@ -86,7 +86,7 @@ export function consoleFeature(inputs: ConsoleInputs): ConsoleFeature {
       return;
     }
 
-    // The hub ends a console when the page's scope generation, session or launch changes, so the page mounts a new one then.
+    // The server ends a console when the page's scope generation, session or launch changes, so the page mounts a new one then.
     const scope = inputs.scope();
     const id = `${key} ${scope?.scopeGen ?? ''} ${session.id} ${session.launch ?? ''}`;
 
@@ -165,8 +165,8 @@ declare const __CONSOLE_JS__: string;
 declare const __XTERM_CSS__: string;
 
 /**
- * Loads the console's script and xterm.js's styles, of the build this page was built with, from the hub, the first time a console shows;
- * null when either cannot load, as after a hub update.
+ * Loads the console's script and xterm.js's styles, of the build this page was built with, from the server, the first time a console shows;
+ * null when either cannot load, as after a server update.
  */
 export function loadConsole(): Promise<ConsoleModule | null> {
   return new Promise((resolve) => {

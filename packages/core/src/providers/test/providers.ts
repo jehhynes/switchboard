@@ -11,13 +11,13 @@ import { codexLaunch } from '../../../../codex/src/provider.js';
 import { CLAUDE_INSTRUCTIONS } from '../../../../claude/src/sessions/instructions.js';
 import { CODEX_INSTRUCTIONS } from '../../../../codex/src/sessions/instructions.js';
 
-/** Claude and Codex as the hub registers them, without their icons. */
+/** Claude and Codex as the server registers them, without their icons. */
 export const PROVIDERS: ProviderDeclarations = [
   ['claude', { label: 'Claude', icon: '', settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView }],
   ['codex', { label: 'Codex', icon: '', settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView }],
 ];
 
-/** What Claude and Codex choose for a new session and tell it, as the hub registers them. */
+/** What Claude and Codex choose for a new session and tell it, as the server registers them. */
 export const BUILT_IN_SESSIONS: Record<string, Pick<ProviderKind, 'prepare' | 'instructions'>> = {
   claude: { prepare: claudeLaunch, instructions: CLAUDE_INSTRUCTIONS },
   codex: { prepare: (_settings, newUuid) => codexLaunch(newUuid), instructions: CODEX_INSTRUCTIONS },
@@ -26,7 +26,7 @@ export const BUILT_IN_SESSIONS: Record<string, Pick<ProviderKind, 'prepare' | 'i
 /** A provider's settings by ID. */
 export const providerSettings = (id: string) => PROVIDERS.find(([one]) => one === id)?.[1].settings;
 
-/** A session of a stub provider: one the hub holds and opens in its own terminal, which takes messages. */
+/** A session of a stub provider: one the server holds and opens in its own terminal, which takes messages. */
 const stubView = (session: Session): ProviderSessionView => ({
   displayId: session.shortId,
   held: true,

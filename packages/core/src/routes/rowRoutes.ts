@@ -1,5 +1,5 @@
-// The page's routes for a list row (architecture.md § Web page): the hub's row controls on the selected work item or a pool ticket, a drag in
-// Ready for review, Open in VS Code, a link opened in the default browser and Copy's drafted text. Each refuses 409 with the hub's reason.
+// The page's routes for a list row (architecture.md § Web page): the server's row controls on the selected work item or a pool ticket, a drag in
+// Ready for review, Open in VS Code, a link opened in the default browser and Copy's drafted text. Each refuses 409 with the server's reason.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
 import { absentOr, expecting, integerSchema, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, textUpTo, trueSchema } from './schema.js';
@@ -7,7 +7,7 @@ import { absentOr, expecting, integerSchema, isObject, nullOr, numberSchema, obj
 /** The longest text a control's input takes from the page, such as an edited prompt. */
 export const MAX_INPUT_CHARS = 100_000;
 
-/** A command's answer once the hub did it. */
+/** A command's answer once the server did it. */
 const done = objectOf<{ done: true }>({ done: trueSchema });
 
 /**
@@ -38,7 +38,7 @@ const control = {
 export type RowAction = RowControl & ControlName & { scopeGen: number; opId: string; workItemId: number };
 
 /**
- * One of the hub's row controls on the page's selected work item, rechecked against its row when it runs. 403 outside the page's scope, 409 for
+ * One of the server's row controls on the page's selected work item, rechecked against its row when it runs. 403 outside the page's scope, 409 for
  * a stale `scopeGen`, 409 `not-offered` for a control the row does not offer now, and 409 with the flow's refusal. A repeated `opId` answers the
  * first result.
  */
@@ -85,7 +85,7 @@ export const ROW_MOVE: Route<RowMove, { done: true }> = {
 export type RowCommand = { scopeGen: number; opId: string; workItemId: number; label: string };
 
 /**
- * Open in VS Code on the page's selected work item, which the hub starts VS Code for on this computer; refused as `row-action` is. A repeated
+ * Open in VS Code on the page's selected work item, which the server starts VS Code for on this computer; refused as `row-action` is. A repeated
  * `opId` answers the first result, waiting for it while VS Code starts.
  */
 export const ROW_COMMAND: Route<RowCommand, { done: true }> = {
@@ -103,7 +103,7 @@ export type RowOpen = { opId: string; url: string } & ({ workItemId: number } | 
 const ROW_OPEN_EXPECTED = 'Expected {window, opId, workItemId or ticketId, url}.';
 
 /**
- * The installed page's link, opened by the hub in this computer's default browser, for any work item or pool ticket the page lists, since its
+ * The installed page's link, opened by the server in this computer's default browser, for any work item or pool ticket the page lists, since its
  * list already holds every row's links; 409 for a URL the row no longer holds. A repeated `opId` answers the first result.
  */
 export const ROW_OPEN: Route<RowOpen, { opened: true }> = {

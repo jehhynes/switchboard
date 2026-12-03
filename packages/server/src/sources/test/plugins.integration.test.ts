@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import type { PolledTicket } from '@switchboard/core';
-import { createHubApp } from '../../app.js';
+import { createServerApp } from '../../app.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
 import type { PageListGroup } from '../../read-model/pageList.js';
 import { closers, fakeCodex, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
@@ -16,7 +16,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
     { key: 'queue', label: 'Queue', type: 'select', options: ['inbox', 'backlog'], default: 'inbox' },
     { key: 'payload', label: 'Ticket file', type: 'path' },
   ];
-  // The module's file reader is a test-owned transport stub; all hub consumers remain real.
+  // The module's file reader is a test-owned transport stub; all server consumers remain real.
   writeFileSync(join(dir, 'acme.mjs'), `
     import { readFileSync } from 'node:fs';
     export default {
@@ -43,7 +43,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
   };
   writeSettings(settings);
   const contexts: string[] = [];
-  const app = await createHubApp({
+  const app = await createServerApp({
     home: temp.home, sourcePlugins: [], log: () => {},
     deps: {
       runners: { codex: fakeCodex().codex! }, codeHosts: [],

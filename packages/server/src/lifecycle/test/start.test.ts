@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { hubLogPath, LOG_ROTATE_BYTES, switchboardFolderOf } from '@switchboard/core';
+import { serverLogPath, LOG_ROTATE_BYTES, switchboardFolderOf } from '@switchboard/core';
 import { closeSync, fstatSync, openSync, renameSync, statSync, type StatOptions } from 'node:fs';
 import { logWriter, startDetached } from '../start.js';
 import { startSuccessor } from '../restart.js';
@@ -22,51 +22,51 @@ const until = async (check: () => boolean): Promise<void> => {
   }
 };
 
-describe('hub.log rotation when a hub starts (architecture.md § Hub log)', () => {
-  it('rotates a full hub.log to hub.log.1 before hub.js start appends the new hub to it', async () => {
+describe('server.log rotation when a server starts (architecture.md § Server log)', () => {
+  it('rotates a full server.log to server.log.1 before server.js start appends the new server to it', async () => {
     home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
     mkdirSync(switchboardFolderOf(home), { recursive: true });
-    const script = join(home, 'hub.js');
-    writeFileSync(script, "process.stdout.write('new hub\\n');");
-    writeFileSync(hubLogPath(home), 'o'.repeat(LOG_ROTATE_BYTES));
+    const script = join(home, 'server.js');
+    writeFileSync(script, "process.stdout.write('new server\\n');");
+    writeFileSync(serverLogPath(home), 'o'.repeat(LOG_ROTATE_BYTES));
 
-    // Without rotate, as when a hub may still hold the lock, the full log stays where the running hub writes.
+    // Without rotate, as when a server may still hold the lock, the full log stays where the running server writes.
     const kept = startDetached(process.execPath, script, home, []);
     await new Promise((done) => kept.once('exit', done));
-    expect(existsSync(`${hubLogPath(home)}.1`)).toBe(false);
-    writeFileSync(hubLogPath(home), 'o'.repeat(LOG_ROTATE_BYTES));
+    expect(existsSync(`${serverLogPath(home)}.1`)).toBe(false);
+    writeFileSync(serverLogPath(home), 'o'.repeat(LOG_ROTATE_BYTES));
 
     const child = startDetached(process.execPath, script, home, [], { rotate: true });
     await new Promise((done) => child.once('exit', done));
 
-    expect(readFileSync(hubLogPath(home), 'utf8')).toBe('new hub\n');
-    expect(readFileSync(`${hubLogPath(home)}.1`, 'utf8')).toHaveLength(LOG_ROTATE_BYTES);
+    expect(readFileSync(serverLogPath(home), 'utf8')).toBe('new server\n');
+    expect(readFileSync(`${serverLogPath(home)}.1`, 'utf8')).toHaveLength(LOG_ROTATE_BYTES);
   });
 
-  it('rotates a full hub.log before a restart starts the successor, and leaves a smaller one', async () => {
+  it('rotates a full server.log before a restart starts the successor, and leaves a smaller one', async () => {
     home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
     mkdirSync(switchboardFolderOf(home), { recursive: true });
-    const script = join(home, 'hub.js');
+    const script = join(home, 'server.js');
     writeFileSync(script, "process.stdout.write('successor\\n'); process.exit(1);");
-    writeFileSync(hubLogPath(home), 'o'.repeat(LOG_ROTATE_BYTES));
+    writeFileSync(serverLogPath(home), 'o'.repeat(LOG_ROTATE_BYTES));
 
-    expect(await startSuccessor({ execPath: process.execPath, bundle: script, args: [], env: process.env, logPath: hubLogPath(home), readyMs: 5_000 })).toMatchObject({ error: expect.stringContaining('exited') });
-    await until(() => existsSync(hubLogPath(home)) && readFileSync(hubLogPath(home), 'utf8') === 'successor\n');
-    expect(existsSync(`${hubLogPath(home)}.1`)).toBe(true);
+    expect(await startSuccessor({ execPath: process.execPath, bundle: script, args: [], env: process.env, logPath: serverLogPath(home), readyMs: 5_000 })).toMatchObject({ error: expect.stringContaining('exited') });
+    await until(() => existsSync(serverLogPath(home)) && readFileSync(serverLogPath(home), 'utf8') === 'successor\n');
+    expect(existsSync(`${serverLogPath(home)}.1`)).toBe(true);
 
-    writeFileSync(hubLogPath(home), 'small\n');
-    await startSuccessor({ execPath: process.execPath, bundle: script, args: [], env: process.env, logPath: hubLogPath(home), readyMs: 5_000 });
-    expect(readFileSync(hubLogPath(home), 'utf8')).toBe('small\nsuccessor\n');
+    writeFileSync(serverLogPath(home), 'small\n');
+    await startSuccessor({ execPath: process.execPath, bundle: script, args: [], env: process.env, logPath: serverLogPath(home), readyMs: 5_000 });
+    expect(readFileSync(serverLogPath(home), 'utf8')).toBe('small\nsuccessor\n');
   });
 });
 
-describe("the hub's log writer", () => {
-  it('writes to its output while that is hub.log, and to hub.log by path once another start rotated its output away', () => {
+describe("the server's log writer", () => {
+  it('writes to its output while that is server.log, and to server.log by path once another start rotated its output away', () => {
     home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
-    const path = join(home, 'hub.log');
+    const path = join(home, 'server.log');
     const fd = openSync(path, 'a');
     const written: string[] = [];
-    // The output stands for the hub's stdout, the file its starter opened.
+    // The output stands for the server's stdout, the file its starter opened.
     const write = logWriter(path, (text) => { written.push(text); appendFileSync(fd, text); }, fd);
 
     try {
@@ -84,12 +84,12 @@ describe("the hub's log writer", () => {
     }
   });
 
-  it('tells its output from the hub.log that replaced it when their inodes are equal only as numbers, as NTFS file IDs above 2^53 are', async () => {
+  it('tells its output from the server.log that replaced it when their inodes are equal only as numbers, as NTFS file IDs above 2^53 are', async () => {
     home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
-    const path = join(home, 'hub.log');
+    const path = join(home, 'server.log');
     const fd = openSync(path, 'a');
     const write = logWriter(path, (text) => appendFileSync(fd, text), fd);
-    // Two file IDs observed for hub.log and the file created under its name after a rename; the files themselves are real.
+    // Two file IDs observed for server.log and the file created under its name after a rename; the files themselves are real.
     const [first, second] = [0x1d800000016d061n, 0x1d800000016d065n];
     expect(Number(first)).toBe(Number(second));
     const fs = await vi.importActual<typeof import('node:fs')>('node:fs');
