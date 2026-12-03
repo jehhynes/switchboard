@@ -17,7 +17,7 @@ function folder(root: string, name: string, now: number, ageS: number): string {
 }
 
 describe('testTemp', () => {
-  it('TestTemp_NewRun_GivesTheRunItsOwnFolderAndSharesTheHomes', () => {
+  it('gives a test run its own folder and shares the homes', () => {
     const base = mkdtempSync(join(tmpdir(), 'temp-base-'));
     const env = testTemp(base);
     const root = join(base, 'switchboard-tests');
@@ -29,7 +29,7 @@ describe('testTemp', () => {
     expect(env).toMatchObject({ CLAUDE_CONFIG_DIR: join(root, 'claude-home'), CODEX_HOME: join(root, 'codex-home'), GIT_CEILING_DIRECTORIES: root });
   });
 
-  it('TestTemp_BaseThroughALink_GivesTheRealPath', () => {
+  it('uses the real path when the test base is reached through a link', () => {
     const real = mkdtempSync(join(tmpdir(), 'temp-real-'));
     const link = join(mkdtempSync(join(tmpdir(), 'temp-link-')), 'base');
 
@@ -42,7 +42,7 @@ describe('testTemp', () => {
     expect(env['GIT_CEILING_DIRECTORIES']).toBe(root);
   });
 
-  it('TestTemp_InsideARunsFolder_KeepsThatFolder', () => {
+  it('keeps the run\'s folder when already inside it', () => {
     const root = join(mkdtempSync(join(tmpdir(), 'temp-base-')), 'switchboard-tests');
     const run = join(root, 'run-1-abc');
 
@@ -55,7 +55,7 @@ describe('testTemp', () => {
 });
 
 describe('removeStale', () => {
-  it('RemoveStale_OldFolders_RemovesThemAndKeepsTheHomesLiveRunsAndRecentFolders', () => {
+  it('removes old folders and keeps the homes, live runs and recent folders', () => {
     const root = mkdtempSync(join(tmpdir(), 'stale-'));
     const now = Date.now();
 

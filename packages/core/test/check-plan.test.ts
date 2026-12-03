@@ -15,7 +15,7 @@ const WORKSPACES = [
 const NARROW = { hub: { web: ['test/page.test.ts'] }, app: { web: ['test/install.test.ts'], chrome: ['test/install.test.ts'] } };
 
 describe('checkPlan', () => {
-  it('CheckPlan_NarrowedDependency_RunsOnlyTheListedFilesOfItsDependents', () => {
+  it('runs only the listed test files of dependents for a narrowed dependency', () => {
     const plan = checkPlan(WORKSPACES, ['web'], NARROW);
 
     expect([...plan.affected]).toEqual(['web']);
@@ -24,7 +24,7 @@ describe('checkPlan', () => {
     expect([...plan.toBuild].sort()).toEqual(['app', 'chrome', 'core', 'hub', 'web']);
   });
 
-  it('CheckPlan_DependencyNotNarrowed_RunsEveryDependentInFull', () => {
+  it('checks every dependent in full when the dependency is not narrowed', () => {
     expect([...checkPlan(WORKSPACES, ['core'], NARROW).affected].sort()).toEqual(['app', 'chrome', 'core', 'hub', 'web']);
     expect(checkPlan(WORKSPACES, ['core'], NARROW).partial.size).toBe(0);
     // Hub itself changed: the app runs in full, even though it narrows web too.
@@ -33,7 +33,7 @@ describe('checkPlan', () => {
     expect([...checkPlan(WORKSPACES, ['web']).affected].sort()).toEqual(['app', 'hub', 'web']);
   });
 
-  it('CheckPlan_WebChangedInThisRepository_TestsTheExtensionWhoseTestReadsItsTheme', () => {
+  it('tests the extension whose test reads the theme when the web workspace changes', () => {
     const affected = checkPlan(loadWorkspaces(REPO), ['@switchboard/web']).affected;
 
     expect(affected.has('@switchboard/chrome')).toBe(true);
@@ -43,7 +43,7 @@ describe('checkPlan', () => {
 });
 
 describe('workspaceGraph', () => {
-  it('WorkspaceGraph_ListedOutOfOrder_PutsEachAfterItsDependenciesAndDropsOutsidePackages', () => {
+  it('orders workspaces after their dependencies and drops outside packages even when listed out of order', () => {
     const graph = workspaceGraph([
       { name: '@acme/app', deps: ['@acme/hub', 'vitest'] },
       { name: '@acme/hub', deps: ['@acme/core', 'esbuild'] },
@@ -55,7 +55,7 @@ describe('workspaceGraph', () => {
     expect(graph.map((w) => w.deps)).toEqual([[], [], ['@acme/core'], ['@acme/hub']]);
   });
 
-  it('WorkspaceGraph_Cycle_RefusesNamingItsWorkspaces', () => {
+  it('refuses a dependency cycle and names its workspaces', () => {
     expect(() => workspaceGraph([
       { name: '@acme/core', deps: [] },
       { name: '@acme/hub', deps: ['@acme/core', '@acme/app'] },
@@ -64,12 +64,12 @@ describe('workspaceGraph', () => {
     expect(() => workspaceGraph([{ name: '@acme/core', deps: ['@acme/core'] }])).toThrow('dependency cycle among @acme/core');
   });
 
-  it('WorkspaceGraph_DependencyInTheScopeThatIsNoWorkspace_Refuses', () => {
+  it('refuses a dependency in the workspace scope that is no workspace', () => {
     expect(() => workspaceGraph([{ name: '@acme/core', deps: [] }, { name: '@acme/hub', deps: ['@acme/core', '@acme/web'] }]))
       .toThrow('workspaces: @acme/hub depends on @acme/web, which no workspace in package.json is');
   });
 
-  it('LoadWorkspaces_ThisRepository_ListsEveryWorkspaceAfterItsDeclaredDependencies', () => {
+  it('lists every workspace in this repository after its declared dependencies', () => {
     const workspaces = loadWorkspaces(REPO);
     const at = new Map(workspaces.map((w, n) => [w.name, n]));
 
@@ -89,21 +89,21 @@ describe('checkPlan in this repository', () => {
     expect(plan.affected.has('@switchboard/core')).toBe(true);
   });
 
-  it('CheckPlan_StagedFileInCore_ChecksEveryWorkspaceThatDependsOnIt', () => {
+  it('checks every workspace that depends on core when a core file is staged', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/core/src/index.ts']).touched);
 
     expect([...plan.affected].sort()).toEqual(workspaces.map((w) => w.name).sort());
   });
 
-  it('CheckPlan_StagedFileInTheHolder_LeavesOutWorkspacesThatDoNotDependOnIt', () => {
+  it('leaves out workspaces that do not depend on the holder when a holder file is staged', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/holder/src/index.ts']).touched);
 
     expect([...plan.affected].sort()).toEqual(['@switchboard/claude', '@switchboard/core', '@switchboard/holder', '@switchboard/hub', '@switchboard/hub-app']);
   });
 
-  it('CheckPlan_UnknownWorkspace_Refuses', () => {
+  it('refuses an unknown workspace', () => {
     expect(() => checkPlan(WORKSPACES, ['nope'])).toThrow('workspaces: nope is no workspace in package.json');
     expect(() => checkPlan(WORKSPACES, ['web'], { hub: { webx: ['test/page.test.ts'] } })).toThrow('webx is no workspace');
     expect(() => checkPlan(WORKSPACES, ['web'], { hubx: { web: ['test/page.test.ts'] } })).toThrow('hubx is no workspace');
@@ -125,7 +125,7 @@ describe('checkPlan in this repository', () => {
 });
 
 describe('touchedWorkspaces', () => {
-  it('TouchedWorkspaces_Files_NamesTheirWorkspacesAndListsTheRest', () => {
+  it('names the workspaces files belong to and lists the remaining files', () => {
     const workspaces = [{ dir: 'packages/core', name: 'core' }, { dir: 'packages/web', name: 'web' }];
     const { touched, outside } = touchedWorkspaces(workspaces, ['packages/web/src/a.ts', 'packages/core/b.ts', 'packages/web/c.ts', 'packages/webx/d.ts', 'tools/verify.mjs']);
 
@@ -133,7 +133,7 @@ describe('touchedWorkspaces', () => {
     expect(outside).toEqual(['packages/webx/d.ts', 'tools/verify.mjs']);
   });
 
-  it('Unchecked_DocumentationAndTextOutsideEveryWorkspace_OnlyThem', () => {
+  it('exempts only documentation and text outside every workspace', () => {
     const workspaces = [{ dir: 'packages/core' }];
 
     expect(['docs/a.md', 'AGENTS.MD', 'notes.txt', 'packages/corex/a.md'].every((f) => unchecked(f, workspaces))).toBe(true);

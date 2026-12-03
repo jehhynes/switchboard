@@ -7,7 +7,7 @@ import { HELD, takeSlot } from '../../../tools/check-lock.mjs';
 describe('takeSlot', () => {
   const sleepless = (calls: number[]) => (ms: number) => { calls.push(ms); };
 
-  it('TakeSlot_FreeSlot_TakesItAndFreesItOnce', () => {
+  it('takes a free check slot and frees it once', () => {
     const dir = mkdtempSync(join(tmpdir(), 'slot-'));
     const env: Record<string, string | undefined> = {};
     const free = takeSlot({ dir, env, pid: 4242, log: () => {} });
@@ -22,7 +22,7 @@ describe('takeSlot', () => {
     expect(env[HELD]).toBeUndefined();
   });
 
-  it('TakeSlot_HeldByALiveProcess_WaitsAndTakesOverOnceItIsGone', () => {
+  it('waits for a live process holding a check slot and takes over once it is gone', () => {
     const dir = mkdtempSync(join(tmpdir(), 'slot-'));
     const lock = join(dir, 'switchboard-check-1.lock');
     const naps: number[] = [];
@@ -36,7 +36,7 @@ describe('takeSlot', () => {
     expect(readFileSync(lock, 'utf8')).toBe('888');
   });
 
-  it('TakeSlot_EmptyOrHourOldLock_TakesItOverEvenWithItsProcessAlive', () => {
+  it('takes over an empty or hour-old lock even while its process is alive', () => {
     const dir = mkdtempSync(join(tmpdir(), 'slot-'));
     const lock = join(dir, 'switchboard-check-1.lock');
     const naps: number[] = [];
@@ -55,7 +55,7 @@ describe('takeSlot', () => {
     expect(readdirSync(dir)).toEqual(['switchboard-check-1.lock']);
   });
 
-  it('TakeSlot_StaleLockWhileAnotherWaiterTakesItOver_LeavesItUntilTheRecoveryLockIsOld', () => {
+  it('leaves a stale lock another waiter is taking over until the recovery lock is old', () => {
     const dir = mkdtempSync(join(tmpdir(), 'slot-'));
     const lock = join(dir, 'switchboard-check-1.lock');
     const recovery = `${lock}.takeover`;
@@ -71,7 +71,7 @@ describe('takeSlot', () => {
     expect(readdirSync(dir)).toEqual(['switchboard-check-1.lock']);
   });
 
-  it('TakeSlot_TwoSlots_TakesTheSecondWhileTheFirstIsHeld', () => {
+  it('takes the second check slot while the first is held', () => {
     const dir = mkdtempSync(join(tmpdir(), 'slot-'));
 
     writeFileSync(join(dir, 'switchboard-check-1.lock'), '777');

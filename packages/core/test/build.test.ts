@@ -20,7 +20,7 @@ describe('buildInOrder', () => {
     return { started, finish: async (name: string, code = 0) => { finish.get(name)!(code); await settle(); }, start, settle };
   }
 
-  it('BuildInOrder_Graph_StartsEachOnceItsDependenciesBuiltAndIndependentOnesTogether', async () => {
+  it('starts each build once its dependencies have built, and independent builds together', async () => {
     const b = builds();
     const run = buildInOrder(WORKSPACES, b.start);
 
@@ -39,7 +39,7 @@ describe('buildInOrder', () => {
     expect(await run).toEqual([]);
   });
 
-  it('BuildInOrder_DependencyOutsideTheSet_TakesItAsBuilt', async () => {
+  it('treats a dependency outside the build set as built', async () => {
     const b = builds();
     const run = buildInOrder(WORKSPACES.filter((w) => w.name === 'hub' || w.name === 'app'), b.start);
 
@@ -50,7 +50,7 @@ describe('buildInOrder', () => {
     expect(await run).toEqual([]);
   });
 
-  it('BuildInOrder_Failure_StartsNoMoreAndNamesWhatFailedOrDidNotStart', async () => {
+  it('starts no more builds after a failure and names those that failed or did not start', async () => {
     const b = builds();
     const run = buildInOrder(WORKSPACES, b.start);
 
@@ -63,7 +63,7 @@ describe('buildInOrder', () => {
     expect(await run).toEqual(['web', 'hub', 'app']);
   });
 
-  it('BuildInOrder_Limit_RunsNoMoreThanItAtOnce', async () => {
+  it('runs no more builds at once than the limit allows', async () => {
     const b = builds();
     const run = buildInOrder(WORKSPACES, b.start, { limit: 1 });
 

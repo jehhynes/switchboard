@@ -200,13 +200,13 @@ describe('parseSettings', () => {
     });
   });
 
-  it('ExplorerFolders_PlainRelativeFolders_KeptWithoutTrailingSlashOrRepeats', () => {
+  it('keeps plain relative folders without trailing slashes or repeats', () => {
     const parsed = parseSettings('{"sources":{"github":{"explorerFolders":["out/reports/", "tmp", "tmp"]}}}', PROVIDERS);
 
     expect('settings' in parsed && parsed.settings.sources['github']).toMatchObject({ explorerFolders: ['out/reports', 'tmp'], options: {} });
   });
 
-  it('ExplorerFolders_NotPlainOrHidden_Refused', () => {
+  it('refuses folders that are not plain or are hidden', () => {
     for (const folders of ['"out"', '["../x"]', '["/abs"]', '["C:/x"]', '["a\\\\b"]', '["a//b"]', '[".git"]', '["pkg/node_modules"]', '[""]', '[1]']) {
       expect(parseSettings(`{"sources":{"github":{"explorerFolders":${folders}}}}`, PROVIDERS)).toEqual({ errors: [expect.stringMatching(/^sources\.github\.explorerFolders must be a list of folders relative to the worktree/)] });
     }

@@ -51,7 +51,7 @@ describe('the pre-commit hook with only workspace files staged', gitTimeout, () 
     return { status: result.status, output: result.stdout + result.stderr };
   }
 
-  it('Precommit_StagedWorkspaceFileImportingAnImplementation_FailsOnTheInventory', () => {
+  it('fails on the inventory when a staged workspace file imports an implementation', () => {
     const { status, output } = commitHook({ 'packages/web/src/a.ts': "import { claudeFile } from '@switchboard/claude';\nexport const a = claudeFile;\n" });
 
     expect(status).toBe(1);
@@ -59,21 +59,21 @@ describe('the pre-commit hook with only workspace files staged', gitTimeout, () 
     expect(output).toContain('packages/web/src/a.ts imports @switchboard/claude; only a composition root (apps/hub, packages/hub/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package');
   });
 
-  it('Precommit_StagedWorkspaceFileComparingWithAnImplementationName_FailsOnTheRaisedCount', () => {
+  it('fails on the raised count when a staged workspace file compares with an implementation name', () => {
     const { status, output } = commitHook({ 'packages/core/src/b.ts': "export const isZoho = (source: string) => source === 'zoho';\n" });
 
     expect(status).toBe(1);
     expect(output).toContain('packages/core has 1 comparisons with implementation names or flags, up from 0');
   });
 
-  it('Precommit_StagedWorkspaceFileHoldingABlockedName_FailsNamingIt', () => {
+  it('fails and names a blocked name in a staged workspace file', () => {
     const { status, output } = commitHook({ 'packages/web/src/a.ts': "export const a = 'BlockedCo';\n" });
 
     expect(status).toBe(1);
     expect(output).toContain('packages/web/src/a.ts:1: BlockedCo');
   });
 
-  it('Precommit_StagedWorkspaceFileTheInventoryAllows_Passes', () => {
+  it('passes a staged workspace file the inventory allows', () => {
     const { status, output } = commitHook({ 'packages/web/src/a.ts': 'export const a = 2;\n' });
 
     expect(output).not.toContain('inventory');

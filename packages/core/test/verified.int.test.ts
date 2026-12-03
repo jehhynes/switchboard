@@ -26,7 +26,7 @@ describe('verified trees', gitTimeout, () => {
     return dir;
   }
 
-  it('CleanTree_ChangedOrUntrackedFile_IsNull', () => {
+  it('returns no clean tree when a file is changed or untracked', () => {
     const dir = repo();
     const tree = cleanTree(dir, key);
 
@@ -45,7 +45,7 @@ describe('verified trees', gitTimeout, () => {
     expect(cleanTree(dir, key)).toBeNull();
   });
 
-  it('RecordPass_Tree_IsPassedAndOthersAreNot', () => {
+  it('records a pass for one tree without passing other trees', () => {
     const dir = repo();
     const tree = cleanTree(dir, key)!;
     const file = verifiedFile(dir);
@@ -62,7 +62,7 @@ describe('verified trees', gitTimeout, () => {
     expect(readFileSync(file, 'utf8').split('\n').filter(Boolean)).toHaveLength(200);
   });
 
-  it('PassedAncestor_PassedOlderCommits_IsTheNewestWithTheFilesChangedSince', () => {
+  it('finds the newest passed ancestor and the files changed since it', () => {
     const dir = repo();
     const git = (...args: string[]) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8', env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() } }).trim();
     const commit = (name: string) => {
@@ -94,7 +94,7 @@ describe('verified trees', gitTimeout, () => {
     expect(passedAncestor(dir, file, key)).toBeNull();
   });
 
-  it('CheckKey_OtherNodePlatformArchOrProfile_Differs', () => {
+  it('changes the check key for another Node version, platform, architecture or profile', () => {
     const runtime = { version: 'v24.0.0', platform: 'linux', arch: 'x64' };
     const base = checkKey('verify', runtime);
 
@@ -106,7 +106,7 @@ describe('verified trees', gitTimeout, () => {
     expect(checkKey('verify')).toBe(checkKey('verify', { version: process.version, platform: process.platform, arch: process.arch }));
   });
 
-  it('Passed_TreeVerifiedUnderAnotherKey_DoesNotCount', () => {
+  it('does not count a tree verified under another check key', () => {
     const dir = repo();
     const git = (...args: string[]) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8', env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() } }).trim();
     const file = verifiedFile(dir);

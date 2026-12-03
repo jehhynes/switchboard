@@ -236,7 +236,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it('Upgrade_SpeechAndPersonaColumns_DroppedKeepingPrimaryResponse', () => {
+  it('drops the speech and persona columns on upgrade, keeping the primary response', () => {
     const version = MIGRATIONS.findIndex((migration) => migration.includes('RENAME COLUMN speak TO primaryResponse'));
     const path = join(dir, 'speech.db');
     const raw = legacyDb(path);
@@ -264,7 +264,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it('Upgrade_DictationColumns_DroppedKeepingVoiceOrigin', () => {
+  it('drops the dictation columns on upgrade, keeping the voice origin', () => {
     const version = MIGRATIONS.findIndex((migration) => migration.includes('DROP COLUMN pieces'));
     const path = join(dir, 'dictation.db');
     const raw = legacyDb(path);
@@ -1010,7 +1010,7 @@ describe('Store', () => {
     again.close();
   });
 
-  it('ExternalArtifacts_NamedAgain_KeepFirstIdAndTimeWithLatestTitleAndGoWithTheWorkItem', () => {
+  it('keeps an external artifact\'s first ID and time with its latest title when named again, and removes it with its work item', () => {
     const store = Store.open(':memory:');
 
     expect(store.conversations.externalArtifacts(7)).toEqual([]);
@@ -1029,7 +1029,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it('ExplorerFolders_LearnedTwice_KeptOncePerWorktreeAndSorted', () => {
+  it('keeps folders learned twice once per worktree and sorts them', () => {
     const store = Store.open(':memory:');
 
     expect(store.pageState.explorerFolders('D:\\wt\\a')).toEqual([]);
@@ -1042,7 +1042,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it('ViewedFilesMigration_ExistingTicks_KeepsThemForTheChangesToDisk', () => {
+  it('keeps existing viewed ticks for changes to disk on upgrade', () => {
     const version = MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE viewedFilesScoped'));
     const path = join(dir, 'viewed-scope.db');
     const raw = legacyDb(path);
@@ -1160,7 +1160,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it('RenamePageSession_FromItsCurrentName_RenamesOnlyThen', () => {
+  it('renames a page session only from its current name', () => {
     const store = Store.open(join(dir, 'rename.db'));
 
     store.access.savePageSession('p', 100);
