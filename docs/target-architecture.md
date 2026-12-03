@@ -120,11 +120,11 @@ Everything else is plain code owned by one feature: git, queue rules, playbook k
 
 ### 3.3 Run-time modules
 
-Only source kinds load from outside the repository, because R5 is the only requirement for it. The loader keeps R5's rules: import once per process, retry a missing module on a settings check, save or reload, require a restart after a failed evaluation, and resolve a draft's modules without activating them.
+Today only source kinds load from outside the repository, because R5 is the only requirement for it. Code hosts, link kinds and providers are designed to become loadable later through the same extension points as the built-ins (operator, 2026-12-03): each is a value its module exports and the composition root registers, and it reaches the server only through the ports its `create` receives. The loader keeps R5's rules: import once per process, retry a missing module on a settings check, save or reload, require a restart after a failed evaluation, and resolve a draft's modules without activating them.
 
 Providers and code hosts register in the repository through the same interfaces. The page and the extension run no externally loaded code: what a source or provider shows there is data the server sends — label, icon path data, colour, field schema, links. The only module code they bundle is the in-repository link kinds. This keeps the page, which holds the device's sign-in, free of third-party code, and removes any need to serve and load plugin scripts.
 
-Making a provider or code host loadable later means adding it to the loader; the interfaces do not change.
+Making a provider or code host loadable later means adding it to the loader; the interfaces do not change. A link kind's match and view stay expressible as a declaration, a URL pattern and templates, so a loaded plugin could supply one without the page running its code.
 
 ## 4. Domain
 
