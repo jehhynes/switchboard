@@ -8,7 +8,8 @@ import { timeAt } from '@switchboard/core/time';
 import { UnreadDot } from '../tabs/strip.js';
 import { SourceLogo } from '../list/listHeader.js';
 import { renderMarkdown } from '../markdown/markdown.js';
-import { ago, dayLabel } from '../tabs/render.js';
+import { timeAgo as ago } from '@switchboard/core/time';
+import { dayLabel } from '../conversation/timelineText.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { trusted } from '../markdown/trusted.js';
 

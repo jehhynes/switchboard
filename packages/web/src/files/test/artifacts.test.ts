@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { renderArtifacts, artifactFileSpec } from '../artifacts.js';
 import { FileViews } from '../fileView.js';
-import { artifactUrl, markdownBody } from '../../tabs/render.js';
+import { artifactUrl } from '../artifactFiles.js';
+import { markdownBody } from '../../markdown/markdown.js';
 import { EMPTY } from '../../shell/pageState.js';
 import type { ArtifactView } from '@switchboard/protocol';
 import { html } from '../../test/html.js';

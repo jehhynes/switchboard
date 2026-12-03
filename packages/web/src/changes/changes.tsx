@@ -6,7 +6,7 @@ import type { ComponentChildren, VNode } from 'preact';
 import { DIFF_BUDGET, evictions, largeReason, MAX_IN_FLIGHT, rowKey, wantedIndexes } from './changesWindow.js';
 import { FileIcon } from '../files/fileIcons.js';
 import { mount } from '../shell/island.js';
-import { ago } from '../tabs/render.js';
+import { timeAgo as ago } from '@switchboard/core/time';
 import { nextReadVersion } from '../files/readVersion.js';
 import { commitTime, setUseCommitterDate, usesCommitterDate } from './commitDate.js';
 import { keepWrap, storedWrap } from '../files/wrapPreference.js';

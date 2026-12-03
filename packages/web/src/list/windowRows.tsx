@@ -1,7 +1,7 @@
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { PageRow } from '@switchboard/protocol';
-import { rowKey } from '../tabs/render.js';
+import { rowKey } from './listState.js';
 
 const ESTIMATE = 72;
 const BUFFER = 240;

@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyEvent, EMPTY } from '../shell/pageState.js';
 import { awaitingReply, inTurn, timeline } from '../conversation/timelineModel.js';
 import { parseQuestions, resolveAnswers } from '@switchboard/conversation/questions';
-import { newView, renderMicButton, markdownBody } from '../tabs/render.js';
+import { newView } from '../shell/pageUiState.js';
+import { renderMicButton } from '@switchboard/conversation/voiceControls';
+import { markdownBody } from '../markdown/markdown.js';
 
 import { renderHistory } from '../history/history.js';
 import { backgroundRow, renderTimeline, turnRow } from '../conversation/timeline.js';

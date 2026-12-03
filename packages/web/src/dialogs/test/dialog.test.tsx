@@ -5,7 +5,7 @@ import { snoozeChoices } from '@switchboard/core/snooze';
 import type { PageAction } from '@switchboard/protocol';
 import { grow } from '../grow.js';
 import { renderDialog } from '../dialog.js';
-import type { Dialog } from '../../tabs/render.js';
+import type { Dialog } from '../dialogModel.js';
 import { ModalFrame } from '../modalFrame.js';
 import { renderHeaderDialog } from '../../list/listHeader.js';
 import type { HeaderDialog } from '../../list/listHeader.js';

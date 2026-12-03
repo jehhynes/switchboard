@@ -5,7 +5,7 @@ import { drawSideSwitch, drawTabs } from '../tabs/test/strips.js';
 import { newChanges } from '../changes/changes.js';
 import { EMPTY, stateIcon } from '../shell/pageState.js';
 import type { PageState } from '../shell/pageState.js';
-import { newView } from '../tabs/render.js';
+import { newView } from '../shell/pageUiState.js';
 import { PAGE_ASSETS } from '@switchboard/web';
 import type { TabFit } from '../tabs/tabs.js';
 import { frameLink } from '../tabs/iframeBrowser.js';

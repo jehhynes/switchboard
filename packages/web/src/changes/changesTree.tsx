@@ -7,7 +7,7 @@ import type { ComponentChildren, VNode } from 'preact';
 import type { ChangeRow, ChangesList, CommitInfo, SearchData, StackData, StackLink, TreeData } from '@switchboard/protocol';
 import { commitDates, commitTime } from './commitDate.js';
 import { FileIcon } from '../files/fileIcons.js';
-import { ago } from '../tabs/render.js';
+import { timeAgo as ago } from '@switchboard/core/time';
 
 /** A range of the change routes: from `base`, `HEAD` or a commit, to `worktree`, `HEAD` or a commit. */
 export interface TreeRange {

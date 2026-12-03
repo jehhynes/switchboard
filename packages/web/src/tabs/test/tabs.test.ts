@@ -13,7 +13,7 @@ import { newChanges } from '../../changes/changes.js';
 import type { LocalTab } from '../../files/localFiles.js';
 import { EMPTY } from '../../shell/pageState.js';
 import type { PageState } from '../../shell/pageState.js';
-import { newView } from '../render.js';
+import { newView } from '../../shell/pageUiState.js';
 import { mount } from '../../shell/island.js';
 import { frameLink } from '../iframeBrowser.js';
 import type { ArtifactView } from '@switchboard/protocol';

@@ -15,8 +15,8 @@ import type { PageFeature } from '../shell/feature.js';
 import type { DeviceStorage } from '../shell/deviceStorage.js';
 import type { ScrollPlace, TabSet } from '../shell/route.js';
 import { artifactsKind } from '../tabs/artifactTabs.js';
-import { ARTIFACTS_SEEN, closedArtifacts, openArtifactsSeen, parseArtifactsSeen, unknownSeen, unreadArtifacts } from '../tabs/render.js';
-import type { ArtifactsSeen } from '../tabs/render.js';
+import { ARTIFACTS_SEEN, closedArtifacts, openArtifactsSeen, parseArtifactsSeen, unknownSeen, unreadArtifacts } from '../files/artifactState.js';
+import type { ArtifactsSeen } from '../files/artifactState.js';
 import type { TabKind } from '../tabs/tabs.js';
 
 /** An artifact's tab closed at a version (`page-tabs`). */

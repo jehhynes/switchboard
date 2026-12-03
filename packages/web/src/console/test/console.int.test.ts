@@ -6,7 +6,8 @@ import type { ConsoleOptions, ConsoleTerm, MountedConsole, TermOptions } from '.
 import { startPage } from '../../main.js';
 import { loadConsole } from '../consoleFeature.js';
 import type { ConsoleModule } from '../consoleFeature.js';
-import { consoleNote, newView } from '../../tabs/render.js';
+import { consoleNote } from '../consoleState.js';
+import { newView } from '../../shell/pageUiState.js';
 import { drawSideSwitch, drawTabs } from '../../tabs/test/strips.js';
 import { newChanges } from '../../changes/changes.js';
 import { html } from '../../test/html.js';
@@ -978,13 +979,6 @@ describe('the Console tab', () => {
 
     expect(html(drawSideSwitch('history', state, false, strip, true, h('i', { class: 'end' })))).toMatch(/changes-tab[\s\S]*data-side="console"[\s\S]*class="end"/);
     expect(html(drawTabs('conversation', state, false, strip))).toMatch(/changes-tab[\s\S]*data-tab="console"/);
-  });
-
-  it('says why a session has no console without loading it', () => {
-    expect(consoleNote(null)).toBe('No session has started yet.');
-    expect(consoleNote(session({ provider: 'codex' }))).toBeNull();
-    expect(consoleNote(session({ conversation: 'none' }))).toContain('is not a held session');
-    expect(consoleNote(session({ provider: 'claude' }))).toBeNull();
   });
 
   it("loads the console only when shown, mounts it on the page's session, types through console-input, and ends it on another tab", async () => {

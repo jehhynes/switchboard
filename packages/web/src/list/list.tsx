@@ -1,7 +1,7 @@
 // The page's list of work items (architecture.md § Web page).
 import type { ComponentChildren, VNode } from 'preact';
 import { MARK_ICONS, SPINNING_MARKS } from '@switchboard/core/group';
-import { bandOpen, rowKey } from '../tabs/render.js';
+import { bandOpen, rowKey } from './listState.js';
 import type { PageGroup, PageHeader, PageRow } from '@switchboard/protocol';
 import type { DragView } from './reorder.js';
 import { hasSourceLogo, SourceLogo } from './listHeader.js';

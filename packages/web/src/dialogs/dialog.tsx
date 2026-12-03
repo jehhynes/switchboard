@@ -2,8 +2,8 @@
 // dialog asks for it, or a drafted text the clipboard refused.
 import type { ComponentChildren, VNode } from 'preact';
 import { GrowingText } from './grow.js';
-import { firstSnoozeDay, inputReady } from '../tabs/render.js';
-import type { Dialog } from '../tabs/render.js';
+import { firstSnoozeDay, inputReady } from './dialogModel.js';
+import type { Dialog } from './dialogModel.js';
 import { ModalFrame } from './modalFrame.js';
 
 /** The row actions whose question asks before something that cannot be undone, so their button is drawn in the danger colour. */

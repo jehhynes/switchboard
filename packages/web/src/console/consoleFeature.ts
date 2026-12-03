@@ -7,7 +7,7 @@ import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import type { PageFeature } from '../shell/feature.js';
-import { consoleNote, hasConsole } from '../tabs/render.js';
+import { consoleNote, hasConsole } from './consoleState.js';
 import type { TabKind } from '../tabs/tabs.js';
 import type { ConsoleOptions, MountedConsole } from './console.js';
 import { consoleKind } from './consoleTab.js';

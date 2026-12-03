@@ -10,8 +10,10 @@ import { ArtifactIcon } from '../files/artifactIcon.js';
 import { awaitingReply, inTurn, sessionEnd, timeline } from './timelineModel.js';
 import type { PageState } from '../shell/pageState.js';
 import { copyButton, renderCardText, renderInline, renderMarkdown } from '../markdown/markdown.js';
-import { ago, dayLabel, deliveryMark, withoutQuestions } from '../tabs/render.js';
-import type { CardDraft, View } from '../tabs/render.js';
+import { timeAgo as ago } from '@switchboard/core/time';
+import { dayLabel, deliveryMark, withoutQuestions } from './timelineText.js';
+import type { CardDraft } from './cardDraft.js';
+import type { PageUiState } from '../shell/pageUiState.js';
 import { trusted } from '../markdown/trusted.js';
 import { kept } from '../shell/island.js';
 import { backgroundLabel } from '@switchboard/core/group';
@@ -277,7 +279,7 @@ export function stillOpenCards(state: PageState, ledger: QuestionLedger = pageLe
 }
 
 /** At the top of the conversation, the cards of questions still open whose replies retention deleted, which have no reply to sit under. */
-function StillOpen({ keys, ledger, view, state, canAnswer }: { keys: string[]; ledger: QuestionLedger; view: View; state: PageState; canAnswer: boolean }) {
+function StillOpen({ keys, ledger, view, state, canAnswer }: { keys: string[]; ledger: QuestionLedger; view: PageUiState; state: PageState; canAnswer: boolean }) {
   return (
     <section class="still-open" aria-labelledby="still-open-title" data-key="still-open">
       <h2 class="still-open-title" id="still-open-title">
@@ -312,14 +314,14 @@ export function cardNote(state: PageState): string | null {
 }
 
 /** The card with this key, drawn by the renderer in packages/conversation; null for a reply that asks no questions. */
-export function cardOf(key: string, ledger: QuestionLedger, view: View, state: PageState, canAnswer: boolean): VNode | null {
+export function cardOf(key: string, ledger: QuestionLedger, view: PageUiState, state: PageState, canAnswer: boolean): VNode | null {
   const html = cardHtml(key, ledger, view, state, canAnswer);
 
   return html === null ? null : <>{trusted(html)}</>;
 }
 
 /** The HTML of the card with this key (`cardOf`); null for a reply that asks no questions. */
-function cardHtml(key: string, ledger: QuestionLedger, view: View, state: PageState, canAnswer: boolean): string | null {
+function cardHtml(key: string, ledger: QuestionLedger, view: PageUiState, state: PageState, canAnswer: boolean): string | null {
   const card = ledger.cards.get(key);
 
   if (card === undefined) {
@@ -343,7 +345,7 @@ function cardHtml(key: string, ledger: QuestionLedger, view: View, state: PageSt
  * What `renderTimeline` draws from: a draw whose inputs are all `===` to the last one's draws the same timeline, so the page leaves it as it is.
  * The view's sets, maps and drafts change in place, so they are read as text; the day of `now`, for the day dividers' Today and Yesterday.
  */
-export function timelineInputs(state: PageState, view: View, now: number): unknown[] {
+export function timelineInputs(state: PageState, view: PageUiState, now: number): unknown[] {
   return [
     state.items,
     state.artifacts,
@@ -371,7 +373,7 @@ function startOfDay(at: number): number {
 }
 
 /** The Chat tab: why the page cannot talk to the session, earlier messages, and the timeline with its spinner. */
-export function renderTimeline(state: PageState, view: View, now: number = Date.now()): VNode {
+export function renderTimeline(state: PageState, view: PageUiState, now: number = Date.now()): VNode {
   // New session in this work item…'s draft is empty until its first message starts its session (architecture.md § Web page).
   if (view.newDraft !== null && view.newDraft.workItemId === state.scope?.workItemId) {
     return <p class="empty new-draft">A new session in this work item. It starts when you send its first message; earlier sessions stay in the menu above.</p>;

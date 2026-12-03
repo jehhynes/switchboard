@@ -1,6 +1,6 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 import { timeline } from '../conversation/timelineModel.js';
-import { collapsedGroups } from '../tabs/render.js';
+import { collapsedGroups } from '../list/listState.js';
 import { startPage } from '../main.js';
 import { BACKOFF_MS, JITTER } from '../connection/connection.js';
 import { drawAtOnce } from './drawAtOnce.js';

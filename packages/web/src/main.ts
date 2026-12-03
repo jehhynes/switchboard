@@ -4,8 +4,15 @@ import { snoozeChoices } from '@switchboard/core/snooze';
 import type { PageState } from './shell/pageState.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from '@switchboard/conversation/menuPlace';
 import { escape, renderMarkdown, webLink } from './markdown/markdown.js';
-import { artifactShow, artifactUrl, bandOpen, collapsedGroups, firstSnoozeDay, GROUPS_KEY, inputReady, renderMicButton, markdownBody, newView, rowKey, snoozeDateUntil } from './tabs/render.js';
-import type { CardDraft, NewDraft, View } from './tabs/render.js';
+import { artifactShow, artifactUrl } from './files/artifactFiles.js';
+import { bandOpen, collapsedGroups, GROUPS_KEY, rowKey } from './list/listState.js';
+import { firstSnoozeDay, inputReady, snoozeDateUntil } from './dialogs/dialogModel.js';
+import { renderMicButton } from '@switchboard/conversation/voiceControls';
+import { markdownBody } from './markdown/markdown.js';
+import { newView } from './shell/pageUiState.js';
+import type { CardDraft } from './conversation/cardDraft.js';
+import type { NewDraft } from './conversation/newDraft.js';
+import type { PageUiState } from './shell/pageUiState.js';
 import { LIGHT_SCHEME } from './console/console.js';
 import type { ArtifactView, ItemView, PageAction, PageRow, ReplyView, ScreenPrompt } from '@switchboard/protocol';
 import { decodePageEvent, PAGE_EVENTS, TICK } from '@switchboard/protocol/events';
@@ -412,7 +419,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 
   let state: PageState = EMPTY;
-  const view: View = newView();
+  const view: PageUiState = newView();
   // The Changes list, its menu and the session state it was last drawn at, so a turn's end reads it again (architecture.md § Web page).
   const changes = new ChangesController({
     requests: timers,

@@ -2,7 +2,7 @@
 // above it.
 import type { VNode } from 'preact';
 import type { PageState } from '../shell/pageState.js';
-import type { NewDraft } from '../tabs/render.js';
+import type { NewDraft } from './newDraft.js';
 import { providerMark } from '@switchboard/conversation/providerIcons';
 import { trusted } from '../markdown/trusted.js';
 

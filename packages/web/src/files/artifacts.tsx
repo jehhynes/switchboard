@@ -3,7 +3,8 @@
 import type { VNode } from 'preact';
 import { ArtifactIcon } from './artifactIcon.js';
 import type { PageState } from '../shell/pageState.js';
-import { ago, artifactShow, artifactUrl } from '../tabs/render.js';
+import { timeAgo as ago } from '@switchboard/core/time';
+import { artifactShow, artifactUrl } from './artifactFiles.js';
 import type { FileSpec, ViewKind } from './fileView.js';
 import type { ArtifactView } from '@switchboard/protocol';
 

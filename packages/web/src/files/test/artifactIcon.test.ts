@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { artifactType } from '../artifactIcon.js';
 import { EMPTY } from '../../shell/pageState.js';
-import { newView } from '../../tabs/render.js';
+import { newView } from '../../shell/pageUiState.js';
 import { renderTimeline } from '../../conversation/timeline.js';
 import type { ArtifactView, MessageView, SessionView } from '@switchboard/protocol';
 import { html } from '../../test/html.js';

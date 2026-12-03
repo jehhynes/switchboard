@@ -3,8 +3,9 @@ import type { ComponentChildren, VNode } from 'preact';
 import { providerMark } from '@switchboard/conversation/providerIcons';
 import { selectedEntry, selectedRow, stateIcon } from '../shell/pageState.js';
 import type { PageState } from '../shell/pageState.js';
-import { ago, LINK_LABEL_MAX, rowKey } from '../tabs/render.js';
-import type { View } from '../tabs/render.js';
+import { timeAgo as ago } from '@switchboard/core/time';
+import { LINK_LABEL_MAX, rowKey } from '../list/listState.js';
+import type { PageUiState } from '../shell/pageUiState.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import { trusted } from '../markdown/trusted.js';
 import type { PageAction, PageRow } from '@switchboard/protocol';
@@ -33,12 +34,12 @@ const Separator = () => <li class="menu-separator" role="separator"></li>;
  * row, so a pool ticket's menu in the list runs as the header's does.
  */
 /** Whether a row's actions wait: one is running, or the page is offline and could not send it (the operator's decision: no queue). */
-const waiting = (view: Pick<View, 'acting' | 'connection'>): boolean => view.acting || (view.connection != null && view.connection.tone !== 'live');
+const waiting = (view: Pick<PageUiState, 'acting' | 'connection'>): boolean => view.acting || (view.connection != null && view.connection.tone !== 'live');
 
 /** Why a row's action waits while offline, as its tooltip. */
-const offlineTitle = (view: Pick<View, 'connection'>): string | undefined => (view.connection != null && view.connection.tone !== 'live' ? 'This cannot be done while offline.' : undefined);
+const offlineTitle = (view: Pick<PageUiState, 'connection'>): string | undefined => (view.connection != null && view.connection.tone !== 'live' ? 'This cannot be done while offline.' : undefined);
 
-export function menuRows(row: PageRow, view: Pick<View, 'acting' | 'linkMenu' | 'copyMenu' | 'connection'>): VNode[] {
+export function menuRows(row: PageRow, view: Pick<PageUiState, 'acting' | 'linkMenu' | 'copyMenu' | 'connection'>): VNode[] {
   const actions = row.actions;
   const pastes = row.pastes;
   const commands = row.opens;
@@ -91,7 +92,7 @@ export function menuRows(row: PageRow, view: Pick<View, 'acting' | 'linkMenu' | 
  * The header's row actions (architecture.md § Web page): the row's main control as a button, then the row's menu (`menuRows`) under an
  * ellipsis; nothing when the row offers none. A work item open without a row in the list still has History, so its menu holds that alone.
  */
-function Actions({ row, view, workItem }: { row: PageRow | null; view: View; workItem: boolean }) {
+function Actions({ row, view, workItem }: { row: PageRow | null; view: PageUiState; workItem: boolean }) {
   const rows =
     row !== null
       ? menuRows(row, view)
@@ -221,7 +222,7 @@ function ConversationLabel({ entry, state }: { entry: Entry; state: PageState })
 
 
 /** The header: the selected work item's session dropdown, its button drawn as its rows are, and the row's actions. */
-export function renderHeader(state: PageState, view: View, now = Date.now()): VNode {
+export function renderHeader(state: PageState, view: PageUiState, now = Date.now()): VNode {
   const scope = state.scope!;
   const earlier = scope.earlier === true ? (selectedEntry(state)?.sessions?.find((one) => one.sessionId === scope.sessionId) ?? null) : null;
   const selected = selectedEntry(state);
@@ -286,7 +287,7 @@ export function renderHeader(state: PageState, view: View, now = Date.now()): VN
  * A pool ticket's head, while the page shows its ticket in the Browser pane (PRD R125): its title in the dropdown's place, as it has no
  * conversation, and its row's actions.
  */
-export function renderPoolHead(row: PageRow, view: View): VNode {
+export function renderPoolHead(row: PageRow, view: PageUiState): VNode {
   return (
     <header class="header pool-head">
       <button type="button" class="icon list-toggle" data-action="drawer" title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={view.drawer !== null}>

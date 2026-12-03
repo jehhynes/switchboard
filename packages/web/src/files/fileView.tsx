@@ -6,7 +6,7 @@
 import type { ComponentChild, ComponentChildren, VNode } from 'preact';
 import { fullTime } from '@switchboard/conversation/messageMeta';
 import { mount, unmount } from '../shell/island.js';
-import { ago } from '../tabs/render.js';
+import { timeAgo as ago } from '@switchboard/core/time';
 import { showToast } from '../shell/toast.js';
 import { trusted } from '../markdown/trusted.js';
 import type { DiffModule, FileMount, LineRange } from '../diff/types.js';

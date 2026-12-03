@@ -4,7 +4,7 @@ import type { ArtifactView } from '@switchboard/protocol';
 import { artifactType } from '../files/artifactIcon.js';
 import { FileIcon } from '../files/fileIcons.js';
 import { FileTab } from '../files/localFiles.js';
-import { ago } from './render.js';
+import { timeAgo as ago } from '@switchboard/core/time';
 import { MenuRow } from './strip.js';
 import { FIT_REST } from './tabs.js';
 import type { PaneContext, StripKind, TabKind, TabView } from './tabs.js';
