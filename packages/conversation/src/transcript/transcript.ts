@@ -1,5 +1,5 @@
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
-import { stripMessageTags } from '../replies/tags.js';
+import { stripMessageTags } from '../replies/messageTags.js';
 
 /**
  * One transcript entry the conversation shows: a reply Claude wrote, a message Claude received, or a message the operator sent while Claude was

@@ -3,7 +3,8 @@
  * the whole model message is saved, while the screen shows it as soon as the text block is drawn. Claude Code's classic renderer draws a reply as
  * "● text" with two-space continuation lines; a block counts as finished once something is drawn after it.
  */
-import { drawnKeysOf, endsInOpenTag, isArtifactLine, isDetailsLine, isRewriteLine, isStateLine, startsArtifactLine, keyOf, parseReply, splitRewrite, stripAside } from '../replies/tags.js';
+import { endsInOpenTag, isArtifactLine, isDetailsLine, isRewriteLine, isStateLine, startsArtifactLine, parseReply, splitRewrite, stripAside } from '../replies/tags.js';
+import { drawnKeysOf, keyOf } from '../replies/replyMatching.js';
 
 /** The part of an xterm buffer cell the reader uses. */
 export interface Cell {

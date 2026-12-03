@@ -14,3 +14,5 @@ export * from './transcript/transcript.js';
 export * from './log.js';
 export * from './questions/questions.js';
 export * from './conversationRules.js';
+export * from './replies/messageTags.js';
+export * from './replies/replyMatching.js';
