@@ -6,7 +6,7 @@ import { detailsOf, hasDetails, replyBody } from '@switchboard/conversation/repl
 import { answerBrief, plain, questionBrief, questionLedger, stripQuestionMarkup, withoutEndingQuestions } from '@switchboard/conversation/questions';
 import type { LedgerItem, LedgerQuestion, QuestionLedger } from '@switchboard/conversation/questions';
 import { isAnswerMessage, renderAnswersBubble, renderQuestionCard } from '@switchboard/conversation/questionCard';
-import { ArtifactIcon } from '../tabs/artifactIcon.js';
+import { ArtifactIcon } from '../files/artifactIcon.js';
 import { awaitingReply, inTurn, sessionEnd, timeline } from '../shell/model.js';
 import type { PageState } from '../shell/model.js';
 import { copyButton, renderCardText, renderInline, renderMarkdown } from '../markdown/markdown.js';

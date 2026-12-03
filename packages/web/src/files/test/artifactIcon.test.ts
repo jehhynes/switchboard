@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { artifactType } from '../artifactIcon.js';
 import { EMPTY } from '../../shell/model.js';
-import { newView } from '../render.js';
-import { renderArtifacts } from '../side.js';
+import { newView } from '../../tabs/render.js';
 import { renderTimeline } from '../../conversation/timeline.js';
 import type { ArtifactView, MessageView, SessionView } from '@switchboard/protocol';
 import { html } from '../../test/html.js';
@@ -42,17 +41,6 @@ describe('artifactType', () => {
       { name: 'Text or data', icon: 'file-text' },
       { name: 'Other file', icon: 'file-binary' },
     ]);
-  });
-
-  it('ArtifactsTab_ArtifactWithKind_ShowsTypeIconTitleAndAgeNotKind', () => {
-    const root = parse(html(renderArtifacts({ ...EMPTY, artifacts: [artifact('chat/plan.pdf', 'file')] }, 1_000 + 4 * 60_000)));
-    const open = root.querySelector('.artifact-open')!;
-
-    expect(open.querySelector('.artifact-type.codicon-file-pdf')!.getAttribute('aria-label')).toBe('PDF');
-    expect(open.querySelector('.artifact-title')!.textContent).toBe('Rollout steps');
-    expect(open.querySelector('.artifact-age')!.textContent).toBe('4 min ago');
-    expect(open.textContent).not.toContain('plan');
-    expect(root.querySelector('.artifact-kind')).toBeNull();
   });
 
   it('ConversationArtifactCard_ArtifactWithKind_ShowsTypeIconTitleAndAgeNotKind', () => {

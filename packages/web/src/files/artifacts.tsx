@@ -3,8 +3,8 @@
 import type { VNode } from 'preact';
 import { ArtifactIcon } from './artifactIcon.js';
 import type { PageState } from '../shell/model.js';
-import { ago, artifactShow, artifactUrl } from './render.js';
-import type { FileSpec, ViewKind } from '../files/fileView.js';
+import { ago, artifactShow, artifactUrl } from '../tabs/render.js';
+import type { FileSpec, ViewKind } from './fileView.js';
 import type { ArtifactView } from '@switchboard/protocol';
 
 /** The Artifacts tab: the work item's artifacts newest first, each by its type's icon, its title and when it changed; a click opens one in the page. */
@@ -26,28 +26,6 @@ export function renderArtifacts(state: PageState, now: number): VNode {
       ))}
     </ul>
   );
-}
-
-/**
- * The conversation pane with no work item open: centred, saying so, and offering the first work item waiting on you in Blocked on you, as F8
- * would open it; while the page connects, that it connects.
- */
-export function renderNoWorkItem(connected: boolean, next: { workItemId: number; title: string } | null): VNode {
-  return (
-    <div class="empty-pane">
-      <p class="empty">{connected ? 'No work item open. Choose one in the list to see its conversation.' : 'Connecting to Switchboard…'}</p>
-      {connected && next !== null ? (
-        <button type="button" class="dialog-button primary empty-pane-next" data-action="select" data-work-item={String(next.workItemId)} title={next.title}>
-          <span class="empty-pane-label">Open {next.title}</span>
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-/** A pane's one line when it has nothing else to show. */
-export function renderEmpty(text: string): VNode {
-  return <p class="empty">{text}</p>;
 }
 
 /**

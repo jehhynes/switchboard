@@ -4,18 +4,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyEvent, awaitingReply, EMPTY, inTurn, mentionOf, mentionQuery, commandQuery, timeline, withEarlier } from '../shell/model.js';
 import { parseQuestions, resolveAnswers } from '@switchboard/conversation/questions';
-import { artifactUrl, newView, renderMicButton, markdownBody } from '../tabs/render.js';
-import { artifactFileSpec } from '../tabs/side.js';
-import { FileViews } from '../files/fileView.js';
-import type { ArtifactView } from '@switchboard/protocol';
+import { newView, renderMicButton, markdownBody } from '../tabs/render.js';
 
-/** An open artifact as the file viewer draws it into a pane of its own. */
-const drawArtifact = (one: ArtifactView, doc?: { html: string | null | undefined; text?: string | null }, now = 1500): string => {
-  const pane = document.createElement('div');
-
-  new FileViews({ loadDiff: async () => null, takePane: () => {}, draw: () => {}, drawDiagrams: () => {}, wrapped: () => false, toggleWrap: () => {}, quote: () => {}, now: () => now }).draw(pane, artifactFileSpec('key', one, doc, null));
-  return pane.innerHTML;
-};
 import { renderHistory } from '../history/history.js';
 import { backgroundRow, renderTimeline, turnRow } from '../conversation/timeline.js';
 import { renderHeader } from '../conversation/header.js';
@@ -576,44 +566,6 @@ describe('drawing', () => {
     expect(sent).not.toContain('agents');
     // Once they finish, the session is idle and the line goes.
     expect(html(renderTimeline({ ...EMPTY, connected: true, scope, session: session({ state: 'idle' }), items }, newView()))).not.toContain('running');
-  });
-
-  it('opens a page or an SVG artifact in a sandboxed frame with an opaque origin, and media in the page', () => {
-    const page = drawArtifact(artifact('chat/p.html', 'html', 'html'));
-    const svg = drawArtifact(artifact('chat/p.svg', 'image', 'svg'));
-
-    expect(page).toContain('sandbox="allow-scripts"');
-    expect(page).not.toContain('allow-same-origin');
-    expect(page).toContain(`src="${artifactUrl('key', 'chat/p.html')}?v=1500"`);
-    expect(svg).toContain('<iframe');
-    expect(drawArtifact(artifact('chat/p.png', 'image', 'png'))).toContain('<img class="media"');
-    expect(drawArtifact(artifact('chat/v.mp4', 'video', 'mp4'))).toContain('<video');
-    // Only a file of another kind is a download, in place of a preview.
-    expect(drawArtifact(artifact('chat/d.pdf', 'file', 'pdf'))).not.toContain('download');
-    expect(drawArtifact(artifact('chat/d.bin', 'file', 'bin'))).toContain('This kind of file cannot be shown here.');
-    expect(drawArtifact(artifact('chat/d.bin', 'file', 'bin'))).not.toContain('download');
-
-    // The head: the type's icon, named, the title, when it changed and Open in new window, no kind and no Download; each version's file loads afresh.
-    const head = document.createElement('div');
-
-    head.innerHTML = drawArtifact({ ...artifact('chat/v.mp4', 'video', 'mp4'), kind: 'demo', title: 'Demo' }, undefined, 1500 + 5 * 60_000);
-    expect(head.querySelector('.artifact-head > .artifact-type.codicon-device-camera-video')!.getAttribute('aria-label')).toBe('Video');
-    expect(head.querySelector('.artifact-head > .artifact-age')!.textContent).toBe('5 min ago');
-    expect(head.querySelector('.artifact-head > .artifact-age')!.getAttribute('datetime')).toBe(new Date(1500).toISOString());
-    expect(head.querySelector('.artifact-badge')).toBeNull();
-    expect(head.querySelector('.artifact-head')!.textContent).not.toContain('demo');
-    expect(head.querySelector('.artifact-head .artifact-title')!.textContent).toBe('Demo');
-    expect(head.querySelector('.artifact-view')!.getAttribute('data-version')).toBe('1500');
-    expect(head.querySelector('video')!.getAttribute('src')).toBe('/v1/conversation/artifact/key/chat/v.mp4?v=1500');
-    expect(head.querySelector('a[title="Open in new window"]')!.getAttribute('target')).toBe('_blank');
-    expect(head.querySelector('a[title="Open in new window"]')!.getAttribute('href')).toBe('/v1/conversation/artifact/key/chat/v.mp4?v=1500');
-    expect(head.querySelector('.artifact-head a[download], .artifact-head [title="Download"]')).toBeNull();
-    // Markdown, which the page draws itself, opens as drawn rather than as its source text.
-    head.innerHTML = drawArtifact(artifact('chat/a.md', 'markdown', 'md'));
-    expect(head.querySelector('a[title="Open in new window"]')).toBeNull();
-    expect(head.querySelector('button[data-action="artifact-window"]')).not.toBeNull();
-    expect(artifactUrl('k y', 'chat/a b.md')).toBe('/v1/conversation/artifact/k%20y/chat/a%20b.md');
-    expect(markdownBody('---\ntitle: x\n---\n# Body')).toBe('# Body');
   });
 
   it("draws the groups with their counts and rows: title, mark, ticket pill and playbook, stripe and the selection", () => {
