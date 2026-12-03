@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { hubBundlePath, hubLogPath, switchboardFolderOf } from '@switchboard/core';
-import { buildOf, stopSupervisor, supervisorAddress, supervisorOffPath } from '@switchboard/hub';
+import { buildOf, stopSupervisor, supervisorAddress, supervisorOffPath } from '@switchboard/server';
 import { describe, expect, it } from 'vitest';
 import { main, home, useTestHome, start, startWith, launch, record, recorded, status, until, stopAndWait } from './hubProcess.js';
 

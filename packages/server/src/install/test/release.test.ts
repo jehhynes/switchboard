@@ -33,7 +33,7 @@ function put(file: string, text: string): void {
   writeFileSync(join(dist, file), text);
 }
 
-/** A build folder as apps/hub/carried.cjs writes it, with a holder build and a hub bundle of the given content. */
+/** A build folder as apps/server/carried.cjs writes it, with a holder build and a hub bundle of the given content. */
 function build(holder: string, hub: string): void {
   put('hub.js', hub);
   put('holder/holder.js', `holder ${holder}`);

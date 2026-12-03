@@ -9,7 +9,7 @@ import { installDiffViewer } from './pageAssets.js';
 import { takeLock } from '../lifecycle/processLock.js';
 import type { Lock } from '../lifecycle/processLock.js';
 
-/** The release manifest a build folder carries, written by apps/hub/carried.cjs. */
+/** The release manifest a build folder carries, written by apps/server/carried.cjs. */
 export const RELEASE_FILE = 'release.json';
 
 /** The parts a release must carry, each with what an error calls it and whether a part's files hold what it needs. */

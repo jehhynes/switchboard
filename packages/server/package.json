@@ -1,5 +1,5 @@
 {
-  "name": "@switchboard/hub",
+  "name": "@switchboard/server",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,

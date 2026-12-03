@@ -1,6 +1,6 @@
 // The builds hub.js install copies into the Switchboard folder (architecture.md § Hub lifecycle): the hub bundle, the terminal holder with its
-// native module, Mermaid, the web page's diff viewer and the browser extension, listed in release.json. apps/hub/build.cjs writes them to
-// apps/hub/dist/install for npm run install-local.
+// native module, Mermaid, the web page's diff viewer and the browser extension, listed in release.json. apps/server/build.cjs writes them to
+// apps/server/dist/install for npm run install-local.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -64,7 +64,7 @@ function writeManifest(dir) {
   fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ build: hash.digest('hex').slice(0, 16), files }, null, 2));
 }
 
-/** The release manifest's file name; packages/hub/src/install/release.ts reads it. */
+/** The release manifest's file name; packages/server/src/install/release.ts reads it. */
 const RELEASE_FILE = 'release.json';
 
 /**
@@ -124,7 +124,7 @@ function copyWebAssets(outdir) {
 
 /**
  * The esbuild configs of the hub bundle and the terminal holder, written under `outdir`. Every config builds from
- * apps/hub, so the hub bundle is the same file, and the same build, wherever it is written.
+ * apps/server, so the hub bundle is the same file, and the same build, wherever it is written.
  */
 function carriedConfigs(outdir, version) {
   const out = path.resolve(outdir);
@@ -144,7 +144,7 @@ function carriedConfigs(outdir, version) {
 }
 
 /**
- * Writes the carried builds and their release manifest into `outdir`, in the layout installRelease reads (packages/hub/src/install/release.ts). With `watch`, keeps rebuilding the
+ * Writes the carried builds and their release manifest into `outdir`, in the layout installRelease reads (packages/server/src/install/release.ts). With `watch`, keeps rebuilding the
  * hub and holder builds until the process ends.
  */
 async function buildCarried(outdir, { version, watch = false }) {

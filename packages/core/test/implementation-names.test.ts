@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { checkNames, INVENTORY, parse, readInventory, scan, takeInventory, updateNames } from '../../../tools/implementation-names.mjs';
 
-const WORKSPACES = { 'packages/core': '@switchboard/core', 'packages/web': '@switchboard/web', 'packages/claude': '@switchboard/claude', 'apps/hub': '@switchboard/hub-app' };
+const WORKSPACES = { 'packages/core': '@switchboard/core', 'packages/web': '@switchboard/web', 'packages/claude': '@switchboard/claude', 'apps/server': '@switchboard/server-app' };
 
 let root: string;
 
@@ -49,15 +49,15 @@ describe('checkNames', () => {
     write('packages/web/src/a.ts', "import type { Gh } from '@switchboard/github';\nimport { claudeFile } from '@switchboard/claude';\nexport const isClaude = (provider: string) => provider === 'claude';\n");
 
     expect(checkNames(root)).toEqual([
-      'packages/core/src/c.ts imports @switchboard/claude; only a composition root (apps/hub, packages/hub/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
-      'packages/web/src/a.ts imports @switchboard/github; only a composition root (apps/hub, packages/hub/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
-      'packages/web/src/b.ts imports @switchboard/claude; only a composition root (apps/hub, packages/hub/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
-      'packages/web/src/d.js imports @switchboard/zoho; only a composition root (apps/hub, packages/hub/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
+      'packages/core/src/c.ts imports @switchboard/claude; only a composition root (apps/server, packages/server/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
+      'packages/web/src/a.ts imports @switchboard/github; only a composition root (apps/server, packages/server/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
+      'packages/web/src/b.ts imports @switchboard/claude; only a composition root (apps/server, packages/server/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
+      'packages/web/src/d.js imports @switchboard/zoho; only a composition root (apps/server, packages/server/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
     ]);
   });
 
   it('passes an import in a composition root, a root entry file included, a test, a build or the package itself', () => {
-    write('apps/hub/src/main.ts', "import { claudeFile } from '@switchboard/claude';\nexport const isClaude = (p: string) => p === 'claude';\n");
+    write('apps/server/src/main.ts', "import { claudeFile } from '@switchboard/claude';\nexport const isClaude = (p: string) => p === 'claude';\n");
     write('packages/web/src/entry.ts', "import { githubIssue } from '@switchboard/github/links';\nexport const isGithub = (p: string) => p === 'github';\n");
     write('packages/web/test/a.test.ts', "import { claudeFile } from '@switchboard/claude';\nexpect(p === 'codex');\n");
     write('packages/web/src/a.test.ts', "import { claudeFile } from '@switchboard/claude';\n");

@@ -6,7 +6,7 @@ const HISTORY = ['history-ended', 'history-turn', 'history-waiting', 'history-fi
 
 describe('the runs a change affects', () => {
   it('runs nothing for files the page and the checks do not load', () => {
-    const files = ['apps/hub/src/main.ts', 'packages/hub/src/flow.ts', 'packages/claude/src/sessions/runner.ts', 'docs/testing.md', 'tools/verify.mjs'];
+    const files = ['apps/server/src/main.ts', 'packages/server/src/flow.ts', 'packages/claude/src/sessions/runner.ts', 'docs/testing.md', 'tools/verify.mjs'];
     const choice = runsFor(files);
 
     expect(choice.runs).toEqual([]);
@@ -80,11 +80,11 @@ describe('the runs a change affects', () => {
   });
 
   it('joins each file’s runs in the order the runs capture, and names each file’s own runs', () => {
-    const choice = runsFor(['apps/hub/src/main.ts', 'packages/web/src/conversation/replyFade.ts', 'packages/web/src/connection/connection.ts']);
+    const choice = runsFor(['apps/server/src/main.ts', 'packages/web/src/conversation/replyFade.ts', 'packages/web/src/connection/connection.ts']);
 
     expect(choice.runs).toEqual(['offline', 'fade']);
     expect(choice.files).toEqual([
-      { file: 'apps/hub/src/main.ts', runs: [] },
+      { file: 'apps/server/src/main.ts', runs: [] },
       { file: 'packages/web/src/conversation/replyFade.ts', runs: ['fade'] },
       { file: 'packages/web/src/connection/connection.ts', runs: ['offline'] },
     ]);

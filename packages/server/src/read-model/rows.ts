@@ -10,7 +10,7 @@ import type { Group } from '@switchboard/core/group';
 import type { Notice, NoticeAction } from './notices.js';
 import type { PoolView, Snapshot, WorkItemView } from '../runtime.js';
 
-// Imports only types and browser-safe core modules, so a browser bundle can import it through `@switchboard/hub/rows`.
+// Imports only types and browser-safe core modules, so a browser bundle can import it through `@switchboard/server/rows`.
 
 /** A short age such as `40s`, `5m`, `2h` or `3d`. */
 export function age(since: number, now: number): string {

@@ -37,7 +37,7 @@ describe('checkPlan', () => {
     const affected = checkPlan(loadWorkspaces(REPO), ['@switchboard/web']).affected;
 
     expect(affected.has('@switchboard/chrome')).toBe(true);
-    expect(affected.has('@switchboard/hub-app')).toBe(true);
+    expect(affected.has('@switchboard/server-app')).toBe(true);
     expect(affected.has('@switchboard/core')).toBe(false);
   });
 });
@@ -76,7 +76,7 @@ describe('workspaceGraph', () => {
     expect(workspaces.length).toBeGreaterThan(10);
     for (const w of workspaces) for (const d of w.deps) expect(at.get(d)).toBeLessThan(at.get(w.name)!);
     // Declared in package.json: the app carries the extension's build; the extension's test reads the page's theme.css.
-    expect(workspaces.find((w) => w.name === '@switchboard/hub-app')!.deps).toContain('@switchboard/chrome');
+    expect(workspaces.find((w) => w.name === '@switchboard/server-app')!.deps).toContain('@switchboard/chrome');
     expect(workspaces.find((w) => w.name === '@switchboard/chrome')!.deps).toContain('@switchboard/web');
   });
 });
@@ -100,7 +100,7 @@ describe('checkPlan in this repository', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/holder/src/index.ts']).touched);
 
-    expect([...plan.affected].sort()).toEqual(['@switchboard/claude', '@switchboard/core', '@switchboard/holder', '@switchboard/hub', '@switchboard/hub-app']);
+    expect([...plan.affected].sort()).toEqual(['@switchboard/claude', '@switchboard/core', '@switchboard/holder', '@switchboard/server', '@switchboard/server-app']);
   });
 
   it('refuses an unknown workspace', () => {

@@ -355,7 +355,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
   describe('a reply with a link the screen draws with its target', () => {
     // Session 311b1ad4's reply of 2026-11-22T21:12:38Z, which showed twice until its screen copy was withdrawn.
     const raw =
-      "The Changes list compares the worktree with the remote's main branch. It finds where the worktree's HEAD branched off `origin/HEAD`, which is normally `origin/main`, and falls back to `origin/main` or `origin/master`. From that commit (the merge base) to what's on disk now, it lists every committed, staged, unstaged and untracked change. If none of those remote branches exist, it shows only uncommitted changes.\n\nOne catch: the remote is the reference, not your local `main`. If local `main` has commits that aren't pushed yet, a worktree branched from it also shows those commits as changes. That's why everything looks like a big diff until you push. The code is at [changes.ts:280](file:///D:/git/switchboard/packages/hub/src/changes.ts#L280).\n\nShould the base be the local `main` instead, or whichever comes later of local `main` and `origin/main`?";
+      "The Changes list compares the worktree with the remote's main branch. It finds where the worktree's HEAD branched off `origin/HEAD`, which is normally `origin/main`, and falls back to `origin/main` or `origin/master`. From that commit (the merge base) to what's on disk now, it lists every committed, staged, unstaged and untracked change. If none of those remote branches exist, it shows only uncommitted changes.\n\nOne catch: the remote is the reference, not your local `main`. If local `main` has commits that aren't pushed yet, a worktree branched from it also shows those commits as changes. That's why everything looks like a big diff until you push. The code is at [changes.ts:280](file:///D:/git/switchboard/packages/server/src/changes.ts#L280).\n\nShould the base be the local `main` instead, or whichever comes later of local `main` and `origin/main`?";
     const drawn = [
       "● The Changes list compares the worktree with the remote's main branch. It finds",
       "  where the worktree's HEAD branched off `origin/HEAD`, which is normally",
@@ -368,7 +368,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
       "  has commits that aren't pushed yet, a worktree branched from it also shows",
       "  those commits as changes. That's why everything looks like a big diff until",
       "  you push. The code is at changes.ts:280",
-      "  (file:///D:/git/switchboard/packages/hub/src/changes.ts#L280).",
+      "  (file:///D:/git/switchboard/packages/server/src/changes.ts#L280).",
       "",
       "  Should the base be the local `main` instead, or whichever comes later of local",
       "  `main` and `origin/main`?",
@@ -376,11 +376,11 @@ it('confirms messages typed as one by their shared line, each in order with its 
 
     it('publishes no screen copy read after its transcript copy', () => {
       // The short one has its link within the letters that tell a redraw of a sent reply.
-      const short = 'See [changes.ts:280](file:///D:/git/switchboard/packages/hub/src/changes.ts#L280) for the base.';
+      const short = 'See [changes.ts:280](file:///D:/git/switchboard/packages/server/src/changes.ts#L280) for the base.';
 
       for (const [text, lines] of [
         [raw, drawn],
-        [short, ['● See changes.ts:280 (file:///D:/git/switchboard/packages/hub/src/changes.ts#L280) for the', '  base.']],
+        [short, ['● See changes.ts:280 (file:///D:/git/switchboard/packages/server/src/changes.ts#L280) for the', '  base.']],
       ] as const) {
         const { conversation, path, append, items, advance, logs } = setup();
 

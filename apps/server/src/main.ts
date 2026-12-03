@@ -6,11 +6,11 @@ import { linkKinds } from '@switchboard/core/linkKinds';
 import { githubIssue, githubPullRequest } from '@switchboard/github/links';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { ATTACH_TIMEOUT_MS, BUILT_IN_PROVIDERS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createHubApp, dropColourOverrides, logWriter, findHub, gitBashRoot, handledBody, holdSupervisorLock, HubSupervisor, isSnapshotWorker, pendingHandover, postToHub, readStopped, recordedHubPid, registerTitle, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, stopHub, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody } from '@switchboard/hub';
+import { ATTACH_TIMEOUT_MS, BUILT_IN_PROVIDERS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createHubApp, dropColourOverrides, logWriter, findHub, gitBashRoot, handledBody, holdSupervisorLock, HubSupervisor, isSnapshotWorker, pendingHandover, postToHub, readStopped, recordedHubPid, registerTitle, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, stopHub, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody } from '@switchboard/server';
 
 declare const __SWITCHBOARD_VERSION__: string | undefined;
 
-/** The esbuild builds (apps/hub/carried.cjs) define the version; the plain tsc build used by spawn tests does not. */
+/** The esbuild builds (apps/server/carried.cjs) define the version; the plain tsc build used by spawn tests does not. */
 const VERSION = typeof __SWITCHBOARD_VERSION__ === 'string' ? __SWITCHBOARD_VERSION__ : '0.0.0-dev';
 
 const REPORT_TIMEOUT_MS = 10_000;
@@ -313,7 +313,7 @@ async function web(home: string, rest: readonly string[]): Promise<number> {
 
 /**
  * Installs the release a build folder carries into the Switchboard folder (architecture.md § Hub lifecycle): the running hub restarts onto the hub bundle
- * once quiet, and `--wait` waits for that, as `hub.js restart` does. Run as `apps/hub/dist/install/hub.js install` (`npm run install-local`).
+ * once quiet, and `--wait` waits for that, as `hub.js restart` does. Run as `apps/server/dist/install/hub.js install` (`npm run install-local`).
  * Exit codes: 0 installed, 1 usage or not a build folder, 3 the release incomplete or not installed, leaving the installed hub bundle, or the
  * config folder not imported, 4 with `--wait`, the hub not restarted within 60 seconds.
  */
@@ -326,7 +326,7 @@ async function install(home: string, rest: readonly string[], bundle: string | u
   }
 
   if (!isBuildFolder(dist) || resolve(dist, 'hub.js') === resolve(hubBundlePath(home))) {
-    process.stderr.write(`Run the hub.js of a Switchboard build folder, such as apps/hub/dist/install; ${dist} carries no release manifest.\n`);
+    process.stderr.write(`Run the hub.js of a Switchboard build folder, such as apps/server/dist/install; ${dist} carries no release manifest.\n`);
     return 1;
   }
 

@@ -32,7 +32,7 @@ export async function runChecks(jobs, { cwd = process.cwd(), env = process.env, 
 
 /**
  * The unit tests of `projects` (every workspace when omitted) in one vitest run, or of `files` alone, without coverage. Named projects may have
- * none, as apps/hub has only integration tests; every workspace's run, or named files, must find some.
+ * none, as apps/server has only integration tests; every workspace's run, or named files, must find some.
  *
  * @param {{ projects?: string[], files?: string[], label?: string }} [options]
  */

@@ -9,7 +9,7 @@ import type { HolderRecord } from '@switchboard/holder';
 import { withoutRealAgents } from './hubProcess.js';
 
 /**
- * The Built holder tests (docs/testing.md), on a build folder that `folder` names once it is ready: apps/hub's standalone
+ * The Built holder tests (docs/testing.md), on a build folder that `folder` names once it is ready: apps/server's standalone
  * build, copied outside the checkout so no node_modules of the repository can be reached. Homes
  * go under `scratch`. The tests take the native binary out of the folder's holder build, so give them a copy.
  */

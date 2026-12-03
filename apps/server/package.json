@@ -1,5 +1,5 @@
 {
-  "name": "@switchboard/hub-app",
+  "name": "@switchboard/server-app",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
@@ -16,7 +16,7 @@
     "@switchboard/core": "*",
     "@switchboard/github": "*",
     "@switchboard/holder": "*",
-    "@switchboard/hub": "*"
+    "@switchboard/server": "*"
   },
   "devDependencies": {
     "@switchboard/chrome": "*",

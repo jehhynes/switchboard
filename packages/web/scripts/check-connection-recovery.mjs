@@ -38,7 +38,7 @@ const items = (id) => Array.from({ length: 30 }, (_, i) => [
   { type: 'message', id: 'm' + id + '-' + i, sessionId: 's' + id, workItemId: id, at: now - 100_000 + i * 2_000, ord: i * 2, provisional: false, withdrawn: false, origin: 'typed', text: 'Work item ' + id + ': message ' + i, delivery: 'sent', error: null },
   { type: 'reply', id: 'r' + id + '-' + i, sessionId: 's' + id, at: now - 99_000 + i * 2_000, ord: i * 2 + 1, provisional: false, kind: 'reply', answers: null, opening: 'Reply ' + i + ' about ' + titles[id - 1] + '.', rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: null },
 ]).flat();
-// The hub's answer to Settings' read of a settings.json that is not valid JSON (readSettingsFile in packages/hub/src/settings/config.ts).
+// The hub's answer to Settings' read of a settings.json that is not valid JSON (readSettingsFile in packages/server/src/settings/config.ts).
 // The hub's providers answer with neither CLI found.
 const providersAnswer = { defaultProvider: 'claude', providers: [], installed: [], models: {}, modelChoices: {}, error: 'Neither Claude nor Codex is installed.' };
 const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: null, error: 'settings.json is not valid JSON: Unexpected end of JSON input' }, providers: ['claude', 'codex'], templateVariables: [], sourceKinds: ['github'], sourceLabels: { github: 'GitHub' }, inUse: {}, enabled: {}, configDir: 'C:/Users/someone/.switchboard' };

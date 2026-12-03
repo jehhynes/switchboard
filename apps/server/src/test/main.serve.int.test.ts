@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { switchboardFolderOf } from '@switchboard/core';
-import { holdHubLock, releaseHubLock } from '@switchboard/hub';
+import { holdHubLock, releaseHubLock } from '@switchboard/server';
 import { describe, expect, it } from 'vitest';
 import { home, useTestHome, start, record, recorded, status, until, stopAndWait } from './hubProcess.js';
 

@@ -1,7 +1,7 @@
 // The inventory of implementation names (docs/testing.md), which `npm run verify` checks
 // against tools/implementation-names-inventory.json:
 //
-// - Imports: no source file imports an implementation package except files of a composition root (apps/hub, the tsc build's
+// - Imports: no source file imports an implementation package except files of a composition root (apps/server, the tsc build's
 //   snapshot worker script, and the page's and the extension's entry files that list link kinds) and tests, which assemble their subject. The inventory lists today's other importers; the list can only shrink.
 // - Known names: per workspace, the comparisons of shared code with an implementation's name or flag and the union types
 //   that name one. A workspace's count must not rise. Implementation packages and composition roots are not shared code.
@@ -18,7 +18,7 @@ import { loadWorkspaces } from './check-plan.mjs';
 export const INVENTORY = 'tools/implementation-names-inventory.json';
 export const IMPLEMENTATIONS = ['@switchboard/claude', '@switchboard/codex', '@switchboard/github', '@switchboard/zoho'];
 /** Composition roots: a workspace's dir, or one entry file of a workspace that is otherwise shared code. */
-export const COMPOSITION_ROOTS = ['apps/hub', 'packages/hub/src/read-model/snapshotWorkerMain.ts', 'packages/web/src/entry.ts', 'extensions/chrome/src/entry.ts'];
+export const COMPOSITION_ROOTS = ['apps/server', 'packages/server/src/read-model/snapshotWorkerMain.ts', 'packages/web/src/entry.ts', 'extensions/chrome/src/entry.ts'];
 const isRoot = (path) => COMPOSITION_ROOTS.some((root) => path === root || path.startsWith(`${root}/`));
 const NAMES = new Set(['claude', 'codex', 'github', 'zoho', 'adhoc', 'schedule', 'app-server']);
 const FLAGS = new Set(['codeMode', 'withoutCodeMode', 'execution']);

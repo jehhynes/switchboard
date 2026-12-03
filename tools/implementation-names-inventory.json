@@ -1,26 +1,26 @@
 {
   "imports": {
-    "packages/hub/src/app.ts": [
+    "packages/server/src/app.ts": [
       "@switchboard/claude",
       "@switchboard/github"
     ],
-    "packages/hub/src/conversation/claudeConversation.ts": [
+    "packages/server/src/conversation/claudeConversation.ts": [
       "@switchboard/claude"
     ],
-    "packages/hub/src/conversation/codexConversation.ts": [
+    "packages/server/src/conversation/codexConversation.ts": [
       "@switchboard/codex"
     ],
-    "packages/hub/src/conversation/sessionTitles.ts": [
+    "packages/server/src/conversation/sessionTitles.ts": [
       "@switchboard/claude"
     ],
-    "packages/hub/src/runtime.ts": [
+    "packages/server/src/runtime.ts": [
       "@switchboard/claude",
       "@switchboard/codex"
     ],
-    "packages/hub/src/sessions/codexTerminal.ts": [
+    "packages/server/src/sessions/codexTerminal.ts": [
       "@switchboard/claude"
     ],
-    "packages/hub/src/sources/plugins.ts": [
+    "packages/server/src/sources/plugins.ts": [
       "@switchboard/github",
       "@switchboard/zoho"
     ]
@@ -31,8 +31,8 @@
     "packages/conversation": 1,
     "packages/core": 40,
     "packages/holder": 0,
-    "packages/hub": 52,
     "packages/protocol": 0,
+    "packages/server": 52,
     "packages/web": 6
   }
 }

@@ -1,5 +1,5 @@
 // The History view's model (PRD R59), which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
-// bundle can import it through `@switchboard/hub/history`. Events with a typed fact are worded by the fact's formatter (target-architecture.md
+// bundle can import it through `@switchboard/server/history`. Events with a typed fact are worded by the fact's formatter (target-architecture.md
 // § 4.3), and so are events logged before facts, or refused, whose type records one now (`loggedFact`); the switches below word the rest, and
 // the changes, from their type, detail and changes.
 import type { ConversationState, HistoryCategory, HistoryChange, HistoryEvent, HistoryFact, HistoryLine, Session, ProviderSessionView, SessionObservation, SessionState, TicketHistory, WorkItemStatus } from '@switchboard/core';

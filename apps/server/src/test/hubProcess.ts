@@ -23,7 +23,7 @@ const RELEASE_PARTS: Record<string, string[]> = {
 };
 
 /**
- * Writes a build folder as apps/hub/carried.cjs does, with the given hub bundle, a holder build and stubs for the other parts, and its
+ * Writes a build folder as apps/server/carried.cjs does, with the given hub bundle, a holder build and stubs for the other parts, and its
  * release manifest. Call it again after changing a file, to list the new content.
  */
 export function writeBuildFolder(dist: string, hub: string, holderBuild = '0123456789abcdef'): void {

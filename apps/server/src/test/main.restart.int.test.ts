@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { hubBundlePath, hubLogPath, hubRecordPath, switchboardFolderOf } from '@switchboard/core';
-import { buildOf, runServer, vscodeSettingsPath } from '@switchboard/hub';
+import { buildOf, runServer, vscodeSettingsPath } from '@switchboard/server';
 import { describe, expect, it } from 'vitest';
 import { main, home, useTestHome, writeBuildFolder, start, launch, record, recorded, until, stopAndWait, pageStreamStatus, pageCookie, get, hubLog } from './hubProcess.js';
 
@@ -182,7 +182,7 @@ describe('hub entry point', () => {
     const refused = await start('install').exited;
 
     expect(refused.code).toBe(1);
-    expect(refused.stderr).toBe(`Run the hub.js of a Switchboard build folder, such as apps/hub/dist/install; ${dirname(main)} carries no release manifest.\n`);
+    expect(refused.stderr).toBe(`Run the hub.js of a Switchboard build folder, such as apps/server/dist/install; ${dirname(main)} carries no release manifest.\n`);
     expect(await start('install', '--now').exited).toMatchObject({ code: 1, stderr: 'Usage: <build folder>/hub.js install [--wait] [--home=<dir>]\n' });
 
     const dist = join(home, 'extension', 'dist');

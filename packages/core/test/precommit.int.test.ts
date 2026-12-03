@@ -16,7 +16,7 @@ const gitTimeout = { timeout: ciTimeouts.testTimeout ?? (process.platform === 'w
 describe('the pre-commit hook with only workspace files staged', gitTimeout, () => {
   const PRECOMMIT = fileURLToPath(new URL('../../../tools/precommit.mjs', import.meta.url));
   // The hook's `narrow` list names web and hub.
-  const WORKSPACES = { 'packages/core': '@switchboard/core', 'packages/web': '@switchboard/web', 'packages/hub': '@switchboard/hub', 'packages/claude': '@switchboard/claude' };
+  const WORKSPACES = { 'packages/core': '@switchboard/core', 'packages/web': '@switchboard/web', 'packages/server': '@switchboard/server', 'packages/claude': '@switchboard/claude' };
 
   /**
    * A scratch repository with four workspaces that have no build, typecheck or test scripts, its inventory of
@@ -56,7 +56,7 @@ describe('the pre-commit hook with only workspace files staged', gitTimeout, () 
 
     expect(status).toBe(1);
     expect(output).toContain(`pre-commit: the inventory of implementation names, ${INVENTORY}, does not match`);
-    expect(output).toContain('packages/web/src/a.ts imports @switchboard/claude; only a composition root (apps/hub, packages/hub/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package');
+    expect(output).toContain('packages/web/src/a.ts imports @switchboard/claude; only a composition root (apps/server, packages/server/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package');
   });
 
   it('fails on the raised count when a staged workspace file compares with an implementation name', () => {

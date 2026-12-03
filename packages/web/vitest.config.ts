@@ -6,7 +6,7 @@ import { ciTimeouts } from '../../tools/vitest-timeouts.js';
 
 lowPriority();
 
-// The page's model and DOM run in jsdom; the hub's routes are tested in packages/hub.
+// The page's model and DOM run in jsdom; the hub's routes are tested in packages/server.
 export default defineConfig({
   ...sourceResolution,
   // The page's .tsx parts are Preact components, compiled as build.mjs compiles them.

@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hubBundlePath, switchboardFolderOf } from '@switchboard/core';
-import { HolderLink, buildOf } from '@switchboard/hub';
-import type { HolderConnection } from '@switchboard/hub';
+import { HolderLink, buildOf } from '@switchboard/server';
+import type { HolderConnection } from '@switchboard/server';
 import { PROTOCOL, parseHolderRecord, recordPath } from '@switchboard/holder';
 import { describeBuiltPrograms } from './builtPrograms.js';
 
-// apps/hub's standalone build, which npm run build writes and npm run install-local installs, copied outside the checkout so no node_modules of
+// apps/server's standalone build, which npm run build writes and npm run install-local installs, copied outside the checkout so no node_modules of
 // the repository can be reached.
 const BUILD = join(import.meta.dirname, '..', '..', 'dist', 'install');
 let root: string;
@@ -50,7 +50,7 @@ function alive(pid: number): boolean {
 const manifestBuild =(dir: string): string => (JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { build: string }).build;
 
 describe('the standalone build (npm run install-local)', () => {
-  it('runs in place, as npm run install-local runs it, although apps/hub makes .js files modules', async () => {
+  it('runs in place, as npm run install-local runs it, although apps/server makes .js files modules', async () => {
     const usage = await run([join(BUILD, 'hub.js'), 'install', '--now', `--home=${join(root, 'home-usage')}`]);
 
     expect(usage).toMatchObject({ code: 1, stdout: '', stderr: 'Usage: <build folder>/hub.js install [--wait] [--home=<dir>]\n' });
