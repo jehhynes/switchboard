@@ -1,9 +1,10 @@
 import type { HistoryLine } from './historyLine.js';
-import { MARK_ICONS } from '../list/group.js';
+import { MARK_ICONS, PERMISSION_PROMPT, START_PROMPT } from '../list/group.js';
+import type { SessionState } from '../model.js';
 import { timeAt } from '../time.js';
 
-// The facts a session's start, stop and usage limit record and their History entries, kept apart from the flow so History's formatters import
-// no settings or flow code.
+// The facts a session's start, stop, usage limit and observed state record and their History entries, kept apart from the flow so History's
+// formatters import no settings or flow code.
 
 /** A usage limit as History keeps it: its reset, and whether Claude Code waits for it itself (architecture.md § Rate limits). */
 export interface LimitFact {
@@ -23,6 +24,26 @@ export type SessionFact =
   /** `error`: why the hub could not type the continue text; null when it did (PRD R111). */
   | { type: 'limit-attempted'; attempt: number; error: string | null }
   | { type: 'limit-skipped' };
+
+/**
+ * What a marker or roster read changed in one session of the work item `workItemId`: its state, before and after, with its detail, such as what
+ * a waiting session waits on, only when that changed (PRD R41, R70); or its copy, which a fork replaced (PRD R78).
+ */
+export type SessionObservation =
+  | { sessionId: string; workItemId: number; state: [SessionState, SessionState]; detail?: [string | null, string | null] }
+  /** `retired`: the short ID of the copy the fork retired; `shortId`: the fork's. */
+  | { sessionId: string; workItemId: number; retired: string; shortId: string };
+
+/**
+ * The sessions a hook marker or a roster read changed, in the order it changed them. `limit`: the usage limit a marker's turn ended at; a
+ * marker's failed `rate_limit` turn with none is a limit with no reset time, as the flow reads it (architecture.md § Rate limits).
+ */
+export interface ObservedFact {
+  type: 'observed';
+  from: 'marker' | 'roster';
+  limit: LimitFact | null;
+  sessions: SessionObservation[];
+}
 
 /** How the entry names the event's session: `session abc12345`, or `the session` before it has a short ID, and its mode, such as ` in Code Mode`. */
 export interface SessionNames {
@@ -65,4 +86,54 @@ export function sessionLine(fact: SessionFact, session: SessionNames, now: numbe
     case 'limit-skipped':
       return { category: 'session', icon: 'circle-slash', text: `Switchboard left ${name} to you after its usage limit, because you typed in it`, says: ['status', 'error'] };
   }
+}
+
+/** How each state's entry ends after the session's name. */
+const STATE_TEXTS: Partial<Record<SessionState, { text: string; icon: string }>> = {
+  running: { text: ' is working', icon: 'play-circle' },
+  waiting: { text: ' is waiting for you', icon: 'question' },
+  idle: { text: ' finished its turn', icon: 'debug-pause' },
+  failed: { text: "'s turn failed", icon: 'error' },
+  ended: { text: ' ended', icon: 'circle-slash' },
+};
+
+/**
+ * The entry of an observed fact for the work item `workItemId`, from the first session of it the fact changed, or null when it changed none;
+ * `sessionName` names a session as it was at the event, and `now` words a limit's reset.
+ */
+export function observedLine(fact: ObservedFact, workItemId: number | null, sessionName: (sessionId: string) => string, now: number): HistoryLine | null {
+  const seen = fact.sessions.find((session) => session.workItemId === workItemId);
+
+  if (seen === undefined) {
+    return null;
+  }
+
+  // A fork replaced the session (PRD R78); the state it took shows as a line.
+  if ('retired' in seen) {
+    return { category: 'session', icon: 'repo-forked', text: `The session continues in fork ${seen.shortId}`, detail: `Session ${seen.retired} is retired.`, says: ['nativeSessionId', 'shortId'] };
+  }
+
+  const name = capital(sessionName(seen.sessionId));
+  const state = seen.state[1];
+  // The detail the session gave with its state, when it changed.
+  const said = seen.detail?.[1] ?? null;
+  const says = ['state', 'stateDetail'];
+
+  // A waiting session's detail names what it waits on, not text to show (PRD R41, R70).
+  if (state === 'waiting' && said === START_PROMPT) {
+    return { category: 'session', icon: 'question', text: `${name} is waiting on a prompt before it starts`, detail: null, says };
+  }
+
+  if (state === 'waiting' && said === PERMISSION_PROMPT) {
+    return { category: 'session', icon: 'shield', text: `${name} is waiting on a permission prompt`, detail: null, says };
+  }
+
+  // A turn that ended at a usage or rate limit waits for its reset, so it is a warning, not a failure (architecture.md § Rate limits).
+  if (fact.from === 'marker' && (fact.limit !== null || (state === 'failed' && said === 'rate_limit'))) {
+    return { category: 'session', icon: MARK_ICONS.limited, text: `${name} stopped at a usage limit`, detail: limitText(fact.limit ?? {}, now), tone: 'warning', says };
+  }
+
+  const known = STATE_TEXTS[state];
+
+  return { category: 'session', icon: known?.icon ?? 'terminal', text: known === undefined ? `${name}: ${state}` : `${name}${known.text}`, detail: said || null, says };
 }

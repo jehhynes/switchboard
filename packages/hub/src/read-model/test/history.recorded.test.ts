@@ -389,6 +389,9 @@ function observationRun(): Run {
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
   run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: 'Which branch?' });
   run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: 'Which file?' });
+  // Two details the log clips to the same text.
+  run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: `${'Which file? '.repeat(200)}A` });
+  run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: `${'Which file? '.repeat(200)}B` });
   run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
   run.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null, limit: { ...USAGE, cli: false } });
   run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
@@ -470,6 +473,7 @@ describe('History of recorded runs', () => {
 
   it('words those runs from the facts their transitions recorded, and a refusal or a late result from its event', () => {
     const facts = (run: Run, ticketId: number) => run.store.ticketHistory(ticketId)!.events.filter((event) => event.type !== 'wake').map((event) => `${event.type}: ${event.fact?.type ?? '-'}`);
+    const wakes = (run: Run, ticketId: number) => run.store.ticketHistory(ticketId)!.events.filter((event) => event.type === 'wake').map((event) => `${event.type}: ${event.fact?.type ?? '-'}`);
 
     expect(facts(workRun(), 1)).toEqual([
       'poll: -',
@@ -496,18 +500,18 @@ describe('History of recorded runs', () => {
       'report: report',
       'report: report',
     ]);
-    // A refused Approve, and the session observations that hold and restore the approval, are worded from their events.
+    // A refused Approve is worded from its event; the markers that hold and restore the approval record what they observed.
     expect(facts(approvalRun(), 1)).toEqual([
       'poll: -',
       'triage-succeeded: triaged',
       'start: started',
       'session-started: session-started',
       'report: report',
-      'marker: -',
-      'marker: -',
+      'marker: observed',
+      'marker: observed',
       'approve: -',
-      'marker: -',
-      'marker: -',
+      'marker: observed',
+      'marker: observed',
       'stop: stop-asked',
       'stop-succeeded: stopped',
       'approve: approved',
@@ -517,7 +521,7 @@ describe('History of recorded runs', () => {
     // A done report records its fact; a done check's second read, stale or not, is worded from its changes.
     expect(facts(doneCheckRun(), 1).slice(-3)).toEqual(['session-started: session-started', 'report: report', 'done-checked: -']);
     expect(facts(doneCheckRun(), 2).slice(-2)).toEqual(['report: report', 'report: report']);
-    expect(facts(approvalRun(), 2).slice(-5)).toEqual(['session-started: session-started', 'report: report', 'marker: -', 'mark-done: marked-done', 'reopen: reopened']);
+    expect(facts(approvalRun(), 2).slice(-5)).toEqual(['session-started: session-started', 'report: report', 'marker: observed', 'mark-done: marked-done', 'reopen: reopened']);
     // A refused handoff and a refused follow-up are worded from their events.
     expect(facts(handoffRun(), 1).slice(-7)).toEqual(['report: -', 'report: report', 'report: report', 'report: report', 'report: -', 'report: report', 'report: report']);
     expect(facts(handoffRun(), 2)).toEqual(['report: report']);
@@ -530,22 +534,22 @@ describe('History of recorded runs', () => {
     expect(facts(poolRun(), 2)).toEqual(['poll: -', 'triage-failed: triage-failed', 'retriage-pool: pool-retriaged', 'triage-succeeded: triaged', 'pick: picked']);
     expect(facts(poolRun(), 4).at(-1)).toBe('triage-succeeded: triaged');
     expect(facts(handledRun(), 2).at(-1)).toBe('poll: handled-released');
-    // Session starts, stops and limits, and the operator's commands, record their facts; a refused command and the session's observations are worded from their events.
+    // Session starts, stops, limits and observations, and the operator's commands, record their facts; a refused command is worded from its event.
     expect(facts(sessionRun(), 1).slice(2)).toEqual([
       'start: started',
       'session-started: session-started',
-      'marker: -',
-      'marker: -',
-      'marker: -',
+      'marker: observed',
+      'marker: observed',
+      'marker: observed',
       'limit-attempt: limit-attempted',
       'limit-attempt: limit-attempted',
       'limit-skipped: limit-skipped',
-      'marker: -',
-      'marker: -',
-      'marker: -',
-      'marker: -',
+      'marker: observed',
+      'marker: observed',
+      'marker: observed',
+      'marker: observed',
       'limit-found: limit-found',
-      'roster: -',
+      'roster: observed',
       'stop-failed: stop-failed',
       'stop-succeeded: stopped',
       'held-resumed: held-resumed',
@@ -556,7 +560,7 @@ describe('History of recorded runs', () => {
       'retry: retried',
       'retry: -',
       'session-started: session-started',
-      'marker: -',
+      'marker: observed',
       'stop: stop-asked',
       'stop-failed: stop-failed',
       'stop: stop-asked',
@@ -565,8 +569,32 @@ describe('History of recorded runs', () => {
     ]);
     expect(facts(sessionRun(), 3)).toEqual(['poll: -', 'delete: deleted']);
     expect(facts(sessionRun(), 4).slice(-2)).toEqual(['mark-done: marked-done', 'start: -']);
-    expect(facts(adhocRun(), 1).slice(0, 2)).toEqual(['adhoc: adhoc-created', 'session-started: session-started']);
+    // A ticket report records whether it moved the work; a refused one is worded from its event.
+    expect(facts(adhocRun(), 1).slice(0, 6)).toEqual(['adhoc: adhoc-created', 'session-started: session-started', 'ticket: ticket-reported', 'ticket: ticket-reported', 'ticket: -', 'worktree-found: worktree-found']);
     expect(facts(adhocRun(), 2)).toEqual(['register: registered']);
-    expect(facts(scheduleRun(), 1).slice(-3)).toEqual(['run-schedule: schedule-run', 'schedule: -', 'schedule: -']);
+    expect(facts(adhocRun(), 3)).toEqual(['handled: handled-reported', 'handled: handled-reported']);
+    // A schedule's first sighting is worded from its changes.
+    expect(facts(scheduleRun(), 1)).toEqual(['schedule: -', 'schedule: schedule-due', 'tick: -', 'session-started: session-started', 'schedule: schedule-due', 'report: report', 'run-schedule: schedule-run', 'schedule: schedule-changed', 'schedule: schedule-removed']);
+    // The hub's observations with no fact yet, such as a start that waits or a lost holder, are worded from their changes.
+    expect(facts(observationRun(), 1).slice(4)).toEqual(['marker: observed', 'marker: observed', 'marker: observed', 'marker: observed', 'marker: observed', 'marker: observed', 'marker: observed', 'roster: observed', 'roster: observed']);
+    expect(facts(observationRun(), 2).slice(3)).toEqual(['session-start-pending: -', 'session-started: session-started', 'roster: observed', 'roster: observed']);
+    expect(facts(observationRun(), 3).slice(-2)).toEqual(['marker: observed', 'holder-lost: -']);
+    expect(facts(handledEndRun(), 2)).toEqual(['handled: handled-reported', 'handled: -', 'worktree-found: worktree-found', 'mark-done: marked-done']);
+    expect(wakes(adhocRun(), 1)).toEqual(['wake: snooze-ended']);
+
+    // One roster read records each session it changed, on either ticket, with its state before and after; a roster's limit reading is not a marker's.
+    const roster = observationRun().store.ticketHistory(2)!.events.find((event) => event.type === 'roster')!;
+
+    expect(roster.fact).toEqual({
+      type: 'observed',
+      from: 'roster',
+      limit: null,
+      sessions: [
+        { sessionId: 's1', workItemId: 1, state: ['running', 'failed'], detail: [null, 'rate_limit'] },
+        { sessionId: 's2', workItemId: 2, state: ['running', 'waiting'], detail: [null, PERMISSION_PROMPT] },
+      ],
+    });
+    // A fork records the copy it retired.
+    expect(sessionRun().store.ticketHistory(1)!.events.find((event) => event.type === 'roster')!.fact).toEqual({ type: 'observed', from: 'roster', limit: null, sessions: [{ sessionId: 's1', workItemId: 1, retired: 'abc12345', shortId: 'fff00000' }] });
   });
 });

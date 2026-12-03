@@ -264,23 +264,33 @@ describe('pick (PRD R48)', () => {
 });
 
 describe('History (PRD R59)', () => {
+  // Names a ticket as the test can tell apart, with an ad-hoc ticket's folder.
+  const key = (ticket: { source: string; sourceKey: string; repoRoot?: string }) => `${ticket.source}/${ticket.sourceKey}${ticket.repoRoot === undefined ? '' : ` in ${ticket.repoRoot}`}`;
+
   it("words a pick with the operator's playbook and guidance, and a pool ticket's new triage", () => {
-    expect(assignmentLine({ type: 'picked', playbook: null, guidance: null }, 4)).toEqual({ category: 'you', icon: 'pin', text: 'You picked it from the pool', tone: 'accent' });
-    expect(assignmentLine({ type: 'picked', playbook: 'support:defect', guidance: 'Read the last note first.' }, 4)).toEqual({
+    expect(assignmentLine({ type: 'picked', playbook: null, guidance: null }, 4, key)).toEqual({ category: 'you', icon: 'pin', text: 'You picked it from the pool', tone: 'accent' });
+    expect(assignmentLine({ type: 'picked', playbook: 'support:defect', guidance: 'Read the last note first.' }, 4, key)).toEqual({
       category: 'you',
       icon: 'pin',
       text: 'You picked it from the pool as support:defect with guidance',
       detail: 'Read the last note first.',
       tone: 'accent',
     });
-    expect(assignmentLine({ type: 'pool-retriaged' }, 4)).toEqual({ category: 'you', icon: 'filter', text: 'You asked to triage the pool ticket again', tone: 'accent' });
+    expect(assignmentLine({ type: 'pool-retriaged' }, 4, key)).toEqual({ category: 'you', icon: 'filter', text: 'You asked to triage the pool ticket again', tone: 'accent' });
   });
 
   it('words a released handled assignment on its own ticket only, saying the key it cleared (PRD R85)', () => {
     const fact = { type: 'handled-released', released: [{ ticketId: 5, reason: 'reassigned' }, { ticketId: 6, reason: 'unassigned' }] } as const satisfies AssignmentFact;
 
-    expect(assignmentLine(fact, 5)).toEqual({ category: 'ticket', icon: 'issues', text: 'Handled assignment ended: assigned again', says: ['handledAssignmentKey'] });
-    expect(assignmentLine(fact, 6)).toMatchObject({ text: 'Handled assignment ended: unassigned' });
-    expect(assignmentLine(fact, 7)).toBeNull();
+    expect(assignmentLine(fact, 5, key)).toEqual({ category: 'ticket', icon: 'issues', text: 'Handled assignment ended: assigned again', says: ['handledAssignmentKey'] });
+    expect(assignmentLine(fact, 6, key)).toMatchObject({ text: 'Handled assignment ended: unassigned' });
+    expect(assignmentLine(fact, 7, key)).toBeNull();
+  });
+
+  it("words a ticket report by the keys the hub names tickets with: a move from its ad-hoc ticket, or a request that moved nothing (PRD R83)", () => {
+    const report = { type: 'ticket-reported', source: 'github', sourceKey: '77', playbook: 'dev:fix' } as const;
+
+    expect(assignmentLine({ ...report, from: { sourceKey: '3', repoRoot: 'D:/git/app' } }, 4, key)).toEqual({ category: 'report', icon: 'issues', text: 'Moved this work from adhoc/3 in D:/git/app to github/77 as dev:fix', says: ['*'] });
+    expect(assignmentLine({ ...report, playbook: null, from: null }, 4, key)).toMatchObject({ text: 'Asked to move this work to github/77' });
   });
 });

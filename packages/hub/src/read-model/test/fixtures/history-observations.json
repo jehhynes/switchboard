@@ -10,8 +10,8 @@
       "playbook": "dev:fix",
       "facts": [
         "Yours since 9:00 AM",
-        "Waited on you 17m",
-        "1 work item, 1 session, 11m"
+        "Waited on you 19m",
+        "1 work item, 1 session, 13m"
       ],
       "links": [
         {
@@ -35,8 +35,8 @@
           "tone": "accent",
           "facts": [
             "Created 9:00 AM",
-            "1 session, 11m",
-            "Waited on you 17m (logged)"
+            "1 session, 13m",
+            "Waited on you 19m (logged)"
           ],
           "prompt": null,
           "entries": [
@@ -206,13 +206,28 @@
               "key": "10:1",
               "at": 1791378480000,
               "category": "session",
-              "icon": "play-circle",
-              "text": "Session abc12345 is working",
+              "icon": "question",
+              "text": "Session abc12345 is waiting for you",
               "lines": [],
-              "detail": null,
+              "detail": "Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which fi…",
               "shortId": "abc12345",
-              "links": [],
-              "tone": null,
+              "links": [
+                {
+                  "label": "Open in terminal",
+                  "icon": "terminal",
+                  "title": "Attach to session abc12345 in a terminal",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s1",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "codeMode": true,
+                    "session": "s1",
+                    "workItemId": 1
+                  }
+                }
+              ],
+              "tone": "warning",
               "reconstructed": false,
               "refused": null,
               "stateChange": true,
@@ -224,12 +239,27 @@
               "key": "11:1",
               "at": 1791378540000,
               "category": "session",
-              "icon": "sb-hourglass",
-              "text": "Session abc12345 stopped at a usage limit",
+              "icon": "question",
+              "text": "Session abc12345 is waiting for you",
               "lines": [],
-              "detail": "Resets 12:00 PM",
+              "detail": "Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which file? Which fi…",
               "shortId": "abc12345",
-              "links": [],
+              "links": [
+                {
+                  "label": "Open in terminal",
+                  "icon": "terminal",
+                  "title": "Attach to session abc12345 in a terminal",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s1",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "codeMode": true,
+                    "session": "s1",
+                    "workItemId": 1
+                  }
+                }
+              ],
               "tone": "warning",
               "reconstructed": false,
               "refused": null,
@@ -257,8 +287,44 @@
               "stage": false
             },
             {
-              "key": "16:1",
-              "at": 1791378840000,
+              "key": "13:1",
+              "at": 1791378660000,
+              "category": "session",
+              "icon": "sb-hourglass",
+              "text": "Session abc12345 stopped at a usage limit",
+              "lines": [],
+              "detail": "Resets 12:00 PM",
+              "shortId": "abc12345",
+              "links": [],
+              "tone": "warning",
+              "reconstructed": false,
+              "refused": null,
+              "stateChange": true,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "14:1",
+              "at": 1791378720000,
+              "category": "session",
+              "icon": "play-circle",
+              "text": "Session abc12345 is working",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": null,
+              "reconstructed": false,
+              "refused": null,
+              "stateChange": true,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "18:1",
+              "at": 1791378960000,
               "category": "session",
               "icon": "error",
               "text": "Session abc12345's turn failed",
@@ -275,8 +341,8 @@
               "stage": false
             },
             {
-              "key": "17:1",
-              "at": 1791378900000,
+              "key": "19:1",
+              "at": 1791379020000,
               "category": "session",
               "icon": "circle-slash",
               "text": "Session abc12345 ended",
@@ -340,7 +406,7 @@
       "playbook": "dev:fix",
       "facts": [
         "Yours since 9:00 AM",
-        "Waited on you 10m",
+        "Waited on you 12m",
         "1 work item, 1 session, 16m"
       ],
       "links": [
@@ -366,7 +432,7 @@
           "facts": [
             "Created 9:00 AM",
             "1 session, 16m",
-            "Waited on you 10m (logged)"
+            "Waited on you 12m (logged)"
           ],
           "prompt": null,
           "entries": [
@@ -411,8 +477,8 @@
               "stage": false
             },
             {
-              "key": "13:2",
-              "at": 1791378660000,
+              "key": "15:2",
+              "at": 1791378780000,
               "category": "you",
               "icon": "play",
               "text": "You started it",
@@ -434,8 +500,8 @@
               "stage": false
             },
             {
-              "key": "14:2",
-              "at": 1791378720000,
+              "key": "16:2",
+              "at": 1791378840000,
               "category": "session",
               "icon": "terminal",
               "text": "Warning: Waiting for the terminal.",
@@ -452,8 +518,8 @@
               "stage": false
             },
             {
-              "key": "15:2",
-              "at": 1791378780000,
+              "key": "17:2",
+              "at": 1791378900000,
               "category": "session",
               "icon": "terminal",
               "text": "Session def67890 started",
@@ -485,8 +551,8 @@
               "stage": false
             },
             {
-              "key": "16:2",
-              "at": 1791378840000,
+              "key": "18:2",
+              "at": 1791378960000,
               "category": "session",
               "icon": "shield",
               "text": "Session def67890 is waiting on a permission prompt",
@@ -518,8 +584,8 @@
               "stage": false
             },
             {
-              "key": "17:2",
-              "at": 1791378900000,
+              "key": "19:2",
+              "at": 1791379020000,
               "category": "session",
               "icon": "play-circle",
               "text": "Session def67890 is working",
@@ -580,7 +646,7 @@
       "playbook": "dev:fix",
       "facts": [
         "Yours since 9:00 AM",
-        "Waited on you 22m",
+        "Waited on you 24m",
         "1 work item, 1 session, 6m"
       ],
       "links": [
@@ -606,7 +672,7 @@
           "facts": [
             "Created 9:00 AM",
             "1 session, 6m",
-            "Waited on you 22m (logged)"
+            "Waited on you 24m (logged)"
           ],
           "prompt": null,
           "entries": [
@@ -651,8 +717,8 @@
               "stage": false
             },
             {
-              "key": "18:3",
-              "at": 1791379080000,
+              "key": "20:3",
+              "at": 1791379200000,
               "category": "you",
               "icon": "play",
               "text": "You started it",
@@ -674,8 +740,8 @@
               "stage": false
             },
             {
-              "key": "19:3",
-              "at": 1791379140000,
+              "key": "21:3",
+              "at": 1791379260000,
               "category": "session",
               "icon": "terminal",
               "text": "Session ccc33333 started",
@@ -707,8 +773,8 @@
               "stage": false
             },
             {
-              "key": "20:3",
-              "at": 1791379200000,
+              "key": "22:3",
+              "at": 1791379320000,
               "category": "session",
               "icon": "debug-pause",
               "text": "Session ccc33333 finished its turn",
@@ -727,8 +793,8 @@
               "stage": false
             },
             {
-              "key": "21:3",
-              "at": 1791379440000,
+              "key": "23:3",
+              "at": 1791379560000,
               "category": "session",
               "icon": "terminal",
               "text": "session ccc33333: idle → ended",

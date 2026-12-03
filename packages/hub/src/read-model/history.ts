@@ -2,14 +2,14 @@
 // bundle can import it through `@switchboard/hub/history`. Events with a typed fact are worded by the fact's formatter (target-architecture.md
 // § 4.3), and so are events logged before facts, or refused, whose type records one now (`loggedFact`); the switches below word the rest, and
 // the changes, from their type, detail and changes.
-import type { ConversationState, HistoryCategory, HistoryChange, HistoryEvent, HistoryFact, HistoryLine, Session, ProviderSessionView, TicketHistory, WorkItemStatus } from '@switchboard/core';
-import { factLine, limitText } from '@switchboard/core/facts';
-import { adhocLabel, DONE_WORDS, MARK_ICONS, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/core/group';
+import type { ConversationState, HistoryCategory, HistoryChange, HistoryEvent, HistoryFact, HistoryLine, Session, ProviderSessionView, SessionObservation, SessionState, TicketHistory, WorkItemStatus } from '@switchboard/core';
+import { factLine } from '@switchboard/core/facts';
+import { adhocLabel, DONE_WORDS } from '@switchboard/core/group';
 import { reportTools } from '@switchboard/core/reports';
 import type { Registry } from '@switchboard/core/registry';
 import type { ReportTool } from '@switchboard/core/reports';
 import { timeAt } from '@switchboard/core/time';
-import { shownKey, ticketKey } from './rows.js';
+import { shownKey } from './rows.js';
 
 /** The start of the outcome detail a done report waiting for the second read logged before its done check was a record (PRD R10), and its words. */
 const UNCONFIRMED_STORED = 'Waiting to read the ticket again';
@@ -145,13 +145,24 @@ const PLAIN_FACTS: Record<string, HistoryFact['type']> = {
   'session-started': 'session-started',
   'held-resumed': 'held-resumed',
   'limit-skipped': 'limit-skipped',
+  wake: 'snooze-ended',
 };
+
+/** What an entry's event changed in a session, from which an event logged before facts finds what a marker or roster read observed. */
+interface EntrySession {
+  /** The entry's work item; null for the ticket's own entry. */
+  workItemId: number | null;
+  /** The first change to a session's state, its detail or its copy. */
+  change: HistoryChange | undefined;
+  /** The session's state after the change, kept from earlier events when the change left it. */
+  state: string | undefined;
+}
 
 /**
  * The fact an event logged before facts, or refused, would record now, from its type and detail, so the fact's formatter words it; null for
  * a type that records none, or a detail no transition records, such as a refused comment's blank text.
  */
-function loggedFact(event: HistoryEvent, detail: Record<string, unknown>): HistoryFact | null {
+function loggedFact(event: HistoryEvent, detail: Record<string, unknown>, ticket: TicketHistory['ticket'], session: EntrySession): HistoryFact | null {
   const text = (key: string) => (typeof detail[key] === 'string' ? detail[key] : null);
   const plain = PLAIN_FACTS[event.type];
 
@@ -198,9 +209,49 @@ function loggedFact(event: HistoryEvent, detail: Record<string, unknown>): Histo
     }
     case 'limit-attempt':
       return { type: 'limit-attempted', attempt: detail['attempt'] as number, error: detail['error'] == null ? null : str(detail['error']) };
+    case 'handled':
+      return { type: 'handled-reported', release: detail['release'] === true };
+    // Only the move names the ad-hoc key; a refusal or a retry is a request.
+    case 'ticket':
+      return { type: 'ticket-reported', source: str(detail['source']), sourceKey: str(detail['sourceKey']), playbook: text('playbook'), from: typeof detail['adhocKey'] === 'string' ? { sourceKey: detail['adhocKey'], repoRoot: ticket.repoRoot } : null };
+    case 'worktree-found':
+      return { type: 'worktree-found', path: str(detail['path']), branch: str(detail['branch']) };
+    case 'schedule':
+      return detail['removed'] === true
+        ? { type: 'schedule-removed' }
+        : typeof detail['runs'] === 'string'
+          ? { type: 'schedule-changed', runs: detail['runs'] }
+          : typeof detail['dueAt'] === 'number'
+            ? { type: 'schedule-due', dueAt: detail['dueAt'], skipped: detail['skipped'] === true }
+            : null;
+    case 'marker':
+    case 'roster':
+      return observedFact(event.type, detail, session);
     default:
       return null;
   }
+}
+
+/** What a marker or roster read logged before facts observed, from the entry's first change to a session; null for an entry with none. */
+function observedFact(from: 'marker' | 'roster', detail: Record<string, unknown>, session: EntrySession): HistoryFact | null {
+  const { change, workItemId } = session;
+
+  // A session's changes are deleted with its work item, so its entry always has one.
+  if (change === undefined || change.sessionId === null || workItemId === null) {
+    return null;
+  }
+
+  const [retired, shortId] = change.fields['shortId'] ?? [];
+  const said = change.fields['stateDetail'] as [string | null, string | null] | undefined;
+  const state = str(session.state) as SessionState;
+  const reading = typeof detail['limit'] === 'object' && detail['limit'] !== null ? (detail['limit'] as Record<string, unknown>) : null;
+  const observed: SessionObservation =
+    typeof retired === 'string' && typeof shortId === 'string'
+      ? { sessionId: change.sessionId, workItemId, retired, shortId }
+      : { sessionId: change.sessionId, workItemId, state: [(change.fields['state']?.[0] ?? state) as SessionState, state], ...(said === undefined ? {} : { detail: said }) };
+  const limit = from === 'marker' && reading !== null ? { resetsAt: typeof reading['resetsAt'] === 'number' ? reading['resetsAt'] : null, cli: reading['cli'] === true } : null;
+
+  return { type: 'observed', from, limit, sessions: [observed] };
 }
 
 /** When (`timeAt`): `8:44 AM` on `now`'s day, else with the day, `Tue, Nov 24, 8:44 AM`. */
@@ -527,10 +578,10 @@ class Builder {
     // The event that ended the reporting work item is about another ticket, so this ticket's entry names only the release (PRD R85).
     const ended = workItemId === null && this.handledEnded(detail);
     const foreign = other && detail['childTicketId'] !== this.history.ticket.id && !ended;
-    const fact = foreign || ended ? null : (event.fact ?? loggedFact(event, detail));
+    const fact = foreign || ended ? null : (event.fact ?? loggedFact(event, detail, this.history.ticket, { workItemId, change: sessionChange, state }));
     const entry = ended
       ? { ...base, ...this.handledEndedHeadline(skip) }
-      : { ...base, ...(foreign ? { refused: null } : fact !== null ? this.fact(event, fact, skip) : this.headline(event, detail, skip, sessionChange, state)) };
+      : { ...base, ...(foreign ? { refused: null } : fact !== null ? this.fact(event, fact, workItemId, skip) : this.headline(event, detail, skip)) };
     // The change lines, then any lines the headline added after them.
     const lines = [...changes.flatMap((change) => this.changeLines(change, skip)), ...entry.lines];
 
@@ -592,7 +643,7 @@ class Builder {
   }
 
   /** The entry's text, category, icon and links from its event; fields its text covers go in `skip`. An empty text takes the first change's line. */
-  headline(event: HistoryEvent, detail: Record<string, unknown>, skip: Set<string>, sessionChange: HistoryChange | undefined, state: string | undefined): Partial<Entry> {
+  headline(event: HistoryEvent, detail: Record<string, unknown>, skip: Set<string>): Partial<Entry> {
     const command = OLD_COMMANDS[event.type];
 
     if (command !== undefined) {
@@ -605,66 +656,8 @@ class Builder {
       // A refused comment's blank text.
       case 'comment':
         return { category: 'you', icon: 'comment', text: 'You commented', tone: 'accent' };
-      case 'handled':
-        return { category: 'report', icon: 'issues', text: detail['release'] === true ? 'Released the handled assignment' : 'Registered the assignment as already handled' };
       case 'reconstructed':
         return this.reconstructed(event, detail);
-      // The ticket's own field changes are the move itself (PRD R83). Only the move notes the ad-hoc key; a refusal or a retry is a request.
-      case 'ticket': {
-        const target = `${ticketKey({ source: str(detail['source']), sourceKey: str(detail['sourceKey']) })}${detail['playbook'] ? ` as ${str(detail['playbook'])}` : ''}`;
-
-        skip.add('*');
-        return { category: 'report', icon: 'issues', text: typeof detail['adhocKey'] === 'string' ? `Moved this work from ${shownKey({ source: 'adhoc', sourceKey: detail['adhocKey'], repoRoot: this.history.ticket.repoRoot }, undefined)} to ${target}` : `Asked to move this work to ${target}` };
-      }
-      case 'marker':
-      case 'roster': {
-        if (sessionChange === undefined) {
-          return {};
-        }
-
-        const [from, to] = sessionChange.fields['shortId'] ?? [];
-
-        // A fork replaced the session (PRD R78); the state it took shows as a line.
-        if (typeof from === 'string' && typeof to === 'string') {
-          skip.add('nativeSessionId').add('shortId');
-          return { category: 'session', icon: 'repo-forked', text: `The session continues in fork ${to}`, detail: `Session ${from} is retired.` };
-        }
-
-        skip.add('state').add('stateDetail');
-
-        const name = capital(this.sessionName(sessionChange.sessionId));
-        const after = state;
-        const said = sessionChange.fields['stateDetail']?.[1];
-        const texts: Record<string, { text: string; icon: string }> = {
-          running: { text: `${name} is working`, icon: 'play-circle' },
-          waiting: { text: `${name} is waiting for you`, icon: 'question' },
-          idle: { text: `${name} finished its turn`, icon: 'debug-pause' },
-          failed: { text: `${name}'s turn failed`, icon: 'error' },
-          ended: { text: `${name} ended`, icon: 'circle-slash' },
-        };
-        // A waiting session's detail names what it waits on, not text to show (PRD R41, R70).
-        const prompts: Record<string, { text: string; icon: string }> = {
-          [START_PROMPT]: { text: `${name} is waiting on a prompt before it starts`, icon: 'question' },
-          [PERMISSION_PROMPT]: { text: `${name} is waiting on a permission prompt`, icon: 'shield' },
-        };
-        const prompt = after === 'waiting' && typeof said === 'string' ? prompts[said] : undefined;
-
-        if (prompt !== undefined) {
-          return { category: 'session', ...prompt, detail: null };
-        }
-
-        // A turn that ended at a usage or rate limit waits for its reset, so it is a warning, not a failure (architecture.md § Rate limits).
-        // A failed rate_limit turn with no reading is a usage limit with no reset time, as the flow reads it.
-        if (event.type === 'marker' && ((typeof detail['limit'] === 'object' && detail['limit'] !== null) || (after === 'failed' && said === 'rate_limit'))) {
-          const limit = typeof detail['limit'] === 'object' && detail['limit'] !== null ? (detail['limit'] as Record<string, unknown>) : {};
-
-          return { category: 'session', icon: MARK_ICONS.limited, text: `${name} stopped at a usage limit`, detail: limitText(limit, Date.now()), tone: 'warning' };
-        }
-
-        const known = texts[str(after)] ?? { text: `${name}: ${str(after)}`, icon: 'terminal' };
-
-        return { category: 'session', ...known, detail: said ? str(said) : null };
-      }
       // The text says the session stopped to open its question.
       case 'stop-succeeded':
         skip.add('state').add('released').add('outcome');
@@ -680,44 +673,23 @@ class Builder {
       case 'reply-failed':
         skip.add('error');
         return { category: 'session', icon: 'error', text: 'Sending your answer failed', detail: str(detail['message']), tone: 'error' };
-      case 'worktree-found':
-        skip.add('*');
-        return {
-          category: 'ticket',
-          icon: 'repo',
-          text: `Found the worktree ${str(detail['path'])}${detail['branch'] ? ` (${str(detail['branch'])})` : ''}`,
-          links: [{ label: 'Open', icon: 'folder-opened', title: str(detail['path']), open: { type: 'openFolder', path: str(detail['path']) } }],
-        };
-      case 'wake':
-        skip.add('snoozed');
-        return { category: 'ticket', icon: 'bell', text: 'Snooze ended' };
-      // A schedule's change of title, directory or timing, or its removal, has no headline; its lines say it, the timing's after the change lines (PRD R82).
-      case 'schedule':
-        if (detail['removed'] === true) {
-          return { lines: ['The schedule was removed from settings.json'] };
-        }
-
-        if (typeof detail['runs'] === 'string') {
-          return { lines: [`Runs ${detail['runs']}`] };
-        }
-
-        if (typeof detail['dueAt'] !== 'number') {
-          return {};
-        }
-
-        return detail['skipped'] === true
-          ? { category: 'ticket', icon: 'calendar', text: `The schedule came due at ${timeText(detail['dueAt'])}; it made no work item, because one is still open`, tone: 'warning' }
-          : { category: 'ticket', icon: 'calendar', text: `The schedule came due at ${timeText(detail['dueAt'])}` };
       default:
         return {};
     }
   }
 
   /** The headline of an event from its fact's formatter; none when the fact does not concern this ticket. */
-  fact(event: HistoryEvent, fact: HistoryFact, skip: Set<string>): Partial<Entry> {
-    // Against the clock, as `timeText` words the times of events without a fact.
-    const session = { name: this.sessionName(event.sessionId), mode: this.sessionMode(event.sessionId) };
-    const line = factLine(fact, { ticketId: this.history.ticket.id, now: Date.now(), reports: this.reports, session });
+  fact(event: HistoryEvent, fact: HistoryFact, workItemId: number | null, skip: Set<string>): Partial<Entry> {
+    const line = factLine(fact, {
+      ticketId: this.history.ticket.id,
+      workItemId,
+      // Against the clock, as `timeText` words the times of events without a fact.
+      now: Date.now(),
+      reports: this.reports,
+      session: { name: this.sessionName(event.sessionId), mode: this.sessionMode(event.sessionId) },
+      sessionName: (sessionId) => this.sessionName(sessionId),
+      key: (ticket) => shownKey(ticket, undefined),
+    });
 
     return line === null ? {} : this.line(line, skip);
   }
@@ -726,6 +698,10 @@ class Builder {
   line(line: HistoryLine, skip: Set<string>): Partial<Entry> {
     for (const field of line.says ?? []) {
       skip.add(field);
+    }
+
+    if (line.text === '') {
+      return { lines: [...(line.lines ?? [])] };
     }
 
     const links = [
@@ -741,6 +717,7 @@ class Builder {
       ...(line.tone === undefined ? {} : { tone: line.tone }),
       ...(line.detail === undefined ? {} : { detail: line.detail }),
       ...(links.length === 0 ? {} : { links }),
+      ...(line.lines === undefined ? {} : { lines: [...line.lines] }),
     };
   }
 

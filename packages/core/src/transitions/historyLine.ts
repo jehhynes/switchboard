@@ -15,6 +15,8 @@ export interface HistoryLine {
   folder?: string;
   /** A stage report's entry, which names the state the report stored. */
   stage?: true;
+  /** Lines shown after the event's change lines. An empty `text` has no headline of its own, so the entry's first line heads it. */
+  lines?: readonly string[];
   /** The fields of the event's changes the line already says, or `*` for all, which History does not list again. */
   says?: readonly string[];
 }

@@ -15,7 +15,8 @@ import type { StatusPatch } from './domain.js';
 import { keptWhenDone, returnsToApproval } from './approval.js';
 import type { ApproveEvent } from './approval.js';
 import type { CommandFact } from './commandHistory.js';
-import type { SessionFact } from './sessionHistory.js';
+import type { HistoryFact } from './facts.js';
+import type { SessionFact, SessionObservation } from './sessionHistory.js';
 import { applyApprove } from './approvalStore.js';
 import type { OperatorActionEvent } from './operatorActions.js';
 import { applyOperatorAction } from './operatorActionsStore.js';
@@ -484,8 +485,11 @@ const PLAIN_FACTS: Partial<Record<FlowEvent['type'], CommandFact | SessionFact>>
   'limit-skipped': { type: 'limit-skipped' },
 };
 
-/** The History fact an event of a transition the flow still handles records, from the event as it arrived; null for one that records none. */
-function factOf(store: Store, event: FlowEvent): CommandFact | SessionFact | null {
+/**
+ * The History fact an event of a transition the flow still handles records, from the event as it arrived; null for one that records none, or
+ * whose fact is known only once applied, such as a marker's.
+ */
+function factOf(store: Store, event: FlowEvent): HistoryFact | null {
   switch (event.type) {
     case 'start':
       return { type: 'started', playbook: event.playbook ?? null, guidance: textOf(event.guidance), prompt: editedPrompt(store, event.workItemId, event.prompt) };
@@ -499,6 +503,10 @@ function factOf(store: Store, event: FlowEvent): CommandFact | SessionFact | nul
       return { type: 'limit-found', limit: { resetsAt: event.limit.resetsAt, cli: event.limit.cli } };
     case 'limit-attempt':
       return { type: 'limit-attempted', attempt: (store.sessions.session(event.sessionId)?.rateLimit?.attempts ?? 0) + 1, error: event.error };
+    case 'handled':
+      return { type: 'handled-reported', release: event.release };
+    case 'worktree-found':
+      return { type: 'worktree-found', path: event.path, branch: event.branch };
     default:
       return PLAIN_FACTS[event.type] ?? null;
   }
@@ -572,13 +580,17 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
     store.beginEvent({ at: context.now, type: 'wake', actor: 'hub', ticketId: null, workItemId: null, sessionId: null, detail: null });
     flow.wake();
 
+    if (store.eventLogged()) {
+      store.recordFact({ type: 'snooze-ended' });
+    }
+
     // The hub ticks every minute, so a schedule's run starts within a minute of its time (PRD R82).
     if (event.type === 'tick') {
       flow.runSchedules();
     }
 
     const record = eventRecord(store, event, context.now);
-    const fact = factOf(store, event);
+    const known = factOf(store, event);
 
     store.beginEvent(record, { logWithoutChanges: ALWAYS_LOGGED.has(event.type) && record.ticketId !== null });
 
@@ -596,6 +608,8 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
     flow.endUnownedHandling();
     flow.schedule();
 
+    const fact = known ?? flow.fact;
+
     // A refused event keeps the words of its type and detail; an event that changed nothing and is not always logged has no entry to word.
     if (fact !== null && store.eventLogged()) {
       store.recordFact(fact);
@@ -609,6 +623,10 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
 
 class Flow {
   readonly actions: FlowAction[] = [];
+  /** The History fact of a transition whose fact is known only once applied, such as what a marker changed. */
+  fact: HistoryFact | null = null;
+  /** The sessions a marker or roster read changed, in order. */
+  readonly #observed: SessionObservation[] = [];
 
   constructor(
     private readonly store: Store,
@@ -647,9 +665,11 @@ class Flow {
       case 'session-start-failed':
         return this.sessionStartFailed(event.sessionId, event.message);
       case 'roster':
-        return this.roster(event.sessions, event.checked, event.forks ?? []);
+        this.roster(event.sessions, event.checked, event.forks ?? []);
+        return this.observed('roster', null);
       case 'marker':
-        return this.marker(event.sessionId, event.state, event.detail, event.limit ?? null);
+        this.marker(event.sessionId, event.state, event.detail, event.limit ?? null);
+        return this.observed('marker', event.limit ?? null);
       case 'limit-found':
         return this.limitFound(event.sessionId, event.limit);
       case 'limit-attempt':
@@ -914,8 +934,11 @@ class Flow {
     const session = this.session(event.sessionId);
     const item = this.store.work.workItem(session.workItemId)!;
     const ticket = this.store.work.ticket(item.ticketId)!;
+    const reported = { type: 'ticket-reported', source: event.source, sourceKey: event.sourceKey, playbook: event.playbook } as const;
+
     // A retry after a lost reply.
     if (ticket.source === event.source && ticket.sourceKey === event.sourceKey) {
+      this.fact = { ...reported, from: null };
       return;
     }
 
@@ -946,6 +969,7 @@ class Flow {
 
     this.store.work.updateTicket(ticket.id, { source: event.source, sourceKey: event.sourceKey, ref: event.ref, number: event.number ?? '', repo: event.repo, sourceId: null, title: event.title, url: event.url, assigned: false, pool: false, adhocKey: ticket.sourceKey });
     this.store.noteEvent({ adhocKey: ticket.sourceKey });
+    this.fact = { ...reported, from: { sourceKey: ticket.sourceKey, repoRoot: ticket.repoRoot } };
 
     if (playbook !== null) {
       this.store.work.updateWorkItem(item.id, { playbook: playbook.name });
@@ -981,6 +1005,7 @@ class Flow {
     for (const { name } of this.store.schedules.states()) {
       if (configured[name] === undefined) {
         this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: this.store.work.findTicket(SCHEDULE_SOURCE, name)?.id ?? null, workItemId: null, sessionId: null, detail: { name, removed: true } }, { logWithoutChanges: true });
+        this.store.recordFact({ type: 'schedule-removed' });
         this.store.schedules.remove(name);
       }
     }
@@ -993,6 +1018,10 @@ class Flow {
       const changed = known !== null && state?.definition !== when;
 
       this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: known?.id ?? null, workItemId: null, sessionId: null, detail: changed ? { name, runs: when } : { name } }, { logWithoutChanges: changed });
+
+      if (changed) {
+        this.store.recordFact({ type: 'schedule-changed', runs: when });
+      }
 
       const ticket = this.scheduleTicket(name, schedule);
       const due = latestDue(schedule, this.now);
@@ -1007,6 +1036,7 @@ class Flow {
       const skipped = this.hasOpenWorkItem(ticket.id);
 
       this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: ticket.id, workItemId: null, sessionId: null, detail: { name, dueAt: due, skipped } }, { logWithoutChanges: true });
+      this.store.recordFact({ type: 'schedule-due', dueAt: due, skipped });
 
       if (!skipped) {
         this.insertRun(ticket, schedule, false);
@@ -1240,6 +1270,7 @@ class Flow {
     for (const session of this.store.sessions.activeSessions()) {
       if (session.state !== 'starting' && !listed.has(session.id) && (looked === null || looked.has(session.id))) {
         // Its process is gone, so a later resume is never released (PRD R39).
+        this.#observed.push({ sessionId: session.id, workItemId: session.workItemId, state: [session.state, 'ended'], ...(session.stateDetail === null ? {} : { detail: [session.stateDetail, null] }) });
         this.store.sessions.updateSession(session.id, { state: 'ended', stateAt: this.now, stateDetail: null, endedAt: this.now, released: true, releasing: false, question: null, external: false });
         this.ended({ ...session, state: 'ended' });
       }
@@ -1265,7 +1296,18 @@ class Flow {
 
     this.store.sessions.updateSession(session.id, { nativeSessionId: fork.nativeSessionId, shortId: fork.shortId, retiredIds: [...session.retiredIds.filter((id) => id !== fork.nativeSessionId), session.nativeSessionId] });
 
+    if (session.shortId !== null && session.shortId !== fork.shortId) {
+      this.#observed.push({ sessionId: session.id, workItemId: session.workItemId, retired: session.shortId, shortId: fork.shortId });
+    }
+
     return true;
+  }
+
+  /** The History fact of the sessions a marker or roster read changed; `limit`: what a marker read about the limit its turn ended at. */
+  private observed(from: 'marker' | 'roster', limit: LimitReading | null): void {
+    if (this.#observed.length > 0) {
+      this.fact = { type: 'observed', from, limit: limit === null ? null : { resetsAt: limit.resetsAt, cli: limit.cli }, sessions: this.#observed };
+    }
   }
 
   /**
@@ -1298,6 +1340,7 @@ class Flow {
     // A new turn after the last one ended, as one the operator typed in the session's terminal.
     const resumed = (state === 'running' || state === 'waiting') && (session.state === 'ended' || TURN_ENDED.includes(session.state));
 
+    this.#observed.push({ sessionId: session.id, workItemId: session.workItemId, state: [session.state, state], ...(session.stateDetail === detail ? {} : { detail: [session.stateDetail, detail] }) });
     this.store.sessions.updateSession(session.id, { state, stateAt: this.now, stateDetail: detail, endedAt: null, ...(resumed ? { turnAt: this.now } : {}), ...reopened, ...limited });
 
     const current = { ...session, state, stateDetail: detail, ...reopened, ...limited };
