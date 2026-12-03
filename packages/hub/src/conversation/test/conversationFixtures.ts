@@ -16,10 +16,10 @@ import { canonicalFolder } from '../../new-session/folders.js';
 import { PageScopes } from '../../access/pageScopes.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
-import { pageList } from '../../access/page.js';
+import { pageList } from '../../read-model/pageList.js';
 import { questionIndex } from '../questions.js';
 import { BUILT_IN_PROVIDERS, questionCardOpen } from '../../runtime.js';
-import type { PageHeader } from '../../access/page.js';
+import type { PageHeader } from '../../read-model/pageList.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { PROVIDERS } from '../../test/helpers.js';
@@ -191,4 +191,3 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServ
 
   return { store, view, service, held, logs, open, body, make, scopes, activity, setHooks: (on: boolean) => (hooks = on) };
 }
-

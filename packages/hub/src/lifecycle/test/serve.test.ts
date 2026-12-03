@@ -10,7 +10,7 @@ import { findHub } from '../discover.js';
 import { buildOf } from '../../install/bundle.js';
 import { call } from '../http.js';
 import { holdHubLock, releaseHubLock } from '../hubLock.js';
-import { PageAccess } from '../../access/page.js';
+import { PageAccess } from '../../access/pageAccess.js';
 import { handoverPath, writeHandover } from '../restart.js';
 import { serveHub } from '../serve.js';
 import { handleRoute } from '../../routes/server.js';

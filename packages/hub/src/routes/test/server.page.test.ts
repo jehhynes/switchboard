@@ -11,7 +11,7 @@ import { handleArtifact, handleFileRoute, handleRoute, handleUpload, PAGE_COMMAN
 import { zip } from '../../install/browserExtension.js';
 import { unzip } from '../../install/test/unzip.js';
 import type { HubServer, PageRoutes } from '../server.js';
-import type { RemoteAccess } from '../../access/page.js';
+import type { RemoteAccess } from '../../access/pageAccess.js';
 import { createHash } from 'node:crypto';
 import { REFUSAL, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, Store } from '@switchboard/core';
 import { OTHER_SIGN_IN, pageClosed } from '../../access/pageScopes.js';
@@ -29,7 +29,8 @@ import type { Route } from '@switchboard/core';
 import { BOARD_TICKETS, IFRAME, SNOOZE, SNOOZED, UNSNOOZE } from '@switchboard/core';
 import { handleExtensionRoute } from '../extension.js';
 import { declared } from './declared.js';
-import { artifactFile, PAIR_SCRIPT, PageAccess, pageCookie, PAGE_SESSION_MS } from '../../access/page.js';
+import { artifactFile } from '../../files/artifactFiles.js';
+import { PAIR_SCRIPT, PageAccess, pageCookie, PAGE_SESSION_MS } from '../../access/pageAccess.js';
 import { LOCAL_FILES_PAIRED_ONLY, localRoots, openLocalFile } from '../../files/localFiles.js';
 import { localFileRoutes } from '../../files/localFileRoutes.js';
 import { ARTIFACT, LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/core/fileRoutes';

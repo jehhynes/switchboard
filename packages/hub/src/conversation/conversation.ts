@@ -28,7 +28,8 @@ import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationCh
 import { SESSION_RELAUNCHED } from '../runtime.js';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
-import { artifactFile, artifactMime, findFiles } from '../access/page.js';
+import { artifactFile, artifactMime } from '../files/artifactFiles.js';
+import { findFiles } from '../files/filePicker.js';
 import { LOCAL_RAW_MAX_BYTES, localTarget } from '../files/localFiles.js';
 import { closeSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -37,7 +38,8 @@ import { realInsideSync, realPathSync, under } from '@switchboard/core/realPath'
 import { writeUpload } from './uploads.js';
 import { CATEGORIES, historyView } from '../read-model/history.js';
 import { providerChoiceError } from '../new-session/newSession.js';
-import type { PageFile, PageHeader, PageListGroup } from '../access/page.js';
+import type { PageFile } from '../files/filePicker.js';
+import type { PageHeader, PageListGroup } from '../read-model/pageList.js';
 import { GONE_ITEM, NOT_IN_SESSION, outOfScope, pageClosed, scopeChanged } from '../access/pageScopes.js';
 import type { PageScope, PageScopes } from '../access/pageScopes.js';
 import { ClaudeConversationAdapter } from './claudeConversation.js';

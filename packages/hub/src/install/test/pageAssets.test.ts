@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@switchboard/web';
-import { PAGE_CSP, PUBLIC_PAGE_FILES } from '../../access/page.js';
+import { PAGE_CSP, PUBLIC_PAGE_FILES } from '../../access/pageAccess.js';
 import { installDiffViewer, pageAsset } from '../pageAssets.js';
 
 /** An extension's `dist/diff` as packages/web builds it: two files and the manifest naming them. */

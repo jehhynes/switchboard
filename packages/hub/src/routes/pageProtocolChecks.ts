@@ -9,7 +9,8 @@ import type { NativeRequest } from '../conversation/conversationAdapter.js';
 import type { ArtifactView, ConversationEntry, MessageView, ReplyView, ScopeView, SessionView, StateView } from '../conversation/conversation.js';
 import type { SourceGroup } from '../read-model/listView.js';
 import type { CATEGORIES, Entry, HistoryView, Section } from '../read-model/history.js';
-import type { PageAction, PageHeader, PageListGroup, PageRow } from '../access/page.js';
+import type { PageAction } from '../work-item-actions/pageActions.js';
+import type { PageHeader, PageListGroup, PageRow } from '../read-model/pageList.js';
 import type { InfoNotice, PageNotice } from '../read-model/notices.js';
 import type { ChangeRow, ChangesView, DiffView, FileView } from '../changes/changes.js';
 

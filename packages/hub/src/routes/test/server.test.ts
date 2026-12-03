@@ -3,7 +3,7 @@ import { Store } from '@switchboard/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Paused } from '../../activity.js';
 import { call } from '../../lifecycle/http.js';
-import { PageAccess } from '../../access/page.js';
+import { PageAccess } from '../../access/pageAccess.js';
 import { listenHub } from '../server.js';
 import type { HubServer, HubServerOptions } from '../server.js';
 import { openStream, until } from '../../test/helpers.js';

@@ -3,7 +3,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { sessionFolderKey, isSessionFolder } from '@switchboard/core';
-import { SKIPPED } from '../access/page.js';
+import { SKIPPED } from '../files/filePicker.js';
 
 /**
  * A folder as the hub records it: its real path, which resolves links and, on Windows, the case of each name, so every spelling of one folder

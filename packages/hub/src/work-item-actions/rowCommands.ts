@@ -4,7 +4,7 @@ import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowMov
 import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import { outOfScope } from '../access/pageScopes.js';
 import type { PageScopes } from '../access/pageScopes.js';
-import type { PageActionExtra } from '../access/page.js';
+import type { PageActionExtra } from './pageActions.js';
 import { refusal } from '../conversation/conversation.js';
 import { doneOr } from '../routes/server.js';
 import type { ReplyTo, RouteReply, Why } from '../routes/server.js';
