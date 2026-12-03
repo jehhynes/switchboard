@@ -4,7 +4,7 @@ import type { Refusal, ReplyTo } from '../routes/http.js';
 import type { Session, ProviderSessionView } from '@switchboard/core';
 import { refusal } from '../conversation/conversation.js';
 import { SESSION_RELAUNCHED } from '../runtime.js';
-import type { HeldViewHandlers } from '../runtime.js';
+import type { HeldViewHandlers } from './heldSessions.js';
 import { outOfScope } from '../access/pageScopes.js';
 import type { PageScope } from '../access/pageScopes.js';
 

@@ -32,7 +32,7 @@
     "packages/core": 40,
     "packages/holder": 0,
     "packages/protocol": 0,
-    "packages/server": 52,
+    "packages/server": 48,
     "packages/web": 6
   }
 }

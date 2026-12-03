@@ -3,14 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '@switchboard/core';
-import type { AttachResult, ClassifyInput, Exec, Playbook, Session, Settings } from '@switchboard/core';
+import type { ClassifyInput, Exec, Playbook, Session, Settings } from '@switchboard/core';
 import { CLAUDE_ALIASES, claudeLaunch, claudeModelChoices, claudeProvider } from '../provider.js';
+import type { HeldResumePorts } from '../sessions/heldResume.js';
 
 const settings = (model: string, triage: string, claudePath = 'claude'): Settings => ({ ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, model, claudePath }, triage: { ...DEFAULT_SETTINGS.triage, model: triage } });
 const playbook = (model: string | null, provider: 'claude' | 'codex' | null): Playbook => ({ model, provider }) as Playbook;
 /** Another provider's models, as the server's registry tells Claude which they are. */
 const foreign = (model: string): boolean => model.startsWith('gpt-');
-const held = { attach: vi.fn() };
+/** Unused: these tests run no session operation. */
+const held = {} as HeldResumePorts;
 const OUTPUT = readFileSync(join(import.meta.dirname, 'fixtures', 'classifier-output.json'), 'utf8');
 const INPUT: ClassifyInput = { systemPrompt: 'Classify the issue.', choices: [{ name: 'dev:develop', description: 'Build a change', focus: null }], rates: false, focusIds: [], context: 'Issue #1 text', model: null, timeoutSeconds: 180, cwd: 'C:/home/.switchboard' };
 
@@ -66,15 +68,57 @@ describe('a new Claude session (PRD R93)', () => {
 describe("a Claude session's operations (PRD R81, R95)", () => {
   const stored = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'claude', state: 'ended', nativeSessionId: 'native-1', codeMode: true, ...patch }) as Session;
 
+  /** Ports of a holder that holds `s1` live, with the sessions this test stores; what the operations here do not use throws. */
+  const ports = (sessions: Session[]): HeldResumePorts & { sent: unknown[]; reserved: string[] } => {
+    const sent: unknown[] = [];
+    const reserved: string[] = [];
+    const unused = () => {
+      throw new Error('not used here');
+    };
+
+    return {
+      sent,
+      reserved,
+      holder: async () => ({ holder: { list: async () => [{ session: 's1', exitedAt: null }] } }) as never,
+      holderRecord: () => ({ port: 4100, token: 't' }),
+      session: (id) => sessions.find((one) => one.id === id) ?? null,
+      latest: () => true,
+      launch: unused,
+      lanes: { ending: () => false, afterEnd: unused, isResuming: () => false, resume: unused, reserve: (id) => void reserved.push(id), unreserve: () => {} },
+      runner: { leftovers: unused, resumeHeld: unused, newLaunchId: unused, stop: unused },
+      live: unused,
+      projects: '',
+      hooks: () => true,
+      readRoster: unused,
+      guard: () => {},
+      followFrom: unused,
+      send: (event) => void sent.push(event),
+      run: (work) => work(),
+      log: () => {},
+    };
+  };
+  const provider = (held: HeldResumePorts) => claudeProvider({ exec: vi.fn<Exec>(), settingsPath: '', foreign, held });
+
   it('attaches to and resumes a held session or an ended one never held, and offers one in your own window nothing', async () => {
-    const attach = vi.fn(async (id: string): Promise<AttachResult> => (id === 's1' ? { port: 4100, token: 't', session: id } : { refused: 'no', status: 409 }));
-    const provider = claudeProvider({ exec: vi.fn<Exec>(), settingsPath: '', foreign, held: { attach } });
-    const ops = provider.session(stored({ state: 'idle' }));
+    const held = ports([stored({ state: 'idle' })]);
+    const claude = provider(held);
+    const ops = claude.session(stored({ state: 'idle' }));
 
     expect(await ops.attach?.()).toEqual({ port: 4100, token: 't', session: 's1' });
+    expect(held.reserved).toEqual(['s1']);
     expect(await ops.resume?.()).toBeNull();
-    expect(await provider.session(stored({ id: 's2', codeMode: false })).resume?.()).toBe('no');
-    expect(provider.session(stored({ codeMode: false, state: 'running' }))).toEqual({});
-    expect(provider.session(stored({ codeMode: false, nativeSessionId: null }))).toEqual({});
+    expect(await claude.session(stored({ id: 's2', codeMode: false })).resume?.()).toBe('No session s2.');
+    expect(claude.session(stored({ codeMode: false, state: 'running' }))).toEqual({});
+    expect(claude.session(stored({ codeMode: false, nativeSessionId: null }))).toEqual({});
+  });
+
+  it('holds a held session again when a roster read finds it running, and never one that was not held', () => {
+    const ended = stored({ launchId: 'launch-1' });
+    const held = ports([ended, stored({ id: 's2', codeMode: false })]);
+    const claude = provider(held);
+
+    claude.session(ended).revive?.();
+    expect(held.sent).toEqual([{ type: 'held-resumed', sessionId: 's1', launchId: 'launch-1' }]);
+    expect(claude.session(stored({ id: 's2', codeMode: false })).revive).toBeUndefined();
   });
 });

@@ -5,7 +5,7 @@ import { CODEX_TERMINAL } from '@switchboard/codex';
 import { CLAUDE_TERMINAL } from '@switchboard/claude';
 import { PageConsole } from '../console.js';
 import { CONSOLE_INPUT_CHARS } from '@switchboard/core/sessionInputRoutes';
-import type { HeldViewHandlers } from '../../runtime.js';
+import type { HeldViewHandlers } from '../heldSessions.js';
 import { BUILT_IN_PROVIDERS, SESSION_RELAUNCHED } from '../../runtime.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import { consoleInputVia } from '../../conversation/test/sessionRouteCalls.js';

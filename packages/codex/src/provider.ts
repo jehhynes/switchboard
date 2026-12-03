@@ -2,7 +2,8 @@ import { join } from 'node:path';
 import { onPath } from '@switchboard/core';
 import type { Exec, ModelChoice, ProviderDeclaration, ProviderKind, Session, SessionLaunch, SessionOps } from '@switchboard/core';
 import type { AppServer } from './app-server/appServer.js';
-import type { ThreadResume } from './app-server/threadResume.js';
+import { ThreadResume } from './app-server/threadResume.js';
+import type { ThreadResumePorts } from './app-server/threadResume.js';
 import { classifyCodex } from './triage/classifier.js';
 import { CODEX_INSTRUCTIONS } from './sessions/instructions.js';
 import { CODEX_SETTINGS, codexOwnsModel } from './settings.js';
@@ -53,9 +54,24 @@ export function codexLaunch(newUuid: () => string): SessionLaunch {
   return { execution: 'app-server', launchId: newUuid() };
 }
 
-/** What the server can do with a Codex session: an app-server session resumes its thread (PRD R107); a `codex exec` run takes nothing. */
-export function codexSession(session: Session, threads: Pick<ThreadResume, 'resume' | 'resumedElsewhere'>): SessionOps {
-  return session.execution !== 'app-server' ? {} : { resume: () => threads.resume(session.id), resumedElsewhere: () => threads.resumedElsewhere(session.id) };
+/** Codex's own terminal app the server holds per app-server session for the web page's Console (architecture.md § Codex runner). */
+export interface CodexConsoles {
+  /** Starts the session's terminal when the holder holds no live one; rejects with why not. */
+  ensure(sessionId: string): Promise<void>;
+  /** Ends the session's terminal, if the holder holds one. */
+  end(sessionId: string): Promise<void>;
+  /** Whether an end of the session's terminal failed and none has succeeded since. */
+  unended(sessionId: string): boolean;
+}
+
+/**
+ * What the server can do with a Codex session: an app-server session resumes its thread (PRD R107) and has a Console terminal, which ends
+ * without the session; a `codex exec` run takes nothing.
+ */
+export function codexSession(session: Session, threads: Pick<ThreadResume, 'resume' | 'resumedElsewhere'>, consoles: Pick<CodexConsoles, 'ensure' | 'end'>): SessionOps {
+  return session.execution !== 'app-server'
+    ? {}
+    : { resume: () => threads.resume(session.id), resumedElsewhere: () => threads.resumedElsewhere(session.id), openConsole: () => consoles.ensure(session.id), closeConsole: () => consoles.end(session.id) };
 }
 
 /** Codex as the server knows it before running it. */
@@ -63,9 +79,11 @@ export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, settings
 
 /**
  * Codex as a provider. `server` is the server's app-server, `codexHome` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs
- * need, and `threads` resumes its sessions' threads. The model list is asked once per server start; a failed or slow answer is asked again next time (PRD R122).
+ * need, `threads` the ports resuming its sessions' threads uses, and `consoles` its sessions' Console terminals. The model list is asked once per
+ * server start; a failed or slow answer is asked again next time (PRD R122).
  */
-export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: Pick<ThreadResume, 'resume' | 'resumedElsewhere'> }): ProviderKind {
+export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; consoles: CodexConsoles }): ProviderKind {
+  const threads = new ThreadResume(deps.threads);
   let listed: Promise<ModelChoice[]> | null = null;
   const listModels = async (): Promise<ModelChoice[]> => {
     listed ??= codexModelChoices(deps.appServer);
@@ -81,7 +99,8 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
 
   return {
     ...CODEX,
-    session: (session) => codexSession(session, deps.threads),
+    session: (session) => codexSession(session, threads, deps.consoles),
+    orphanConsole: (sessionId) => (deps.consoles.unended(sessionId) ? () => deps.consoles.end(sessionId) : null),
     available: (settings) => onPath(settings.sessions.codexPath),
     models: async (settings) => ({ configured: settings.sessions.codex.model, choices: withConfigured(await listModels(), settings.sessions.codex.model) }),
     classify: (input, settings) => classifyCodex({ ...input, codexPath: settings.sessions.codexPath, env: deps.env, configPath: join(deps.codexHome, 'config.toml') }, deps.exec),

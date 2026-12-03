@@ -1,6 +1,7 @@
 import { onPath, resumesHeld } from '@switchboard/core';
 import type { Exec, ModelChoice, Playbook, ProviderDeclaration, ProviderKind, Session, SessionLaunch, SessionOps, Settings } from '@switchboard/core';
-import type { HeldResume } from './sessions/heldResume.js';
+import { HeldResume } from './sessions/heldResume.js';
+import type { HeldResumePorts } from './sessions/heldResume.js';
 import { classify } from './triage/classifier.js';
 import { CLAUDE_INSTRUCTIONS } from './sessions/instructions.js';
 import { CLAUDE_SETTINGS, claudeOwnsModel } from './settings.js';
@@ -41,9 +42,9 @@ export function claudeLaunch(settings: Settings, newUuid: () => string): Session
 
 /**
  * What the server can do with a Claude session: a held one, or an ended one that was never held, attaches and resumes in the terminal holder
- * (PRD R81, R93, R95); one in the operator's own window takes nothing.
+ * (PRD R81, R93, R95), and a held one a roster read finds running again is held again; one in the operator's own window takes nothing.
  */
-export function claudeSession(session: Session, held: Pick<HeldResume, 'attach'>): SessionOps {
+export function claudeSession(session: Session, held: Pick<HeldResume, 'attach' | 'revive'>): SessionOps {
   if (session.codeMode !== true && !resumesHeld(session)) {
     return {};
   }
@@ -57,6 +58,7 @@ export function claudeSession(session: Session, held: Pick<HeldResume, 'attach'>
 
       return 'refused' in result ? result.refused : null;
     },
+    ...(session.codeMode === true ? { revive: () => held.revive(session.id) } : {}),
   };
 }
 
@@ -65,13 +67,15 @@ export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settin
 
 /**
  * Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get, `foreign` whether another
- * registered provider owns a model, and `held` attaches to its held sessions.
+ * registered provider owns a model, and `held` the ports that attaching to and resuming its held sessions use.
  */
-export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign: (model: string) => boolean; held: Pick<HeldResume, 'attach'> }): ProviderKind {
+export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign: (model: string) => boolean; held: HeldResumePorts }): ProviderKind {
+  const held = new HeldResume(deps.held);
+
   return {
     ...CLAUDE,
     localRoots: (session) => scratchpadRoots(session),
-    session: (session) => claudeSession(session, deps.held),
+    session: (session) => claudeSession(session, held),
     available: (settings) => onPath(settings.sessions.claudePath),
     models: async (settings, playbooks) => ({ configured: settings.sessions.model, choices: claudeModelChoices(settings, playbooks, deps.foreign) }),
     classify: (input, settings) => classify({ ...input, claudePath: settings.sessions.claudePath, settingsPath: deps.settingsPath }, deps.exec),

@@ -514,10 +514,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     scope: (key) => scopes.scope(key),
     session: (id) => store.sessions.session(id),
     providerView: (session) => sessionViewOf(runtime.providers.all(), session),
-    view: (session, handlers) => runtime.viewHeld(session, handlers),
+    view: (session, handlers) => runtime.held.view(session, handlers),
     reserve: (sessionId, launch) => runtime.reserveInput(sessionId, launch),
-    write: (session, data) => runtime.writeHeld(session, data, true),
-    size: (session, cols, rows) => runtime.sizeHeld(session, cols, rows),
+    write: (session, data) => runtime.held.write(session, data, true),
+    size: (session, cols, rows) => runtime.held.size(session, cols, rows),
     log: deps.log,
   });
   const conversation: ConversationService = new ConversationService({
@@ -536,8 +536,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     viewSettings: () => viewSettings(),
     ...claudePaths(claudeRoot, homedir(), Boolean(process.env['CLAUDE_CONFIG_DIR'])),
     codexHome: runtime.codexHome,
-    screen: (session, scrollback) => runtime.heldScreen(session, scrollback),
-    input: { reserve: (sessionId, launch) => runtime.reserveInput(sessionId, launch), write: (session, data, ifRev) => runtime.writeHeld(session, data, false, ifRev), cannotType: () => runtime.heldCannotType() },
+    screen: (session, scrollback) => runtime.held.screen(session, scrollback),
+    input: { reserve: (sessionId, launch) => runtime.reserveInput(sessionId, launch), write: (session, data, ifRev) => runtime.held.write(session, data, false, ifRev), cannotType: () => runtime.held.cannotType() },
     hooks: () => config.settings.sessions.installHooks,
     claudeUsage: claudeUsageOnce(() => readUsage(config.settings.sessions.claudePath, deps.claudeSettings, deps.exec)),
     now: deps.now,
@@ -717,11 +717,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       return 'The held sessions changed since you were asked. Press Restart and resume again to see them.';
     }
 
-    return runtime.restartHolder();
+    return runtime.held.restart();
   };
   /** Opens the held session `id` in the terminal app through its attach client (architecture.md § Opening a session). */
   const openHeld = async (id: string): Promise<RouteReply<{ opening: true }>> => {
-    await runtime.listHeld();
+    await runtime.held.list();
     const held = builder.buildNow().list.held?.find((one) => one.session === id);
     if (held === undefined) return { status: 404, body: { error: `No held session ${id}.` } };
     if (held.terminal === null) return { status: 409, body: { error: 'This held session has no terminal to open.' } };
@@ -885,11 +885,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleRoute(ROW_PASTE, async (input, { key }) => rowCommands.rowPaste(key, input)),
     // Held sessions (PRD R94): listed, one stopped as any Stop does or opened in the terminal app, and Restart and resume of an older holder.
     handleRoute(HELD_LIST, async () => {
-      await runtime.listHeld();
+      await runtime.held.list();
       return { status: 200, body: { held: builder.buildNow().list.held ?? [] } };
     }),
     handleRoute(HELD_STOP, async ({ id }) => {
-      const result = await runtime.stopHeld(id);
+      const result = await runtime.held.stop(id);
 
       return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
     }),
@@ -1052,14 +1052,14 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
       },
       // server.js holder list and stop (PRD R94).
-      '/holder/list': async () => ({ status: 200, body: { sessions: await runtime.listHeld(), holder: runtime.heldHolder(), installed: runtime.holderInstalled(), held: builder.buildNow().list.held ?? [] } }),
+      '/holder/list': async () => ({ status: 200, body: { sessions: await runtime.held.list(), holder: runtime.held.holder(), installed: runtime.held.installed(), held: builder.buildNow().list.held ?? [] } }),
       '/holder/open': async (body) => (isRecord(body) && typeof body['id'] === 'string' && body['id'] !== '' ? openHeld(body['id']) : { status: 400, body: { error: 'Expected {id}.' } }),
       '/holder/stop': async (body) => {
         if (!isRecord(body) || typeof body['id'] !== 'string' || body['id'] === '') {
           return { status: 400, body: { error: 'Expected {id}.' } };
         }
 
-        const result = await runtime.stopHeld(body['id']);
+        const result = await runtime.held.stop(body['id']);
 
         return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
       },

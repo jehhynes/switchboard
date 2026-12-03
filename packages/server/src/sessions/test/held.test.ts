@@ -93,10 +93,10 @@ describe('orphans across holder and server versions (architecture.md § Visibili
 
     const context = setup(config(), () => T0, { claude: fakeRunner() }, undefined, {}, { holder: { lockHeld: async () => true } });
 
-    expect((await context.runtime.listHeld()).map((one) => [one.session, one.key, one.nativeSessionId, one.orphan])).toEqual([['o1', 'gh 7', NATIVE, true]]);
-    expect(await context.runtime.stopHeld(NATIVE.slice(0, 8))).toEqual({ stopped: 'o1' });
+    expect((await context.runtime.held.list()).map((one) => [one.session, one.key, one.nativeSessionId, one.orphan])).toEqual([['o1', 'gh 7', NATIVE, true]]);
+    expect(await context.runtime.held.stop(NATIVE.slice(0, 8))).toEqual({ stopped: 'o1' });
     expect(holder.kills).toEqual(['o1']);
-    expect(await context.runtime.listHeld()).toEqual([]);
+    expect(await context.runtime.held.list()).toEqual([]);
     context.runtime.stop();
   });
 });

@@ -883,7 +883,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
   it("starts the terminal before a console views it, and lets the console's keys reserve the session", async () => {
     const h = await codexSession();
 
-    await expect(h.runtime.viewHeld('s1', { onSize: () => {}, onData: () => {}, onReplayed: () => {}, onExit: () => {}, onClose: () => {} })).rejects.toThrow();
+    await expect(h.runtime.held.view('s1', { onSize: () => {}, onData: () => {}, onReplayed: () => {}, onExit: () => {}, onClose: () => {} })).rejects.toThrow();
     expect(h.ensures).toHaveBeenCalledWith('s1');
 
     const reservation = await h.runtime.reserveInput('s1', h.store.sessions.session('s1')!.launchId ?? null);
@@ -924,7 +924,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
 
     const ends = vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
 
-    expect(await h.runtime.stopHeld('s1')).toEqual({ stopped: 's1' });
+    expect(await h.runtime.held.stop('s1')).toEqual({ stopped: 's1' });
     expect(ends).toHaveBeenCalledWith('s1');
     expect(codexAppServer.stop).not.toHaveBeenCalled();
     expect(h.store.sessions.session('s1')?.state).not.toBe('ended');
@@ -952,10 +952,10 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     const typedAt = { at: T0 + 30 * 60_000 };
 
     // The holder's fresh list, read before a release, holds a key typed after the cached one.
-    (h.runtime as unknown as { heldEntries: SessionEntry[] }).heldEntries = entries;
-    (h.runtime as unknown as { readHeld(): Promise<void> }).readHeld = async () => {
+    (h.runtime.held as unknown as { entries: SessionEntry[] }).entries = entries;
+    h.runtime.held.read = async () => {
       reads.count++;
-      (h.runtime as unknown as { heldEntries: SessionEntry[] }).heldEntries = [{ ...entries[0]!, lastInputAt: typedAt.at }];
+      (h.runtime.held as unknown as { entries: SessionEntry[] }).entries = [{ ...entries[0]!, lastInputAt: typedAt.at }];
     };
 
     now = T0 + 3_600_000;
@@ -1007,7 +1007,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     h.store.sessions.updateSession('s1', { state: 'ended', released: true });
     // A release still running, as one a stopped server left, is left to the release, which a new turn can cancel.
     h.store.sessions.updateSession('s2', { releasing: true });
-    await h.runtime.listHeld();
+    await h.runtime.held.list();
     await h.activity.settled();
     expect(ends.mock.calls).toEqual([['s1']]);
 
@@ -1016,7 +1016,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     vi.spyOn(h.runtime.codexTerminals, 'unended').mockImplementation((id) => id === 's2');
     ends.mockClear();
     h.store.sessions.updateSession('s1', { state: 'idle', released: false });
-    await h.runtime.listHeld();
+    await h.runtime.held.list();
     await h.activity.settled();
     expect(ends.mock.calls).toEqual([['s2']]);
     h.runtime.stop(); h.store.close();

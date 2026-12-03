@@ -5,9 +5,10 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, statSync, watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { CLAUDE, claudeProvider, ExternalSessionRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, HeldResume, markerPass, pruneMarkers, readRoster, readTranscriptLimit } from '@switchboard/claude';
-import type { ResumeLaunch } from '@switchboard/claude';
-import { CODEX, codexProvider, RetiredExecRunner, AppServer, AppServerRunner, ThreadResume } from '@switchboard/codex';
+import { CLAUDE, claudeProvider, ExternalSessionRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, markerPass, pruneMarkers, readRoster, readTranscriptLimit } from '@switchboard/claude';
+import type { HeldResumePorts, ResumeLaunch } from '@switchboard/claude';
+import { CODEX, codexProvider, RetiredExecRunner, AppServer, AppServerRunner } from '@switchboard/codex';
+import type { ThreadResumePorts } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { CONTINUE_TEXT, givesUp, keptFields, waitsOnLimit } from '@switchboard/core';
@@ -18,14 +19,10 @@ import type { Activity } from './activity.js';
 import type { Config } from './settings/config.js';
 import { reportedWorktree } from './git/worktrees.js';
 import type { Git } from './git/command.js';
-import { HolderError, Viewer, recordPath } from '@switchboard/holder';
-import { conversationRules, NotWritten } from '@switchboard/conversation';
+import { conversationRules } from '@switchboard/conversation';
 import { questionIndex, questionsSince } from './conversation/questions.js';
-import type { SessionEntry } from '@switchboard/holder';
-import { findHeld, heldFromHolder } from './sessions/held.js';
-import type { HeldSession, HolderRestartState, HolderState } from './sessions/held.js';
-import { olderHolder } from './sessions/holderCli.js';
 import { HolderLink } from './sessions/holder.js';
+import { HeldSessions } from './sessions/heldSessions.js';
 import { CodexTerminals } from './sessions/codexTerminal.js';
 import { SessionLanes } from './sessions/lanes.js';
 import type { HolderLinkDeps } from './sessions/holder.js';
@@ -62,25 +59,6 @@ export const LIMIT_READ_MS = 120_000;
 export const SESSION_RELAUNCHED = 'The session restarted while you typed. Send the message again.';
 /** What each flow action is doing, as a restart onto a new build names it while it waits (architecture.md § Server lifecycle). */
 const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': 'a session is being ended' };
-/** Why a held session cannot be typed into: its holder is from an older build; `stopAll` is the command that replaces it (`server.js holder stop --all`). */
-export function holderCannotType(stopAll: string): string {
-  return `The terminal holder is from an older build and cannot accept messages from Switchboard. Open the session in a terminal to type there. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
-}
-/** Why the web page's console cannot show a held session: its holder is from an older build; `stopAll` replaces it, as for `holderCannotType`. */
-export function holderCannotView(stopAll: string): string {
-  return `The terminal holder is from an older build and cannot show the session's console here. Open the session in a terminal. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
-}
-
-/** What the web page's console hears from a held session it watches (architecture.md § Web page). */
-export interface HeldViewHandlers {
-  onSize(cols: number, rows: number): void;
-  onData(data: string): void;
-  onReplayed(): void;
-  onExit(exitCode: number | null): void;
-  /** The holder ended the view, with why when it was not the program's exit. */
-  onClose(error: string | null): void;
-}
-
 /** A runner per agent, and the Code Mode runner for Claude sessions held in the terminal holder (PRD R93). */
 export type RunnerKey = BuiltInProvider | 'codeMode' | 'codexAppServer';
 /** The built-in providers' declarations, which settings.json is checked against; the runtime registers each by its ID (PRD R22). */
@@ -208,23 +186,12 @@ export class Runtime {
   private readonly holder: HolderLink;
   /** Each session's end and resume that run now, and the attach and input reservations that defer a held session's end (PRD R95). */
   private readonly lanes: SessionLanes;
-  /** Attaches to and resumes held Claude sessions, which a roster read also holds again when a stopped server resumed one (PRD R95). */
-  private readonly heldResume: HeldResume;
+  /** The terminal holder's sessions, its console and typing, its own stops and its restart (PRD R94). */
+  readonly held: HeldSessions;
   /** The state each live session's latest marker or roster entry showed, so a held turn end yields to a later state, such as its next turn (`deferTurnEnds`); `apply` drops a session once it ends. */
   private readonly observed = new Map<string, SessionState>();
   /** Code Mode sessions whose end waits for an attached terminal, logged once each. */
   private readonly deferred = new Set<string>();
-  /** The holder's last list (PRD R94); a failed read keeps it. */
-  private heldEntries: SessionEntry[] = [];
-  /** When each known held session's idle time started, from the last roster read; the holder's own activity for the rest. */
-  private heldIdleSince = new Map<string, number>();
-  private heldError: string | null = null;
-  /** Orphans logged, so each is logged once. */
-  private readonly orphansLogged = new Set<string>();
-  /** The last restart of the terminal holder since the server started (architecture.md § Restarting the holder). */
-  private holderRestart: HolderRestartState | null = null;
-  /** The holder build and installed build the last snapshot showed, so a change of either sends a new one. */
-  private holderShown = '';
   /** The leftover pids the resume guard last refused an attach for, per ended Code Mode session, until a resume or a leftover stop succeeds (PRD R95). */
   private readonly guarded = new Map<string, number[]>();
   /** The transcript size last read for a limit, per session, so an unchanged transcript is not read again (architecture.md § Rate limits). */
@@ -324,7 +291,7 @@ export class Runtime {
 
     const latest = (session: Session) => deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id === session.id;
     const resuming = <T>(work: () => Promise<T>) => deps.activity.run('a session is being attached or resumed', work);
-    const held = (this.heldResume = new HeldResume({
+    const held: HeldResumePorts = {
       holder: (start) => this.holder.find(start),
       holderRecord: () => this.holder.record(),
       session: (id) => deps.store.sessions.session(id),
@@ -348,8 +315,8 @@ export class Runtime {
       send: (event) => this.send(event),
       run: resuming,
       log: deps.log,
-    }));
-    const threads = new ThreadResume({
+    };
+    const threads: ThreadResumePorts = {
       session: (id) => deps.store.sessions.session(id),
       latest,
       lanes: this.lanes,
@@ -358,10 +325,26 @@ export class Runtime {
       run: resuming,
       track: (work) => this.track('a session is being attached or resumed', work),
       log: deps.log,
-    });
+    };
 
     this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held }));
-    this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads }));
+    this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, consoles: this.codexTerminals }));
+    this.held = new HeldSessions({
+      holder: this.holder,
+      switchboardFolder: this.switchboardFolder,
+      nodePath,
+      store: deps.store,
+      lanes: this.lanes,
+      ops: (session) => this.sessionOps(session),
+      orphanConsole: (sessionId) => this.providers.all().map(([, provider]) => provider.orphanConsole?.(sessionId) ?? null).find((close) => close !== null) ?? null,
+      stop: (session) => this.send({ type: 'stop', workItemId: session.workItemId, sessionId: session.id }).refused,
+      kill: (sessionId, shortId) => this.runners.codeMode.stop({ sessionId, shortId }, 'operator'),
+      end: (sessionId, work) => this.trackEnd(sessionId, work),
+      track: (reason, work) => this.track(reason === 'end' ? ACTION_REASONS['stop-session'] : 'the terminal holder is restarting', work),
+      changed: () => this.changed(),
+      now: deps.now,
+      log: deps.log,
+    });
     this.pullRequests = new PullRequestStatuses({ codeHosts: deps.codeHosts ?? [], store: deps.store, activity: deps.activity, changed: () => this.changed(), now: deps.now, log: deps.log });
     this.sources = new SourcesService({
       config: () => this.config,
@@ -383,137 +366,6 @@ export class Runtime {
   /** The report command prefix sessions run (architecture.md § Session reports). */
   get reportCommand(): string {
     return `${this.config.settings.sessions.nodePath} "${this.switchboardFolder.replaceAll('\\', '/')}/server.js" report`;
-  }
-
-  /** The command that ends the terminal holder and its sessions, so the next session starts the installed build. */
-  get holderStopCommand(): string {
-    return `${this.config.settings.sessions.nodePath} "${this.switchboardFolder.replaceAll('\\', '/')}/server.js" holder stop --all`;
-  }
-
-  /** The connected holder's `welcome`, for `POST /holder/list`; null while none is connected. */
-  heldHolder(): { protocol: number; build: string; pid: number; features?: string[] } | null {
-    return this.holder.connected()?.welcome ?? null;
-  }
-
-  /** The holder build installed in the Switchboard folder, which the next holder start runs; null when none is. */
-  holderInstalled(): string | null {
-    return this.holder.installed();
-  }
-
-  /** The connected holder against the installed build, and the last restart; null with no holder connected and no restart. */
-  holderState(): HolderState | null {
-    const welcome = this.holder.connected()?.welcome ?? null;
-    const installed = this.holder.installed();
-
-    if (welcome === null && this.holderRestart === null) {
-      return null;
-    }
-
-    return { build: welcome?.build ?? null, installed, older: welcome !== null && olderHolder(welcome, installed), restart: this.holderRestart };
-  }
-
-  /**
-   * `POST /holder/restart` (architecture.md § Restarting the holder): restarts a holder from an older build in the background and resumes the
-   * sessions it held; the snapshot's `holder.restart` follows it. Why not, or null once it started.
-   */
-  restartHolder(): string | null {
-    if (this.holderRestart?.state === 'running') {
-      return 'The terminal holder is already restarting.';
-    }
-
-    const welcome = this.holder.connected()?.welcome ?? null;
-
-    if (welcome === null) {
-      return 'No terminal holder is running.';
-    }
-
-    if (!olderHolder(welcome, this.holder.installed())) {
-      return 'The terminal holder already runs the installed build.';
-    }
-
-    this.track('the terminal holder is restarting', () => {
-      this.holderRestart = { state: 'running', at: this.deps.now() };
-      this.deps.log(`restarting the terminal holder ${welcome.build} to start the installed build`);
-      this.changed();
-
-      return this.runHolderRestart();
-    });
-
-    return null;
-  }
-
-  /**
-   * Stops each live held session as `server.js holder stop --all --yes` does, ends the holder and starts the installed build, then resumes each session
-   * that was active, as the web page's Resume does. A session started in the old holder meanwhile is stopped and resumed too, for up to 3 rounds.
-   */
-  private async runHolderRestart(): Promise<void> {
-    const store = this.deps.store;
-    const keys = new Map<string, string | null>();
-    const failed: { session: string; key: string | null; error: string }[] = [];
-    let error: string | null = null;
-
-    try {
-      for (let round = 1; ; round++) {
-        await this.readHeld();
-
-        const live = this.heldSessions().filter((one) => one.exitedAt === null);
-
-        for (const one of live) {
-          // A Codex terminal ends without its session, and the console starts it again, so it needs no resume.
-          if (!one.orphan && store.sessions.session(one.session)?.state !== 'ended' && store.sessions.session(one.session)?.execution !== 'app-server' && !keys.has(one.session)) {
-            keys.set(one.session, one.key);
-          }
-        }
-
-        for (const one of live) {
-          const stopped = await this.stopHeld(one.session);
-
-          if ('refused' in stopped) {
-            this.deps.log(`holder restart: held session ${one.session} did not stop: ${stopped.refused}`, 'warn');
-          }
-        }
-
-        const restarted = await this.holder.restart();
-
-        if ('holder' in restarted) {
-          break;
-        }
-
-        if ('error' in restarted) {
-          error = restarted.error;
-          break;
-        }
-
-        if (round === 3) {
-          error = `The terminal holder still holds ${restarted.live.length} live ${restarted.live.length === 1 ? 'session' : 'sessions'} (${restarted.live.join(', ')}), so it was not ended.`;
-          break;
-        }
-      }
-    } catch (failure) {
-      error = (failure as Error).message;
-    }
-
-    if (error !== null) {
-      this.deps.log(`holder restart failed: ${error}`, 'warn');
-    }
-
-    // Each stopped session is resumed even when the restart failed, into whichever holder runs.
-    for (const [session, key] of keys) {
-      const stored = store.sessions.session(session);
-      const attach = stored === null ? undefined : this.sessionOps(stored).attach;
-      const result = attach === undefined ? { refused: `No held session ${session}.` } : await attach().catch((failure: Error) => ({ refused: failure.message, status: 409 as const }));
-
-      // No terminal connects to a session the restart resumes, so its end is not deferred for one.
-      this.lanes.unreserve(session);
-
-      if ('refused' in result) {
-        this.deps.log(`holder restart: session ${session} did not resume: ${result.refused}`, 'warn');
-        failed.push({ session, key, error: result.refused });
-      }
-    }
-
-    this.holderRestart = { state: 'done', at: this.deps.now(), resumed: keys.size - failed.length, failed, error };
-    this.changed();
   }
 
   onChange(listener: () => void): () => void {
@@ -688,7 +540,7 @@ export class Runtime {
   private endIdleThreads(): void {
     const idle = (session: Session): boolean => {
       // Keys typed in the session's Codex terminal, such as a draft or one of its commands, count as use, as for a held Code Mode session.
-      const typed = this.heldEntries.find((entry) => entry.session === session.id && entry.exitedAt === null)?.lastInputAt ?? 0;
+      const typed = this.held.live(session.id)?.lastInputAt ?? 0;
 
       return session.execution === 'app-server' && (session.state === 'idle' || session.state === 'failed') && !session.released && !session.releasing && this.deps.now() - Math.max(session.stateAt, typed) >= (this.deps.codeModeIdleMs ?? CODE_MODE_IDLE_MS);
     };
@@ -697,14 +549,14 @@ export class Runtime {
       this.send({ type: 'held-idle', sessionId: session.id });
     };
 
-    due.filter((session) => !this.heldEntries.some((entry) => entry.session === session.id && entry.exitedAt === null)).forEach(release);
+    due.filter((session) => this.held.live(session.id) === undefined).forEach(release);
 
-    const typedIn = due.filter((session) => this.heldEntries.some((entry) => entry.session === session.id && entry.exitedAt === null));
+    const typedIn = due.filter((session) => this.held.live(session.id) !== undefined);
 
     // The holder's last list can be 30 seconds old, so one with a terminal is released only once a fresh list still finds it idle.
     if (typedIn.length > 0) {
       this.track('the session roster is being read', () =>
-        this.readHeld().then(() => {
+        this.held.read().then(() => {
           for (const session of typedIn) {
             const now = this.deps.store.sessions.session(session.id);
 
@@ -1086,7 +938,7 @@ export class Runtime {
 
   private async readRosterOnce(): Promise<void> {
     await this.readSessions();
-    if (!this.stopped) await this.readHeld();
+    if (!this.stopped) await this.held.read();
   }
 
   private async readSessions(): Promise<void> {
@@ -1177,7 +1029,9 @@ export class Runtime {
 
     // Only a session already ended when the read began can be one a stopped server resumed.
     for (const entry of observed.filter((one) => !stale.has(one.sessionId) && endedBefore.has(one.sessionId))) {
-      this.heldResume.revive(entry.sessionId);
+      const session = this.deps.store.sessions.session(entry.sessionId);
+
+      if (session !== null) this.sessionOps(session).revive?.();
     }
 
     if (fresh.length > 0) {
@@ -1192,7 +1046,7 @@ export class Runtime {
     }
 
     // The held sessions' list shows the idle time the limit measures (PRD R95); a stale read keeps the time read before.
-    this.heldIdleSince = new Map([...[...this.heldIdleSince].filter(([id]) => stale.has(id)), ...Object.entries(idleSince).filter(([id]) => !stale.has(id))]);
+    this.held.idleRead(idleSince, stale);
 
     for (const sessionId of idle.filter((id) => !stale.has(id))) {
       this.send({ type: 'held-idle', sessionId });
@@ -1411,7 +1265,7 @@ export class Runtime {
    */
   private async keyAt(sessionId: string): Promise<number | null | undefined> {
     try {
-      const screen = await this.heldScreen(sessionId, 0);
+      const screen = await this.held.screen(sessionId, 0);
 
       return screen === null || screen.keyAt === undefined ? undefined : screen.keyAt;
     } catch {
@@ -1735,97 +1589,6 @@ export class Runtime {
   }
 
   /**
-   * A held session's screen with its attributes, for the conversation layer's screen copy (architecture.md § Conversation), through the
-   * connection the roster reads keep; null without one, or from a holder that does not serve snapshots. It never looks for or starts a holder.
-   */
-  async heldScreen(session: string, scrollback: number): Promise<{ data: string; cols: number; rows: number; rev: number; keyAt?: number | null } | null> {
-    const holder = this.holder.connected();
-
-    return holder?.snapshot === undefined || !(holder.welcome.features ?? []).includes('snapshot') ? null : holder.snapshot(session, scrollback);
-  }
-
-  /** Why the connected holder cannot type into its sessions, as one from an older build cannot; null when it can or none is connected, which a write then reports. */
-  heldCannotType(): string | null {
-    const holder = this.holder.connected();
-
-    return holder === null || (holder.write !== undefined && (holder.welcome.features ?? []).includes('write')) ? null : holderCannotType(this.holderStopCommand);
-  }
-
-  /**
-   * Watches a held session for the web page's console (architecture.md § Web page) on a connection of its own, which never resizes the session;
-   * rejects with why when no holder runs, it is from an older build or it does not hold the session. It starts a holder only for a Codex
-   * app-server session's terminal.
-   */
-  async viewHeld(session: string, handlers: HeldViewHandlers): Promise<{ close(): void }> {
-    // A Codex app-server session's terminal starts the first time a console asks for it, or again after it exited.
-    if (this.deps.store.sessions.session(session)?.execution === 'app-server') {
-      await this.codexTerminals.ensure(session);
-    }
-
-    const found = await this.holder.find(false);
-    const record = this.holder.record();
-
-    if (!('holder' in found) || record === null) {
-      throw new Error('The terminal holder is not running, so the session has no console. Resume the session to see it.');
-    }
-
-    if (!found.holder.compatible || !(found.holder.welcome.features ?? []).includes('view')) {
-      throw new Error(holderCannotView(this.holderStopCommand));
-    }
-
-    return Viewer.open({
-      ...record,
-      session,
-      onSize: (cols, rows) => handlers.onSize(cols, rows),
-      onData: (data) => handlers.onData(data),
-      onReplayed: () => handlers.onReplayed(),
-      onExit: (exitCode) => handlers.onExit(exitCode),
-      onClose: (error) => handlers.onClose(error === null ? null : /^No session .* is held\.$/.test(error.message) ? 'The terminal holder no longer holds this session. Resume the session to see it.' : error.message),
-    });
-  }
-
-  /** Resizes a held session for the web page's console that types into it, without attaching (architecture.md § Web page). */
-  async sizeHeld(session: string, cols: number, rows: number): Promise<void> {
-    const holder = this.holder.connected();
-
-    if (holder === null || holder.size === undefined || !(holder.welcome.features ?? []).includes('view')) {
-      throw new NotWritten(holder === null ? 'The terminal holder is not connected.' : holderCannotView(this.holderStopCommand));
-    }
-
-    try {
-      await holder.size(session, cols, rows);
-    } catch (error) {
-      throw error instanceof HolderError && (error.refused || error.notSent) ? new NotWritten(error.message) : error;
-    }
-  }
-
-  /**
-   * Types into a held session through the connection the roster reads keep (architecture.md § Typing a message); `key` marks a key typed in the
-   * web page's console, which counts as a key typed in a terminal. With `ifRev`, a snapshot's revision, the holder refuses the input once the
-   * screen has changed since; a holder from before `checked-write` types it unchecked, as every write was before.
-   */
-  async writeHeld(session: string, data: string, key = false, ifRev?: number): Promise<{ rev: number }> {
-    const holder = this.holder.connected();
-
-    if (holder === null) {
-      throw new NotWritten('The terminal holder is not connected.');
-    }
-
-    if (holder.write === undefined || !(holder.welcome.features ?? []).includes('write')) {
-      throw new NotWritten(holderCannotType(this.holderStopCommand));
-    }
-
-    try {
-      const checked = ifRev !== undefined && (holder.welcome.features ?? []).includes('checked-write') ? ifRev : undefined;
-
-      return await (checked !== undefined ? holder.write(session, data, key, checked) : key ? holder.write(session, data, true) : holder.write(session, data));
-    } catch (error) {
-      // A refusal or a request never sent did nothing; a connection lost after the request may have delivered the input.
-      throw error instanceof HolderError && (error.refused || error.notSent) ? new NotWritten(error.message) : error;
-    }
-  }
-
-  /**
    * An input reservation for a message typed into a Code Mode session (architecture.md § Typing a message): it waits for an end, stop or resume of
    * the session in progress, as an attach does, then checks that the session is still live under the launch the view showed, and defers a release
    * until it is released. Refused with why, when the session ended or was resumed under another launch.
@@ -1871,8 +1634,8 @@ export class Runtime {
       enabled: [...this.enabledSources()],
       ...this.sources.view(),
       pullRequests: this.pullRequests.view(),
-      held: this.heldSessions(),
-      holder: this.holderState(),
+      held: this.held.sessions(),
+      holder: this.held.state(),
       guarded: [...this.guarded],
       nodeError: this.nodeError,
       hookErrors: { ...this.hookErrors },
@@ -1897,191 +1660,12 @@ export class Runtime {
     }
   }
 
-  /**
-   * Reads the holder's list for the held sessions (architecture.md § Visibility of held sessions), whether or not a Code Mode session is active, so
-   * the orphans of a reset store show. Without a holder record it never connects, so a server that never held a session does nothing.
-   */
-  private async readHeld(): Promise<void> {
-    const found = existsSync(recordPath(this.switchboardFolder)) ? await this.holder.find(false) : { gone: true as const };
-    let entries: SessionEntry[] = [];
-    let error: string | null = null;
-
-    if ('error' in found) {
-      error = found.error;
-    } else if ('holder' in found) {
-      try {
-        entries = await found.holder.list();
-      } catch (failure) {
-        error = (failure as Error).message;
-      }
-    }
-
-    if (error !== null) {
-      if (error !== this.heldError) {
-        this.deps.log(`held session list failed: ${error}`, 'warn');
-      }
-
-      this.heldError = error;
-      return;
-    }
-
-    const before = JSON.stringify(this.heldEntries);
-
-    this.heldError = null;
-    this.heldEntries = [...entries];
-
-    // A Codex terminal whose end failed, or that a stopped server left, still keeps its ended session's thread loaded, so it is ended again; a session
-    // still releasing is left to its release, which a new turn can cancel.
-    for (const entry of entries.filter((one) => one.exitedAt === null && !this.lanes.ending(one.session))) {
-      const session = this.deps.store.sessions.session(entry.session);
-
-      if ((session?.execution === 'app-server' && (session.state === 'ended' || session.released)) || (session === null && this.codexTerminals.unended(entry.session))) {
-        this.track(ACTION_REASONS['stop-session'], () => this.codexTerminals.end(entry.session));
-      }
-    }
-
-    for (const held of this.heldSessions().filter((one) => one.orphan && !this.orphansLogged.has(one.session))) {
-      this.orphansLogged.add(held.session);
-      this.deps.log(`held session ${held.session} has no work item: ${held.label}`, 'warn');
-    }
-
-    const holder = this.holderState();
-    const shown = JSON.stringify([holder?.build ?? null, holder?.installed ?? null]);
-
-    if (JSON.stringify(entries) !== before || shown !== this.holderShown) {
-      this.holderShown = shown;
-      this.changed();
-    }
-  }
-
-  /**
-   * The holder's last list joined with the store, orphans first. An orphan is a live process whose session is no active session of the store; a
-   * known older session still held, such as one whose end waits for its terminal, is not one, nor is a session whose resume spawn runs.
-   */
-  heldSessions(): HeldSession[] {
-    const store = this.deps.store;
-    const joined = this.heldEntries.map((entry): HeldSession => {
-      const own = heldFromHolder(entry);
-      const session = store.sessions.session(entry.session);
-      const active = session !== null && session.state !== 'ended';
-      const orphan = entry.exitedAt === null && !active && !this.lanes.isResuming(entry.session);
-
-      if (session === null) {
-        return { ...own, orphan };
-      }
-
-      const item = store.work.workItem(session.workItemId);
-      const ticket = item === null ? null : store.work.ticket(item.ticketId);
-
-      return {
-        ...own,
-        workItemId: session.workItemId,
-        key: ticket === null ? own.key : `${ticket.source} ${ticket.sourceKey}`,
-        nativeSessionId: session.nativeSessionId ?? own.nativeSessionId,
-        state: active ? session.state : own.state,
-        idleSince: (active ? this.heldIdleSince.get(entry.session) : undefined) ?? own.idleSince,
-        orphan,
-      };
-    });
-
-    return [...joined.filter((one) => one.orphan), ...joined.filter((one) => !one.orphan)];
-  }
-
   /** A work item's key, `<source> <source key>`, as the holder lists it with a session it holds; null for a work item or ticket that is gone. */
   private workItemKey(workItemId: number): string | null {
     const item = this.deps.store.work.workItem(workItemId);
     const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
 
     return ticket === null ? null : `${ticket.source} ${ticket.sourceKey}`;
-  }
-
-  /** `POST /holder/list`: the held sessions, read again first. */
-  async listHeld(): Promise<HeldSession[]> {
-    await this.readHeld();
-
-    return this.heldSessions();
-  }
-
-  /**
-   * `POST /holder/stop` (PRD R94): stops the held session `id` names, a Switchboard session ID, a Claude session ID, current or retired, or its
-   * first 8 characters. An active session stops through the flow, as Stop does, so its result reaches the flow before an attach decides; an orphan
-   * ends in the holder directly.
-   */
-  async stopHeld(id: string): Promise<{ stopped: string } | { refused: string; status: 404 | 409 }> {
-    const store = this.deps.store;
-    let found: ReturnType<typeof findHeld<HeldSession>>;
-
-    for (;;) {
-      await this.readHeld();
-      found = findHeld(this.heldSessions(), id, (entry) => store.sessions.session(entry.session)?.retiredIds ?? []);
-
-      const resume = 'refused' in found ? undefined : this.lanes.resumeOf(found.session);
-
-      // A session whose resume spawn runs is still ended in the store, so the stop waits for the resume and then stops it through the flow.
-      if (resume === undefined) {
-        break;
-      }
-
-      await resume;
-    }
-
-    if ('refused' in found) {
-      return found;
-    }
-
-    if (found.exitedAt !== null) {
-      return { refused: `Held session ${found.session} has exited.`, status: 409 };
-    }
-
-    const session = store.sessions.session(found.session);
-
-    // A Codex app-server session's held entry is only its terminal, which ends without stopping the thread's turn.
-    if (session?.execution === 'app-server') {
-      await this.codexTerminals.end(session.id);
-      await this.readHeld();
-
-      return { stopped: session.id };
-    }
-
-    if (session !== null && session.state !== 'ended') {
-      const result = this.send({ type: 'stop', workItemId: session.workItemId, sessionId: session.id });
-
-      if (result.refused !== null) {
-        return { refused: result.refused, status: 409 };
-      }
-
-      while (this.lanes.ending(session.id)) {
-        await this.lanes.afterEnd(session.id);
-      }
-
-      const after = store.sessions.session(session.id);
-
-      if (after === null || after.state === 'ended') {
-        return { stopped: session.id };
-      }
-
-      const error = store.work.workItem(session.workItemId)?.error ?? null;
-
-      return { refused: error?.startsWith('Stop failed') ? error : `Stop of held session ${session.id} failed; it is still held.`, status: 409 };
-    }
-
-    // An attach of the session waits for the kill, as for any stop of a held session.
-    const stopping = this.runners.codeMode.stop({ sessionId: found.session, shortId: session?.shortId ?? null }, 'operator');
-
-    await this.trackEnd(found.session, async () => {
-      await stopping;
-    });
-
-    const failure = await stopping;
-
-    if (failure !== null) {
-      return { refused: `Stop failed: ${failure.error}`, status: 409 };
-    }
-
-    this.deps.log(`stopped orphaned held session ${found.session}: ${found.label}`);
-    await this.readHeld();
-
-    return { stopped: found.session };
   }
 
   /**

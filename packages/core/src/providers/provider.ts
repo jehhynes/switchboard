@@ -141,6 +141,12 @@ export interface SessionOps {
   resume?(): Promise<string | null>;
   /** A client outside Switchboard resumed the ended session, as Open in terminal does, so Switchboard follows it (PRD R107). */
   resumedElsewhere?(): void;
+  /** A roster read found the ended session running under its launch, as after a stopped server resumed it, so Switchboard holds it again (PRD R95). */
+  revive?(): void;
+  /** Starts the terminal the Console shows for the session when the holder holds no live one; rejects with why not (PRD R107). */
+  openConsole?(): Promise<void>;
+  /** Ends the session's Console terminal, if the holder holds one, without ending the session. */
+  closeConsole?(): Promise<void>;
 }
 
 /** An agent a session can run in (PRD R22). The server registers each by its ID; what knows the agent's CLI stays in its package. */
@@ -149,6 +155,8 @@ export interface ProviderKind extends ProviderDeclaration {
   session(session: Session): SessionOps;
   /** Extra folders this session may read through local file links; paired devices never use them. */
   localRoots?(session: Session): Promise<readonly string[]>;
+  /** Ends the Console terminal of a session the store no longer holds, when an earlier end of it failed, as before a Delete; null when there is none. */
+  orphanConsole?(sessionId: string): (() => Promise<void>) | null;
   /** Whether the server finds its CLI. */
   available(settings: Settings): Promise<boolean>;
   /** Its configured model, '' for its CLI's default, and the New session form's choices (PRD R122). */

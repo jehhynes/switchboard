@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CLAUDE_INSTRUCTIONS, claudeProvider } from '@switchboard/claude';
+import type { HeldResumePorts } from '@switchboard/claude';
 import { CODEX_INSTRUCTIONS, codexProvider } from '@switchboard/codex';
+import type { ThreadResumePorts } from '@switchboard/codex';
 import { conversationRules } from '@switchboard/conversation';
 import { reportTools, sessionContract } from '@switchboard/core';
 import type { Exec, ProviderInstructions } from '@switchboard/core';
@@ -10,8 +12,8 @@ const fixture = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../.
 
 const exec: Exec = async () => ({ code: 0, stdout: '', stderr: '', missing: false, timedOut: false });
 const INSTRUCTIONS: Record<string, ProviderInstructions> = {
-  claude: claudeProvider({ exec, settingsPath: '', foreign: () => false, held: { attach: async () => ({ refused: '', status: 409 }) } }).instructions,
-  codex: codexProvider({ exec, appServer: { request: async () => ({}) }, codexHome: '', env: {}, threads: { resume: async () => null, resumedElsewhere: () => {} } }).instructions,
+  claude: claudeProvider({ exec, settingsPath: '', foreign: () => false, held: {} as HeldResumePorts }).instructions,
+  codex: codexProvider({ exec, appServer: { request: async () => ({}) }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, consoles: { ensure: async () => {}, end: async () => {}, unended: () => false } }).instructions,
 };
 
 describe("the providers' instructions", () => {
