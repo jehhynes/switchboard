@@ -1,13 +1,10 @@
-// The conversation's header (architecture.md § Web page): the selected work item's session dropdown, the row's actions, and the
-// tabs under it or the switch atop the side column.
+// The conversation's header (architecture.md § Web page): the selected work item's session dropdown and the row's actions.
 import type { ComponentChildren, VNode } from 'preact';
 import { providerMark } from '@switchboard/conversation/providerIcons';
 import { selectedEntry, selectedRow, stateIcon } from '../shell/model.js';
 import type { PageState } from '../shell/model.js';
 import { ago, LINK_LABEL_MAX, rowKey } from '../tabs/render.js';
 import type { View } from '../tabs/render.js';
-import { stripContent } from '../tabs/strip.js';
-import type { TabStripOptions } from '../tabs/strip.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import { trusted } from '../markdown/trusted.js';
 import type { PageAction, PageRow } from '@switchboard/protocol';
@@ -302,47 +299,5 @@ export function renderPoolHead(row: PageRow, view: View): VNode {
       <Actions row={row} view={view} workItem={false} />
       <ConnectionDot dot={view.connection} />
     </header>
-  );
-}
-
-/**
- * The tab strip atop the column right of the conversation on a wide screen, in `stripTabs`' order (`stripContent`), with the tab of the kind
- * `shown` names (`TabKind.id`) selected; the conversation keeps its own pane beside it. `end`, as the maximize button, closes the strip.
- */
-export function renderSideSwitch(shown: string, strip: TabStripOptions, end: ComponentChildren = null): VNode {
-  return (
-    <nav class="tabs side-switch" role="tablist" aria-label="Side panel">
-      {stripContent('wide', shown, strip)}
-      {end}
-    </nav>
-  );
-}
-
-/** The column's maximize button, at its strip's end: it covers the whole page with the column, or restores it. */
-export function renderMaximize(maximized: boolean): VNode {
-  const label = maximized ? 'Restore panel' : 'Maximize panel';
-
-  return (
-    <button type="button" class="tab panel-max" data-action="panel-max" title={label} aria-label={label} aria-controls="detail">
-      <span class={`codicon codicon-${maximized ? 'screen-normal' : 'screen-full'}`} aria-hidden="true"></span>
-    </button>
-  );
-}
-
-/** The strip over a pool ticket's Browser pane, its link tabs shown, fitted with More as any strip (`stripContent`). */
-export function renderPoolTabs(strip: TabStripOptions): VNode {
-  return (
-    <nav class="tabs" role="tablist">
-      {stripContent('wide', 'browser', strip)}
-    </nav>
-  );
-}
-
-/** The conversation's tab strip on a narrower screen: Chat, then the column's tabs in the same order (`stripContent`), with the tab of the kind `shown` names selected. */
-export function renderTabs(shown: string, strip: TabStripOptions): VNode {
-  return (
-    <nav class="tabs" role="tablist">
-      {stripContent('narrow', shown, strip)}
-    </nav>
   );
 }

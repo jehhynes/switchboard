@@ -124,3 +124,45 @@ function StripTabs({ context, strip }: { context: PaneContext; strip: TabStripOp
 export function stripContent(layout: StripLayout, shown: string, strip: TabStripOptions): VNode {
   return <StripTabs context={{ shown, layout }} strip={strip} />;
 }
+
+/**
+ * The tab strip atop the column right of the conversation on a wide screen, in `stripTabs`' order (`stripContent`), with the tab of the kind
+ * `shown` names (`TabKind.id`) selected; the conversation keeps its own pane beside it. `end`, as the maximize button, closes the strip.
+ */
+export function renderSideSwitch(shown: string, strip: TabStripOptions, end: ComponentChildren = null): VNode {
+  return (
+    <nav class="tabs side-switch" role="tablist" aria-label="Side panel">
+      {stripContent('wide', shown, strip)}
+      {end}
+    </nav>
+  );
+}
+
+/** The column's maximize button, at its strip's end: it covers the whole page with the column, or restores it. */
+export function renderMaximize(maximized: boolean): VNode {
+  const label = maximized ? 'Restore panel' : 'Maximize panel';
+
+  return (
+    <button type="button" class="tab panel-max" data-action="panel-max" title={label} aria-label={label} aria-controls="detail">
+      <span class={`codicon codicon-${maximized ? 'screen-normal' : 'screen-full'}`} aria-hidden="true"></span>
+    </button>
+  );
+}
+
+/** The strip over a pool ticket's Browser pane, its link tabs shown, fitted with More as any strip (`stripContent`). */
+export function renderPoolTabs(strip: TabStripOptions): VNode {
+  return (
+    <nav class="tabs" role="tablist">
+      {stripContent('wide', 'browser', strip)}
+    </nav>
+  );
+}
+
+/** The conversation's tab strip on a narrower screen: Chat, then the column's tabs in the same order (`stripContent`), with the tab of the kind `shown` names selected. */
+export function renderTabs(shown: string, strip: TabStripOptions): VNode {
+  return (
+    <nav class="tabs" role="tablist">
+      {stripContent('narrow', shown, strip)}
+    </nav>
+  );
+}
