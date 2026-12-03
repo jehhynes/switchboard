@@ -12,8 +12,17 @@ export function legacyDb(path: string): DatabaseSync {
   return db;
 }
 
-/** Returns a database the current schema wrote to the schema before an approval pending during a resumed run was stored as `pending`: it is `held`. */
+/** Returns a database the current schema wrote to the schema before a source's recorded default repositories had their table's name: `sourceHomes`. */
+export function withSourceHomes(db: DatabaseSync): void {
+  db.exec('ALTER TABLE sourceDefaultRepositories RENAME TO sourceHomes;');
+}
+
+/**
+ * Returns a database the current schema wrote to the schema before an approval pending during a resumed run was stored as `pending`: it is
+ * `held`; and the table `sourceHomes`, which came later.
+ */
 export function withHeldApprovals(db: DatabaseSync): void {
+  withSourceHomes(db);
   db.exec(`ALTER TABLE approvals RENAME COLUMN state TO stateAfter;
     ALTER TABLE approvals ADD COLUMN state TEXT NOT NULL DEFAULT 'none' CHECK (state IN ('held', 'kept', 'none'));
     UPDATE approvals SET state = CASE stateAfter WHEN 'pending' THEN 'held' ELSE stateAfter END;

@@ -252,9 +252,10 @@ function decodeRepo(row: StoredRow): string {
 }
 
 /**
- * Tickets, work items and what belongs to them (architecture.md § Store), in the `tickets`, `sourceHomes`, `workItems`, `triages`, `worktrees`,
- * `links`, `pastes`, `comments` and `approvals` tables, each row read through its decode function. Writes of logged rows go to the activity log;
- * comments are not logged, because the comment event logs their text (PRD R87), nor are approvals, whose report and Approve log them.
+ * Tickets, work items and what belongs to them (architecture.md § Store), in the `tickets`, `sourceDefaultRepositories`, `workItems`, `triages`,
+ * `worktrees`, `links`, `pastes`, `comments` and `approvals` tables, each row read through its decode function. Writes of logged rows go to the
+ * activity log; comments are not logged, because the comment event logs their text (PRD R87), nor are approvals, whose report and Approve log
+ * them.
  */
 export class WorkQueries {
   readonly #log: ChangeLog;
@@ -323,13 +324,13 @@ export class WorkQueries {
     this.#adhocKeys = db.prepare('SELECT sourceKey AS key FROM tickets WHERE source = ? UNION SELECT adhocKey FROM tickets WHERE adhocKey IS NOT NULL');
     this.#reposBySource = db.prepare("SELECT DISTINCT source, repo FROM tickets WHERE repo != '' ORDER BY source, repo");
     this.#defaultRepositories = db.prepare(
-      "SELECT source, repo FROM sourceHomes UNION SELECT source, MIN(repo) FROM tickets WHERE repo != '' AND instr(sourceKey, '#') = 0 AND source NOT IN (SELECT source FROM sourceHomes) GROUP BY source",
+      "SELECT source, repo FROM sourceDefaultRepositories UNION SELECT source, MIN(repo) FROM tickets WHERE repo != '' AND instr(sourceKey, '#') = 0 AND source NOT IN (SELECT source FROM sourceDefaultRepositories) GROUP BY source",
     );
     // A ticket stored before migration 38 had no repository, so the ticket-number migration could not tell its source had numbers.
     this.#fillDefaultRepositoryTickets = db.prepare(
       "UPDATE tickets SET repo = ?, number = CASE WHEN number = '' AND instr(ref, '#') > 0 THEN substr(ref, instr(ref, '#') + 1) ELSE number END WHERE source = ? AND repo = '' AND instr(sourceKey, '#') = 0",
     );
-    this.#fillDefaultRepository = db.prepare('INSERT OR IGNORE INTO sourceHomes (source, repo) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM tickets WHERE source = ?)');
+    this.#fillDefaultRepository = db.prepare('INSERT OR IGNORE INTO sourceDefaultRepositories (source, repo) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM tickets WHERE source = ?)');
     this.#openRepos = db.prepare('SELECT DISTINCT repo FROM tickets WHERE source = ? AND (assigned = 1 OR pool = 1 OR handledAssignmentKey IS NOT NULL) ORDER BY repo');
     this.#workItem = db.prepare('SELECT * FROM workItems WHERE id = ?');
     this.#workItemsForTicket = db.prepare('SELECT * FROM workItems WHERE ticketId = ? ORDER BY id');
@@ -494,7 +495,7 @@ export class WorkQueries {
    * have (PRD R44). A source whose tickets record none is absent.
    */
   defaultRepositories(): Record<string, string> {
-    return Object.fromEntries(this.#defaultRepositories.all().map((row) => [text.read(row['source'], 'sourceHomes', 'source'), text.read(row['repo'], 'sourceHomes', 'repo')]));
+    return Object.fromEntries(this.#defaultRepositories.all().map((row) => [text.read(row['source'], 'sourceDefaultRepositories', 'source'), text.read(row['repo'], 'sourceDefaultRepositories', 'repo')]));
   }
 
   /**

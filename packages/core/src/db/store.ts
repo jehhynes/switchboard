@@ -758,6 +758,8 @@ export const MIGRATIONS = [
   ALTER TABLE approvals DROP COLUMN stateBefore;`,
   // The page dropped its choice to open a work item on History or Browser (`openOn`), so its stored row goes.
   `DELETE FROM pagePrefs WHERE name = 'openOn';`,
+  // A source's recorded home repository is its default repository (PRD R44).
+  `ALTER TABLE sourceHomes RENAME TO sourceDefaultRepositories;`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */

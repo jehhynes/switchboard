@@ -182,6 +182,37 @@ describe('Store', () => {
     store.close();
   });
 
+  it("keeps each source's recorded default repository when upgrading, under the table's new name, and records new ones there", () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('ALTER TABLE sourceHomes RENAME TO sourceDefaultRepositories'));
+    const path = join(dir, 'default-repositories.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    // The github source's tickets all name other repositories, so only its recorded row says its default repository.
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO sourceHomes (source, repo) VALUES ('github', 'acme/widgets'), ('zoho-repos', 'acme/desk');
+      INSERT INTO tickets (id, source, sourceKey, ref, repo, title, url, assigned, pool, repoRoot) VALUES
+        (1, 'github', 'acme/tools#3', 'acme/tools#3', 'acme/tools', 'Another repository', '', 1, 0, ''),
+        (2, 'personal', '9', '#9', '', 'Stored before repositories', '', 1, 0, '');`);
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect(store.work.defaultRepositories()).toEqual({ github: 'acme/widgets', 'zoho-repos': 'acme/desk' });
+    store.work.fillDefaultRepository('personal', 'work-login/switchboard');
+    store.work.fillDefaultRepository('github', 'acme/other');
+    store.close();
+
+    const after = legacyDb(path);
+
+    expect(after.prepare("SELECT name FROM sqlite_master WHERE name IN ('sourceHomes', 'sourceDefaultRepositories')").all().map((row) => row['name'])).toEqual(['sourceDefaultRepositories']);
+    expect(after.prepare('SELECT source, repo FROM sourceDefaultRepositories ORDER BY source').all().map((row) => ({ ...row }))).toEqual([
+      { source: 'github', repo: 'acme/widgets' },
+      { source: 'personal', repo: 'work-login/switchboard' },
+      { source: 'zoho-repos', repo: 'acme/desk' },
+    ]);
+    after.close();
+  });
+
   it("deletes the page's unread History or Browser opening choice when upgrading, keeping every other page choice", () => {
     const version = MIGRATIONS.findIndex((migration) => migration.includes("DELETE FROM pagePrefs WHERE name = 'openOn'"));
     const path = join(dir, 'open-on.db');
