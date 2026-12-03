@@ -321,6 +321,7 @@ interface ProviderRuntime {
   reconcile(sessions: readonly Session[]): Promise<readonly Reconciled[]>; // R43: never resend a prompt
   observe(sessions: readonly Session[]): Promise<Observations | ReadFailed>; // a failed read changes nothing
   session(session: Session): SessionOps;
+  localRoots?(session: Session): Promise<readonly string[]>; // folders beside the worktree its local file links may read; never on a paired device
   register?(evidence: unknown): Promise<Result<Registration>>; // R81: Claude
   close(): Promise<void>;                    // closes connections; never ends a session
 }
