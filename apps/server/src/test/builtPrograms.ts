@@ -118,7 +118,7 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
 
       mkdirSync(home);
       // As the server spawn tests do: its own Claude and Codex homes, and a PATH with no real Claude or Codex.
-      run(join(folder(), 'server.js'), [`--home=${home}`, '--browser-port=0', '--page-port=0'], {
+      run(join(folder(), 'server.js'), [`--home=${home}`, '--extension-port=0', '--page-port=0'], {
         ...withoutRealAgents(),
         CLAUDE_CONFIG_DIR: join(home, '.claude'),
         CODEX_HOME: join(home, '.codex'),

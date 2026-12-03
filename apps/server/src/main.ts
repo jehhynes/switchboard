@@ -714,8 +714,8 @@ async function main(argv: readonly string[]): Promise<number> {
     return 1;
   }
 
-  // --browser-port=0 serves no extension port, and --page-port=0 the web page only on the control port, for a second server such as a test's.
-  const extensionPort = flag(argv, 'browser-port');
+  // --extension-port=0 serves no extension port, and --page-port=0 the web page only on the control port, for a second server such as a test's.
+  const extensionPort = flag(argv, 'extension-port');
   const pagePort = flag(argv, 'page-port');
 
   if (pagePort !== null && !/^\d+$/.test(pagePort)) {
