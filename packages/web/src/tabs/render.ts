@@ -1,7 +1,8 @@
 import { renderMicButton } from '@switchboard/conversation/voiceControls';
 import { fullTime, metaLine, stamped, stampTime, voiceMark } from '@switchboard/conversation/messageMeta';
-import { awaitingReply, selectedEntry, selectedRow, stateIcon, timeline } from '../shell/model.js';
-import type { PageState } from '../shell/model.js';
+import { awaitingReply, timeline } from '../conversation/timelineModel.js';
+import { selectedEntry, selectedRow, stateIcon } from '../shell/pageState.js';
+import type { PageState } from '../shell/pageState.js';
 import { copyButton, escape, renderInline, renderMarkdown } from '../markdown/markdown.js';
 import { questionSegments, stripQuestionMarkup } from '@switchboard/conversation/questions';
 import type { CardDraft as SharedDraft } from '@switchboard/conversation/questions';
@@ -377,4 +378,3 @@ export function framed(artifact: ArtifactView): boolean {
 export { markdownBody } from '../markdown/markdown.js';
 
 export { renderMicButton };
-

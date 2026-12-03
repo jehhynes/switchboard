@@ -8,7 +8,7 @@ import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import type { PageFeature } from '../shell/feature.js';
 import { mount } from '../shell/island.js';
-import { tabUrl } from '../shell/model.js';
+import { tabUrl } from '../shell/pageState.js';
 import { withScroll } from '../shell/route.js';
 import type { ScrollPlace, TabSetPart } from '../shell/route.js';
 import type { Store } from '../shell/store.js';

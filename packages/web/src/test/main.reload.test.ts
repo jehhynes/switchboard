@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { timeline } from '../shell/model.js';
+import { timeline } from '../conversation/timelineModel.js';
 import { renderMicButton } from '../tabs/render.js';
 import { html } from './html.js';
 import { FakeRecognition } from './fakeRecognition.js';

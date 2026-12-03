@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { timeline } from '../shell/model.js';
+import { timeline } from '../conversation/timelineModel.js';
 import { html } from './html.js';
 import { CHAT_MIN, DRAWER_HIDE_MS, DRAWER_REVEAL_MS, loadMermaid, SIDE_MAX, startPage, SWIPE_OPEN } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';

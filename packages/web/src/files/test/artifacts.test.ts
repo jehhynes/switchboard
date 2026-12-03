@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderArtifacts, artifactFileSpec } from '../artifacts.js';
 import { FileViews } from '../fileView.js';
 import { artifactUrl, markdownBody } from '../../tabs/render.js';
-import { EMPTY } from '../../shell/model.js';
+import { EMPTY } from '../../shell/pageState.js';
 import type { ArtifactView } from '@switchboard/protocol';
 import { html } from '../../test/html.js';
 import { artifact as pageArtifact } from '../../test/pageFixtures.js';

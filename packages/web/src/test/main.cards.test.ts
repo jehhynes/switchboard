@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
-import { timeline } from '../shell/model.js';
+import { timeline } from '../conversation/timelineModel.js';
 import { parseQuestions } from '@switchboard/conversation/questions';
 import { html } from './html.js';
 import { COMMENT_SETTLE_MS, loadMermaid, startPage } from '../main.js';

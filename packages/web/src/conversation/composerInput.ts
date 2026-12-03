@@ -1,3 +1,4 @@
+import type { ItemView } from '@switchboard/protocol';
 // The composer box's input state besides its text (architecture.md § Conversation view, Composer): the slash command chosen from the list,
 // the walk through earlier messages and the `@` or `/` list's request still on its way. Every change of the box's text goes through it.
 
@@ -105,4 +106,30 @@ export function composerInput(): ComposerInput {
       asked++;
     },
   };
+}
+
+/** The typed messages of the session, oldest first, which Up and Down walk. */
+export function sentTexts(items: readonly ItemView[]): string[] {
+  return items.flatMap((item) => (item.type === 'message' && !item.withdrawn && item.origin !== 'terminal' ? [item.text] : []));
+}
+
+/** The mention of a path as Claude Code writes it: `@path`, or `@"path"` for one with a space or a colon or an odd end; null for one with a quote. */
+export function mentionOf(path: string): string | null {
+  if (path === '' || /["\r\n]/.test(path)) {
+    return null;
+  }
+
+  return !/[\s:]/.test(path) && /\w$/.test(path.replace(/\/+$/, '')) ? `@${path}` : `@"${path}"`;
+}
+
+/** The `@` query that ends the text before the caret, with where it starts; null for none. */
+export function mentionQuery(before: string): { start: number; query: string } | null {
+  const match = /(^|\s)@("[^"\n]*|[^\s"]*)$/.exec(before);
+
+  return match === null ? null : { start: match.index + match[1]!.length, query: match[2]!.replace(/^"/, '') };
+}
+
+/** The command query when the text before the caret is a slash and one word; null otherwise. */
+export function commandQuery(before: string): string | null {
+  return /^\/([^\s/]*)$/.exec(before)?.[1] ?? null;
 }

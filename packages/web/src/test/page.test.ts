@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyEvent, awaitingReply, EMPTY, inTurn, mentionOf, mentionQuery, commandQuery, timeline, withEarlier } from '../shell/model.js';
+import { applyEvent, EMPTY } from '../shell/pageState.js';
+import { awaitingReply, inTurn, timeline } from '../conversation/timelineModel.js';
 import { parseQuestions, resolveAnswers } from '@switchboard/conversation/questions';
 import { newView, renderMicButton, markdownBody } from '../tabs/render.js';
 
@@ -24,50 +25,7 @@ import { message, reply, session, scope, listRow, listGroup, artifact, FakeSourc
 const renderState = (state: StateView | null, now: number) => renderHistory(null, state, now, { key: 'gh 1', title: 'Fix it', sourceKind: null, playbook: null, status: null, needsYou: null, workItemId: 1, sessionId: 's' });
 
 
-describe('the page model', () => {
-  it('orders items by transcript place, drops not-sent messages, and starts from empty at hello', () => {
-    let state = applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items: [message('m2', 2), message('m1', 1)], more: true, state: null, artifacts: [], unread: 2 });
 
-    expect(state).toMatchObject({ key: 'k', connected: true, unread: 2, more: true });
-    state = applyEvent(state, { type: 'message', message: message('m3', 0, { provisional: true }) });
-    state = applyEvent(state, { type: 'reply', reply: reply('r1', 3) });
-    expect(state.items.map((item) => item.id)).toEqual(['m2', 'm1', 'r1', 'm3']);
-    state = applyEvent(state, { type: 'message', message: message('m3', 0, { delivery: 'not-sent' }) });
-    expect(state.items.map((item) => item.id)).not.toContain('m3');
-    state = applyEvent(state, { type: 'unread', workItemId: 1, count: 5 });
-    expect(state.unread).toBe(5);
-    state = applyEvent(state, { type: 'state', state: { id: 'st-x', sessionId: 'other', at: 1, headline: 'x', body: null, stale: 'session', unread: false } });
-    expect(state.state).toMatchObject({ id: 'st-x', headline: 'x' });
-    state = applyEvent(state, { type: 'state', state: null });
-    expect(state.state).toBeNull();
-    state = withEarlier(state, [message('m0', -1), message('m1', 1)], false);
-    expect(state.items[0]!.id).toBe('m0');
-    expect(state.more).toBe(false);
-    state = applyEvent(state, { type: 'hello', scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
-    expect(state).toMatchObject({ key: 'k', scope: null, items: [] });
-  });
-
-  it('shows a rewrite in place of the reply it rewrote, places artifacts by time, and waits for a reply only while the session works', () => {
-    const items = [message('m1', 1), reply('r1', 2, { rewrittenBy: 'r2' }), reply('r2', 3), message('m2', 4)];
-    const entries = timeline(items, [artifact('chat/a.md', 'markdown', 'md')]);
-
-    expect(entries.map((entry) => (entry.type === 'artifact' ? entry.artifact.path : entry.item.id))).toEqual(['m1', 'r2', 'm2', 'chat/a.md']);
-    expect(entries[1]).toMatchObject({ earlier: { id: 'r1' } });
-    expect(awaitingReply(items, session({ state: 'running' }))).toBe(true);
-    expect(awaitingReply(items, session({ state: 'idle' }))).toBe(false);
-    expect(awaitingReply([...items, reply('r3', 5, { answers: 'm2' })], session({ state: 'running' }))).toBe(false);
-  });
-
-  it('writes mentions and reads the @ and / queries as the composer types', () => {
-    expect(mentionOf('src/a.ts')).toBe('@src/a.ts');
-    expect(mentionOf('my dir/a b.ts')).toBe('@"my dir/a b.ts"');
-    expect(mentionOf('a"b')).toBeNull();
-    expect(mentionQuery('see @src/he')).toEqual({ start: 4, query: 'src/he' });
-    expect(mentionQuery('mail@x')).toBeNull();
-    expect(commandQuery('/rev')).toBe('rev');
-    expect(commandQuery('hi /rev')).toBeNull();
-  });
-});
 
 describe('question cards', () => {
   it('reads numbered questions outside code, with ids, and resolves a typed answer against them', () => {

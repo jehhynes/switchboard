@@ -1,5 +1,5 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
-import { timeline } from '../shell/model.js';
+import { timeline } from '../conversation/timelineModel.js';
 import { SENT_NOTE_MS, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, hubAnswer } from './pageFixtures.js';

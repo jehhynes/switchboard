@@ -13,7 +13,7 @@ import { fileStrip } from '../../files/fileTabs.js';
 import type { LocalFilesView } from '../../files/localFiles.js';
 import { consoleStrip } from '../../console/consoleTab.js';
 import type { FrameLink } from '../iframeBrowser.js';
-import type { PageState } from '../../shell/model.js';
+import type { PageState } from '../../shell/pageState.js';
 import { stripTabs } from '../tabs.js';
 import type { StripKind, StripLayout, TabFit, TabView } from '../tabs.js';
 import type { Readable } from '../../shell/store.js';

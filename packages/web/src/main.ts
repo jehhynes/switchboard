@@ -1,6 +1,7 @@
-import { applyEvent, commandQuery, OPEN_IN_VSCODE, EMPTY, mentionOf, mentionQuery, pageTitle, rowLink, selectedEntry, selectedRow, sentTexts, tabUrl, withEarlier } from './shell/model.js';
+import { applyEvent, OPEN_IN_VSCODE, EMPTY, pageTitle, rowLink, selectedEntry, selectedRow, tabUrl, withEarlier } from './shell/pageState.js';
+import { commandQuery, mentionOf, mentionQuery, sentTexts } from './conversation/composerInput.js';
 import { snoozeChoices } from '@switchboard/core/snooze';
-import type { PageState } from './shell/model.js';
+import type { PageState } from './shell/pageState.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from '@switchboard/conversation/menuPlace';
 import { escape, renderMarkdown, webLink } from './markdown/markdown.js';
 import { artifactShow, artifactUrl, bandOpen, collapsedGroups, firstSnoozeDay, GROUPS_KEY, inputReady, renderMicButton, markdownBody, newView, rowKey, snoozeDateUntil } from './tabs/render.js';

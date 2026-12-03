@@ -10,7 +10,7 @@ import { consoleNote, newView } from '../../tabs/render.js';
 import { drawSideSwitch, drawTabs } from '../../tabs/test/strips.js';
 import { newChanges } from '../../changes/changes.js';
 import { html } from '../../test/html.js';
-import { EMPTY } from '../../shell/model.js';
+import { EMPTY } from '../../shell/pageState.js';
 import type { SessionView } from '@switchboard/protocol';
 import { PAGE_ASSETS } from '../../../dist/index.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';

@@ -1,7 +1,7 @@
 // The composer's parts (architecture.md § Web page): its box and footer, its `@` and `/` lists, its mic button and the ended session's note
 // above it.
 import type { VNode } from 'preact';
-import type { PageState } from '../shell/model.js';
+import type { PageState } from '../shell/pageState.js';
 import type { NewDraft } from '../tabs/render.js';
 import { providerMark } from '@switchboard/conversation/providerIcons';
 import { trusted } from '../markdown/trusted.js';

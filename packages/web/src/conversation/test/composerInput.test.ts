@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composerInput } from '../composerInput.js';
+import { composerInput, mentionOf, mentionQuery, commandQuery } from '../composerInput.js';
 
 describe('the composer input state', () => {
   it('keeps a chosen command only while the text is one line that starts with it', () => {
@@ -69,5 +69,18 @@ describe('the composer input state', () => {
 
     box.ask();
     expect(box.current(first)).toBe(false);
+  });
+});
+
+describe('composer parsing', () => {
+
+  it('writes mentions and reads the @ and / queries as the composer types', () => {
+    expect(mentionOf('src/a.ts')).toBe('@src/a.ts');
+    expect(mentionOf('my dir/a b.ts')).toBe('@"my dir/a b.ts"');
+    expect(mentionOf('a"b')).toBeNull();
+    expect(mentionQuery('see @src/he')).toEqual({ start: 4, query: 'src/he' });
+    expect(mentionQuery('mail@x')).toBeNull();
+    expect(commandQuery('/rev')).toBe('rev');
+    expect(commandQuery('hi /rev')).toBeNull();
   });
 });

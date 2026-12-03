@@ -1,8 +1,8 @@
 // The conversation's header (architecture.md § Web page): the selected work item's session dropdown and the row's actions.
 import type { ComponentChildren, VNode } from 'preact';
 import { providerMark } from '@switchboard/conversation/providerIcons';
-import { selectedEntry, selectedRow, stateIcon } from '../shell/model.js';
-import type { PageState } from '../shell/model.js';
+import { selectedEntry, selectedRow, stateIcon } from '../shell/pageState.js';
+import type { PageState } from '../shell/pageState.js';
 import { ago, LINK_LABEL_MAX, rowKey } from '../tabs/render.js';
 import type { View } from '../tabs/render.js';
 import { ConnectionDot } from '../connection/connectionView.js';

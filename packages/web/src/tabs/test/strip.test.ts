@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { drawSideSwitch, drawTabs } from './strips.js';
 import { artifactUrl, closedArtifacts, newView, openArtifactsSeen, parseArtifactsSeen, SEEN_UNKNOWN, unknownSeen, unreadArtifacts } from '../render.js';
 import type { TabFit } from '../tabs.js';
-import { EMPTY } from '../../shell/model.js';
+import { EMPTY } from '../../shell/pageState.js';
 import type { ArtifactView } from '@switchboard/protocol';
 import { html } from '../../test/html.js';
 import { frameLink } from '../iframeBrowser.js';

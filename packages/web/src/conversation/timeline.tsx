@@ -7,8 +7,8 @@ import { answerBrief, plain, questionBrief, questionLedger, stripQuestionMarkup,
 import type { LedgerItem, LedgerQuestion, QuestionLedger } from '@switchboard/conversation/questions';
 import { isAnswerMessage, renderAnswersBubble, renderQuestionCard } from '@switchboard/conversation/questionCard';
 import { ArtifactIcon } from '../files/artifactIcon.js';
-import { awaitingReply, inTurn, sessionEnd, timeline } from '../shell/model.js';
-import type { PageState } from '../shell/model.js';
+import { awaitingReply, inTurn, sessionEnd, timeline } from './timelineModel.js';
+import type { PageState } from '../shell/pageState.js';
 import { copyButton, renderCardText, renderInline, renderMarkdown } from '../markdown/markdown.js';
 import { ago, dayLabel, deliveryMark, withoutQuestions } from '../tabs/render.js';
 import type { CardDraft, View } from '../tabs/render.js';
