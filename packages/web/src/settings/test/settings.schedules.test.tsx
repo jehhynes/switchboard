@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Issue } from '@switchboard/core/settingsRoutes';
 import { CHECK_DELAY_MS, settings } from '../settings.js';
 import { providerSettings } from './providerSettings.js';
 
@@ -39,10 +40,10 @@ describe('Settings schedules (architecture.md § Web page)', () => {
     vi.useRealTimers();
   });
 
-  const open = async (errors: (settings: unknown) => string[] = () => []) => {
+  const open = async (errors: (settings: unknown) => Issue[] = () => []) => {
     const answers: Record<string, Answer | ((body: Record<string, unknown>) => Answer)> = {
       'page-settings-read': { status: 200, body: config(file) },
-      'page-settings-check': (body) => ({ status: 200, body: { errors: errors(body['settings']) } }),
+      'page-settings-check': (body) => ({ status: 200, body: { issues: errors(body['settings']) } }),
     };
     const pane = settings(host, {
       post: async (name, body) => {
@@ -158,7 +159,9 @@ describe('Settings schedules (architecture.md § Web page)', () => {
     await open((settings) => {
       const nightly = (settings as { schedules?: Record<string, Record<string, unknown>> }).schedules?.['nightly'];
 
-      return nightly === undefined ? [] : ['schedules.nightly: playbook and repoRoot are required.', ...(nightly['every'] === 'month' && nightly['day'] === undefined ? ['schedules.nightly.day must be a whole number from 1 to 31.'] : [])];
+      const issue = (path: string, message: string): Issue => ({ path, message, scope: 'file' });
+
+      return nightly === undefined ? [] : [issue('schedules.nightly', 'schedules.nightly: playbook and repoRoot are required.'), ...(nightly['every'] === 'month' && nightly['day'] === undefined ? [issue('schedules.nightly.day', 'schedules.nightly.day must be a whole number from 1 to 31.')] : [])];
     });
     entry('+ New schedule').click();
     await vi.advanceTimersByTimeAsync(0);

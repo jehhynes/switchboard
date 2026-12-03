@@ -507,7 +507,7 @@ describe('the list header (architecture.md § Web page)', () => {
     });
     const concurrency = () => root.querySelector<HTMLInputElement>('[data-path="sessions.concurrency"] input')!;
 
-    answers['/page-settings-check'] = { status: 200, body: { errors: [] } };
+    answers['/page-settings-check'] = { status: 200, body: { issues: [] } };
     answers['/page-settings-read'] = read('v1', 2);
     hello(source);
     click('.more-actions');

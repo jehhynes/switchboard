@@ -1,12 +1,13 @@
 // The Settings editor's routes (PRD R54): reading, checking and saving settings.json from this computer's web page (architecture.md § Settings).
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Field } from '../settings/field.js';
+import type { Issue } from '../settings/issue.js';
 import type { ProviderSettings } from '../providers/provider.js';
 import type { Route } from './route.js';
 import { isObject } from './schema.js';
 import type { Schema } from './schema.js';
 
-export type { Field, ProviderSettings };
+export type { Field, Issue, ProviderSettings };
 
 /** A JSON value as settings.json holds it. */
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -37,18 +38,14 @@ export interface EditorConfig {
   configDir: string;
 }
 
-/** A check error and the settings path it names, such as `sources.acme.repo`. */
-export interface SettingsIssue {
-  path: string;
-  message: string;
+/** Every error and warning of a draft, each at its settings path. */
+export interface SettingsCheck {
+  issues: Issue[];
 }
 
-/** `issues` are the errors whose path the hub knows, each also in `errors`; an older hub sends none. */
-export interface SettingsCheck {
-  errors: string[];
-  warnings: string[];
-  issues: SettingsIssue[];
-}
+const SCOPES: readonly string[] = ['file', 'source', 'playbook', 'warning'] satisfies readonly Issue['scope'][];
+
+const isIssue = (value: unknown): value is Issue => isObject(value) && typeof value['path'] === 'string' && typeof value['message'] === 'string' && SCOPES.includes(value['scope'] as string);
 
 /** `version` is the written file's, so the editor's next save names it. */
 export interface SettingsSaved {
@@ -135,15 +132,7 @@ export const SETTINGS_CHECK: Route<{ settings: unknown }, SettingsCheck> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-settings-check`,
   input: object('Expected {settings}.', (body) => ('settings' in body ? { settings: body['settings'] } : null)),
-  response: object('Expected {errors, warnings}.', (body) =>
-    Array.isArray(body['errors'])
-      ? {
-          errors: body['errors'].map(String),
-          warnings: Array.isArray(body['warnings']) ? body['warnings'].map(String) : [],
-          issues: Array.isArray(body['issues']) ? body['issues'].filter((issue): issue is SettingsIssue => isObject(issue) && typeof issue['path'] === 'string' && typeof issue['message'] === 'string') : [],
-        }
-      : null,
-  ),
+  response: object('Expected {issues}, each with path, message and scope.', (body) => (Array.isArray(body['issues']) && body['issues'].every(isIssue) ? { issues: body['issues'] } : null)),
   access: { localOnly: true },
   timeoutMs: COMMAND_MS,
 };

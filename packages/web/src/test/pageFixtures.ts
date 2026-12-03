@@ -86,7 +86,7 @@ export const hubAnswer = (url: string, init?: unknown, other: Record<string, unk
     case 'page-settings-read':
       return { settings: { path: 'C:/cfg/settings.json', version: 'v1', value: {}, error: null }, providers: ['claude', 'codex'], providerLabels: { claude: 'Claude', codex: 'Codex' }, providerSettings: PROVIDER_SETTINGS, templateVariables: [], sourceKinds: ['github', 'zoho'], sourceLabels: { github: 'GitHub', zoho: 'Zoho Desk' }, sourceFields: SOURCE_FIELDS, inUse: {}, enabled: {}, configDir: 'C:/cfg' };
     case 'page-settings-check':
-      return { errors: [], warnings: [], issues: [] };
+      return { issues: [] };
     case 'held-list':
       return { held: [] };
     case 'held-stop':

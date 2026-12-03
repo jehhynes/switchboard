@@ -1,5 +1,6 @@
 import { ADHOC_SOURCE } from '../transitions/flow.js';
 import type { Field } from './field.js';
+import type { Issue } from './issue.js';
 import type { ProviderDeclarations } from '../providers/provider.js';
 import { SCHEDULE_SOURCE } from '../transitions/schedule.js';
 
@@ -206,8 +207,8 @@ export function invalidExplorerFolder(folder: string): boolean {
   return folder === '' || folder.length > 400 || /[\\\0:]/.test(folder) || folder.split('/').some((part) => part === '' || part === '.' || part === '..' || ['.git', 'node_modules'].includes(part.toLowerCase()));
 }
 
-/** A valid file's settings, with a warning for each retired setting it still holds; or why the file is rejected. */
-export type SettingsResult = { settings: Settings; warnings: string[] } | { errors: string[] };
+/** A valid file's settings, with a warning for each retired setting it still holds; or why the file is rejected, each a `file` issue. */
+export type SettingsResult = { settings: Settings; warnings: Issue[] } | { errors: Issue[] };
 
 type Json = Record<string, unknown>;
 
@@ -215,11 +216,18 @@ function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** How the file's own keys are named in an error, such as `settings.extra`, whose path is the key alone. */
+const ROOT = 'settings';
+
 /** The name `sessions.nodePath` must end with, after any directory. */
 export const NODE_NAME = /(^|\/)node(\.exe)?$/i;
 
 class Reader {
-  readonly errors: string[] = [];
+  readonly errors: Issue[] = [];
+
+  fail(path: string, message: string): void {
+    this.errors.push({ path, message, scope: 'file' });
+  }
 
   section(parent: Json, key: string, path: string): Json {
     const value = parent[key];
@@ -229,7 +237,7 @@ class Reader {
     }
 
     if (!isObject(value)) {
-      this.errors.push(`${path} must be an object.`);
+      this.fail(path, `${path} must be an object.`);
       return {};
     }
 
@@ -239,7 +247,7 @@ class Reader {
   unknown(section: Json, known: readonly string[], path: string): void {
     for (const key of Object.keys(section)) {
       if (!known.includes(key)) {
-        this.errors.push(`${path}.${key} is not a setting.`);
+        this.fail(path === ROOT ? key : `${path}.${key}`, `${path}.${key} is not a setting.`);
       }
     }
   }
@@ -252,7 +260,7 @@ class Reader {
     }
 
     if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
-      this.errors.push(max === Number.MAX_SAFE_INTEGER ? `${path}.${key} must be a whole number of at least ${min}.` : `${path}.${key} must be a whole number from ${min} to ${max}.`);
+      this.fail(`${path}.${key}`, max === Number.MAX_SAFE_INTEGER ? `${path}.${key} must be a whole number of at least ${min}.` : `${path}.${key} must be a whole number from ${min} to ${max}.`);
       return fallback;
     }
 
@@ -267,7 +275,7 @@ class Reader {
     }
 
     if (typeof value !== 'string') {
-      this.errors.push(`${path}.${key} must be a string.`);
+      this.fail(`${path}.${key}`, `${path}.${key} must be a string.`);
       return fallback;
     }
 
@@ -282,11 +290,59 @@ class Reader {
     }
 
     if (typeof value !== 'boolean') {
-      this.errors.push(`${path}.${key} must be true or false.`);
+      this.fail(`${path}.${key}`, `${path}.${key} must be true or false.`);
       return fallback;
     }
 
     return value;
+  }
+
+  /** A whole number with no range. */
+  wholeNumber(section: Json, key: string, path: string, fallback: number): number {
+    const value = section[key];
+
+    if (value === undefined) {
+      return fallback;
+    }
+
+    if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
+      this.fail(`${path}.${key}`, `${path}.${key} must be a whole number.`);
+      return fallback;
+    }
+
+    return value;
+  }
+
+  /** A list of strings, kept as written. */
+  strings(section: Json, key: string, path: string, fallback: string[]): string[] {
+    const value = section[key];
+
+    if (value === undefined) {
+      return fallback;
+    }
+
+    if (!Array.isArray(value) || value.some((one) => typeof one !== 'string')) {
+      this.fail(`${path}.${key}`, `${path}.${key} must be a list of strings.`);
+      return fallback;
+    }
+
+    return [...(value as string[])];
+  }
+
+  /** An object whose values are strings, such as labels by repository. */
+  stringMap(section: Json, key: string, path: string): Record<string, string> {
+    const value = section[key];
+
+    if (value === undefined) {
+      return {};
+    }
+
+    if (!isObject(value) || Object.values(value).some((one) => typeof one !== 'string')) {
+      this.fail(`${path}.${key}`, `${path}.${key} must be an object of strings.`);
+      return {};
+    }
+
+    return { ...(value as Record<string, string>) };
   }
 
   /** A number within a range, whole or not. */
@@ -298,7 +354,7 @@ class Reader {
     }
 
     if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
-      this.errors.push(`${path}.${key} must be a number from ${min} to ${max}.`);
+      this.fail(`${path}.${key}`, `${path}.${key} must be a number from ${min} to ${max}.`);
       return fallback;
     }
 
@@ -314,7 +370,7 @@ class Reader {
     }
 
     if (!Array.isArray(value) || value.some((one) => typeof one !== 'string' || !pattern.test(one.trim().toLowerCase()))) {
-      this.errors.push(`${path}.${key} must be a list of ${what}.`);
+      this.fail(`${path}.${key}`, `${path}.${key} must be a list of ${what}.`);
       return [];
     }
 
@@ -326,7 +382,7 @@ class Reader {
     const value = this.string(section, key, path, fallback);
 
     if (!(choices as readonly string[]).includes(value)) {
-      this.errors.push(`${path}.${key} must be one of ${choices.join(', ')}.`);
+      this.fail(`${path}.${key}`, `${path}.${key} must be one of ${choices.join(', ')}.`);
       return fallback;
     }
 
@@ -342,7 +398,7 @@ class Reader {
     const value = this.path(section, key, path, fallback).replaceAll('\\', '/');
 
     if (!/^[A-Za-z0-9_.:/+-]+$/.test(value) || !NODE_NAME.test(value)) {
-      this.errors.push(`${path}.${key} must be a path to node or node.exe with no spaces or shell characters.`);
+      this.fail(`${path}.${key}`, `${path}.${key} must be a path to node or node.exe with no spaces or shell characters.`);
       return fallback;
     }
 
@@ -358,7 +414,7 @@ class Reader {
     }
 
     if (typeof value !== 'string' || value === '') {
-      this.errors.push(`${path}.${key} must be a path.`);
+      this.fail(`${path}.${key}`, `${path}.${key} must be a path.`);
       return fallback;
     }
 
@@ -374,13 +430,13 @@ const RETIRED_WEB_KEYS = ['chromePane'];
 const RETIRED_VOICE_KEYS = ['voice', 'style', 'speed', 'expressive', 'outputDevice', 'halfDuplexTailMs', 'duplex', 'personas', 'playbookPersonas', 'spokenAlerts', 'alertOn', 'alertAnswerSeconds', 'operatorName', 'enabled', 'awayMinutes', 'micIdleMinutes', 'endPauseMs', 'inputDevice', 'matchThreshold', 'pitchLowFactor', 'pitchMinLowShare', 'roomHold', 'roomHoldSeconds'];
 
 /** A warning for each retired setting in a settings.json value; alerts.surface dock loads as auto. */
-export function settingsWarnings(value: unknown): string[] {
+export function settingsWarnings(value: unknown): Issue[] {
   if (!isObject(value)) {
     return [];
   }
 
-  const unused = (path: string) => `${path} is no longer used and can be removed.`;
-  const warnings: string[] = [];
+  const unused = (path: string): Issue => ({ path, message: `${path} is no longer used and can be removed.`, scope: 'warning' });
+  const warnings: Issue[] = [];
 
   for (const section of RETIRED_SECTIONS.filter((key) => value[key] !== undefined)) {
     const entry = value[section];
@@ -404,7 +460,7 @@ export function settingsWarnings(value: unknown): string[] {
   const alerts = value['alerts'];
 
   if (isObject(alerts) && alerts['surface'] === 'dock') {
-    warnings.push('alerts.surface dock is no longer used and can be removed; it now works as auto.');
+    warnings.push({ path: 'alerts.surface', message: 'alerts.surface dock is no longer used and can be removed; it now works as auto.', scope: 'warning' });
   }
 
   return warnings;
@@ -420,15 +476,15 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   try {
     root = JSON.parse(text);
   } catch (error) {
-    return { errors: [`settings.json is not valid JSON: ${(error as Error).message}`] };
+    return { errors: [{ path: '', message: `settings.json is not valid JSON: ${(error as Error).message}`, scope: 'file' }] };
   }
 
   if (!isObject(root)) {
-    return { errors: ['settings.json must contain an object.'] };
+    return { errors: [{ path: '', message: 'settings.json must contain an object.', scope: 'file' }] };
   }
 
   const read = new Reader();
-  read.unknown(root, ['plugins', 'sessions', 'triage', 'sources', 'schedules', ...RETIRED_SECTIONS, 'alerts', 'voice', 'web', 'playbooks'], 'settings');
+  read.unknown(root, ['plugins', 'sessions', 'triage', 'sources', 'schedules', ...RETIRED_SECTIONS, 'alerts', 'voice', 'web', 'playbooks'], ROOT);
   const plugins = parsePlugins(read, root['plugins']);
   // Each playbook is checked on its own by `parsePlaybooks`, so an invalid one is left out rather than rejecting the file.
   read.section(root, 'playbooks', 'playbooks');
@@ -455,22 +511,22 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
     const common = { kind, pollIntervalSeconds, repoRoot, triagePlaybook, setupPrompt, namespace };
 
     if (!NAME.test(name)) {
-      read.errors.push(`${path}: a source's name must be lowercase letters, digits and hyphens.`);
+      read.fail(path, `${path}: a source's name must be lowercase letters, digits and hyphens.`);
     } else if (name === SCHEDULE_SOURCE) {
-      read.errors.push(`${path}: schedules are set under schedules.`);
+      read.fail(path, `${path}: schedules are set under schedules.`);
     } else if (name === ADHOC_SOURCE && kind !== undefined) {
-      read.errors.push(`${path}.kind is not a setting; adhoc holds only the ad-hoc repo root.`);
+      read.fail(`${path}.kind`, `${path}.kind is not a setting; adhoc holds only the ad-hoc repo root.`);
     }
 
     if (enabled !== undefined) {
-      read.errors.push(`${path}.enabled is not a setting; turn a source on and off in the list's header.`);
+      read.fail(`${path}.enabled`, `${path}.enabled is not a setting; turn a source on and off in the list's header.`);
     }
 
     const root = read.string(common, 'repoRoot', path, SOURCE_DEFAULTS.repoRoot);
     const rootError = name === ADHOC_SOURCE ? literalRootError(root) : patternError(root);
 
     if (rootError !== null) {
-      read.errors.push(`${path}.repoRoot ${rootError}`);
+      read.fail(`${path}.repoRoot`, `${path}.repoRoot ${rootError}`);
     }
 
     sources[name] = {
@@ -492,7 +548,7 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
     const path = `schedules.${name}`;
 
     if (!NAME.test(name)) {
-      read.errors.push(`${path}: a schedule's name must be lowercase letters, digits and hyphens.`);
+      read.fail(path, `${path}: a schedule's name must be lowercase letters, digits and hyphens.`);
       continue;
     }
 
@@ -576,18 +632,24 @@ function parseSessions(read: Reader, sessionsIn: Json, providers: ProviderDeclar
   } as SessionSettings;
 }
 
-/** A provider's setting, checked by its declared type. */
-function providerSetting(read: Reader, section: Json, key: string, path: string, field: Field): string | boolean {
+/** A provider's setting, checked by its declared type; an unset one is its default, or for a field without one, empty. */
+function providerSetting(read: Reader, section: Json, key: string, path: string, field: Field): unknown {
   const text = typeof field.default === 'string' ? field.default : '';
 
   switch (field.type) {
     case 'boolean':
       return read.boolean(section, key, path, field.default === true);
+    case 'integer':
+      return read.wholeNumber(section, key, path, typeof field.default === 'number' ? field.default : 0);
+    case 'list':
+      return read.strings(section, key, path, Array.isArray(field.default) ? [...field.default] : []);
+    case 'map':
+      return read.stringMap(section, key, path);
     case 'path':
       return read.path(section, key, path, text);
     case 'select':
       return read.choice(section, key, path, field.options ?? [], text);
-    default:
+    case 'text':
       return read.string(section, key, path, text);
   }
 }
@@ -601,7 +663,7 @@ function parseExplorerFolders(read: Reader, value: unknown, path: string): strin
   const folders = Array.isArray(value) ? value.map((one) => (typeof one === 'string' ? one.trim().replace(/\/+$/, '') : '')) : null;
 
   if (folders === null || folders.some(invalidExplorerFolder)) {
-    read.errors.push(`${path}.explorerFolders must be a list of folders relative to the worktree, such as out/reports, with forward slashes and no .., .git or node_modules.`);
+    read.fail(`${path}.explorerFolders`, `${path}.explorerFolders must be a list of folders relative to the worktree, such as out/reports, with forward slashes and no .., .git or node_modules.`);
     return [];
   }
 
@@ -615,7 +677,7 @@ function parsePlugins(read: Reader, value: unknown): string[] {
   }
 
   if (!Array.isArray(value) || !value.every((entry) => typeof entry === 'string' && /^(~[\\/]|[\\/]|[A-Za-z]:[\\/])/.test(entry))) {
-    read.errors.push('plugins must list module paths, each absolute or starting with ~.');
+    read.fail('plugins', 'plugins must list module paths, each absolute or starting with ~.');
     return [];
   }
 
@@ -648,15 +710,15 @@ function parseSchedule(read: Reader, entry: Json, path: string): ScheduleSetting
   let at: number | null = null;
 
   if (playbook === '') {
-    read.errors.push(`${path}.playbook must name a task playbook.`);
+    read.fail(`${path}.playbook`, `${path}.playbook must name a task playbook.`);
   }
 
   if (literalRootError(repoRoot) !== null) {
-    read.errors.push(`${path}.repoRoot ${literalRootError(repoRoot)}`);
+    read.fail(`${path}.repoRoot`, `${path}.repoRoot ${literalRootError(repoRoot)}`);
   }
 
   if (repoRoot === '') {
-    read.errors.push(`${path}.repoRoot must be set.`);
+    read.fail(`${path}.repoRoot`, `${path}.repoRoot must be set.`);
   }
 
   if (every === 'week') {
@@ -664,27 +726,27 @@ function parseSchedule(read: Reader, entry: Json, path: string): ScheduleSetting
     day = read.choice(entry, 'day', path, [...WEEKDAYS.slice(1), WEEKDAYS[0]], 'mon');
 
     if (entry['day'] === undefined) {
-      read.errors.push(`${path}.day must be one of mon, tue, wed, thu, fri, sat, sun.`);
+      read.fail(`${path}.day`, `${path}.day must be one of mon, tue, wed, thu, fri, sat, sun.`);
     }
   } else if (every === 'month') {
     day = read.integer(entry, 'day', path, 1, 1, 31);
 
     if (entry['day'] === undefined) {
-      read.errors.push(`${path}.day must be a whole number from 1 to 31.`);
+      read.fail(`${path}.day`, `${path}.day must be a whole number from 1 to 31.`);
     }
   } else if (entry['day'] !== undefined) {
-    read.errors.push(`${path}.day applies only to a weekly or monthly schedule.`);
+    read.fail(`${path}.day`, `${path}.day applies only to a weekly or monthly schedule.`);
   }
 
   if (every === null) {
     if (entry['at'] !== undefined) {
-      read.errors.push(`${path}.at applies only with every.`);
+      read.fail(`${path}.at`, `${path}.at applies only with every.`);
     }
   } else {
     const match = typeof entry['at'] === 'string' ? /^([01]\d|2[0-3]):([0-5]\d)$/.exec(entry['at']) : null;
 
     if (match === null) {
-      read.errors.push(`${path}.at must be a time from 00:00 to 23:59, such as 09:00.`);
+      read.fail(`${path}.at`, `${path}.at must be a time from 00:00 to 23:59, such as 09:00.`);
     } else {
       at = Number(match[1]) * 60 + Number(match[2]);
     }

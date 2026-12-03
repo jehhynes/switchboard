@@ -151,19 +151,24 @@ describe('checkSettings', () => {
 });
 
 describe('sourceOptionsError', () => {
-  it('uses each source’s own check, with the path of the key it names', () => {
+  it('uses each source’s own check, with the path of the key it names, or the source’s for a message alone, as an issue that disables the source', () => {
     expect(sourceOptionsError('github', 'github', GITHUB)).toBeNull();
-    expect(sourceOptionsError('zoho', 'zoho', { orgId: '1' })).toEqual({ message: 'sources.zoho.agentId must be set to your Zoho agent ID, as a string.', path: 'sources.zoho.agentId' });
-    expect(sourceOptionsError('tools', 'github', { ...GITHUB, project: {} })).toEqual({ message: 'sources.tools.project must give owner and number.', path: 'sources.tools.project' });
+    expect(sourceOptionsError('zoho', 'zoho', { orgId: '1' })).toEqual({ message: 'sources.zoho.agentId must be set to your Zoho agent ID, as a string.', path: 'sources.zoho.agentId', scope: 'source' });
+    expect(sourceOptionsError('tools', 'github', { ...GITHUB, project: {} })).toEqual({ message: 'sources.tools.project must give owner and number.', path: 'sources.tools.project', scope: 'source' });
     expect(sourceOptionsError('forum', 'forum', { userId: '7' }, FORUM_PLUGINS)).toBeNull();
-    expect(sourceOptionsError('forum', 'forum', {}, FORUM_PLUGINS)).toEqual({ message: 'sources.forum.userId must be set.', path: null });
-    expect(sourceOptionsError('forum', 'forum', { userId: '7' })).toEqual({ message: 'sources.forum: Switchboard has no source kind forum.', path: 'sources.forum' });
+    expect(sourceOptionsError('forum', 'forum', {}, FORUM_PLUGINS)).toEqual({ message: 'sources.forum.userId must be set.', path: 'sources.forum', scope: 'source' });
+    // A message alone goes at the declared field whose path it names, the longest one, and on the source when it names none.
+    const fielded = (message: string) => pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, fields: [{ key: 'board', label: 'Board', type: 'text' }, { key: 'limit', label: 'Limit', type: 'integer' }, { key: 'limit.max', label: 'Most', type: 'integer' }], optionsError: () => message } }]]);
+    expect(sourceOptionsError('help', 'forum', {}, fielded('sources.help.limit must be a number.'))).toEqual({ message: 'sources.help.limit must be a number.', path: 'sources.help.limit', scope: 'source' });
+    expect(sourceOptionsError('help', 'forum', {}, fielded('sources.help.limit.max must be at least sources.help.board.'))).toMatchObject({ path: 'sources.help.limit.max' });
+    expect(sourceOptionsError('help', 'forum', {}, fielded('sources.help.limits are wrong; see sources.help.limitless.'))).toMatchObject({ path: 'sources.help' });
+    expect(sourceOptionsError('forum', 'forum', { userId: '7' })).toEqual({ message: 'sources.forum: Switchboard has no source kind forum.', path: 'sources.forum', scope: 'source' });
   });
 
   it("refuses a plugin's answer that is neither text nor a key and message", () => {
     const odd = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, optionsError: () => ({ key: 7 }) as never } }]]);
 
-    expect(sourceOptionsError('forum', 'forum', {}, odd)).toEqual({ message: "sources.forum: the forum plugin's optionsError must give text or {key, message}.", path: 'sources.forum' });
+    expect(sourceOptionsError('forum', 'forum', {}, odd)).toEqual({ message: "sources.forum: the forum plugin's optionsError must give text or {key, message}.", path: 'sources.forum', scope: 'source' });
   });
 });
 

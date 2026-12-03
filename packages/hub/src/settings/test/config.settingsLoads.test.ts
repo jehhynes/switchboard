@@ -34,7 +34,7 @@ describe('settings.json with the providers declaring their settings', () => {
     writeFileSync(join(dir, 'settings.json'), JSON.stringify(entry.value, null, 2));
 
     const loaded = loadConfig(dir, BUILT_IN_PROVIDERS);
-    const check = checkErrors(entry.value, BUILT_IN_PROVIDERS, new Set()).map((error) => error.message);
+    const check = checkErrors(entry.value, BUILT_IN_PROVIDERS, new Set()).map((issue) => issue.message);
 
     expect(loaded.settings).toEqual(entry.load.settings);
     expect(loaded.settingsWarnings).toEqual(entry.load.settingsWarnings);

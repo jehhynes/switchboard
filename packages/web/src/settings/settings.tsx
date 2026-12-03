@@ -192,9 +192,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     const value = current.value;
 
     if (value === null) {
-      current.errors = [];
-      current.errorPaths = new Map();
-      current.warnings = [];
+      current.issues = [];
       checkedEdits = covered;
       return;
     }
@@ -206,9 +204,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       return;
     }
 
-    current.errors = answer.value.errors;
-    current.errorPaths = new Map(answer.value.issues.map((issue) => [issue.message, issue.path]));
-    current.warnings = answer.value.warnings;
+    current.issues = answer.value.issues;
     checkedEdits = covered;
     draw();
   };
@@ -549,7 +545,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     }
 
     if (current.errors.length > 0) {
-      current.barErrors = current.errors;
+      current.barErrors = current.errors.map((issue) => issue.message);
       draw();
       return false;
     }

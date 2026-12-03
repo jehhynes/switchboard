@@ -19,19 +19,27 @@ function posting(answer: Posted) {
 
 describe('the typed client', () => {
   it("posts a route's input under its command name with its deadline and answers the parsed value", async () => {
-    const { post, sent } = posting({ status: 200, body: { errors: ['sessions.concurrency: too high', 3], warnings: ['voice is retired'] } });
+    const issues = [
+      { path: 'sessions.concurrency', message: 'sessions.concurrency must be a whole number from 1 to 10.', scope: 'file' },
+      { path: 'voice.speed', message: 'voice.speed is no longer used and can be removed.', scope: 'warning' },
+    ];
+    const { post, sent } = posting({ status: 200, body: { issues } });
 
-    // An older hub sends no issues.
-    expect(await call(post, SETTINGS_CHECK, { settings: { sessions: {} } })).toEqual({ value: { errors: ['sessions.concurrency: too high', '3'], warnings: ['voice is retired'], issues: [] } });
+    expect(await call(post, SETTINGS_CHECK, { settings: { sessions: {} } })).toEqual({ value: { issues } });
     expect(sent).toEqual([{ name: 'page-settings-check', body: { settings: { sessions: {} } }, timeout: SETTINGS_CHECK.timeoutMs }]);
     expect(SETTINGS_CHECK.timeoutMs).toBeGreaterThan(0);
   });
 
-  it("keeps the check's issues that give a path and a message, and drops the rest", async () => {
-    const issue = { path: 'sources.acme.repo', message: 'sources.acme.repo must be set.' };
-    const answer = { status: 200, body: { errors: [issue.message], warnings: [], issues: [issue, { path: 3, message: 'x' }, { path: 'sources.acme' }, null] } };
+  it("refuses a check answer with an issue that lacks a path, a message or a known scope", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const issue = { path: 'sources.acme.repo', message: 'sources.acme.repo must be set.', scope: 'source' };
 
-    expect(await call(posting(answer).post, SETTINGS_CHECK, { settings: {} })).toEqual({ value: { errors: [issue.message], warnings: [], issues: [issue] } });
+    for (const other of [{ ...issue, path: 3 }, { path: 'sources.acme', scope: 'file' }, { ...issue, scope: 'error' }, null]) {
+      expect(await call(posting({ status: 200, body: { issues: [issue, other] } }).post, SETTINGS_CHECK, { settings: {} })).toEqual({ failed: { status: 200, body: { error: FAILURE_TEXT.bad } } });
+    }
+
+    expect(await call(posting({ status: 200, body: { issues: [issue] } }).post, SETTINGS_CHECK, { settings: {} })).toEqual({ value: { issues: [issue] } });
+    warn.mockRestore();
   });
 
   it("passes a refusal through with the hub's reasons", async () => {

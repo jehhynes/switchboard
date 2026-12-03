@@ -91,7 +91,7 @@ describe('createHubApp', () => {
       writePlugin('later', 'later');
       // Vitest caches missing dynamic imports; Node retries them.
       vi.resetModules();
-      expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: value })).toMatchObject({ status: 200, body: { errors: [] } });
+      expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: value })).toEqual({ status: 200, body: { issues: [] } });
       const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string }; configDir: string };
       expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: read.settings.version, configDir: read.configDir })).toMatchObject({ status: 200, body: { saved: true } });
       await until(async () => (await kinds(app)).includes('later') ? true : null);
@@ -130,6 +130,26 @@ describe('createHubApp', () => {
 
       expect(await kinds(app)).toEqual(['github', 'zoho', 'fast']);
       expect((app.runtime.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name)).toEqual(['fast']);
+    });
+
+    it('applies the settings of the file it resolved the plugins for, when the file changes as the import ends', async () => {
+      const slow = writePlugin('slow', 'slow');
+      const release = gate('slow');
+      writeSettings({ sessions: { installHooks: false } });
+      const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+      closers.push(() => app.close());
+      const sources = () => (app.runtime.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name);
+
+      writeSettings({ plugins: [slow], sessions: { installHooks: false }, sources: { slow: { userId: '1' } } });
+      await until(() => (stage('slow') === 'importing' ? true : null));
+      // The next file names no plugin; its own reload waits for the watcher's quiet time, so the first one ends before it.
+      writeSettings({ sessions: { installHooks: false } });
+      release();
+      await until(async () => ((await kinds(app)).includes('slow') ? true : null));
+
+      expect(sources()).toEqual(['slow']);
+      await until(async () => ((await kinds(app)).includes('slow') ? null : true));
+      expect(sources()).toEqual([]);
     });
 
     it('checks a save against the sources that are on once the draft plugin has imported', async () => {
@@ -260,15 +280,15 @@ describe('createHubApp', () => {
     expect(first.inUse).toEqual({});
     expect((first as unknown as { configDir: string }).configDir).toBe(join(temp.home, '.switchboard'));
 
-    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { sessions: { concurrency: 11 } } })).toMatchObject({ status: 200, body: { errors: [expect.stringContaining('sessions.concurrency')] } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { sessions: { concurrency: 11 } } })).toEqual({ status: 200, body: { issues: [{ path: 'sessions.concurrency', message: 'sessions.concurrency must be a whole number from 1 to 10.', scope: 'file' }] } });
     expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { playbooks: { 'dev:develop': { ...playbook, template: '{{nope}}' } } } })).toEqual({
       status: 200,
-      body: { errors: ['playbooks.dev:develop: Unknown template variable: nope.'], warnings: [], issues: [] },
+      body: { issues: [{ path: 'playbooks.dev:develop.template', message: 'playbooks.dev:develop: Unknown template variable: nope.', scope: 'playbook' }] },
     });
-    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { playbooks: { 'dev:develop': playbook } } })).toEqual({ status: 200, body: { errors: [], warnings: [], issues: [] } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { playbooks: { 'dev:develop': playbook } } })).toEqual({ status: 200, body: { issues: [] } });
     expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { playbooks: { 'dev:develop': { ...playbook, returnOf: ['dev:develop'] } } } })).toEqual({
       status: 200,
-      body: { errors: ['playbooks.dev:develop: returnOf must list other playbook names, not dev:develop.'], warnings: [], issues: [] },
+      body: { issues: [{ path: 'playbooks.dev:develop.returnOf', message: 'playbooks.dev:develop: returnOf must list other playbook names, not dev:develop.', scope: 'playbook' }] },
     });
     expect(await routeOf(app, '/v1/conversation/page-settings-check')({})).toEqual({ status: 400, body: { error: 'Expected {settings}.', code: 'invalid-input' } });
 
@@ -331,7 +351,7 @@ describe('createHubApp', () => {
 
     const version = 'value' in config ? config.value.settings.version : null;
 
-    expect(await post(SETTINGS_CHECK.path, { settings: { sessions: { concurrency: 11 } } })).toMatchObject({ status: 200, body: { errors: [expect.stringContaining('sessions.concurrency')] } });
+    expect(await post(SETTINGS_CHECK.path, { settings: { sessions: { concurrency: 11 } } })).toMatchObject({ status: 200, body: { issues: [{ path: 'sessions.concurrency', scope: 'file' }] } });
     expect(await post(SETTINGS_SAVE.path, { value: { sessions: { installHooks: false, concurrency: 3 } }, version })).toMatchObject({ status: 200, body: { saved: true } });
     expect(JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'))).toEqual({ sessions: { installHooks: false, concurrency: 3 } });
     expect(await post(SETTINGS_SAVE.path, { value: {}, version: 'stale' })).toMatchObject({ status: 409, body: { errors: [expect.stringContaining('changed on disk')] } });

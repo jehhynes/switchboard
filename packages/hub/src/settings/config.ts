@@ -11,7 +11,7 @@ import {
   templateError,
   TRIAGE_VARIABLES,
 } from '@switchboard/core';
-import type { Json, JsonObject, Playbook, PlaybookError, Provider, ProviderDeclarations, Result, SettingsIssue, Settings, SourceIdentity, SourceSettings } from '@switchboard/core';
+import type { Issue, Json, JsonObject, Playbook, PlaybookError, Provider, ProviderDeclarations, Result, Settings, SourceIdentity, SourceSettings } from '@switchboard/core';
 import { pluginSet } from '../sources/plugins.js';
 import type { PluginSet } from '../sources/plugins.js';
 
@@ -31,28 +31,35 @@ export function settingsPath(configDir: string): string {
   return join(configDir, 'settings.json');
 }
 
-/** An error and the settings path it names, or null for an error the hub cannot place, such as a plugin's message alone. */
-export interface CheckError {
-  message: string;
-  path: string | null;
-}
-
-/** Why a source's own keys are invalid, or null. */
-export function sourceOptionsError(name: string, kind: string, options: Record<string, unknown>, plugins: PluginSet = pluginSet()): CheckError | null {
+/**
+ * Why a source's own keys are invalid, which disables it, or null. A plugin's message alone, the form plugins written before `{key, message}`
+ * give, is placed at the declared field whose path it names, or on the source.
+ */
+export function sourceOptionsError(name: string, kind: string, options: Record<string, unknown>, plugins: PluginSet = pluginSet()): Issue | null {
   const plugin = plugins.get(kind);
+  const source = (message: string, path = `sources.${name}`): Issue => ({ path, message, scope: 'source' });
 
   if (plugin === undefined) {
-    return { message: `sources.${name}: ${noKind(kind, plugins)}`, path: `sources.${name}` };
+    return source(`sources.${name}: ${noKind(kind, plugins)}`);
   }
 
   const error = plugin.optionsError(options, name);
 
   if (error === null || typeof error === 'string') {
-    return error === null ? null : { message: error, path: null };
+    return error === null ? null : source(error, namedPath(error, `sources.${name}`, plugin.fields ?? []) ?? `sources.${name}`);
   }
 
   // A plugin module is outside code, so its answer is read as far as it holds text.
-  return typeof error.message === 'string' && typeof error.key === 'string' ? { message: error.message, path: `sources.${name}.${error.key}` } : { message: `sources.${name}: the ${kind} plugin's optionsError must give text or {key, message}.`, path: `sources.${name}` };
+  return typeof error.message === 'string' && typeof error.key === 'string' ? source(error.message, `sources.${name}.${error.key}`) : source(`sources.${name}: the ${kind} plugin's optionsError must give text or {key, message}.`);
+}
+
+/** The path under `parent` of the declared field a message names standing alone, the longest when several match; null for none. */
+function namedPath(message: string, parent: string, fields: readonly { key: string }[]): string | null {
+  // Not part of a longer path, though a sentence's final period may follow it.
+  const names = (path: string): boolean => new RegExp(`(^|[^\\w.])${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w.]|\\.(\\s|$))`).test(message);
+  const paths = fields.map((field) => `${parent}.${field.key}`).filter(names);
+
+  return paths.sort((a, b) => b.length - a.length)[0] ?? null;
 }
 
 const NO_IDENTITY: SourceIdentity = { home: null, labels: [], claims: [] };
@@ -112,9 +119,9 @@ function parseIdentity(value: unknown): { value: SourceIdentity } | null {
  * including a source that is off, because an issue would then belong to both. Also gives the settings with each source's identity, which shared
  * code reads in place of the kind's own keys: the one description checked, so a plugin's later answer cannot differ from it.
  */
-export function checkSources(settings: Settings, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): { errors: CheckError[]; settings: Settings } {
-  const errors: CheckError[] = [];
-  const add = (path: string, message: string): number => errors.push({ message, path });
+export function checkSources(settings: Settings, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): { errors: Issue[]; settings: Settings } {
+  const errors: Issue[] = [];
+  const add = (path: string, message: string): number => errors.push({ path, message, scope: 'file' });
   const sources: Record<string, SourceSettings> = {};
   const claims = new Map<string, string>();
   const labels = new Map<string, string>();
@@ -202,35 +209,32 @@ const changed = (file: string) => `${file} changed on disk after the editor read
 
 /** The messages of {@link checkErrors}. */
 export function checkSettings(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): string[] {
-  return checkErrors(value, providers, enabled, recorded, plugins).map((error) => error.message);
+  return checkErrors(value, providers, enabled, recorded, plugins).map((issue) => issue.message);
 }
 
-/** The errors of {@link checkErrors} that name a settings path, as the Settings editor places them on fields. */
-export function settingsIssues(errors: readonly CheckError[]): SettingsIssue[] {
-  return errors.flatMap((error) => (error.path === null ? [] : [{ path: error.path, message: error.message }]));
-}
+/** Why each plugin the settings name failed to load, which rejects the file. */
+const pluginIssues = (plugins: PluginSet): Issue[] => plugins.errors.map((message) => ({ path: 'plugins', message, scope: 'file' }));
 
 /**
  * Every error the hub would report for these settings, with the settings `providers` declare: the file's own, which reject it whole (PRD R42), then the keys of each source
- * in `enabled`, which disable that source, unknown variables in `setupPrompt`, and each playbook's, as `playbooks.<name>: <error>`,
- * which leave that playbook out. Unknown template variables are included because the hub finds them only when rendering fails. Only the
- * sources' errors name their path so far; the others' messages do.
+ * in `enabled`, which disable that source, unknown variables in `setupPrompt`, and each playbook's, which leave that playbook out.
+ * Unknown template variables are included because the hub finds them only when rendering fails, and a schedule's playbook because only a run
+ * fails on it.
  */
-export function checkErrors(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): CheckError[] {
+export function checkErrors(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): Issue[] {
   const parsed = parseSettings(JSON.stringify(value), providers);
-  const unplaced = (message: string): CheckError => ({ message, path: null });
 
   if ('errors' in parsed) {
-    return parsed.errors.map(unplaced);
+    return parsed.errors;
   }
 
-  const errors = [...plugins.errors.map(unplaced), ...checkSources(parsed.settings, recorded, plugins).errors];
+  const errors = [...pluginIssues(plugins), ...checkSources(parsed.settings, recorded, plugins).errors];
 
   for (const [name, source] of Object.entries(parsed.settings.sources)) {
     const setupError = templateError(source.setupPrompt);
 
     if (setupError !== null) {
-      errors.push({ message: `sources.${name}.setupPrompt: ${setupError}`, path: `sources.${name}.setupPrompt` });
+      errors.push({ path: `sources.${name}.setupPrompt`, message: `sources.${name}.setupPrompt: ${setupError}`, scope: 'source' });
     }
 
     const error = enabled.has(name) && name !== ADHOC_SOURCE ? sourceOptionsError(name, source.kind, source.options, plugins) : null;
@@ -243,7 +247,7 @@ export function checkErrors(value: unknown, providers: ProviderDeclarations, ena
   const playbooks = (value as { playbooks?: Record<string, unknown> }).playbooks ?? {};
 
   for (const [name, entry] of Object.entries(playbooks)) {
-    errors.push(...playbookErrors(name, entry, providers, parsed.settings.sessions.provider).map((error) => unplaced(`playbooks.${name}: ${error}`)));
+    errors.push(...playbookIssues(name, entry, providers, parsed.settings.sessions.provider));
   }
 
   const loaded = parsePlaybooks(playbooks, providers, parsed.settings.sessions.provider).playbooks;
@@ -251,21 +255,23 @@ export function checkErrors(value: unknown, providers: ProviderDeclarations, ena
   // A run of a playbook that is missing or needs a worktree would fail, because a schedule has no source to set one up (PRD R82).
   for (const [name, schedule] of Object.entries(parsed.settings.schedules)) {
     const playbook = loaded.get(schedule.playbook);
+    const path = `schedules.${name}.playbook`;
 
     if (playbook?.kind !== 'task') {
-      errors.push(unplaced(`schedules.${name}.playbook names no task playbook: ${schedule.playbook}.`));
+      errors.push({ path, message: `${path} names no task playbook: ${schedule.playbook}.`, scope: 'file' });
     } else if (playbook.requiresWorktree) {
-      errors.push(unplaced(`schedules.${name}.playbook names ${schedule.playbook}, which needs a worktree that a schedule cannot set up.`));
+      errors.push({ path, message: `${path} names ${schedule.playbook}, which needs a worktree that a schedule cannot set up.`, scope: 'file' });
     }
   }
 
   return errors;
 }
 
-/** A playbook entry's parse error and its unknown template variable, so the operator sees both at once. */
-function playbookErrors(name: string, entry: unknown, providers: ProviderDeclarations, defaultProvider: Provider): string[] {
+/** A playbook entry's parse error and its unknown template variable, so the operator sees both at once, each at the key it names where it names one. */
+function playbookIssues(name: string, entry: unknown, providers: ProviderDeclarations, defaultProvider: Provider): Issue[] {
   const parsed = parsePlaybook(name, entry, providers, defaultProvider);
-  const errors = 'error' in parsed ? [parsed.error] : [];
+  const issue = (message: string, key?: string): Issue => ({ path: key === undefined ? `playbooks.${name}` : `playbooks.${name}.${key}`, message: `playbooks.${name}: ${message}`, scope: 'playbook' });
+  const errors = 'error' in parsed ? [issue(parsed.error, parsed.key)] : [];
   const fields = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {};
   const template = fields['template'];
 
@@ -273,7 +279,7 @@ function playbookErrors(name: string, entry: unknown, providers: ProviderDeclara
     const unknown = templateError(template, fields['kind'] === 'triage' ? TRIAGE_VARIABLES : TEMPLATE_VARIABLES);
 
     if (unknown !== null) {
-      errors.push(unknown);
+      errors.push(issue(unknown, 'template'));
     }
   }
 
@@ -331,16 +337,29 @@ export function pluginPaths(value: unknown, providers: ProviderDeclarations): st
   return 'errors' in parsed ? null : parsed.settings.plugins;
 }
 
-/** The plugin paths settings.json names, or null when it is missing or invalid, so the plugins in force stay. */
-export function filePluginPaths(configDir: string, providers: ProviderDeclarations): string[] | null {
-  const text = readText(settingsPath(configDir));
+/** settings.json's text from one read, so the plugins resolved for it and the settings loaded from it agree: null for a missing file, or why it could not be read. */
+export type SettingsText = { text: string | null } | { error: string };
 
-  if (text === null) {
+export function readSettingsText(configDir: string): SettingsText {
+  try {
+    return { text: readText(settingsPath(configDir)) };
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
+}
+
+/** The plugin paths settings.json names, or null when it is unreadable or invalid, so the plugins in force stay. */
+export function filePluginPaths(read: SettingsText, providers: ProviderDeclarations): string[] | null {
+  if ('error' in read) {
+    return null;
+  }
+
+  if (read.text === null) {
     return [];
   }
 
   try {
-    return pluginPaths(JSON.parse(text), providers);
+    return pluginPaths(JSON.parse(read.text), providers);
   } catch {
     return null;
   }
@@ -377,10 +396,7 @@ export function saveSettings(
   return { errors: [], version: fileVersion(text) };
 }
 
-/**
- * Reads settings.json, with the settings `providers` declare. A missing file means the defaults and no playbooks; an invalid one keeps
- * `previous`, by default the defaults (PRD R42). `recorded` holds the home repository each source's tickets record, which the file may not change.
- */
+/** Reads settings.json and loads it with {@link configOf}. */
 export function loadConfig(
   configDir: string,
   providers: ProviderDeclarations,
@@ -388,33 +404,46 @@ export function loadConfig(
   recorded: Readonly<Record<string, string>> = {},
   plugins: PluginSet = pluginSet(),
 ): Config {
+  return configOf(readSettingsText(configDir), providers, previous, recorded, plugins);
+}
+
+/**
+ * settings.json's settings and playbooks, with the settings `providers` declare and the source kinds of `plugins`, which were resolved for
+ * this same text. A missing file means the defaults and no playbooks; an invalid one keeps `previous`, by default the defaults (PRD R42).
+ * `recorded` holds the home repository each source's tickets record, which the file may not change.
+ */
+export function configOf(
+  read: SettingsText,
+  providers: ProviderDeclarations,
+  previous: Config | undefined = undefined,
+  recorded: Readonly<Record<string, string>> = {},
+  plugins: PluginSet = pluginSet(),
+): Config {
   const defaults = (): Config => ({ settings: (parseSettings('{}', providers) as { settings: Settings }).settings, settingsError: null, settingsWarnings: [], playbooks: new Map(), playbookErrors: [] });
-  let text: string;
+  const rejected = (errors: readonly Issue[]): Config => ({ ...(previous ?? defaults()), settingsError: errors.map((issue) => issue.message).join(' '), settingsWarnings: [] });
 
-  try {
-    text = readFileSync(settingsPath(configDir), 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return defaults();
-    }
-
-    return { ...(previous ?? defaults()), settingsError: `settings.json could not be read: ${(error as Error).message}`, settingsWarnings: [] };
+  if ('error' in read) {
+    return { ...(previous ?? defaults()), settingsError: `settings.json could not be read: ${read.error}`, settingsWarnings: [] };
   }
 
-  const parsed = parseSettings(text, providers);
+  if (read.text === null) {
+    return defaults();
+  }
+
+  const parsed = parseSettings(read.text, providers);
 
   if ('errors' in parsed) {
-    return { ...(previous ?? defaults()), settingsError: parsed.errors.join(' '), settingsWarnings: [] };
+    return rejected(parsed.errors);
   }
 
   const sources = checkSources(parsed.settings, recorded, plugins);
-  const rejected = [...plugins.errors, ...sources.errors.map((error) => error.message)];
+  const errors = [...pluginIssues(plugins), ...sources.errors];
 
-  if (rejected.length > 0) {
-    return { ...(previous ?? defaults()), settingsError: rejected.join(' '), settingsWarnings: [] };
+  if (errors.length > 0) {
+    return rejected(errors);
   }
 
-  const { playbooks, errors } = parsePlaybooks((JSON.parse(text) as { playbooks?: unknown }).playbooks, providers, parsed.settings.sessions.provider);
+  const { playbooks, errors: playbookErrors } = parsePlaybooks((JSON.parse(read.text) as { playbooks?: unknown }).playbooks, providers, parsed.settings.sessions.provider);
 
-  return { settings: sources.settings, settingsError: null, settingsWarnings: parsed.warnings, playbooks, playbookErrors: errors };
+  return { settings: sources.settings, settingsError: null, settingsWarnings: parsed.warnings.map((issue) => issue.message), playbooks, playbookErrors };
 }

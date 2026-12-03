@@ -16,7 +16,7 @@ import { boardTicketsOf } from './read-model/boardTickets.js';
 import { DoneSearch } from './read-model/doneSearch.js';
 import { listView } from './read-model/listView.js';
 import { windowsDir, writeWorkspaceFile } from './access/workspaces.js';
-import { checkErrors, filePluginPaths, loadConfig, noKind, pluginPaths, readSettingsFile, saveSettings, settingsIssues } from './settings/config.js';
+import { checkErrors, configOf, filePluginPaths, noKind, pluginPaths, readSettingsFile, readSettingsText, saveSettings } from './settings/config.js';
 import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
 import type { HubApp } from './lifecycle/serve.js';
@@ -197,8 +197,9 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   const plugins = new PluginRegistry(options.home);
   // The providers settings.json is checked against: those the runtime registers.
   const providers = BUILT_IN_PROVIDERS;
-  await plugins.use(filePluginPaths(configDir, providers) ?? []);
-  let config = loadConfig(configDir, providers, undefined, store.work.homeRepos(), plugins.current);
+  const read = readSettingsText(configDir);
+  await plugins.use(filePluginPaths(read, providers) ?? []);
+  let config = configOf(read, providers, undefined, store.work.homeRepos(), plugins.current);
   const deps: RuntimeDeps = {
     userHome: options.home,
     configDir,
@@ -346,7 +347,9 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     clearTimeout(pending);
     pending = setTimeout(async () => {
       const generation = ++reloads;
-      const paths = filePluginPaths(configDir, providers);
+      // One read, so the plugins resolved and the settings and playbooks loaded are of the same file, and apply together.
+      const read = readSettingsText(configDir);
+      const paths = filePluginPaths(read, providers);
       const resolved = paths === null ? plugins.current : await plugins.resolve(paths);
 
       // A later change started its own reload while the plugins were imported; it applies the newer file.
@@ -354,7 +357,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         return;
       }
 
-      const next = loadConfig(configDir, providers, config, store.work.homeRepos(), resolved);
+      const next = configOf(read, providers, config, store.work.homeRepos(), resolved);
 
       // A rejected file keeps the settings in force, and with them their plugins (PRD R42).
       if (next.settingsError === null) {
@@ -768,9 +771,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(SETTINGS_CHECK, async ({ settings }) => {
       const draft = await plugins.resolve(pluginPaths(settings, providers) ?? []);
 
-      const errors = checkErrors(settings, providers, runtime.enabledSources(), store.work.homeRepos(), draft);
-
-      return { status: 200, body: { errors: errors.map((error) => error.message), issues: settingsIssues(errors), warnings: settingsWarnings(settings) } };
+      return { status: 200, body: { issues: [...checkErrors(settings, providers, runtime.enabledSources(), store.work.homeRepos(), draft), ...settingsWarnings(settings)] } };
     }),
     handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read }): Promise<ReplyTo<typeof SETTINGS_SAVE>> => {
       const moved = movedFrom(read);

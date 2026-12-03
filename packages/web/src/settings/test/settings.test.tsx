@@ -2,13 +2,31 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CHECK_DELAY_MS, settings } from '../settings.js';
-import { bar, EditorState, EMPTY_PLAYBOOK, errorField, errorPages, fieldOfError, getAt, pageSections, parseConfig, playbookFields, readField, setAt, settingsPage, withCurrent, sourceFields, sourceTitle } from '../settingsModel.js';
-import { providerSettings } from './providerSettings.js';
+import type { Issue } from '@switchboard/core/settingsRoutes';
+import { bar, EditorState, EMPTY_PLAYBOOK, errorField, errorPages, getAt, pageSections, pageView, parseConfig, playbookFields, readField, setAt, settingsPage, settingsPaths, withCurrent, sourceFields, sourceTitle } from '../settingsModel.js';
+import { PROVIDER_SETTINGS, providerSettings } from './providerSettings.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
 /** GitHub's and Zoho's settings as the hub sends them from their plugins' declarations; the hub's tests check it. */
 const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/sourceFields.json'), 'utf8')) as Record<string, unknown[]>;
+
+/**
+ * The hub's issues for settings.json files, with the field and page each one's message was placed on, or the playbook it was shown on, when the
+ * page placed errors by their text; the hub's tests check that it gives these issues for these files.
+ */
+const PLACEMENT = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/settingsPlacement.json'), 'utf8')) as Array<{
+  name: string;
+  value: unknown;
+  plugins?: 'forum';
+  issues: Issue[];
+  placed: Array<{ message: string; field?: string | null; page?: string | null; playbook?: string }>;
+  /** Each playbook page's errors on no field and on each field, and each namespace table's errors by row. */
+  playbooks?: Record<string, unknown>;
+}>;
+
+/** A file error at `path`. */
+const issue = (path: string, message: string): Issue => ({ path, message, scope: 'file' });
 
 const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
   settings: { path: 'C:/home/.switchboard/settings.json', version: 'v1', value, error: null },
@@ -109,27 +127,61 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(sourceFields(bare, 'github').map(section => section.heading)).toEqual(['Work', 'Advanced']);
   });
 
-  it('places an error at the path the hub gives or the first field under it, over the path its text names, and none for a key no field edits', () => {
+  it('places an issue at its path, or for a source or schedule at the first field under it, and none for a key no field edits', () => {
     const state = new EditorState(parseConfig(config({ sources: { github: {} } })));
     const paths = sourceFields(state, 'github').flatMap(section => section.fields.map(field => field.path));
-    const at = (message: string, path: string) => {
-      state.errorPaths = new Map([[message, path]]);
+    const at = (path: string) => errorField(issue(path, 'Wrong.'), paths);
 
-      return errorField(state, message, paths);
-    };
-
-    expect(at('sources.github.repo names no login.', 'sources.github.logins')).toBe('sources.github.logins');
-    expect(at('The board needs an owner.', 'sources.github.project')).toBe('sources.github.project.owner');
-    expect(at('The source is broken.', 'sources.github')).toBe('sources.github.repo');
-    expect(at('sources.github.labels.acme/app must be lowercase.', 'sources.github.labels.acme/app')).toBeNull();
+    expect(at('sources.github.logins')).toBe('sources.github.logins');
+    expect(at('sources.github.project')).toBe('sources.github.project.owner');
+    expect(at('sources.github')).toBe('sources.github.repo');
+    expect(at('sources.github.labels.acme/app')).toBeNull();
+    expect(at('sources.gone.repo')).toBeNull();
+    // A section's part names no field of it, so it shows on that section's page.
+    expect(errorField(issue('sessions.codex', 'sessions.codex must be an object.'), ['sessions.codex.model'])).toBeNull();
     // An error on no field shows in the page's list, with where settings.json is.
     state.page = 'source:github';
-    state.errors = ['sources.github.labels.acme/app must be lowercase.'];
+    state.issues = [issue('sources.github.labels.acme/app', 'sources.github.labels.acme/app must be lowercase.')];
     expect(settingsPage(state, 'GitHub', sourceFields(state, 'github'), [], []).errors).toEqual(['sources.github.labels.acme/app must be lowercase. Fix it in settings.json: C:/home/.switchboard/settings.json']);
-    expect(at('Nothing here.', 'sources.gone.repo')).toBeNull();
-    // Without a path from the hub, the text decides.
-    state.errorPaths = new Map();
-    expect(errorField(state, 'sources.github.maxPages must be a whole number.', paths)).toBe('sources.github.maxPages');
+  });
+
+  it.each(PLACEMENT.map((entry) => [entry.name, entry]))('places the issues of %s on the fields, pages and playbook fields it placed their messages on by their text', (_name, entry) => {
+    const forum = [{ key: 'board', label: 'Board', type: 'text' }, { key: 'limit', label: 'Limit', type: 'integer' }];
+    const state = new EditorState(parseConfig(config(entry.value, {
+      providerSettings: PROVIDER_SETTINGS,
+      sourceKinds: entry.plugins === 'forum' ? ['github', 'zoho', 'forum'] : ['github', 'zoho'],
+      sourceFields: entry.plugins === 'forum' ? { ...SOURCE_FIELDS, forum } : SOURCE_FIELDS,
+    })));
+
+    state.issues = entry.issues;
+
+    const paths = settingsPaths(state).map((one) => one.path);
+    const pages = errorPages(state);
+
+    expect(state.errors.map((one) => {
+      const playbook = state.playbookNames.find((name) => state.playbookIssues(name).some((shown) => one.message.endsWith(shown.message)) && one.path.startsWith(`playbooks.${name}`));
+
+      return playbook !== undefined ? { message: one.message, playbook } : { message: one.message, field: errorField(one, paths), page: pages.get(one) ?? null };
+    })).toEqual(entry.placed);
+
+    if (entry.playbooks !== undefined) {
+      const playbooks: Record<string, unknown> = {};
+
+      for (const name of state.playbookNames) {
+        state.page = `playbook:${name}`;
+        const view = pageView(state);
+
+        playbooks[name] = { loose: view.errors, message: view.message, fields: view.sections.flatMap((section) => section.fields.filter((field) => field.errors.length > 0).map((field) => [field.field.path, field.errors])) };
+      }
+
+      for (const space of new Set(state.playbookNames.map((name) => name.split(':')[0]!))) {
+        state.page = `namespace:${space}`;
+        const view = pageView(state);
+
+        playbooks[`namespace:${space}`] = view.table?.rows.map((row) => [row.name, row.errors]) ?? view.message;
+      }
+      expect(playbooks).toEqual(entry.playbooks);
+    }
   });
 
   it('offers configurable Zoho scope and pool fields with no organization defaults', () => {
@@ -166,13 +218,7 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(readField('prompt', ' kept as typed ')).toBe(' kept as typed ');
   });
 
-  it('places an error on the field whose path it names, by the longest path, a source\'s parent path naming its first field', () => {
-    const paths = ['sessions.model', 'sessions.codex.model', 'sources.gh.kind', 'sources.gh.repo'];
-
-    expect(fieldOfError('sessions.codex.model must be a string.', paths)).toBe('sessions.codex.model');
-    expect(fieldOfError('sessions.model must be a string.', paths)).toBe('sessions.model');
-    expect(fieldOfError('sources.gh: unknown key x.', paths)).toBe('sources.gh.kind');
-    expect(fieldOfError('sessions.modelx is unknown.', paths)).toBeNull();
+  it('offers a value the file holds that is not among the choices, marked missing', () => {
     expect(withCurrent([{ value: 'a', label: 'A' }], 'b')).toEqual([{ value: 'a', label: 'A' }, { value: 'b', label: 'b (missing)' }]);
   });
 
@@ -180,12 +226,11 @@ describe('the Settings model (settingsModel.ts)', () => {
     const state = new EditorState(parseConfig(config({ sessions: { concurrency: 2 } })));
 
     expect(bar(state)).toMatchObject({ status: '', shown: false, buttons: false });
-    state.errors = ['x'];
+    state.issues = [issue('sessions', 'x')];
     expect(bar(state)).toMatchObject({ status: '1 error', shown: true, buttons: false });
-    state.errors = [];
-    state.warnings = ['dock is no longer used.'];
-    expect(bar(state)).toMatchObject({ status: '', shown: true, buttons: false });
-    state.warnings = [];
+    state.issues = [{ path: 'dock', message: 'dock is no longer used.', scope: 'warning' }];
+    expect(bar(state)).toMatchObject({ status: '', shown: true, buttons: false, warnings: ['dock is no longer used.'] });
+    state.issues = [];
     state.setDraft({ sessions: { concurrency: 3 } });
     expect(bar(state)).toMatchObject({ status: 'Unsaved changes', shown: true, buttons: true, canSave: true });
     // A read of the file that changes nothing is no save.
@@ -206,15 +251,15 @@ describe('the Settings model (settingsModel.ts)', () => {
   it("places an error that names a settings.json section but no field on the page that shows that section's settings", () => {
     const state = new EditorState(parseConfig(config({})));
 
-    state.errors = ['web must be an object.', 'sessions must be an object.', 'triage must be an object.', 'alerts must be an object.', 'voice must be an object.', 'Unknown key: extra.'];
-    expect([...errorPages(state).entries()]).toEqual([
+    state.issues = ['web', 'sessions', 'triage', 'alerts', 'voice'].map((section) => issue(section, `${section} must be an object.`)).concat(issue('extra', 'settings.extra is not a setting.'));
+    expect([...errorPages(state).entries()].map(([one, page]) => [one.message, page])).toEqual([
       ['web must be an object.', 'advanced'],
       ['sessions must be an object.', 'sessions'],
       ['triage must be an object.', 'triage'],
       ['alerts must be an object.', 'display'],
       // The voice section holds only Alerts and display's needs-you sound and reply folding.
       ['voice must be an object.', 'display'],
-      ['Unknown key: extra.', null],
+      ['settings.extra is not a setting.', null],
     ]);
   });
 
@@ -241,7 +286,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     window.innerWidth = 1280;
     vi.useFakeTimers();
     posts = [];
-    answers = { 'page-settings-read': { status: 200, body: config({ sessions: { installHooks: false } }) }, 'page-settings-check': { status: 200, body: { errors: [] } }, 'page-devices': { status: 200, body: { devices: [] } } };
+    answers = { 'page-settings-read': { status: 200, body: config({ sessions: { installHooks: false } }) }, 'page-settings-check': { status: 200, body: { issues: [] } }, 'page-devices': { status: 200, body: { devices: [] } } };
     host = document.createElement('div');
     document.body.replaceChildren(host);
   });
@@ -407,7 +452,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
   });
 
   it('checks the draft 250 ms after the last edit, shows each error on its field and the page in the navigation, and refuses to save while one stands', async () => {
-    answers['page-settings-check'] = (body) => ({ status: 200, body: { errors: getAt(body['settings'] as never, 'sessions.concurrency') === 11 ? ['sessions.concurrency must be a whole number from 1 to 10.'] : [] } });
+    answers['page-settings-check'] = (body) => ({ status: 200, body: { issues: getAt(body['settings'] as never, 'sessions.concurrency') === 11 ? [issue('sessions.concurrency', 'sessions.concurrency must be a whole number from 1 to 10.')] : [] } });
     await opened();
     posts = [];
 
@@ -437,7 +482,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
   it("shows the check's warnings for retired settings in the bar, without counting them as errors or blocking a save", async () => {
     const retired = 'dock.openIn is no longer used and can be removed.';
 
-    answers['page-settings-check'] = (body) => ({ status: 200, body: { errors: [], warnings: getAt(body['settings'] as never, 'dock') === undefined ? [] : [retired] } });
+    answers['page-settings-check'] = (body) => ({ status: 200, body: { issues: getAt(body['settings'] as never, 'dock') === undefined ? [] : [{ path: 'dock.openIn', message: retired, scope: 'warning' }] } });
     answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, dock: { openIn: 'web' } }) };
     await opened();
 
@@ -453,7 +498,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
   });
 
   it('edits remote access on Devices: the Tailscale switch and, under Advanced, the allowed hosts and logins, one per line, each error on its list', async () => {
-    answers['page-settings-check'] = (body) => ({ status: 200, body: { errors: (getAt(body['settings'] as never, 'web.remoteHosts') as string[] | undefined)?.includes('https://pc') === true ? ['web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port.'] : [] } });
+    answers['page-settings-check'] = (body) => ({ status: 200, body: { issues: (getAt(body['settings'] as never, 'web.remoteHosts') as string[] | undefined)?.includes('https://pc') === true ? [issue('web.remoteHosts', 'web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port.')] : [] } });
     await opened();
     await go('devices');
     host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
@@ -816,25 +861,25 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
   });
 
   it('shows an error that names no field at the top of every page, opens Advanced for a new error there, and says when settings.json cannot be read', async () => {
-    answers['page-settings-check'] = { status: 200, body: { errors: ['Unknown key: extra.', 'triage.timeoutSeconds must be a whole number from 10 to 3600.', 'sessions.nodePath must not contain spaces.'] } };
+    answers['page-settings-check'] = { status: 200, body: { issues: [issue('extra', 'settings.extra is not a setting.'), issue('triage.timeoutSeconds', 'triage.timeoutSeconds must be a whole number of at least 1.'), issue('sessions.nodePath', 'sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.')] } };
     await opened();
 
-    expect(texts('.settings-page > .settings-error')).toEqual(['Unknown key: extra. Fix it in settings.json: C:/home/.switchboard/settings.json']);
+    expect(texts('.settings-page > .settings-error')).toEqual(['settings.extra is not a setting. Fix it in settings.json: C:/home/.switchboard/settings.json']);
     // Each field's error marks its own page: Triage and Advanced, not Sessions, though nodePath sits in the sessions object.
     expect(texts('.settings-nav-entry:has(.settings-errors) .settings-nav-label')).toEqual(['Triage', 'Advanced']);
     await go('triage');
-    expect(texts('.settings-page > .settings-error')).toEqual(['Unknown key: extra. Fix it in settings.json: C:/home/.switchboard/settings.json']);
+    expect(texts('.settings-page > .settings-error')).toEqual(['settings.extra is not a setting. Fix it in settings.json: C:/home/.switchboard/settings.json']);
     expect(host.querySelector('.settings-toggle')?.getAttribute('aria-expanded')).toBe('true');
-    expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-field-error')?.textContent).toBe('triage.timeoutSeconds must be a whole number from 10 to 3600.');
+    expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-field-error')?.textContent).toBe('triage.timeoutSeconds must be a whole number of at least 1.');
     // The operator can close it again.
     host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
     await settle();
     expect(host.querySelector('[data-path="triage.timeoutSeconds"]')).toBeNull();
     await go('advanced');
-    expect(host.querySelector('[data-path="sessions.nodePath"] .settings-field-error')?.textContent).toBe('sessions.nodePath must not contain spaces.');
+    expect(host.querySelector('[data-path="sessions.nodePath"] .settings-field-error')?.textContent).toBe('sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.');
 
     answers['page-settings-read'] = { status: 200, body: config(undefined, { settings: { path: 'C:/s.json', version: null, value: undefined, error: 'Unexpected token } in JSON at position 4' } }) };
-    answers['page-settings-check'] = { status: 200, body: { errors: [] } };
+    answers['page-settings-check'] = { status: 200, body: { issues: [] } };
     host = document.createElement('div');
     document.body.replaceChildren(host);
 
@@ -868,7 +913,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
 
   it("leaves a playbook's errors off General, shows a null value as empty, and shows a failed read in the navigation for a phone", async () => {
     answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false, model: null }, playbooks: { 'dev:x': { description: 'X', template: '{{nope}}' } } }) };
-    answers['page-settings-check'] = { status: 200, body: { errors: ['playbooks.dev:x: Unknown template variable: nope.'] } };
+    answers['page-settings-check'] = { status: 200, body: { issues: [{ path: 'playbooks.dev:x.template', message: 'playbooks.dev:x: Unknown template variable: nope.', scope: 'playbook' }] } };
     await opened();
 
     expect(host.querySelectorAll('.settings-page .settings-error')).toHaveLength(0);
@@ -999,7 +1044,7 @@ describe('Settings sources (architecture.md § Web page)', () => {
     window.innerWidth = 1280;
     vi.useFakeTimers();
     posts = [];
-    answers = { 'page-settings-read': { status: 200, body: config(file, { enabled: { github: true } }) }, 'page-settings-check': { status: 200, body: { errors: [] } } };
+    answers = { 'page-settings-read': { status: 200, body: config(file, { enabled: { github: true } }) }, 'page-settings-check': { status: 200, body: { issues: [] } } };
     host = document.createElement('div');
     document.body.replaceChildren(host);
   });
@@ -1097,13 +1142,13 @@ describe('Settings sources (architecture.md § Web page)', () => {
   });
 
   it('adds a source of a missing kind, removes a source to Sessions, and shows a source error on its field and its page', async () => {
-    answers['page-settings-check'] = (body) => ({ status: 200, body: { errors: getAt(body['settings'] as never, 'sources.zoho') === undefined ? [] : ['sources.zoho.orgId is required.'] } });
+    answers['page-settings-check'] = (body) => ({ status: 200, body: { issues: getAt(body['settings'] as never, 'sources.zoho') === undefined ? [] : [{ path: 'sources.zoho.orgId', message: 'sources.zoho.orgId must be set to the Desk organization ID, as a string.', scope: 'source' }] } });
     await open();
 
     entry('+ New Zoho Desk source').click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Zoho Desk');
-    expect(host.querySelector('[data-path="sources.zoho.orgId"] .settings-field-error')?.textContent).toBe('sources.zoho.orgId is required.');
+    expect(host.querySelector('[data-path="sources.zoho.orgId"] .settings-field-error')?.textContent).toBe('sources.zoho.orgId must be set to the Desk organization ID, as a string.');
     expect(entry('Zoho Desk').querySelector('.settings-errors')).not.toBeNull();
     expect(entry('Zoho Desk').querySelector('.settings-nav-note')?.textContent).toBe('Off');
     expect(host.querySelector('.settings-page > .settings-error')).toBeNull();
@@ -1127,7 +1172,7 @@ describe('Settings sources (architecture.md § Web page)', () => {
   });
 
   it("shows a source error on the field at the path the check gives, though its text names another", async () => {
-    answers['page-settings-check'] = { status: 200, body: { errors: ['sources.github.repo has no such login.'], issues: [{ path: 'sources.github.logins', message: 'sources.github.repo has no such login.' }] } };
+    answers['page-settings-check'] = { status: 200, body: { issues: [{ path: 'sources.github.logins', message: 'sources.github.repo has no such login.', scope: 'source' }] } };
     await open();
 
     entry('GitHub').click();

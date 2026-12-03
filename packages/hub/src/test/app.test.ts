@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import type { Exec } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
-import type { SessionRunner } from '@switchboard/core';
+import type { Issue, SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Paused } from '../activity.js';
 import { claudeUsageOnce, createHubApp, noneInstalled, parseAction, parseReport } from '../app.js';
@@ -401,8 +401,8 @@ describe('createHubApp', () => {
     // One line for the settings no longer used, so a start says it once; others keep their own line.
     expect(logs.filter((line) => line.startsWith('settings: '))).toEqual(['settings: settings.json has settings no longer used: dock.openVSCode, dock.openTerminal, dock.openIn, web.chromePane. Remove them.', `settings: settings.json: ${warnings[4]}`]);
     expect((app.runtime.snapshot() as { errors: { settings: string | null } }).errors.settings).toBeNull();
-    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: retired })).toEqual({ status: 200, body: { errors: [], warnings, issues: [] } });
-    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { sessions: { installHooks: false } } })).toEqual({ status: 200, body: { errors: [], warnings: [], issues: [] } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: retired })).toEqual({ status: 200, body: { issues: warnings.map((message) => expect.objectContaining({ message, scope: 'warning' })) } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { sessions: { installHooks: false } } })).toEqual({ status: 200, body: { issues: [] } });
   });
 
   it('has no route for VS Code windows or the dock, which no longer connect: no claim, open, window command, Claude background session, Open in Switchboard, window History, Expand replies, action, source toggle or poll', async () => {
@@ -538,28 +538,26 @@ describe('createHubApp', () => {
     const app = await start();
     expect(await toggleSource(app, { name: 'github', kind: 'github', enabled: true })).toEqual({ status: 200, body: { done: true } });
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
-    const check = async (settings: unknown) => (await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { errors: string[]; issues: unknown[] };
+    const check = async (settings: unknown) => (await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { issues: Issue[] };
     const board = { repo: 'acme/app', logins: ['ada'], project: { owner: 'acme', number: 1 } };
 
     const keys = await check({ sources: { github: { repo: 'acme/app', logins: ['ada'], project: { owner: 'acme' }, labels: { 'acme/tools': 'Tools' } }, zoho: { orgId: '1' } } });
     expect(keys.issues).toEqual([
-      { path: 'sources.github.labels.acme/tools', message: 'sources.github.labels.acme/tools must be lowercase letters, digits and hyphens.' },
-      { path: 'sources.zoho.agentId', message: 'sources.zoho.agentId must be set to your Zoho agent ID, as a string.' },
+      { path: 'sources.github.labels.acme/tools', message: 'sources.github.labels.acme/tools must be lowercase letters, digits and hyphens.', scope: 'source' },
+      { path: 'sources.zoho.agentId', message: 'sources.zoho.agentId must be set to your Zoho agent ID, as a string.', scope: 'source' },
     ]);
-    expect(keys.errors).toEqual(keys.issues.map((issue) => (issue as { message: string }).message));
 
     const shared = await check({ sources: { github: { ...board, setupPrompt: '{{nope}}' }, second: { kind: 'github', ...board } } });
     expect(shared.issues).toEqual([
-      { path: 'sources.second.project', message: 'sources.second.project: sources.github already reads project acme/1.' },
-      { path: 'sources.github.setupPrompt', message: 'sources.github.setupPrompt: Unknown template variable: nope.' },
+      { path: 'sources.second.project', message: 'sources.second.project: sources.github already reads project acme/1.', scope: 'file' },
+      { path: 'sources.github.setupPrompt', message: 'sources.github.setupPrompt: Unknown template variable: nope.', scope: 'source' },
     ]);
-    expect(shared.errors).toEqual(shared.issues.map((issue) => (issue as { message: string }).message));
   });
 
   it('checks an enabled source\'s own keys only while it is on, and refuses an enabled key in settings.json', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support' } } });
     const app = await start();
-    const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { errors: string[] }).errors;
+    const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
 
     expect(await check({ sources: { zoho: { repoRoot: 'D:/support' } } })).toEqual([]);
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
@@ -600,12 +598,12 @@ describe('createHubApp', () => {
     await until(() => ((app.runtime.snapshot() as { pool: { ticket: { title: string } }[] }).pool.find((entry) => entry.ticket.title === 'Topic 7') ?? null));
     expect((app.runtime.snapshot() as { pool: { ticket: { source: string; pool: boolean } }[] }).pool[0]!.ticket).toMatchObject({ source: 'forum', pool: true });
 
-    const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { errors: string[] }).errors;
+    const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
 
     expect(await check({ plugins: ['~/plugins/forum.mjs', '~/plugins/desk.mjs'], sources: { forum: { userId: '1' }, desk: {} } })).toEqual([]);
     expect(await check({ plugins: ['~/plugins/forum.mjs', '~/plugins/desk.mjs'], sources: { forum: {} } })).toEqual(['sources.forum.userId must be set.']);
-    // A plugin that answers with a message alone names no path, so the page places it by its text.
-    expect((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { plugins: ['~/plugins/forum.mjs'], sources: { forum: {} } } })).body).toMatchObject({ issues: [] });
+    // A plugin that answers with a message alone gives no key, so the issue is at the declared field the message names.
+    expect((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { plugins: ['~/plugins/forum.mjs'], sources: { forum: {} } } })).body).toEqual({ issues: [{ path: 'sources.forum.userId', message: 'sources.forum.userId must be set.', scope: 'source' }] });
     expect(await check({ plugins: ['~/plugins/gone.mjs'], sources: { forum: {} } })).toEqual([
       expect.stringMatching(/^plugins: ~\/plugins\/gone\.mjs: it could not be loaded: /),
       expect.stringMatching(/^sources\.forum: Switchboard has no source kind forum\. plugins: ~\/plugins\/gone\.mjs: /),
@@ -628,7 +626,7 @@ describe('createHubApp', () => {
     const value = { plugins: ['~/plugins/board.mjs'], sessions: { installHooks: false }, sources: { board: { repoRoot: 'D:/git/{name}', home: 'acme/app', board: 'acme/1' } } };
     writeSettings(value);
     const app = await start();
-    const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { errors: string[] }).errors;
+    const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
     const claimed = { ...value, sources: { ...value.sources, second: { kind: 'board', board: 'acme/1' } } };
 
     expect(app.runtime.snapshot()).toMatchObject({ repoRoots: ['D:/git/app'], repoKeys: { homes: { board: 'acme/app' } } });

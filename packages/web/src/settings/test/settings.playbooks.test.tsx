@@ -36,7 +36,7 @@ describe('Settings playbooks (architecture.md § Web page)', () => {
     window.innerWidth = 1280;
     vi.useFakeTimers();
     posts = [];
-    answers = { 'page-settings-read': { status: 200, body: config(file, { inUse: { 'dev:build': 2 } }) }, 'page-settings-check': { status: 200, body: { errors: [] } } };
+    answers = { 'page-settings-read': { status: 200, body: config(file, { inUse: { 'dev:build': 2 } }) }, 'page-settings-check': { status: 200, body: { issues: [] } } };
     host = document.createElement('div');
     document.body.replaceChildren(host);
   });
@@ -189,7 +189,9 @@ describe('Settings playbooks (architecture.md § Web page)', () => {
   });
 
   it('places a playbook error on the field it names and the template, and the rest at the top of its page', async () => {
-    answers['page-settings-check'] = { status: 200, body: { errors: ['playbooks.dev:build: reports must list known reports.', 'playbooks.dev:build: Unknown template variable: nope.', 'playbooks.dev:build: Something else.'] } };
+    const issue = (key: string, message: string) => ({ path: `playbooks.dev:build${key}`, message: `playbooks.dev:build: ${message}`, scope: 'playbook' });
+
+    answers['page-settings-check'] = { status: 200, body: { issues: [issue('.reports', 'reports must list known reports.'), issue('.template', 'Unknown template variable: nope.'), issue('', 'Something else.')] } };
     await open();
     entry('build').click();
     await settle();
@@ -202,7 +204,7 @@ describe('Settings playbooks (architecture.md § Web page)', () => {
   });
 
   it("edits a namespace's playbooks in a table: Start, Reports with Sends only beside Approval, Repo root and Rates, with each row's dot and errors", async () => {
-    answers['page-settings-check'] = (body) => ({ status: 200, body: { errors: getAt(body['settings'] as never, 'playbooks.dev:triage.rates') === undefined ? ['playbooks.dev:triage: rates is off.'] : [] } });
+    answers['page-settings-check'] = (body) => ({ status: 200, body: { issues: getAt(body['settings'] as never, 'playbooks.dev:triage.rates') === undefined ? [{ path: 'playbooks.dev:triage.rates', message: 'playbooks.dev:triage: rates is off.', scope: 'playbook' }] : [] } });
     await open();
     entry('dev').click();
     await settle();

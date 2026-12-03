@@ -1,7 +1,7 @@
 // The web page's Settings (architecture.md § Web page, PRD R54): its state, fields and pages.
 import { playbookOptions, reportTools } from '@switchboard/core/reports';
 import { clone, parseConfig } from '@switchboard/core/settingsRoutes';
-import type { EditorConfig, Field as Declared, Json, JsonObject } from '@switchboard/core/settingsRoutes';
+import type { EditorConfig, Field as Declared, Issue, Json, JsonObject } from '@switchboard/core/settingsRoutes';
 
 export { clone, parseConfig };
 export type { EditorConfig, Json, JsonObject };
@@ -154,18 +154,20 @@ const PAGES: Readonly<Record<string, { title: string; lede: string; sections: (s
   advanced: { title: 'Advanced', lede: 'Experiments, the programs Switchboard runs, and where settings.json is.', sections: (state) => advancedFields(state) },
 };
 
+/** One playbook's check error, as its page shows it: without the `playbooks.<name>: ` it starts with, and at the key it names, or none. */
+export interface PlaybookIssue {
+  key: string | null;
+  message: string;
+}
+
 export class EditorState {
   page = HOME;
   /** The unsaved settings.json, or null when there are no unsaved changes. */
   draft: JsonObject | null = null;
   /** The file version the draft started from, null for a missing file. */
   draftVersion: string | null = null;
-  /** The last check's errors for the whole draft. */
-  errors: string[] = [];
-  /** The settings path each of `errors` names, where the hub gave one. */
-  errorPaths: ReadonlyMap<string, string> = new Map();
-  /** The last check's warnings, one for each retired setting the draft still holds. */
-  warnings: string[] = [];
+  /** The last check's errors and warnings for the whole draft, each at its settings path. */
+  issues: readonly Issue[] = [];
   /** A refused save's errors, or the check errors that stopped a save; shown in the bar until the next edit, discard or successful save. */
   barErrors: string[] = [];
   saving = false;
@@ -226,11 +228,29 @@ export class EditorState {
     return this.scheduleNames.includes(name) ? `A schedule named ${name} already exists.` : null;
   }
 
-  /** The check errors of one playbook, without their `playbooks.<name>: ` prefix. */
-  playbookErrors(name: string): string[] {
-    const prefix = `playbooks.${name}: `;
+  /** The last check's errors. */
+  get errors(): Issue[] {
+    return this.issues.filter((issue) => issue.scope !== 'warning');
+  }
 
-    return this.errors.filter((error) => error.startsWith(prefix)).map((error) => error.slice(prefix.length));
+  /** The last check's warnings, one for each retired setting the draft still holds. */
+  get warnings(): string[] {
+    return this.issues.filter((issue) => issue.scope === 'warning').map((issue) => issue.message);
+  }
+
+  /** The check errors of one playbook, each without the `playbooks.<name>: ` it starts with, and the key it names, or null. */
+  playbookIssues(name: string): PlaybookIssue[] {
+    const path = `playbooks.${name}`;
+    const prefix = `${path}: `;
+
+    return this.errors
+      .filter((issue) => issue.scope === 'playbook' && (issue.path === path || issue.path.startsWith(`${path}.`)))
+      .map((issue) => ({ key: issue.path === path ? null : issue.path.slice(path.length + 1), message: issue.message.startsWith(prefix) ? issue.message.slice(prefix.length) : issue.message }));
+  }
+
+  /** The check errors of one playbook, as {@link playbookIssues} words them. */
+  playbookErrors(name: string): string[] {
+    return this.playbookIssues(name).map((issue) => issue.message);
   }
 
   /** Why the new playbook's name cannot be used, or null. */
@@ -251,10 +271,10 @@ export class EditorState {
   }
 
   /** The check errors that belong to no playbook in the draft, which the settings pages place. */
-  get settingsErrors(): string[] {
-    const prefixes = this.playbookNames.map((name) => `playbooks.${name}: `);
+  get settingsErrors(): Issue[] {
+    const paths = this.playbookNames.map((name) => `playbooks.${name}`);
 
-    return this.errors.filter((error) => !prefixes.some((prefix) => error.startsWith(prefix)));
+    return this.errors.filter((issue) => issue.scope !== 'playbook' || !paths.some((path) => issue.path === path || issue.path.startsWith(`${path}.`)));
   }
 
   /** The New source page's kind: the one chosen, else the first the hub offers. */
@@ -620,11 +640,6 @@ export function tableCell(playbook: PlaybookFields, path: string): TableCell | n
 /** A playbook with a table checkbox changed; Repo root sets the working directory. */
 export const applyPlaybookCell = (playbook: PlaybookFields, path: string, checked: boolean): PlaybookFields =>
   path === 'workdir' ? applyPlaybookField(playbook, 'workdir', checked ? 'repoRoot' : 'worktree') : applyPlaybookField(playbook, path, '', checked);
-
-/** The field a playbook error names: the key it starts with, or the template. */
-export function playbookFieldOfError(error: string, paths: readonly string[]): string | null {
-  return paths.find((path) => error.startsWith(`${path} `)) ?? (error.toLowerCase().includes('template') ? 'template' : null);
-}
 
 /** The keys of a playbook entry, which the hub accepts and the page has fields for, in the order it writes them. */
 export const PLAYBOOK_KEYS = ['description', 'kind', 'autoStart', 'requiresWorktree', 'workdir', 'reports', 'approvalSends', 'returnOf', 'focus', 'rates', 'provider', 'permissionMode', 'model', 'template'];
@@ -1107,59 +1122,33 @@ export function settingsPaths(state: EditorState): Array<{ path: string; page: s
   return settingsPages(state).flatMap((page) => pageSections(state, page).flatMap((section) => section.fields.map((field) => ({ path: field.path, page }))));
 }
 
-const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /**
- * The field that shows an error: the one at the path the hub gave, or the first under it, as a source's own path names its first field;
- * none for a key no field edits, such as GitHub's labels. Without a path from the hub, the field whose path the error's text names.
+ * The field that shows an issue: the one at its path, or for a source's or schedule's entry or a part of it, such as `sources.github` holding
+ * no object, the first field under that path; none for a key no field edits, such as GitHub's labels.
  */
-export function errorField(state: EditorState, error: string, paths: readonly string[]): string | null {
-  const path = state.errorPaths.get(error);
+export function errorField(issue: Issue, paths: readonly string[]): string | null {
+  const parts = issue.path.split('.');
+  const entry = (parts[0] === 'sources' || parts[0] === 'schedules') && parts.length >= 2;
 
-  return path === undefined ? fieldOfError(error, paths) : (paths.find((entry) => entry === path || entry.startsWith(`${path}.`)) ?? null);
+  return paths.find((path) => path === issue.path || (entry && path.startsWith(`${issue.path}.`))) ?? null;
 }
 
-/** The field an error names, by the longest path it contains. Under `sources` and `schedules`, a parent path such as `sources.github` names its first field. */
-export function fieldOfError(error: string, paths: readonly string[]): string | null {
-  // The path stands alone: not part of a longer path, though a sentence's final period may follow it.
-  const names = (path: string): boolean => new RegExp(`(^|[^\\w.])${escapeRegExp(path)}($|[^\\w.]|\\.(\\s|$))`).test(error);
-  let best: { path: string; length: number } | null = null;
-
-  for (const path of paths) {
-    const parts = path.split('.');
-    const shortest = parts[0] === 'sources' || parts[0] === 'schedules' ? 2 : parts.length;
-
-    for (let length = parts.length; length >= shortest; length--) {
-      if (names(parts.slice(0, length).join('.')) && (best === null || length > best.length)) {
-        best = { path, length };
-      }
-    }
-  }
-
-  return best?.path ?? null;
-}
-
-/** The page for an error that names no field but a section of settings.json, such as `web` holding no object, or null. */
-function sectionPage(error: string): string | null {
-  const section = /^([a-z]+)\b/i.exec(error)?.[1];
-
-  return section === 'voice' ? 'display' : section === 'sessions' ? HOME : section === 'triage' ? 'triage' : section === 'alerts' ? 'display' : section === 'web' ? 'advanced' : null;
-}
+/** The page that shows each section of settings.json whose settings are on one page, for an issue on no field, such as `web` holding no object. */
+const SECTION_PAGES: Readonly<Record<string, string>> = { sessions: HOME, triage: 'triage', alerts: 'display', voice: 'display', web: 'advanced' };
 
 /** The page that holds each error's field; an error with no field, or whose page the navigation does not offer, maps to null and shows on every page. */
-export function errorPages(state: EditorState): Map<string, string | null> {
+export function errorPages(state: EditorState): Map<Issue, string | null> {
   const entries = settingsPaths(state);
   const paths = entries.map((entry) => entry.path);
-  const pages = new Map<string, string | null>();
+  const pages = new Map<Issue, string | null>();
   const offered = new Set(settingsPages(state));
 
-  for (const error of state.settingsErrors) {
-    const path = errorField(state, error, paths);
+  for (const issue of state.settingsErrors) {
+    const path = errorField(issue, paths);
+    // An error on no field, such as the voice section holding no object, shows on its section's page.
+    const page = path !== null ? (entries.find((entry) => entry.path === path)?.page ?? null) : (SECTION_PAGES[issue.path.split('.')[0]!] ?? null);
 
-    // An error that names no field, such as the voice section holding no object, shows on its section's page.
-    const page = path !== null ? (entries.find((entry) => entry.path === path)?.page ?? null) : sectionPage(error);
-
-    pages.set(error, page !== null && offered.has(page) ? page : null);
+    pages.set(issue, page !== null && offered.has(page) ? page : null);
   }
 
   return pages;
@@ -1534,14 +1523,14 @@ export function pageView(state: EditorState): PageView {
     }
 
     const buttons: PageButton[] = [{ command: 'delete', label: 'Remove playbook', danger: true }];
-    const errors = state.playbookErrors(name);
+    const issues = state.playbookIssues(name);
     const read = readPlaybook(state.playbookEntry(name));
 
     if (read.fields === null) {
-      return { title: name, lede: null, buttons, errors: errors.length > 0 ? errors : [read.error!], message: FIX_ENTRY, ...blank };
+      return { title: name, lede: null, buttons, errors: issues.length > 0 ? issues.map((issue) => issue.message) : [read.error!], message: FIX_ENTRY, ...blank };
     }
 
-    const { loose, sections } = playbookSections(state, read.fields, errors);
+    const { loose, sections } = playbookSections(state, read.fields, issues);
 
     return { title: name, lede: null, buttons, notes: [], errors: loose, message: null, sections };
   }
@@ -1580,16 +1569,16 @@ export function playbookPageSections(state: EditorState, playbook: PlaybookField
 }
 
 /** The errors that name no field, and the playbook's sections with the errors that name each field. */
-function playbookSections(state: EditorState, playbook: PlaybookFields, errors: readonly string[]): { loose: string[]; sections: SectionView[] } {
+function playbookSections(state: EditorState, playbook: PlaybookFields, issues: readonly PlaybookIssue[]): { loose: string[]; sections: SectionView[] } {
   const sections = playbookPageSections(state, playbook);
   const paths = sections.flatMap((section) => section.fields.map((field) => field.path));
-  const loose = errors.filter((error) => playbookFieldOfError(error, paths) === null);
+  const loose = issues.filter((issue) => issue.key === null || !paths.includes(issue.key)).map((issue) => issue.message);
   const views = sections.map((section) => ({
     heading: section.heading,
     advanced: section.advanced === true,
     summary: section.fields.map((field) => field.label).join(', '),
     dimmed: false,
-    fields: section.fields.map((field) => fieldView(field, playbookFieldValue(playbook, field.path), errors.filter((error) => playbookFieldOfError(error, paths) === field.path))),
+    fields: section.fields.map((field) => fieldView(field, playbookFieldValue(playbook, field.path), issues.filter((issue) => issue.key === field.path).map((issue) => issue.message))),
   }));
 
   return { loose, sections: views };
@@ -1641,18 +1630,18 @@ export function settingsPage(state: EditorState, title: string, sections: readon
   const errors = state.settingsErrors;
   // An error that names no field on any page can be fixed only in the file, so it says where that is.
   const loose = errors
-    .filter((error) => {
-      const on = pages.get(error) ?? null;
+    .filter((issue) => {
+      const on = pages.get(issue) ?? null;
 
-      return on === null || (on === state.page && errorField(state, error, paths) === null);
+      return on === null || (on === state.page && errorField(issue, paths) === null);
     })
-    .map((error) => `${error} Fix it in settings.json: ${settings.path}`);
+    .map((issue) => `${issue.message} Fix it in settings.json: ${settings.path}`);
   const views = sections.map((section) => ({
     heading: section.heading,
     advanced: section.advanced === true,
     summary: section.summary ?? section.fields.map((field) => field.label).join(', '),
     ...(section.block === undefined ? {} : { block: section.block }),
-    fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), errors.filter((error) => errorField(state, error, paths) === field.path))),
+    fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), errors.filter((issue) => errorField(issue, paths) === field.path).map((issue) => issue.message))),
   }));
 
   return { title, lede, buttons, notes, errors: loose, message: null, sections: views };

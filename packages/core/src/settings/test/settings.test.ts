@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { parseSettings } from '../settings.js';
+import { parseSettings as parseIssues } from '../settings.js';
+import type { ProviderDeclarations } from '../../providers/provider.js';
 import { PROVIDERS, STUB_PROVIDERS } from '../../providers/test/providers.js';
+
+/** The parse with each issue as its message, as most of these tests read it; the paths and scopes have tests of their own. */
+function parseSettings(text: string, providers: ProviderDeclarations) {
+  const result = parseIssues(text, providers);
+
+  return 'errors' in result ? { errors: result.errors.map((issue) => issue.message) } : { ...result, warnings: result.warnings.map((issue) => issue.message) };
+}
 
 describe('parseSettings', () => {
   it('reads the settings each registered provider declares by their type, and takes the first provider as the default agent', () => {
@@ -331,6 +339,77 @@ describe('parseSettings', () => {
       expect(schedules({ 'Self Review': { playbook: 'ops:a', repoRoot: 'D:/r' }, y: 'weekly' })).toEqual({
         errors: ["schedules.Self Review: a schedule's name must be lowercase letters, digits and hyphens.", 'schedules.y must be an object.', 'schedules.y.playbook must name a task playbook.', 'schedules.y.repoRoot must be set.'],
       });
+    });
+  });
+});
+
+describe('parseSettings issues', () => {
+  it('gives each error the settings path it concerns, with the file as its scope', () => {
+    const result = parseIssues(JSON.stringify({ extra: 1, web: [], triage: { concurrency: 0 }, sessions: { codex: { sandbox: 'x' } }, sources: { Bad: {}, gh: { repoRoot: 'D:/{owner}', enabled: true } }, schedules: { s: { every: 'week' } } }), PROVIDERS);
+
+    expect(result).toEqual({
+      errors: [
+        { path: 'extra', message: 'settings.extra is not a setting.', scope: 'file' },
+        { path: 'sessions.codex.sandbox', message: 'sessions.codex.sandbox is not a setting.', scope: 'file' },
+        { path: 'triage.concurrency', message: 'triage.concurrency must be a whole number of at least 1.', scope: 'file' },
+        { path: 'sources.Bad', message: "sources.Bad: a source's name must be lowercase letters, digits and hyphens.", scope: 'file' },
+        { path: 'sources.gh.enabled', message: "sources.gh.enabled is not a setting; turn a source on and off in the list's header.", scope: 'file' },
+        { path: 'sources.gh.repoRoot', message: 'sources.gh.repoRoot holds {owner} without {name}.', scope: 'file' },
+        { path: 'schedules.s.playbook', message: 'schedules.s.playbook must name a task playbook.', scope: 'file' },
+        { path: 'schedules.s.repoRoot', message: 'schedules.s.repoRoot must be set.', scope: 'file' },
+        { path: 'schedules.s.day', message: 'schedules.s.day must be one of mon, tue, wed, thu, fri, sat, sun.', scope: 'file' },
+        { path: 'schedules.s.at', message: 'schedules.s.at must be a time from 00:00 to 23:59, such as 09:00.', scope: 'file' },
+        { path: 'web', message: 'web must be an object.', scope: 'file' },
+      ],
+    });
+    expect(parseIssues('[]', PROVIDERS)).toEqual({ errors: [{ path: '', message: 'settings.json must contain an object.', scope: 'file' }] });
+    expect(parseIssues('{', PROVIDERS)).toEqual({ errors: [{ path: '', message: expect.stringMatching(/^settings\.json is not valid JSON: /), scope: 'file' }] });
+  });
+
+  it('gives each retired setting a warning at its path', () => {
+    expect(parseIssues(JSON.stringify({ dock: {}, voice: { speed: 2 }, alerts: { surface: 'dock' } }), PROVIDERS)).toMatchObject({
+      warnings: [
+        { path: 'dock', message: 'dock is no longer used and can be removed.', scope: 'warning' },
+        { path: 'voice.speed', message: 'voice.speed is no longer used and can be removed.', scope: 'warning' },
+        { path: 'alerts.surface', message: 'alerts.surface dock is no longer used and can be removed; it now works as auto.', scope: 'warning' },
+      ],
+    });
+  });
+
+  it("reads a provider's whole number, list and map fields by their type", () => {
+    const typed: ProviderDeclarations = [
+      [
+        'acme',
+        {
+          ...STUB_PROVIDERS[0]![1],
+          settings: {
+            fields: [
+              { key: 'acme.retries', label: 'Retries', type: 'integer', default: 3 },
+              { key: 'acme.limit', label: 'Limit', type: 'integer' },
+              { key: 'acme.hosts', label: 'Hosts', type: 'list', default: ['a.example'] },
+              { key: 'acme.aliases', label: 'Aliases', type: 'map' },
+            ],
+            permissionModes: [],
+            launch: { permissionMode: '', model: '' },
+          },
+        },
+      ],
+    ];
+    const acme = (value: unknown) => {
+      const result = parseIssues(JSON.stringify({ sessions: { acme: value } }), typed);
+
+      return 'settings' in result ? (result.settings.sessions as unknown as { acme: unknown }).acme : result;
+    };
+
+    expect(acme({})).toEqual({ retries: 3, limit: 0, hosts: ['a.example'], aliases: {} });
+    expect(acme({ retries: 5, limit: -2, hosts: ['b.example', 'c.example'], aliases: { o: 'opus' } })).toEqual({ retries: 5, limit: -2, hosts: ['b.example', 'c.example'], aliases: { o: 'opus' } });
+    expect(acme({ retries: '5', limit: 1.5, hosts: 'b.example', aliases: { o: 1 } })).toEqual({
+      errors: [
+        { path: 'sessions.acme.retries', message: 'sessions.acme.retries must be a whole number.', scope: 'file' },
+        { path: 'sessions.acme.limit', message: 'sessions.acme.limit must be a whole number.', scope: 'file' },
+        { path: 'sessions.acme.hosts', message: 'sessions.acme.hosts must be a list of strings.', scope: 'file' },
+        { path: 'sessions.acme.aliases', message: 'sessions.acme.aliases must be an object of strings.', scope: 'file' },
+      ],
     });
   });
 });

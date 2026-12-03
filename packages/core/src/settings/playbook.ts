@@ -43,7 +43,8 @@ export interface PlaybookError {
   error: string;
 }
 
-export type PlaybookResult = { playbook: Playbook } | { error: string };
+/** A playbook, or why it is invalid and the key of the entry that is, such as `template`, where one is. */
+export type PlaybookResult = { playbook: Playbook } | { error: string; key?: string };
 
 export type PlaybookFields = Omit<Playbook, 'name'>;
 
@@ -56,22 +57,22 @@ function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function flag(entry: Json, key: string): boolean | { error: string } {
+function flag(entry: Json, key: string): boolean | { error: string; key: string } {
   const value = entry[key] ?? false;
 
-  return typeof value === 'boolean' ? value : { error: `${key} must be true or false.` };
+  return typeof value === 'boolean' ? value : { error: `${key} must be true or false.`, key };
 }
 
-function text(entry: Json, key: string): string | null | { error: string } {
+function text(entry: Json, key: string): string | null | { error: string; key: string } {
   const value = entry[key] ?? null;
 
-  return value === null || typeof value === 'string' ? value : { error: `${key} must be a string.` };
+  return value === null || typeof value === 'string' ? value : { error: `${key} must be a string.`, key };
 }
 
-function list(entry: Json, key: string): string[] | { error: string } {
+function list(entry: Json, key: string): string[] | { error: string; key: string } {
   const value = entry[key] ?? [];
 
-  return Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : { error: `${key} must be a list of strings.` };
+  return Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : { error: `${key} must be a list of strings.`, key };
 }
 
 /**
@@ -99,7 +100,7 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
   const invalid = [...Object.values(strings), ...Object.values(flags), ...Object.values(lists)].find((field) => field !== null && typeof field === 'object' && 'error' in field);
 
   if (invalid !== undefined) {
-    return invalid as { error: string };
+    return invalid as { error: string; key: string };
   }
 
   const description = strings['description'] as string | null;
@@ -114,31 +115,31 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
   const reports = lists['reports'] as string[];
 
   if (description === null || description === '') {
-    return { error: 'description is required.' };
+    return { error: 'description is required.', key: 'description' };
   }
 
   if (/[\r\n]/.test(description)) {
-    return { error: 'description must be one line.' };
+    return { error: 'description must be one line.', key: 'description' };
   }
 
   if (kind !== 'task' && kind !== 'triage') {
-    return { error: 'kind must be task or triage.' };
+    return { error: 'kind must be task or triage.', key: 'kind' };
   }
 
   if (kind === 'task' && rates) {
-    return { error: 'rates applies only to a triage playbook.' };
+    return { error: 'rates applies only to a triage playbook.', key: 'rates' };
   }
 
   const ids = providers.map(([id]) => id);
 
   if (provider !== null && !ids.includes(provider)) {
-    return { error: `provider must be one of ${ids.join(', ')}.` };
+    return { error: `provider must be one of ${ids.join(', ')}.`, key: 'provider' };
   }
 
   const modes = [...new Set(providers.flatMap(([, declared]) => declared.settings.permissionModes))];
 
   if (permissionMode !== null && !modes.includes(permissionMode)) {
-    return { error: `permissionMode must be one of ${modes.join(', ')}.` };
+    return { error: `permissionMode must be one of ${modes.join(', ')}.`, key: 'permissionMode' };
   }
 
   const runs = providers.find(([id]) => id === (provider ?? defaultProvider))?.[1];
@@ -152,44 +153,44 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
   }
 
   if (workdir !== 'worktree' && workdir !== 'repoRoot') {
-    return { error: 'workdir must be worktree or repoRoot.' };
+    return { error: 'workdir must be worktree or repoRoot.', key: 'workdir' };
   }
 
   const unknownReports = reports.filter((entry) => !PLAYBOOK_REPORTS.includes(entry));
 
   if (unknownReports.length > 0) {
-    return { error: `reports can list ${PLAYBOOK_REPORTS.join(', ')}, not ${unknownReports.join(', ')}.` };
+    return { error: `reports can list ${PLAYBOOK_REPORTS.join(', ')}, not ${unknownReports.join(', ')}.`, key: 'reports' };
   }
 
   if (kind === 'triage' && reports.length > 0) {
-    return { error: 'reports applies only to a task playbook.' };
+    return { error: 'reports applies only to a task playbook.', key: 'reports' };
   }
 
   if (approvalSends && !reports.includes('approval')) {
-    return { error: 'approvalSends applies only to a playbook whose reports include approval.' };
+    return { error: 'approvalSends applies only to a playbook whose reports include approval.', key: 'approvalSends' };
   }
 
   const returnOf = [...new Set(lists['returnOf'] as string[])];
   const badReturnOf = returnOf.filter((entry) => !isPlaybookName(entry) || entry === name);
 
   if (badReturnOf.length > 0) {
-    return { error: `returnOf must list other playbook names, not ${badReturnOf.join(', ')}.` };
+    return { error: `returnOf must list other playbook names, not ${badReturnOf.join(', ')}.`, key: 'returnOf' };
   }
 
   if (kind === 'triage' && returnOf.length > 0) {
-    return { error: 'returnOf applies only to a task playbook.' };
+    return { error: 'returnOf applies only to a task playbook.', key: 'returnOf' };
   }
 
   if (focus !== null && !(FOCUS_PAGES as readonly string[]).includes(focus)) {
-    return { error: `focus must be one of ${FOCUS_PAGES.join(', ')}.` };
+    return { error: `focus must be one of ${FOCUS_PAGES.join(', ')}.`, key: 'focus' };
   }
 
   if (kind === 'triage' && focus !== null) {
-    return { error: 'focus applies only to a task playbook.' };
+    return { error: 'focus applies only to a task playbook.', key: 'focus' };
   }
 
   if (template.trim() === '') {
-    return { error: 'The prompt template is empty.' };
+    return { error: 'The prompt template is empty.', key: 'template' };
   }
 
   return {

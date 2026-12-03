@@ -123,7 +123,7 @@ describe('serveHub', () => {
   });
 
   it("serves the app's declared routes to its page", async () => {
-    const app = pageApp({ routes: [handleRoute(SETTINGS_CHECK, async ({ settings }) => ({ status: 200, body: { errors: [], warnings: [JSON.stringify(settings)], issues: [] } }))] });
+    const app = pageApp({ routes: [handleRoute(SETTINGS_CHECK, async ({ settings }) => ({ status: 200, body: { issues: [{ path: '', message: JSON.stringify(settings), scope: 'warning' }] } }))] });
     const hub = served(await serve({ app: async () => app, browserPort: null }));
     const { port, token } = hub.record;
     const link = new URL(JSON.parse((await call(port, 'POST', '/page/link', token))!.body as string).url);
@@ -132,7 +132,7 @@ describe('serveHub', () => {
     const stream = await openStream(port, '/v1/conversation/events?page=1', { Cookie: cookie });
     const answer = await fetch(`http://127.0.0.1:${port}${SETTINGS_CHECK.path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}`, Cookie: cookie }, body: JSON.stringify({ window: 'key-1', settings: { web: {} } }) });
 
-    expect([answer.status, await answer.json()]).toEqual([200, { errors: [], warnings: ['{"web":{}}'], issues: [] }]);
+    expect([answer.status, await answer.json()]).toEqual([200, { issues: [{ path: '', message: '{"web":{}}', scope: 'warning' }] }]);
     stream?.close();
   });
 
