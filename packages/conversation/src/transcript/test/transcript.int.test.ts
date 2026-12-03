@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { READ_LINES_BYTES, readLines } from '../transcript.js';
 
-it('ReadLines_TranscriptOver512MB_ReadInBoundedCallsToItsEnd', () => {
+it('reads a transcript over 512 MB to its end in bounded calls', () => {
   const dir = mkdtempSync(join(tmpdir(), 'transcript-big-'));
   const path = join(dir, 't.jsonl');
 

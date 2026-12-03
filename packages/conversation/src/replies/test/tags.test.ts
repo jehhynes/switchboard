@@ -134,7 +134,7 @@ describe('artifact tags', () => {
     expect(splitArtifacts('```\ncode\n```\n[artifact: ./out/report.md]\nDone.')).toEqual({ artifacts: [{ path: './out/report.md', title: null, kind: null }], text: '```\ncode\n```\nDone.' });
   });
 
-  it('SplitArtifacts_TagNamingAFolder_StaysALinkToTheFolder', () => {
+  it('keeps an artifact tag naming a folder as a link to the folder', () => {
     const text = 'Done.\n[artifact: D:/git/research/topic/]\n[artifact: docs | title: The docs]\n[artifact: D:/w/.wip]\n[artifact: D:/r/report.md]\nNext.';
 
     expect(splitArtifacts(text)).toEqual({ artifacts: [{ path: 'D:/r/report.md', title: null, kind: null }], text: 'Done.\n[D:/git/research/topic/](<D:/git/research/topic/>)\n[The docs](<docs>)\n[D:/w/.wip](<D:/w/.wip>)\nNext.' });

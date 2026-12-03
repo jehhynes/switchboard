@@ -85,7 +85,7 @@ describe('parseLine on messages', () => {
 });
 
 describe('readLines', () => {
-  it('ReadLines_MoreThanMost_ReadsWholeLinesOverSeveralCalls', () => {
+  it('reads whole transcript lines over several calls when they exceed the read limit', () => {
     const dir = mkdtempSync(join(tmpdir(), 'transcript-'));
     const path = join(dir, 't.jsonl');
     const lines = Array.from({ length: 20 }, (_, n) => `line ${n}`);
@@ -111,7 +111,7 @@ describe('readLines', () => {
     }
   });
 
-  it('ReadLines_LineLongerThanMost_ReadWholeOnceWritten', () => {
+  it('reads a line longer than the read limit whole once it is written', () => {
     const dir = mkdtempSync(join(tmpdir(), 'transcript-'));
     const path = join(dir, 't.jsonl');
     const long = 'x'.repeat(100);
