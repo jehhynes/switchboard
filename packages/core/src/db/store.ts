@@ -749,6 +749,8 @@ export const MIGRATIONS = [
   `ALTER TABLE tickets RENAME COLUMN scopeAt TO arrivedAt;
   ALTER TABLE workItems RENAME COLUMN scopeAt TO arrivedAt;
   ALTER TABLE viewedFiles RENAME COLUMN scope TO range;`,
+  // The process that records its own events is the server: their actor `hub` becomes `server`.
+  `UPDATE events SET actor = 'server' WHERE actor = 'hub';`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */
@@ -799,7 +801,7 @@ function loggedDetail(detail: object | null): string | null {
 export type HistoryTriage = Omit<Triage, 'context'>;
 
 /** Who caused an event (PRD R59). */
-export type Actor = 'operator' | 'session' | 'source' | 'triage' | 'hub';
+export type Actor = 'operator' | 'session' | 'source' | 'triage' | 'server';
 
 /** A flow event as the activity log records it, before it has an ID. */
 export interface EventRecord {

@@ -299,7 +299,7 @@ describe('History model', () => {
   it('marks reconstructed entries, and opens a session in Claude unless it runs in its background process', () => {
     const run = approvedRun();
     const history = run.history();
-    const fact: HistoryEvent = { id: 0, at: T0 - MINUTE, type: 'reconstructed', actor: 'hub', ticketId: 1, workItemId: 1, sessionId: null, detail: { fact: 'stage', stage: 'old stage' }, refused: null, fact: null, changes: [] };
+    const fact: HistoryEvent = { id: 0, at: T0 - MINUTE, type: 'reconstructed', actor: 'server', ticketId: 1, workItemId: 1, sessionId: null, detail: { fact: 'stage', stage: 'old stage' }, refused: null, fact: null, changes: [] };
     const view = historyView({ ...history, events: [fact, ...history.events] }, run.now, HISTORY_PROVIDERS);
     const session = history.workItems[0]!.sessions[0]!;
 
@@ -381,48 +381,48 @@ describe('History model', () => {
       // A refused report or a retry for the ticket the work item already has moves nothing.
       [event('ticket', 'session', { source: 'github', sourceKey: '115', playbook: 'dev:develop' }), { text: 'Asked to move this work to gh 115 as dev:develop' }],
       [event('report', 'session', { kind: 'ticket', url: 'https://github.com/o/r/issues/115' }), { text: 'Asked to move this work to https://github.com/o/r/issues/115' }],
-      [event('session-start-failed', 'hub', { message: 'Untrusted folder' }, [change('session', 'update', { state: ['starting', 'ended'], outcome: [null, 'failed'] }, { sessionId: 's1' }), change('workItem', 'update', { status: ['running', 'failed'], error: [null, 'Untrusted folder'] })]), { text: 'The session failed to start', detail: 'Untrusted folder', lines: ['Status: Running → Failed', 'Error: Untrusted folder'], tone: 'error' }],
-      [event('stop-succeeded', 'hub', { reason: 'release' }, [change('session', 'update', { state: ['idle', 'ended'], released: [false, true] }, { sessionId: 's1' })]), { text: 'Switchboard ended session abc12345 after its turn', lines: [] }],
-      [event('stop-succeeded', 'hub', { reason: 'operator' }, [change('session', 'update', { outcome: [null, 'stopped'], outcomeDetail: [null, 'Stopped by you.'] }, { sessionId: 's1' })]), { text: 'Session abc12345 stopped', lines: ['Outcome: stopped, Stopped by you.'] }],
-      [event('stop-succeeded', 'hub', { reason: 'open' }, [change('session', 'update', { state: ['waiting', 'ended'], outcome: [null, 'opened'] }, { sessionId: 's1' })]), { text: 'Session abc12345 stopped to open its question', lines: [] }],
-      [event('stop-failed', 'hub', { reason: 'open', message: 'exit 1' }, [change('workItem', 'update', { error: [null, 'Stop failed: exit 1'] })]), { text: 'Stopping the session failed', detail: 'exit 1', lines: [], tone: 'error' }],
-      [event('reply-failed', 'hub', { message: 'no such session' }, [change('workItem', 'update', { error: [null, 'Answer failed: no such session'] })]), { text: 'Sending your answer failed', detail: 'no such session', lines: [], tone: 'error', category: 'session' }],
+      [event('session-start-failed', 'server', { message: 'Untrusted folder' }, [change('session', 'update', { state: ['starting', 'ended'], outcome: [null, 'failed'] }, { sessionId: 's1' }), change('workItem', 'update', { status: ['running', 'failed'], error: [null, 'Untrusted folder'] })]), { text: 'The session failed to start', detail: 'Untrusted folder', lines: ['Status: Running → Failed', 'Error: Untrusted folder'], tone: 'error' }],
+      [event('stop-succeeded', 'server', { reason: 'release' }, [change('session', 'update', { state: ['idle', 'ended'], released: [false, true] }, { sessionId: 's1' })]), { text: 'Switchboard ended session abc12345 after its turn', lines: [] }],
+      [event('stop-succeeded', 'server', { reason: 'operator' }, [change('session', 'update', { outcome: [null, 'stopped'], outcomeDetail: [null, 'Stopped by you.'] }, { sessionId: 's1' })]), { text: 'Session abc12345 stopped', lines: ['Outcome: stopped, Stopped by you.'] }],
+      [event('stop-succeeded', 'server', { reason: 'open' }, [change('session', 'update', { state: ['waiting', 'ended'], outcome: [null, 'opened'] }, { sessionId: 's1' })]), { text: 'Session abc12345 stopped to open its question', lines: [] }],
+      [event('stop-failed', 'server', { reason: 'open', message: 'exit 1' }, [change('workItem', 'update', { error: [null, 'Stop failed: exit 1'] })]), { text: 'Stopping the session failed', detail: 'exit 1', lines: [], tone: 'error' }],
+      [event('reply-failed', 'server', { message: 'no such session' }, [change('workItem', 'update', { error: [null, 'Answer failed: no such session'] })]), { text: 'Sending your answer failed', detail: 'no such session', lines: [], tone: 'error', category: 'session' }],
       [event('answer', 'operator', { answer: 'Birch\n bark' }, [], null), { text: 'You answered: Birch bark', category: 'you', tone: 'accent' }],
       [event('open-question', 'operator', null, [], null), { text: 'You opened the question in its session', category: 'you' }],
       [event('background', 'operator', null, [], null), { text: 'You asked to continue as a Claude background session', category: 'you' }],
       [
-        event('session-resumed', 'hub', { shortId: 'abc12345' }, [change('session', 'update', { released: [true, false], shortId: ['abc12345', 'abc12345'] }, { sessionId: 's1' })]),
+        event('session-resumed', 'server', { shortId: 'abc12345' }, [change('session', 'update', { released: [true, false], shortId: ['abc12345', 'abc12345'] }, { sessionId: 's1' })]),
         { text: 'Session abc12345 continues as a Claude background session', lines: [], category: 'session' },
       ],
       [
-        event('resume-failed', 'hub', { message: 'Claude started a copy as 4df6b678.' }, [
+        event('resume-failed', 'server', { message: 'Claude started a copy as 4df6b678.' }, [
           change('session', 'update', { state: ['running', 'ended'], outcome: [null, 'failed'], released: [true, true] }, { sessionId: 's1' }),
           change('workItem', 'update', { status: ['running', 'blocked'], error: [null, 'Continue in Background failed: Claude started a copy as 4df6b678.'] }),
         ]),
         { text: 'Continuing as a Claude background session failed', detail: 'Claude started a copy as 4df6b678.', lines: ['Status: Running → Blocked'], tone: 'error' },
       ],
       [
-        event('held-resumed', 'hub', { launchId: 'launch-2' }, [change('session', 'update', { state: ['ended', 'idle'], released: [true, false], endedAt: [5, null] }, { sessionId: 's1' })]),
+        event('held-resumed', 'server', { launchId: 'launch-2' }, [change('session', 'update', { state: ['ended', 'idle'], released: [true, false], endedAt: [5, null] }, { sessionId: 's1' })]),
         { text: 'Session abc12345 resumed as a held session', lines: [], category: 'session' },
       ],
-      [event('move-cancelled', 'hub', null, []), { text: 'Session abc12345 stayed in its tab, whose process did not exit', lines: [], category: 'session' }],
+      [event('move-cancelled', 'server', null, []), { text: 'Session abc12345 stayed in its tab, whose process did not exit', lines: [], category: 'session' }],
       [
-        event('marker', 'hub', { state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: 'five_hour', resetsAt: 1795198800000, cli: true } }, [change('session', 'update', { state: ['running', 'failed'], stateDetail: [null, 'rate_limit'] }, { sessionId: 's1' })]),
+        event('marker', 'server', { state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: 'five_hour', resetsAt: 1795198800000, cli: true } }, [change('session', 'update', { state: ['running', 'failed'], stateDetail: [null, 'rate_limit'] }, { sessionId: 's1' })]),
         { text: 'Session abc12345 stopped at a usage limit', detail: expect.stringMatching(/^Resets .+; Claude Code continues on its own$/), category: 'session', icon: 'sb-hourglass', tone: 'warning' },
       ],
       [
-        event('marker', 'hub', { state: 'failed', detail: 'rate_limit' }, [change('session', 'update', { state: ['running', 'failed'], stateDetail: [null, 'rate_limit'] }, { sessionId: 's1' })]),
+        event('marker', 'server', { state: 'failed', detail: 'rate_limit' }, [change('session', 'update', { state: ['running', 'failed'], stateDetail: [null, 'rate_limit'] }, { sessionId: 's1' })]),
         { text: 'Session abc12345 stopped at a usage limit', detail: 'No reset time given', category: 'session', tone: 'warning' },
       ],
       [
-        event('marker', 'hub', { state: 'failed', detail: 'overloaded' }, [change('session', 'update', { state: ['running', 'failed'], stateDetail: [null, 'overloaded'] }, { sessionId: 's1' })]),
+        event('marker', 'server', { state: 'failed', detail: 'overloaded' }, [change('session', 'update', { state: ['running', 'failed'], stateDetail: [null, 'overloaded'] }, { sessionId: 's1' })]),
         { text: "Session abc12345's turn failed", detail: 'overloaded', category: 'session', tone: 'error' },
       ],
-      [event('limit-found', 'hub', { limit: { kind: 'usage', window: null, resetsAt: null, cli: false } }, []), { text: 'Session abc12345 stopped at a usage limit', detail: 'No reset time given', category: 'session', icon: 'sb-hourglass', tone: 'warning' }],
-      [event('limit-attempt', 'hub', { attempt: 2 }, []), { text: 'Switchboard sent continue to session abc12345 after its usage limit', detail: 'Attempt 2', category: 'session' }],
-      [event('limit-attempt', 'hub', { attempt: 3, error: 'The session has ended.' }, []), { text: 'Switchboard could not continue session abc12345 after its usage limit', detail: 'The session has ended.', tone: 'warning' }],
+      [event('limit-found', 'server', { limit: { kind: 'usage', window: null, resetsAt: null, cli: false } }, []), { text: 'Session abc12345 stopped at a usage limit', detail: 'No reset time given', category: 'session', icon: 'sb-hourglass', tone: 'warning' }],
+      [event('limit-attempt', 'server', { attempt: 2 }, []), { text: 'Switchboard sent continue to session abc12345 after its usage limit', detail: 'Attempt 2', category: 'session' }],
+      [event('limit-attempt', 'server', { attempt: 3, error: 'The session has ended.' }, []), { text: 'Switchboard could not continue session abc12345 after its usage limit', detail: 'The session has ended.', tone: 'warning' }],
       [
-        event('limit-skipped', 'hub', { reason: 'input' }, [change('workItem', 'update', { status: ['running', 'blocked'], error: [null, MESSAGES.limitSkipped] })]),
+        event('limit-skipped', 'server', { reason: 'input' }, [change('workItem', 'update', { status: ['running', 'blocked'], error: [null, MESSAGES.limitSkipped] })]),
         { text: 'Switchboard left session abc12345 to you after its usage limit, because you typed in it', lines: [], category: 'session' },
       ],
       [event('start', 'operator', { guidance: 'Check the 2024 thread.' }, [], null), { text: 'You started it with guidance', detail: 'Check the 2024 thread.', category: 'you', tone: 'accent' }],
@@ -432,26 +432,26 @@ describe('History model', () => {
       [event('pick', 'operator', { guidance: 'Reply in Spanish.', playbook: 'support:defect' }, [], null), { text: 'You picked it from the pool as support:defect with guidance', detail: 'Reply in Spanish.' }],
       [event('register', 'operator', { cwd: 'D:/git/widgets' }, [], null), { text: 'You registered the session', category: 'you' }],
       [event('triage-failed', 'triage', { triageId: 1, error: 'Timed out' }, [change('triage', 'update', { error: [null, 'Timed out'] })], null), { text: 'Triage failed', detail: 'Timed out', category: 'triage', tone: 'error' }],
-      [event('triage-cancelled', 'hub', { triageId: 1 }, [change('triage', 'update', { error: [null, 'Cancelled.'] })], null), { text: 'Triage cancelled because the server stopped', lines: [] }],
-      [event('worktree-found', 'hub', { path: 'D:/wt/77', branch: '77-fix' }, [change('worktree', 'insert', { path: [null, 'D:/wt/77'] })], null), { text: 'Found the worktree D:/wt/77 (77-fix)', lines: [] }],
-      [event('roster', 'hub', null, [change('session', 'update', { state: ['running', 'idle'] }, { sessionId: 's1' })]), { text: 'Session abc12345 finished its turn', stateChange: true }],
-      [event('roster', 'hub', null, [change('session', 'update', { state: ['running', 'failed'], stateDetail: [null, 'overloaded'] }, { sessionId: 's1' })]), { text: "Session abc12345's turn failed", detail: 'overloaded', tone: 'error' }],
-      [event('roster', 'hub', null, [change('session', 'update', { state: ['idle', 'ended'] }, { sessionId: 's1' })]), { text: 'Session abc12345 ended', stateChange: false }],
-      [event('roster', 'hub', null, [change('session', 'update', { released: [false, true] }, { sessionId: 's1' })]), { text: 'Background process released', category: 'session' }],
+      [event('triage-cancelled', 'server', { triageId: 1 }, [change('triage', 'update', { error: [null, 'Cancelled.'] })], null), { text: 'Triage cancelled because the server stopped', lines: [] }],
+      [event('worktree-found', 'server', { path: 'D:/wt/77', branch: '77-fix' }, [change('worktree', 'insert', { path: [null, 'D:/wt/77'] })], null), { text: 'Found the worktree D:/wt/77 (77-fix)', lines: [] }],
+      [event('roster', 'server', null, [change('session', 'update', { state: ['running', 'idle'] }, { sessionId: 's1' })]), { text: 'Session abc12345 finished its turn', stateChange: true }],
+      [event('roster', 'server', null, [change('session', 'update', { state: ['running', 'failed'], stateDetail: [null, 'overloaded'] }, { sessionId: 's1' })]), { text: "Session abc12345's turn failed", detail: 'overloaded', tone: 'error' }],
+      [event('roster', 'server', null, [change('session', 'update', { state: ['idle', 'ended'] }, { sessionId: 's1' })]), { text: 'Session abc12345 ended', stateChange: false }],
+      [event('roster', 'server', null, [change('session', 'update', { released: [false, true] }, { sessionId: 's1' })]), { text: 'Background process released', category: 'session' }],
       [
-        event('roster', 'hub', null, [change('session', 'update', { nativeSessionId: ['0f1e2d3c-0000', '9e8d7c6b-0000'], shortId: ['0f1e2d3c', '9e8d7c6b'], state: ['ended', 'running'] }, { sessionId: 's1' })]),
+        event('roster', 'server', null, [change('session', 'update', { nativeSessionId: ['0f1e2d3c-0000', '9e8d7c6b-0000'], shortId: ['0f1e2d3c', '9e8d7c6b'], state: ['ended', 'running'] }, { sessionId: 's1' })]),
         { text: 'The session continues in fork 9e8d7c6b', detail: 'Session 0f1e2d3c is retired.', lines: ['session abc12345: ended → running'], category: 'session', stateChange: false },
       ],
       [
-        event('roster', 'hub', null, [change('session', 'update', { nativeSessionId: ['0f1e2d3c-0000', '9e8d7c6b-0000'], shortId: ['0f1e2d3c', '9e8d7c6b'] }, { sessionId: 's1' })]),
+        event('roster', 'server', null, [change('session', 'update', { nativeSessionId: ['0f1e2d3c-0000', '9e8d7c6b-0000'], shortId: ['0f1e2d3c', '9e8d7c6b'] }, { sessionId: 's1' })]),
         { text: 'The session continues in fork 9e8d7c6b', lines: [], stateChange: false },
       ],
       [event('poll', 'source', { source: 'github' }, [change('workItem', 'update', { unassignedAt: [null, 5] })], null), { text: 'Stopped being yours while a session was active', category: 'ticket' }],
       [event('poll', 'source', { source: 'github' }, [change('workItem', 'update', { unassignedAt: [5, null], warning: [null, 'Odd'], stage: ['a', 'b'], approvalSummary: [null, 'Ship'], custom: [1, 2] })], null), { text: 'Assigned to you again', lines: ['Warning: Odd', 'State: b', 'Approval: Ship', 'custom: 1 → 2'] }],
       [event('pick', 'operator', null, [change('triage', 'update', { workItemId: [null, 1] }), change('triage', 'delete', {}, { workItemId: null })], null), { text: 'You picked it from the pool', lines: ['Pool triage attached to the work item', 'Pool triage discarded'] }],
-      [event('tick', 'hub', null, [change('triage', 'insert', { startedAt: [null, 1] })], null), { text: 'Triage started', category: 'triage' }],
+      [event('tick', 'server', null, [change('triage', 'insert', { startedAt: [null, 1] })], null), { text: 'Triage started', category: 'triage' }],
       [
-        event('roster', 'hub', null, [
+        event('roster', 'server', null, [
           change('session', 'update', { outcome: [null, 'done'] }, { sessionId: 's1' }),
           change('triage', 'update', { playbook: [null, 'dev:x'], error: [null, 'Bad'] }),
           change('worktree', 'update', { path: ['a', 'b'] }),
@@ -467,18 +467,18 @@ describe('History model', () => {
       [event('comment', 'operator', { text: 'Waiting on Dana.\nAsk Monday.' }, [], null), { text: 'You commented', detail: 'Waiting on Dana.\nAsk Monday.', category: 'you', tone: 'accent' }],
       [event('restore', 'operator', null, [], null), { text: 'You unsnoozed it', lines: [] }],
       [event('stop', 'operator', null, [], null), { text: 'You asked to stop the session' }],
-      [event('reconstructed', 'hub', { fact: 'created', playbook: 'dev:question' }), { text: 'Work item created: dev:question', reconstructed: true }],
-      [event('reconstructed', 'hub', { fact: 'triageStarted' }), { text: 'Triage started' }],
-      [event('reconstructed', 'hub', { fact: 'triageEnded', playbook: 'dev:question' }), { text: 'Triage chose dev:question' }],
-      [event('reconstructed', 'hub', { fact: 'triageEnded', error: 'Boom' }), { text: 'Triage failed', detail: 'Boom', tone: 'error' }],
-      [event('reconstructed', 'hub', { fact: 'sessionStarted', kind: 'setup' }), { text: 'Setup session abc12345 started' }],
-      [event('reconstructed', 'hub', { fact: 'sessionEnded', outcome: 'failed', outcomeDetail: 'Crashed' }), { text: 'Session abc12345 ended: failed', detail: 'Crashed', tone: 'error' }],
-      [event('reconstructed', 'hub', { fact: 'status', status: 'awaiting-approval', approvalSummary: 'Ship', approvalReport: 'D:/d.md' }), { text: 'Asked for approval: Ship', tone: 'accent' }],
-      [event('reconstructed', 'hub', { fact: 'status', status: 'blocked', error: 'Stopped' }), { text: 'Blocked', detail: 'Stopped', tone: 'warning' }],
-      [event('reconstructed', 'hub', { fact: 'done', reason: 'operator' }), { text: 'Done: marked done', tone: 'success' }],
-      [event('reconstructed', 'hub', { fact: 'link', label: 'PR', target: 'https://x/pull/1' }), { text: 'Linked PR' }],
-      [event('reconstructed', 'hub', { fact: 'paste', label: 'Reply', file: 'D:/r.md' }), { text: 'Drafted Reply' }],
-      [event('reconstructed', 'hub', { fact: 'mystery' }), { text: 'mystery' }],
+      [event('reconstructed', 'server', { fact: 'created', playbook: 'dev:question' }), { text: 'Work item created: dev:question', reconstructed: true }],
+      [event('reconstructed', 'server', { fact: 'triageStarted' }), { text: 'Triage started' }],
+      [event('reconstructed', 'server', { fact: 'triageEnded', playbook: 'dev:question' }), { text: 'Triage chose dev:question' }],
+      [event('reconstructed', 'server', { fact: 'triageEnded', error: 'Boom' }), { text: 'Triage failed', detail: 'Boom', tone: 'error' }],
+      [event('reconstructed', 'server', { fact: 'sessionStarted', kind: 'setup' }), { text: 'Setup session abc12345 started' }],
+      [event('reconstructed', 'server', { fact: 'sessionEnded', outcome: 'failed', outcomeDetail: 'Crashed' }), { text: 'Session abc12345 ended: failed', detail: 'Crashed', tone: 'error' }],
+      [event('reconstructed', 'server', { fact: 'status', status: 'awaiting-approval', approvalSummary: 'Ship', approvalReport: 'D:/d.md' }), { text: 'Asked for approval: Ship', tone: 'accent' }],
+      [event('reconstructed', 'server', { fact: 'status', status: 'blocked', error: 'Stopped' }), { text: 'Blocked', detail: 'Stopped', tone: 'warning' }],
+      [event('reconstructed', 'server', { fact: 'done', reason: 'operator' }), { text: 'Done: marked done', tone: 'success' }],
+      [event('reconstructed', 'server', { fact: 'link', label: 'PR', target: 'https://x/pull/1' }), { text: 'Linked PR' }],
+      [event('reconstructed', 'server', { fact: 'paste', label: 'Reply', file: 'D:/r.md' }), { text: 'Drafted Reply' }],
+      [event('reconstructed', 'server', { fact: 'mystery' }), { text: 'mystery' }],
     ];
 
     for (const [logged, expected] of cases) {
@@ -564,12 +564,12 @@ describe('History model', () => {
 
   it('keeps the waiting state of a session from before the log began when only its question changes', () => {
     const base = approvedRun().history();
-    const started: HistoryEvent = { id: 1, at: T0, type: 'reconstructed', actor: 'hub', ticketId: 1, workItemId: 1, sessionId: 's1', detail: { fact: 'sessionStarted', kind: 'task', state: 'waiting' }, refused: null, fact: null, changes: [] };
+    const started: HistoryEvent = { id: 1, at: T0, type: 'reconstructed', actor: 'server', ticketId: 1, workItemId: 1, sessionId: 's1', detail: { fact: 'sessionStarted', kind: 'task', state: 'waiting' }, refused: null, fact: null, changes: [] };
     const asked: HistoryEvent = {
       id: 2,
       at: T0 + MINUTE,
       type: 'roster',
-      actor: 'hub',
+      actor: 'server',
       ticketId: null,
       workItemId: null,
       sessionId: null,
@@ -589,7 +589,7 @@ describe('History model', () => {
       id: 900,
       at: T0,
       type: 'stop-succeeded',
-      actor: 'hub',
+      actor: 'server',
       ticketId: 2,
       workItemId: 2,
       sessionId: 's9',

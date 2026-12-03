@@ -117,7 +117,7 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
   const history = store.ticketHistory(1)!;
 
   store.close();
-  const started: HistoryEvent = { id: 1, at: T0 - 300_000, type: 'session-started', actor: 'hub', ticketId: 1, workItemId: 1, sessionId: 's1', detail: {}, refused: null, fact: null, changes: [] };
+  const started: HistoryEvent = { id: 1, at: T0 - 300_000, type: 'session-started', actor: 'server', ticketId: 1, workItemId: 1, sessionId: 's1', detail: {}, refused: null, fact: null, changes: [] };
   const state = { id: 'st-1', sessionId: 's1', workItemId: 1, replyId: null, at: T0, headline: 'Working', body: null, turnEnded: false, seenAt: null };
 
   return {

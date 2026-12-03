@@ -12,8 +12,17 @@ export function legacyDb(path: string): DatabaseSync {
   return db;
 }
 
-/** Returns a database the current schema wrote to the schema before arrival times and viewed tick ranges had their names: `scopeAt` and `scope`. */
+/** Returns a database the current schema wrote to the schema before the server's own events had the actor `server`: their actor is `hub`. */
+export function withHubActor(db: DatabaseSync): void {
+  db.exec(`UPDATE events SET actor = 'hub' WHERE actor = 'server';`);
+}
+
+/**
+ * Returns a database the current schema wrote to the schema before arrival times and viewed tick ranges had their names: `scopeAt` and
+ * `scope`; and the actor `hub`, which came later.
+ */
 export function withScopeColumns(db: DatabaseSync): void {
+  withHubActor(db);
   db.exec(`ALTER TABLE tickets RENAME COLUMN arrivedAt TO scopeAt;
     ALTER TABLE workItems RENAME COLUMN arrivedAt TO scopeAt;
     ALTER TABLE viewedFiles RENAME COLUMN range TO scope;`);

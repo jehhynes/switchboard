@@ -72,7 +72,7 @@ describe('schedules (PRD R82)', () => {
     tick(h, at(15, 10));
 
     expect(items(h, 'review')).toHaveLength(1);
-    expect(h.store.ticketHistory(ticket(h, 'review').id)!.events.find((event) => event.detail?.['dueAt'] !== undefined)).toMatchObject({ type: 'schedule', actor: 'hub', detail: { name: 'review', dueAt: at(15, 9), skipped: false } });
+    expect(h.store.ticketHistory(ticket(h, 'review').id)!.events.find((event) => event.detail?.['dueAt'] !== undefined)).toMatchObject({ type: 'schedule', actor: 'server', detail: { name: 'review', dueAt: at(15, 9), skipped: false } });
   });
 
   it('makes no run while an earlier run is open and logs the skipped time, then runs again once it is done', () => {

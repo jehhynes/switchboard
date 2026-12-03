@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { legacyDb } from './legacyDb.js';
+import { legacyDb, withHubActor } from './legacyDb.js';
 import { recordRefusal } from '../../transitions/flow.js';
 import { MIGRATIONS, Store } from '../store.js';
 import type { HistoryEvent } from '../store.js';
@@ -46,12 +46,12 @@ describe('activity log', () => {
       'poll/source',
       'triage-succeeded/triage',
       'start/operator',
-      'session-started/hub',
+      'session-started/server',
       'report/session',
       // A repeated stage changes no row, but the report is still logged.
       'report/session',
-      'marker/hub',
-      'marker/hub',
+      'marker/server',
+      'marker/server',
       'report/session',
       'approve/operator',
     ]);
@@ -102,7 +102,7 @@ describe('activity log', () => {
 
     const events = history(h).events.slice(-3);
 
-    expect(types(events)).toEqual(['snooze/operator', 'wake/hub', 'poll/source']);
+    expect(types(events)).toEqual(['snooze/operator', 'wake/server', 'poll/source']);
     expect(events[0]).toMatchObject({ detail: { until: T0 + 10 * MINUTE } });
     expect(events[1]!.changes[0]!.fields).toEqual({ snoozed: [true, false], snoozedUntil: [T0 + 10 * MINUTE, null] });
     expect(events[2]!.changes[0]!.fields).toEqual({ title: ['Issue 1', 'Renamed'] });
@@ -144,7 +144,7 @@ describe('activity log', () => {
 
     expect(events.map((event) => event.changes.map((change) => `${change.entity}:${change.op}`))).toEqual([['link:insert'], [], ['link:update'], ['worktree:insert']]);
     expect(events[2]!.changes[0]!.fields).toEqual({ label: ['PR', 'Pull request'] });
-    expect(events[3]).toMatchObject({ type: 'worktree-found', actor: 'hub', ticketId: 1, detail: { path: 'D:/wt/1', branch: '1-fix' } });
+    expect(events[3]).toMatchObject({ type: 'worktree-found', actor: 'server', ticketId: 1, detail: { path: 'D:/wt/1', branch: '1-fix' } });
   });
 
   it("logs a task report on the reporting ticket with the follow-up's ticket, and the follow-up's rows on its own ticket", () => {
@@ -231,6 +231,42 @@ describe('activity log', () => {
       expect(events[3]).toMatchObject({ sessionId: 's1', detail: { fact: 'sessionStarted', kind: 'task', state: 'ended' } });
       expect(store.recordedSince()).toBeGreaterThan(T0 - 365 * 24 * 60 * MINUTE);
       store.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("names an existing database's hub events the server's on migration, keeping their IDs and every other event", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'switchboard-actor-'));
+
+    try {
+      const path = join(dir, 'old.db');
+      const h = new Harness({ store: Store.open(path) });
+      const sessionId = running(h);
+
+      h.act({ type: 'marker', sessionId, state: 'waiting', detail: 'Which branch?' });
+      const rows = (db: { prepare(sql: string): { all(): unknown[] } }) => db.prepare('SELECT id, type, actor FROM events ORDER BY id').all() as { id: number; type: string; actor: string }[];
+      const before = history(h);
+      h.store.close();
+
+      const raw = legacyDb(path);
+      withHubActor(raw);
+      raw.exec(`PRAGMA user_version = ${MIGRATIONS.findIndex((migration) => migration.includes("SET actor = 'server' WHERE actor = 'hub'"))}`);
+      const old = rows(raw);
+      raw.close();
+
+      // The log's start and the flow's own steps were the hub's in the old database.
+      expect(old.filter((event) => event.actor === 'hub').map((event) => event.type)).toEqual(['recording', 'session-started', 'marker']);
+
+      const store = Store.open(path);
+
+      expect(store.ticketHistory(1)).toEqual(before);
+      store.close();
+
+      const after = legacyDb(path);
+
+      expect(rows(after)).toEqual(old.map((event) => ({ ...event, actor: event.actor === 'hub' ? 'server' : event.actor })));
+      after.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

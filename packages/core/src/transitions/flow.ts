@@ -318,7 +318,7 @@ function actorOf(type: FlowEvent['type']): Actor {
     case 'triage-failed':
       return 'triage';
     default:
-      return 'hub';
+      return 'server';
   }
 }
 
@@ -551,7 +551,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
   const flow = new Flow(store, context);
 
   try {
-    store.beginEvent({ at: context.now, type: 'wake', actor: 'hub', ticketId: null, workItemId: null, sessionId: null, detail: null });
+    store.beginEvent({ at: context.now, type: 'wake', actor: 'server', ticketId: null, workItemId: null, sessionId: null, detail: null });
     flow.wake();
 
     if (store.eventLogged()) {

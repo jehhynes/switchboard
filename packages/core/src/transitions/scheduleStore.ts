@@ -67,7 +67,7 @@ export function applyRunSchedule(store: ScheduleStore, context: ScheduleContext,
 }
 
 function scheduleEvent(now: number, ticketId: number | null, detail: Record<string, unknown>): EventRecord {
-  return { at: now, type: 'schedule', actor: 'hub', ticketId, workItemId: null, sessionId: null, detail };
+  return { at: now, type: 'schedule', actor: 'server', ticketId, workItemId: null, sessionId: null, detail };
 }
 
 /**
