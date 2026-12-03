@@ -94,6 +94,12 @@ export function repositoryFixtures() {
   let stackAnswers: StackData[];
   let changesAnswers: ChangesList[];
   let treeGates: Array<Promise<void>>;
+  /** The tree route's next answers, before the worktree's files; a status other than 200 refuses. */
+  let treeAnswers: Array<{ status: number; body: unknown }>;
+  /** The changes route's reads wait on these, in turn. */
+  let changesGates: Array<Promise<void> | undefined>;
+  /** The search route's next answers, each waiting on its gate. */
+  let searchAnswers: Array<{ body: unknown; gate?: Promise<void> }>;
   let pages: Array<{ close(): void }>;
   let viewer: Parameters<DiffModule['mountChanges']>[2] | null = null;
   let stackGates: Array<Promise<void> | undefined> = [];
@@ -126,6 +132,9 @@ export function repositoryFixtures() {
     stackAnswers = [];
     changesAnswers = [];
     treeGates = [];
+    treeAnswers = [];
+    changesGates = [];
+    searchAnswers = [];
     stackGates = [];
     pages = [];
   });
@@ -159,11 +168,24 @@ export function repositoryFixtures() {
         }
 
         await treeGates.shift();
+
+        const answer = treeAnswers.shift();
+
+        if (answer !== undefined) {
+          return json(answer.body, answer.status);
+        }
+
         return json({ scopeGen: 3, paths: ['README.md', 'src/match/hnsw.ts', 'src/match/pool.ts', 'src/match/pool.bench.ts'], ignored: ignoredTop, more: false });
       }
 
       if (url.startsWith('/v1/conversation/search')) {
         const params = new URLSearchParams(url.slice(url.indexOf('?')));
+        const next = searchAnswers.shift();
+
+        if (next !== undefined) {
+          await next.gate;
+          return json({ ...(next.body as object), gen: Number(params.get('gen')) });
+        }
 
         return json({ scopeGen: 3, gen: Number(params.get('gen')), files: [{ path: 'src/match/pool.ts', matches: [{ line: 7, text: 'const pool = exact();' }] }], more: false });
       }
@@ -172,8 +194,10 @@ export function repositoryFixtures() {
         const params = new URLSearchParams(url.slice(url.indexOf('?')));
         const from = params.get('from') ?? 'base';
         const to = params.get('to') ?? 'worktree';
+        const answer = changesAnswers.shift();
 
-        return json(changesAnswers.shift() ?? (from === 'HEAD' ? UNCOMMITTED : { ...LIST, from, to, rows: from === 'base' ? LIST.rows : [{ path: `${to.slice(0, 1)}.ts`, status: 'A', stages: ['committed'], additions: 1, deletions: 0, binary: false, hash: 'x', viewed: false }, ...(to === C3 ? [{ path: 'src/match/pool.ts', status: 'M' as const, stages: ['committed' as const], additions: 1, deletions: 0, binary: false, hash: 'y', viewed: false }] : [])] }));
+        await changesGates.shift();
+        return json(answer ?? (from === 'HEAD' ? UNCOMMITTED : { ...LIST, from, to, rows: from === 'base' ? LIST.rows : [{ path: `${to.slice(0, 1)}.ts`, status: 'A', stages: ['committed'], additions: 1, deletions: 0, binary: false, hash: 'x', viewed: false }, ...(to === C3 ? [{ path: 'src/match/pool.ts', status: 'M' as const, stages: ['committed' as const], additions: 1, deletions: 0, binary: false, hash: 'y', viewed: false }] : [])] }));
       }
 
       if (url === '/v1/conversation/viewed') {
@@ -231,6 +255,9 @@ export function repositoryFixtures() {
   return {
     get changesAnswers() { return changesAnswers; },
     get treeGates() { return treeGates; },
+    get treeAnswers() { return treeAnswers; },
+    get changesGates() { return changesGates; },
+    get searchAnswers() { return searchAnswers; },
     get root() { return root; }, set root(value: typeof root) { root = value; },
     get gets() { return gets; }, set gets(value: typeof gets) { gets = value; },
     get ignoredTop() { return ignoredTop; }, set ignoredTop(value: typeof ignoredTop) { ignoredTop = value; },

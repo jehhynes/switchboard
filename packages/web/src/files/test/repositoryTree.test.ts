@@ -337,4 +337,51 @@ describe('the repository tree', () => {
     expect((document.activeElement as HTMLElement | null)?.dataset['key']).toBe('dir:.wip/artifacts');
     expect(fixture.row('plan.md')).toBeDefined();
   });
+
+  it('opens the tree as a flyout at the folder a link names on a narrow page', async () => {
+    fixture.start(900);
+    fixture.root.querySelector('#panel')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target="src/match/">match</a>');
+    fixture.root.querySelector<HTMLElement>('#panel a.path-link[data-target="src/match/"]')!.click();
+    for (let i = 0; i < 4; i++) await fixture.flush();
+    expect(document.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
+    expect((document.activeElement as HTMLElement | null)?.dataset['key']).toBe('dir:src/match');
+  });
+
+  it('focuses the folder a link names though the page draws while a folder on the way is read', async () => {
+    let release: () => void = () => {};
+
+    fixture.ignoredTop = ['.wip/'];
+    fixture.folderAnswers.set('.wip', { status: 200, body: { scopeGen: 3, dir: '.wip', paths: [], ignored: ['.wip/notes/'], more: false } });
+    fixture.folderAnswers.set('.wip/notes', { status: 200, body: { scopeGen: 3, dir: '.wip/notes', paths: [], ignored: ['.wip/notes/a.md'], more: false } });
+    fixture.folderGates.set('.wip', [new Promise<void>((done) => (release = done))]);
+
+    const { source } = fixture.start();
+
+    fixture.root.querySelector('#panel')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target=".wip/notes/">notes</a>');
+    fixture.root.querySelector<HTMLElement>('#panel a.path-link[data-target=".wip/notes/"]')!.click();
+    for (let i = 0; i < 4; i++) await fixture.flush();
+    // The page draws again while .wip is read.
+    source.emit('session', { session: { ...session, state: 'running' } });
+    release();
+    for (let i = 0; i < 8; i++) await fixture.flush();
+    expect((document.activeElement as HTMLElement | null)?.dataset['key']).toBe('dir:.wip/notes');
+  });
+
+  it('says only the first matches show when a text search has more', async () => {
+    fixture.searchAnswers.push({ body: { scopeGen: 3, files: [{ path: 'src/match/pool.ts', matches: [{ line: 7, text: 'const pool = exact();' }] }], more: true } });
+    fixture.start();
+    await fixture.openFilesTab();
+    fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
+    fixture.tree().querySelector<HTMLElement>('[data-option="text"]')!.click();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const box = fixture.tree().querySelector<HTMLInputElement>('input[data-tree-search]')!;
+
+    box.value = 'pool';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    vi.advanceTimersByTime(1000);
+    vi.useRealTimers();
+    for (let i = 0; i < 3; i++) await fixture.flush();
+    expect(fixture.tree().querySelector('.tree-scroll')!.textContent).toContain('Only the first matches are shown. Narrow the search to see the rest.');
+  });
 });

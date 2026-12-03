@@ -82,14 +82,19 @@ describe('the Changes file view', () => {
   const headers: Array<boolean | undefined> = [];
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
   let lineClick: ((path: string, side: 'old' | 'new', line: number) => void) | undefined;
+  /** The last file view's line selection callback, and how many file views were disposed. */
+  let select: ((range: { start: number; end: number } | null) => void) | undefined;
+  let disposed = 0;
+  let loadMermaid: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
 
   const module: DiffModule = {
     mountDiff: () => null,
     mountFile: (host, data, _version, options) => {
       codes.push({ path: data.path, side: data.side, line: options.line });
       headers.push(options.header);
+      select = options.onSelect;
       host.replaceChildren(...[options.prefix, options.suffix, options.meta].filter((one): one is HTMLElement => one !== undefined));
-      return { set: () => {}, update: (contents) => updates.push(contents), dispose: () => {} };
+      return { set: () => {}, update: (contents) => updates.push(contents), dispose: () => void disposed++ };
     },
     mountChanges: (host, _rows, options) => {
       lineClick = options.onLine;
@@ -108,6 +113,9 @@ describe('the Changes file view', () => {
     pages = [];
     codes.length = 0;
     updates.length = 0;
+    select = undefined;
+    disposed = 0;
+    loadMermaid = vi.fn(async () => false);
     fileAnswers = {
       'docs/a.md': { status: 200, body: { path: 'docs/a.md', side: 'disk', contents: '# A\n\n[b](b.md) [far](../../x.md) [abs](/etc/passwd) [uri](file:///D:/w/a.md)\n\n![pic](shot.png)', binary: false, tooLarge: false, bytes: 40, media: null }, etag: 'e1' },
       'docs/b.md': { status: 200, body: { path: 'docs/b.md', side: 'disk', contents: '# B', binary: false, tooLarge: false, bytes: 3, media: null }, etag: 'eb' },
@@ -149,7 +157,7 @@ describe('the Changes file view', () => {
 
       return { status: 200, ok: true, headers: new Headers(), json: async () => hubAnswer(url, init) } as unknown as Response;
     });
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module, filePollMs });
+    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module, filePollMs, loadMermaid });
     const source = FakeSource.last!;
 
     pages.push(page);
@@ -260,6 +268,43 @@ describe('the Changes file view', () => {
     expect(root.querySelector('.changes-bar [data-action="changes-more"]')).not.toBeNull();
   });
 
+  it('offers Quote while lines of the file are selected, and not once another file opens', async () => {
+    start();
+    await openTab();
+    await openLine('src/new.ts', 'new', 1);
+    expect(bar()!.querySelector('[data-action="diff-quote"]')).toBeNull();
+
+    select!({ start: 1, end: 1 });
+    await flush();
+    expect(bar()!.querySelector('[data-action="diff-quote"]')).not.toBeNull();
+
+    await openLine('docs/a.md', 'new', 1);
+    expect(bar()!.querySelector('[data-action="diff-quote"]')).toBeNull();
+  });
+
+  it("ends the file's view when the page leaves the conversation", async () => {
+    const { source } = start();
+
+    await openTab();
+    await openLine('src/new.ts', 'new', 1);
+    expect(disposed).toBe(0);
+    source.emit('scope', { scope: { ...scope(4), workItemId: 2, conversations: [{ ...scope().conversations[0]!, workItemId: 2 }] } });
+    await flush();
+    expect(disposed).toBe(1);
+  });
+
+  it("draws a Markdown file's diagrams in its preview", async () => {
+    fileAnswers['docs/a.md'] = { status: 200, body: { path: 'docs/a.md', side: 'disk', contents: '# A\n\n```mermaid\ngraph TD; A-->B;\n```', binary: false, tooLarge: false, bytes: 40, media: null }, etag: 'e2' };
+    start();
+    await openTab();
+    await openLine('docs/a.md', 'new', 1);
+    expect(loadMermaid).not.toHaveBeenCalled();
+    bar()!.querySelector<HTMLElement>('[data-action="file-source"]')!.click();
+    await flush();
+    expect(overlay()!.querySelector('pre.mermaid')).not.toBeNull();
+    expect(loadMermaid).toHaveBeenCalledTimes(1);
+  });
+
   describe('reading the file again', () => {
     beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }));
 
@@ -324,6 +369,35 @@ describe('the Changes file view', () => {
       await flush();
       expect(updates.at(-1)).toBe('newer');
       expect(updates).not.toContain('slow');
+    });
+
+    it("shows a slow read's answer when only polls asked meanwhile", async () => {
+      start(10);
+      await openTab();
+      await openLine('src/new.ts', 'new', 1);
+      fileAnswers['src/new.ts'] = { ...fileAnswers['src/new.ts']!, body: { ...(fileAnswers['src/new.ts']!.body as object), contents: 'slow' }, etag: 'n2' };
+      held = { path: 'src/new.ts', release: () => {} };
+      await tick();
+      await tick();
+
+      const asked = fileGets().length;
+      const release = held.release;
+
+      held = null;
+      release();
+      await flush();
+      await flush();
+      expect(updates).toEqual(['slow']);
+      expect(fileGets()).toHaveLength(asked);
+    });
+
+    it('says a file on disk is gone when a read again finds none', async () => {
+      start(10);
+      await openTab();
+      await openLine('src/new.ts', 'new', 1);
+      fileAnswers['src/new.ts'] = { status: 404, body: { error: 'src/new.ts is not a file of this worktree.' } };
+      await tick();
+      expect(overlay()!.textContent).toBe('src/new.ts is not a file of this worktree.');
     });
 
     it('reads nothing while the page is hidden', async () => {

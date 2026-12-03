@@ -139,4 +139,36 @@ describe('heldSessions', () => {
     expect(root.querySelector('.dialog-error')?.textContent).toBe('Remote access no longer allows this device.');
     page.close();
   });
+
+  it('closes More actions and gives Close the focus when it opens', async () => {
+    const { page, source } = start();
+    answers['/held-list'] = { status: 200, body: { held: [] } };
+    hello(source);
+    click('.more-actions');
+    click('[data-action="list-later-held"]');
+    expect(root.querySelector('.more-menu')).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector('#list-dialog .dialog-close'));
+    await flush();
+    page.close();
+  });
+
+  it('reads the list no more while a Stop waits to be confirmed, and Cancel takes the question away', async () => {
+    vi.useFakeTimers();
+    const { page, source } = start();
+    const row = { session: 's', item: 'gh 8', nativeSessionId: 'native', cwd: 'D:/w', state: 'running', idle: '0m', memory: '-', clients: 1, orphan: false, exited: false, terminal: {} };
+    const reads = () => posts.filter((post) => post.url.endsWith('/held-list')).length;
+    answers['/held-list'] = { status: 200, body: { held: [row] } };
+    hello(source);
+    click('.more-actions'); click('[data-action="list-later-held"]');
+    await vi.advanceTimersByTimeAsync(0);
+    click('[data-action="list-held-stop"]');
+    const asked = reads();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(reads()).toBe(asked);
+    click('[data-action="list-held-cancel"]');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(root.querySelector('.held-confirm')).toBeNull();
+    expect(reads()).toBe(asked + 1);
+    page.close();
+  });
 });

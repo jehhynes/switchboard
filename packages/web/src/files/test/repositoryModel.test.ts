@@ -38,7 +38,7 @@ import { fileKind, fileNote } from '../repositoryModel.js';
   });
 
 import { treePinned } from '../repositoryModel.js';
-import { repositoryFixtures, STACK, session, UNCOMMITTED } from './repositoryFixtures.js';
+import { repositoryFixtures, STACK, session, scope, UNCOMMITTED, C2, C3, NOW } from './repositoryFixtures.js';
 
 
   it('pins the tree from 1,100 px, never under 720 px, and as the device chose between', () => {
@@ -115,5 +115,117 @@ describe('repository reads', () => {
     expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/stack'))).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/stack'))).toHaveLength(2);
+  });
+
+  /** Leaves the page's conversation for another work item's, as the page does when the operator opens one. */
+  const leave = (source: { emit(type: string, data: unknown): void }) => {
+    const other = { ...scope(), scopeGen: 4, workItemId: 2, conversations: [{ ...scope().conversations[0]!, workItemId: 2 }] };
+
+    source.emit('scope', { scope: other });
+    source.emit('hello', { key: 'pk', groups: [], scope: other, sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+  };
+
+  it("drops a commit's files read for the conversation the page left, though the next opens the same commit", async () => {
+    let release: () => void = () => {};
+    const { source } = fixture.start();
+    const commit = 'query the match pool by exact distance';
+
+    await fixture.openTab();
+    fixture.changesAnswers.push({ ...UNCOMMITTED, from: C2, to: C3, rows: [{ ...UNCOMMITTED.rows[0]!, path: 'left.ts' }] });
+    fixture.changesGates.push(new Promise<void>((done) => (release = done)));
+    fixture.row(commit).querySelector<HTMLElement>('.tree-row')!.click();
+    await fixture.flush();
+    leave(source);
+    await fixture.openTab();
+
+    const before = fixture.listGets().length;
+
+    fixture.changesGates.push(new Promise<void>(() => {}));
+    fixture.row(commit).querySelector<HTMLElement>('.tree-row')!.click();
+    await fixture.flush();
+    expect(fixture.listGets().slice(before)).toEqual([`/v1/conversation/changes?window=pk&from=${C2}&to=${C3}`]);
+    release();
+    for (let i = 0; i < 4; i++) await fixture.flush();
+    expect(fixture.row('left.ts')).toBeUndefined();
+  });
+
+  it("keeps the files of the 20 commits opened last, reading an older one's again when it opens", async () => {
+    const shas = Array.from({ length: 21 }, (_, at) => String(at).padStart(2, '0').repeat(20));
+    const infos = shas.map((one, at) => ({ sha: one, parent: shas[at + 1] ?? C2, subject: `commit ${at}`, authored: NOW - 3600, committed: NOW - 3600, files: ['a.ts'] }));
+
+    fixture.stackAnswers.push({ ...STACK, commitIds: shas, infos });
+    fixture.start();
+    await fixture.openTab();
+
+    const toggle = (at: number) => fixture.row(`commit ${at}`).querySelector<HTMLElement>('.tree-row')!.click();
+    const reads = (at: number) => fixture.listGets().filter((url) => url.endsWith(`&to=${shas[at]}`)).length;
+
+    for (let at = 0; at < 21; at++) {
+      toggle(at);
+      await fixture.flush();
+      toggle(at);
+    }
+
+    toggle(20);
+    await fixture.flush();
+    expect(reads(20)).toBe(1);
+    toggle(0);
+    await fixture.flush();
+    expect(reads(0)).toBe(2);
+  });
+
+  it("shows the newer search's matches when an older search answers after it", async () => {
+    let release: () => void = () => {};
+    const found = (path: string) => ({ scopeGen: 3, files: [{ path, matches: [{ line: 1, text: path }] }], more: false });
+
+    fixture.start();
+    await fixture.openFilesTab();
+    fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
+    fixture.searchAnswers.push({ body: found('older.ts'), gate: new Promise<void>((done) => (release = done)) }, { body: found('newer.ts') });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const box = fixture.tree().querySelector<HTMLInputElement>('input[data-tree-search]')!;
+
+    box.value = 'old';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.tree().querySelector<HTMLElement>('[data-option="text"]')!.click();
+    vi.useRealTimers();
+    await fixture.flush();
+    fixture.tree().querySelector<HTMLElement>('[data-option="matchCase"]')!.click();
+    for (let i = 0; i < 3; i++) await fixture.flush();
+    expect(fixture.rows().map(([label]) => label)).toEqual(['newer.ts', 'newer.ts']);
+    release();
+    for (let i = 0; i < 3; i++) await fixture.flush();
+    expect(fixture.rows().map(([label]) => label)).toEqual(['newer.ts', 'newer.ts']);
+  });
+
+  it('filters the Files tab by name, with any option, without asking the hub to search the text', async () => {
+    fixture.start();
+    await fixture.openFilesTab();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const box = fixture.tree().querySelector<HTMLInputElement>('input[data-tree-search]')!;
+
+    box.value = 'pool';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    vi.advanceTimersByTime(1000);
+    vi.useRealTimers();
+    fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
+    fixture.tree().querySelector<HTMLElement>('[data-option="matchCase"]')!.click();
+    await fixture.flush();
+    expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/search'))).toEqual([]);
+    expect(fixture.rows().slice(1).map(([label]) => label)).toEqual(['pool.ts', 'pool.bench.ts']);
+  });
+
+  it("reads the worktree's files again when the Files tab shows after a refused read", async () => {
+    const refused = { status: 500, body: { error: 'git did not answer.' } };
+
+    fixture.treeAnswers.push(refused, refused);
+    fixture.start();
+    await fixture.openFilesTab();
+    expect(fixture.row('README.md')).toBeUndefined();
+    fixture.root.querySelector<HTMLElement>('[data-side="console"]')!.click();
+    await fixture.openFilesTab();
+    expect(fixture.row('README.md')).toBeDefined();
   });
 });

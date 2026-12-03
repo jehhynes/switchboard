@@ -101,4 +101,55 @@ describe('devicePairing', () => {
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     page.close();
   });
+
+  const pairing = { url: `https://pc.tail.ts.net/page?t=${'a'.repeat(64)}`, code: 'ABCD-EFGH', host: 'pc.tail.ts.net', expiresAt: 10_000 + 5 * 60_000 };
+  const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', createdAt: 1, usedAt: 1_700_000_000_000, current: false };
+  const openPairing = async () => {
+    const { page, source } = start(true);
+
+    answers['/page-pair'] = { status: 200, body: pairing };
+    answers['/page-devices'] = { status: 200, body: { devices: [phone] } };
+    hello(source);
+    click('.more-actions');
+    click('.more-menu [data-action="list-devices"]');
+    await flush();
+    await flush();
+    return page;
+  };
+  const newCode = async () => {
+    click('#list-dialog [data-action="list-dialog-go"]');
+    await flush();
+    await flush();
+  };
+
+  it('keeps the devices listed when listing them again fails', async () => {
+    const page = await openPairing();
+
+    answers['/page-devices'] = { status: 500, body: { error: 'The hub is busy.' } };
+    await newCode();
+    expect([...root.querySelectorAll('#list-dialog .device-name')].map((one) => one.textContent)).toEqual(['Android · Chrome']);
+    page.close();
+  });
+
+  it('says nothing of a copy that ends after New code replaced the address', async () => {
+    const page = await openPairing();
+    let copied: () => void = () => {};
+    const writeText = vi.fn(() => new Promise<void>((done) => (copied = done)));
+
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+
+    try {
+      click('#list-dialog .pair-address button');
+      answers['/page-pair'] = { status: 200, body: { ...pairing, code: 'IJKL-MNOP' } };
+      await newCode();
+      copied();
+      await flush();
+      expect(root.querySelector('#list-dialog .pair-code')?.textContent).toBe('IJKL-MNOP');
+      expect(root.querySelector('#list-dialog .pair-address button')?.textContent).toBe('Copy');
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+
+    page.close();
+  });
 });
