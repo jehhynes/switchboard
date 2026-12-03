@@ -99,15 +99,15 @@ describe('parseGithubConfig for a named source', () => {
 describe('describeGithub', () => {
   it('gives the default repository and labels in lowercase with the keys that name them, and claims the project board', () => {
     expect(describeGithub({ repo: 'Acme/App', labels: { 'Acme/Tools': 'tools', 'acme/web': 7 }, project: { owner: 'Acme', number: 3 } })).toEqual({
-      home: { repository: 'acme/app', setting: 'repo' },
+      defaultRepository: { repository: 'acme/app', setting: 'repo' },
       labels: [{ repository: 'acme/tools', label: 'tools', setting: 'labels.Acme/Tools' }],
       claims: [{ name: 'project acme/3', setting: 'project' }],
     });
   });
 
   it('describes the keys that are usable when the others are invalid or missing', () => {
-    expect(describeGithub({})).toEqual({ home: null, labels: [], claims: [] });
-    expect(describeGithub({ repo: 7, labels: 'tools', project: { owner: 'acme', number: '3' } })).toEqual({ home: null, labels: [], claims: [] });
+    expect(describeGithub({})).toEqual({ defaultRepository: null, labels: [], claims: [] });
+    expect(describeGithub({ repo: 7, labels: 'tools', project: { owner: 'acme', number: '3' } })).toEqual({ defaultRepository: null, labels: [], claims: [] });
     expect(describeGithub({ project: { owner: 'acme', number: 3 } }).claims).toEqual([{ name: 'project acme/3', setting: 'project' }]);
   });
 });

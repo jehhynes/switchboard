@@ -13,7 +13,7 @@ export function samePath(a: string, b: string): boolean {
 
 /** A source's default repository, `owner/name` in lowercase, as its kind describes it. Empty when it has none. */
 export function defaultRepository(source: SourceSettings | undefined): string {
-  return source?.identity?.home?.repository ?? '';
+  return source?.identity?.defaultRepository?.repository ?? '';
 }
 
 /** A ticket's repository: its own, or its source's default repository when it records none. */

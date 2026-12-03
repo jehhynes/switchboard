@@ -620,12 +620,12 @@ describe('createServerApp', () => {
     writeFileSync(
       join(plugins, 'board.mjs'),
       `export default { kind: 'board', label: 'Board', optionsError: () => null, ` +
-        `describe: (options) => ({ home: typeof options.home === 'string' ? { repository: options.home, setting: 'home' } : null, ` +
+        `describe: (options) => ({ defaultRepository: typeof options.defaultRepository === 'string' ? { repository: options.defaultRepository, setting: 'defaultRepository' } : null, ` +
         `labels: Object.entries(options.short ?? {}).map(([repository, label]) => ({ repository, label, setting: 'short.' + repository })), ` +
         `claims: typeof options.board === 'string' ? [{ name: 'board ' + options.board, setting: 'board' }] : [] }), ` +
         `create: (name) => ({ source: { name, context: async () => ({ context: '' }), poll: async () => ({ tickets: [] }) } }) };`,
     );
-    const value = { plugins: ['~/plugins/board.mjs'], sessions: { installHooks: false }, sources: { board: { repoRoot: 'D:/git/{name}', home: 'acme/app', board: 'acme/1' } } };
+    const value = { plugins: ['~/plugins/board.mjs'], sessions: { installHooks: false }, sources: { board: { repoRoot: 'D:/git/{name}', defaultRepository: 'acme/app', board: 'acme/1' } } };
     writeSettings(value);
     const app = await start();
     const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { issues: Issue[] }).issues.map((issue) => issue.message);

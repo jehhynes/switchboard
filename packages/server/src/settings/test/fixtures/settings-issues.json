@@ -2032,7 +2032,7 @@
               "repo": "acme"
             },
             "identity": {
-              "home": {
+              "defaultRepository": {
                 "repository": "acme",
                 "setting": "repo"
               },
@@ -2052,7 +2052,7 @@
               "logins": []
             },
             "identity": {
-              "home": {
+              "defaultRepository": {
                 "repository": "acme/app",
                 "setting": "repo"
               },
@@ -2079,7 +2079,7 @@
               "maxPages": 0
             },
             "identity": {
-              "home": {
+              "defaultRepository": {
                 "repository": "acme/web",
                 "setting": "repo"
               },
@@ -2111,7 +2111,7 @@
               "nope": 1
             },
             "identity": {
-              "home": {
+              "defaultRepository": {
                 "repository": "acme/api",
                 "setting": "repo"
               },
@@ -2253,7 +2253,7 @@
               "orgId": 1
             },
             "identity": {
-              "home": null,
+              "defaultRepository": null,
               "labels": [],
               "claims": []
             }
@@ -2271,7 +2271,7 @@
               "maxPages": -1
             },
             "identity": {
-              "home": null,
+              "defaultRepository": null,
               "labels": [],
               "claims": []
             }
@@ -2375,7 +2375,7 @@
             "namespace": "",
             "options": {},
             "identity": {
-              "home": null,
+              "defaultRepository": null,
               "labels": [],
               "claims": []
             }
@@ -2472,7 +2472,7 @@
             "namespace": "",
             "options": {},
             "identity": {
-              "home": null,
+              "defaultRepository": null,
               "labels": [],
               "claims": []
             }
@@ -2489,7 +2489,7 @@
               "limit": "many"
             },
             "identity": {
-              "home": null,
+              "defaultRepository": null,
               "labels": [],
               "claims": []
             }
@@ -2951,7 +2951,7 @@
               }
             },
             "identity": {
-              "home": {
+              "defaultRepository": {
                 "repository": "acme/app",
                 "setting": "repo"
               },
@@ -3704,7 +3704,7 @@
               }
             },
             "identity": {
-              "home": {
+              "defaultRepository": {
                 "repository": "acme/app",
                 "setting": "repo"
               },
@@ -3735,7 +3735,7 @@
               "agentId": "2"
             },
             "identity": {
-              "home": null,
+              "defaultRepository": null,
               "labels": [],
               "claims": []
             }
@@ -3752,7 +3752,7 @@
               "limit": 5
             },
             "identity": {
-              "home": null,
+              "defaultRepository": null,
               "labels": [],
               "claims": []
             }

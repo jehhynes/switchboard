@@ -68,7 +68,7 @@ export function describeGithub(options: Record<string, unknown>): SourceIdentity
   const board = project as { owner?: unknown; number?: unknown } | undefined;
 
   return {
-    home: typeof repo === 'string' ? { repository: repo.toLowerCase(), setting: 'repo' } : null,
+    defaultRepository: typeof repo === 'string' ? { repository: repo.toLowerCase(), setting: 'repo' } : null,
     labels: Object.entries(typeof labels === 'object' && labels !== null ? labels : {}).flatMap(([key, label]) =>
       typeof label === 'string' ? [{ repository: key.toLowerCase(), label, setting: `labels.${key}` }] : [],
     ),

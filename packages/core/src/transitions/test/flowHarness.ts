@@ -42,7 +42,7 @@ export function playbooks(names: string[] = Object.keys(PLAYBOOKS), extra: Recor
 
 /** The identity a source kind gives a source whose default repository is `repo`, as GitHub's does. */
 export function defaultRepositoryIdentity(repo: string): SourceIdentity {
-  return { home: { repository: repo, setting: 'repo' }, labels: [], claims: [] };
+  return { defaultRepository: { repository: repo, setting: 'repo' }, labels: [], claims: [] };
 }
 
 export function settings(patch: { sessions?: Partial<Settings['sessions']>; triage?: Partial<Settings['triage']>; schedules?: Settings['schedules'] } = {}): Settings {

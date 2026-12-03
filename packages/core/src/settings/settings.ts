@@ -70,7 +70,7 @@ export interface SourceRepository {
 /** What shared code knows of a source from its own keys. */
 export interface SourceIdentity {
   /** The repository bare keys mean (PRD R44); null when the source has none. */
-  home: SourceRepository | null;
+  defaultRepository: SourceRepository | null;
   /** Each repository's short name on rows (PRD R27). */
   labels: (SourceRepository & { label: string })[];
   /** What no other source may read, such as a project board, even while either is off (PRD R3). */

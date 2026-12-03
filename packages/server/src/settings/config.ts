@@ -61,7 +61,7 @@ function namedPath(message: string, parent: string, fields: readonly { key: stri
   return paths.sort((a, b) => b.length - a.length)[0] ?? null;
 }
 
-const NO_IDENTITY: SourceIdentity = { home: null, labels: [], claims: [] };
+const NO_IDENTITY: SourceIdentity = { defaultRepository: null, labels: [], claims: [] };
 
 /** What a source's kind says of its keys, or why a plugin's answer is unusable; nothing for a kind without `describe` or without a plugin. */
 function identityOf(source: SourceSettings, plugins: PluginSet = pluginSet()): Result<SourceIdentity> {
@@ -79,7 +79,7 @@ function identityOf(source: SourceSettings, plugins: PluginSet = pluginSet()): R
     return { error: `the ${source.kind} plugin's describe failed: ${(error as Error).message}` };
   }
 
-  return parseIdentity(value) ?? { error: `the ${source.kind} plugin's describe must give home, labels and claims.` };
+  return parseIdentity(value) ?? { error: `the ${source.kind} plugin's describe must give defaultRepository, labels and claims.` };
 }
 
 /** A plugin's description as fresh plain objects with only the declared fields and repositories in lowercase; null when malformed. */
@@ -95,17 +95,17 @@ function parseIdentity(value: unknown): { value: SourceIdentity } | null {
     return null;
   }
 
-  const defaultRepository = identity['home'] === null ? null : fields(identity['home'], ['repository', 'setting']);
+  const defaultRepository = identity['defaultRepository'] === null ? null : fields(identity['defaultRepository'], ['repository', 'setting']);
   const labels = identity['labels'].map((label: unknown) => fields(label, ['repository', 'label', 'setting']));
   const claims = identity['claims'].map((claim: unknown) => fields(claim, ['name', 'setting']));
 
-  if ((identity['home'] !== null && defaultRepository === null) || labels.includes(null) || claims.includes(null)) {
+  if ((identity['defaultRepository'] !== null && defaultRepository === null) || labels.includes(null) || claims.includes(null)) {
     return null;
   }
 
   return {
     value: {
-      home: defaultRepository === null ? null : { repository: defaultRepository['repository']!.toLowerCase(), setting: defaultRepository['setting']! },
+      defaultRepository: defaultRepository === null ? null : { repository: defaultRepository['repository']!.toLowerCase(), setting: defaultRepository['setting']! },
       labels: labels.map((label) => ({ repository: label!['repository']!.toLowerCase(), label: label!['label']!, setting: label!['setting']! })),
       claims: claims.map((claim) => ({ name: claim!['name']!, setting: claim!['setting']! })),
     },
@@ -142,7 +142,7 @@ export function checkSources(settings: Settings, recorded: Readonly<Record<strin
 
     const identity = described.value;
     sources[name] = { ...source, identity };
-    const defaultRepository = identity.home;
+    const defaultRepository = identity.defaultRepository;
 
     // Bare keys mean the default repository, so it cannot change under stored tickets (PRD R44).
     if (recorded[name] !== undefined && defaultRepository !== null && defaultRepository.repository !== recorded[name]) {

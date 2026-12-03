@@ -302,15 +302,17 @@ describe('labels and default repositories between sources (PRD R27, R44)', () =>
 });
 
 describe("a plugin's describe", () => {
-  it('accepts a plugin that describes no default repository', () => {
-    const plugins = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe: () => ({ home: null, labels: [], claims: [] }) } }]]);
+  it('accepts a plugin that describes no default repository, and rejects one that names its default repository home', () => {
+    const plugins = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe: () => ({ defaultRepository: null, labels: [], claims: [] }) } }]]);
+    const named = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe: () => ({ home: { repository: 'acme/app', setting: 'userId' }, labels: [], claims: [] }) as never } }]]);
     const value = { sources: { forum: { userId: '1' } } };
 
     expect(checkSettings(value, BUILT_IN_PROVIDERS, new Set(), {}, plugins)).toEqual([]);
+    expect(checkSettings(value, BUILT_IN_PROVIDERS, new Set(), {}, named)).toEqual(["sources.forum: the forum plugin's describe must give defaultRepository, labels and claims."]);
     write(settingsFile(), JSON.stringify(value));
     expect(loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, {}, plugins)).toMatchObject({
       settingsError: null,
-      settings: { sources: { forum: { identity: { home: null, labels: [], claims: [] } } } },
+      settings: { sources: { forum: { identity: { defaultRepository: null, labels: [], claims: [] } } } },
     });
   });
 
@@ -319,19 +321,19 @@ describe("a plugin's describe", () => {
     const value = { sources: { forum: { userId: '1', repoRoot: 'D:/git/{name}' } } };
 
     expect(checkSettings(value, BUILT_IN_PROVIDERS, new Set(), {}, withDescribe(() => { throw new Error('no default repository'); }))).toEqual(["sources.forum: the forum plugin's describe failed: no default repository"]);
-    expect(checkSettings(value, BUILT_IN_PROVIDERS, new Set(), {}, withDescribe(() => ({ home: 'acme/app' }) as never))).toEqual(["sources.forum: the forum plugin's describe must give home, labels and claims."]);
+    expect(checkSettings(value, BUILT_IN_PROVIDERS, new Set(), {}, withDescribe(() => ({ defaultRepository: 'acme/app' }) as never))).toEqual(["sources.forum: the forum plugin's describe must give defaultRepository, labels and claims."]);
 
-    const identity = { home: { repository: 'acme/app', setting: 'userId' }, labels: [{ repository: 'acme/tools', label: 'tools', setting: 'userId' }], claims: [] };
+    const identity = { defaultRepository: { repository: 'acme/app', setting: 'userId' }, labels: [{ repository: 'acme/tools', label: 'tools', setting: 'userId' }], claims: [] };
 
     write(settingsFile(), JSON.stringify(value));
     expect(loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, {}, withDescribe(() => identity)).settings.sources['forum']!.identity).toEqual(identity);
-    expect(loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, {}, FORUM_PLUGINS).settings.sources['forum']!.identity).toEqual({ home: null, labels: [], claims: [] });
+    expect(loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, {}, FORUM_PLUGINS).settings.sources['forum']!.identity).toEqual({ defaultRepository: null, labels: [], claims: [] });
   });
 
   it('loads the one answer it checked, with repositories in lowercase and only the declared fields', () => {
     const answers = [
-      { home: { repository: 'Acme/App', setting: 'userId', extra: () => null }, labels: [{ repository: 'Acme/Tools', label: 'tools', setting: 'userId' }], claims: [] },
-      { home: { repository: 'acme/other', setting: 'userId' }, labels: [], claims: [] },
+      { defaultRepository: { repository: 'Acme/App', setting: 'userId', extra: () => null }, labels: [{ repository: 'Acme/Tools', label: 'tools', setting: 'userId' }], claims: [] },
+      { defaultRepository: { repository: 'acme/other', setting: 'userId' }, labels: [], claims: [] },
     ];
     let calls = 0;
     const plugins = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe: () => answers[Math.min(calls++, 1)] as never } }]]);
@@ -340,9 +342,9 @@ describe("a plugin's describe", () => {
 
     expect(loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, { forum: 'acme/app' }, plugins)).toMatchObject({
       settingsError: null,
-      settings: { sources: { forum: { identity: { home: { repository: 'acme/app', setting: 'userId' }, labels: [{ repository: 'acme/tools', label: 'tools', setting: 'userId' }], claims: [] } } } },
+      settings: { sources: { forum: { identity: { defaultRepository: { repository: 'acme/app', setting: 'userId' }, labels: [{ repository: 'acme/tools', label: 'tools', setting: 'userId' }], claims: [] } } } },
     });
-    expect(Object.keys(loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, { forum: 'acme/other' }, plugins).settings.sources['forum']!.identity!.home!)).toEqual(['repository', 'setting']);
+    expect(Object.keys(loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, { forum: 'acme/other' }, plugins).settings.sources['forum']!.identity!.defaultRepository!)).toEqual(['repository', 'setting']);
     expect(calls).toBe(2);
   });
 });
