@@ -1,7 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import { entryInside, etagOf, fields, ignoredByGit, relativePath, same, unscoped } from './changes.js';
 import type { PageChangesDeps } from './changes.js';
-import type { RouteReply } from '../routes/server.js';
+import type { RouteReply } from '../routes/http.js';
 import { nodeGit, startGit } from '../git/command.js';
 import type { Git, SpawnGit } from '../git/command.js';
 import type { PageScope } from '../access/pageScopes.js';

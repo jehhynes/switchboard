@@ -24,8 +24,8 @@ export interface HubRecord {
 }
 
 /** What the hub reports about itself. */
-export interface HubIdentity {
-  hub: string;
+export interface ServerIdentity {
+  server: string;
   protocol: number;
   version: string;
   pid: number;
@@ -68,12 +68,12 @@ export function parseHubRecord(text: string): HubRecord | null {
   return { protocol: raw.protocol, version: raw.version, build: raw.build, configDir: raw.configDir, execPath: raw.execPath, port: raw.port, token: raw.token, pid: raw.pid, startedAt: raw.startedAt, ...(raw.restarts === true ? { restarts: true } : {}) };
 }
 
-export function parseHubIdentity(text: string): HubIdentity | null {
+export function parseHubIdentity(text: string): ServerIdentity | null {
   const raw = objectOf(text);
 
-  if (raw === null || typeof raw.hub !== 'string' || !isInteger(raw.protocol, 1) || typeof raw.version !== 'string' || !isInteger(raw.pid, 1)) {
+  if (raw === null || typeof raw.server !== 'string' || !isInteger(raw.protocol, 1) || typeof raw.version !== 'string' || !isInteger(raw.pid, 1)) {
     return null;
   }
 
-  return { hub: raw.hub, protocol: raw.protocol, version: raw.version, pid: raw.pid };
+  return { server: raw.server, protocol: raw.protocol, version: raw.version, pid: raw.pid };
 }

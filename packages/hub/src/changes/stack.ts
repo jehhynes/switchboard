@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import type { CodeHost, Link, PullStack, StackPull, StackQuery, StackResult } from '@switchboard/core';
 import { isPullRequest, linkKey } from '@switchboard/core/linkKinds';
 import { BASE_REFS, etagOf } from './changes.js';
-import type { RouteReply } from '../routes/server.js';
+import type { RouteReply } from '../routes/http.js';
 import { nodeGit } from '../git/command.js';
 import type { Git } from '../git/command.js';
 import { outOfScope, scopeChanged } from '../access/pageScopes.js';

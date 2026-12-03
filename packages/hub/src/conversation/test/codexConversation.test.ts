@@ -30,18 +30,18 @@ function setup(resume?: (sessionId: string) => Promise<string | null>) {
   scopes.select(key,1);
   scopes.select(other,2);
   let receive=(_event:Json):void=>{};
-  const server={generation:1,listen:(listener:(event:Json)=>void)=>{receive=listener;return ()=>{};},request:vi.fn(async()=>({data:[]})),respond:vi.fn(async()=>{})};
+  const appServer={generation:1,listen:(listener:(event:Json)=>void)=>{receive=listener;return ()=>{};},request:vi.fn(async()=>({data:[]})),respond:vi.fn(async()=>{})};
   let turns:Json[]=[];
   let start:Json|null={model:null,approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'};
   let windows:Json[]=[];
   const runner={usageWindows:()=>windows,startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async()=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
   const frames:Json[]=[];const others:Json[]=[];const titles:string[]=[];let adapter:CodexConversationAdapter;
-  const service=declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve:async()=>{throw new Error('Codex must not reserve terminal input');},write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},hooks:()=>false,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:changed=>[adapter=new CodexConversationAdapter({store,server:server as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,newId:()=>String(++id),log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)},changed)]}));
+  const service=declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve:async()=>{throw new Error('Codex must not reserve terminal input');},write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},hooks:()=>false,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:changed=>[adapter=new CodexConversationAdapter({store,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,newId:()=>String(++id),log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)},changed)]}));
   service.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   service.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{service.stop();store.close();});
   const body={window:key,scopeGen:scopes.scope(key)!.scopeGen,sessionId:'s1',launch:'launch-1',opId:'op-1',text:'hello'};
-  return {store,service,adapter:()=>adapter,server,runner,key,other,body,frames,others,titles,emit:(event:Json)=>receive(event),turns:(value:Json[])=>{turns=value;},windows:(value:Json[])=>{windows=value;},advance:()=>{now+=6_000;},start:(value:Json|null)=>{start=value;}};
+  return {store,service,adapter:()=>adapter,appServer,runner,key,other,body,frames,others,titles,emit:(event:Json)=>receive(event),turns:(value:Json[])=>{turns=value;},windows:(value:Json[])=>{windows=value;},advance:()=>{now+=6_000;},start:(value:Json|null)=>{start=value;}};
 }
 
 describe('Codex conversation adapter and shared service',()=>{
@@ -96,7 +96,7 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(p.store.conversations.conversation('s1',null,10).items.map(i=>i.type)).toEqual(['message','reply']);
     // Any other failure still says the conversation is unavailable.
     p.runner.follow.mockRejectedValueOnce(new AppServerError('Codex refused the request.',true));
-    ++p.server.generation;p.advance();await p.service.poll();
+    ++p.appServer.generation;p.advance();await p.service.poll();
     expect(p.adapter().cannotSend(p.store.sessions.session('s1')!)).toContain('Codex conversation unavailable');
   });
   it('refuses a message to an ended thread when the hub cannot resume it',async()=>{
@@ -163,7 +163,7 @@ describe('Codex conversation adapter and shared service',()=>{
     await vi.waitFor(()=>expect(p.store.conversations.message(id)?.delivery).toBe('uncertain'));
     expect(p.store.conversations.message(id)?.error).toContain('before resending');
     const user=structuredClone((recorded.user['params'] as Json)['item']) as Json;user['clientId']=id;
-    p.turns([{items:[user]}]);p.advance();++p.server.generation;await p.service.poll();
+    p.turns([{items:[user]}]);p.advance();++p.appServer.generation;await p.service.poll();
     expect(p.store.conversations.message(id)).toMatchObject({delivery:'sent',error:null,provisional:false});
     expect(p.runner.send).toHaveBeenCalledTimes(1);
   });
@@ -175,7 +175,7 @@ describe('Codex conversation adapter and shared service',()=>{
     expect((await sendVia(p.service, p.body)).status).toBe(409);
     expect(await commandsVia(p.service, p.body)).toEqual({status:200,body:{commands:[{name:'compact',description:'Compact the conversation'}]}});
     expect((await sendVia(p.service, {...p.body,opId:'compact',text:'/compact',command:true})).status).toBe(200);
-    await vi.waitFor(()=>expect(p.server.request).toHaveBeenCalledWith('thread/compact/start',{threadId:'thread-1'},expect.any(Function)));
+    await vi.waitFor(()=>expect(p.appServer.request).toHaveBeenCalledWith('thread/compact/start',{threadId:'thread-1'},expect.any(Function)));
   });
 
   it.each([['a message','hello'],['/compact','/compact']])('rechecks the session at dispatch, after the wait for the Codex connection, and gives %s back when it was stopped meanwhile',async(_name,text)=>{
@@ -185,7 +185,7 @@ describe('Codex conversation adapter and shared service',()=>{
     const dispatch=async(method:string,check?:()=>string|null):Promise<Json>=>{await wait;const why=check?.()??null;if(why!==null)throw new AppServerError(why,false,true);written.push(method);return {};};
     p.runner.send.mockImplementation(async(...args:unknown[])=>{await dispatch('turn/start',args[5] as (()=>string|null)|undefined);});
     p.runner.configure.mockImplementation(async(...args:unknown[])=>{await dispatch('thread/resume',args[1] as (()=>string|null)|undefined);});
-    p.server.request.mockImplementation((async(method:string,_params:Json,check?:()=>string|null)=>dispatch(method,check)) as never);
+    p.appServer.request.mockImplementation((async(method:string,_params:Json,check?:()=>string|null)=>dispatch(method,check)) as never);
     const result=await sendVia(p.service, {...p.body,text,command:text.startsWith('/')});expect(result.status).toBe(200);
     const id=(result.body as {message:{id:string}}).message.id;
     p.store.sessions.updateSession('s1',{state:'ended',endedAt:1_000});connected();
@@ -202,9 +202,9 @@ describe('Codex conversation adapter and shared service',()=>{
     expect((await answerVia(p.service, {...answer,scopeGen:99})).status).toBe(409);
     expect((await answerVia(p.service, {...answer,answer:{}})).status).toBe(409);
     expect((await answerVia(p.service, answer)).status).toBe(200);
-    expect(p.server.respond).toHaveBeenCalledWith(0,{answers:{color:{answers:['Red']}}});
+    expect(p.appServer.respond).toHaveBeenCalledWith(0,{answers:{color:{answers:['Red']}}});
     expect((await answerVia(p.service, answer)).status).toBe(409);
-    p.emit(recorded.question);++p.server.generation;
+    p.emit(recorded.question);++p.appServer.generation;
     expect((await answerVia(p.service, answer)).status).toBe(409);
   });
 
@@ -213,7 +213,7 @@ describe('Codex conversation adapter and shared service',()=>{
     p.emit({method:'item/commandExecution/requestApproval',id:4,params:{threadId:'thread-1',command:'test command',availableDecisions:['accept','decline']}});
     expect((await answerVia(p.service, {...p.body,requestId:'1:4',answer:'acceptForSession'})).status).toBe(409);
     expect((await answerVia(p.service, {...p.body,requestId:'1:4',answer:'decline'})).status).toBe(200);
-    expect(p.server.respond).toHaveBeenCalledWith(4,{decision:'decline'});
+    expect(p.appServer.respond).toHaveBeenCalledWith(4,{decision:'decline'});
     p.emit({method:'mcpServer/elicitation/request',id:5,params:{threadId:'thread-1',reason:'Choose in terminal'}});
     expect(p.adapter().requests(p.store.sessions.session('s1')!)[0]?.kind).toBe('unsupported');
     expect((await answerVia(p.service, {...p.body,requestId:'1:5',answer:'accept'})).status).toBe(409);

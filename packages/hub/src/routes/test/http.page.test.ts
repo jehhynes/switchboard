@@ -7,10 +7,10 @@ import { mkdirSync, mkdtempSync, openSync, renameSync, rmSync, symlinkSync, writ
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { handleArtifact, handleFileRoute, handleRoute, handleUpload, PAGE_COMMANDS, listenHub } from '../server.js';
+import { handleArtifact, handleFileRoute, handleRoute, handleUpload, PAGE_COMMANDS, listenHttp } from '../http.js';
 import { zip } from '../../install/browserExtension.js';
 import { unzip } from '../../install/test/unzip.js';
-import type { HubServer, PageRoutes } from '../server.js';
+import type { HttpServer, PageRoutes } from '../http.js';
 import type { RemoteAccess } from '../../access/pageAccess.js';
 import { createHash } from 'node:crypto';
 import { REFUSAL, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, Store } from '@switchboard/core';
@@ -127,7 +127,7 @@ const CHANGED: ChangesList = {
 };
 
 describe('the web page routes', () => {
-  let server: HubServer;
+  let http: HttpServer;
   let store: Store;
 
   beforeEach(() => {
@@ -135,7 +135,7 @@ describe('the web page routes', () => {
   });
 
   afterEach(async () => {
-    await server.close();
+    await http.close();
     store.close();
   });
 
@@ -194,8 +194,8 @@ describe('the web page routes', () => {
       },
     };
 
-    server = await listenHub({
-      identity: { hub: 'switchboard', protocol: 1, version: '0', pid: 1 },
+    http = await listenHttp({
+      identity: { server: 'switchboard', protocol: 1, version: '0', pid: 1 },
       onShutdown: () => {},
       log: (line) => uploadLogs.push(line),
       page,
@@ -284,7 +284,7 @@ describe('the web page routes', () => {
       ],
     });
 
-    const link = await send(server.port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` });
+    const link = await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` });
     const url = new URL(JSON.parse(link.body).url as string);
 
     return { posted, contexts, reads, uploaded, uploadLogs, closed, consoles, url, folder, installed, browserPosts, iframe, access: page.access, open: () => page.opened() };
@@ -292,12 +292,12 @@ describe('the web page routes', () => {
 
   it('serves a read-only hub log tail only to a signed-in page with a valid line count', async () => {
     await serve();
-    const link = new URL(JSON.parse((await send(server.port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` })).body).url);
-    const exchange = await send(server.port, 'GET', `${link.pathname}${link.search}`, {});
+    const link = new URL(JSON.parse((await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).body).url);
+    const exchange = await send(http.port, 'GET', `${link.pathname}${link.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
-    const get = (query = '', headers = { Cookie: cookie }) => send(server.port, 'GET', `/v1/page/hub-log${query}`, headers);
+    const get = (query = '', headers = { Cookie: cookie }) => send(http.port, 'GET', `/v1/page/hub-log${query}`, headers);
     expect((await get('', { Cookie: 'sb_page=forged' })).status).toBe(401);
-    expect((await send(server.port, 'GET', '/v1/page/hub-log', {})).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/hub-log', {})).status).toBe(401);
     const tail = await get();
     expect(tail.status).toBe(200);
     expect(tail.headers['cache-control']).toBe('no-store');
@@ -312,23 +312,23 @@ describe('the web page routes', () => {
       expect(refused.status).toBe(400);
       expect(JSON.parse(refused.body)).toEqual({ error: 'Choose the hub or holder log.' });
     }
-    expect((await send(server.port, 'POST', '/v1/page/hub-log', { Cookie: cookie })).status).toBe(405);
+    expect((await send(http.port, 'POST', '/v1/page/hub-log', { Cookie: cookie })).status).toBe(405);
   });
 
   it('allows the hub log on a paired device only through its allowed host and Tailscale login', async () => {
     await serve();
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
     const headers = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': 'alex@example.com' };
-    const pairing = JSON.parse((await send(server.port, 'POST', '/page/pair', { Authorization: `Bearer ${server.token}` })).body);
+    const pairing = JSON.parse((await send(http.port, 'POST', '/page/pair', { Authorization: `Bearer ${http.token}` })).body);
     const link = new URL(pairing.url);
-    const exchange = await send(server.port, 'GET', `${link.pathname}${link.search}`, headers);
+    const exchange = await send(http.port, 'GET', `${link.pathname}${link.search}`, headers);
     const Cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
-    expect((await send(server.port, 'GET', '/v1/page/hub-log', headers)).status).toBe(401);
-    expect((await send(server.port, 'GET', '/v1/page/hub-log', { ...headers, Cookie })).status).toBe(200);
-    expect((await send(server.port, 'GET', '/v1/page/hub-log', { ...headers, Cookie, 'Tailscale-User-Login': 'someone@example.com' })).status).toBe(403);
-    expect((await send(server.port, 'GET', '/v1/page/hub-log', { Cookie })).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/hub-log', headers)).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/hub-log', { ...headers, Cookie })).status).toBe(200);
+    expect((await send(http.port, 'GET', '/v1/page/hub-log', { ...headers, Cookie, 'Tailscale-User-Login': 'someone@example.com' })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/v1/page/hub-log', { Cookie })).status).toBe(401);
     remoteAccess = { hosts: [], logins: [] };
-    expect((await send(server.port, 'GET', '/v1/page/hub-log', { ...headers, Cookie })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/v1/page/hub-log', { ...headers, Cookie })).status).toBe(403);
   });
 
   it('withholds a pending hub log read when access is revoked and reports read failures without paths', async () => {
@@ -339,17 +339,17 @@ describe('the web page routes', () => {
       await new Promise<void>((done) => { release = done; });
       return { text: 'private', more: false, limited: false, missing: false, file: 'f', size: 7 };
     });
-    const link = new URL(JSON.parse((await send(server.port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` })).body).url);
-    const exchange = await send(server.port, 'GET', `${link.pathname}${link.search}`, {});
+    const link = new URL(JSON.parse((await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).body).url);
+    const exchange = await send(http.port, 'GET', `${link.pathname}${link.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
     fail = true;
-    const failure = await send(server.port, 'GET', '/v1/page/hub-log', { Cookie: cookie });
+    const failure = await send(http.port, 'GET', '/v1/page/hub-log', { Cookie: cookie });
     expect(failure.status).toBe(500);
     expect(JSON.parse(failure.body)).toEqual({ error: 'The Switchboard log could not be read.' });
     fail = false;
-    const pending = send(server.port, 'GET', '/v1/page/hub-log', { Cookie: cookie });
+    const pending = send(http.port, 'GET', '/v1/page/hub-log', { Cookie: cookie });
     await until(() => release ?? null);
-    await send(server.port, 'POST', '/page/revoke', { Authorization: `Bearer ${server.token}` });
+    await send(http.port, 'POST', '/page/revoke', { Authorization: `Bearer ${http.token}` });
     release!();
     const refused = await pending;
     expect(refused.status).toBe(403);
@@ -358,15 +358,15 @@ describe('the web page routes', () => {
 
   it('gates the iframe status by page sign-in and permits only the extension ancestor in the embedded page CSP', async () => {
     const { url, iframe } = await serve();
-    expect((await send(server.port, 'GET', '/v1/browser/iframe', {})).status).toBe(401);
-    const exchange = await send(server.port, 'GET', `${url.pathname}${url.search}`, {});
+    expect((await send(http.port, 'GET', '/v1/browser/iframe', {})).status).toBe(401);
+    const exchange = await send(http.port, 'GET', `${url.pathname}${url.search}`, {});
     const Cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
-    expect(JSON.parse((await send(server.port, 'GET', '/v1/browser/iframe', { Cookie })).body)).toEqual({ enabled: false });
-    const off = await send(server.port, 'GET', '/page/', { Cookie });
+    expect(JSON.parse((await send(http.port, 'GET', '/v1/browser/iframe', { Cookie })).body)).toEqual({ enabled: false });
+    const off = await send(http.port, 'GET', '/page/', { Cookie });
     expect(off.headers['content-security-policy']).toContain("frame-src 'self';");
     iframe.enabled = true;
-    expect(JSON.parse((await send(server.port, 'GET', '/v1/browser/iframe', { Cookie })).body)).toEqual({ enabled: true });
-    const on = await send(server.port, 'GET', '/page/', { Cookie });
+    expect(JSON.parse((await send(http.port, 'GET', '/v1/browser/iframe', { Cookie })).body)).toEqual({ enabled: true });
+    const on = await send(http.port, 'GET', '/page/', { Cookie });
     expect(on.headers['content-security-policy']).toContain("frame-src 'self';");
     expect(on.headers['content-security-policy']).toContain('frame-ancestors chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije');
     expect(on.headers['x-frame-options']).toBe('DENY');
@@ -374,22 +374,22 @@ describe('the web page routes', () => {
 
   it('invalidates cached HTML when its extension framing policy changes in either direction', async () => {
     const { url, iframe } = await serve();
-    const exchange = await send(server.port, 'GET', `${url.pathname}${url.search}`, {});
+    const exchange = await send(http.port, 'GET', `${url.pathname}${url.search}`, {});
     const Cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
-    const off = await send(server.port, 'GET', '/page/', { Cookie });
+    const off = await send(http.port, 'GET', '/page/', { Cookie });
     expect(off.headers['content-security-policy']).toContain("frame-ancestors 'none'");
-    expect((await send(server.port, 'GET', '/page/', { Cookie, 'If-None-Match': String(off.headers['etag']) })).status).toBe(304);
+    expect((await send(http.port, 'GET', '/page/', { Cookie, 'If-None-Match': String(off.headers['etag']) })).status).toBe(304);
 
     iframe.enabled = true;
-    const on = await send(server.port, 'GET', '/page/', { Cookie, 'If-None-Match': String(off.headers['etag']) });
+    const on = await send(http.port, 'GET', '/page/', { Cookie, 'If-None-Match': String(off.headers['etag']) });
     expect(on.status).toBe(200);
     expect(on.headers['etag']).not.toBe(off.headers['etag']);
     expect(on.headers['content-security-policy']).toContain('frame-ancestors chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije');
     expect(on.headers['x-frame-options']).toBe('DENY');
-    expect((await send(server.port, 'GET', '/page/', { Cookie, 'If-None-Match': String(on.headers['etag']) })).status).toBe(304);
+    expect((await send(http.port, 'GET', '/page/', { Cookie, 'If-None-Match': String(on.headers['etag']) })).status).toBe(304);
 
     iframe.enabled = false;
-    const disabled = await send(server.port, 'GET', '/page/', { Cookie, 'If-None-Match': String(on.headers['etag']) });
+    const disabled = await send(http.port, 'GET', '/page/', { Cookie, 'If-None-Match': String(on.headers['etag']) });
     expect(disabled.status).toBe(200);
     expect(disabled.headers['etag']).toBe(off.headers['etag']);
     expect(disabled.headers['content-security-policy']).toContain("frame-ancestors 'none'");
@@ -401,9 +401,9 @@ describe('the web page routes', () => {
 
     const port = await freePort();
 
-    expect(await server.listenPage(port)).toBeNull();
+    expect(await http.listenPage(port)).toBeNull();
 
-    const link = JSON.parse((await send(server.port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` })).body) as { url: string; notice?: string };
+    const link = JSON.parse((await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).body) as { url: string; notice?: string };
     const url = new URL(link.url);
 
     expect(url.host).toBe(`127.0.0.1:${port}`);
@@ -416,9 +416,9 @@ describe('the web page routes', () => {
     expect((await send(port, 'GET', '/page/', { Cookie: cookie })).status).toBe(200);
     expect((await send(port, 'GET', '/page/', { Cookie: cookie, Host: `localhost:${port}` })).status).toBe(200);
     // The control port is another address for the page port.
-    expect((await send(port, 'GET', '/page/', { Cookie: cookie, Host: `127.0.0.1:${server.port}` })).status).toBe(403);
-    expect((await send(port, 'GET', '/status', { Authorization: `Bearer ${server.token}` })).status).toBe(404);
-    expect((await send(port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` })).status).toBe(404);
+    expect((await send(port, 'GET', '/page/', { Cookie: cookie, Host: `127.0.0.1:${http.port}` })).status).toBe(403);
+    expect((await send(port, 'GET', '/status', { Authorization: `Bearer ${http.token}` })).status).toBe(404);
+    expect((await send(port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).status).toBe(404);
     expect((await send(port, 'GET', '/hub', {})).status).toBe(404);
 
     // The page's commands work there with the cookie and that port's own origin only.
@@ -426,34 +426,34 @@ describe('the web page routes', () => {
 
     stream.on('error', () => {});
     stream.end();
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
     // The installed app says so as it opens its stream; the hub learns the page's address on its fixed port.
     expect(installed).toEqual([true]);
-    expect(await server.pageUrl()).toBe(`http://127.0.0.1:${port}/page/`);
+    expect(await http.pageUrl()).toBe(`http://127.0.0.1:${port}/page/`);
 
     const post = (path: string, origin: string, headers: Record<string, string> = { Cookie: cookie }) => send(port, 'POST', path, { 'Content-Type': 'application/json', Origin: origin, ...headers }, { window: 'page-1', opId: 'o1', workItemId: 4, id: 'h1' });
 
     // The list header's commands are page commands too, under the same cookie and origin checks.
     expect((await post('/v1/conversation/page-poll', `http://127.0.0.1:${port}`)).status).toBe(200);
-    expect((await post('/v1/conversation/page-poll', `http://127.0.0.1:${server.port}`)).status).toBe(403);
+    expect((await post('/v1/conversation/page-poll', `http://127.0.0.1:${http.port}`)).status).toBe(403);
     expect((await post('/v1/conversation/page-poll', `http://127.0.0.1:${port}`, {})).status).toBe(404);
     // So are Settings' reads and saves of settings.json.
     expect((await post('/v1/conversation/page-settings-read', `http://127.0.0.1:${port}`)).status).toBe(200);
-    expect((await post('/v1/conversation/page-settings-read', `http://127.0.0.1:${server.port}`)).status).toBe(403);
+    expect((await post('/v1/conversation/page-settings-read', `http://127.0.0.1:${http.port}`)).status).toBe(403);
     expect((await post('/v1/conversation/page-settings-read', `http://127.0.0.1:${port}`, {})).status).toBe(404);
     // So is opening a work item.
     expect((await post(SELECT.path, `http://127.0.0.1:${port}`)).status).toBe(200);
-    expect((await post(SELECT.path, `http://127.0.0.1:${server.port}`)).status).toBe(403);
+    expect((await post(SELECT.path, `http://127.0.0.1:${http.port}`)).status).toBe(403);
     // Restart from the list header passes the page's cookie and origin checks.
     expect((await post('/v1/conversation/page-holder-restart', `http://127.0.0.1:${port}`)).status).toBe(200);
-    expect((await post('/v1/conversation/page-holder-restart', `http://127.0.0.1:${server.port}`)).status).toBe(403);
+    expect((await post('/v1/conversation/page-holder-restart', `http://127.0.0.1:${http.port}`)).status).toBe(403);
     expect((await post('/v1/conversation/page-holder-restart', `http://127.0.0.1:${port}`, { Cookie: 'sb_page=forged' })).status).toBe(401);
     for (const command of ['held-list', 'held-stop', 'held-open']) {
       const answer = await post(`/v1/conversation/${command}`, `http://127.0.0.1:${port}`);
       expect(answer.status).toBe(200);
       expect(JSON.parse(answer.body)).toEqual(command === 'held-list' ? { held: [] } : command === 'held-stop' ? { stopped: 'h1' } : { opening: true });
       expect(posted.at(-1)).toEqual(command === 'held-list' ? {} : { id: 'h1' });
-      expect((await post(`/v1/conversation/${command}`, `http://127.0.0.1:${server.port}`)).status).toBe(403);
+      expect((await post(`/v1/conversation/${command}`, `http://127.0.0.1:${http.port}`)).status).toBe(403);
       expect((await post(`/v1/conversation/${command}`, `http://127.0.0.1:${port}`, { Cookie: 'sb_page=forged' })).status).toBe(401);
     }
     expect(posted).toHaveLength(7);
@@ -468,47 +468,47 @@ describe('the web page routes', () => {
     await new Promise<void>((done) => holder.listen(0, '127.0.0.1', done));
 
     const port = (holder.address() as { port: number }).port;
-    const listening = server.listenPage(port, 300);
+    const listening = http.listenPage(port, 300);
     // A link asked for meanwhile waits for the answer.
-    const link = send(server.port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` });
+    const link = send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` });
 
     expect(await listening).toMatch(/EADDRINUSE/);
 
     const body = JSON.parse((await link).body) as { url: string; notice?: string };
 
-    expect(new URL(body.url).port).toBe(String(server.port));
+    expect(new URL(body.url).port).toBe(String(http.port));
     expect(body.notice).toContain(`not on port ${port}`);
 
-    const freed = server.listenPage(port, 5_000);
+    const freed = http.listenPage(port, 5_000);
 
     setTimeout(() => holder.close(), 300);
     expect(await freed).toBeNull();
-    expect(new URL((JSON.parse((await send(server.port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` })).body) as { url: string }).url).port).toBe(String(port));
+    expect(new URL((JSON.parse((await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).body) as { url: string }).url).port).toBe(String(port));
   });
 
   it('keeps a sign-in across a hub restart, renews its cookie as the page loads, and says when a browser is not signed in', async () => {
     const { url } = await serve();
-    const exchange = await send(server.port, 'GET', `${url.pathname}${url.search}`, {});
+    const exchange = await send(http.port, 'GET', `${url.pathname}${url.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
 
     expect(String(exchange.headers['set-cookie'])).toContain(`Max-Age=${PAGE_SESSION_MS / 1000}`);
-    await server.close();
+    await http.close();
     await serve();
 
-    const shown = await send(server.port, 'GET', '/page/', { Cookie: cookie });
+    const shown = await send(http.port, 'GET', '/page/', { Cookie: cookie });
 
     expect(shown.status).toBe(200);
     expect(String(shown.headers['set-cookie'])).toBe(pageCookie(cookie.slice('sb_page='.length)));
 
-    const signedOut = await send(server.port, 'GET', '/page/', {});
+    const signedOut = await send(http.port, 'GET', '/page/', {});
 
     expect(signedOut.status).toBe(401);
     expect(signedOut.headers['content-type']).toBe('text/html; charset=utf-8');
     expect(signedOut.body).toContain('not signed in to Switchboard');
     expect(signedOut.headers['set-cookie']).toBeUndefined();
     // Any signed-in request renews it, as a page left open makes no page loads; a file anyone may fetch does not.
-    expect(String((await send(server.port, 'GET', '/v1/page/list', { Cookie: cookie })).headers['set-cookie'])).toBe(pageCookie(cookie.slice('sb_page='.length)));
-    expect((await send(server.port, 'GET', '/page/manifest.webmanifest', { Cookie: cookie })).headers['set-cookie']).toBeUndefined();
+    expect(String((await send(http.port, 'GET', '/v1/page/list', { Cookie: cookie })).headers['set-cookie'])).toBe(pageCookie(cookie.slice('sb_page='.length)));
+    expect((await send(http.port, 'GET', '/page/manifest.webmanifest', { Cookie: cookie })).headers['set-cookie']).toBeUndefined();
   });
 
   it('takes the user agent\'s name for a page sign-in without a name', async () => {
@@ -518,18 +518,18 @@ describe('the web page routes', () => {
     const old = 'ab'.repeat(32);
     const named = 'cd'.repeat(32);
     const hashOf = (cookie: string) => createHash('sha256').update(cookie).digest('hex');
-    const labels = async () => (JSON.parse((await send(server.port, 'POST', '/page/devices', { Authorization: `Bearer ${server.token}` })).body) as { devices: Array<{ id: string; label: string }> }).devices.map((one) => [one.id, one.label]);
+    const labels = async () => (JSON.parse((await send(http.port, 'POST', '/page/devices', { Authorization: `Bearer ${http.token}` })).body) as { devices: Array<{ id: string; label: string }> }).devices.map((one) => [one.id, one.label]);
 
     store.access.savePageSession(hashOf(old), Date.now());
     store.access.savePageSession(hashOf(named), Date.now(), { label: 'Mac · Safari', host: null, login: null });
     // A request without a User-Agent leaves it unnamed; a refused one names nothing.
-    expect((await send(server.port, 'GET', '/v1/page/list', { Cookie: `sb_page=${old}` })).status).toBe(200);
+    expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: `sb_page=${old}` })).status).toBe(200);
     expect(store.access.pageSession(hashOf(old))?.label).toBe('');
-    expect((await send(server.port, 'GET', '/v1/page/list', { Cookie: `sb_page=${'ef'.repeat(32)}`, 'User-Agent': edge })).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: `sb_page=${'ef'.repeat(32)}`, 'User-Agent': edge })).status).toBe(401);
     expect(store.access.pageSessions()).toHaveLength(2);
 
     for (const cookie of [old, named]) {
-      expect((await send(server.port, 'GET', '/v1/page/list', { Cookie: `sb_page=${cookie}`, 'User-Agent': edge })).status).toBe(200);
+      expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: `sb_page=${cookie}`, 'User-Agent': edge })).status).toBe(200);
     }
 
     // The unnamed one takes the browser's name; a named one keeps its own.
@@ -538,23 +538,23 @@ describe('the web page routes', () => {
 
   it("answers ping with the build and whether the browser is signed in, and ticks on a page's stream in place of the heartbeat comment", async () => {
     const { url } = await serve(undefined, 20);
-    const cookie = String((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
-    const ping = await send(server.port, 'GET', '/page/ping', { Cookie: cookie });
+    const cookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const ping = await send(http.port, 'GET', '/page/ping', { Cookie: cookie });
 
     expect(JSON.parse(ping.body)).toEqual({ build: 'b7', signedIn: true });
     expect(ping.headers['cache-control']).toBe('no-store');
 
     // The page carries an ETag the browser asks with.
-    const shown = await send(server.port, 'GET', '/page/', { Cookie: cookie });
+    const shown = await send(http.port, 'GET', '/page/', { Cookie: cookie });
 
     expect(shown.headers['etag']).toMatch(/^"[\w-]{22}"$/);
-    expect((await send(server.port, 'GET', '/page/', { Cookie: cookie, 'If-None-Match': String(shown.headers['etag']) })).status).toBe(304);
-    expect(JSON.parse((await send(server.port, 'GET', '/page/ping', { Cookie: 'sb_page=' + '0'.repeat(64) })).body)).toEqual({ build: 'b7', signedIn: false });
+    expect((await send(http.port, 'GET', '/page/', { Cookie: cookie, 'If-None-Match': String(shown.headers['etag']) })).status).toBe(304);
+    expect(JSON.parse((await send(http.port, 'GET', '/page/ping', { Cookie: 'sb_page=' + '0'.repeat(64) })).body)).toEqual({ build: 'b7', signedIn: false });
 
     // The page's watchdog sees a named event; a comment never reaches its script.
     const text = await new Promise<string>((done) => {
       let got = '';
-      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: cookie } }, (response) => {
+      const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => {
         response.setEncoding('utf8');
         response.on('data', (chunk: string) => {
           got += chunk;
@@ -577,15 +577,15 @@ describe('the web page routes', () => {
   it('ends the streams of a sign-in that a new link replaces, and only those', async () => {
     const { url } = await serve();
     const signIn = async (cookie?: string): Promise<string> => {
-      const link = new URL((JSON.parse((await send(server.port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` })).body) as { url: string }).url);
+      const link = new URL((JSON.parse((await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).body) as { url: string }).url);
 
-      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, cookie === undefined ? {} : { Cookie: cookie })).headers['set-cookie']).split(';')[0]!;
+      return String((await send(http.port, 'GET', `${link.pathname}${link.search}`, cookie === undefined ? {} : { Cookie: cookie })).headers['set-cookie']).split(';')[0]!;
     };
-    const first = String((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const first = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
     const other = await signIn();
     const open = (cookie: string) => {
       const state = { ended: false };
-      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: cookie } }, (response) => {
+      const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => {
         response.resume();
         response.on('end', () => (state.ended = true));
       });
@@ -597,37 +597,37 @@ describe('the web page routes', () => {
     const firstStream = open(first);
     const otherStream = open(other);
 
-    await until(() => (server.clients() === 2 ? true : null));
+    await until(() => (http.clients() === 2 ? true : null));
 
     const renewed = await signIn(first);
 
     await until(() => (firstStream.ended ? true : null));
     expect(otherStream.ended).toBe(false);
-    expect((await send(server.port, 'GET', '/v1/page/list', { Cookie: first })).status).toBe(401);
-    expect((await send(server.port, 'GET', '/v1/page/list', { Cookie: renewed })).status).toBe(200);
+    expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: first })).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: renewed })).status).toBe(200);
   });
 
   it("serves the installed page's public files and ping without a sign-in, but the page's own files only with one", async () => {
     await serve();
 
-    const manifest = await send(server.port, 'GET', '/page/manifest.webmanifest', {});
+    const manifest = await send(http.port, 'GET', '/page/manifest.webmanifest', {});
 
     expect(manifest).toMatchObject({ status: 200, body: 'manifest.webmanifest' });
     expect(manifest.headers['content-security-policy']).toContain("frame-ancestors 'none'");
-    expect((await send(server.port, 'GET', '/page/sw.js', {})).body).toBe('sw.js');
-    expect(await send(server.port, 'GET', '/page/switchboard-small.svg', {})).toMatchObject({ status: 200, body: 'switchboard-small.svg' });
+    expect((await send(http.port, 'GET', '/page/sw.js', {})).body).toBe('sw.js');
+    expect(await send(http.port, 'GET', '/page/switchboard-small.svg', {})).toMatchObject({ status: 200, body: 'switchboard-small.svg' });
     // A public name the page lacks is not found.
-    expect((await send(server.port, 'GET', '/page/icon-512.png', {})).status).toBe(404);
-    expect((await send(server.port, 'GET', '/page/page.js', {})).status).toBe(401);
-    expect(JSON.parse((await send(server.port, 'GET', '/page/ping', {})).body)).toEqual({ build: 'b7', signedIn: false });
-    expect((await send(server.port, 'GET', '/page/ping', { Host: `evil.example:${server.port}` })).status).toBe(403);
-    expect((await send(server.port, 'GET', '/page/manifest.webmanifest', { Host: `evil.example:${server.port}` })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/page/icon-512.png', {})).status).toBe(404);
+    expect((await send(http.port, 'GET', '/page/page.js', {})).status).toBe(401);
+    expect(JSON.parse((await send(http.port, 'GET', '/page/ping', {})).body)).toEqual({ build: 'b7', signedIn: false });
+    expect((await send(http.port, 'GET', '/page/ping', { Host: `evil.example:${http.port}` })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/page/manifest.webmanifest', { Host: `evil.example:${http.port}` })).status).toBe(403);
   });
 
   it('serves the page through tailscale serve to an allowed host and login over HTTPS only, redirects / to the page, and asks a device for a code', async () => {
     await serve();
 
-    const local = await send(server.port, 'GET', '/', {});
+    const local = await send(http.port, 'GET', '/', {});
 
     expect(local.status).toBe(303);
     expect(local.headers['location']).toBe('/page/');
@@ -635,22 +635,22 @@ describe('the web page routes', () => {
     const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'X-Forwarded-Host': 'pc.tail.ts.net', 'Tailscale-User-Login': 'alex@example.com' };
 
     // Off until the host and login are set.
-    expect((await send(server.port, 'GET', '/', ts)).status).toBe(403);
+    expect((await send(http.port, 'GET', '/', ts)).status).toBe(403);
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
 
-    const root = await send(server.port, 'GET', '/', ts);
+    const root = await send(http.port, 'GET', '/', ts);
 
     expect(root.status).toBe(303);
     expect(root.headers['location']).toBe('/page/');
     expect(root.headers['strict-transport-security']).toBe('max-age=31536000');
-    expect(JSON.parse((await send(server.port, 'GET', '/page/ping', ts)).body)).toEqual({ build: 'b7', signedIn: false });
-    expect((await send(server.port, 'GET', '/page/manifest.webmanifest', ts)).status).toBe(200);
-    expect((await send(server.port, 'GET', '/page/ping', { ...ts, 'X-Forwarded-Proto': 'http' })).status).toBe(403);
-    expect((await send(server.port, 'GET', '/page/ping', { ...ts, 'Tailscale-User-Login': 'mallory@example.com' })).status).toBe(403);
-    expect((await send(server.port, 'GET', '/page/ping', { ...ts, 'Tailscale-Funnel-Request': '?1' })).status).toBe(403);
-    expect((await send(server.port, 'GET', '/page/ping', { ...ts, Host: `127.0.0.1:${server.port}`, 'X-Forwarded-Host': `127.0.0.1:${server.port}` })).status).toBe(403);
+    expect(JSON.parse((await send(http.port, 'GET', '/page/ping', ts)).body)).toEqual({ build: 'b7', signedIn: false });
+    expect((await send(http.port, 'GET', '/page/manifest.webmanifest', ts)).status).toBe(200);
+    expect((await send(http.port, 'GET', '/page/ping', { ...ts, 'X-Forwarded-Proto': 'http' })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/page/ping', { ...ts, 'Tailscale-User-Login': 'mallory@example.com' })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/page/ping', { ...ts, 'Tailscale-Funnel-Request': '?1' })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/page/ping', { ...ts, Host: `127.0.0.1:${http.port}`, 'X-Forwarded-Host': `127.0.0.1:${http.port}` })).status).toBe(403);
 
-    const signedOut = await send(server.port, 'GET', '/page/', ts);
+    const signedOut = await send(http.port, 'GET', '/page/', ts);
 
     expect(signedOut.status).toBe(401);
     expect(signedOut.body).toContain('<form method="get" action="/page">');
@@ -658,9 +658,9 @@ describe('the web page routes', () => {
     expect(signedOut.headers['content-security-policy']).toBe(`default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${createHash('sha256').update(PAIR_SCRIPT).digest('base64')}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`);
     expect(signedOut.body).toContain(`<script>${PAIR_SCRIPT}</script>`);
     expect(signedOut.body).toMatch(/<input name="code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" placeholder="ABCD-EFGH" aria-label="Pairing code" required>/);
-    expect((await send(server.port, 'GET', '/page', ts)).status).toBe(200);
+    expect((await send(http.port, 'GET', '/page', ts)).status).toBe(200);
 
-    const wrong = await send(server.port, 'GET', '/page?code=AAAA-AAAA', ts);
+    const wrong = await send(http.port, 'GET', '/page?code=AAAA-AAAA', ts);
 
     expect(wrong.status).toBe(403);
     expect(wrong.body).toContain('That code is wrong or has expired.');
@@ -668,15 +668,15 @@ describe('the web page routes', () => {
 
   it('pairs a device only from this computer, by link or code once, with a Secure cookie bound to its host and login, and lists and revokes devices', async () => {
     const { url, posted } = await serve();
-    const localCookie = String((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
-    const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: localCookie } }, (response) => response.resume());
+    const localCookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: localCookie } }, (response) => response.resume());
 
     stream.on('error', () => {});
     stream.end();
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
 
-    const here = `http://127.0.0.1:${server.port}`;
-    const post = (command: string, headers: Record<string, string>, body: Record<string, unknown> = {}) => send(server.port, 'POST', `/v1/conversation/${command}`, { 'Content-Type': 'application/json', ...headers }, { window: 'page-1', ...body });
+    const here = `http://127.0.0.1:${http.port}`;
+    const post = (command: string, headers: Record<string, string>, body: Record<string, unknown> = {}) => send(http.port, 'POST', `/v1/conversation/${command}`, { 'Content-Type': 'application/json', ...headers }, { window: 'page-1', ...body });
 
     expect(JSON.parse((await post('page-pair', { Cookie: localCookie, Origin: here })).body)).toEqual({ error: expect.stringMatching(/^Pairing a device needs remote access: .* on the Devices page of Settings, /) });
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com', 'other@example.com'] };
@@ -687,45 +687,45 @@ describe('the web page routes', () => {
 
     expect(link.origin).toBe('https://pc.tail.ts.net');
     // Its token is not taken on this computer, which uses it up.
-    expect((await send(server.port, 'GET', `${link.pathname}${link.search}`, {})).status).toBe(403);
-    expect((await send(server.port, 'GET', `${link.pathname}${link.search}`, ts)).status).toBe(403);
+    expect((await send(http.port, 'GET', `${link.pathname}${link.search}`, {})).status).toBe(403);
+    expect((await send(http.port, 'GET', `${link.pathname}${link.search}`, ts)).status).toBe(403);
 
     const again = new URL((JSON.parse((await post('page-pair', { Cookie: localCookie, Origin: here })).body) as { url: string }).url);
-    const paired = await send(server.port, 'GET', `${again.pathname}${again.search}`, ts);
+    const paired = await send(http.port, 'GET', `${again.pathname}${again.search}`, ts);
     const phone = String(paired.headers['set-cookie']).split(';')[0]!;
 
     expect(paired.status).toBe(303);
     expect(String(paired.headers['set-cookie'])).toMatch(/; HttpOnly; Secure; SameSite=Strict; Path=\//);
-    expect((await send(server.port, 'GET', `${again.pathname}${again.search}`, ts)).status).toBe(403);
+    expect((await send(http.port, 'GET', `${again.pathname}${again.search}`, ts)).status).toBe(403);
 
-    const list = await send(server.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone });
+    const list = await send(http.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone });
 
     expect(list.status).toBe(200);
     expect(String(list.headers['set-cookie'])).toContain('; Secure;');
     // The phone's cookie works only through its host and login, and this computer's only here.
-    expect((await send(server.port, 'GET', '/v1/page/list', { Cookie: phone })).status).toBe(401);
-    expect((await send(server.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone, 'Tailscale-User-Login': 'other@example.com' })).status).toBe(401);
-    expect((await send(server.port, 'GET', '/v1/page/list', { ...ts, Cookie: localCookie })).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: phone })).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone, 'Tailscale-User-Login': 'other@example.com' })).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/list', { ...ts, Cookie: localCookie })).status).toBe(401);
 
     // The code pairs a second device once.
     const code = (JSON.parse((await post('page-pair', { Cookie: localCookie, Origin: here })).body) as { code: string }).code;
-    const tablet = await send(server.port, 'GET', `/page?code=${code.toLowerCase()}`, { ...ts, 'User-Agent': 'Mozilla/5.0 (iPad; CPU OS 19_0 like Mac OS X) Version/19.0 Safari/604.1' });
+    const tablet = await send(http.port, 'GET', `/page?code=${code.toLowerCase()}`, { ...ts, 'User-Agent': 'Mozilla/5.0 (iPad; CPU OS 19_0 like Mac OS X) Version/19.0 Safari/604.1' });
 
     expect(tablet.status).toBe(303);
-    expect((await send(server.port, 'GET', `/page?code=${code}`, ts)).status).toBe(403);
+    expect((await send(http.port, 'GET', `/page?code=${code}`, ts)).status).toBe(403);
     // A code typed on this computer is not a link.
-    expect((await send(server.port, 'GET', `/page?code=${code}`, {})).status).toBe(403);
+    expect((await send(http.port, 'GET', `/page?code=${code}`, {})).status).toBe(403);
 
     // The phone's own page, page-2, whose stream a sign-out ends.
     let ended = false;
-    const phoneStream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { ...ts, Cookie: phone } }, (response) => {
+    const phoneStream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { ...ts, Cookie: phone } }, (response) => {
       response.resume();
       response.on('end', () => (ended = true));
     });
 
     phoneStream.on('error', () => {});
     phoneStream.end();
-    await until(() => (server.clients() === 2 ? true : null));
+    await until(() => (http.clients() === 2 ? true : null));
 
     const fromPhone = (command: string, body: Record<string, unknown> = {}, origin = 'https://pc.tail.ts.net') => post(command, { ...ts, Cookie: phone, Origin: origin }, { window: 'page-2', ...body });
     const local = { settings: {}, value: {}, version: null, scopeGen: 1, opId: 'o1', workItemId: 4, label: 'Open in VS Code', url: 'https://example.com/', id: 'h1' };
@@ -808,7 +808,7 @@ describe('the web page routes', () => {
       { label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', current: false },
       { label: 'Unknown device · browser', host: null, login: null, current: true },
     ]);
-    expect(JSON.parse((await send(server.port, 'POST', '/page/devices', { Authorization: `Bearer ${server.token}` })).body).devices).toHaveLength(3);
+    expect(JSON.parse((await send(http.port, 'POST', '/page/devices', { Authorization: `Bearer ${http.token}` })).body).devices).toHaveLength(3);
 
     // Revoking the phone ends its open page and leaves the others signed in.
     const phoneId = devices.devices[1]!.id;
@@ -818,21 +818,21 @@ describe('the web page routes', () => {
     expect(ended).toBe(false);
     expect(JSON.parse((await post('page-device-revoke', { Cookie: localCookie, Origin: here }, { id: phoneId })).body)).toEqual({ revoked: 1 });
     await until(() => (ended ? true : null));
-    expect((await send(server.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone })).status).toBe(401);
-    expect((await send(server.port, 'GET', '/v1/page/list', { Cookie: localCookie })).status).toBe(200);
-    expect((await send(server.port, 'POST', '/page/revoke', { Authorization: `Bearer ${server.token}` }, { id: phoneId })).status).toBe(404);
-    expect(JSON.parse((await send(server.port, 'POST', '/page/revoke', { Authorization: `Bearer ${server.token}` }, { id: devices.devices[0]!.id })).body)).toEqual({ revoked: 1 });
-    expect(JSON.parse((await send(server.port, 'POST', '/page/pair', { Authorization: `Bearer ${server.token}` })).body)).toMatchObject({ host: 'pc.tail.ts.net', url: expect.stringMatching(/^https:\/\/pc\.tail\.ts\.net\/page\?t=[0-9a-f]{64}$/) });
-    expect((await send(server.port, 'POST', '/page/pair', {})).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone })).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: localCookie })).status).toBe(200);
+    expect((await send(http.port, 'POST', '/page/revoke', { Authorization: `Bearer ${http.token}` }, { id: phoneId })).status).toBe(404);
+    expect(JSON.parse((await send(http.port, 'POST', '/page/revoke', { Authorization: `Bearer ${http.token}` }, { id: devices.devices[0]!.id })).body)).toEqual({ revoked: 1 });
+    expect(JSON.parse((await send(http.port, 'POST', '/page/pair', { Authorization: `Bearer ${http.token}` })).body)).toMatchObject({ host: 'pc.tail.ts.net', url: expect.stringMatching(/^https:\/\/pc\.tail\.ts\.net\/page\?t=[0-9a-f]{64}$/) });
+    expect((await send(http.port, 'POST', '/page/pair', {})).status).toBe(401);
     stream.destroy();
   });
 
   it('downloads a portable app shortcut for the authenticated page origin, including a paired device', async () => {
     const { url, access } = await serve();
-    const localCookie = String((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const localCookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
     const path = '/page/switchboard-shortcut.zip?browser=edge&profile=Profile+1';
     const download = (headers: Record<string, string>, target = path) => new Promise<{ status: number; headers: Record<string, unknown>; body: Buffer }>((done, fail) => {
-      const outbound = request({ host: '127.0.0.1', port: server.port, path: target, headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => {
+      const outbound = request({ host: '127.0.0.1', port: http.port, path: target, headers: { Host: `127.0.0.1:${http.port}`, ...headers } }, (response) => {
         const chunks: Buffer[] = []; response.on('data', (chunk: Buffer) => chunks.push(chunk));
         response.on('end', () => done({ status: response.statusCode ?? 0, headers: response.headers, body: Buffer.concat(chunks) }));
       }); outbound.on('error', fail); outbound.end();
@@ -852,7 +852,7 @@ describe('the web page routes', () => {
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
     const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': 'alex@example.com' };
     const link = new URL(access.pair('pc.tail.ts.net').url);
-    const paired = String((await send(server.port, 'GET', `${link.pathname}${link.search}`, ts)).headers['set-cookie']).split(';')[0]!;
+    const paired = String((await send(http.port, 'GET', `${link.pathname}${link.search}`, ts)).headers['set-cookie']).split(';')[0]!;
     expect((await download(ts)).status).toBe(401); expect((await download({ ...ts, Cookie: localCookie })).status).toBe(401);
     const remote = await download({ ...ts, Cookie: paired }); expect(remote.status).toBe(200);
     const remoteLink = unzip(remote.body).get('Switchboard.lnk')!;
@@ -865,11 +865,11 @@ describe('the web page routes', () => {
 
   it("serves the browser extension's download and routes through the page's origin to a signed-in browser, taking posts only from an extension (PRD R121)", async () => {
     const { url, browserPosts, access, iframe } = await serve();
-    const localCookie = String((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const localCookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
     const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'Tailscale-User-Login': 'alex@example.com' };
     const download = async (headers: Record<string, string>) => {
       const answer = await new Promise<{ status: number; headers: Record<string, unknown>; body: Buffer }>((resolve, reject) => {
-        const outbound = request({ host: '127.0.0.1', port: server.port, path: '/page/switchboard-extension.zip', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => {
+        const outbound = request({ host: '127.0.0.1', port: http.port, path: '/page/switchboard-extension.zip', headers: { Host: `127.0.0.1:${http.port}`, ...headers } }, (response) => {
           const chunks: Buffer[] = [];
 
           response.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -897,52 +897,52 @@ describe('the web page routes', () => {
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
 
     const link = new URL(access.pair('pc.tail.ts.net').url);
-    const phone = String((await send(server.port, 'GET', `${link.pathname}${link.search}`, ts)).headers['set-cookie']).split(';')[0]!;
+    const phone = String((await send(http.port, 'GET', `${link.pathname}${link.search}`, ts)).headers['set-cookie']).split(';')[0]!;
 
     iframe.enabled = true;
-    expect((await send(server.port, 'GET', '/v1/browser/iframe', ts)).status).toBe(401);
-    expect((await send(server.port, 'GET', '/v1/browser/iframe', { ...ts, Cookie: localCookie })).status).toBe(401);
-    expect(JSON.parse((await send(server.port, 'GET', '/v1/browser/iframe', { ...ts, Cookie: phone })).body)).toEqual({ enabled: true });
+    expect((await send(http.port, 'GET', '/v1/browser/iframe', ts)).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/browser/iframe', { ...ts, Cookie: localCookie })).status).toBe(401);
+    expect(JSON.parse((await send(http.port, 'GET', '/v1/browser/iframe', { ...ts, Cookie: phone })).body)).toEqual({ enabled: true });
 
     expect((await download(ts)).status).toBe(401);
     expect(JSON.parse(unzip((await download({ ...ts, Cookie: phone })).body).get('switchboard-extension/remote.json')!.toString('utf8'))).toEqual({ origin: 'https://pc.tail.ts.net' });
 
     // The extension's reads carry the browser's sign-in, from the device's host and login only.
-    expect((await send(server.port, 'GET', '/v1/browser/cards', ts)).status).toBe(401);
-    expect((await send(server.port, 'GET', '/v1/browser/cards', { Cookie: phone })).status).toBe(401);
-    expect((await send(server.port, 'GET', '/v1/browser/cards', { ...ts, Cookie: phone, 'Tailscale-User-Login': 'mallory@example.com' })).status).toBe(403);
-    expect(await read(server.port, BOARD_TICKETS, { ...ts, Cookie: phone })).toEqual({ cards: [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:new-dev', group: 'progress', snoozed: false, workItemId: 7 }] });
-    expect((await send(server.port, 'GET', '/v1/browser/snoozed', ts)).status).toBe(401);
-    expect((await send(server.port, 'GET', '/v1/browser/snoozed', { ...ts, Cookie: phone, 'Tailscale-User-Login': 'mallory@example.com' })).status).toBe(403);
-    expect(await read(server.port, SNOOZED, { ...ts, Cookie: phone })).toEqual({ urls: ['https://github.com/o/r/issues/1'] });
-    expect((await send(server.port, 'GET', '/v1/browser/other', { ...ts, Cookie: phone })).status).toBe(404);
+    expect((await send(http.port, 'GET', '/v1/browser/cards', ts)).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/browser/cards', { Cookie: phone })).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/browser/cards', { ...ts, Cookie: phone, 'Tailscale-User-Login': 'mallory@example.com' })).status).toBe(403);
+    expect(await read(http.port, BOARD_TICKETS, { ...ts, Cookie: phone })).toEqual({ cards: [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:new-dev', group: 'progress', snoozed: false, workItemId: 7 }] });
+    expect((await send(http.port, 'GET', '/v1/browser/snoozed', ts)).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/browser/snoozed', { ...ts, Cookie: phone, 'Tailscale-User-Login': 'mallory@example.com' })).status).toBe(403);
+    expect(await read(http.port, SNOOZED, { ...ts, Cookie: phone })).toEqual({ urls: ['https://github.com/o/r/issues/1'] });
+    expect((await send(http.port, 'GET', '/v1/browser/other', { ...ts, Cookie: phone })).status).toBe(404);
 
     // A post comes from an extension with JSON, never from a web page, the page's own origin included.
     const extension = { ...ts, Cookie: phone, Origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop', 'Content-Type': 'application/json' };
 
-    const fromPage = await send(server.port, 'POST', '/v1/browser/snooze', { ...extension, Origin: 'https://pc.tail.ts.net' }, { url: 'https://github.com/o/r/issues/2', until: null });
+    const fromPage = await send(http.port, 'POST', '/v1/browser/snooze', { ...extension, Origin: 'https://pc.tail.ts.net' }, { url: 'https://github.com/o/r/issues/2', until: null });
 
     expect([fromPage.status, JSON.parse(fromPage.body)]).toEqual([403, { error: 'forbidden origin', code: 'wrong-origin' }]);
-    expect((await send(server.port, 'POST', '/v1/browser/snooze', { ...extension, 'Content-Type': 'text/plain' }, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(415);
-    expect((await send(server.port, 'POST', '/v1/browser/snooze', { ...extension, Cookie: localCookie }, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(401);
-    expect((await send(server.port, 'POST', '/v1/browser/cards', extension, {})).status).toBe(404);
-    expect((await send(server.port, 'GET', '/v1/browser/snooze', { ...ts, Cookie: phone })).status).toBe(404);
-    expect(JSON.parse((await send(server.port, 'POST', '/v1/browser/snooze', extension, { url: 'https://github.com/o/r/issues/2', until: 'soon' })).body)).toEqual({ error: 'Expected {url, until}, where until is epoch milliseconds or null.', code: 'invalid-input' });
+    expect((await send(http.port, 'POST', '/v1/browser/snooze', { ...extension, 'Content-Type': 'text/plain' }, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(415);
+    expect((await send(http.port, 'POST', '/v1/browser/snooze', { ...extension, Cookie: localCookie }, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(401);
+    expect((await send(http.port, 'POST', '/v1/browser/cards', extension, {})).status).toBe(404);
+    expect((await send(http.port, 'GET', '/v1/browser/snooze', { ...ts, Cookie: phone })).status).toBe(404);
+    expect(JSON.parse((await send(http.port, 'POST', '/v1/browser/snooze', extension, { url: 'https://github.com/o/r/issues/2', until: 'soon' })).body)).toEqual({ error: 'Expected {url, until}, where until is epoch milliseconds or null.', code: 'invalid-input' });
     expect(browserPosts).toEqual([]);
-    expect((await send(server.port, 'POST', '/v1/browser/unsnooze', { ...extension, Origin: 'https://pc.tail.ts.net' }, { url: 'https://github.com/o/r/issues/2' })).status).toBe(403);
-    expect((await send(server.port, 'POST', '/v1/browser/unsnooze', { ...extension, Cookie: localCookie }, { url: 'https://github.com/o/r/issues/2' })).status).toBe(401);
-    expect(JSON.parse((await send(server.port, 'POST', '/v1/browser/unsnooze', extension, { url: 7 })).body)).toEqual({ error: 'Expected {url}.', code: 'invalid-input' });
+    expect((await send(http.port, 'POST', '/v1/browser/unsnooze', { ...extension, Origin: 'https://pc.tail.ts.net' }, { url: 'https://github.com/o/r/issues/2' })).status).toBe(403);
+    expect((await send(http.port, 'POST', '/v1/browser/unsnooze', { ...extension, Cookie: localCookie }, { url: 'https://github.com/o/r/issues/2' })).status).toBe(401);
+    expect(JSON.parse((await send(http.port, 'POST', '/v1/browser/unsnooze', extension, { url: 7 })).body)).toEqual({ error: 'Expected {url}.', code: 'invalid-input' });
     expect(browserPosts).toEqual([]);
-    expect(await posted(server.port, SNOOZE, extension, { url: 'https://github.com/o/r/issues/2', until: 5 })).toEqual({ done: true });
-    expect(await posted(server.port, UNSNOOZE, extension, { url: 'https://github.com/o/r/issues/2' })).toEqual({ done: true });
-    expect((await send(server.port, 'POST', '/v1/browser/unsnooze', { ...extension, Origin: 'moz-extension://5f1e' }, { url: 'https://github.com/o/r/issues/9' })).status).toBe(404);
+    expect(await posted(http.port, SNOOZE, extension, { url: 'https://github.com/o/r/issues/2', until: 5 })).toEqual({ done: true });
+    expect(await posted(http.port, UNSNOOZE, extension, { url: 'https://github.com/o/r/issues/2' })).toEqual({ done: true });
+    expect((await send(http.port, 'POST', '/v1/browser/unsnooze', { ...extension, Origin: 'moz-extension://5f1e' }, { url: 'https://github.com/o/r/issues/9' })).status).toBe(404);
     expect(browserPosts).toEqual([{ snooze: 'https://github.com/o/r/issues/2', until: 5 }, { unsnooze: 'https://github.com/o/r/issues/2' }, { unsnooze: 'https://github.com/o/r/issues/9' }]);
 
     // A device that remote access stops allowing while its post's body is read is refused before the handler runs.
     for (const [path, body] of [['/v1/browser/snooze', { url: 'https://github.com/o/r/issues/2', until: null }], ['/v1/browser/unsnooze', { url: 'https://github.com/o/r/issues/2' }]] as const) {
       const text = JSON.stringify(body);
       const reply = new Promise<{ status: number; body: string }>((resolve, reject) => {
-        const outbound = request({ host: '127.0.0.1', port: server.port, method: 'POST', path, headers: { ...extension, 'Content-Length': String(text.length) } }, (response) => {
+        const outbound = request({ host: '127.0.0.1', port: http.port, method: 'POST', path, headers: { ...extension, 'Content-Length': String(text.length) } }, (response) => {
           let answer = '';
 
           response.setEncoding('utf8');
@@ -968,24 +968,24 @@ describe('the web page routes', () => {
 
     // Once remote access no longer allows the device, nothing is served to it.
     remoteAccess = { hosts: [], logins: [] };
-    expect((await send(server.port, 'GET', '/v1/browser/iframe', { ...ts, Cookie: phone })).status).toBe(403);
-    expect((await send(server.port, 'GET', '/v1/browser/cards', { ...ts, Cookie: phone })).status).toBe(403);
-    expect((await send(server.port, 'POST', '/v1/browser/snooze', extension, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/v1/browser/iframe', { ...ts, Cookie: phone })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/v1/browser/cards', { ...ts, Cookie: phone })).status).toBe(403);
+    expect((await send(http.port, 'POST', '/v1/browser/snooze', extension, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(403);
     expect(browserPosts).toHaveLength(3);
   });
 
   it('ends a paired device\'s open page when remote access no longer allows its host or login, and keeps the others', async () => {
     const { url } = await serve();
-    const localCookie = String((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const localCookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
     const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'Tailscale-User-Login': 'alex@example.com' };
 
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
 
-    const pairing = new URL((JSON.parse((await send(server.port, 'POST', '/page/pair', { Authorization: `Bearer ${server.token}` })).body) as { url: string }).url);
-    const phone = String((await send(server.port, 'GET', `${pairing.pathname}${pairing.search}`, ts)).headers['set-cookie']).split(';')[0]!;
+    const pairing = new URL((JSON.parse((await send(http.port, 'POST', '/page/pair', { Authorization: `Bearer ${http.token}` })).body) as { url: string }).url);
+    const phone = String((await send(http.port, 'GET', `${pairing.pathname}${pairing.search}`, ts)).headers['set-cookie']).split(';')[0]!;
     const ended = { local: false, phone: false };
     const open = (name: 'local' | 'phone', headers: Record<string, string>) => {
-      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers }, (response) => {
+      const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers }, (response) => {
         response.resume();
         response.on('end', () => (ended[name] = true));
       });
@@ -994,21 +994,21 @@ describe('the web page routes', () => {
       stream.end();
       return stream;
     };
-    const local = open('local', { Host: `127.0.0.1:${server.port}`, Cookie: localCookie });
+    const local = open('local', { Host: `127.0.0.1:${http.port}`, Cookie: localCookie });
 
     open('phone', { ...ts, Cookie: phone });
-    await until(() => (server.clients() === 2 ? true : null));
+    await until(() => (http.clients() === 2 ? true : null));
 
     // A change that still allows the phone's host and login keeps it.
     remoteAccess = { hosts: ['other.tail.ts.net', 'pc.tail.ts.net'], logins: ['alex@example.com'] };
-    server.remoteChanged();
+    http.remoteChanged();
     await new Promise((done) => setTimeout(done, 50));
     expect(ended).toEqual({ local: false, phone: false });
 
     // A command, declared or not, whose body was still arriving when its login was removed is refused once read.
     const slowly = (path: string) => {
       let answered: { status: number; body: string } | null = null;
-      const slow = request({ host: '127.0.0.1', port: server.port, method: 'POST', path, headers: { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net', 'Content-Type': 'application/json' } }, (response) => {
+      const slow = request({ host: '127.0.0.1', port: http.port, method: 'POST', path, headers: { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net', 'Content-Type': 'application/json' } }, (response) => {
         let body = '';
 
         response.on('data', (chunk: Buffer) => (body += chunk.toString()));
@@ -1025,7 +1025,7 @@ describe('the web page routes', () => {
     await new Promise((done) => setTimeout(done, 50));
 
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: [] };
-    server.remoteChanged();
+    http.remoteChanged();
 
     for (const one of [generic, declared]) {
       one.slow.end('"page-2","name":"gh","enabled":true}');
@@ -1034,42 +1034,42 @@ describe('the web page routes', () => {
 
     await until(() => (ended.phone ? true : null));
     expect(ended.local).toBe(false);
-    expect((await send(server.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone })).status).toBe(403);
     local.destroy();
   });
 
   it('revokes every sign-in only with the hub token and ends the open pages\' streams', async () => {
     const { url, closed } = await serve();
-    const exchange = await send(server.port, 'GET', `${url.pathname}${url.search}`, {});
+    const exchange = await send(http.port, 'GET', `${url.pathname}${url.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
     let ended = false;
-    const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: cookie } }, (response) => {
+    const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => {
       response.resume();
       response.on('end', () => (ended = true));
     });
 
     stream.on('error', () => {});
     stream.end();
-    await until(() => (server.clients() === 1 ? true : null));
-    expect((await send(server.port, 'POST', '/page/revoke', { Cookie: cookie })).status).toBe(401);
+    await until(() => (http.clients() === 1 ? true : null));
+    expect((await send(http.port, 'POST', '/page/revoke', { Cookie: cookie })).status).toBe(401);
     expect(ended).toBe(false);
 
-    const revoked = await send(server.port, 'POST', '/page/revoke', { Authorization: `Bearer ${server.token}` });
+    const revoked = await send(http.port, 'POST', '/page/revoke', { Authorization: `Bearer ${http.token}` });
 
     expect(JSON.parse(revoked.body)).toEqual({ revoked: 1 });
     await until(() => (ended && closed.includes('page-1') ? true : null));
-    expect((await send(server.port, 'GET', '/v1/page/list', { Cookie: cookie })).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: cookie })).status).toBe(401);
   });
 
   it('serves hashed assets only by their hashed names', async () => {
     const { url } = await serve(undefined, undefined, (name) => pageAsset(name, dir));
-    const exchange = await send(server.port, 'GET', `${url.pathname}${url.search}`, {});
+    const exchange = await send(http.port, 'GET', `${url.pathname}${url.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
 
     for (const name of ['xterm.css', 'console.js', 'page.js', 'page.css', 'theme.css', 'codicon.css', 'codicon.ttf']) {
-      expect((await send(server.port, 'GET', `/page/${name}`, { Cookie: cookie })).status, name).toBe(404);
+      expect((await send(http.port, 'GET', `/page/${name}`, { Cookie: cookie })).status, name).toBe(404);
       const asset = PAGE_ASSETS[name]!;
-      const served = await send(server.port, 'GET', `/page/${asset.hashed}`, { Cookie: cookie });
+      const served = await send(http.port, 'GET', `/page/${asset.hashed}`, { Cookie: cookie });
 
       expect(served.status, name).toBe(200);
       expect(served.headers['cache-control']).toContain('immutable');
@@ -1080,37 +1080,37 @@ describe('the web page routes', () => {
   it('exchanges a one-time link for an HttpOnly, SameSite=Strict cookie and serves the page only with it, under its own CSP', async () => {
     const { url, posted } = await serve();
 
-    expect(url.host).toBe(`127.0.0.1:${server.port}`);
-    expect((await send(server.port, 'POST', '/page/link', {})).status).toBe(401);
+    expect(url.host).toBe(`127.0.0.1:${http.port}`);
+    expect((await send(http.port, 'POST', '/page/link', {})).status).toBe(401);
 
-    const exchange = await send(server.port, 'GET', `${url.pathname}${url.search}`, {});
+    const exchange = await send(http.port, 'GET', `${url.pathname}${url.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
 
     expect(exchange.status).toBe(303);
     expect(exchange.headers['location']).toBe('/page/');
     expect(String(exchange.headers['set-cookie'])).toMatch(/HttpOnly; SameSite=Strict; Path=\//);
-    expect((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).status).toBe(403);
-    expect((await send(server.port, 'GET', '/page/', {})).status).toBe(401);
-    expect((await send(server.port, 'GET', '/page/', { Cookie: 'sb_page=forged' })).status).toBe(401);
+    expect((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).status).toBe(403);
+    expect((await send(http.port, 'GET', '/page/', {})).status).toBe(401);
+    expect((await send(http.port, 'GET', '/page/', { Cookie: 'sb_page=forged' })).status).toBe(401);
 
-    const shown = await send(server.port, 'GET', '/page/', { Cookie: cookie });
+    const shown = await send(http.port, 'GET', '/page/', { Cookie: cookie });
 
     // The page names the build of the hub that served it.
     expect(shown).toMatchObject({ status: 200, body: '<html>page b7</html>' });
     expect(shown.headers['content-security-policy']).toContain("frame-ancestors 'none'");
-    expect((await send(server.port, 'GET', '/page/missing.js', { Cookie: cookie })).status).toBe(404);
+    expect((await send(http.port, 'GET', '/page/missing.js', { Cookie: cookie })).status).toBe(404);
     // Another name for this machine, as DNS rebinding gives, is refused even with the cookie.
-    expect((await send(server.port, 'GET', '/page/', { Cookie: cookie, Host: `evil.example:${server.port}` })).status).toBe(403);
-    expect(JSON.parse((await send(server.port, 'GET', '/v1/page/list', { Cookie: cookie })).body)).toEqual({ groups: [{ kind: 'item', title: 'T', conversations: [] }] });
-    expect((await send(server.port, 'GET', '/v1/page/list', {})).status).toBe(401);
+    expect((await send(http.port, 'GET', '/page/', { Cookie: cookie, Host: `evil.example:${http.port}` })).status).toBe(403);
+    expect(JSON.parse((await send(http.port, 'GET', '/v1/page/list', { Cookie: cookie })).body)).toEqual({ groups: [{ kind: 'item', title: 'T', conversations: [] }] });
+    expect((await send(http.port, 'GET', '/v1/page/list', {})).status).toBe(401);
   });
 
   it("gives a page stream a page key that dies with it, and takes a page's commands only from its origin, for its key and the commands a page may send", async () => {
     const { url, posted, closed, installed } = await serve();
-    const exchange = await send(server.port, 'GET', `${url.pathname}${url.search}`, {});
+    const exchange = await send(http.port, 'GET', `${url.pathname}${url.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
     const chunks: string[] = [];
-    const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: cookie } }, (response) => {
+    const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => {
       response.setEncoding('utf8');
       response.on('data', (chunk: string) => chunks.push(chunk));
     });
@@ -1120,8 +1120,8 @@ describe('the web page routes', () => {
     await until(() => (chunks.join('').includes('page-1') ? true : null));
     expect(installed).toEqual([false]);
 
-    const origin = `http://127.0.0.1:${server.port}`;
-    const post = (path: string, body: unknown, headers: Record<string, string> = { Cookie: cookie, Origin: origin }) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', ...headers }, body);
+    const origin = `http://127.0.0.1:${http.port}`;
+    const post = (path: string, body: unknown, headers: Record<string, string> = { Cookie: cookie, Origin: origin }) => send(http.port, 'POST', path, { 'Content-Type': 'application/json', ...headers }, body);
 
     expect((await post('/v1/conversation/select', { window: 'page-1', opId: 'o1', workItemId: 4 })).status).toBe(200);
     expect(posted).toEqual([{ workItemId: 4, sessionId: null }]);
@@ -1132,75 +1132,75 @@ describe('the web page routes', () => {
     expect((await post('/v1/conversation/select', { window: 'page-1', opId: 'o1', workItemId: 4 }, { Cookie: 'sb_page=forged', Origin: origin })).status).toBe(401);
     expect(posted).toHaveLength(1);
 
-    const files = await send(server.port, 'GET', '/v1/conversation/files?window=page-1&q=a', { Cookie: cookie });
+    const files = await send(http.port, 'GET', '/v1/conversation/files?window=page-1&q=a', { Cookie: cookie });
 
     expect(JSON.parse(files.body)).toEqual({ files: [{ path: 'a.ts', dir: false }] });
-    expect((await send(server.port, 'GET', '/v1/conversation/files?window=page-2&q=a', { Cookie: cookie })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/v1/conversation/files?window=page-2&q=a', { Cookie: cookie })).status).toBe(403);
 
     // The change routes: for a page key only, with the cookie, gzipped when taken, and 304 for the ETag the page holds. The handler gets the
     // query as its input and the page key from the router.
     posted.length = 0;
-    const changes = await send(server.port, 'GET', '/v1/conversation/changes?window=page-1&from=HEAD&to=worktree', { Cookie: cookie });
+    const changes = await send(http.port, 'GET', '/v1/conversation/changes?window=page-1&from=HEAD&to=worktree', { Cookie: cookie });
 
     expect(changes.status).toBe(200);
     expect(changes.headers['etag']).toBe('"e1"');
     expect(CHANGES.response.parse(JSON.parse(changes.body))).toEqual({ value: { ...CHANGED, from: 'HEAD' } });
     expect(posted.splice(0)).toEqual([{ from: 'HEAD', to: 'worktree' }]);
-    const gzipped = await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': 'gzip' });
+    const gzipped = await send(http.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': 'gzip' });
 
     expect(gzipped.headers['content-encoding']).toBe('gzip');
     // The gzipped bytes have their own strong ETag, and neither validates the other.
     expect(gzipped.headers['etag']).toBe('"e1-gzip"');
-    expect((await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'If-None-Match': '"e1-gzip"' })).status).toBe(200);
-    expect((await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': 'gzip', 'If-None-Match': '"e1"' })).status).toBe(200);
-    const unchanged = await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': 'gzip', 'If-None-Match': '"e1-gzip"' });
+    expect((await send(http.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'If-None-Match': '"e1-gzip"' })).status).toBe(200);
+    expect((await send(http.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': 'gzip', 'If-None-Match': '"e1"' })).status).toBe(200);
+    const unchanged = await send(http.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': 'gzip', 'If-None-Match': '"e1-gzip"' });
 
     // A client that refuses gzip with q=0 gets plain bytes under the plain ETag.
     for (const refused of ['gzip;q=0', 'br, gzip; q=0.0', 'GZIP;Q=0']) {
-      const plain = await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': refused });
+      const plain = await send(http.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': refused });
 
       expect(plain.headers['content-encoding']).toBeUndefined();
       expect(plain.headers['etag']).toBe('"e1"');
       expect(JSON.parse(plain.body)).toEqual(CHANGED);
     }
 
-    expect((await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': 'br;q=1, gzip;q=0.5' })).headers['content-encoding']).toBe('gzip');
+    expect((await send(http.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': 'br;q=1, gzip;q=0.5' })).headers['content-encoding']).toBe('gzip');
     expect(unchanged.status).toBe(304);
     expect(unchanged.headers['vary']).toBe('Accept-Encoding');
-    expect((await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'If-None-Match': '"e1"' })).status).toBe(304);
+    expect((await send(http.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'If-None-Match': '"e1"' })).status).toBe(304);
     // None of the refusals below reaches the handler.
     posted.length = 0;
-    expect((await send(server.port, 'GET', '/v1/conversation/changes?window=page-2', { Cookie: cookie })).status).toBe(403);
-    expect((await send(server.port, 'GET', '/v1/conversation/changes', { Cookie: cookie })).status).toBe(403);
-    expect((await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', {})).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/conversation/changes?window=page-2', { Cookie: cookie })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/v1/conversation/changes', { Cookie: cookie })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/v1/conversation/changes?window=page-1', {})).status).toBe(401);
     // A read is a GET; a post to its path is refused before its handler runs.
-    expect((await send(server.port, 'POST', '/v1/conversation/changes', { Cookie: cookie, Origin: `http://127.0.0.1:${server.port}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
+    expect((await send(http.port, 'POST', '/v1/conversation/changes', { Cookie: cookie, Origin: `http://127.0.0.1:${http.port}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
     // A read's query the declaration does not take is refused with its reason.
-    const pathless = await send(server.port, 'GET', '/v1/conversation/file?window=page-1&side=disk', { Cookie: cookie });
+    const pathless = await send(http.port, 'GET', '/v1/conversation/file?window=page-1&side=disk', { Cookie: cookie });
 
     expect([pathless.status, JSON.parse(pathless.body)]).toEqual([400, { error: 'Expected a path relative to the worktree and a side, disk or base.', code: 'invalid-input' }]);
     expect(posted).toEqual([]);
 
     // A worktree picture under the Changes routes' checks, always with the artifacts' sandbox, a PNG too.
-    const raw = await send(server.port, 'GET', '/v1/conversation/file-raw?window=page-1&path=shot.png&side=disk', { Cookie: cookie });
+    const raw = await send(http.port, 'GET', '/v1/conversation/file-raw?window=page-1&path=shot.png&side=disk', { Cookie: cookie });
 
     expect(raw.status).toBe(200);
     expect(raw.headers['content-type']).toBe('image/png');
     expect(raw.headers['content-security-policy']).toMatch(/^sandbox allow-scripts; default-src 'none'/);
     expect(raw.headers['x-content-type-options']).toBe('nosniff');
     expect(raw.body).toBe('png');
-    expect((await send(server.port, 'GET', '/v1/conversation/file-raw?window=page-1&path=notes.md&side=disk', { Cookie: cookie })).status).toBe(404);
-    expect((await send(server.port, 'GET', '/v1/conversation/file-raw?window=page-2&path=shot.png&side=disk', { Cookie: cookie })).status).toBe(403);
-    expect((await send(server.port, 'GET', '/v1/conversation/file-raw?window=page-1&path=shot.png&side=disk', {})).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/conversation/file-raw?window=page-1&path=notes.md&side=disk', { Cookie: cookie })).status).toBe(404);
+    expect((await send(http.port, 'GET', '/v1/conversation/file-raw?window=page-2&path=shot.png&side=disk', { Cookie: cookie })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/v1/conversation/file-raw?window=page-1&path=shot.png&side=disk', {})).status).toBe(401);
 
     // The diff viewer's files: kept by the browser, gzipped when taken, and only with the cookie.
-    const viewer = await send(server.port, 'GET', '/page/diff/b1/diff.js', { Cookie: cookie, 'Accept-Encoding': 'gzip' });
+    const viewer = await send(http.port, 'GET', '/page/diff/b1/diff.js', { Cookie: cookie, 'Accept-Encoding': 'gzip' });
 
     expect(viewer.headers['cache-control']).toBe('private, max-age=31536000, immutable');
     expect(viewer.headers['content-encoding']).toBe('gzip');
-    expect((await send(server.port, 'GET', '/page/diff/b1/diff.js', { Cookie: cookie })).body).toBe('plain');
-    expect((await send(server.port, 'GET', '/page/diff/b1/diff.js', { Cookie: cookie, 'Accept-Encoding': 'gzip;q=0' })).body).toBe('plain');
-    expect((await send(server.port, 'GET', '/page/diff/b1/diff.js', {})).status).toBe(401);
+    expect((await send(http.port, 'GET', '/page/diff/b1/diff.js', { Cookie: cookie })).body).toBe('plain');
+    expect((await send(http.port, 'GET', '/page/diff/b1/diff.js', { Cookie: cookie, 'Accept-Encoding': 'gzip;q=0' })).body).toBe('plain');
+    expect((await send(http.port, 'GET', '/page/diff/b1/diff.js', {})).status).toBe(401);
 
     stream.destroy();
     await until(() => (closed.includes('page-1') ? true : null));
@@ -1208,14 +1208,14 @@ describe('the web page routes', () => {
 
   it("takes a file the composer attaches only with the cookie, from its own origin, for a page key of the sign-in's own page, with or without its length and at most 10 MB", async () => {
     const { url, uploaded, uploadLogs } = await serve();
-    const cookie = String((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const cookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
     const signIn = async (headers: Record<string, string> = {}, path = '/page/link') => {
-      const link = new URL(JSON.parse((await send(server.port, 'POST', path, { Authorization: `Bearer ${server.token}` })).body).url);
+      const link = new URL(JSON.parse((await send(http.port, 'POST', path, { Authorization: `Bearer ${http.token}` })).body).url);
 
-      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+      return String((await send(http.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
     };
     const openPage = (headers: Record<string, string>) => {
-      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => response.resume());
+      const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, ...headers } }, (response) => response.resume());
 
       stream.on('error', () => {});
       stream.end();
@@ -1223,13 +1223,13 @@ describe('the web page routes', () => {
     };
     const page = openPage({ Cookie: cookie });
 
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
 
-    const origin = `http://127.0.0.1:${server.port}`;
+    const origin = `http://127.0.0.1:${http.port}`;
     const path = '/v1/conversation/upload?window=page-1&scopeGen=3&name=notes%20one.txt';
     const bytes = Buffer.from('hello');
     const sent = { key: 'page-1', remote: false, scopeGen: '3', name: 'notes one.txt', bytes: 'hello' };
-    const taken = await sendBytes(server.port, path, { Cookie: cookie, Origin: origin, 'Content-Type': 'text/plain' }, bytes);
+    const taken = await sendBytes(http.port, path, { Cookie: cookie, Origin: origin, 'Content-Type': 'text/plain' }, bytes);
 
     expect(taken.status).toBe(200);
     expect(JSON.parse(taken.body)).toEqual({ path: 'C:\\Temp\\a.txt', image: false });
@@ -1241,7 +1241,7 @@ describe('the web page routes', () => {
       [path, { Cookie: 'sb_page=forged', Origin: origin }, 401, 'unauthorized', 'signed-out'],
       [path, { Cookie: cookie }, 403, 'The page posts only from its own origin.', 'wrong-origin'],
       [path, { Cookie: cookie, Origin: 'http://127.0.0.1:8766' }, 403, 'The page posts only from its own origin.', 'wrong-origin'],
-      [path, { Cookie: cookie, Origin: `http://evil.example:${server.port}`, Host: `evil.example:${server.port}` }, 403, 'The page is served only as 127.0.0.1 or localhost.', 'address-not-allowed'],
+      [path, { Cookie: cookie, Origin: `http://evil.example:${http.port}`, Host: `evil.example:${http.port}` }, 403, 'The page is served only as 127.0.0.1 or localhost.', 'address-not-allowed'],
       [path.replace('page-1', 'page-9'), { Cookie: cookie, Origin: origin }, 403, "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", 'page-closed'],
       // Ben is signed in, but page-1 is the first sign-in's page.
       [path, { Cookie: ben, Origin: origin }, 403, "This page's connection belongs to another sign-in or address. Reload the page.", 'other-sign-in'],
@@ -1250,24 +1250,24 @@ describe('the web page routes', () => {
     ];
 
     for (const [target, headers, status, error, code] of refusals) {
-      const refused = await sendBytes(server.port, target, headers, bytes);
+      const refused = await sendBytes(http.port, target, headers, bytes);
 
       expect([refused.status, JSON.parse(refused.body)]).toEqual([status, { error, code }]);
     }
 
     expect(uploaded).toEqual([sent]);
 
-    const chunked = await sendBytes(server.port, path, { Cookie: cookie, Origin: origin }, bytes, null);
+    const chunked = await sendBytes(http.port, path, { Cookie: cookie, Origin: origin }, bytes, null);
 
     expect(chunked.status).toBe(200);
     expect(JSON.parse(chunked.body)).toEqual({ path: 'C:\\Temp\\a.txt', image: false });
-    expect((await sendBytes(server.port, `${path}&retry=1`, { Cookie: cookie, Origin: origin }, bytes)).status).toBe(200);
+    expect((await sendBytes(http.port, `${path}&retry=1`, { Cookie: cookie, Origin: origin }, bytes)).status).toBe(200);
 
-    const large = await sendBytes(server.port, path, { Cookie: cookie, Origin: origin }, Buffer.alloc(0), 10 * 1024 * 1024 + 1);
+    const large = await sendBytes(http.port, path, { Cookie: cookie, Origin: origin }, Buffer.alloc(0), 10 * 1024 * 1024 + 1);
 
     expect(large.status).toBe(413);
     expect(JSON.parse(large.body)).toEqual({ error: 'notes one.txt is larger than 10 MB.' });
-    const largeChunked = await sendBytes(server.port, path, { Cookie: cookie, Origin: origin }, Buffer.alloc(10 * 1024 * 1024 + 1), null);
+    const largeChunked = await sendBytes(http.port, path, { Cookie: cookie, Origin: origin }, Buffer.alloc(10 * 1024 * 1024 + 1), null);
 
     expect(largeChunked.status).toBe(413);
     expect(JSON.parse(largeChunked.body)).toEqual({ error: 'notes one.txt is larger than 10 MB.' });
@@ -1278,9 +1278,9 @@ describe('the web page routes', () => {
     const phone = await signIn(ts, '/page/pair');
     const phonePage = openPage({ ...ts, Cookie: phone });
 
-    await until(() => (server.clients() === 2 ? true : null));
+    await until(() => (http.clients() === 2 ? true : null));
 
-    const fromPhone = await sendBytes(server.port, path.replace('page-1', 'page-2'), { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, bytes);
+    const fromPhone = await sendBytes(http.port, path.replace('page-1', 'page-2'), { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, bytes);
 
     expect(fromPhone.status).toBe(200);
     expect(uploaded.at(-1)).toEqual({ ...sent, key: 'page-2', remote: true });
@@ -1288,7 +1288,7 @@ describe('the web page routes', () => {
     // The access and the page key are checked again once the body is read: a device remote access no longer allows, or a page closed, while its
     // file was sent is refused, and the handler never runs.
     const pending = (target: string, headers: Record<string, string>) => {
-      const outbound = request({ host: '127.0.0.1', port: server.port, method: 'POST', path: target, headers: { Host: `127.0.0.1:${server.port}`, ...headers } });
+      const outbound = request({ host: '127.0.0.1', port: http.port, method: 'POST', path: target, headers: { Host: `127.0.0.1:${http.port}`, ...headers } });
       const answered = new Promise<{ status: number; body: string }>((resolve, reject) => {
         outbound.on('response', (response) => {
           let text = '';
@@ -1305,7 +1305,7 @@ describe('the web page routes', () => {
     };
     const phoneSending = pending(path.replace('page-1', 'page-2'), { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' });
 
-    await until(() => (server.inFlight() === 1 ? true : null));
+    await until(() => (http.inFlight() === 1 ? true : null));
     remoteAccess = { hosts: [], logins: [] };
     const phoneRefused = await phoneSending.end();
 
@@ -1313,9 +1313,9 @@ describe('the web page routes', () => {
 
     const sending = pending(path, { Cookie: cookie, Origin: origin });
 
-    await until(() => (server.inFlight() === 1 ? true : null));
+    await until(() => (http.inFlight() === 1 ? true : null));
     page.destroy();
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
     const closed = await sending.end();
 
     expect([closed.status, JSON.parse(closed.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
@@ -1334,29 +1334,29 @@ describe('the web page routes', () => {
     expect(uploadLogs.join('\n')).not.toContain('notes one.txt');
     expect(uploadLogs.join('\n')).not.toContain(cookie);
     // A window's GET, or the hub token, reaches no upload: the route is the page's alone.
-    expect((await send(server.port, 'GET', path, { Cookie: cookie })).status).toBe(401);
-    expect((await sendBytes(server.port, path, { Authorization: `Bearer ${server.token}` }, bytes)).status).toBe(404);
+    expect((await send(http.port, 'GET', path, { Cookie: cookie })).status).toBe(401);
+    expect((await sendBytes(http.port, path, { Authorization: `Bearer ${http.token}` }, bytes)).status).toBe(404);
     expect(uploaded).toHaveLength(4);
 
     page.destroy();
     phonePage.destroy();
-    await until(() => (server.clients() === 0 ? true : null));
+    await until(() => (http.clients() === 0 ? true : null));
   });
 
   it("serves a page's artifact by the page key alone, only from where its page signed in, sandboxed with no network, and nothing outside its folder", async () => {
     const { url } = await serve();
-    const cookie = String((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const cookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
     // Through a remote host the page key of this computer's page is not found, and a key never opened by a page stream is none.
     const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'Tailscale-User-Login': 'alex@example.com' };
-    const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: cookie } }, (response) => response.resume());
+    const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => response.resume());
 
     stream.on('error', () => {});
     stream.end();
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
-    expect((await send(server.port, 'GET', '/v1/conversation/artifact/page-1/chat/page.html', ts)).status).toBe(404);
+    expect((await send(http.port, 'GET', '/v1/conversation/artifact/page-1/chat/page.html', ts)).status).toBe(404);
 
-    const served = await send(server.port, 'GET', '/v1/conversation/artifact/page-1/chat/page.html', {});
+    const served = await send(http.port, 'GET', '/v1/conversation/artifact/page-1/chat/page.html', {});
 
     expect(served.status).toBe(200);
     expect(served.body).toBe('<script>1</script>');
@@ -1364,35 +1364,35 @@ describe('the web page routes', () => {
     expect(served.headers['content-security-policy']).not.toContain('allow-same-origin');
     expect(served.headers['content-security-policy']).not.toContain('connect-src');
     expect(served.headers['referrer-policy']).toBe('no-referrer');
-    expect((await send(server.port, 'GET', '/v1/conversation/artifact/page-2/chat/page.html', {})).status).toBe(404);
-    expect((await send(server.port, 'GET', '/v1/conversation/artifact/page-1/..%2F..%2Fw1%2Fchat%2Fpage.html', {})).status).toBe(404);
+    expect((await send(http.port, 'GET', '/v1/conversation/artifact/page-2/chat/page.html', {})).status).toBe(404);
+    expect((await send(http.port, 'GET', '/v1/conversation/artifact/page-1/..%2F..%2Fw1%2Fchat%2Fpage.html', {})).status).toBe(404);
     // A used file's name keeps its spaces and #, encoded as the page writes them; an encoded backslash or stream is refused.
-    expect(await send(server.port, 'GET', '/v1/conversation/artifact/page-1/chat/page/my%20shot%20%231.png', {})).toMatchObject({ status: 200, body: 'png' });
-    expect((await send(server.port, 'GET', '/v1/conversation/artifact/page-1/chat%5C..%5C..%5Cw1%5Cchat%5Cpage.html', {})).status).toBe(404);
-    expect((await send(server.port, 'GET', '/v1/conversation/artifact/page-1/chat/page.html%3Ax', {})).status).toBe(404);
+    expect(await send(http.port, 'GET', '/v1/conversation/artifact/page-1/chat/page/my%20shot%20%231.png', {})).toMatchObject({ status: 200, body: 'png' });
+    expect((await send(http.port, 'GET', '/v1/conversation/artifact/page-1/chat%5C..%5C..%5Cw1%5Cchat%5Cpage.html', {})).status).toBe(404);
+    expect((await send(http.port, 'GET', '/v1/conversation/artifact/page-1/chat/page.html%3Ax', {})).status).toBe(404);
     // An external artifact is read from the handle it came with, no further than its checked size.
-    expect(await send(server.port, 'GET', '/v1/conversation/artifact/page-1/%401/report.md', {})).toMatchObject({ status: 200, body: '# Report' });
-    expect(await send(server.port, 'GET', '/v1/conversation/artifact/page-1/%401/empty.md', {})).toMatchObject({ status: 200, body: '' });
+    expect(await send(http.port, 'GET', '/v1/conversation/artifact/page-1/%401/report.md', {})).toMatchObject({ status: 200, body: '# Report' });
+    expect(await send(http.port, 'GET', '/v1/conversation/artifact/page-1/%401/empty.md', {})).toMatchObject({ status: 200, body: '' });
     stream.destroy();
-    await until(() => (server.clients() === 0 ? true : null));
-    expect((await send(server.port, 'GET', '/v1/conversation/artifact/page-1/chat/page.html', {})).status).toBe(404);
+    await until(() => (http.clients() === 0 ? true : null));
+    expect((await send(http.port, 'GET', '/v1/conversation/artifact/page-1/chat/page.html', {})).status).toBe(404);
   });
 
   it("serves no artifact file whose path was swapped for a junction out of its folder after the check", async () => {
     const { url } = await serve();
-    const cookie = String((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
-    const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: cookie } }, (response) => response.resume());
+    const cookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => response.resume());
 
     stream.on('error', () => {});
     stream.end();
-    await until(() => (server.clients() === 1 ? true : null));
-    expect(await send(server.port, 'GET', '/v1/conversation/artifact/page-1/chat/swapped.html', {})).toMatchObject({ status: 404 });
+    await until(() => (http.clients() === 1 ? true : null));
+    expect(await send(http.port, 'GET', '/v1/conversation/artifact/page-1/chat/swapped.html', {})).toMatchObject({ status: 404 });
     stream.destroy();
   });
 
   it("serves a local file a link names to the page of its own page key, with the cookie, nothing outside its folders, and a paired device only files", async () => {
     const { url } = await serve();
-    const cookie = String((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const cookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
     const folder = join(dir, 'w1');
 
     writeFileSync(join(folder, 'notes.md'), '# Notes');
@@ -1401,13 +1401,13 @@ describe('the web page routes', () => {
     writeFileSync(join(folder, 'doc.pdf'), '%PDF-1.4');
     writeFileSync(join(dir, 'secret.txt'), 'secret');
 
-    const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: cookie } }, (response) => response.resume());
+    const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => response.resume());
 
     stream.on('error', () => {});
     stream.end();
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
 
-    const get = (path: string, headers: Record<string, string> = { Cookie: cookie }) => send(server.port, 'GET', path, headers);
+    const get = (path: string, headers: Record<string, string> = { Cookie: cookie }) => send(http.port, 'GET', path, headers);
     const shown = await get('/v1/conversation/local-file?window=page-1&path=notes.md');
 
     expect(shown.status).toBe(200);
@@ -1453,8 +1453,8 @@ describe('the web page routes', () => {
     expect((await get('/v1/conversation/local-file?window=page-2&path=notes.md')).status).toBe(403);
 
     // Another browser's sign-in on this computer cannot read through this page's key.
-    const second = new URL((JSON.parse((await send(server.port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` })).body) as { url: string }).url);
-    const other = String((await send(server.port, 'GET', `${second.pathname}${second.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const second = new URL((JSON.parse((await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).body) as { url: string }).url);
+    const other = String((await send(http.port, 'GET', `${second.pathname}${second.search}`, {})).headers['set-cookie']).split(';')[0]!;
 
     expect(other).toMatch(/^sb_page=/);
     expect((await get('/v1/conversation/local-file?window=page-1&path=notes.md', { Cookie: other })).status).toBe(403);
@@ -1465,17 +1465,17 @@ describe('the web page routes', () => {
 
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
 
-    const pairing = new URL((JSON.parse((await send(server.port, 'POST', '/page/pair', { Authorization: `Bearer ${server.token}` })).body) as { url: string }).url);
-    const phone = String((await send(server.port, 'GET', `${pairing.pathname}${pairing.search}`, ts)).headers['set-cookie']).split(';')[0]!;
+    const pairing = new URL((JSON.parse((await send(http.port, 'POST', '/page/pair', { Authorization: `Bearer ${http.token}` })).body) as { url: string }).url);
+    const phone = String((await send(http.port, 'GET', `${pairing.pathname}${pairing.search}`, ts)).headers['set-cookie']).split(';')[0]!;
     const asPhone = { ...ts, Cookie: phone };
 
     expect((await get('/v1/conversation/local-file?window=page-1&path=notes.md', asPhone)).status).toBe(403);
 
-    const phoneStream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: asPhone }, (response) => response.resume());
+    const phoneStream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: asPhone }, (response) => response.resume());
 
     phoneStream.on('error', () => {});
     phoneStream.end();
-    await until(() => (server.clients() === 2 ? true : null));
+    await until(() => (http.clients() === 2 ? true : null));
 
     const onPhone = await get('/v1/conversation/local-file?window=page-2&path=notes.md', asPhone);
 
@@ -1508,24 +1508,24 @@ describe('the web page routes', () => {
 
     phoneStream.destroy();
     stream.destroy();
-    await until(() => (server.clients() === 0 ? true : null));
+    await until(() => (http.clients() === 0 ? true : null));
     expect((await get('/v1/conversation/local-file?window=page-1&path=notes.md')).status).toBe(403);
   });
 
   it("answers the local file and artifact routes through their declarations, with the page key's caller, and refuses before the handler runs", async () => {
     const { url, reads } = await serve();
-    const cookie = String((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
-    const second = new URL((JSON.parse((await send(server.port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` })).body) as { url: string }).url);
-    const other = String((await send(server.port, 'GET', `${second.pathname}${second.search}`, {})).headers['set-cookie']).split(';')[0]!;
-    const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: cookie } }, (response) => response.resume());
+    const cookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const second = new URL((JSON.parse((await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).body) as { url: string }).url);
+    const other = String((await send(http.port, 'GET', `${second.pathname}${second.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => response.resume());
 
     stream.on('error', () => {});
     stream.end();
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
     writeFileSync(join(dir, 'w1', 'notes.md'), '# Notes');
 
     const get = async (path: string, headers: Record<string, string>) => {
-      const answer = await send(server.port, 'GET', path, headers);
+      const answer = await send(http.port, 'GET', path, headers);
 
       return [answer.status, answer.status === 200 ? answer.body : JSON.parse(answer.body)];
     };
@@ -1565,25 +1565,25 @@ describe('the web page routes', () => {
     expect(await get(`${ARTIFACT.path}page-1/chat/missing.html`, {})).toEqual([404, { error: 'No such artifact here.' }]);
     expect(reads.splice(0)).toEqual([{ artifact: 'chat/missing.html', key: 'page-1', remote: false }]);
     stream.destroy();
-    await until(() => (server.clients() === 0 ? true : null));
+    await until(() => (http.clients() === 0 ? true : null));
   });
 
   it("streams a page's console only with its cookie, for its page key and shown session, and takes its keys only from the page's origin", async () => {
     const { url, posted, consoles, open } = await serve();
-    const exchange = await send(server.port, 'GET', `${url.pathname}${url.search}`, {});
+    const exchange = await send(http.port, 'GET', `${url.pathname}${url.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
 
     expect(open()).toBe('page-1');
-    expect((await send(server.port, 'GET', '/v1/conversation/console?window=page-1&sessionId=s1', {})).status).toBe(401);
-    expect((await send(server.port, 'GET', '/v1/conversation/console?window=page-1&sessionId=s1', { Cookie: cookie, Host: `evil.example:${server.port}` })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/v1/conversation/console?window=page-1&sessionId=s1', {})).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/conversation/console?window=page-1&sessionId=s1', { Cookie: cookie, Host: `evil.example:${http.port}` })).status).toBe(403);
 
-    const refused = await send(server.port, 'GET', '/v1/conversation/console?window=page-1&sessionId=other', { Cookie: cookie });
+    const refused = await send(http.port, 'GET', '/v1/conversation/console?window=page-1&sessionId=other', { Cookie: cookie });
 
     expect(refused.headers['content-type']).toBe('text/event-stream');
     expect(refused.body).toBe('event: unavailable\ndata: {"reason":"This page now shows another work item or session, so that was not done. Check what it shows and try again."}\n\n');
 
     const chunks: string[] = [];
-    const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/console?window=page-1&sessionId=s1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: cookie } }, (response) => {
+    const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/console?window=page-1&sessionId=s1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => {
       response.setEncoding('utf8');
       response.on('data', (chunk: string) => chunks.push(chunk));
     });
@@ -1596,15 +1596,15 @@ describe('the web page routes', () => {
     await until(() => (consoles.includes('closed page-1') ? true : null));
 
     // The keys come from a page that holds its page key's stream: page-2, as page-1 was opened above without one.
-    const page = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: cookie } }, (response) => response.resume());
+    const page = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => response.resume());
 
     page.on('error', () => {});
     page.end();
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
 
-    const origin = `http://127.0.0.1:${server.port}`;
+    const origin = `http://127.0.0.1:${http.port}`;
     const keys = { window: 'page-2', scopeGen: 1, opId: 'o1', sessionId: 's1', launch: 'L', data: 'x' };
-    const post = (body: unknown, headers: Record<string, string>) => send(server.port, 'POST', CONSOLE_INPUT.path, { 'Content-Type': 'application/json', ...headers }, body);
+    const post = (body: unknown, headers: Record<string, string>) => send(http.port, 'POST', CONSOLE_INPUT.path, { 'Content-Type': 'application/json', ...headers }, body);
 
     expect((await post(keys, { Cookie: cookie })).status).toBe(403);
     expect((await post(keys, { Cookie: cookie, Origin: 'http://localhost:1' })).status).toBe(403);
@@ -1614,19 +1614,19 @@ describe('the web page routes', () => {
     expect([typed.status, JSON.parse(typed.body)]).toEqual([200, { command: 'console-input' }]);
     expect(posted).toEqual([{ scopeGen: 1, opId: 'o1', sessionId: 's1', launch: 'L', data: 'x' }]);
     page.destroy();
-    await until(() => (server.clients() === 0 ? true : null));
+    await until(() => (http.clients() === 0 ? true : null));
   });
 
   it("answers a declared route only for this computer's page that owns the page key it names, and refuses a malformed body, each before its handler runs", async () => {
     const { posted } = await serve();
-    const here = `http://127.0.0.1:${server.port}`;
+    const here = `http://127.0.0.1:${http.port}`;
     const signIn = async (headers: Record<string, string> = {}, path = '/page/link') => {
-      const link = new URL(JSON.parse((await send(server.port, 'POST', path, { Authorization: `Bearer ${server.token}` })).body).url);
+      const link = new URL(JSON.parse((await send(http.port, 'POST', path, { Authorization: `Bearer ${http.token}` })).body).url);
 
-      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+      return String((await send(http.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
     };
     const openPage = (headers: Record<string, string>) => {
-      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => response.resume());
+      const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, ...headers } }, (response) => response.resume());
 
       stream.on('error', () => {});
       stream.end();
@@ -1636,9 +1636,9 @@ describe('the web page routes', () => {
     const ben = await signIn();
     const adaPage = openPage({ Cookie: ada });
 
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
 
-    const post = (path: string, headers: Record<string, string>, body: unknown) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
+    const post = (path: string, headers: Record<string, string>, body: unknown) => send(http.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
     const check = { window: 'page-1', opId: 'o1', settings: { sessions: { concurrency: 2 } } };
     const allowed = await post(SETTINGS_CHECK.path, { Cookie: ada }, check);
 
@@ -1671,11 +1671,11 @@ describe('the web page routes', () => {
       expect([refused.status, JSON.parse(refused.body)]).toEqual([400, { error: 'Expected {value, version}.', code: 'invalid-input' }]);
     }
 
-    const notJson = await sendBytes(server.port, SETTINGS_SAVE.path, { 'Content-Type': 'application/json', Origin: here, Cookie: ada }, Buffer.from('{"window":'));
+    const notJson = await sendBytes(http.port, SETTINGS_SAVE.path, { 'Content-Type': 'application/json', Origin: here, Cookie: ada }, Buffer.from('{"window":'));
 
     expect([notJson.status, JSON.parse(notJson.body)]).toEqual([400, { error: 'body is not JSON', code: 'invalid-input' }]);
     // The hub token reaches no page command.
-    expect((await send(server.port, 'POST', SETTINGS_READ.path, { Authorization: `Bearer ${server.token}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
+    expect((await send(http.port, 'POST', SETTINGS_READ.path, { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
 
     // A paired device's own page is refused a local-only route.
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['ada@example.com'] };
@@ -1683,28 +1683,28 @@ describe('the web page routes', () => {
     const phone = await signIn(ts, '/page/pair');
     const phonePage = openPage({ ...ts, Cookie: phone });
 
-    await until(() => (server.clients() === 2 ? true : null));
+    await until(() => (http.clients() === 2 ? true : null));
 
-    const remote = await send(server.port, 'POST', SETTINGS_READ.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { window: 'page-2' });
+    const remote = await send(http.port, 'POST', SETTINGS_READ.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { window: 'page-2' });
 
     expect([remote.status, JSON.parse(remote.body)]).toEqual([403, { error: 'Do this from the page on the computer that runs Switchboard.', code: 'local-only' }]);
     expect(posted).toEqual([]);
 
     adaPage.destroy();
     phonePage.destroy();
-    await until(() => (server.clients() === 0 ? true : null));
+    await until(() => (http.clients() === 0 ? true : null));
   });
 
   it("answers the list header's routes for the page that owns the page key, a paired device's included, and refuses another's key and a malformed body before the handler runs", async () => {
     const { posted } = await serve();
-    const here = `http://127.0.0.1:${server.port}`;
+    const here = `http://127.0.0.1:${http.port}`;
     const signIn = async (headers: Record<string, string> = {}, path = '/page/link') => {
-      const link = new URL(JSON.parse((await send(server.port, 'POST', path, { Authorization: `Bearer ${server.token}` })).body).url);
+      const link = new URL(JSON.parse((await send(http.port, 'POST', path, { Authorization: `Bearer ${http.token}` })).body).url);
 
-      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+      return String((await send(http.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
     };
     const openPage = (headers: Record<string, string>) => {
-      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => response.resume());
+      const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, ...headers } }, (response) => response.resume());
 
       stream.on('error', () => {});
       stream.end();
@@ -1713,9 +1713,9 @@ describe('the web page routes', () => {
     const ada = await signIn();
     const adaPage = openPage({ Cookie: ada });
 
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
 
-    const post = (path: string, headers: Record<string, string>, body: unknown) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
+    const post = (path: string, headers: Record<string, string>, body: unknown) => send(http.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
     const allowed: Array<[string, Record<string, unknown>, unknown]> = [
       [SOURCE_SET.path, { name: 'gh', enabled: false, kind: 'github' }, { name: 'gh', enabled: false }],
       [SOURCES_POLL.path, {}, {}],
@@ -1753,7 +1753,7 @@ describe('the web page routes', () => {
     }
 
     // The hub token reaches none of them.
-    expect((await send(server.port, 'POST', SOURCES_POLL.path, { Authorization: `Bearer ${server.token}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
+    expect((await send(http.port, 'POST', SOURCES_POLL.path, { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
 
     // A paired device's page may use them with its own page key, never with this computer's.
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['ada@example.com'] };
@@ -1761,9 +1761,9 @@ describe('the web page routes', () => {
     const phone = await signIn(ts, '/page/pair');
     const phonePage = openPage({ ...ts, Cookie: phone });
 
-    await until(() => (server.clients() === 2 ? true : null));
+    await until(() => (http.clients() === 2 ? true : null));
 
-    const fromPhone = (window: string) => send(server.port, 'POST', SOURCE_SET.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { window, name: 'gh', enabled: true });
+    const fromPhone = (window: string) => send(http.port, 'POST', SOURCE_SET.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { window, name: 'gh', enabled: true });
     const theirs = await fromPhone('page-1');
 
     expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
@@ -1773,19 +1773,19 @@ describe('the web page routes', () => {
 
     adaPage.destroy();
     phonePage.destroy();
-    await until(() => (server.clients() === 0 ? true : null));
+    await until(() => (http.clients() === 0 ? true : null));
   });
 
   it("answers the New session form's routes for the page that owns the page key, telling each whether it came through a remote host whatever the body says, and refuses before the handler runs", async () => {
     const { posted, contexts } = await serve();
-    const here = `http://127.0.0.1:${server.port}`;
+    const here = `http://127.0.0.1:${http.port}`;
     const signIn = async (headers: Record<string, string> = {}, path = '/page/link') => {
-      const link = new URL(JSON.parse((await send(server.port, 'POST', path, { Authorization: `Bearer ${server.token}` })).body).url);
+      const link = new URL(JSON.parse((await send(http.port, 'POST', path, { Authorization: `Bearer ${http.token}` })).body).url);
 
-      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+      return String((await send(http.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
     };
     const openPage = (headers: Record<string, string>) => {
-      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => response.resume());
+      const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, ...headers } }, (response) => response.resume());
 
       stream.on('error', () => {});
       stream.end();
@@ -1794,9 +1794,9 @@ describe('the web page routes', () => {
     const ada = await signIn();
     const adaPage = openPage({ Cookie: ada });
 
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
 
-    const post = (path: string, headers: Record<string, string>, body: unknown) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
+    const post = (path: string, headers: Record<string, string>, body: unknown) => send(http.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
     const allowed: Array<[string, Record<string, unknown>, unknown]> = [
       [PROVIDER_LIST.path, {}, {}],
       [FOLDERS.path, {}, { path: null }],
@@ -1839,7 +1839,7 @@ describe('the web page routes', () => {
 
     expect(posted).toEqual([]);
     // The hub token reaches none of them.
-    expect((await send(server.port, 'POST', PROVIDER_LIST.path, { Authorization: `Bearer ${server.token}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
+    expect((await send(http.port, 'POST', PROVIDER_LIST.path, { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
 
     // A paired device's page may use them with its own page key, never with this computer's, and its handlers learn it is remote.
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['ada@example.com'] };
@@ -1847,9 +1847,9 @@ describe('the web page routes', () => {
     const phone = await signIn(ts, '/page/pair');
     const phonePage = openPage({ ...ts, Cookie: phone });
 
-    await until(() => (server.clients() === 2 ? true : null));
+    await until(() => (http.clients() === 2 ? true : null));
 
-    const fromPhone = (window: string) => send(server.port, 'POST', FOLDERS.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { window, remote: false });
+    const fromPhone = (window: string) => send(http.port, 'POST', FOLDERS.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { window, remote: false });
     const theirs = await fromPhone('page-1');
 
     expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
@@ -1859,19 +1859,19 @@ describe('the web page routes', () => {
 
     adaPage.destroy();
     phonePage.destroy();
-    await until(() => (server.clients() === 0 ? true : null));
+    await until(() => (http.clients() === 0 ? true : null));
   });
 
   it("answers the shown work item's routes for the page that owns the page key, with the parsed input and the page key from the router, and refuses before the handler runs", async () => {
     const { posted, contexts } = await serve();
-    const here = `http://127.0.0.1:${server.port}`;
+    const here = `http://127.0.0.1:${http.port}`;
     const signIn = async (headers: Record<string, string> = {}, path = '/page/link') => {
-      const link = new URL(JSON.parse((await send(server.port, 'POST', path, { Authorization: `Bearer ${server.token}` })).body).url);
+      const link = new URL(JSON.parse((await send(http.port, 'POST', path, { Authorization: `Bearer ${http.token}` })).body).url);
 
-      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+      return String((await send(http.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
     };
     const openPage = (headers: Record<string, string>) => {
-      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => response.resume());
+      const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, ...headers } }, (response) => response.resume());
 
       stream.on('error', () => {});
       stream.end();
@@ -1880,9 +1880,9 @@ describe('the web page routes', () => {
     const ada = await signIn();
     const adaPage = openPage({ Cookie: ada });
 
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
 
-    const post = (path: string, headers: Record<string, string>, body: unknown) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
+    const post = (path: string, headers: Record<string, string>, body: unknown) => send(http.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
     const allowed: Array<[string, Record<string, unknown>, unknown]> = [
       [SELECT.path, { opId: 'o1', workItemId: 4 }, { workItemId: 4, sessionId: null }],
       [SELECT.path, { opId: 'o2', scopeGen: 3, workItemId: 4, sessionId: 's2' }, { workItemId: 4, sessionId: 's2' }],
@@ -1944,7 +1944,7 @@ describe('the web page routes', () => {
 
     expect(posted).toEqual([]);
     // The hub token reaches none of them.
-    expect((await send(server.port, 'POST', SELECT.path, { Authorization: `Bearer ${server.token}`, 'Content-Type': 'application/json' }, { window: 'page-1', workItemId: 4 })).status).toBe(404);
+    expect((await send(http.port, 'POST', SELECT.path, { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, { window: 'page-1', workItemId: 4 })).status).toBe(404);
 
     // A paired device's page may use them with its own page key, never with this computer's.
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['ada@example.com'] };
@@ -1952,9 +1952,9 @@ describe('the web page routes', () => {
     const phone = await signIn(ts, '/page/pair');
     const phonePage = openPage({ ...ts, Cookie: phone });
 
-    await until(() => (server.clients() === 2 ? true : null));
+    await until(() => (http.clients() === 2 ? true : null));
 
-    const fromPhone = (window: string) => send(server.port, 'POST', SELECT.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { window, opId: 'o1', workItemId: 4 });
+    const fromPhone = (window: string) => send(http.port, 'POST', SELECT.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { window, opId: 'o1', workItemId: 4 });
     const theirs = await fromPhone('page-1');
 
     expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
@@ -1964,19 +1964,19 @@ describe('the web page routes', () => {
 
     adaPage.destroy();
     phonePage.destroy();
-    await until(() => (server.clients() === 0 ? true : null));
+    await until(() => (http.clients() === 0 ? true : null));
   });
 
   it("answers the list rows' routes for the page that owns the page key, with the parsed input, and refuses before the handler runs", async () => {
     const { posted, contexts } = await serve();
-    const here = `http://127.0.0.1:${server.port}`;
+    const here = `http://127.0.0.1:${http.port}`;
     const signIn = async (headers: Record<string, string> = {}, path = '/page/link') => {
-      const link = new URL(JSON.parse((await send(server.port, 'POST', path, { Authorization: `Bearer ${server.token}` })).body).url);
+      const link = new URL(JSON.parse((await send(http.port, 'POST', path, { Authorization: `Bearer ${http.token}` })).body).url);
 
-      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+      return String((await send(http.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
     };
     const openPage = (headers: Record<string, string>) => {
-      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => response.resume());
+      const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, ...headers } }, (response) => response.resume());
 
       stream.on('error', () => {});
       stream.end();
@@ -1985,9 +1985,9 @@ describe('the web page routes', () => {
     const ada = await signIn();
     const adaPage = openPage({ Cookie: ada });
 
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
 
-    const post = (path: string, headers: Record<string, string>, body: unknown) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
+    const post = (path: string, headers: Record<string, string>, body: unknown) => send(http.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
     const allowed: Array<[string, Record<string, unknown>, unknown]> = [
       [ROW_ACTION.path, { scopeGen: 3, opId: 'o1', workItemId: 4, id: 'approve' }, { scopeGen: 3, opId: 'o1', workItemId: 4, id: 'approve' }],
       // A field the declaration does not name, such as an action type, is dropped: a control is named by its ID, which outranks a label.
@@ -2068,9 +2068,9 @@ describe('the web page routes', () => {
     const phone = await signIn(ts, '/page/pair');
     const phonePage = openPage({ ...ts, Cookie: phone });
 
-    await until(() => (server.clients() === 2 ? true : null));
+    await until(() => (http.clients() === 2 ? true : null));
 
-    const fromPhone = (path: string, body: Record<string, unknown>) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, body);
+    const fromPhone = (path: string, body: Record<string, unknown>) => send(http.port, 'POST', path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, body);
     const theirs = await fromPhone(ROW_ACTION.path, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, id: 'approve' });
 
     expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
@@ -2087,19 +2087,19 @@ describe('the web page routes', () => {
 
     adaPage.destroy();
     phonePage.destroy();
-    await until(() => (server.clients() === 0 ? true : null));
+    await until(() => (http.clients() === 0 ? true : null));
   });
 
   it("answers the shown session's routes for the page that owns the page key, with the parsed input, and refuses before the handler runs", async () => {
     const { posted, contexts } = await serve();
-    const here = `http://127.0.0.1:${server.port}`;
+    const here = `http://127.0.0.1:${http.port}`;
     const signIn = async (headers: Record<string, string> = {}, path = '/page/link') => {
-      const link = new URL(JSON.parse((await send(server.port, 'POST', path, { Authorization: `Bearer ${server.token}` })).body).url);
+      const link = new URL(JSON.parse((await send(http.port, 'POST', path, { Authorization: `Bearer ${http.token}` })).body).url);
 
-      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+      return String((await send(http.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
     };
     const openPage = (headers: Record<string, string>) => {
-      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => response.resume());
+      const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, ...headers } }, (response) => response.resume());
 
       stream.on('error', () => {});
       stream.end();
@@ -2109,9 +2109,9 @@ describe('the web page routes', () => {
     const ben = await signIn();
     const adaPage = openPage({ Cookie: ada });
 
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
 
-    const post = (path: string, headers: Record<string, string>, body: unknown) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
+    const post = (path: string, headers: Record<string, string>, body: unknown) => send(http.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
     const message = { scopeGen: 3, opId: 'o1', sessionId: 's1', launch: 'L', text: 'Ship it' };
     const card = { card: 'reply:r1', slug: 'port-choice', letters: ['A'], other: '' };
     const read = { scopeGen: 3, sessionId: 's1' };
@@ -2239,9 +2239,9 @@ describe('the web page routes', () => {
     const phone = await signIn(ts, '/page/pair');
     const phonePage = openPage({ ...ts, Cookie: phone });
 
-    await until(() => (server.clients() === 2 ? true : null));
+    await until(() => (http.clients() === 2 ? true : null));
 
-    const fromPhone = (path: string, body: Record<string, unknown>) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, body);
+    const fromPhone = (path: string, body: Record<string, unknown>) => send(http.port, 'POST', path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, body);
     const theirs = await fromPhone(SEND.path, page(message));
 
     expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
@@ -2256,19 +2256,19 @@ describe('the web page routes', () => {
 
     adaPage.destroy();
     phonePage.destroy();
-    await until(() => (server.clients() === 0 ? true : null));
+    await until(() => (http.clients() === 0 ? true : null));
   });
 
   it("answers the worktree's routes for the page that owns the page key, with the parsed input, and refuses before the handler runs", async () => {
     const { posted, contexts } = await serve();
-    const here = `http://127.0.0.1:${server.port}`;
+    const here = `http://127.0.0.1:${http.port}`;
     const signIn = async (headers: Record<string, string> = {}, path = '/page/link') => {
-      const link = new URL(JSON.parse((await send(server.port, 'POST', path, { Authorization: `Bearer ${server.token}` })).body).url);
+      const link = new URL(JSON.parse((await send(http.port, 'POST', path, { Authorization: `Bearer ${http.token}` })).body).url);
 
-      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+      return String((await send(http.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
     };
     const openPage = (headers: Record<string, string>) => {
-      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => response.resume());
+      const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, ...headers } }, (response) => response.resume());
 
       stream.on('error', () => {});
       stream.end();
@@ -2278,9 +2278,9 @@ describe('the web page routes', () => {
     const ben = await signIn();
     const adaPage = openPage({ Cookie: ada });
 
-    await until(() => (server.clients() === 1 ? true : null));
+    await until(() => (http.clients() === 1 ? true : null));
 
-    const post = (headers: Record<string, string>, body: unknown) => send(server.port, 'POST', MARK_VIEWED.path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
+    const post = (headers: Record<string, string>, body: unknown) => send(http.port, 'POST', MARK_VIEWED.path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
     const tick = { scopeGen: 3, opId: 'o1', path: 'src/a.ts', hash: 'd'.repeat(40), viewed: true };
     const ticked = await post({ Cookie: ada }, { window: 'page-1', ...tick, from: 'HEAD', to: 'worktree' });
 
@@ -2308,7 +2308,7 @@ describe('the web page routes', () => {
     }
 
     // A read takes its page key from its query, refused for another sign-in's key or one no page holds.
-    const read = (path: string, headers: Record<string, string>) => send(server.port, 'GET', path, { Host: `127.0.0.1:${server.port}`, ...headers });
+    const read = (path: string, headers: Record<string, string>) => send(http.port, 'GET', path, { Host: `127.0.0.1:${http.port}`, ...headers });
 
     expect((await read('/v1/conversation/changes?window=page-1', { Cookie: ben })).status).toBe(403);
     expect((await read('/v1/conversation/changes?window=page-9', { Cookie: ada })).status).toBe(403);
@@ -2321,7 +2321,7 @@ describe('the web page routes', () => {
     const phone = await signIn(ts, '/page/pair');
     const phonePage = openPage({ ...ts, Cookie: phone });
 
-    await until(() => (server.clients() === 2 ? true : null));
+    await until(() => (http.clients() === 2 ? true : null));
 
     const phoneRead = await read('/v1/conversation/changes?window=page-2&from=base&to=worktree', { ...ts, Cookie: phone });
 
@@ -2331,6 +2331,6 @@ describe('the web page routes', () => {
 
     adaPage.destroy();
     phonePage.destroy();
-    await until(() => (server.clients() === 0 ? true : null));
+    await until(() => (http.clients() === 0 ? true : null));
   });
 });

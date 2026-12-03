@@ -11,7 +11,7 @@ import { nodeGit } from '../git/command.js';
 import type { Git, GitResult } from '../git/command.js';
 import { outOfScope, scopeChanged } from '../access/pageScopes.js';
 import type { PageScope } from '../access/pageScopes.js';
-import type { FileReply, Refusal, RouteReply } from '../routes/server.js';
+import type { FileReply, Refusal, RouteReply } from '../routes/http.js';
 import { DIFF_EXPECTED, FILE_EXPECTED, RANGE_EXPECTED, VIEWED_EXPECTED } from '@switchboard/protocol/changeRoutes';
 import type { ViewedTick } from '@switchboard/protocol/changeRoutes';
 

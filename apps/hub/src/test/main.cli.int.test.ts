@@ -22,19 +22,19 @@ describe('hub entry point', () => {
     expect((await start('report', 'handled', 's1').exited).code).toBe(1);
     expect((await start('report', 'handled', 's1', 'https://github.com/o/r/issues/7').exited).code).toBe(2);
     const bodies: unknown[] = [];
-    const server = createServer((req, res) => {
+    const httpServer = createServer((req, res) => {
       let body = '';
       req.on('data', (chunk: Buffer) => (body += chunk.toString('utf8')));
       req.on('end', () => {
-        if (req.method === 'GET') { res.end(JSON.stringify({ hub: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid })); return; }
+        if (req.method === 'GET') { res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid })); return; }
         expect(req.url).toBe('/handled');
         const parsed = JSON.parse(body) as { releaseKey: string | null };
         bodies.push(parsed);
         res.end(JSON.stringify({ assignmentKey: parsed.releaseKey === null ? 'I:A' : null }));
       });
     });
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-    const { port } = server.address() as AddressInfo;
+    await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
+    const { port } = httpServer.address() as AddressInfo;
     mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
     writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
     try {
@@ -45,30 +45,30 @@ describe('hub entry point', () => {
       expect(bodies[0]).toEqual({ sessionId: 's1', url: 'https://github.com/o/r/issues/7', releaseKey: null, nativeSessionId: 'native' });
       expect(bodies[1]).toMatchObject({ releaseKey: 'I:A' });
     } finally {
-      await new Promise<void>((done) => server.close(() => done()));
+      await new Promise<void>((done) => httpServer.close(() => done()));
     }
   });
 
   it('waits longer than a second for a slow hub to answer its status check', async () => {
-    const server = createServer((req, res) => {
+    const httpServer = createServer((req, res) => {
       if (req.method === 'GET') {
-        setTimeout(() => res.end(JSON.stringify({ hub: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid })), 1500);
+        setTimeout(() => res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid })), 1500);
         return;
       }
 
       req.resume();
       req.on('end', () => res.end('{}'));
     });
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-    const { port } = server.address() as AddressInfo;
+    await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
+    const { port } = httpServer.address() as AddressInfo;
     mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
     writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     try {
       expect(await start('report', 'stage', 's1', 'Planning').exited).toMatchObject({ code: 0, stdout: 'recorded\n' });
     } finally {
-      server.closeAllConnections();
-      server.close();
+      httpServer.closeAllConnections();
+      httpServer.close();
     }
   });
 
@@ -77,7 +77,7 @@ describe('hub entry point', () => {
     const fake = (answer: number, token: string) =>
       createServer((req, res) => {
         if (req.method === 'GET') {
-          res.end(JSON.stringify({ hub: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
+          res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
           return;
         }
 
@@ -95,9 +95,9 @@ describe('hub entry point', () => {
     const servers = [fake(503, 'old'), fake(200, 'new')];
     const ports: number[] = [];
 
-    for (const server of servers) {
-      await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-      ports.push((server.address() as AddressInfo).port);
+    for (const httpServer of servers) {
+      await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
+      ports.push((httpServer.address() as AddressInfo).port);
     }
 
     mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
@@ -107,9 +107,9 @@ describe('hub entry point', () => {
       expect(await start('report', 'stage', 's1', 'Planning').exited).toMatchObject({ code: 0, stdout: 'recorded\n' });
       expect(posts).toEqual(['old 503', 'new 200']);
     } finally {
-      for (const server of servers) {
-        server.closeAllConnections();
-        server.close();
+      for (const httpServer of servers) {
+        httpServer.closeAllConnections();
+        httpServer.close();
       }
     }
   });
@@ -128,12 +128,12 @@ describe('hub entry point', () => {
 
   it("sends the reporting Claude copy from CLAUDE_CODE_SESSION_ID, and prints the hub's refusal (PRD R78)", async () => {
     const bodies: unknown[] = [];
-    const server = createServer((req, res) => {
+    const httpServer = createServer((req, res) => {
       let text = '';
       req.on('data', (chunk: Buffer) => (text += chunk.toString('utf8')));
       req.on('end', () => {
         if (req.method === 'GET') {
-          res.end(JSON.stringify({ hub: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
+          res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
           return;
         }
 
@@ -142,8 +142,8 @@ describe('hub entry point', () => {
         res.end(JSON.stringify({ error: 'Session old was replaced by fork new, so the report was not recorded.' }));
       });
     });
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-    const { port } = server.address() as AddressInfo;
+    await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
+    const { port } = httpServer.address() as AddressInfo;
     mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
     writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
@@ -157,7 +157,7 @@ describe('hub entry point', () => {
         { sessionId: 's1', kind: 'stage', stage: 'Planning' },
       ]);
     } finally {
-      server.close();
+      httpServer.close();
     }
   });
 
@@ -174,12 +174,12 @@ describe('hub entry point', () => {
       { status: 200, body: { key: 'adhoc 4', already: true, contract: 'Report to Switchboard with these commands:' } },
       { status: 409, body: { error: 'This session is a copy of adhoc 4, which Switchboard continues in its latest copy.' } },
     ];
-    const server = createServer((req, res) => {
+    const httpServer = createServer((req, res) => {
       let text = '';
       req.on('data', (chunk: Buffer) => (text += chunk.toString('utf8')));
       req.on('end', () => {
         if (req.method === 'GET') {
-          res.end(JSON.stringify({ hub: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
+          res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
           return;
         }
 
@@ -189,8 +189,8 @@ describe('hub entry point', () => {
         res.end(JSON.stringify(reply.body));
       });
     });
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-    const { port } = server.address() as AddressInfo;
+    await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
+    const { port } = httpServer.address() as AddressInfo;
     mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
     writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
@@ -204,7 +204,7 @@ describe('hub entry point', () => {
       expect(bodies.map((entry) => (entry as { body: { title: string } }).body.title)).toEqual(['Fix the badge', 'Again', 'Copy']);
       expect(bodies[0]).toEqual({ path: '/register', body: { nativeSessionId: native.CLAUDE_CODE_SESSION_ID, title: 'Fix the badge' } });
     } finally {
-      server.close();
+      httpServer.close();
     }
   });
 
@@ -217,12 +217,12 @@ describe('hub entry point', () => {
     expect(await down.exited).toMatchObject({ code: 0, stdout: 'The Switchboard hub is not running. Press Enter to try again, or close this terminal.\r\n' });
 
     const bodies: unknown[] = [];
-    const server = createServer((req, res) => {
+    const httpServer = createServer((req, res) => {
       let text = '';
       req.on('data', (chunk: Buffer) => (text += chunk.toString('utf8')));
       req.on('end', () => {
         if (req.method === 'GET') {
-          res.end(JSON.stringify({ hub: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
+          res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
           return;
         }
 
@@ -231,8 +231,8 @@ describe('hub entry point', () => {
         res.end(JSON.stringify({ error: 'Session abc is still ending; try again.' }));
       });
     });
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-    const { port } = server.address() as AddressInfo;
+    await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
+    const { port } = httpServer.address() as AddressInfo;
     mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
     writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
@@ -257,7 +257,7 @@ describe('hub entry point', () => {
         { path: '/attach', body: { sessionId: 's1' } },
       ]);
     } finally {
-      server.close();
+      httpServer.close();
     }
   });
 
@@ -272,12 +272,12 @@ describe('hub entry point', () => {
       { status: 404, body: { error: 'No held session nope.' } },
       { status: 200, body: { stopped: 's1' } },
     ];
-    const server = createServer((req, res) => {
+    const httpServer = createServer((req, res) => {
       let text = '';
       req.on('data', (chunk: Buffer) => (text += chunk.toString('utf8')));
       req.on('end', () => {
         if (req.method === 'GET') {
-          res.end(JSON.stringify({ hub: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
+          res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
           return;
         }
 
@@ -287,8 +287,8 @@ describe('hub entry point', () => {
         res.end(JSON.stringify(reply.body));
       });
     });
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-    const { port } = server.address() as AddressInfo;
+    await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
+    const { port } = httpServer.address() as AddressInfo;
     mkdirSync(dirname(hubRecordPath(home)), { recursive: true });
     writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
@@ -302,7 +302,7 @@ describe('hub entry point', () => {
         { path: '/holder/stop', body: { id: 's1' } },
       ]);
     } finally {
-      server.close();
+      httpServer.close();
     }
   });
 

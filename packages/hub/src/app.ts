@@ -20,8 +20,8 @@ import { checkErrors, configOf, filePluginPaths, noKind, pluginPaths, readSettin
 import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
 import type { HubApp } from './lifecycle/serve.js';
-import { doneOr, handleArtifact, handleFileRoute, handleRoute, handleUpload } from './routes/server.js';
-import type { ReplyTo, RouteHandler, RouteReply } from './routes/server.js';
+import { doneOr, handleArtifact, handleFileRoute, handleRoute, handleUpload } from './routes/http.js';
+import type { ReplyTo, RouteHandler, RouteReply } from './routes/http.js';
 import { BUILT_IN_PROVIDERS, Runtime } from './runtime.js';
 import type { ReportBody, RuntimeDeps } from './runtime.js';
 import { ConversationService, claudePaths } from './conversation/conversation.js';
@@ -62,7 +62,7 @@ import { localFileRoutes } from './files/localFileRoutes.js';
 import { ARTIFACT } from '@switchboard/core/fileRoutes';
 import { spawnEnvironment } from './lifecycle/processEnvironment.js';
 import { PageTargets } from './alerts/pageTargets.js';
-import type { PageBrowser } from './routes/server.js';
+import type { PageBrowser } from './routes/http.js';
 import { BOARD_TICKETS, IFRAME, SNOOZE, SNOOZED, UNSNOOZE } from '@switchboard/core';
 import { handleExtensionRoute } from './routes/extension.js';
 import type { ExtensionRouteHandler } from './routes/extension.js';
@@ -523,7 +523,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   const conversation: ConversationService = new ConversationService({
     activity,
     reports: deps.reports,
-    adapters: changed => [new CodexConversationAdapter({ server: runtime.codexServer, runner: runtime.codexAppServer, store, now: deps.now, newId: randomUUID, log: deps.log, requestsChanged: () => conversation.sessionsChanged(), providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }) }, changed)],
+    adapters: changed => [new CodexConversationAdapter({ appServer: runtime.appServer, runner: runtime.codexAppServer, store, now: deps.now, newId: randomUUID, log: deps.log, requestsChanged: () => conversation.sessionsChanged(), providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }) }, changed)],
     store,
     pageScopes: scopes,
     switchboardFolder: switchboardFolder,

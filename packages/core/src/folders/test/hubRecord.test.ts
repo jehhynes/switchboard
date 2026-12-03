@@ -42,8 +42,8 @@ describe('parseHubRecord', () => {
 
 describe('parseHubIdentity', () => {
   it('reads an identity', () => {
-    expect(parseHubIdentity('{"hub":"switchboard","protocol":1,"version":"0.1.0","pid":7}')).toEqual({
-      hub: 'switchboard',
+    expect(parseHubIdentity('{"server":"switchboard","protocol":1,"version":"0.1.0","pid":7}')).toEqual({
+      server: 'switchboard',
       protocol: 1,
       version: '0.1.0',
       pid: 7,
@@ -53,8 +53,8 @@ describe('parseHubIdentity', () => {
   it.each([
     ['text', 'not json'],
     ['a missing hub', '{"protocol":1,"version":"0.1.0","pid":7}'],
-    ['a zero pid', '{"hub":"switchboard","protocol":1,"version":"0.1.0","pid":0}'],
-    ['a missing version', '{"hub":"switchboard","protocol":1,"pid":7}'],
+    ['a zero pid', '{"server":"switchboard","protocol":1,"version":"0.1.0","pid":0}'],
+    ['a missing version', '{"server":"switchboard","protocol":1,"pid":7}'],
   ])('rejects %s', (_, text) => {
     expect(parseHubIdentity(text)).toBeNull();
   });

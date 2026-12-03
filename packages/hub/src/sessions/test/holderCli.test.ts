@@ -336,7 +336,7 @@ describe('hub.js holder (architecture.md § Visibility of held sessions)', () =>
 
 describe('connectHolder', () => {
   let temp: ReturnType<typeof tempHome>;
-  let server: Server | null = null;
+  let socketServer: Server | null = null;
 
   beforeEach(() => {
     temp = tempHome();
@@ -344,14 +344,14 @@ describe('connectHolder', () => {
   });
 
   afterEach(async () => {
-    await new Promise<void>((done) => (server === null ? done() : server.close(() => done())));
-    server = null;
+    await new Promise<void>((done) => (socketServer === null ? done() : socketServer.close(() => done())));
+    socketServer = null;
     temp.remove();
   });
 
   /** A loopback holder that welcomes as `pid` with protocol 7 and answers `list`. */
   async function holder(pid: number): Promise<number> {
-    server = createServer((socket) => {
+    socketServer = createServer((socket) => {
       socket.on('data', (chunk) => {
         for (const line of chunk.toString('utf8').split('\n').filter((one) => one !== '')) {
           const message = JSON.parse(line) as { type: string; id?: number };
@@ -364,9 +364,9 @@ describe('connectHolder', () => {
         }
       });
     });
-    await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done));
+    await new Promise<void>((done) => socketServer!.listen(0, '127.0.0.1', done));
 
-    return (server!.address() as AddressInfo).port;
+    return (socketServer!.address() as AddressInfo).port;
   }
 
   const writeRecord = (port: number, pid: number) => writeFileSync(recordPath(join(temp.home, '.switchboard')), JSON.stringify({ protocol: 7, build: 'old', port, token: 't', pid, startedAt: '2026-11-18T00:00:00.000Z' }));
@@ -391,8 +391,8 @@ describe('connectHolder', () => {
     writeRecord(port, 4243);
     expect(await connectHolder(join(temp.home, '.switchboard'))).toBeNull();
 
-    await new Promise<void>((done) => server!.close(() => done()));
-    server = null;
+    await new Promise<void>((done) => socketServer!.close(() => done()));
+    socketServer = null;
     expect(await connectHolder(join(temp.home, '.switchboard'))).toBeNull();
   });
 });

@@ -59,7 +59,7 @@ let scopeGen = 0;
 const write = (res, type, data) => res.write('event: ' + type + '\ndata: ' + JSON.stringify({ type, ...data }) + '\n\n');
 const hello = (res, id) => write(res, 'hello', { key: res.key, groups, scope: id === null ? null : scopeOf(id), sessions: id === null ? [] : [session(id)], items: id === null ? [] : items(id), more: false, state: null, artifacts: [], unread: 0 });
 const assetOf = (name) => Object.values(PAGE_ASSETS).find((one) => one.hashed === name) ?? (PAGE_ASSETS[name]?.hashed === undefined ? PAGE_ASSETS[name] : undefined);
-const server = createServer(async (req, res) => {
+const httpServer = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
 
   if (url.pathname === '/__drop') {
@@ -180,9 +180,9 @@ setInterval(() => {
   if (!mode.silent) for (const stream of streams) stream.write('event: tick\ndata: {}\n\n');
 }, 15_000).unref();
 
-await new Promise((done) => server.listen(0, '127.0.0.1', done));
+await new Promise((done) => httpServer.listen(0, '127.0.0.1', done));
 
-const base = 'http://127.0.0.1:' + server.address().port + '/page/';
+const base = 'http://127.0.0.1:' + httpServer.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-offline-check-'));
 const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank']);
 const PHONE = { width: 393, height: 793, deviceScaleFactor: 2, mobile: true };
@@ -863,7 +863,7 @@ try {
   socket.close();
 } finally {
   await stopBrowser(launch.browser, launch.exited);
-  server.close();
+  httpServer.close();
   removeTemp(dir);
 }
 

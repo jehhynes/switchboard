@@ -10,7 +10,7 @@ import { createHubApp, parseAction, parseReport } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToHub } from '../lifecycle/client.js';
-import { listenHub } from '../routes/server.js';
+import { listenHttp } from '../routes/http.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';

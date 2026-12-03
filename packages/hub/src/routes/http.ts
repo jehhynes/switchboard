@@ -8,7 +8,7 @@ import { pipeline } from 'node:stream';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { BROWSER_EXTENSION_ID, REFUSAL } from '@switchboard/core';
 import { EXTENSION_PATH } from '@switchboard/core';
-import type { HubIdentity, Route } from '@switchboard/core';
+import type { ServerIdentity, Route } from '@switchboard/core';
 import type { ArtifactRoute, FileRoute, RefusalCode, UploadRoute } from '@switchboard/core/route';
 import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
 import type { DeviceView, Pairing } from '@switchboard/core/deviceRoutes';
@@ -155,8 +155,8 @@ export function handleArtifact(route: ArtifactRoute, find: (name: string, contex
   };
 }
 
-export interface HubServerOptions {
-  identity: HubIdentity;
+export interface HttpServerOptions {
+  identity: ServerIdentity;
   onShutdown(): void;
   log?(line: string, level?: LogLevel): void;
   /** `POST /restart`, from `hub.js restart`: restarts the hub onto the installed build once it is quiet (architecture.md § Hub lifecycle). */
@@ -234,7 +234,7 @@ const HUB_PAGE_ROUTES = new Set(['/page/link', '/page/revoke', '/page/pair', '/p
 /** Why a pairing link cannot be made with no remote host and login. */
 export const REMOTE_OFF = 'Pairing a device needs remote access: turn on Tailscale, or set the allowed hosts and logins, on the Devices page of Settings, and run tailscale serve.';
 
-export interface HubServer {
+export interface HttpServer {
   pageUrl(): Promise<string>;
   port: number;
   token: string;
@@ -347,7 +347,7 @@ function jsonCompressed(request: IncomingMessage, response: ServerResponse, repl
  * Loopback HTTP server. `/hub` is public identity; everything else requires the token from `hub.json`.
  * An open event stream marks a connected client and holds off idle exit.
  */
-export function listenHub(options: HubServerOptions): Promise<HubServer> {
+export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
   const token = randomBytes(32).toString('hex');
   const expected = Buffer.from(`Bearer ${token}`);
   const now = options.now ?? Date.now;
@@ -1038,7 +1038,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       });
     });
 
-  const server = createServer((request, response) => {
+  const httpServer = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     const path = url.pathname;
 
@@ -1126,12 +1126,12 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
   heartbeat.unref();
 
   return new Promise((resolve, reject) => {
-    server.once('error', (error) => {
+    httpServer.once('error', (error) => {
       clearInterval(heartbeat);
       reject(error);
     });
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
+    httpServer.listen(0, '127.0.0.1', () => {
+      const address = httpServer.address();
       const port = typeof address === 'object' && address !== null ? address.port : 0;
 
       controlPort = port;
@@ -1209,8 +1209,8 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
               }
             };
 
-            server.close(closed);
-            server.closeAllConnections();
+            httpServer.close(closed);
+            httpServer.closeAllConnections();
             pageServer?.close(closed);
             pageServer?.closeAllConnections();
           }),

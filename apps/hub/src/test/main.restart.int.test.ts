@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { hubBundlePath, hubLogPath, hubRecordPath, switchboardFolderOf } from '@switchboard/core';
-import { buildOf, serveHub, vscodeSettingsPath } from '@switchboard/hub';
+import { buildOf, runServer, vscodeSettingsPath } from '@switchboard/hub';
 import { describe, expect, it } from 'vitest';
 import { main, home, useTestHome, writeBuildFolder, start, launch, record, recorded, until, stopAndWait, pageStreamStatus, pageCookie, get, hubLog } from './hubProcess.js';
 
@@ -91,7 +91,7 @@ describe('hub entry point', () => {
         return;
       }
 
-      res.end(JSON.stringify({ hub: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
+      res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
     });
 
     await new Promise<void>((done) => fakeHub.listen(0, '127.0.0.1', done));
@@ -115,7 +115,7 @@ describe('hub entry point', () => {
     expect(record()).toBeNull();
     expect(await Promise.race([waiting.then(() => 'waiting'), installing.exited.then(() => 'exited')])).toBe('waiting');
 
-    const successor = await serveHub({ home, version: 'test', build: buildOf(bundle), configDir: board, browserPort: null, pagePort: 0, log: () => undefined });
+    const successor = await runServer({ home, version: 'test', build: buildOf(bundle), configDir: board, browserPort: null, pagePort: 0, log: () => undefined });
 
     try {
       const result = await installing.exited;
@@ -197,18 +197,18 @@ describe('hub entry point', () => {
     mkdirSync(dirname(vscode), { recursive: true });
     writeFileSync(vscode, JSON.stringify({ 'switchboard.configDir': '~/cfg' }));
 
-    const server = createServer((_req, res) => res.end(JSON.stringify({ hub: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid })));
+    const httpServer = createServer((_req, res) => res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid })));
 
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
     mkdirSync(switchboardFolderOf(home), { recursive: true });
-    writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'old', configDir: resolve(home, 'running'), execPath: process.execPath, port: (server.address() as AddressInfo).port, token: 't', pid: process.pid, startedAt: 'now' }));
+    writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'old', configDir: resolve(home, 'running'), execPath: process.execPath, port: (httpServer.address() as AddressInfo).port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     let installed: Awaited<ReturnType<typeof launch>['exited']>;
 
     try {
       installed = await launch(join(dist, 'hub.js'), {}, ['install']).exited;
     } finally {
-      server.close();
+      httpServer.close();
       rmSync(hubRecordPath(home));
     }
 

@@ -134,7 +134,7 @@ describe('hook writer', () => {
 
 describe('contract hook', () => {
   let dir: string;
-  let server: Server;
+  let httpServer: Server;
   let port: number;
   let requests: { authorization: string | undefined; path: string | undefined; body: unknown }[];
   // null holds the request open without an answer.
@@ -145,7 +145,7 @@ describe('contract hook', () => {
     writeFileSync(join(dir, 'contract.mjs'), CONTRACT_HOOK_SOURCE);
     requests = [];
     reply = { status: 200, body: { contract: 'Report to Switchboard with these commands:\n- R stage s1 <stage>' } };
-    server = createServer((request, response) => {
+    httpServer = createServer((request, response) => {
       let text = '';
 
       request.on('data', (chunk: Buffer) => (text += chunk.toString()));
@@ -160,14 +160,14 @@ describe('contract hook', () => {
         response.end(JSON.stringify(reply.body));
       });
     });
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-    port = (server.address() as AddressInfo).port;
+    await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
+    port = (httpServer.address() as AddressInfo).port;
     writeFileSync(join(dir, 'hub.json'), JSON.stringify({ port, token: 't0k' }));
   });
 
   afterEach(async () => {
-    server.closeAllConnections();
-    await new Promise((done) => server.close(done));
+    httpServer.closeAllConnections();
+    await new Promise((done) => httpServer.close(done));
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -213,9 +213,9 @@ describe('contract hook', () => {
     expect(await run('not json')).toEqual({ status: 0, stdout: '' });
     expect(requests).toHaveLength(1);
 
-    await new Promise((done) => server.close(done));
+    await new Promise((done) => httpServer.close(done));
     expect(await run(compact)).toEqual({ status: 0, stdout: '' });
-    server.listen(0, '127.0.0.1');
+    httpServer.listen(0, '127.0.0.1');
 
     rmSync(join(dir, 'hub.json'));
     expect(await run(compact)).toEqual({ status: 0, stdout: '' });

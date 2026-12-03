@@ -28,10 +28,10 @@ function log(message: string, level: 'error' | 'warn' | 'info' = 'info'): void {
 
 function listen(address: string): Promise<Server | null> {
   return new Promise((resolve, reject) => {
-    const server = createServer((socket) => socket.destroy());
+    const socketServer = createServer((socket) => socket.destroy());
 
-    server.once('error', (error: NodeJS.ErrnoException) => (error.code === 'EADDRINUSE' ? resolve(null) : reject(error)));
-    server.listen(address, () => resolve(server));
+    socketServer.once('error', (error: NodeJS.ErrnoException) => (error.code === 'EADDRINUSE' ? resolve(null) : reject(error)));
+    socketServer.listen(address, () => resolve(socketServer));
   });
 }
 

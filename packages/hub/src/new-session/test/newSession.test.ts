@@ -6,7 +6,7 @@ import { Store } from '@switchboard/core';
 import { FOLDERS, NEW_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import { PAGE_GONE } from '../../access/pageScopes.js';
 import { providerChoiceError, newSessionRoutes } from '../newSession.js';
-import type { RouteContext } from '../../routes/server.js';
+import type { RouteContext } from '../../routes/http.js';
 import { declared } from '../../routes/test/declared.js';
 import { PROVIDERS } from '../../test/helpers.js';
 

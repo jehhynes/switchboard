@@ -126,7 +126,7 @@ const measure = String.raw`(() => {
   });
 })()`;
 
-const server = createServer((request, response) => {
+const httpServer = createServer((request, response) => {
   const path = new URL(request.url, 'http://x').pathname;
   const asked = path === '/page/' ? 'index.html' : path.replace(/^\/page\//, '');
   const name = Object.keys(PAGE_ASSETS).find((one) => PAGE_ASSETS[one].hashed === asked) ?? asked;
@@ -142,9 +142,9 @@ const server = createServer((request, response) => {
   response.writeHead(200, { 'content-type': name === 'index.html' ? 'text/html; charset=utf-8' : asset.mime }).end(body);
 });
 
-await new Promise((done) => server.listen(0, '127.0.0.1', done));
+await new Promise((done) => httpServer.listen(0, '127.0.0.1', done));
 
-const base = 'http://127.0.0.1:' + server.address().port + '/page/';
+const base = 'http://127.0.0.1:' + httpServer.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-fade-check-'));
 const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank']);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -342,7 +342,7 @@ try {
   if (report) console.log(JSON.stringify(results, null, 1));
 } finally {
   await stopBrowser(launch.browser, launch.exited);
-  server.close();
+  httpServer.close();
   removeTemp(dir);
 }
 

@@ -5,7 +5,7 @@ export * from './lifecycle/client.js';
 export * from './lifecycle/discover.js';
 export * from './lifecycle/hubLock.js';
 export * from './lifecycle/serve.js';
-export * from './routes/server.js';
+export * from './routes/http.js';
 export * from './lifecycle/processEnvironment.js';
 export * from './lifecycle/start.js';
 export * from './install/autostart.js';

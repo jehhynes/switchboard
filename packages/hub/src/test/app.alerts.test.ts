@@ -11,7 +11,7 @@ import { createHubApp, parseAction, parseReport } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToHub } from '../lifecycle/client.js';
-import { listenHub } from '../routes/server.js';
+import { listenHttp } from '../routes/http.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
@@ -181,9 +181,9 @@ describe('createHubApp', () => {
     writeFileSync(join(temp.home, '.switchboard', 'holder.json'), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
     const app = await createHubApp({ home: temp.home, log: (line) => logs.push(line), codeModeIdleMs: 60_000, deps: { exec: noCli, holder: { connect: async () => connection, lockHeld: async () => true } } });
     closers.push(() => app.close());
-    const server = await listenHub({ identity: { hub: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, post: app.post });
-    closers.push(() => server.close());
-    const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: server.port, token: server.token, pid: 1, startedAt: '' };
+    const socketServer = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, post: app.post });
+    closers.push(() => socketServer.close());
+    const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: socketServer.port, token: socketServer.token, pid: 1, startedAt: '' };
 
     app.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: false });
     app.runtime['deps'].store.sessions.insertSession({
@@ -226,9 +226,9 @@ describe('createHubApp', () => {
     writeFileSync(join(temp.home, '.switchboard', 'holder', 'current.json'), JSON.stringify({ build: 'cccccccccccccccc' }));
     const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
     closers.push(() => app.close());
-    const server = await listenHub({ identity: { hub: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, post: app.post });
-    closers.push(() => server.close());
-    const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: server.port, token: server.token, pid: 1, startedAt: '' };
+    const socketServer = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, post: app.post });
+    closers.push(() => socketServer.close());
+    const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: socketServer.port, token: socketServer.token, pid: 1, startedAt: '' };
 
     expect(await postToHub({ ...record, token: 'wrong' }, '/holder/list', {}, 5000)).toMatchObject({ status: 401 });
     expect(await postToHub(record, '/holder/list', {}, 5000)).toEqual({ status: 200, error: null, body: { held: [expect.objectContaining({ item: 'No work item', session: 'orphan-1', state: 'live', terminal: null, exited: false })], sessions: [expect.objectContaining({ session: 'orphan-1', key: 'adhoc 9', nativeSessionId: '9273f594-1111', state: 'live', orphan: true })], holder: connection.welcome, installed: 'cccccccccccccccc' } });
@@ -345,9 +345,9 @@ describe('createHubApp', () => {
   it('answers posts through the server', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();
-    const server = await listenHub({ identity: { hub: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, post: app.post });
-    closers.push(() => server.close());
-    const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: server.port, token: server.token, pid: 1, startedAt: '' };
+    const socketServer = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, post: app.post });
+    closers.push(() => socketServer.close());
+    const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: socketServer.port, token: socketServer.token, pid: 1, startedAt: '' };
 
     // The refusal names what it refused; its wording is the route's own.
     expect(await postToHub(record, '/report', { sessionId: 's1', kind: 'stage', stage: 'x' }, 5000)).toMatchObject({ status: 409, error: expect.stringContaining('s1') });

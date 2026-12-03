@@ -25,7 +25,7 @@ export async function findHub(home: string, timeoutMs = 1000): Promise<HubRecord
   const reply = await call(record.port, 'GET', '/status', record.token, timeoutMs);
   const identity = reply?.status === 200 ? parseHubIdentity(reply.body) : null;
 
-  return identity?.hub === HUB_NAME && identity.pid === record.pid ? record : null;
+  return identity?.server === HUB_NAME && identity.pid === record.pid ? record : null;
 }
 
 /** The recorded hub's pid while that process runs, or null. The pid can belong to another process after the hub died. */

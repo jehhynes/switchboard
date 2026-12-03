@@ -10,7 +10,7 @@ import type { ConversationAdapter, ConversationChanged, DeliveryOutcome, NativeR
 const UNKNOWN = 'Codex did not confirm delivery. Switchboard will check its history; check the terminal before resending.';
 
 export interface CodexConversationDeps {
-  server: AppServer;
+  appServer: AppServer;
   runner: AppServerRunner;
   store: Store;
   now(): number;
@@ -46,7 +46,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #closed = false;
 
   constructor(private readonly deps: CodexConversationDeps, private readonly changed: ConversationChanged) {
-    this.#unlisten = deps.server.listen(event => this.#event(event));
+    this.#unlisten = deps.appServer.listen(event => this.#event(event));
   }
   supports(session: Session): boolean { return session.execution === 'app-server'; }
   cannotSend(session: Session): string | null { return this.#errors.get(session.id) ?? null; }
@@ -69,7 +69,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       windows: this.deps.runner.usageWindows(),
     };
   }
-  requests(session: Session): NativeRequest[] { return [...this.#requests.values()].filter(r => r.sessionId === session.id && r.generation === this.deps.server.generation).map(r => r.view); }
+  requests(session: Session): NativeRequest[] { return [...this.#requests.values()].filter(r => r.sessionId === session.id && r.generation === this.deps.appServer.generation).map(r => r.view); }
 
   /**
    * Notes in the conversation a change of the thread's model, approvals, sandbox or collaboration mode away from what Switchboard started it
@@ -100,7 +100,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     return log;
   }
 
-  #revision(session: Session): string { return `${this.deps.server.generation}/${this.deps.runner.subscription(session)}/${session.launchId ?? ''}`; }
+  #revision(session: Session): string { return `${this.deps.appServer.generation}/${this.deps.runner.subscription(session)}/${session.launchId ?? ''}`; }
 
   async poll(sessions: Session[]): Promise<void> {
     for (const session of sessions.filter(s => this.supports(s) && !s.releasing && s.state !== 'starting' && s.state !== 'ended' && s.nativeSessionId !== null)) {
@@ -232,7 +232,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       this.deps.requestsChanged();
     }
     if (event['id'] !== undefined && typeof event['method'] === 'string' && (typeof event['id'] === 'string' || typeof event['id'] === 'number')) {
-      const id = `${this.deps.server.generation}:${event['id']}`;
+      const id = `${this.deps.appServer.generation}:${event['id']}`;
       const method = event['method'];
       const question = method === 'item/tool/requestUserInput';
       const permission = method === 'item/commandExecution/requestApproval' || method === 'item/fileChange/requestApproval';
@@ -241,21 +241,21 @@ export class CodexConversationAdapter implements ConversationAdapter {
       const file = this.#toolItems.get(`${session.id}:${String(params['itemId'])}`);
       const diffs = Array.isArray(file?.['changes']) ? file['changes'].map(object).map(change => `${String(change['path'] ?? '')}\n${String(change['diff'] ?? '')}`).join('\n\n') : '';
       const title = [String(params['command'] ?? params['reason'] ?? (question ? 'Codex has a question' : 'Codex needs permission')), diffs, params['additionalPermissions'] === undefined ? '' : JSON.stringify(params['additionalPermissions']), params['networkApprovalContext'] === undefined ? '' : JSON.stringify(params['networkApprovalContext'])].filter(Boolean).join('\n\n');
-      this.#requests.set(id, { sessionId: session.id, generation: this.deps.server.generation, nativeId: event['id'], method, params, view: { id, kind: question ? 'question' : permission && available.length > 0 ? 'permission' : 'unsupported', title, questions, decisions: available } });
+      this.#requests.set(id, { sessionId: session.id, generation: this.deps.appServer.generation, nativeId: event['id'], method, params, view: { id, kind: question ? 'question' : permission && available.length > 0 ? 'permission' : 'unsupported', title, questions, decisions: available } });
       this.deps.requestsChanged();
     }
   }
 
   async answer(session: Session, id: string, answer: unknown): Promise<void> {
     const request = this.#requests.get(id);
-    if (request === undefined || request.sessionId !== session.id || request.generation !== this.deps.server.generation) throw new Error('This Codex request is no longer pending.');
+    if (request === undefined || request.sessionId !== session.id || request.generation !== this.deps.appServer.generation) throw new Error('This Codex request is no longer pending.');
     if (request.view.kind === 'permission') {
       if (typeof answer !== 'string' || !request.view.decisions.includes(answer)) throw new Error('Choose one of the offered decisions.');
-      await this.deps.server.respond(request.nativeId, { decision: answer });
+      await this.deps.appServer.respond(request.nativeId, { decision: answer });
     } else if (request.view.kind === 'question') {
       const answers = object(answer);
       if (request.view.questions.some(q => typeof answers[q.id] !== 'string' || String(answers[q.id]).trim() === '')) throw new Error('Answer every question.');
-      await this.deps.server.respond(request.nativeId, { answers: Object.fromEntries(request.view.questions.map(q => [q.id, { answers: [answers[q.id]] }])) });
+      await this.deps.appServer.respond(request.nativeId, { answers: Object.fromEntries(request.view.questions.map(q => [q.id, { answers: [answers[q.id]] }])) });
     } else throw new Error('Answer this Codex request in its terminal.');
     this.#requests.delete(id);
   }
@@ -269,7 +269,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       try {
         if (guard.command === true && text.trim() === '/compact') {
           await this.deps.runner.configure(session, check);
-          await this.deps.server.request('thread/compact/start', { threadId: session.nativeSessionId }, check);
+          await this.deps.appServer.request('thread/compact/start', { threadId: session.nativeSessionId }, check);
           this.deps.store.conversations.updateMessage(message.id, { provisional: false });
           done({ delivery: 'sent' }); return;
         }
@@ -307,7 +307,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   }
 
   async #skills(session: Session): Promise<void> {
-    const result = await this.deps.server.request('skills/list', { cwds: [session.cwd] });
+    const result = await this.deps.appServer.request('skills/list', { cwds: [session.cwd] });
     const skills = Array.isArray(result['data']) ? result['data'].flatMap(entry => Array.isArray(object(entry)['skills']) ? (object(entry)['skills'] as unknown[]).map(object) : []) : [];
     this.#skillPaths.set(session.id, new Map(skills.filter(s => s['enabled'] === true && typeof s['name'] === 'string' && typeof s['path'] === 'string').map(s => [String(s['name']), String(s['path'])])));
     this.#commands.set(session.id, [{ name: 'compact', description: 'Compact the conversation' }, ...skills.filter(s => s['enabled'] === true && typeof s['name'] === 'string').map(s => ({ name: String(s['name']), description: String(s['description'] ?? '') }))]);

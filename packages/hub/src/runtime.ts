@@ -154,7 +154,7 @@ export type ReportBody = { sessionId: string; kind: string } & Record<string, un
 
 /** Runs the core: turns timers, source reads, CLI results and requests into events, and runs the actions they decide. */
 export class Runtime {
-  readonly codexServer: AppServer;
+  readonly appServer: AppServer;
   /** The providers a session can run in, by ID, in display order (PRD R22). */
   readonly providers: Registry<ProviderKind> = registry();
   readonly codexAppServer: AppServerRunner;
@@ -251,9 +251,9 @@ export class Runtime {
     const codexPath = () => this.config.settings.sessions.codexPath;
 
     this.lanes = new SessionLanes({ activity: deps.activity, now: deps.now });
-    this.codexServer = new AppServer({ codexPath, codexHome: codex.codexHome, env: codex.env, log: deps.log });
+    this.appServer = new AppServer({ codexPath, codexHome: codex.codexHome, env: codex.env, log: deps.log });
     this.codexAppServer = new AppServerRunner({
-      server: this.codexServer,
+      appServer: this.appServer,
       session: id => deps.store.sessions.session(id),
       sessions: () => deps.store.sessions.startedSessions(),
       sessionByNative: id => deps.store.sessions.sessionByNativeId(id),
@@ -361,7 +361,7 @@ export class Runtime {
     });
 
     this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held }));
-    this.providers.add('codex', codexProvider({ exec: deps.exec, server: this.codexServer, codexHome: codex.codexHome, env: codex.env, threads }));
+    this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads }));
     this.pullRequests = new PullRequestStatuses({ codeHosts: deps.codeHosts ?? [], store: deps.store, activity: deps.activity, changed: () => this.changed(), now: deps.now, log: deps.log });
     this.sources = new SourcesService({
       config: () => this.config,
@@ -884,7 +884,7 @@ export class Runtime {
   /** Closes the connections to the terminal holder and the Codex app server, once no operation uses them. */
   close(): void {
     this.holder.close();
-    this.codexServer.close();
+    this.appServer.close();
   }
 
   /** Deletes week-old activity markers of sessions the store does not hold, so the folder the marker reads list stays small (mechanics M165). */

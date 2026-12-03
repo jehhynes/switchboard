@@ -12,13 +12,13 @@ import { call } from '../http.js';
 import { holdHubLock, releaseHubLock } from '../hubLock.js';
 import { PageAccess } from '../../access/pageAccess.js';
 import { handoverPath, writeHandover } from '../restart.js';
-import { serveHub } from '../serve.js';
+import { runServer } from '../serve.js';
 import { readStopped } from '../supervise.js';
 import type { HubApp, ServeResult, ServeOptions, Served } from '../serve.js';
 import { openStream, tempHome, until } from '../../test/helpers.js';
 import { home, running, serve, served, recordOnDisk } from './serveFixtures.js';
 
-describe('serveHub restart onto a new build', () => {
+describe('runServer restart onto a new build', () => {
   const app = (quiet: () => string | null): HubApp => ({
     post: {},
     busy: () => false,

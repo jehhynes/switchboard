@@ -2,8 +2,8 @@
 // video's bytes, read for the page key's selected conversation.
 import { createHash } from 'node:crypto';
 import { LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/core/fileRoutes';
-import { handleFileRoute, handleRoute } from '../routes/server.js';
-import type { RouteHandler } from '../routes/server.js';
+import { handleFileRoute, handleRoute } from '../routes/http.js';
+import type { RouteHandler } from '../routes/http.js';
 import { LOCAL_FILES_PAIRED_ONLY, rawMime } from './localFiles.js';
 import type { LocalOpened } from './localFiles.js';
 

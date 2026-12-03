@@ -1,6 +1,6 @@
 // Holds a hub test's 200 answers to their route's declared response, so an answer that drifts from its declaration fails the test that got it.
 import type { ArtifactRoute, FileRoute, Route, UploadRoute } from '@switchboard/core/route';
-import type { Reply } from '../server.js';
+import type { Reply } from '../http.js';
 
 /** `reply`, once its body, when it answers 200, parses as the route's declared response; a file or artifact route's answer is not JSON. */
 export function declared<R extends Reply>(route: Route<unknown, unknown> | FileRoute<unknown> | UploadRoute<unknown, unknown> | ArtifactRoute, reply: R): R {

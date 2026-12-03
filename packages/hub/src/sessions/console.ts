@@ -1,6 +1,6 @@
 import type { LogLevel } from '@switchboard/core';
 import type { CONSOLE_INPUT, ConsoleInput } from '@switchboard/core/sessionInputRoutes';
-import type { Refusal, ReplyTo } from '../routes/server.js';
+import type { Refusal, ReplyTo } from '../routes/http.js';
 import type { Session, ProviderSessionView } from '@switchboard/core';
 import { refusal } from '../conversation/conversation.js';
 import { SESSION_RELAUNCHED } from '../runtime.js';

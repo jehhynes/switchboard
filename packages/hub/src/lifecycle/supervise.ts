@@ -75,7 +75,7 @@ export function supervisorTokenPath(home: string): string {
 
 function listenSupervisor(address: string, token: string, onStop: () => void): Promise<Server | null> {
   return new Promise((done, fail) => {
-    const server = createServer((socket) => {
+    const socketServer = createServer((socket) => {
       let text = '';
 
       socket.setEncoding('utf8');
@@ -97,10 +97,10 @@ function listenSupervisor(address: string, token: string, onStop: () => void): P
       });
     });
 
-    server.once('error', (error: NodeJS.ErrnoException) => (error.code === 'EADDRINUSE' ? done(null) : fail(error)));
-    server.listen(address, () => {
-      server.unref();
-      done(server);
+    socketServer.once('error', (error: NodeJS.ErrnoException) => (error.code === 'EADDRINUSE' ? done(null) : fail(error)));
+    socketServer.listen(address, () => {
+      socketServer.unref();
+      done(socketServer);
     });
   });
 }
@@ -108,9 +108,9 @@ function listenSupervisor(address: string, token: string, onStop: () => void): P
 /** Holds the supervisor lock of a Switchboard folder, or null when another supervisor holds it. A `stop` line with the token file's secret calls `onStop`. */
 export async function holdSupervisorLock(home: string, onStop: () => void): Promise<Server | null> {
   const token = randomBytes(24).toString('hex');
-  const server = await listenSupervisor(supervisorAddress(home), token, onStop);
+  const socketServer = await listenSupervisor(supervisorAddress(home), token, onStop);
 
-  if (server !== null) {
+  if (socketServer !== null) {
     const path = supervisorTokenPath(home);
 
     mkdirSync(switchboardFolderOf(home), { recursive: true });
@@ -118,7 +118,7 @@ export async function holdSupervisorLock(home: string, onStop: () => void): Prom
     renameSync(`${path}.${process.pid}.tmp`, path);
   }
 
-  return server;
+  return socketServer;
 }
 
 /**

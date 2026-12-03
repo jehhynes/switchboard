@@ -19,10 +19,10 @@ const OWNER: TerminalOwner = { session: 'o1', workItemId: 7, key: 'gh 7', native
 /** The connections to the loopback holders, which the hub keeps open; ended after each test so its server can close. */
 const sockets = new Set<Socket>();
 
-async function loopbackHolder(older: boolean): Promise<{ server: Server; port: number; kills: string[] }> {
+async function loopbackHolder(older: boolean): Promise<{ socketServer: Server; port: number; kills: string[] }> {
   const held = new Map<string, SessionEntry>();
   const kills: string[] = [];
-  const server = createServer((socket) => {
+  const socketServer = createServer((socket) => {
     let buffered = '';
 
     sockets.add(socket);
@@ -57,13 +57,13 @@ async function loopbackHolder(older: boolean): Promise<{ server: Server; port: n
     });
   });
 
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  await new Promise<void>((done) => socketServer.listen(0, '127.0.0.1', done));
 
-  return { server, port: (server.address() as AddressInfo).port, kills };
+  return { socketServer, port: (socketServer.address() as AddressInfo).port, kills };
 }
 
 describe('orphans across holder and hub versions (architecture.md § Visibility of held sessions)', () => {
-  let server: Server | null = null;
+  let socketServer: Server | null = null;
 
   afterEach(async () => {
     for (const socket of sockets) {
@@ -71,8 +71,8 @@ describe('orphans across holder and hub versions (architecture.md § Visibility 
     }
 
     sockets.clear();
-    await new Promise<void>((done) => (server === null ? done() : server.close(() => done())));
-    server = null;
+    await new Promise<void>((done) => (socketServer === null ? done() : socketServer.close(() => done())));
+    socketServer = null;
   });
 
   it.each([
@@ -82,7 +82,7 @@ describe('orphans across holder and hub versions (architecture.md § Visibility 
   ])('lists and stops an orphan with %s', async (_name, older, label, owner) => {
     const holder = await loopbackHolder(older);
 
-    server = holder.server;
+    socketServer = holder.socketServer;
     mkdirSync(join(home, '.switchboard'), { recursive: true });
     writeFileSync(recordPath(join(home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: holder.port, token: TOKEN, pid: PID, startedAt: '2026-11-18T00:00:00.000Z' }));
 

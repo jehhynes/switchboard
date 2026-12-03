@@ -12,7 +12,7 @@ import { call } from '../http.js';
 import { holdHubLock, releaseHubLock } from '../hubLock.js';
 import { PageAccess } from '../../access/pageAccess.js';
 import { handoverPath, writeHandover } from '../restart.js';
-import { serveHub } from '../serve.js';
+import { runServer } from '../serve.js';
 import { readStopped } from '../supervise.js';
 import type { HubApp, ServeResult, ServeOptions, Served } from '../serve.js';
 import { openStream, tempHome, until } from '../../test/helpers.js';
@@ -32,9 +32,9 @@ afterEach(async () => {
     await served.stop('test ended');
   }
 
-  for (const server of servers.splice(0)) {
-    server.closeAllConnections();
-    await new Promise((done) => server.close(done));
+  for (const httpServer of servers.splice(0)) {
+    httpServer.closeAllConnections();
+    await new Promise((done) => httpServer.close(done));
   }
 
   remove();
@@ -64,7 +64,7 @@ export async function openPageStream(record: { port: number; token: string }): P
 }
 
 export async function serve(options: Partial<ServeOptions> = {}): Promise<ServeResult> {
-  const result = await serveHub({ home, version: '0.1.0', build: 'b1', configDir: 'C:/cfg', log: () => {}, exit: vi.fn(), ...options });
+  const result = await runServer({ home, version: '0.1.0', build: 'b1', configDir: 'C:/cfg', log: () => {}, exit: vi.fn(), ...options });
 
   if ('served' in result) {
     running.push(result.served);

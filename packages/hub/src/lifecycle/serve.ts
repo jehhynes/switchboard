@@ -14,9 +14,9 @@ import { findHub, readHubRecord } from './discover.js';
 import { holdHubLock, releaseHubLock } from './hubLock.js';
 import { clearHandover, HubRestart, installedBuild, pendingHandover, RESTART_CHECK_MS, TAKEOVER_WAIT_MS, writeHandover } from './restart.js';
 import type { Successor } from './restart.js';
-import { listenHub } from '../routes/server.js';
+import { listenHttp } from '../routes/http.js';
 import { clearStopped, writeStopped } from './supervise.js';
-import type { PageRoutes, Reply, RouteHandler } from '../routes/server.js';
+import type { PageRoutes, Reply, RouteHandler } from '../routes/http.js';
 
 /** What the hub serves beyond its lifecycle: requests, the web page, and the sessions that keep it running. */
 export interface HubApp {
@@ -117,7 +117,7 @@ async function waitForHub(home: string, waitMs: number, wanted: (found: HubRecor
  * Serve the hub for a Switchboard folder, or report the hub already serving it. Only the holder of the hub lock writes or removes
  * `hub.json`, so concurrent starts leave one hub. Runs until it is stopped, or with `idleMs` until that long passes with no connected client.
  */
-export async function serveHub(options: ServeOptions): Promise<ServeResult> {
+export async function runServer(options: ServeOptions): Promise<ServeResult> {
   const { home, version, build, configDir } = options;
   const path = hubRecordPath(home);
   const exit = options.exit ?? ((code: number) => process.exit(code));
@@ -199,8 +199,8 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
   let stopping: Promise<void> | undefined;
 
   const app = options.app === undefined ? undefined : await options.app();
-  const server = await listenHub({
-    identity: { hub: HUB_NAME, protocol: PROTOCOL, version, pid: process.pid },
+  const http = await listenHttp({
+    identity: { server: HUB_NAME, protocol: PROTOCOL, version, pid: process.pid },
     build,
     log,
     onShutdown: () => void stop('a client asked it to stop').then(() => exit(0)),
@@ -221,15 +221,15 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
         }),
   });
 
-  app?.attachRemote?.(() => server.remoteChanged());
-  app?.attachPageUrl?.(() => server.pageUrl());
+  app?.attachRemote?.(() => http.remoteChanged());
+  app?.attachPageUrl?.(() => http.pageUrl());
 
   const pagePort = options.pagePort ?? app?.pagePort?.() ?? 0;
 
   if (app?.page !== undefined && pagePort > 0) {
     // A taken port leaves the page on the control port, whose links then say so.
-    void server.listenPage(pagePort).then((error) =>
-      log(error === null ? `page: served on http://127.0.0.1:${pagePort}/page/` : `page: not served on 127.0.0.1:${pagePort}: ${error}; it is on the control port ${server.port}, which changes at each start`, error === null ? 'debug' : 'warn'),
+    void http.listenPage(pagePort).then((error) =>
+      log(error === null ? `page: served on http://127.0.0.1:${pagePort}/page/` : `page: not served on 127.0.0.1:${pagePort}: ${error}; it is on the control port ${http.port}, which changes at each start`, error === null ? 'debug' : 'warn'),
     );
   }
 
@@ -251,8 +251,8 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
     build,
     configDir,
     execPath: process.execPath,
-    port: server.port,
-    token: server.token,
+    port: http.port,
+    token: http.token,
     pid: process.pid,
     startedAt: new Date().toISOString(),
     ...(options.restart === undefined ? {} : { restarts: true }),
@@ -276,7 +276,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
       ? undefined
       : setInterval(
           () => {
-            const since = server.emptySince();
+            const since = http.emptySince();
 
             if (since !== null && Date.now() - since >= idleMs && app?.busy() !== true) {
               void stop('no client connected').then(() => exit(0));
@@ -298,7 +298,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
             const paused = app?.pause?.() ?? { busy: [], resume: () => {} };
 
             return {
-              busy: [...(stopping !== undefined ? ['the hub is stopping'] : []), ...(server.inFlight() > 0 ? ['a request is being answered'] : []), ...paused.busy],
+              busy: [...(stopping !== undefined ? ['the hub is stopping'] : []), ...(http.inFlight() > 0 ? ['a request is being answered'] : []), ...paused.busy],
               resume: paused.resume,
             };
           },
@@ -311,7 +311,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
               return { error: `the handover could not be written: ${(error as Error).message}` };
             }
 
-            server.hold(PAUSED);
+            http.hold(PAUSED);
             await stop('restarting onto the installed build', false);
 
             let exited = false;
@@ -354,18 +354,18 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
       clearInterval(idle);
       clearInterval(restartTimer);
       process.off('exit', unclaim);
-      server.stopViews();
+      http.stopViews();
       // A request being answered still uses the app; later ones are refused, and the app closes once those finish or after 5 seconds.
-      server.hold(`Switchboard is stopping: ${reason}.`);
+      http.hold(`Switchboard is stopping: ${reason}.`);
 
-      for (const until = Date.now() + STOP_REQUESTS_MS; server.inFlight() > 0 && Date.now() < until; ) {
+      for (const until = Date.now() + STOP_REQUESTS_MS; http.inFlight() > 0 && Date.now() < until; ) {
         await new Promise((done) => setTimeout(done, 20));
       }
 
       await extension?.close();
       // Closing the server ends the streams, whose close handlers still read the app's store, such as the pane's tabs of a page that closes; the
       // app closes after them.
-      await server.close();
+      await http.close();
       await new Promise((done) => setImmediate(done));
       await app?.close();
       unclaim();
@@ -375,7 +375,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
     return stopping;
   };
 
-  log(`hub: started on build ${build}, control port on 127.0.0.1:${server.port} as pid ${process.pid}`);
+  log(`hub: started on build ${build}, control port on 127.0.0.1:${http.port} as pid ${process.pid}`);
 
   return { served: { record, stop } };
 }

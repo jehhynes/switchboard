@@ -205,12 +205,12 @@ export class Host {
   /** Listens on 127.0.0.1 and resolves the port. */
   listen(port = 0): Promise<number> {
     return new Promise((resolve, reject) => {
-      const server = createServer((socket) => this.#accept(socket));
+      const socketServer = createServer((socket) => this.#accept(socket));
 
-      server.once('error', reject);
-      server.listen(port, '127.0.0.1', () => {
-        this.#server = server;
-        resolve((server.address() as { port: number }).port);
+      socketServer.once('error', reject);
+      socketServer.listen(port, '127.0.0.1', () => {
+        this.#server = socketServer;
+        resolve((socketServer.address() as { port: number }).port);
       });
     });
   }

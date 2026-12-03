@@ -638,7 +638,7 @@ describe('Codex sessions with a release pending (architecture.md § Codex runner
       if (method === 'thread/read' && gate !== null) await gate;
       return { thread: { id: 's1-thread', status: { type: status } } };
     };
-    const server = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => ({
+    const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => ({
       close: () => {},
       send(message) {
         if (message['id'] === undefined || message['method'] === undefined) return;
@@ -646,7 +646,7 @@ describe('Codex sessions with a release pending (architecture.md § Codex runner
         void (method === 'initialize' ? Promise.resolve({}) : answer(method)).then((result) => receive({ id: message['id'], result: result as Json }));
       },
     }) });
-    const codexAppServer = new AppServerRunner({ server, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: () => {}, now: () => T0 });
+    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: () => {}, now: () => T0 });
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
@@ -671,7 +671,7 @@ describe('Codex sessions with a release pending (architecture.md § Codex runner
     h.runtime.send({ type: 'held-idle', sessionId: 's1' });
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', releasing: false, released: true });
-    h.runtime.stop(); h.store.close(); server.close();
+    h.runtime.stop(); h.store.close(); appServer.close();
   });
 });
 
@@ -695,7 +695,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
       'thread/read': () => ({ thread: { id: 's1-thread', status: { type: status } } }),
       'thread/turns/list': () => ({ data: turns }),
     };
-    const server = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => {
+    const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => {
       deliver = receive;
       return {
         close: () => {},
@@ -709,7 +709,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
       };
     } });
     // The runtime's own Codex runner sends each thread state as a marker, as this one does.
-    const codexAppServer = new AppServerRunner({ server, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail) => { runtime!.send({ type: 'marker', sessionId, state, detail }); }, now: () => T0 });
+    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail) => { runtime!.send({ type: 'marker', sessionId, state, detail }); }, now: () => T0 });
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     runtime = h.runtime;
@@ -725,7 +725,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
       now: () => T0,
       newId: () => 'n',
       log: () => {},
-      adapters: (changed) => [new CodexConversationAdapter({ server, runner: codexAppServer, store: h.store, now: () => T0, newId: () => 'n', log: () => {}, requestsChanged: () => service.sessionsChanged() }, changed)],
+      adapters: (changed) => [new CodexConversationAdapter({ appServer, runner: codexAppServer, store: h.store, now: () => T0, newId: () => 'n', log: () => {}, requestsChanged: () => service.sessionsChanged() }, changed)],
     });
     h.runtime.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
@@ -756,7 +756,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     // The paused hub dropped the turn end.
     expect(h.store.sessions.session('s1')?.state).toBe('running');
 
-    return { ...h, item, unexpected, close: async () => { h.runtime.stop(); await service.stop(); h.store.close(); server.close(); } };
+    return { ...h, item, unexpected, close: async () => { h.runtime.stop(); await service.stop(); h.store.close(); appServer.close(); } };
   }
 
   const prompt = { type: 'userMessage', id: 'u1', content: [{ type: 'text', text: 'Do it' }] };

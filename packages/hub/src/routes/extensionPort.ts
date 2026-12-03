@@ -16,8 +16,8 @@ export interface ExtensionPort {
  */
 export function listenExtension(port: number, handlers: readonly ExtensionRouteHandler[]): Promise<ExtensionPort> {
   const routes = new Map(handlers.map((handler) => [loopbackPath(handler.route), handler]));
-  const server: Server = createServer((request, response) => {
-    const listening = (server.address() as { port: number }).port;
+  const httpServer: Server = createServer((request, response) => {
+    const listening = (httpServer.address() as { port: number }).port;
     const hosts = new Set([`127.0.0.1:${listening}`, `localhost:${listening}`]);
     // Split rather than parse, because `new URL` throws on a target such as `//[`, which would end the hub.
     const [path = '', query = ''] = (request.url ?? '').split('?');
@@ -39,17 +39,17 @@ export function listenExtension(port: number, handlers: readonly ExtensionRouteH
     }
   });
 
-  server.on('upgrade', (_request, socket) => socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'));
+  httpServer.on('upgrade', (_request, socket) => socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'));
 
   return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(port, '127.0.0.1', () => {
+    httpServer.once('error', reject);
+    httpServer.listen(port, '127.0.0.1', () => {
       resolve({
-        port: (server.address() as { port: number }).port,
+        port: (httpServer.address() as { port: number }).port,
         close: () =>
           new Promise<void>((done) => {
-            server.close(() => done());
-            server.closeAllConnections();
+            httpServer.close(() => done());
+            httpServer.closeAllConnections();
           }),
       });
     });

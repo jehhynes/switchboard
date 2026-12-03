@@ -29,9 +29,9 @@ function peer(handler: (method: string, params: Json) => unknown = () => ({})) {
       if (result !== undefined) void Promise.resolve(result).then(value => receive({ id: message['id'], result: value }));
     } };
   });
-  const server = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect, timeoutMs: 40 });
-  cleanup.push(() => server.close());
-  return { server, connect, close, sent, emit: (message: Json) => emit(message), disconnect: () => disconnect('connection lost') };
+  const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect, timeoutMs: 40 });
+  cleanup.push(() => appServer.close());
+  return { appServer, connect, close, sent, emit: (message: Json) => emit(message), disconnect: () => disconnect('connection lost') };
 }
 
 describe('Codex app-server connection', () => {
@@ -45,30 +45,30 @@ describe('Codex app-server connection', () => {
   });
   it('initializes once before concurrent calls, delivers events and responds to server requests', async () => {
     const p = peer(() => ({ value: 1 }));
-    const event = vi.fn(); const unlisten = p.server.listen(event);
-    expect(await Promise.all([p.server.request('one'), p.server.request('two')])).toEqual([{ value: 1 }, { value: 1 }]);
+    const event = vi.fn(); const unlisten = p.appServer.listen(event);
+    expect(await Promise.all([p.appServer.request('one'), p.appServer.request('two')])).toEqual([{ value: 1 }, { value: 1 }]);
     expect(p.connect).toHaveBeenCalledTimes(1);
     expect(p.sent.map(m => m['method'])).toEqual(['initialize', 'initialized', 'one', 'two']);
     p.emit({ method: 'thread/started', params: { thread: { id: 'thread-1' } } });
     expect(event).toHaveBeenCalledWith({ method: 'thread/started', params: { thread: { id: 'thread-1' } } });
-    await p.server.respond(0, { decision: 'decline' });
+    await p.appServer.respond(0, { decision: 'decline' });
     expect(p.sent.at(-1)).toEqual({ id: 0, result: { decision: 'decline' } });
     unlisten(); p.emit({ method: 'ignored' }); expect(event).toHaveBeenCalledTimes(1);
   });
 
   it('distinguishes a refusal from lost delivery, rejects pending calls and reconnects without replaying them', async () => {
     const p = peer(method => { if (method === 'refuse') throw new Error('denied'); return undefined; });
-    await expect(p.server.request('refuse')).rejects.toMatchObject({ refused: true, message: 'Error: denied' });
-    const waiting = p.server.request('send');
+    await expect(p.appServer.request('refuse')).rejects.toMatchObject({ refused: true, message: 'Error: denied' });
+    const waiting = p.appServer.request('send');
     const rejected = expect(waiting).rejects.toMatchObject({ refused: false, message: 'connection lost' });
     await vi.waitFor(() => expect(p.sent.at(-1)?.['method']).toBe('send'), { interval: 1 });
     p.disconnect();
     await rejected;
-    await expect(p.server.respond(1, {})).rejects.toThrow('disconnected');
-    await expect(p.server.request('timeout')).rejects.toThrow('outcome is unknown');
+    await expect(p.appServer.respond(1, {})).rejects.toThrow('disconnected');
+    await expect(p.appServer.request('timeout')).rejects.toThrow('outcome is unknown');
     expect(p.connect).toHaveBeenCalledTimes(2);
     expect(p.sent.filter(m => m['method'] === 'send')).toHaveLength(1);
-    p.server.close(); await expect(p.server.request('closed')).rejects.toThrow('has closed');
+    p.appServer.close(); await expect(p.appServer.request('closed')).rejects.toThrow('has closed');
   });
 
   it('checks a request at dispatch, after the wait for the connection, and refuses it unsent when the check fails then', async () => {
@@ -77,21 +77,21 @@ describe('Codex app-server connection', () => {
     const real = p.connect.getMockImplementation()!;
     p.connect.mockImplementationOnce(async (receive, closed) => { await new Promise<void>(resolve => { connected = resolve; }); return real(receive, closed); });
     let reason: string | null = null;
-    const waiting = p.server.request('turn/start', { threadId: 'thread-1' }, () => reason);
+    const waiting = p.appServer.request('turn/start', { threadId: 'thread-1' }, () => reason);
     await vi.waitFor(() => expect(p.connect).toHaveBeenCalledTimes(1), { interval: 1 });
     reason = 'The session ended.';
     connected();
     await expect(waiting).rejects.toMatchObject({ message: 'The session ended.', refused: false, notSent: true });
     expect(p.sent.some(m => m['method'] === 'turn/start')).toBe(false);
     reason = null;
-    expect(await p.server.request('turn/start', { threadId: 'thread-1' }, () => reason)).toEqual({ ok: true });
+    expect(await p.appServer.request('turn/start', { threadId: 'thread-1' }, () => reason)).toEqual({ ok: true });
     expect(p.sent.filter(m => m['method'] === 'turn/start')).toHaveLength(1);
   });
 
   it('ignores responses from a retired connection and unknown IDs', async () => {
-    const p = peer(); await p.server.request('one');
+    const p = peer(); await p.appServer.request('one');
     p.emit({ id: 999, result: {} }); p.emit({ id: 'foreign', result: {} });
-    p.disconnect(); await p.server.request('two');
+    p.disconnect(); await p.appServer.request('two');
     expect(p.connect).toHaveBeenCalledTimes(2);
     expect(object(null)).toEqual({}); expect(object([])).toEqual({}); expect(object({ a: 1 })).toEqual({ a: 1 });
   });
@@ -104,7 +104,7 @@ describe('Codex app-server runner', () => {
     const state = vi.fn();
     const limitFound = vi.fn();
     const p = peer(handler ?? ((method) => method === 'thread/start' ? { thread: { id: 'thread-1' } } : method === 'thread/turns/list' ? { data: [] } : { thread: { id: 'thread-1', status: { type: 'idle' } } }));
-    const runner = new AppServerRunner({ server: p.server, session: () => session, sessions: () => [session], created: (_id, native) => { session.nativeSessionId = native; }, instructions: () => 'contract and rules', instructionsDelivered: (_id, hash, compactionId) => { session.instructionsHash = hash; session.instructionsCompactionId = compactionId; }, state, limitFound, now: () => 1 });
+    const runner = new AppServerRunner({ appServer: p.appServer, session: () => session, sessions: () => [session], created: (_id, native) => { session.nativeSessionId = native; }, instructions: () => 'contract and rules', instructionsDelivered: (_id, hash, compactionId) => { session.instructionsHash = hash; session.instructionsCompactionId = compactionId; }, state, limitFound, now: () => 1 });
     const action = { sessionId: 's1', cwd: dir, workItemId: 1, permissionMode: 'plan', model: null, prompt: 'hello', name: 'task', contract: 'contract' } as StartAction;
     return { ...p, runner, session, state, limitFound, action };
   }
@@ -340,7 +340,7 @@ describe('Codex app-server runner', () => {
 
   it('treats an unsent socket read as a connection failure without marking running sessions failed', async () => {
     const p=setup();await p.runner.start(p.action);p.session.state='running';
-    vi.spyOn(p.server,'request').mockRejectedValueOnce(new AppServerError('socket closing',false,true));
+    vi.spyOn(p.appServer,'request').mockRejectedValueOnce(new AppServerError('socket closing',false,true));
     expect(await p.runner.observe([p.session])).toEqual({error:'Error: socket closing'});
     expect(p.state).not.toHaveBeenCalled();
   });

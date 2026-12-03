@@ -12,15 +12,15 @@ import { call } from '../http.js';
 import { holdHubLock, releaseHubLock } from '../hubLock.js';
 import { PageAccess } from '../../access/pageAccess.js';
 import { handoverPath, writeHandover } from '../restart.js';
-import { serveHub } from '../serve.js';
-import { handleRoute } from '../../routes/server.js';
+import { runServer } from '../serve.js';
+import { handleRoute } from '../../routes/http.js';
 import { handleExtensionRoute } from '../../routes/extension.js';
 import { readStopped } from '../supervise.js';
 import type { HubApp, ServeResult, ServeOptions, Served } from '../serve.js';
 import { openStream, tempHome, until } from '../../test/helpers.js';
 import { home, running, pageApp, openPageStream, serve, served, writeStale, recordOnDisk } from './serveFixtures.js';
 
-describe('serveHub', () => {
+describe('runServer', () => {
   it('writes a record that findHub accepts', async () => {
     const { record } = served(await serve());
 

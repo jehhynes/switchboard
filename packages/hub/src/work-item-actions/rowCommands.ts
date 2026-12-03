@@ -6,8 +6,8 @@ import { outOfScope } from '../access/pageScopes.js';
 import type { PageScopes } from '../access/pageScopes.js';
 import type { PageActionExtra } from './pageActions.js';
 import { refusal } from '../conversation/conversation.js';
-import { doneOr } from '../routes/server.js';
-import type { ReplyTo, RouteReply, Why } from '../routes/server.js';
+import { doneOr } from '../routes/http.js';
+import type { ReplyTo, RouteReply, Why } from '../routes/http.js';
 
 export interface RowCommandsDeps {
   pageScopes: Pick<PageScopes, 'isPage' | 'scope'>;

@@ -11,13 +11,13 @@ import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToHub } from '../lifecycle/client.js';
 import { call } from '../lifecycle/http.js';
-import { listenHub } from '../routes/server.js';
+import { listenHttp } from '../routes/http.js';
 import { declared } from '../routes/test/declared.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
 import { openStream, tempHome, until } from './helpers.js';
 import type { HubApp } from '../lifecycle/serve.js';
-import type { Reply } from '../routes/server.js';
+import type { Reply } from '../routes/http.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
 import { SEND } from '@switchboard/protocol/sessionRoutes';
@@ -318,8 +318,8 @@ describe('createHubApp', () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();
     let key = '';
-    const server = await listenHub({
-      identity: { hub: 'switchboard', protocol: 1, version: 't', pid: 1 },
+    const http = await listenHttp({
+      identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 },
       onShutdown: () => {},
       post: app.post,
       routes: app.routes,
@@ -328,18 +328,18 @@ describe('createHubApp', () => {
       windowClosed: (one) => app.windowClosed!(one),
     });
 
-    closers.push(() => server.close());
+    closers.push(() => http.close());
 
-    const link = new URL(JSON.parse((await call(server.port, 'POST', '/page/link', server.token))!.body as string).url);
-    const signIn = await fetch(`http://127.0.0.1:${server.port}${link.pathname}${link.search}`, { redirect: 'manual' });
+    const link = new URL(JSON.parse((await call(http.port, 'POST', '/page/link', http.token))!.body as string).url);
+    const signIn = await fetch(`http://127.0.0.1:${http.port}${link.pathname}${link.search}`, { redirect: 'manual' });
     const cookie = String(signIn.headers.get('set-cookie')).split(';')[0]!;
-    const stream = await openStream(server.port, '/v1/conversation/events?page=1', { Cookie: cookie });
+    const stream = await openStream(http.port, '/v1/conversation/events?page=1', { Cookie: cookie });
 
     closers.push(() => stream?.close());
     await until(() => (key !== '' ? true : null));
 
     const post = async (path: string, body: Record<string, unknown>) => {
-      const answer = await fetch(`http://127.0.0.1:${server.port}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${server.port}`, Cookie: cookie }, body: JSON.stringify({ window: key, opId: 'o1', ...body }) });
+      const answer = await fetch(`http://127.0.0.1:${http.port}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${http.port}`, Cookie: cookie }, body: JSON.stringify({ window: key, opId: 'o1', ...body }) });
 
       return declared(app.routes!.find((one) => one.route.path === path)!.route, { status: answer.status, body: (await answer.json()) as Record<string, unknown> });
     };

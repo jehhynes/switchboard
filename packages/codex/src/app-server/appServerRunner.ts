@@ -11,7 +11,7 @@ import { answeredSettings, startSettings } from './threadSettings.js';
 import type { ThreadSettings } from './threadSettings.js';
 
 export interface AppServerRunnerDeps {
-  server: AppServer;
+  appServer: AppServer;
   session(id: string): Session | null;
   sessions(): Session[];
   sessionByNative?(id: string): Session | null;
@@ -66,7 +66,7 @@ export class AppServerRunner implements SessionRunner {
   readonly #started = new Map<string, ThreadSettings>();
 
   constructor(readonly deps: AppServerRunnerDeps) {
-    deps.server.listen((event) => {
+    deps.appServer.listen((event) => {
       if (event['method'] === 'account/rateLimits/updated') {
         this.#rateLimits(object(object(event['params'])['rateLimits']));
         const resetsAt = this.#resetsAt();
@@ -114,7 +114,7 @@ export class AppServerRunner implements SessionRunner {
       if (state !== null) {
         if (state.state === 'idle' && this.#states.get(session.id)?.state === 'failed') return;
         this.#states.set(session.id, state);
-        this.#stateGeneration.set(session.id, deps.server.generation);
+        this.#stateGeneration.set(session.id, deps.appServer.generation);
         if (limit === undefined) {
           this.#limits.delete(session.id);
           deps.state(session.id, state.state, state.detail);
@@ -166,7 +166,7 @@ export class AppServerRunner implements SessionRunner {
       try { writeFileSync(`${dir}/.gitignore`, '*\n', { flag: 'wx' }); } catch { /* Already made. */ }
       const permissions = permissionOptions(action.permissionMode);
       const instructions = this.deps.instructions(action);
-      const result = await this.deps.server.request('thread/start', {
+      const result = await this.deps.appServer.request('thread/start', {
         cwd: action.cwd, ...permissionOptions(action.permissionMode),
         config: { ...object(permissions['config']), 'shell_environment_policy.set.CLAUDE_ARTIFACTS_DIR': dir },
         ...(action.model === null ? {} : { model: action.model }),
@@ -177,14 +177,14 @@ export class AppServerRunner implements SessionRunner {
       threadId = native;
       this.#answered(native, result);
       this.deps.created(action.sessionId, native);
-      this.#joined.set(native, this.deps.server.generation);
+      this.#joined.set(native, this.deps.appServer.generation);
       this.#rememberInstructions(action.sessionId, native, instructions, null);
-      if (action.name !== '') await this.deps.server.request('thread/name/set', { threadId: native, name: action.name }).catch(() => {});
+      if (action.name !== '') await this.deps.appServer.request('thread/name/set', { threadId: native, name: action.name }).catch(() => {});
       if (action.prompt !== '') {
         const attachments: Json[] = [];
         const skill = /^\/([\w:-]+)(?=\s|$)/.exec(action.prompt)?.[1];
         if (skill !== undefined) {
-          const listed = await this.deps.server.request('skills/list', { cwds: [action.cwd] }).catch((): Json => ({}));
+          const listed = await this.deps.appServer.request('skills/list', { cwds: [action.cwd] }).catch((): Json => ({}));
           const groups = Array.isArray(listed['data']) ? listed['data'].map(object) : [];
           const found = groups.flatMap(g => Array.isArray(g['skills']) ? g['skills'].map(object) : []).find(s => s['enabled'] === true && s['name'] === skill && typeof s['path'] === 'string');
           if (found !== undefined) attachments.push({ type: 'skill', name: skill, path: found['path'] });
@@ -213,13 +213,13 @@ export class AppServerRunner implements SessionRunner {
     if (pending !== undefined) return pending;
     const work = (async () => {
       const revision = this.subscription(session);
-      const joined = this.#joined.get(id) === this.deps.server.generation;
+      const joined = this.#joined.get(id) === this.deps.appServer.generation;
       const instructions = joined ? undefined : this.deps.currentInstructions?.(session);
-      const result = await this.deps.server.request(joined ? 'thread/read' : 'thread/resume', { threadId: id, ...(joined ? {} : { excludeTurns: true, ...this.#resumeOptions(session) }) });
+      const result = await this.deps.appServer.request(joined ? 'thread/read' : 'thread/resume', { threadId: id, ...(joined ? {} : { excludeTurns: true, ...this.#resumeOptions(session) }) });
       if (!joined) this.#answered(id, result);
       if (!joined && this.subscription(session) === revision) {
         await this.#configure(session, instructions);
-        this.#joined.set(id, this.deps.server.generation);
+        this.#joined.set(id, this.deps.appServer.generation);
       }
       return object(result['thread']);
     })().finally(() => this.#following.delete(id));
@@ -236,9 +236,9 @@ export class AppServerRunner implements SessionRunner {
   async configure(session: Session, check?: () => string | null): Promise<void> {
     if (session.nativeSessionId === null) throw new Error('The Codex session has no thread ID.');
     const instructions = this.deps.currentInstructions?.(session);
-    this.#answered(session.nativeSessionId, await this.deps.server.request('thread/resume', { threadId: session.nativeSessionId, excludeTurns: true, ...this.#resumeOptions(session) }, check));
+    this.#answered(session.nativeSessionId, await this.deps.appServer.request('thread/resume', { threadId: session.nativeSessionId, excludeTurns: true, ...this.#resumeOptions(session) }, check));
     await this.#configure(session, instructions, check);
-    if (session.nativeSessionId !== null) this.#joined.set(session.nativeSessionId, this.deps.server.generation);
+    if (session.nativeSessionId !== null) this.#joined.set(session.nativeSessionId, this.deps.appServer.generation);
   }
 
   /**
@@ -274,7 +274,7 @@ export class AppServerRunner implements SessionRunner {
       const delivered = this.#instructions.get(id) ?? { hash: stored?.instructionsHash, compactionId: stored?.instructionsCompactionId ?? null };
       if (delivered.hash === createHash('sha256').update(instructions).digest('hex') && delivered.compactionId === compactionId) return;
       // resume ignores changed developerInstructions on an already loaded thread (mechanics M92).
-      await this.deps.server.request('thread/inject_items', { threadId: id, items: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: instructions }] }] }, check);
+      await this.deps.appServer.request('thread/inject_items', { threadId: id, items: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: instructions }] }] }, check);
       this.#rememberInstructions(session.id, id, instructions, compactionId);
     }).finally(() => { if (this.#configuring.get(id) === work) this.#configuring.delete(id); });
     this.#configuring.set(id, work);
@@ -335,7 +335,7 @@ export class AppServerRunner implements SessionRunner {
   /** Whether the thread has a turn; Codex keeps no rollout of a thread before its first, so no other client can resume it yet (mechanics M108). */
   async hasTurns(threadId: string): Promise<boolean> {
     try {
-      const page = await this.deps.server.request('thread/turns/list', { threadId, limit: 1, itemsView: 'notLoaded' });
+      const page = await this.deps.appServer.request('thread/turns/list', { threadId, limit: 1, itemsView: 'notLoaded' });
       return Array.isArray(page['data']) && page['data'].length > 0;
     } catch (error) {
       if (notMaterialized(error)) return false;
@@ -350,7 +350,7 @@ export class AppServerRunner implements SessionRunner {
     do {
       let page: Json;
       try {
-        page = await this.deps.server.request('thread/turns/list', { threadId, sortDirection: 'asc', itemsView: 'full', limit: 100, ...(cursor === undefined ? {} : { cursor }) });
+        page = await this.deps.appServer.request('thread/turns/list', { threadId, sortDirection: 'asc', itemsView: 'full', limit: 100, ...(cursor === undefined ? {} : { cursor }) });
       } catch (error) {
         if (turns.length === 0 && notMaterialized(error)) return [];
         throw error;
@@ -365,7 +365,7 @@ export class AppServerRunner implements SessionRunner {
 
   async send(threadId: string, clientId: string, text: string, attachments: Json[] = [], cwd?: string, check?: () => string | null): Promise<void> {
     const session = this.deps.sessionByNative?.(threadId) ?? this.deps.sessions().find(s => s.nativeSessionId === threadId);
-    await this.deps.server.request('turn/start', { threadId, clientUserMessageId: clientId, input: [...codexInput(text, cwd ?? session?.cwd ?? process.cwd()), ...attachments] }, check);
+    await this.deps.appServer.request('turn/start', { threadId, clientUserMessageId: clientId, input: [...codexInput(text, cwd ?? session?.cwd ?? process.cwd()), ...attachments] }, check);
   }
 
   async observe(sessions: Session[]): Promise<Awaited<ReturnType<SessionRunner['observe']>>> {
@@ -379,7 +379,7 @@ export class AppServerRunner implements SessionRunner {
         if (session.state === 'ended' && this.deps.canRevive?.(session) !== true) continue;
         try {
         const thread = session.state === 'ended' || session.released
-          ? object((await this.deps.server.request('thread/read', { threadId: session.nativeSessionId }))['thread'])
+          ? object((await this.deps.appServer.request('thread/read', { threadId: session.nativeSessionId }))['thread'])
           : await this.follow(session);
         // An ended session stays ended unless its thread runs again; a released one that has not ended is observed like any other.
         if (session.state === 'ended' && object(thread['status'])['type'] !== 'active') continue;
@@ -389,8 +389,8 @@ export class AppServerRunner implements SessionRunner {
         let state = read;
         // A status notification can say idle after a failed turn; the turn's explicit failure takes precedence.
         let last = this.#states.get(session.id);
-        if (state.state === 'idle' && (last === undefined || this.#stateGeneration.get(session.id) !== this.deps.server.generation)) {
-          const result = await this.deps.server.request('thread/turns/list', { threadId: session.nativeSessionId, sortDirection: 'desc', itemsView: 'notLoaded', limit: 1 });
+        if (state.state === 'idle' && (last === undefined || this.#stateGeneration.get(session.id) !== this.deps.appServer.generation)) {
+          const result = await this.deps.appServer.request('thread/turns/list', { threadId: session.nativeSessionId, sortDirection: 'desc', itemsView: 'notLoaded', limit: 1 });
           const tail = Array.isArray(result['data']) ? object(result['data'][0]) : null;
           last = undefined;
           const tailLimit = tail?.['status'] === 'failed' ? turnLimit(object(tail['error']), this.#resetsAt()) : null;
@@ -401,7 +401,7 @@ export class AppServerRunner implements SessionRunner {
         }
         if (state.state === 'idle' && last?.state === 'failed') state = last;
         this.#states.set(session.id, state);
-        this.#stateGeneration.set(session.id, this.deps.server.generation);
+        this.#stateGeneration.set(session.id, this.deps.appServer.generation);
         const replayed = state.state === 'failed' && state.detail === 'rate_limit' ? this.#limits.get(session.id) : undefined;
         observed.push({ sessionId: session.id, ...state, ...(replayed === undefined ? {} : { limit: replayed }) });
         } catch (error) {
@@ -423,18 +423,18 @@ export class AppServerRunner implements SessionRunner {
     const threadId = target.shortId ?? this.deps.session(target.sessionId)?.nativeSessionId;
     if (threadId == null) return null;
     try {
-      const thread = await this.deps.server.request('thread/read', { threadId });
+      const thread = await this.deps.appServer.request('thread/read', { threadId });
       if (object(object(thread['thread'])['status'])['type'] === 'active') {
         if (reason === 'release') return { error: 'The Codex thread started a new turn; release was cancelled.', cancelled: true };
         const turns = await this.history(threadId);
         const active = turns.filter(t => t['status'] === 'inProgress');
         if (active.length === 0) return { error: 'Codex has not identified its running turn; try Stop session again.' };
-        for (const turn of active) await this.deps.server.request('turn/interrupt', { threadId, turnId: turn['id'] });
+        for (const turn of active) await this.deps.appServer.request('turn/interrupt', { threadId, turnId: turn['id'] });
       }
       this.#subscriptions.set(threadId, (this.#subscriptions.get(threadId) ?? 0) + 1);
       this.#joined.delete(threadId);
       await this.#following.get(threadId)?.catch(() => {});
-      await this.deps.server.request('thread/unsubscribe', { threadId });
+      await this.deps.appServer.request('thread/unsubscribe', { threadId });
       this.#joined.delete(threadId);
       return null;
     } catch (error) { return { error: `Codex ${reason} failed: ${String(error)}` }; }

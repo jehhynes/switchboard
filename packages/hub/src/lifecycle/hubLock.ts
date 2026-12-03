@@ -5,12 +5,12 @@ import { answers, lockAddress } from '@switchboard/core';
 
 function listenOn(address: string): Promise<Server | null> {
   return new Promise((done, fail) => {
-    const server = createServer((socket) => socket.destroy());
+    const socketServer = createServer((socket) => socket.destroy());
 
-    server.once('error', (error: NodeJS.ErrnoException) => (error.code === 'EADDRINUSE' ? done(null) : fail(error)));
-    server.listen(address, () => {
-      server.unref();
-      done(server);
+    socketServer.once('error', (error: NodeJS.ErrnoException) => (error.code === 'EADDRINUSE' ? done(null) : fail(error)));
+    socketServer.listen(address, () => {
+      socketServer.unref();
+      done(socketServer);
     });
   });
 }

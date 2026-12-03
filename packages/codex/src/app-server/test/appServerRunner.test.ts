@@ -20,8 +20,8 @@ describe('Codex structured inputs',()=>{
 describe('whether a thread has a turn (mechanics M108)', () => {
   function runner(answer: (params: Json) => Json) {
     const request = vi.fn(async (_method: string, params: Json) => answer(params));
-    const server = { request, listen: () => () => {}, generation: 0 } as unknown as AppServer;
-    return { request, runner: new AppServerRunner({ server, session: () => null, sessions: () => [], created: () => {}, instructions: () => '', state: () => {}, now: () => 0 }) };
+    const appServer = { request, listen: () => () => {}, generation: 0 } as unknown as AppServer;
+    return { request, runner: new AppServerRunner({ appServer, session: () => null, sessions: () => [], created: () => {}, instructions: () => '', state: () => {}, now: () => 0 }) };
   }
 
   it('reads one turn without its items, and counts a thread Codex has not materialized as having none', async () => {
@@ -51,9 +51,9 @@ describe("a thread's start settings (mechanics M108)", () => {
       'thread/resume': { thread: { id: 'thread-1' }, model: 'gpt-b', approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: { type: 'readOnly', networkAccess: false } },
     };
     const request = vi.fn(async (method: string) => answers[method] ?? {});
-    const server = { request, listen: () => () => {}, generation: 0 } as unknown as AppServer;
+    const appServer = { request, listen: () => () => {}, generation: 0 } as unknown as AppServer;
     const session = { id: 's1', workItemId: 1, cwd: 'D:/repo', nativeSessionId: 'thread-1', state: 'idle' } as never;
-    const runner = new AppServerRunner({ server, session: () => session, sessions: () => [session], created: () => {}, instructions: () => '', state: () => {}, now: () => 0, resumeOptions: () => ({ permissionMode: 'auto', model: null }) });
+    const runner = new AppServerRunner({ appServer, session: () => session, sessions: () => [session], created: () => {}, instructions: () => '', state: () => {}, now: () => 0, resumeOptions: () => ({ permissionMode: 'auto', model: null }) });
     expect(runner.startSettings({ ...(session as object), nativeSessionId: 'thread-9' } as never)).toEqual({ model: null, effort: null, approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write', network: null, mode: 'default' });
     await runner.start({ sessionId: 's1', workItemId: 1, cwd: mkdtempSync(join(tmpdir(), 'sb-start-')), permissionMode: 'bypassPermissions', model: null, prompt: '', name: 'n' } as never);
     await runner.configure(session);
