@@ -1,0 +1,339 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { patchLines, quoteText, treePinned } from '../../changes/changes.js';
+import type { ChangesList } from '../../changes/changes.js';
+import { folderEntries, ignoredSet, isIgnored, newTree } from '../repositoryModel.js';
+import { linkInfo } from '../../changes/changesTree.js';
+import type { DiffModule } from '../../diff/types.js';
+import { startPage } from '../../main.js';
+import type { StackData, StackLink } from '@switchboard/protocol';
+import { fullTime } from '@switchboard/conversation/messageMeta';
+import { setUseCommitterDate, usesCommitterDate } from '../../changes/commitDate.js';
+import { drawAtOnce } from '../../test/drawAtOnce.js';
+import { hubAnswer } from '../../test/pageFixtures.js';
+
+import { FakeSource, sha, BASE, C1, C2, C3, FORK, NOW, COMMITS, LIST, UNCOMMITTED, link, STACK, session, scope, repositoryFixtures } from './repositoryFixtures.js';
+describe('the repository tree', () => {
+  const fixture = repositoryFixtures();
+
+
+  it('shows the whole worktree in the Files tab, folders opened one at a time, and opens a file on disk there', async () => {
+    fixture.start();
+    await fixture.openTab();
+    await fixture.openFilesTab();
+    expect(fixture.rows().slice(1, 3)).toEqual([
+      ['src', ''],
+      ['README.md', ''],
+    ]);
+    expect(fixture.row('README.md').querySelector('.tree-status')!.textContent).toBe('U');
+
+    fixture.row('src').querySelector<HTMLElement>('.tree-row')!.click();
+    fixture.row('match').querySelector<HTMLElement>('.tree-row')!.click();
+    fixture.row('hnsw.ts').querySelector<HTMLElement>('.tree-row')!.click();
+    await fixture.flush();
+    await fixture.flush();
+    expect(fixture.gets.at(-1)).toBe('/v1/conversation/file?window=pk&path=src%2Fmatch%2Fhnsw.ts&side=disk&from=HEAD&to=worktree');
+    expect(fixture.root.querySelector('.file-overlay')).not.toBeNull();
+  });
+
+  it('filters loaded names and subjects as typed, and searches the text with the options chosen', async () => {
+    fixture.start();
+    await fixture.openTab();
+
+    const box = fixture.tree().querySelector<HTMLInputElement>('input[data-tree-search]')!;
+
+    box.value = 'hnsw';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(fixture.rows().map(([label]) => label)).toEqual(['CHANGES', 'COMMITS', '202-ui', '201-exact-scan', 'drop HNSW rebuild job', '200-match-table', 'main']);
+
+    // Text search is the Files tab's, with its own box.
+    fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
+    expect(fixture.tree().querySelector('[data-option="text"]')).toBeNull();
+    await fixture.openFilesTab();
+
+    const files = fixture.tree().querySelector<HTMLInputElement>('input[data-tree-search]')!;
+
+    expect(files.value).toBe('');
+    files.value = 'hnsw';
+    files.dispatchEvent(new Event('input', { bubbles: true }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
+    fixture.tree().querySelector<HTMLElement>('[data-option="matchCase"]')!.click();
+    fixture.tree().querySelector<HTMLElement>('[data-option="text"]')!.click();
+    vi.useRealTimers();
+    await fixture.flush();
+    await fixture.flush();
+    expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/search')).at(-1)).toMatch(/^\/v1\/conversation\/search\?window=pk&gen=\d+&q=hnsw&case=1&word=0&regex=0$/);
+    expect(fixture.rows()).toEqual([
+      ['pool.ts', 'src/match'],
+      ['const pool = exact();', '7'],
+    ]);
+
+    fixture.row('const pool = exact();').querySelector<HTMLElement>('.tree-row')!.click();
+    await fixture.flush();
+    expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/file?')).at(-1)).toBe('/v1/conversation/file?window=pk&path=src%2Fmatch%2Fpool.ts&side=disk&from=HEAD&to=worktree');
+  });
+
+  it('keeps the search options in one menu from a button at the box\'s right end, open while choosing, until Escape or a press outside', async () => {
+    fixture.start();
+    await fixture.openFilesTab();
+
+    const search = () => fixture.tree().querySelector<HTMLElement>('.tree-search')!;
+    const button = () => search().querySelector<HTMLButtonElement>('[data-action="tree-options"]')!;
+    const menu = () => search().querySelector<HTMLElement>('.tree-options-menu');
+    const checked = () => [...menu()!.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')].map((item) => [item.dataset['option'], item.getAttribute('aria-checked')]);
+
+    // The box holds the field and the one button, last; no option shows until the menu opens.
+    expect([...search().children].map((one) => one.tagName.toLowerCase() + (one.className ? '.' + one.className.split(' ').join('.') : ''))).toEqual(['span.codicon.codicon-search', 'input', 'div.menu-anchor.tree-options']);
+    expect(search().querySelector('[data-option]')).toBeNull();
+    expect(button().getAttribute('aria-expanded')).toBe('false');
+    expect(button().getAttribute('aria-label')).toBe('Search options');
+    expect(button().querySelector('.tree-options-count')).toBeNull();
+
+    button().click();
+    await fixture.flush();
+    expect(button().getAttribute('aria-expanded')).toBe('true');
+    expect(menu()!.getAttribute('role')).toBe('menu');
+    expect([...menu()!.querySelectorAll('.title')].map((one) => one.textContent)).toEqual(['Match case', 'Whole word', 'Regular expression', 'Search the text of every file']);
+    expect(checked()).toEqual([
+      ['matchCase', 'false'],
+      ['word', 'false'],
+      ['regex', 'false'],
+      ['text', 'false'],
+    ]);
+
+    // Choosing an option keeps the menu open, ticks it, and the button counts it without growing.
+    menu()!.querySelector<HTMLElement>('[data-option="word"]')!.click();
+    await fixture.flush();
+    menu()!.querySelector<HTMLElement>('[data-option="regex"]')!.click();
+    await fixture.flush();
+    expect(menu()).not.toBeNull();
+    expect(checked()).toEqual([
+      ['matchCase', 'false'],
+      ['word', 'true'],
+      ['regex', 'true'],
+      ['text', 'false'],
+    ]);
+    expect(button().classList.contains('active')).toBe(true);
+    expect(button().getAttribute('aria-label')).toBe('Search options, 2 on');
+    expect(button().querySelector('.tree-options-count')?.textContent).toBe('2');
+
+    // A press inside the menu keeps it; Escape closes it and gives the focus back to the button.
+    menu()!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await fixture.flush();
+    expect(menu()).not.toBeNull();
+    menu()!.querySelector<HTMLElement>('[data-option="word"]')!.focus();
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.flush();
+    expect(menu()).toBeNull();
+    expect(document.activeElement).toBe(button());
+
+    // A press outside closes it too, keeping the options chosen.
+    button().click();
+    await fixture.flush();
+    expect(menu()).not.toBeNull();
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await fixture.flush();
+    expect(menu()).toBeNull();
+    expect(button().getAttribute('aria-label')).toBe('Search options, 2 on');
+
+    // Up and Down move along the open menu's rows, from its button too.
+    const key = (name: string) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+
+    button().click();
+    await fixture.flush();
+    button().focus();
+    key('ArrowDown');
+    expect((document.activeElement as HTMLElement).dataset['option']).toBe('matchCase');
+    key('ArrowDown');
+    key('ArrowDown');
+    expect((document.activeElement as HTMLElement).dataset['option']).toBe('regex');
+    key('ArrowUp');
+    expect((document.activeElement as HTMLElement).dataset['option']).toBe('word');
+
+    // In the unpinned tree, as on a phone, Escape closes the menu and leaves the tree open; a second closes the tree.
+    key('Escape');
+    await fixture.flush();
+    document.querySelector<HTMLElement>('[data-action="tree-pin"]')!.click();
+    await fixture.flush();
+    document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
+    await fixture.flush();
+    button().click();
+    await fixture.flush();
+    menu()!.querySelector<HTMLElement>('[data-option="text"]')!.focus();
+    key('Escape');
+    await fixture.flush();
+    expect(menu()).toBeNull();
+    expect(document.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
+    expect(document.activeElement).toBe(button());
+    key('Escape');
+    await fixture.flush();
+    expect(document.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(false);
+
+    // The menu left open when the tree closes does not come back with the tree.
+    document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
+    await fixture.flush();
+    button().click();
+    await fixture.flush();
+    document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
+    await fixture.flush();
+    document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
+    await fixture.flush();
+    expect(menu()).toBeNull();
+  });
+
+  it('shows the ignored entries the hub lists muted, reads an ignored folder only when it opens, and says why one cannot be read', async () => {
+    fixture.ignoredTop = ['.wip/', 'out/', 'src/match/pool.log'];
+    fixture.folderAnswers.set('.wip', { status: 200, body: { scopeGen: 3, dir: '.wip', paths: [], ignored: ['.wip/artifacts/', '.wip/notes.md'], more: false } });
+    fixture.folderAnswers.set('.wip/artifacts', { status: 200, body: { scopeGen: 3, dir: '.wip/artifacts', paths: [], ignored: [], more: false } });
+    fixture.folderAnswers.set('out', { status: 404, body: { error: 'out is not an ignored folder Explore shows in this worktree.' } });
+    fixture.start();
+    await fixture.openTab();
+    await fixture.openFilesTab();
+
+    const folderReads = () => fixture.gets.filter((url) => url.includes('&dir='));
+    const muted = () => [...fixture.tree().querySelectorAll<HTMLElement>('.tree-item.ignored')].map((one) => one.querySelector('.tree-label')!.textContent);
+
+    expect(fixture.rows().slice(1, 5).map(([label]) => label)).toEqual(['.wip', 'out', 'src', 'README.md']);
+    expect(muted()).toEqual(['.wip', 'out']);
+    expect(fixture.row('src').classList.contains('ignored')).toBe(false);
+    expect(folderReads()).toEqual([]);
+
+    fixture.row('.wip').querySelector<HTMLElement>('.tree-row')!.click();
+    await fixture.flush();
+    await fixture.flush();
+    expect(folderReads()).toEqual(['/v1/conversation/tree?window=pk&dir=.wip']);
+    expect(muted()).toEqual(['.wip', 'artifacts', 'notes.md', 'out']);
+    expect(fixture.row('notes.md').querySelector('.tree-row')!.getAttribute('data-action')).toBe('tree-disk');
+
+    // Closing and opening again reads nothing more; an empty folder says so.
+    fixture.row('.wip').querySelector<HTMLElement>('.tree-row')!.click();
+    fixture.row('.wip').querySelector<HTMLElement>('.tree-row')!.click();
+    fixture.row('artifacts').querySelector<HTMLElement>('.tree-row')!.click();
+    await fixture.flush();
+    await fixture.flush();
+    expect(folderReads()).toEqual(['/v1/conversation/tree?window=pk&dir=.wip', '/v1/conversation/tree?window=pk&dir=.wip%2Fartifacts']);
+    expect(fixture.tree().textContent).toContain('Empty folder.');
+
+    fixture.row('out').querySelector<HTMLElement>('.tree-row')!.click();
+    await fixture.flush();
+    await fixture.flush();
+    expect(fixture.tree().querySelector('.tree-note.error')!.textContent).toBe('out is not an ignored folder Explore shows in this worktree.');
+
+    // An ignored file in a listed folder is muted too; the name filter leaves out what git ignores, as VS Code's file search does.
+    fixture.row('src').querySelector<HTMLElement>('.tree-row')!.click();
+    fixture.row('match').querySelector<HTMLElement>('.tree-row')!.click();
+    expect(fixture.row('pool.log').classList.contains('ignored')).toBe(true);
+    expect(fixture.row('pool.ts').classList.contains('ignored')).toBe(false);
+
+    const box = fixture.tree().querySelector<HTMLInputElement>('input[data-tree-search]')!;
+
+    box.value = 'pool';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(fixture.rows().slice(1).map(([label]) => label)).toEqual(['pool.ts', 'pool.bench.ts']);
+  });
+
+  it("keeps Refresh's read of an open ignored folder when an older read of it answers first", async () => {
+    const releases: Array<() => void> = [];
+    const gate = () => new Promise<void>((done) => releases.push(done));
+
+    fixture.ignoredTop = ['.wip/'];
+    fixture.folderAnswers.set('.wip', { status: 200, body: { scopeGen: 3, dir: '.wip', paths: [], ignored: ['.wip/old.md'], more: false } });
+    fixture.folderGates.set('.wip', [gate(), gate()]);
+    fixture.start();
+    await fixture.openTab();
+    await fixture.openFilesTab();
+    fixture.row('.wip').querySelector<HTMLElement>('.tree-row')!.click();
+    await fixture.flush();
+
+    fixture.folderAnswers.set('.wip', { status: 200, body: { scopeGen: 3, dir: '.wip', paths: [], ignored: ['.wip/new.md'], more: false } });
+    fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    for (let i = 0; i < 6; i++) await fixture.flush();
+    expect(fixture.gets.filter((url) => url.includes('&dir=.wip'))).toHaveLength(2);
+
+    // The first read answers first and is dropped; the folder waits for Refresh's.
+    releases[0]!();
+    for (let i = 0; i < 4; i++) await fixture.flush();
+    expect(fixture.row('old.md')).toBeUndefined();
+
+    releases[1]!();
+    for (let i = 0; i < 4; i++) await fixture.flush();
+    expect(fixture.row('new.md')).toBeDefined();
+    expect(fixture.row('old.md')).toBeUndefined();
+  });
+
+  it('FilesTab_DiskReadPendingWhileTheChangesRangeChanges_StillShowsTheFile', async () => {
+    let release: () => void = () => {};
+
+    fixture.start();
+    await fixture.openTab();
+    await fixture.openFilesTab();
+    fixture.fileGate = new Promise<void>((done) => (release = done));
+    fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
+    await fixture.flush();
+    await fixture.openTab();
+    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
+    await fixture.flush();
+    release();
+    for (let i = 0; i < 4; i++) await fixture.flush();
+    await fixture.openFilesTab();
+    expect(fixture.root.querySelector('.files-view .file-overlay')).not.toBeNull();
+    expect(fixture.root.querySelector('.files-view .file-overlay')!.textContent).not.toContain('Reading the file');
+  });
+
+  it('FilesTab_TextSearchAnsweredAfterTheChangesTabShows_FillsTheFilesTree', async () => {
+    fixture.start();
+    await fixture.openFilesTab();
+    fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
+    fixture.tree().querySelector<HTMLElement>('[data-option="text"]')!.click();
+    await fixture.flush();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const box = fixture.tree().querySelector<HTMLInputElement>('input[data-tree-search]')!;
+
+    box.value = 'pool';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.root.querySelector<HTMLElement>('.changes-tab')!.click();
+    vi.advanceTimersByTime(300);
+    vi.useRealTimers();
+    for (let i = 0; i < 4; i++) await fixture.flush();
+    // The Changes tree took none of it.
+    expect(fixture.rows().map(([label]) => label)).not.toContain('const pool = exact();');
+    await fixture.openFilesTab();
+    expect(fixture.rows().map(([label]) => label)).toContain('const pool = exact();');
+  });
+
+  it('FilesTab_DiffOfAFileTheShownRangeLacks_ShowsItInTheUncommittedChanges', async () => {
+    fixture.start();
+    await fixture.openTab();
+    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
+    await fixture.flush();
+    await fixture.flush();
+    await fixture.openFilesTab();
+    fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
+    await fixture.flush();
+    fixture.root.querySelector<HTMLElement>('.changes-bar [data-action="file-diff"]')!.click();
+    await fixture.flush();
+    await fixture.flush();
+    expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('Uncommitted');
+    // A file no list changes offers no Diff.
+    await fixture.openFilesTab();
+    fixture.row('src').querySelector<HTMLElement>('.tree-row')!.click();
+    fixture.row('match').querySelector<HTMLElement>('.tree-row')!.click();
+    fixture.row('hnsw.ts').querySelector<HTMLElement>('.tree-row')!.click();
+    await fixture.flush();
+    expect(fixture.root.querySelector('.changes-bar [data-action="file-diff"]')).toBeNull();
+  });
+
+  it('FolderLink_IntoAnIgnoredFolder_ReadsEachFolderOnTheWayAndFocusesIt', async () => {
+    fixture.ignoredTop = ['.wip/'];
+    fixture.folderAnswers.set('.wip', { status: 200, body: { scopeGen: 3, dir: '.wip', paths: [], ignored: ['.wip/artifacts/', '.wip/notes.md'], more: false } });
+    fixture.folderAnswers.set('.wip/artifacts', { status: 200, body: { scopeGen: 3, dir: '.wip/artifacts', paths: [], ignored: ['.wip/artifacts/plan.md'], more: false } });
+    fixture.start();
+    fixture.root.querySelector('#panel')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target=".wip/artifacts/">artifacts</a>');
+    fixture.root.querySelector<HTMLElement>('#panel a.path-link[data-target=".wip/artifacts/"]')!.click();
+    for (let i = 0; i < 8; i++) await fixture.flush();
+    expect(fixture.gets.filter((url) => url.includes('&dir='))).toEqual(['/v1/conversation/tree?window=pk&dir=.wip', '/v1/conversation/tree?window=pk&dir=.wip%2Fartifacts']);
+    expect((document.activeElement as HTMLElement | null)?.dataset['key']).toBe('dir:.wip/artifacts');
+    expect(fixture.row('plan.md')).toBeDefined();
+  });
+});
