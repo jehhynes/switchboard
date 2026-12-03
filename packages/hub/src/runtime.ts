@@ -16,8 +16,8 @@ import { activeSession, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDi
 import { ignorePaused } from './activity.js';
 import type { Activity } from './activity.js';
 import type { Config } from './settings/config.js';
-import { reportedWorktree } from './changes/git.js';
-import type { Git } from './changes/git.js';
+import { reportedWorktree } from './git/worktrees.js';
+import type { Git } from './git/command.js';
 import { HolderError, Viewer, recordPath } from '@switchboard/holder';
 import { conversationRules, NotWritten } from '@switchboard/conversation';
 import { questionIndex, questionsSince } from './conversation/questions.js';

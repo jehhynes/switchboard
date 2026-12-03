@@ -5,8 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
 import { PageChanges, readCapped, readChanges, readDiff, readFileView, SIDE_MAX_BYTES } from '../changes.js';
 import type { WorktreeChanges } from '../changes.js';
-import { nodeGit } from '../git.js';
-import type { Git } from '../git.js';
+import { nodeGit } from '../../git/command.js';
+import type { Git } from '../../git/command.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import { busyRepo, isolateGit, lines, makeRepo, removeRepos } from './gitFixture.js';
 

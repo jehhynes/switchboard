@@ -3,8 +3,8 @@ import { ADHOC_SOURCE, homeRepo, repoOf, ticketRoot } from '@switchboard/core';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
 import { noKind } from '../settings/config.js';
-import { listWorktrees } from '../changes/git.js';
-import type { Git } from '../changes/git.js';
+import { listWorktrees } from '../git/worktrees.js';
+import type { Git } from '../git/command.js';
 import { pollResult } from './poll.js';
 
 /** How many failed polls in a row show a source's error (architecture.md § Web page, List header). */

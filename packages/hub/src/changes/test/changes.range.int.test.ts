@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
 import { COMMIT_GONE, MAX_COMMITS, PageChanges, parseRange, readChanges, readDiff, readFileView } from '../changes.js';
-import { nodeGit } from '../git.js';
+import { nodeGit } from '../../git/command.js';
 import type { ChangesView, WorktreeChanges } from '../changes.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import { busyRepo, isolateGit, lines, makeRepo, removeRepos, twoCommits } from './gitFixture.js';

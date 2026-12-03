@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseWorktrees, reportedWorktree } from '../git.js';
+import { parseWorktrees, reportedWorktree } from '../worktrees.js';
 
 // `git worktree list --porcelain` after the linked worktree's directory was deleted (git 2.x, 2026-10-06).
 const PRUNABLE = [

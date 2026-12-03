@@ -43,7 +43,7 @@ import { launcher } from './launch.js';
 import type { Launcher } from './launch.js';
 import { pageAsset } from './install/pageAssets.js';
 import { PageChanges } from './changes/changes.js';
-import { nodeGit } from './changes/git.js';
+import { nodeGit } from './git/command.js';
 import { PageStack, pullLinkOf } from './changes/stack.js';
 import { PageTree } from './changes/tree.js';
 import { explorerFolders, learnExplorerFolder } from './changes/explorer.js';
