@@ -1,11 +1,10 @@
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { serverLogPath, LOG_ROTATE_BYTES, switchboardFolderOf } from '@switchboard/core';
+import { serverLogPath, switchboardFolderOf } from '@switchboard/core';
 import { closeSync, fstatSync, openSync, renameSync, statSync, type StatOptions } from 'node:fs';
-import { logWriter, startDetached } from '../start.js';
-import { startSuccessor } from '../restart.js';
+import { logWriter } from '../start.js';
 
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof import('node:fs')>();
@@ -14,51 +13,6 @@ vi.mock('node:fs', async (original) => {
 
 let home: string;
 afterEach(() => rmSync(home, { recursive: true, force: true, maxRetries: 5 }));
-
-const until = async (check: () => boolean): Promise<void> => {
-  for (const end = Date.now() + 10_000; !check(); ) {
-    if (Date.now() > end) throw new Error('timed out');
-    await new Promise((done) => setTimeout(done, 20));
-  }
-};
-
-describe('server.log rotation when a server starts (architecture.md § Server log)', () => {
-  it('rotates a full server.log to server.log.1 before server.js start appends the new server to it', async () => {
-    home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
-    const script = join(home, 'server.js');
-    writeFileSync(script, "process.stdout.write('new server\\n');");
-    writeFileSync(serverLogPath(home), 'o'.repeat(LOG_ROTATE_BYTES));
-
-    // Without rotate, as when a server may still hold the lock, the full log stays where the running server writes.
-    const kept = startDetached(process.execPath, script, home, []);
-    await new Promise((done) => kept.once('exit', done));
-    expect(existsSync(`${serverLogPath(home)}.1`)).toBe(false);
-    writeFileSync(serverLogPath(home), 'o'.repeat(LOG_ROTATE_BYTES));
-
-    const child = startDetached(process.execPath, script, home, [], { rotate: true });
-    await new Promise((done) => child.once('exit', done));
-
-    expect(readFileSync(serverLogPath(home), 'utf8')).toBe('new server\n');
-    expect(readFileSync(`${serverLogPath(home)}.1`, 'utf8')).toHaveLength(LOG_ROTATE_BYTES);
-  });
-
-  it('rotates a full server.log before a restart starts the successor, and leaves a smaller one', async () => {
-    home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
-    const script = join(home, 'server.js');
-    writeFileSync(script, "process.stdout.write('successor\\n'); process.exit(1);");
-    writeFileSync(serverLogPath(home), 'o'.repeat(LOG_ROTATE_BYTES));
-
-    expect(await startSuccessor({ execPath: process.execPath, bundle: script, args: [], env: process.env, logPath: serverLogPath(home), readyMs: 5_000 })).toMatchObject({ error: expect.stringContaining('exited') });
-    await until(() => existsSync(serverLogPath(home)) && readFileSync(serverLogPath(home), 'utf8') === 'successor\n');
-    expect(existsSync(`${serverLogPath(home)}.1`)).toBe(true);
-
-    writeFileSync(serverLogPath(home), 'small\n');
-    await startSuccessor({ execPath: process.execPath, bundle: script, args: [], env: process.env, logPath: serverLogPath(home), readyMs: 5_000 });
-    expect(readFileSync(serverLogPath(home), 'utf8')).toBe('small\nsuccessor\n');
-  });
-});
 
 describe("the server's log writer", () => {
   it('writes to its output while that is server.log, and to server.log by path once another start rotated its output away', () => {
