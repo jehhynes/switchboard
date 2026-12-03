@@ -119,7 +119,7 @@ export function attachments(deps: AttachmentDeps): Attachments {
         return;
       }
 
-      error = `${entry.name} was not attached: Switchboard did not answer (${String(failure)}).`;
+      error = `${entry.name} was not attached: the server did not answer (${String(failure)}).`;
     }
 
     entry.abort = null;

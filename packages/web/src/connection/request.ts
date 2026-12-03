@@ -19,9 +19,9 @@ const CONVERSATION_CHANGED = 'You switched to another session, so that was not d
 
 /** What a failure says when the server gave no reason of its own. */
 export const FAILURE_TEXT: Record<Failure, string> = {
-  network: 'Switchboard is not reachable. Try again.',
+  network: 'The server is not reachable. Try again.',
   timeout: 'That took too long. Try again.',
-  unavailable: 'Switchboard is restarting. Try again in a moment.',
+  unavailable: 'The server is restarting. Try again in a moment.',
   signedOut: 'This device is signed out.',
   refused: 'Switchboard did not allow that.',
   bad: 'That did not work. Try again.',

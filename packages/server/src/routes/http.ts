@@ -681,9 +681,9 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       response.setHeader('Cache-Control', 'no-store');
       if (request.method !== 'GET') {
         response.setHeader('Allow', 'GET');
-        json(response, 405, { error: 'The Switchboard log is read only.' });
+        json(response, 405, { error: 'The server log is read only.' });
       } else if (page.serverLog === undefined) {
-        json(response, 404, { error: 'The Switchboard log is unavailable.' });
+        json(response, 404, { error: 'The server log is unavailable.' });
       } else {
         const value = url.searchParams.get('lines');
         const lines = value === null ? SERVER_LOG_LINES : Number(value);
@@ -700,7 +700,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
             } else {
               json(response, 200, tail);
             }
-          }).catch(() => json(response, 500, { error: 'The Switchboard log could not be read.' }));
+          }).catch(() => json(response, 500, { error: 'The server log could not be read.' }));
         }
       }
       return true;

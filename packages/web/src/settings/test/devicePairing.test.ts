@@ -10,7 +10,7 @@ describe('devicePairing', () => {
     hello(remote.source);
     click('.more-actions');
     // Settings stays on this computer too, and the menu offers no voice.
-    expect(menuRows().slice(-6)).toEqual(['-', 'Check sources now', 'Reload page', 'Show Switchboard log', 'Get the browser extension…', 'Download app shortcut…']);
+    expect(menuRows().slice(-6)).toEqual(['-', 'Check sources now', 'Reload page', 'Show server log', 'Get the browser extension…', 'Download app shortcut…']);
     expect(root.querySelector('.more-menu')?.textContent).not.toMatch(/voice/i);
     expect(root.querySelector('[data-action="list-settings"]')).toBeNull();
     // A paired device's copy reaches the server through this page, so it is loaded in this browser (PRD R121).

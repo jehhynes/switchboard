@@ -334,7 +334,7 @@ describe('iframe server checks', () => {
       const r = rig('https://pc.tail.ts.net', (origin) => iframeEnabled(unanswered, origin, 'https://pc.tail.ts.net'));
       const enabling = r.enable();
       await vi.advanceTimersByTimeAsync(IFRAME.timeoutMs);
-      expect(await enabling).toEqual({ error: 'Switchboard did not answer. Check that the server is running, then retry.' });
+      expect(await enabling).toEqual({ error: 'The server did not answer. Check that it is running, then retry.' });
     } finally {
       vi.useRealTimers();
     }
@@ -344,7 +344,7 @@ describe('iframe server checks', () => {
     const r = rig();
     await r.enable();
     r.state.fail = true;
-    expect(await r.enable()).toEqual({ error: 'Switchboard did not answer. Check that the server is running, then retry.' });
+    expect(await r.enable()).toEqual({ error: 'The server did not answer. Check that it is running, then retry.' });
     expect(r.state.rules).toEqual([]);
     expect(r.state.leases).toEqual({});
     r.state.fail = false;

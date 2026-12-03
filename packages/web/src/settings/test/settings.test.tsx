@@ -896,10 +896,10 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
   });
 
   it('says why when the server does not answer, and discards the draft with a notice when the config folder changes', async () => {
-    answers['page-settings-read'] = { status: 0, body: { error: 'Switchboard did not answer: offline' } };
+    answers['page-settings-read'] = { status: 0, body: { error: 'The server did not answer: offline' } };
     const { pane } = await opened();
 
-    expect(host.querySelector('.settings-message')?.textContent).toBe('Switchboard did not answer: offline');
+    expect(host.querySelector('.settings-message')?.textContent).toBe('The server did not answer: offline');
 
     answers['page-settings-read'] = { status: 200, body: config({}) };
     await pane.reload();
@@ -923,9 +923,9 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
 
     host = document.createElement('div');
     document.body.replaceChildren(host);
-    answers['page-settings-read'] = { status: 0, body: { error: 'Switchboard did not answer: offline' } };
+    answers['page-settings-read'] = { status: 0, body: { error: 'The server did not answer: offline' } };
     await opened();
-    expect(host.querySelector('.settings-nav .settings-nav-message')?.textContent).toBe('Switchboard did not answer: offline');
+    expect(host.querySelector('.settings-nav .settings-nav-message')?.textContent).toBe('The server did not answer: offline');
   });
 
   it('on a phone shows the navigation first, drills into a group and a page, and goes back up one level at a time with Back', async () => {

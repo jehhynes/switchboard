@@ -357,7 +357,7 @@ describe('the list header (architecture.md § Web page)', () => {
     hello(source);
     click('.more-actions');
     expect(root.querySelector('.more-actions')?.getAttribute('aria-expanded')).toBe('true');
-    expect(menuRows()).toEqual(['gh', 'Zoho Desk: desk', 'Zoho Desk: help', '-', 'Held sessions', '-', 'Check sources now', 'Reload page', 'Show Switchboard log', 'Get the browser extension…', 'Download app shortcut…', '-', 'Pair a device…', 'Settings…']);
+    expect(menuRows()).toEqual(['gh', 'Zoho Desk: desk', 'Zoho Desk: help', '-', 'Held sessions', '-', 'Check sources now', 'Reload page', 'Show server log', 'Get the browser extension…', 'Download app shortcut…', '-', 'Pair a device…', 'Settings…']);
     // The source rows are the phone's: page.css hides them outside the phone's layout, where the icons are in the header.
     expect([...root.querySelectorAll('.more-menu .more-source')]).toHaveLength(4);
     expect(root.querySelector('.more-menu [data-source="help"]')?.getAttribute('aria-checked')).toBe('false');
@@ -388,7 +388,7 @@ describe('the list header (architecture.md § Web page)', () => {
 
     click('.more-actions');
     click('.more-menu [data-action="list-log"]');
-    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Switchboard log');
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Server log');
     expect(root.querySelector('[aria-label="Filter log"]')).not.toBeNull();
     click('#list-dialog .dialog-close');
 

@@ -61,7 +61,7 @@ document.addEventListener('visibilitychange', () => {
 const open = (ticketUrl: string): void => {
   if (page === null) {
     readPage();
-    window.alert('Switchboard is not answering. Start it, then try again.');
+    window.alert('The server is not answering. Start it, then try again.');
     return;
   }
 

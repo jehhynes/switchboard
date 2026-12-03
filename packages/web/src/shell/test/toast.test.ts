@@ -108,8 +108,8 @@ describe("the page's toast (toast.tsx)", () => {
 
     const box = toast(host, { open: () => undefined });
 
-    showToast("Switchboard is not reachable. Try again.");
-    expect(box.current()).toEqual({ text: "Switchboard is not reachable. Try again.", tone: 'warning', workItemId: null });
+    showToast("The server is not reachable. Try again.");
+    expect(box.current()).toEqual({ text: "The server is not reachable. Try again.", tone: 'warning', workItemId: null });
     showToast('Copied Reply.', 'info');
     clearToast('warning');
     expect(text()).toBe('Copied Reply.');

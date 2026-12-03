@@ -435,7 +435,7 @@ describe('Runtime', () => {
       start: async (action) => ({ shortId: 'short', nativeSessionId: action.nativeSessionId!, launchId: action.launchId!, pending: 'The terminal holder did not confirm the start: The connection closed.' }),
       reconcile: async (sessions) => {
         reconciled.push(sessions.map((session) => session.id));
-        return sessions.map((session) => ({ sessionId: session.id, failed: 'Switchboard stopped while the session was starting.' }));
+        return sessions.map((session) => ({ sessionId: session.id, failed: 'The server stopped while the session was starting.' }));
       },
     });
     const { store, source, runtime, activity } = setup(config(), () => T0, { codeMode });

@@ -22,7 +22,7 @@ export type LogName = keyof typeof LOG_FILES;
  * login in server.log started writing (architecture.md § Server log); the page is not given that file's lines before it.
  */
 export const SERVER_LOG_MARKER = 'server-log.json';
-export const SERVER_LOG_WITHHELD = `The Switchboard log cannot be shown: ${SERVER_LOG_MARKER} in the Switchboard folder, which marks where lines without draft or spoken text start, is missing or unreadable. Restarting the server writes it again.`;
+export const SERVER_LOG_WITHHELD = `The server log cannot be shown: ${SERVER_LOG_MARKER} in the Switchboard folder, which marks where lines without draft or spoken text start, is missing or unreadable. Restarting the server writes it again.`;
 const STAMP = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\s/;
 
 /** Where a log's lines that may be shown start: byte `cleanFrom` of the file whose identity is `file`. */

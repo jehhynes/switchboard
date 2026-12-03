@@ -29,25 +29,25 @@ describe('postSnooze (PRD R66)', () => {
 
     expect(await postSnooze(reply(404, '{"error":"Switchboard has no ticket for x."}'), ISSUE, null)).toEqual({ error: 'Switchboard has no ticket for x.' });
     expect(await postSnooze(reply(409, '{"error":"The snooze time has passed."}'), ISSUE, 1)).toEqual({ error: 'The snooze time has passed.' });
-    expect(await postSnooze(reply(403, 'forbidden'), ISSUE, null)).toEqual({ error: 'Switchboard answered 403.' });
-    expect(await postSnooze(reply(500, '{"error":""}'), ISSUE, null)).toEqual({ error: 'Switchboard answered 500.' });
-    expect(await postSnooze(async () => Promise.reject(new TypeError('Failed to fetch')), ISSUE, null)).toEqual({ error: 'Switchboard is not running.' });
+    expect(await postSnooze(reply(403, 'forbidden'), ISSUE, null)).toEqual({ error: 'The server answered 403.' });
+    expect(await postSnooze(reply(500, '{"error":""}'), ISSUE, null)).toEqual({ error: 'The server answered 500.' });
+    expect(await postSnooze(async () => Promise.reject(new TypeError('Failed to fetch')), ISSUE, null)).toEqual({ error: 'The server did not answer.' });
   });
 });
 
 describe('postSnooze and postUnsnooze at their route\'s deadline', () => {
-  it('show that Switchboard is not running when the server does not answer or stops mid-answer, aborting the fetch', async () => {
+  it('say the server did not answer when it hangs or stops mid-answer, aborting the fetch', async () => {
     vi.useFakeTimers();
 
     try {
       const signals: AbortSignal[] = [];
       const posted = (server: (url: string, signal: AbortSignal) => Promise<Response>) => (url: string, init: RequestInit) => server(url, init.signal!);
-      const notRunning = { before: 'pending', at: { error: 'Switchboard is not running.' } };
+      const noAnswer = { before: 'pending', at: { error: 'The server did not answer.' } };
 
-      expect(await atDeadline(postSnooze(posted(hungServer(signals)), ISSUE, null), SNOOZE.timeoutMs)).toEqual(notRunning);
-      expect(await atDeadline(postSnooze(posted(stalledServer(signals)), ISSUE, null), SNOOZE.timeoutMs)).toEqual(notRunning);
-      expect(await atDeadline(postUnsnooze(posted(hungServer(signals)), ISSUE), UNSNOOZE.timeoutMs)).toEqual(notRunning);
-      expect(await atDeadline(postUnsnooze(posted(stalledServer(signals)), ISSUE), UNSNOOZE.timeoutMs)).toEqual(notRunning);
+      expect(await atDeadline(postSnooze(posted(hungServer(signals)), ISSUE, null), SNOOZE.timeoutMs)).toEqual(noAnswer);
+      expect(await atDeadline(postSnooze(posted(stalledServer(signals)), ISSUE, null), SNOOZE.timeoutMs)).toEqual(noAnswer);
+      expect(await atDeadline(postUnsnooze(posted(hungServer(signals)), ISSUE), UNSNOOZE.timeoutMs)).toEqual(noAnswer);
+      expect(await atDeadline(postUnsnooze(posted(stalledServer(signals)), ISSUE), UNSNOOZE.timeoutMs)).toEqual(noAnswer);
       expect(signals.map((signal) => signal.aborted)).toEqual([true, true, true, true]);
     } finally {
       vi.useRealTimers();
@@ -59,8 +59,8 @@ describe('postSnooze answered in another form', () => {
   it('returns an error and warns when a 200 body is not what the snooze route declares', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    expect(await postSnooze(async () => new Response('{}', { status: 200 }), ISSUE, null)).toEqual({ error: 'Switchboard answered 200 in another form.' });
-    expect(await postUnsnooze(async () => new Response('not json', { status: 200 }), ISSUE)).toEqual({ error: 'Switchboard answered 200 in another form.' });
+    expect(await postSnooze(async () => new Response('{}', { status: 200 }), ISSUE, null)).toEqual({ error: 'The server answered 200 in another form.' });
+    expect(await postUnsnooze(async () => new Response('not json', { status: 200 }), ISSUE)).toEqual({ error: 'The server answered 200 in another form.' });
     expect(warn.mock.calls).toEqual([
       ['Switchboard: /v1/browser/snooze answered in another form: done: Expected true.'],
       ['Switchboard: /v1/browser/unsnooze answered in another form: Expected an object.'],
@@ -92,7 +92,7 @@ describe('postUnsnooze (PRD R66)', () => {
       signal: expect.any(AbortSignal),
     });
     expect(await postUnsnooze(async () => new Response('{"error":"Switchboard has no ticket for x."}', { status: 404 }), ISSUE)).toEqual({ error: 'Switchboard has no ticket for x.' });
-    expect(await postUnsnooze(async () => Promise.reject(new TypeError('Failed to fetch')), ISSUE)).toEqual({ error: 'Switchboard is not running.' });
+    expect(await postUnsnooze(async () => Promise.reject(new TypeError('Failed to fetch')), ISSUE)).toEqual({ error: 'The server did not answer.' });
   });
 });
 
@@ -203,9 +203,9 @@ describe('snoozeMenus', () => {
     expect(menu()).toBeNull();
     expect(server.snooze).not.toHaveBeenCalled();
 
-    server.unsnooze.mockResolvedValueOnce({ error: 'Switchboard is not running.' });
+    server.unsnooze.mockResolvedValueOnce({ error: 'The server did not answer.' });
     menus.unsnooze(ISSUE, anchor);
-    await vi.waitFor(() => expect(status()).toBe('Switchboard is not running.'));
+    await vi.waitFor(() => expect(status()).toBe('The server did not answer.'));
     expect(menu()!.querySelectorAll('[role="menuitem"]')).toHaveLength(0);
     expect(onChanged).toHaveBeenCalledTimes(1);
   });

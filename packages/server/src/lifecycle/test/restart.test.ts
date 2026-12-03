@@ -164,7 +164,7 @@ describe('ServerRestart', () => {
 
     expect(server.calls).toEqual(['successor', 'handOver']);
     expect(server.lines).toEqual(['server: restart asked by server.js restart', 'server: restart onto build b1 waits: a triage is running', 'server: restarting from build b1 onto build b1 (asked by server.js restart)']);
-    expect(restart.request()).toEqual({ refused: 'Switchboard is already restarting.' });
+    expect(restart.request()).toEqual({ refused: 'The server is already restarting.' });
   });
 
   it('waits for each operation running, naming all of them, and restarts once they end', async () => {
@@ -215,7 +215,7 @@ describe('ServerRestart', () => {
 
     expect(server.calls).toEqual(['successor', 'handOver']);
     await expect(during).rejects.toThrow(Paused);
-    await expect(server.activity.run('a triage is running', async () => 'triaged')).rejects.toThrow('Switchboard is restarting onto a new build; try again in a few seconds.');
+    await expect(server.activity.run('a triage is running', async () => 'triaged')).rejects.toThrow('The server is restarting onto a new build; try again in a few seconds.');
   });
 
   it('admits operations again when the handover fails', async () => {

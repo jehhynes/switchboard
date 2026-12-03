@@ -228,7 +228,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     }
 
     if ('failed' in answer) {
-      view.error = String(answer.failed.body['error'] ?? 'Switchboard did not answer.');
+      view.error = String(answer.failed.body['error'] ?? 'The server did not answer.');
       draw();
       return;
     }
@@ -579,7 +579,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     if ('failed' in answer) {
       const { body } = answer.failed;
 
-      current.barErrors = Array.isArray(body['errors']) ? (body['errors'] as unknown[]).map(String) : [String(body['error'] ?? 'Switchboard did not answer.')];
+      current.barErrors = Array.isArray(body['errors']) ? (body['errors'] as unknown[]).map(String) : [String(body['error'] ?? 'The server did not answer.')];
       draw();
       return false;
     }

@@ -82,7 +82,7 @@ export function consoleFeature(inputs: ConsoleInputs): ConsoleFeature {
 
     if (why !== null || session === null || key === null) {
       inputs.takePane(pane);
-      pane.replaceChildren(emptyLine(why ?? 'Connecting to Switchboard…'));
+      pane.replaceChildren(emptyLine(why ?? 'Connecting to the server…'));
       return;
     }
 

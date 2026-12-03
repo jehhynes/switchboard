@@ -1810,7 +1810,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         ? 'Switch to the current session to send a message.'
         : state.session?.state === 'ended' && state.session.conversation !== 'none'
           ? 'Resume the session to send a message.'
-        : (state.session?.reason ?? (state.connected ? 'No session has started yet.' : connection.state === 'offline' ? 'Messages cannot be sent while offline.' : connection.state === 'signedOut' ? 'Signed out.' : 'Connecting to Switchboard…'));
+        : (state.session?.reason ?? (state.connected ? 'No session has started yet.' : connection.state === 'offline' ? 'Messages cannot be sent while offline.' : connection.state === 'signedOut' ? 'Signed out.' : 'Connecting to the server…'));
     // Dictation stops when the session can no longer take a message.
     if (!live) {
       dictation.abort();
@@ -4625,7 +4625,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     draft.installed = installed;
 
     if (installed.length === 0) {
-      showError(String(('value' in answer ? answer.value.error : answer.failed.body['error']) ?? ('value' in answer ? NO_PROVIDER : 'Switchboard did not answer.')));
+      showError(String(('value' in answer ? answer.value.error : answer.failed.body['error']) ?? ('value' in answer ? NO_PROVIDER : 'The server did not answer.')));
     } else if (!has(draft.provider)) {
       draft.provider = has(preferred) ? preferred : installed[0]!.id;
       keepNewDraft(draft.workItemId, draft);

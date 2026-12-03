@@ -451,7 +451,7 @@ describe('the console', () => {
     expect(host.querySelector('.console-note')!.textContent).toBe('The terminal holder is not running.');
     reconnect.click();
     source().emit('error', {});
-    expect(host.querySelector('.console-note')!.textContent).toBe('The console lost its connection to Switchboard.');
+    expect(host.querySelector('.console-note')!.textContent).toBe('The console lost its connection to the server.');
     // Ended, its reason and Reconnect are centred over the dimmed screen (page.css).
     expect(host.classList.contains('ended')).toBe(true);
     expect(FakeSource.all).toHaveLength(3);

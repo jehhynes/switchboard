@@ -9,7 +9,7 @@ export type SnoozeAnswer = { done: true } | { error: string };
 
 type FetchWithInit = (url: string, init: RequestInit) => Promise<Response>;
 
-const NOT_RUNNING = { error: 'Switchboard is not running.' };
+const NO_ANSWER = { error: 'The server did not answer.' };
 
 /** Posts a snooze to the server (PRD R66). */
 export function postSnooze(fetchUrl: FetchWithInit, url: string, until: number | null, routes: ServerRoutes = LOCAL_ROUTES): Promise<SnoozeAnswer> {
@@ -34,22 +34,22 @@ async function postServer(fetchUrl: FetchWithInit, route: ExtensionRoute<unknown
       try {
         response = await fetchUrl(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', signal });
       } catch {
-        return NOT_RUNNING;
+        return NO_ANSWER;
       }
 
       if (response.ok) {
         const done = parsedAnswer(route, await response.json().catch(() => null));
 
-        return done === null ? { error: `Switchboard answered ${response.status} in another form.` } : done;
+        return done === null ? { error: `The server answered ${response.status} in another form.` } : done;
       }
 
       const reply: unknown = await response.json().catch(() => null);
       const error = typeof reply === 'object' && reply !== null ? (reply as { error?: unknown }).error : undefined;
 
-      return { error: typeof error === 'string' && error !== '' ? error : `Switchboard answered ${response.status}.` };
+      return { error: typeof error === 'string' && error !== '' ? error : `The server answered ${response.status}.` };
     });
   } catch {
-    return NOT_RUNNING;
+    return NO_ANSWER;
   }
 }
 

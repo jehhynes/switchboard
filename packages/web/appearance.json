@@ -19,34 +19,34 @@
     "console/light-shortened-from-a-tall-pane.png": "4bbd103cdeaa5c0c421bf8466e011f04",
     "console/light-taller-than-the-pane.png": "3f6c380aa64bdbe891991c38b5d189e5",
     "console/light-wider-than-the-pane.png": "5781485455851b723b5caa30a5713a3c",
-    "fade/dark-desktop-folded-list.png": "c02696da777b97e86d00332d90aa4b52",
-    "fade/dark-desktop-folded.png": "0a76604cb5caf72e4f789fe02a77a565",
-    "fade/dark-desktop-newest-folded.png": "c881fa9f994d73bfb0d63d23c80efe70",
-    "fade/dark-desktop-newest-whole.png": "79d6f5688d59cae4950c835ef56e88da",
-    "fade/dark-desktop-opened-list.png": "146a4cb3fe161b86a392798b4e2c82dc",
-    "fade/dark-desktop-opened.png": "c41baa818f2f70ce21203d6ecb2139de",
-    "fade/dark-desktop-reply.png": "c8fb35a659755643bc564a4d9c93dd8d",
-    "fade/dark-phone-folded-list.png": "51a9181e9f1f8d3771ceaa9c3c3968d8",
-    "fade/dark-phone-folded.png": "77cd8fbe5bab8249a67ab52b56e5a3c0",
-    "fade/dark-phone-newest-folded.png": "d654d4551aa01c10f49d50291c57c813",
-    "fade/dark-phone-newest-whole.png": "5758230ae917f3e4ca8d4483316cfe97",
-    "fade/dark-phone-opened-list.png": "307a088c77bc9ed67c9bcc8e7085a83c",
-    "fade/dark-phone-opened.png": "57ce9971f9262390cd533dfbe59b02fb",
-    "fade/dark-phone-reply.png": "36c47ee778981efc6a7fe805a01fc9de",
-    "fade/light-desktop-folded-list.png": "fef0ebdd8bf497704be7aaa204cf6d65",
-    "fade/light-desktop-folded.png": "e8c76eb1bc3d5ce50ea0d36cccf71434",
-    "fade/light-desktop-newest-folded.png": "2953729dd1ace0fcf8c22775253ffe53",
-    "fade/light-desktop-newest-whole.png": "ec23055b5c00ad3134464893a8e683b8",
-    "fade/light-desktop-opened-list.png": "91a9bfa0c5ec0cb1de5097b70bd0e162",
-    "fade/light-desktop-opened.png": "640721026a08fae7e114d57e65cfd10e",
-    "fade/light-desktop-reply.png": "46c215dc294d96f5cbebccde78733277",
-    "fade/light-phone-folded-list.png": "95953ca511ad77f39203ef34b670b9f2",
-    "fade/light-phone-folded.png": "1222fbb0325214005ff4c678df37db55",
-    "fade/light-phone-newest-folded.png": "bb93794adb6ce4b2e4ffead1eaeb082e",
-    "fade/light-phone-newest-whole.png": "486600820ed6cb637f54e0aecdd86d0b",
-    "fade/light-phone-opened-list.png": "0356fc166e1a47068a2d5e39c30b87b5",
-    "fade/light-phone-opened.png": "56353affb85790bdfcefd82715e73a98",
-    "fade/light-phone-reply.png": "1567f1e960e3d8a64649b64d9964d08a",
+    "fade/dark-desktop-folded-list.png": "44a9ee1e5b689c0760edbc0dc8c7b209",
+    "fade/dark-desktop-folded.png": "3c4c7d50de01b6735743ced5a836f8e2",
+    "fade/dark-desktop-newest-folded.png": "fd6ea1b35519bbfe460be480301b492a",
+    "fade/dark-desktop-newest-whole.png": "20f092e6649724f777e609ed2ffdaae7",
+    "fade/dark-desktop-opened-list.png": "807c40536b6b6d6c476334c79a64dddf",
+    "fade/dark-desktop-opened.png": "ea7e7aeb346b21434d14cd0faa2d0d64",
+    "fade/dark-desktop-reply.png": "0576df07abe416a58130806c6f018aa6",
+    "fade/dark-phone-folded-list.png": "0b25afc5052dc8915ceb32585bfb5e53",
+    "fade/dark-phone-folded.png": "5aa500efbf3c5e2b4f3575fbbc57261e",
+    "fade/dark-phone-newest-folded.png": "71e504521a606e20be52646c42b324e4",
+    "fade/dark-phone-newest-whole.png": "70c3e5f2f72853f74132aaecd55c3bd3",
+    "fade/dark-phone-opened-list.png": "471cbe6845f461a50539ff4b4cdb7413",
+    "fade/dark-phone-opened.png": "b984ef9df0540829a312efcc2481fb8c",
+    "fade/dark-phone-reply.png": "2e35fdd080f1872dd38f4db5665870b3",
+    "fade/light-desktop-folded-list.png": "d29817565c197280c69a39987f0a35da",
+    "fade/light-desktop-folded.png": "b2a5569461fd94b6f68aecbd51678272",
+    "fade/light-desktop-newest-folded.png": "28dfc008fd210798c0b382f77746892e",
+    "fade/light-desktop-newest-whole.png": "bcc65547ac8470b00f73bd94f917183b",
+    "fade/light-desktop-opened-list.png": "8f6361fe955b863ad912db9410c43a44",
+    "fade/light-desktop-opened.png": "23f40ff4316ead83aa6c64fcda70f08d",
+    "fade/light-desktop-reply.png": "d9dd10e373610216e80cb74836c15810",
+    "fade/light-phone-folded-list.png": "c2c9ab3c2c8c3073cadd3a44576bf47f",
+    "fade/light-phone-folded.png": "2e1100e50fff135847f951c5b0a65716",
+    "fade/light-phone-newest-folded.png": "7295f918ef10a7b48758c3f6ddad7825",
+    "fade/light-phone-newest-whole.png": "f69f857f1593fbb9f9af0fb6376f3a67",
+    "fade/light-phone-opened-list.png": "7c9bb06faf85bf17c28c8e52ac74aaf6",
+    "fade/light-phone-opened.png": "772bd370b3fbe087d005432e5f913537",
+    "fade/light-phone-reply.png": "c32b53951187da83943dc37f950bcb02",
     "history-ended/dark-desktop-landscape-history-top.png": "c366335b22837db79d643450b48b7a13",
     "history-ended/dark-desktop-landscape-history.png": "c366335b22837db79d643450b48b7a13",
     "history-ended/dark-ipad-landscape-history-top.png": "d34b9970b47dbc3abbf3516451579a20",
@@ -112,36 +112,36 @@
     "history-waiting/light-iphone-portrait-history-top.png": "877aca30475b99c62a49385ed7acaf4a",
     "history-waiting/light-iphone-portrait-history.png": "877aca30475b99c62a49385ed7acaf4a",
     "offline/blip-1s.png": "ebde22ba3b9646676b118f657a2e77da",
-    "offline/boot-failed-light.png": "02ae05cb765864500e27a6a05aed71a2",
+    "offline/boot-failed-light.png": "7aade37a5adcadf95eda187c3f726e7d",
     "offline/dark-desktop-1920-offline.png": "0fd69098139b2acb2f122032bccb5838",
-    "offline/dark-desktop-1920-signed-out.png": "0b892ddda0b2c4c7729b1f328c243832",
+    "offline/dark-desktop-1920-signed-out.png": "46b94368f111caacab9b51994a31b574",
     "offline/dark-desktop-1920-update-ready.png": "a012aa7a5d3e978c79dc2e7510761cac",
     "offline/dark-desktop-offline.png": "461d653ba524349469f57ebf72d9b50e",
-    "offline/dark-desktop-signed-out.png": "c9bd11313806406e31c6bc12980caf63",
+    "offline/dark-desktop-signed-out.png": "932dd2e4c677530ff7ea6213a3297fb8",
     "offline/dark-desktop-update-ready.png": "179db9e643c68cc7f3ef75ef78104fa3",
     "offline/dark-ipad-offline.png": "4104a93e408b48ca90ae587c3af90a3b",
-    "offline/dark-ipad-signed-out.png": "3162f4b60627f93f99d87d778afd61c5",
+    "offline/dark-ipad-signed-out.png": "cf7adae773422a4dca9d86f67643fa38",
     "offline/dark-ipad-update-ready.png": "e50ef0a71f213f822a49289dbc161a0a",
     "offline/dark-iphone-landscape-offline.png": "963a229998ee9673533011713511cfcf",
-    "offline/dark-iphone-landscape-signed-out.png": "5a9d992beedc152f001476c63ce0ce54",
+    "offline/dark-iphone-landscape-signed-out.png": "9932d48b77af8dd4439caf0737828c48",
     "offline/dark-iphone-landscape-update-ready.png": "085eeb249a64a66a89301151d1dc0c1b",
     "offline/dark-iphone-portrait-offline.png": "afaa72a409e59ecb6f3a302c6885bb3e",
-    "offline/dark-iphone-portrait-signed-out.png": "92b6891dce3778b2edd0424e635052f4",
+    "offline/dark-iphone-portrait-signed-out.png": "aee3a1ad442d70b110d6d901a5de6deb",
     "offline/dark-iphone-portrait-update-ready.png": "e756027df44f265318e2950d60dfa18d",
     "offline/light-desktop-1920-offline.png": "81697ca6a9ff729528c48862050372cb",
-    "offline/light-desktop-1920-signed-out.png": "a2499ced66938727fb6c4b34112263ad",
+    "offline/light-desktop-1920-signed-out.png": "8f64274b1adf4a28d4482bbb7da12039",
     "offline/light-desktop-1920-update-ready.png": "07da4cad1cee10b1f8efe7c70fa57803",
     "offline/light-desktop-offline.png": "c36457ef7117b3c4d259102b80d4d38a",
-    "offline/light-desktop-signed-out.png": "1a2c441b2851de36d2f5968a19fc12c9",
+    "offline/light-desktop-signed-out.png": "c6fbe6a3eef3fabdeaba5f8686e13f6a",
     "offline/light-desktop-update-ready.png": "ea234b54e99eca0b8fc16c5122ebb7d2",
     "offline/light-ipad-offline.png": "6553a124de2bb035ea8348959ed8cfcb",
-    "offline/light-ipad-signed-out.png": "701666abb9a0930839a283f37c465227",
+    "offline/light-ipad-signed-out.png": "71d8daad349f275b7b45149f588b50af",
     "offline/light-ipad-update-ready.png": "6ac1a94350220728c495ad7622d0241d",
     "offline/light-iphone-landscape-offline.png": "d5896e94a23c3b3bee3790090c92eb0d",
-    "offline/light-iphone-landscape-signed-out.png": "67df3cad3cf436e1f318495ef79def61",
+    "offline/light-iphone-landscape-signed-out.png": "7349d9bb935b4f018019e30066228829",
     "offline/light-iphone-landscape-update-ready.png": "24cc075f79b12a432f915482bb6b5f69",
     "offline/light-iphone-portrait-offline.png": "ef3fa8931d00ee004f0e2bc7175f5554",
-    "offline/light-iphone-portrait-signed-out.png": "e28beba1bfb1b09a271b5f5c8543b5ac",
+    "offline/light-iphone-portrait-signed-out.png": "c3f81e7e20dc2e55297a5787affbcd20",
     "offline/light-iphone-portrait-update-ready.png": "457e469a298b743eacfe9453d1164e6a",
     "offline/open-fails.png": "9c83ddaddd63f37c51f55fa22119e536",
     "offline/open-layout-narrow-1-selected.png": "6c01ba2a172a6ad243aaabf519a55506",
@@ -162,9 +162,9 @@
     "offline/open-slow.png": "dee7de330b6ab1b2be69393385e26fdd",
     "offline/restored.png": "6036d69fe9c402145973bb3b4ecfef2d",
     "offline/send-lost.png": "ebde22ba3b9646676b118f657a2e77da",
-    "offline/signed-out.png": "76188f7fe512cba74b1a41d43b494d68",
-    "offline/start-502.png": "c13b861419332d88378c3aad4cfbf52b",
-    "offline/start-hang.png": "a91618cc0130078913c7b34211a98d04",
+    "offline/signed-out.png": "cbac0fb25af460f31f3e6bcadf13f0da",
+    "offline/start-502.png": "de3cfa67322625956a0623fdb84f4b3c",
+    "offline/start-hang.png": "e57fc0071ec8c60da10db793fcf25e19",
     "offline/stream-back.png": "ebde22ba3b9646676b118f657a2e77da",
     "offline/stream-lost-wide.png": "76d24d4f66d246280043447203a7d048",
     "offline/stream-lost.png": "bfd649d0858c647a244b0f582ab9eab6",
@@ -217,7 +217,7 @@
     "shell/dark-desktop-landscape-holder.png": "28dd4950ce91e7720ca34c8f43ad5bb9",
     "shell/dark-desktop-landscape-limited.png": "43f00e261c1aa0298a1590ccd580b663",
     "shell/dark-desktop-landscape-links.png": "4e53525d0ad12f626e655063539a685c",
-    "shell/dark-desktop-landscape-log.png": "414be8c45e1da1714afec9a1153266e6",
+    "shell/dark-desktop-landscape-log.png": "4b2351535a3123285cdd8ec4642d393e",
     "shell/dark-desktop-landscape-mic-max-artifact.png": "aae4c462e48be2439ef0b2d892d6a735",
     "shell/dark-desktop-landscape-mic-max-changes.png": "31e299bea99f48f40bf93e4799796d88",
     "shell/dark-desktop-landscape-mic-max-history.png": "0b6f34c0b95bf9653713cc65ca0a3044",
@@ -243,7 +243,7 @@
     "shell/dark-desktop-landscape-settings-new-schedule.png": "15b01007c33c308ffa8c3cb1b7696091",
     "shell/dark-desktop-landscape-settings-pair.png": "7b51ce015cef9c3a7702b9b90cb6182d",
     "shell/dark-desktop-landscape-settings-playbook.png": "5e9f546d77dead1c6e81180e5667dc5d",
-    "shell/dark-desktop-landscape-settings-schedule.png": "22b393b9571166fafaced1f429ae2d4d",
+    "shell/dark-desktop-landscape-settings-schedule.png": "5a0d8d913baf0a009190bc006b22c7f3",
     "shell/dark-desktop-landscape-settings-source-plugin.png": "6888d51f16a0943671d62209e39295a5",
     "shell/dark-desktop-landscape-settings-source-zoho.png": "efafd7dc7f89324195767b2312065760",
     "shell/dark-desktop-landscape-settings-source.png": "929f81be7015a7b915aa683274d31057",
@@ -302,13 +302,13 @@
     "shell/dark-ipad-landscape-limited.png": "4e0338364877022801df84752204b8ee",
     "shell/dark-ipad-landscape-list-top.png": "8595ad0df8ae0bbf135e2f715ab46214",
     "shell/dark-ipad-landscape-list.png": "8595ad0df8ae0bbf135e2f715ab46214",
-    "shell/dark-ipad-landscape-log.png": "1f388132791efa2eae824af62b9eadb0",
+    "shell/dark-ipad-landscape-log.png": "3b2aea4934529828a284b584bfcf64b8",
     "shell/dark-ipad-landscape-mic-artifact.png": "80b453595d5b650d01cb2cbf390eaffb",
     "shell/dark-ipad-landscape-mic-changes.png": "d204a0ea342ff985abef649bfb5b3eff",
     "shell/dark-ipad-landscape-mic-console.png": "adb84ba05e0f492be44662d63ee8915e",
     "shell/dark-ipad-landscape-mic-history.png": "c56b8346f74601ca29fce81ead8687a1",
-    "shell/dark-ipad-landscape-more-menu-open.png": "bfa453a02138b83c532f5bce6aaf3b9d",
-    "shell/dark-ipad-landscape-more-menu.png": "bfa453a02138b83c532f5bce6aaf3b9d",
+    "shell/dark-ipad-landscape-more-menu-open.png": "37e516e8f5b263b9297641a68003496d",
+    "shell/dark-ipad-landscape-more-menu.png": "37e516e8f5b263b9297641a68003496d",
     "shell/dark-ipad-landscape-narrow-260.png": "2bbbfe2baabf41849b2dfedaeca921fc",
     "shell/dark-ipad-landscape-narrow-300.png": "c209ece325c834aca9402af5653768aa",
     "shell/dark-ipad-landscape-narrow-330.png": "ca9e422b539cdd6a2f90508431085045",
@@ -330,7 +330,7 @@
     "shell/dark-ipad-landscape-row-menu-open.png": "32c4d0e0e20764260abcf8848cf642a4",
     "shell/dark-ipad-landscape-row-menu.png": "32c4d0e0e20764260abcf8848cf642a4",
     "shell/dark-ipad-landscape-row-snooze.png": "76a7538eee989e70555b9605a48801d3",
-    "shell/dark-ipad-landscape-settings-advanced.png": "9cc481c18e87d1279384060737b3e822",
+    "shell/dark-ipad-landscape-settings-advanced.png": "2da7b7ffff95ca37810034eae5e53de9",
     "shell/dark-ipad-landscape-settings-devices.png": "432d5640c89d47ef97f4238295e34bae",
     "shell/dark-ipad-landscape-settings-display.png": "e7c1aa994f43b5e20aae932250b7c245",
     "shell/dark-ipad-landscape-settings-nav.png": "053dc6cee9eb317a33c575eaab0e9212",
@@ -338,7 +338,7 @@
     "shell/dark-ipad-landscape-settings-new-schedule.png": "2abf082a60eb16b8977840a7d5afef53",
     "shell/dark-ipad-landscape-settings-pair.png": "0eee94b62dac6d228063c1eec7ff9830",
     "shell/dark-ipad-landscape-settings-playbook.png": "56772a060551fe20e18ed408d726f052",
-    "shell/dark-ipad-landscape-settings-schedule.png": "ccc06d0f62d9cd15e1964a330d6d6576",
+    "shell/dark-ipad-landscape-settings-schedule.png": "c79e25b4faa067215c231e602906e0c3",
     "shell/dark-ipad-landscape-settings-source-plugin.png": "8c45b20ac14799955eb8ae3c56b0e08f",
     "shell/dark-ipad-landscape-settings-source-zoho.png": "414da44c6be872b0adc699587113558d",
     "shell/dark-ipad-landscape-settings-source.png": "dcbbb79b56ec96e37b069e8826e918e9",
@@ -398,13 +398,13 @@
     "shell/dark-iphone-landscape-limited.png": "47b520715a6dab1848857eda1c888198",
     "shell/dark-iphone-landscape-list-top.png": "db87b55fa018aed38523544912b2eeed",
     "shell/dark-iphone-landscape-list.png": "db87b55fa018aed38523544912b2eeed",
-    "shell/dark-iphone-landscape-log.png": "7b4756f712ca136ed7e4a0b43694c3a6",
+    "shell/dark-iphone-landscape-log.png": "7686d63af2ef046b7e5f3853c877ed25",
     "shell/dark-iphone-landscape-mic-artifact.png": "bafe0b4db677ef7adc166e5d293d42c7",
     "shell/dark-iphone-landscape-mic-changes.png": "3103ed08f7611c053ab9fb21f06b70de",
     "shell/dark-iphone-landscape-mic-console.png": "987869efc4275fd678a22141ec0bef2b",
     "shell/dark-iphone-landscape-mic-history.png": "0c9d01d193f4db5943e038bfecbe9ede",
-    "shell/dark-iphone-landscape-more-menu-open.png": "479d865d81a18e354e8341487e7908e2",
-    "shell/dark-iphone-landscape-more-menu.png": "f069049cad0baacf003cdcff68adf7cc",
+    "shell/dark-iphone-landscape-more-menu-open.png": "1c8d143874249325ff9f04b44a831461",
+    "shell/dark-iphone-landscape-more-menu.png": "998a43f2bbe02f0c1ff0703d985dc104",
     "shell/dark-iphone-landscape-narrow-260.png": "e29916f21a84eece3d5e0ba9b2dd6acc",
     "shell/dark-iphone-landscape-narrow-300.png": "d56defc9a6e6fe5386f8e9e9ea64bc04",
     "shell/dark-iphone-landscape-narrow-330.png": "43a97f8bbcfc07c68932af9750474e0b",
@@ -426,7 +426,7 @@
     "shell/dark-iphone-landscape-row-menu-open.png": "152908711c8264a3181f9586e2a89650",
     "shell/dark-iphone-landscape-row-menu.png": "09c4b5ab1a9cb5101f0c67c89e90c9ec",
     "shell/dark-iphone-landscape-row-snooze.png": "e9864841b9ba095a402e0c2084400533",
-    "shell/dark-iphone-landscape-settings-advanced.png": "f72070b56ba17a1fa7a1f4cc342ea768",
+    "shell/dark-iphone-landscape-settings-advanced.png": "d1364eea42823cfe4220a675e105bd9e",
     "shell/dark-iphone-landscape-settings-devices.png": "6c4c315867aa74cde49f50df9b17a22d",
     "shell/dark-iphone-landscape-settings-display.png": "9ed06584fd528127c916e2f92b7bd544",
     "shell/dark-iphone-landscape-settings-nav.png": "1113e7eead797f2a8961a8d3803add45",
@@ -434,7 +434,7 @@
     "shell/dark-iphone-landscape-settings-new-schedule.png": "c16b585aba38041595d483ed2ec76898",
     "shell/dark-iphone-landscape-settings-pair.png": "e6d24c19b23e466e8e25bfd3c6655c79",
     "shell/dark-iphone-landscape-settings-playbook.png": "e5d3146c38e2d3e7d8a6e7559d0a9b82",
-    "shell/dark-iphone-landscape-settings-schedule.png": "04b84bd8e4123dee40f38c9205347790",
+    "shell/dark-iphone-landscape-settings-schedule.png": "40bae6d6b8bed190a93eba5e2c2abd54",
     "shell/dark-iphone-landscape-settings-schedules.png": "a5e1215eb4680784e610ef653bdb6a29",
     "shell/dark-iphone-landscape-settings-source-plugin.png": "5a3335e6ea6d10b1fbfa17de7f5db924",
     "shell/dark-iphone-landscape-settings-source-zoho.png": "a45de4b6537493f7a69496dac891273c",
@@ -496,13 +496,13 @@
     "shell/dark-iphone-portrait-limited.png": "c30c6492613bc4ee89f5cfb843f721c8",
     "shell/dark-iphone-portrait-list-top.png": "a35cbb8b8e9912a10ea9e9a02e99e045",
     "shell/dark-iphone-portrait-list.png": "a35cbb8b8e9912a10ea9e9a02e99e045",
-    "shell/dark-iphone-portrait-log.png": "145073d0cfcd4ecef8ea92680372f1d3",
+    "shell/dark-iphone-portrait-log.png": "f16973f117c9a7f65793346ea39f806d",
     "shell/dark-iphone-portrait-mic-artifact.png": "838ab17cfffa47347f1f1415bd80231e",
     "shell/dark-iphone-portrait-mic-changes.png": "8b2d05fff7c75da24c55ac9f60ef9fd6",
     "shell/dark-iphone-portrait-mic-console.png": "58a52b9b58449739e78584c5f2367a1e",
     "shell/dark-iphone-portrait-mic-history.png": "0e690a9434f0380c1a22ba756d552d99",
-    "shell/dark-iphone-portrait-more-menu-open.png": "9e70298ff04aaf329bbe6374db51812b",
-    "shell/dark-iphone-portrait-more-menu.png": "9e70298ff04aaf329bbe6374db51812b",
+    "shell/dark-iphone-portrait-more-menu-open.png": "e2121026e8ac03c41780db77f1d166cf",
+    "shell/dark-iphone-portrait-more-menu.png": "e2121026e8ac03c41780db77f1d166cf",
     "shell/dark-iphone-portrait-narrow-260.png": "77e4a11138f6e9f7fb95bdada31da7ec",
     "shell/dark-iphone-portrait-narrow-300.png": "f1150781089eec8f1be899a72c623394",
     "shell/dark-iphone-portrait-narrow-330.png": "3f97dbcab73c8c65f899db416fc5239b",
@@ -523,7 +523,7 @@
     "shell/dark-iphone-portrait-row-menu-open.png": "a1629a4099d9d05542df1bde125e7314",
     "shell/dark-iphone-portrait-row-menu.png": "a1629a4099d9d05542df1bde125e7314",
     "shell/dark-iphone-portrait-row-snooze.png": "9043e46f214c96b3ba87cc4e1e881293",
-    "shell/dark-iphone-portrait-settings-advanced.png": "869bd94f2042753da2ce40517da48c0d",
+    "shell/dark-iphone-portrait-settings-advanced.png": "c664694a3bc516af0f77bed25232e5c3",
     "shell/dark-iphone-portrait-settings-devices.png": "8bc8822c42766fc7fbadf445cc6e2009",
     "shell/dark-iphone-portrait-settings-display.png": "6e21632e99685c91bf4d85703f2202f1",
     "shell/dark-iphone-portrait-settings-nav.png": "8807d49aadfac884d882d4fba1a2432a",
@@ -531,7 +531,7 @@
     "shell/dark-iphone-portrait-settings-new-schedule.png": "70a78f720d9e0a34a7ed118b8714d7a4",
     "shell/dark-iphone-portrait-settings-pair.png": "ed4de9cebc68ab000543d131037f21f2",
     "shell/dark-iphone-portrait-settings-playbook.png": "f41dc8069d271b865f258d3b1d5e27aa",
-    "shell/dark-iphone-portrait-settings-schedule.png": "c82980c8846f0ddd9f367e1e5f422411",
+    "shell/dark-iphone-portrait-settings-schedule.png": "6806e3dd851c36e0aa4a4b0215f9f28c",
     "shell/dark-iphone-portrait-settings-schedules.png": "8a73f43d3fc85039bcd46494cfafeccf",
     "shell/dark-iphone-portrait-settings-source-plugin.png": "81e629be1c47be13b9b511491468ad57",
     "shell/dark-iphone-portrait-settings-source-zoho.png": "e19799e8799ed4aa932def128bbd3bb0",
@@ -590,7 +590,7 @@
     "shell/light-desktop-landscape-holder.png": "10feb827c36b6b83d04f1488d4277595",
     "shell/light-desktop-landscape-limited.png": "421992c65181b74e6704eee0a7736582",
     "shell/light-desktop-landscape-links.png": "b7602402810b0682ec08de640b1bfdf7",
-    "shell/light-desktop-landscape-log.png": "bea99898a5f2a0ee7542f87ccae734d1",
+    "shell/light-desktop-landscape-log.png": "5a362927e65443489ff3181b232327d4",
     "shell/light-desktop-landscape-mic-max-artifact.png": "2b4a15e22f21aa35874022e723169563",
     "shell/light-desktop-landscape-mic-max-changes.png": "a08d3f2a9346c94fc529604d87c13a16",
     "shell/light-desktop-landscape-mic-max-history.png": "0aee3454cc74ddeebaf046bdd8f12856",
@@ -616,7 +616,7 @@
     "shell/light-desktop-landscape-settings-new-schedule.png": "acb94d1a8edf39344882e01249151583",
     "shell/light-desktop-landscape-settings-pair.png": "5134436efcb09112a64fc29130829779",
     "shell/light-desktop-landscape-settings-playbook.png": "c70ce41b685648463b26dda311d8e83c",
-    "shell/light-desktop-landscape-settings-schedule.png": "e14a979d2d6e6ce731167a5a3064c6bc",
+    "shell/light-desktop-landscape-settings-schedule.png": "ed17172911ea45bd602d9a934d2fc030",
     "shell/light-desktop-landscape-settings-source-plugin.png": "eed8730038824dc91b8b8db3380b59ce",
     "shell/light-desktop-landscape-settings-source-zoho.png": "8d8fc631fbd885a8c4a7593c02062d04",
     "shell/light-desktop-landscape-settings-source.png": "048c360509a5087e6fe665539776d378",
@@ -675,13 +675,13 @@
     "shell/light-ipad-landscape-limited.png": "e6538f9090c720d85665f969b2f0bbce",
     "shell/light-ipad-landscape-list-top.png": "cf7f085adff1199c76ee51f1ae955820",
     "shell/light-ipad-landscape-list.png": "cf7f085adff1199c76ee51f1ae955820",
-    "shell/light-ipad-landscape-log.png": "6e68c673c9f4f81e306c8407f74f21d2",
+    "shell/light-ipad-landscape-log.png": "9a5b54002d26141616f21cece3912840",
     "shell/light-ipad-landscape-mic-artifact.png": "c9181adbb549723062e603e9ae6c848a",
     "shell/light-ipad-landscape-mic-changes.png": "5a329a7685dcb884a5f40f951df887eb",
     "shell/light-ipad-landscape-mic-console.png": "9aa4f47f8dd3dd52e9c909e1422b8c1c",
     "shell/light-ipad-landscape-mic-history.png": "b7111b1a4bb010af200f53e0bdb5e034",
-    "shell/light-ipad-landscape-more-menu-open.png": "c3757e21eec37193765ae89735cf73d0",
-    "shell/light-ipad-landscape-more-menu.png": "c3757e21eec37193765ae89735cf73d0",
+    "shell/light-ipad-landscape-more-menu-open.png": "8774ef8dc8c438036165ab21c5a482e8",
+    "shell/light-ipad-landscape-more-menu.png": "8774ef8dc8c438036165ab21c5a482e8",
     "shell/light-ipad-landscape-narrow-260.png": "2de553c10e8ee60c75d06bc18ddb3cd5",
     "shell/light-ipad-landscape-narrow-300.png": "b5e67e709bc65e9c19df4993057d490a",
     "shell/light-ipad-landscape-narrow-330.png": "44be3de4fe5f9021d4fc400a2a365d29",
@@ -703,7 +703,7 @@
     "shell/light-ipad-landscape-row-menu-open.png": "c653287151f4f45981f9bc997834ab96",
     "shell/light-ipad-landscape-row-menu.png": "c653287151f4f45981f9bc997834ab96",
     "shell/light-ipad-landscape-row-snooze.png": "57f1e5dd9c6fb434a2b95c677646209a",
-    "shell/light-ipad-landscape-settings-advanced.png": "ca3368a442794533824e861b8e846e1d",
+    "shell/light-ipad-landscape-settings-advanced.png": "db1a23da82d38ae1e77c1c443d930ee3",
     "shell/light-ipad-landscape-settings-devices.png": "1dc108b9ccb32db222ef817a8444de40",
     "shell/light-ipad-landscape-settings-display.png": "ec9d557b58e6c51212d7e658cabf4f79",
     "shell/light-ipad-landscape-settings-nav.png": "d76932fb4bef51dcde833bf190a15519",
@@ -711,7 +711,7 @@
     "shell/light-ipad-landscape-settings-new-schedule.png": "671300433f1b655f6232958274f4a931",
     "shell/light-ipad-landscape-settings-pair.png": "bd2104c2c5547f49d6d221a8d98c47a4",
     "shell/light-ipad-landscape-settings-playbook.png": "74d8a5d1a260650a637e4dd9f66c0767",
-    "shell/light-ipad-landscape-settings-schedule.png": "6438928e455cd72d7931fe82000261c0",
+    "shell/light-ipad-landscape-settings-schedule.png": "bfae54ac1d69e40b3c7ab3f7e082d3d8",
     "shell/light-ipad-landscape-settings-source-plugin.png": "9428af83d4009cf615edbc9fe331bcdc",
     "shell/light-ipad-landscape-settings-source-zoho.png": "0bee51da30b8ace8fea51b2fb8efeddb",
     "shell/light-ipad-landscape-settings-source.png": "773d7a2f75049976ea381b89602d04ec",
@@ -771,13 +771,13 @@
     "shell/light-iphone-landscape-limited.png": "e9d68f547163f7d4ca0cc2d394018c59",
     "shell/light-iphone-landscape-list-top.png": "69e0c6b269d28908144a58f02ef9f961",
     "shell/light-iphone-landscape-list.png": "69e0c6b269d28908144a58f02ef9f961",
-    "shell/light-iphone-landscape-log.png": "21de23066890011e4a794a520a9d0ebe",
+    "shell/light-iphone-landscape-log.png": "f3220203ff0d4574084d02b5b2d456ba",
     "shell/light-iphone-landscape-mic-artifact.png": "82c7a467d11e97cd466bbb2d27e2d797",
     "shell/light-iphone-landscape-mic-changes.png": "c59e2c6e55877e875d8d46e3c49371d6",
     "shell/light-iphone-landscape-mic-console.png": "2eddfa4463403b3ebb7c1ead7f21281d",
     "shell/light-iphone-landscape-mic-history.png": "048494beffccc93a328c3a40603e26fd",
-    "shell/light-iphone-landscape-more-menu-open.png": "9b239b9ec0bad9c217f4706bb14ae322",
-    "shell/light-iphone-landscape-more-menu.png": "faef3188e133ded85c7d7c5a7969e685",
+    "shell/light-iphone-landscape-more-menu-open.png": "450a1a3e8749cc1caac67a730e70d34f",
+    "shell/light-iphone-landscape-more-menu.png": "b37dc376f67af9ded1044d70e054038c",
     "shell/light-iphone-landscape-narrow-260.png": "2e51f0eec6d4208135e0aff095da5420",
     "shell/light-iphone-landscape-narrow-300.png": "39823e21dcf108b2852f04a1f094ffcb",
     "shell/light-iphone-landscape-narrow-330.png": "dd475364c64eec52cd9eb3ec7a9187e4",
@@ -799,7 +799,7 @@
     "shell/light-iphone-landscape-row-menu-open.png": "e084911316c7e4cd6fded6be9054288e",
     "shell/light-iphone-landscape-row-menu.png": "2e6105b2507a9b505f221c2e7f997273",
     "shell/light-iphone-landscape-row-snooze.png": "d5f503f07decc3ec9e419fccd56ce9df",
-    "shell/light-iphone-landscape-settings-advanced.png": "b34f2b57384719a106b47d9f0aa66b0a",
+    "shell/light-iphone-landscape-settings-advanced.png": "62033cb58abaf7d56809f02927507275",
     "shell/light-iphone-landscape-settings-devices.png": "68eb77ad81f533c360de91e5b4f9c954",
     "shell/light-iphone-landscape-settings-display.png": "f9ef21b6d807209e53ddb51cedb5f7c8",
     "shell/light-iphone-landscape-settings-nav.png": "9247f8844247f2547291659bcbf73c46",
@@ -807,7 +807,7 @@
     "shell/light-iphone-landscape-settings-new-schedule.png": "9898ae1d4f37a95761fa5f4ea30ddec0",
     "shell/light-iphone-landscape-settings-pair.png": "21bd0fe911f60bd97114e4e5470cb7d0",
     "shell/light-iphone-landscape-settings-playbook.png": "09a145532d1e690646a0b5038aac2df1",
-    "shell/light-iphone-landscape-settings-schedule.png": "0d4ea9baced3bf59e269ade4e726c161",
+    "shell/light-iphone-landscape-settings-schedule.png": "d295092ce07d22f113a8239c697aa2b9",
     "shell/light-iphone-landscape-settings-schedules.png": "7292c022bdd370ec6e7cddb1949457a3",
     "shell/light-iphone-landscape-settings-source-plugin.png": "3e7e99307afaeb204e95b4936cf00f45",
     "shell/light-iphone-landscape-settings-source-zoho.png": "4c77e03c15c765485977b3d595fed252",
@@ -869,13 +869,13 @@
     "shell/light-iphone-portrait-limited.png": "217b8fe843885644c05974f01a0c9e72",
     "shell/light-iphone-portrait-list-top.png": "b97f6880d95cd2f0d91791499195cdd3",
     "shell/light-iphone-portrait-list.png": "b97f6880d95cd2f0d91791499195cdd3",
-    "shell/light-iphone-portrait-log.png": "56dae6e38cb3a4df35e045507aba4a5c",
+    "shell/light-iphone-portrait-log.png": "19f2b476184dc0ea18cb1d098f1d67c7",
     "shell/light-iphone-portrait-mic-artifact.png": "58c1996e9b9a9026cfc82751537fb005",
     "shell/light-iphone-portrait-mic-changes.png": "129750b824a055efb895c63350178d0f",
     "shell/light-iphone-portrait-mic-console.png": "5804a5e143de5f201f2bf9cefbf32413",
     "shell/light-iphone-portrait-mic-history.png": "9658a17a63ae0a4c9a694eb40bad679a",
-    "shell/light-iphone-portrait-more-menu-open.png": "1af96f8012bec35605594e5a7eda81f2",
-    "shell/light-iphone-portrait-more-menu.png": "1af96f8012bec35605594e5a7eda81f2",
+    "shell/light-iphone-portrait-more-menu-open.png": "45a17c631b8f30b2b1a27f9b0f9bc056",
+    "shell/light-iphone-portrait-more-menu.png": "45a17c631b8f30b2b1a27f9b0f9bc056",
     "shell/light-iphone-portrait-narrow-260.png": "b1c7d79ac61bd3e99df8190ae591de7b",
     "shell/light-iphone-portrait-narrow-300.png": "9c4e9dd4a416139d8805431a9ac51026",
     "shell/light-iphone-portrait-narrow-330.png": "d0caa3d4f83a5377e7fbcad6d1107860",
@@ -896,7 +896,7 @@
     "shell/light-iphone-portrait-row-menu-open.png": "8dbb4463bf3b77845914bf63b1887cff",
     "shell/light-iphone-portrait-row-menu.png": "8dbb4463bf3b77845914bf63b1887cff",
     "shell/light-iphone-portrait-row-snooze.png": "aa336481cba8ec3a6a32e15def9e6bef",
-    "shell/light-iphone-portrait-settings-advanced.png": "12dfa7cd9c302ea9c4a97a9f1650e14f",
+    "shell/light-iphone-portrait-settings-advanced.png": "92994054196e401e500cb8c2fc748c2d",
     "shell/light-iphone-portrait-settings-devices.png": "528fe203276e73f191545d64f97e73aa",
     "shell/light-iphone-portrait-settings-display.png": "34f4d081f019e5729f96b35f669f2e41",
     "shell/light-iphone-portrait-settings-nav.png": "40a27775fce0734a3eecb6decfd1c17b",
@@ -904,7 +904,7 @@
     "shell/light-iphone-portrait-settings-new-schedule.png": "8ddd119ca84016a25f353479050ab4c6",
     "shell/light-iphone-portrait-settings-pair.png": "410054edcfbdda6ab861b28cb88c85d9",
     "shell/light-iphone-portrait-settings-playbook.png": "63ff3e92cafbd38c99c0109eda2c622f",
-    "shell/light-iphone-portrait-settings-schedule.png": "f9308db1e0d585c58193eb5286ff0f1d",
+    "shell/light-iphone-portrait-settings-schedule.png": "dcbb250d1fa7e74b242ff2b52ec67ec4",
     "shell/light-iphone-portrait-settings-schedules.png": "0093bd867cf1bb795f4d7d472920d772",
     "shell/light-iphone-portrait-settings-source-plugin.png": "99fb8fef77428b7b11b244d136ca9b32",
     "shell/light-iphone-portrait-settings-source-zoho.png": "e1ecdb7a5545d234901fb8dba960d87f",
@@ -4567,6 +4567,462 @@
       "reason": "S13: the baseline showed an unread dot on the renew.ts artifact tab, but the work item had that artifact when the page first showed it and it never changed, so it counts as shown (architecture.md § Web page, Tabs); the shot without the dot is correct",
       "commit": "8687bcb2",
       "date": "2026-12-02"
+    },
+    {
+      "shot": "fade/dark-desktop-folded-list.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/dark-desktop-folded.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/dark-desktop-newest-folded.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/dark-desktop-newest-whole.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/dark-desktop-opened-list.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/dark-desktop-opened.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/dark-desktop-reply.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/dark-phone-folded-list.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/dark-phone-folded.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/dark-phone-newest-folded.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/dark-phone-newest-whole.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/dark-phone-opened-list.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/dark-phone-opened.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/dark-phone-reply.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/light-desktop-folded-list.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/light-desktop-folded.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/light-desktop-newest-folded.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/light-desktop-newest-whole.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/light-desktop-opened-list.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/light-desktop-opened.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/light-desktop-reply.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/light-phone-folded-list.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/light-phone-folded.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/light-phone-newest-folded.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/light-phone-newest-whole.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/light-phone-opened-list.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/light-phone-opened.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "fade/light-phone-reply.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "offline/boot-failed-light.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "offline/dark-desktop-1920-signed-out.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "offline/dark-desktop-signed-out.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "offline/dark-ipad-signed-out.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "offline/dark-iphone-landscape-signed-out.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "offline/dark-iphone-portrait-signed-out.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "offline/light-desktop-1920-signed-out.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "offline/light-desktop-signed-out.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "offline/light-ipad-signed-out.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "offline/light-iphone-landscape-signed-out.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "offline/light-iphone-portrait-signed-out.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "offline/signed-out.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "offline/start-502.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "offline/start-hang.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-log.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-settings-schedule.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-log.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-more-menu-open.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-more-menu.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-settings-advanced.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-settings-schedule.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-log.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-more-menu-open.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-more-menu.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-settings-advanced.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-settings-schedule.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-log.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-more-menu-open.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-more-menu.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-settings-advanced.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-settings-schedule.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-log.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-settings-schedule.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-log.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-more-menu-open.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-more-menu.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-settings-advanced.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-settings-schedule.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-log.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-more-menu-open.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-more-menu.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-settings-advanced.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-settings-schedule.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-log.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-more-menu-open.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-more-menu.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-settings-advanced.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-settings-schedule.png",
+      "reason": "The page and its sample text say server where they meant the hub (O6z)",
+      "commit": "1e6e2481",
+      "date": "2026-12-03"
     }
   ]
 }

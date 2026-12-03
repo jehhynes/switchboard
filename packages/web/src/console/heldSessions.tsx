@@ -64,7 +64,7 @@ export function heldSessions(current: () => HeldSessionsDialog | null, show: (di
     const answer = command === 'held-stop' ? await call(post, HELD_STOP, { id }) : await call(post, HELD_OPEN, { id });
     if (current() !== dialog) return;
     dialog.busy = false;
-    if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? 'Switchboard did not answer.');
+    if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? 'The server did not answer.');
     else dialog.result = command === 'held-stop' ? `Stopped held session ${id}.` : 'Opening terminal…';
     dialog.stopping = null;
     redraw();

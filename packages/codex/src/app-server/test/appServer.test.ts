@@ -188,7 +188,7 @@ describe('Codex app-server runner', () => {
 
   it('reconciles a confirmed start, refuses to resend an unconfirmed first prompt, and waits on unavailable history', async () => {
     const p = setup(method => method === 'thread/turns/list' ? { data: [{ items: [{ type: 'userMessage', clientId: 'sb-start-s1' }] }] } : { thread: { status: { type: 'idle' } } });
-    expect(await p.runner.reconcile([p.session])).toEqual([{ sessionId: 's1', failed: 'Switchboard stopped before Codex returned its thread ID.' }]);
+    expect(await p.runner.reconcile([p.session])).toEqual([{ sessionId: 's1', failed: 'The server stopped before Codex returned its thread ID.' }]);
     p.session.nativeSessionId = 'thread-1';
     expect(await p.runner.reconcile([p.session])).toEqual([{ sessionId: 's1', started: { shortId: 'thread-1', nativeSessionId: 'thread-1' } }]);
     const empty = setup(); empty.session.nativeSessionId = 'thread-2';

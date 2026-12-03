@@ -88,7 +88,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     paused.resume();
 
     expect(held.writes).toEqual(['\u001b[200~Fix the build\u001b[201~', '\r']);
-    expect(mine.frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-2', delivery: 'not-sent', error: 'Switchboard is restarting onto a new build; try again in a few seconds.' } });
+    expect(mine.frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-2', delivery: 'not-sent', error: 'The server is restarting onto a new build; try again in a few seconds.' } });
   });
 
   it("ends a running send when the service stops, so the server's stop does not wait for it", async () => {
@@ -272,7 +272,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const refused = (patch: Record<string, unknown>, window = key) => sendVia(service, body(window, patch));
 
     expect(await sendVia(service, { pageKey: key, scopeGen: 1, sessionId: 's2', text: 'x' })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.', code: 'invalid-input' } });
-    expect(await refused({}, 'forged')).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
+    expect(await refused({}, 'forged')).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
     expect(await refused({ sessionId: 's3', launch: 'launch-3' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(await refused({}, other)).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(await refused({ scopeGen: 0 })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
@@ -488,7 +488,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(held.box).toBe('');
     expect(held.reservations.at(-1)).toEqual({ sessionId: 's2', launch: 'launch-1' });
     expect(given(frames)).toMatchObject([
-      { id: 'm-untyped', delivery: 'not-sent', error: 'Switchboard restarted before typing the message. Send it again.', giveBack: true },
+      { id: 'm-untyped', delivery: 'not-sent', error: 'The server restarted before typing the message. Send it again.', giveBack: true },
       { id: 'm-held', delivery: 'not-sent', error: 'Claude Code did not take the message, so Switchboard cleared it from the input box. Send it again.', giveBack: true },
     ]);
     expect(logs).toContain('session s2: message m-held left open by a stopped server is settled from the transcript and the screen');
@@ -506,7 +506,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(held.box).toBe('other launch');
     expect(held.writes).toEqual(['\u0015']);
     expect(given(later).map((one) => [one.id, one.error]).sort()).toEqual([
-      ['m-old', 'Switchboard restarted while the message was being typed and could not read its input box: check the terminal before sending it again.'],
+      ['m-old', 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.'],
       ['m-resumed', 'The session restarted while you typed. Send the message again.'],
     ]);
 

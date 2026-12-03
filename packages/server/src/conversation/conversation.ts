@@ -259,8 +259,8 @@ export type ScopeView = PageScope & { workItem: WorkItemEntry | null };
 
 /** Why a message waiting to be typed is no longer typed into its session. */
 export const NEWER_SESSION = 'A newer session of this work item started; the message was not sent.';
-const RESTARTED = 'Switchboard restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
-const RESTARTED_UNTYPED = 'Switchboard restarted before typing the message. Send it again.';
+const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
+const RESTARTED_UNTYPED = 'The server restarted before typing the message. Send it again.';
 /** Why a card command was refused: its card is no longer in the conversation. */
 const CARD_GONE = 'That card is no longer in the conversation.';
 

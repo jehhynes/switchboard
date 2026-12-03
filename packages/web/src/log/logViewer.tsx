@@ -13,7 +13,7 @@ const COPIED_MS = 3_000;
 type Tail = { text: string; more: boolean; limited: boolean; missing: boolean; file?: string; size?: number; withheld?: string; earlierWithheld?: boolean };
 
 /** The logs the view can show, each read through the same route. */
-export const LOG_SOURCES = [{ value: 'server', label: 'Server', writer: 'Switchboard' }, { value: 'holder', label: 'Terminal holder', writer: 'the terminal holder' }] as const;
+export const LOG_SOURCES = [{ value: 'server', label: 'Server', writer: 'the server' }, { value: 'holder', label: 'Terminal holder', writer: 'the terminal holder' }] as const;
 type Source = (typeof LOG_SOURCES)[number]['value'];
 
 /** A read's lines without their line endings, and whether the last one has no newline yet. */
@@ -222,7 +222,7 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
         const response = await read(`/v1/page/server-log?lines=${lines}${source === 'server' ? '' : `&log=${source}`}`, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
         const body = await response.json();
         if (closed || pending !== controller) return;
-        if (!response.ok) throw new Error(body.error ?? 'The Switchboard log could not be read.');
+        if (!response.ok) throw new Error(body.error ?? 'The server log could not be read.');
         if (earlier) wantEarlier.current = false;
         apply(body as Tail, earlier);
         setError(null);
@@ -344,7 +344,7 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
       {m.note === null ? null : <p class="dialog-detail">{m.note}</p>}
       {m.earlierWithheld && m.atStart ? <p class="dialog-detail">Lines from before this build are not shown, since they can hold draft and spoken text.</p> : null}
       {m.limited ? <p class="dialog-detail">Only the last 4 MiB is shown; earlier and very long lines are left out.</p> : null}
-      <div class={`server-log-output${wrap ? ' wrap' : ''}`} ref={output} tabIndex={0} role="log" aria-label="Switchboard log text" onScroll={(event) => {
+      <div class={`server-log-output${wrap ? ' wrap' : ''}`} ref={output} tabIndex={0} role="log" aria-label="Server log text" onScroll={(event) => {
         const node = event.currentTarget;
         const atEnd = node.scrollHeight - node.scrollTop - node.clientHeight < 24;
         if (atEnd && scrolledUp) {

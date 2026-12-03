@@ -57,7 +57,7 @@ describe('a stylesheet that fails to load', () => {
     expect(/<style>([\s\S]*?)<\/style>/.exec(PAGE_ASSETS['index.html']!.body)![1]).toMatch(/#incomplete \{[^}]*position: fixed;/);
   });
 
-  it('leaves the boot screen to page.js, which turns it to Switchboard is not reachable when it fails', () => {
+  it('leaves the boot screen to page.js, which turns it to "The server is not reachable" when it fails', () => {
     const { doc, fail } = page();
 
     fail(doc.querySelector('script[src]')!);

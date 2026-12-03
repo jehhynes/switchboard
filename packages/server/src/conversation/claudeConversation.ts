@@ -9,8 +9,8 @@ import type { ConversationServiceDeps } from './conversation.js';
 import type { ConversationAdapter, ConversationChanged, SendGuard, ResolveGuard } from './conversationAdapter.js';
 
 const SCREEN_AFTER_MS = 5_000;
-const RESTARTED = 'Switchboard restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
-const RESTARTED_UNTYPED = 'Switchboard restarted before typing the message. Send it again.';
+const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
+const RESTARTED_UNTYPED = 'The server restarted before typing the message. Send it again.';
 /** How often, and how many times, a turn end waits for Claude Code to write the turn's last lines. */
 const TURN_END_POLL_MS = 50;
 const TURN_END_TRIES = 40;

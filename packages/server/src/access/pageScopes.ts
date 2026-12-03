@@ -6,7 +6,7 @@ import { windowOf } from './workspaces.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 
 /** Why the server refuses a page key that no connected page holds, as after the page's stream ended or the server restarted (403). */
-export const PAGE_GONE = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
+export const PAGE_GONE = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
 /** Why the server refuses a request about a work item or session from a connected page that has none open (403). */
 export const NOTHING_OPEN = 'This page has no work item open, so that was not done. Open one and try again.';
 /** Why the server refuses a request about a work item, session or message outside what the page shows, as after it opened another (403). */

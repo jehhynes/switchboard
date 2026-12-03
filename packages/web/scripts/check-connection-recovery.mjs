@@ -368,7 +368,7 @@ try {
       await wait(1_000);
       setMode({ down: 502 });
       await send('Page.navigate', { url: base });
-      if (!(await until('document.querySelector(".conn-screen h2")?.textContent === "Switchboard is not reachable"', 10_000))) found.push("no Switchboard is not reachable screen: " + (await evaluate('document.body?.innerText?.slice(0, 120)')));
+      if (!(await until('document.querySelector(".conn-screen h2")?.textContent === "The server is not reachable"', 10_000))) found.push("no The server is not reachable screen: " + (await evaluate('document.body?.innerText?.slice(0, 120)')));
       await shot('start-502');
       setMode({ down: null });
       return found;
@@ -387,7 +387,7 @@ try {
       const painted = Date.now() - started;
 
       if (painted > 4_500) found.push('the kept page took ' + painted + ' ms');
-      if (!(await until('document.querySelector(".conn-screen")', 12_000))) found.push("no Switchboard is not reachable screen");
+      if (!(await until('document.querySelector(".conn-screen")', 12_000))) found.push("no The server is not reachable screen");
       await shot('start-hang');
       setMode({ down: null });
       return found;

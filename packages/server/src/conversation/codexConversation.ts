@@ -292,7 +292,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   }
 
   resolve(message: ConversationMessage, _text: string, done: (outcome: DeliveryOutcome) => void, _guard: ResolveGuard): void {
-    if (message.pastedAt === null && message.delivery !== 'uncertain') { done({ delivery: 'not-sent', error: 'Switchboard restarted before sending the message.' }); return; }
+    if (message.pastedAt === null && message.delivery !== 'uncertain') { done({ delivery: 'not-sent', error: 'The server restarted before sending the message.' }); return; }
     void this.#settle(message, done);
   }
   async #settle(message: ConversationMessage, done: (outcome: DeliveryOutcome) => void): Promise<void> {

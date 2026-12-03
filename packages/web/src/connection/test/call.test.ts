@@ -155,12 +155,12 @@ describe("the typed client's reads", () => {
   });
 
   it('answers no answer, and one past its deadline, as a failure that says the server did not answer', async () => {
-    expect(await read(requesting(() => Promise.reject(new TypeError('Failed to fetch'))).deps, TREE, 'pk', {})).toEqual({ failed: { status: 0, body: { error: 'Switchboard did not answer: TypeError: Failed to fetch' } } });
+    expect(await read(requesting(() => Promise.reject(new TypeError('Failed to fetch'))).deps, TREE, 'pk', {})).toEqual({ failed: { status: 0, body: { error: 'The server did not answer: TypeError: Failed to fetch' } } });
 
     const { deps, timers } = requesting(() => new Promise<Response>(() => {}));
     const reading = read(deps, TREE, 'pk', {});
 
     timers[0]!.run();
-    expect(await reading).toEqual({ failed: { status: 0, body: { error: 'Switchboard did not answer: TimeoutError: That took too long.' } } });
+    expect(await reading).toEqual({ failed: { status: 0, body: { error: 'The server did not answer: TimeoutError: That took too long.' } } });
   });
 });

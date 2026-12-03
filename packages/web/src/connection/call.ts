@@ -64,7 +64,7 @@ export async function read<I extends Record<string, string | undefined>, O>(deps
 
     body = ((await response.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   } catch (failure) {
-    return { failed: { status: 0, body: { error: `Switchboard did not answer: ${String(failure)}` } } };
+    return { failed: { status: 0, body: { error: `The server did not answer: ${String(failure)}` } } };
   }
 
   if (!response.ok) {

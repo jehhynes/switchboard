@@ -505,7 +505,7 @@ const Separator = ({ classes = 'menu-separator' }: { classes?: string }) => <li 
 
 /**
  * More actions (PRD R71), in groups: Held sessions; Check sources now,
- * Reload page, Show Switchboard log and Get the browser extension…; then Pair a device and Settings…, on this computer's page only.
+ * Reload page, Show server log and Get the browser extension…; then Pair a device and Settings…, on this computer's page only.
  * On a phone, where the header has no room for them, the source icons come first as a check row per source.
  */
 export function renderMoreMenu(header: PageHeader | null, local = false): VNode {
@@ -528,7 +528,7 @@ export function renderMoreMenu(header: PageHeader | null, local = false): VNode 
       <Separator />
       <MoreRow action="list-poll" icon="refresh" label="Check sources now" />
       <MoreRow action="list-reload" icon="debug-restart" label="Reload page" />
-      <MoreRow action="list-log" icon="output" label="Show Switchboard log" />
+      <MoreRow action="list-log" icon="output" label="Show server log" />
       <MoreRow action="list-extension" icon="extensions" label="Get the browser extension…" />
       <MoreRow action="list-shortcut" icon="desktop-download" label="Download app shortcut…" />
       {local ? (
@@ -619,7 +619,7 @@ export function renderHeaderDialog(dialog: HeaderDialog | null, header: PageHead
   }
 
   if (dialog.kind === 'log') {
-    return <Frame title="Switchboard log" wide="server-log-dialog" close><LogViewer fetch={read} /></Frame>;
+    return <Frame title="Server log" wide="server-log-dialog" close><LogViewer fetch={read} /></Frame>;
   }
   if (dialog.kind === 'held') return <HeldDialog dialog={dialog} />;
 
@@ -1291,7 +1291,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
       const answer = await call(deps.post, HOLDER_RESTART, { detail: holderRestart(shown)?.confirm.detail ?? '' });
 
       dialog.busy = false;
-      dialog.error = 'value' in answer ? null : String(answer.failed.body['error'] ?? 'Switchboard did not answer.');
+      dialog.error = 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The server did not answer.');
 
       if ('value' in answer && view.dialog === dialog) {
         view.dialog = null;
@@ -1312,7 +1312,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     dialog.busy = false;
 
     if ('failed' in answer) {
-      dialog.error = String(answer.failed.body['error'] ?? 'Switchboard did not answer.');
+      dialog.error = String(answer.failed.body['error'] ?? 'The server did not answer.');
       redraw();
       return;
     }

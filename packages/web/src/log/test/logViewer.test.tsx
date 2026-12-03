@@ -182,7 +182,7 @@ describe('the server log sheet', () => {
     const read = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text: '', more: false, limited: false, missing: true, file: '', size: 0 }) });
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
-    expect(status()).toContain('No log yet. It appears when Switchboard writes its first line.');
+    expect(status()).toContain('No log yet. It appears when the server writes its first line.');
     read.mockResolvedValueOnce(reply('kept\n'));
     await tick();
     read.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'Access to the server log ended.' }) });
@@ -386,7 +386,7 @@ describe('the server log sheet', () => {
     read.mockResolvedValue({ ok: true, json: async () => ({ text: '', more: false, limited: false, missing: true, file: '', size: 0 }) });
     await act(() => { picker.value = 'server'; picker.dispatchEvent(new Event('change', { bubbles: true })); });
     await flush();
-    expect(status()).toContain('No log yet. It appears when Switchboard writes its first line.');
+    expect(status()).toContain('No log yet. It appears when the server writes its first line.');
   });
 
   it('retries an interrupted Load earlier lines after returning', async () => {

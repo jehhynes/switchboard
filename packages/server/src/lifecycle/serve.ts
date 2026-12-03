@@ -356,7 +356,7 @@ export async function runServer(options: ServeOptions): Promise<ServeResult> {
       process.off('exit', unclaim);
       http.stopViews();
       // A request being answered still uses the app; later ones are refused, and the app closes once those finish or after 5 seconds.
-      http.hold(`Switchboard is stopping: ${reason}.`);
+      http.hold(`The server is stopping: ${reason}.`);
 
       for (const until = Date.now() + STOP_REQUESTS_MS; http.inFlight() > 0 && Date.now() < until; ) {
         await new Promise((done) => setTimeout(done, 20));

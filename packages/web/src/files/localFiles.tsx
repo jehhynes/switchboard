@@ -242,7 +242,7 @@ export class LocalFilesController {
 
     if (key === null) {
       if (!again) {
-        tab.entry = { state: 'error', error: 'Switchboard is not connected.' };
+        tab.entry = { state: 'error', error: 'The page is not connected to the server.' };
       }
 
       return;

@@ -176,7 +176,7 @@ describe('runServer', () => {
     const refused = await call(server.record.port, 'POST', '/fast', server.record.token, 2000, {});
 
     expect(refused?.status).toBe(503);
-    expect(JSON.parse(refused!.body)).toEqual({ error: 'Switchboard is stopping: a client asked it to stop.' });
+    expect(JSON.parse(refused!.body)).toEqual({ error: 'The server is stopping: a client asked it to stop.' });
     expect(events).toEqual([]);
 
     release!();

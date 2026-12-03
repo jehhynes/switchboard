@@ -172,7 +172,7 @@ describe('the page console stream', () => {
     const t = setup();
 
     current = t.pageConsole;
-    expect(t.pageConsole.open('window-1', 's1', () => true, () => undefined)).toEqual({ status: 403, error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." });
+    expect(t.pageConsole.open('window-1', 's1', () => true, () => undefined)).toEqual({ status: 403, error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page." });
     expect(t.pageConsole.open('page-1', 's2', () => true, () => undefined)).toEqual({ status: 403, error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' });
     expect(t.pageConsole.open('page-9', 's1', () => true, () => undefined)).toEqual({ status: 403, error: 'This page has no work item open, so that was not done. Open one and try again.' });
     expect(t.views).toEqual([]);
@@ -333,7 +333,7 @@ describe('the page console keys', () => {
     expect((await consoleInputVia(t.pageConsole, { ...keys, cols: 80 })).status).toBe(400);
     expect((await consoleInputVia(t.pageConsole, { ...keys, cols: 0, rows: 30 })).status).toBe(400);
     expect((await consoleInputVia(t.pageConsole, { ...keys, opId: '' })).status).toBe(400);
-    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'a', pageKey: 'window-1' })).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
+    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'a', pageKey: 'window-1' })).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
     expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'b', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect((await consoleInputVia(t.pageConsole, { ...keys, opId: 'c', scopeGen: 2 })).status).toBe(409);
     expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'd', launch: 'L0' })).toEqual({ status: 409, body: { error: SESSION_RELAUNCHED } });

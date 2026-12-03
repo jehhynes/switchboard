@@ -1087,7 +1087,7 @@ export function scheduleFields(state: EditorState, name: string): Section[] {
   }
 
   if (every !== '') {
-    fields.push({ path: `${path}.at`, label: 'Time', kind: 'text', required: true, help: 'Local time, 24-hour. A run missed while Switchboard was stopped starts once when it starts again.', hint: 'e.g. 09:00' });
+    fields.push({ path: `${path}.at`, label: 'Time', kind: 'text', required: true, help: 'Local time, 24-hour. A run missed while the server was stopped starts once when it starts again.', hint: 'e.g. 09:00' });
   }
 
   return [{ heading: 'Schedule', fields }];

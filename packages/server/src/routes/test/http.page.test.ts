@@ -345,7 +345,7 @@ describe('the web page routes', () => {
     fail = true;
     const failure = await send(http.port, 'GET', '/v1/page/server-log', { Cookie: cookie });
     expect(failure.status).toBe(500);
-    expect(JSON.parse(failure.body)).toEqual({ error: 'The Switchboard log could not be read.' });
+    expect(JSON.parse(failure.body)).toEqual({ error: 'The server log could not be read.' });
     fail = false;
     const pending = send(http.port, 'GET', '/v1/page/server-log', { Cookie: cookie });
     await until(() => release ?? null);
@@ -756,7 +756,7 @@ describe('the web page routes', () => {
     }
 
     const handled = posted.length;
-    const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
 
     for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-list', 'held-stop', 'held-open', 'page-holder-restart']) {
       // From another origin, naming the phone's page, a page key no page holds or none.
@@ -1242,7 +1242,7 @@ describe('the web page routes', () => {
       [path, { Cookie: cookie }, 403, 'The page posts only from its own origin.', 'wrong-origin'],
       [path, { Cookie: cookie, Origin: 'http://127.0.0.1:8766' }, 403, 'The page posts only from its own origin.', 'wrong-origin'],
       [path, { Cookie: cookie, Origin: `http://evil.example:${http.port}`, Host: `evil.example:${http.port}` }, 403, 'The page is served only as 127.0.0.1 or localhost.', 'address-not-allowed'],
-      [path.replace('page-1', 'page-9'), { Cookie: cookie, Origin: origin }, 403, "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", 'page-closed'],
+      [path.replace('page-1', 'page-9'), { Cookie: cookie, Origin: origin }, 403, "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", 'page-closed'],
       // Ben is signed in, but page-1 is the first sign-in's page.
       [path, { Cookie: ben, Origin: origin }, 403, "This page's connection belongs to another sign-in or address. Reload the page.", 'other-sign-in'],
       [path.replace('scopeGen=3', 'scopeGen=x'), { Cookie: cookie, Origin: origin }, 400, 'Expected pageKey, scopeGen and name, and retry as 1.', 'invalid-input'],
@@ -1653,10 +1653,10 @@ describe('the web page routes', () => {
       [{ Cookie: 'sb_page=forged' }, check, 401, { error: 'unauthorized', code: 'signed-out' }],
       // Ben is signed in, but page-1 is Ada's page.
       [{ Cookie: ben }, check, 403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }],
-      [{ Cookie: ada }, { ...check, pageKey: 'page-9' }, 403, { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
-      [{ Cookie: ada }, { settings: {} }, 403, { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
+      [{ Cookie: ada }, { ...check, pageKey: 'page-9' }, 403, { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
+      [{ Cookie: ada }, { settings: {} }, 403, { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
       [{ Cookie: ada }, { pageKey: 'page-1', opId: 'o1' }, 400, { error: 'Expected {settings}.', code: 'invalid-input' }],
-      [{ Cookie: ada }, ['settings'], 403, { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
+      [{ Cookie: ada }, ['settings'], 403, { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
     ];
 
     for (const [headers, body, status, error] of refusals) {
@@ -1732,7 +1732,7 @@ describe('the web page routes', () => {
       expect(posted.splice(0)).toEqual([input]);
     }
 
-    const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
       [SOURCE_SET.path, { Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', name: 'gh', enabled: true }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
       [SOURCES_POLL.path, { Cookie: 'sb_page=forged' }, { pageKey: 'page-1' }, 401, { error: 'unauthorized', code: 'signed-out' }],
@@ -1815,7 +1815,7 @@ describe('the web page routes', () => {
       expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
     }
 
-    const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
     const malformed = 'Expected {opId, folder, provider, model?, prompt?, run?}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
       [NEW_SESSION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', opId: 'n3', folder: 'D:/git', provider: 'claude' }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
@@ -1908,7 +1908,7 @@ describe('the web page routes', () => {
       expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
     }
 
-    const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
     const earlier = 'Expected {pageKey, scopeGen, opId, sessionId, before, limit?}.';
     const tabs = 'Expected {pageKey, workItemId, tab?, close?, reopen?}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
@@ -2012,7 +2012,7 @@ describe('the web page routes', () => {
       expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
     }
 
-    const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
     const action = 'Expected {pageKey, scopeGen, opId, workItemId, id, until?, comment?, text?, choice?}.';
     const pool = 'Expected {pageKey, opId, ticketId, id, until?, comment?, text?, choice?}.';
     const move = 'Expected {pageKey, opId, workItemId, after}.';
@@ -2151,7 +2151,7 @@ describe('the web page routes', () => {
       expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
     }
 
-    const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
     const sendForm = 'Expected {pageKey, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.';
     const readForm = 'Expected {pageKey, scopeGen, opId, sessionId}.';
     const answerForm = 'Expected {pageKey, scopeGen, sessionId, requestId, answer}.';
@@ -2288,7 +2288,7 @@ describe('the web page routes', () => {
     expect(posted.splice(0)).toEqual([{ ...tick, from: 'HEAD', to: 'worktree' }]);
     expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
 
-    const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
     const form = 'Expected {pageKey, scopeGen, opId, path, hash, viewed[, from, to]}.';
     const refusals: Array<[Record<string, string>, unknown, number, unknown]> = [
       [{ Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', ...tick }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],

@@ -77,7 +77,7 @@ describe('Runtime', () => {
     holder.entries.length = 0;
     now += 1_000;
     await runtime.startup();
-    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'Switchboard stopped while the session was starting.' });
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'The server stopped while the session was starting.' });
     expect(Object.keys(JSON.parse(readFileSync(join(home, '.claude', 'settings.json'), 'utf8')).hooks)).toHaveLength(13);
     expect(runtime.snapshot().errors.hooks).toBeNull();
   });

@@ -73,7 +73,7 @@ describe('attachment uploads', () => {
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(files.of(1)).toEqual([]);
-    expect(refused).toHaveBeenCalledWith(1, 'shot.png was not attached: Switchboard did not answer (TypeError: Load failed).');
+    expect(refused).toHaveBeenCalledWith(1, 'shot.png was not attached: the server did not answer (TypeError: Load failed).');
   });
 
   it('does not retry a server refusal', async () => {
@@ -143,7 +143,7 @@ describe('attachment uploads', () => {
     await vi.waitFor(() => expect(deadlines).toHaveLength(1));
     deadlines[0]!();
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
-    expect(refused).toHaveBeenCalledWith(1, 'shot.png was not attached: Switchboard did not answer (TimeoutError: That took too long.).');
+    expect(refused).toHaveBeenCalledWith(1, 'shot.png was not attached: the server did not answer (TimeoutError: That took too long.).');
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(files.of(1)).toEqual([]);
   });

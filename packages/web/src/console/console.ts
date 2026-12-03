@@ -654,7 +654,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     // The browser would open the stream again by itself and replay the screen over it; the operator reconnects instead.
     own.addEventListener('error', () => {
       if (source === own) {
-        end('The console lost its connection to Switchboard.');
+        end('The console lost its connection to the server.');
       }
     });
     drawState();

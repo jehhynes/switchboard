@@ -67,7 +67,7 @@ export class ServerRestart {
     }
 
     if (this.#handedOver) {
-      return { refused: 'Switchboard is already restarting.' };
+      return { refused: 'The server is already restarting.' };
     }
 
     this.#asked = true;

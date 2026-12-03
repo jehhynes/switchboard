@@ -281,7 +281,7 @@ describe('the page in use', () => {
 
     const screen = root.querySelector('.conn-screen')!;
 
-    expect(screen.querySelector('h2')?.textContent).toBe("Switchboard is not reachable");
+    expect(screen.querySelector('h2')?.textContent).toBe("The server is not reachable");
     expect(screen.querySelector('.conn-screen-status')?.textContent).toMatch(/^Trying again in \d+ s\.$/);
     // Only this computer can start the server.
     expect(screen.querySelector('a[href="switchboard:start"]')?.textContent).toBe('Start Switchboard');
@@ -332,12 +332,12 @@ describe('the page in use', () => {
 
     input.value = 'Ship it';
     input.dispatchEvent(new Event('input'));
-    answers['/send'] = { status: 503, body: { error: 'Switchboard is restarting onto a new build; try again in a few seconds.' } };
+    answers['/send'] = { status: 503, body: { error: 'The server is restarting onto a new build; try again in a few seconds.' } };
     click('button.send');
     await vi.advanceTimersByTimeAsync(SEND_RETRY_MS);
     expect(sends().length).toBeGreaterThan(2);
     expect(new Set(sends().map((post) => post.body['opId'])).size).toBe(1);
-    expect(root.querySelector('#toast .toast-text')?.textContent).toBe('Your message was not sent. Switchboard is restarting. Try again in a moment.');
+    expect(root.querySelector('#toast .toast-text')?.textContent).toBe('Your message was not sent. The server is restarting. Try again in a moment.');
     expect(input.value).toBe('Ship it');
 
     const first = sends()[0]!.body['opId'];

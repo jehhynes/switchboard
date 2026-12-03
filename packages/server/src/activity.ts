@@ -1,5 +1,5 @@
 /** The refusal of an operation asked for while the server is paused for a restart; HTTP clients retry it (architecture.md § Server lifecycle). */
-export const PAUSED = 'Switchboard is restarting onto a new build; try again in a few seconds.';
+export const PAUSED = 'The server is restarting onto a new build; try again in a few seconds.';
 
 /** What `Activity.run` rejects with while paused; a `POST` that fails with it is answered 503, as one the restart holds is. */
 export class Paused extends Error {

@@ -443,7 +443,7 @@ export class AppServerRunner implements SessionRunner {
   async reconcile(sessions: Session[]): Promise<Reconciled[]> {
     const results: Reconciled[] = [];
     for (const session of sessions) {
-      if (session.nativeSessionId === null) { results.push({ sessionId: session.id, failed: 'Switchboard stopped before Codex returned its thread ID.' }); continue; }
+      if (session.nativeSessionId === null) { results.push({ sessionId: session.id, failed: 'The server stopped before Codex returned its thread ID.' }); continue; }
       try {
         await this.follow(session);
         const history = await this.history(session.nativeSessionId);

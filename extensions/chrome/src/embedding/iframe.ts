@@ -231,7 +231,7 @@ export class IframeRules {
           if (!stale) await this.#remove(id!);
           return { error };
         };
-        if (enabled === undefined) return refuse('Switchboard did not answer. Check that the server is running, then retry.');
+        if (enabled === undefined) return refuse('The server did not answer. Check that it is running, then retry.');
         if (!enabled) return refuse('The iframe experiment is off or this browser is signed out of Switchboard.');
         // The page may navigate while its sign-in is checked.
         const current = iframeTab(await this.deps.tab(id!), this.deps.origin);

@@ -157,7 +157,7 @@ export function historyFeature(inputs: HistoryInputs): History {
       asked.categories = answer.value.categories;
       asked.error = null;
     } else {
-      asked.error = String(answer.failed.body['error'] ?? `Switchboard did not answer (status ${answer.failed.status}).`);
+      asked.error = String(answer.failed.body['error'] ?? `The server did not answer (status ${answer.failed.status}).`);
     }
 
     inputs.draw();
