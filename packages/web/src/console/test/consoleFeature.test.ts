@@ -5,7 +5,7 @@ import type { ConsoleInputs, ConsoleModule } from '../consoleFeature.js';
 import type { ConsoleOptions } from '../console.js';
 import type { Answer } from '../../connection/request.js';
 
-const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, conversations: [], workItemId: 1, cwd: 'D:/w', sessionId: 's' };
+const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: null, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
 const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, ...patch });
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 

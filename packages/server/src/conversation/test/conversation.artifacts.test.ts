@@ -351,12 +351,12 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const page = openPage();
 
     expect(page.frames[0]).toMatchObject({ type: 'hello', header: { sources: [{ kind: 'github', label: 'GitHub', enabled: true, sources: [{ name: 'gh', enabled: true }] }] } });
-    service.conversationsChanged();
+    service.workItemChanged();
     expect(page.frames.filter((frame) => frame.type === 'list')).toEqual([]);
 
     // A source turned off changes only the header, which still reaches the page.
     setHeader({ notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: false, title: 'gh: not polled', sources: [{ name: 'gh', enabled: false }] }], repoRoots: [], schedules: [], providers: [] });
-    service.conversationsChanged();
+    service.workItemChanged();
     expect(page.frames.at(-1)).toMatchObject({ type: 'list', header: { sources: [{ enabled: false }] } });
     expect(page.frames.at(-1)!['groups']).toBeInstanceOf(Array);
 
@@ -522,7 +522,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const page = openPage();
     const window = 'forged';
     const later = (id: string, kind: 'setup' | 'task', at: number) => store.sessions.insertSession(session({ id, workItemId: 3, kind, shortId: id, cwd: 'D:/w3', codeMode: true, nativeSessionId: `n-${id}`, state: 'idle', startedAt: at }) as StoredSession);
-    const entry = () => service.scopeView(scopes.scope(page.key))!.conversations[0]!;
+    const entry = () => service.scopeView(scopes.scope(page.key))!.workItem!;
 
     // s3 was the setup run, in the repository's root; Approve, a retry or a reopen starts another session of the same work item.
     store.sessions.updateSession('s3', { kind: 'setup', shortId: 's3', state: 'ended', startedAt: NOW - 3_000, cwd: 'D:/repo' });
@@ -553,7 +553,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     // A Codex thread by its latest name in Codex's session index, once it has one; a rename reaches the page's dropdown on the next poll.
     const codexIndex = join(dir, 'codex', 'session_index.jsonl');
-    const named = () => page.frames.filter((frame) => frame.type === 'conversations').length;
+    const named = () => page.frames.filter((frame) => frame.type === 'work-item').length;
 
     mkdirSync(join(dir, 'codex'), { recursive: true });
     store.sessions.updateSession('s4', { provider: 'codex', codeMode: false, execution: 'app-server' });
@@ -567,7 +567,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     appendFileSync(codexIndex, JSON.stringify({ id: 'n-s4', thread_name: 'Badge, take two', updated_at: '' }) + '\n');
     await service.poll();
     expect(named()).toBe(before + 2);
-    expect(page.frames.at(-1)).toMatchObject({ type: 'conversations', conversations: [{ sessionTitle: 'Badge count, renamed', sessions: [{ title: 'Badge, take two' }, { title: 'Setup session' }] }] });
+    expect(page.frames.at(-1)).toMatchObject({ type: 'work-item', workItem: { sessionTitle: 'Badge count, renamed', sessions: [{ title: 'Badge, take two' }, { title: 'Setup session' }] } });
     // Nothing renamed, nothing sent.
     await service.poll();
     expect(named()).toBe(before + 2);

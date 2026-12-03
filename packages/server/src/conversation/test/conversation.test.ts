@@ -132,8 +132,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     const mine = open(2);
     const theirs = open(3);
 
-    expect(mine.frames[0]).toMatchObject({ type: 'hello', scope: { kind: 'page', workItemId: 2, sessionId: 's2', conversations: [{ workItemId: 2, title: 'Issue <1>' }] } });
-    expect((mine.frames[0]!['scope'] as { conversations: unknown[] }).conversations).toHaveLength(1);
+    expect(mine.frames[0]).toMatchObject({ type: 'hello', scope: { kind: 'page', workItemId: 2, sessionId: 's2', workItem: { workItemId: 2, title: 'Issue <1>' } } });
     expect(scopes.scope(theirs.key)?.workItemId).toBe(3);
 
     // Selecting a standalone session raises the scope generation, and the page starts from that conversation's hello.
@@ -176,10 +175,10 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
 
     expect(mine.frames.filter((frame) => frame.type === 'reply')).toHaveLength(1);
     expect(mine.frames.filter((frame) => frame.type === 'unread')).toEqual([expect.objectContaining({ workItemId: standaloneItems, count: 1 })]);
-    service.conversationsChanged();
-    expect(mine.frames.filter((frame) => frame.type === 'conversations').at(-1)).toMatchObject({ conversations: [{ workItemId: standaloneItems, unread: 1 }] });
+    service.workItemChanged();
+    expect(mine.frames.filter((frame) => frame.type === 'work-item').at(-1)).toMatchObject({ workItem: { workItemId: standaloneItems, unread: 1 } });
     expect(mine.frames.filter((frame) => frame.type === 'scope')).toEqual([]);
-    expect(theirs.frames.filter((frame) => frame.type === 'unread' || frame.type === 'conversations')).toEqual([]);
+    expect(theirs.frames.filter((frame) => frame.type === 'unread' || frame.type === 'work-item')).toEqual([]);
   });
 });
 

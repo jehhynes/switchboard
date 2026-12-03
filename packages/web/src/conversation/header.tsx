@@ -1,7 +1,7 @@
 // The conversation's header (architecture.md § Web page): the selected work item's session dropdown and the row's actions.
 import type { ComponentChildren, VNode } from 'preact';
 import { providerMark } from '@switchboard/conversation/providerIcons';
-import { selectedEntry, selectedRow, stateIcon } from '../shell/pageState.js';
+import { selectedRow, stateIcon } from '../shell/pageState.js';
 import type { PageState } from '../shell/pageState.js';
 import { timeAgo as ago } from '@switchboard/core/time';
 import { LINK_LABEL_MAX, rowKey } from '../list/listState.js';
@@ -135,7 +135,7 @@ function Actions({ row, view, workItem }: { row: PageRow | null; view: PageUiSta
   );
 }
 
-type Entry = NonNullable<PageState['scope']>['conversations'][number];
+type Entry = NonNullable<NonNullable<PageState['scope']>['workItem']>;
 type SessionRow = NonNullable<Entry['sessions']>[number];
 
 /** A session's provider's mark from the server's provider descriptors; '' with no provider, or before the server sent the descriptors. */
@@ -224,8 +224,8 @@ function ConversationLabel({ entry, state }: { entry: Entry; state: PageState })
 /** The header: the selected work item's session dropdown, its button drawn as its rows are, and the row's actions. */
 export function renderHeader(state: PageState, view: PageUiState, now = Date.now()): VNode {
   const scope = state.scope!;
-  const earlier = scope.earlier === true ? (selectedEntry(state)?.sessions?.find((one) => one.sessionId === scope.sessionId) ?? null) : null;
-  const selected = selectedEntry(state);
+  const selected = scope.workItem;
+  const earlier = scope.earlier === true ? (selected?.sessions?.find((one) => one.sessionId === scope.sessionId) ?? null) : null;
   // The button shows the work item's title over the session its row names; its tooltip names both.
   const shownName = earlier?.title ?? selected?.sessionTitle;
   const title = selected?.title ?? scope.title;

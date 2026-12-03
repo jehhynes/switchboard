@@ -47,7 +47,7 @@ const LIST: ChangesList = {
   total: 2,
 };
 const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null };
-const scope = (scopeGen = 3) => ({ kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen, conversations: [{ workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }], workItemId: 1, cwd: 'D:/w', sessionId: 's' });
+const scope = (scopeGen = 3) => ({ kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' });
 
 describe('worktreeTarget and fileKind', () => {
   it("resolves a link against the file's folder, and refuses one outside the worktree, an absolute path and a file: URI", () => {
@@ -288,7 +288,7 @@ describe('the Changes file view', () => {
     await openTab();
     await openLine('src/new.ts', 'new', 1);
     expect(disposed).toBe(0);
-    source.emit('scope', { scope: { ...scope(4), workItemId: 2, conversations: [{ ...scope().conversations[0]!, workItemId: 2 }] } });
+    source.emit('scope', { scope: { ...scope(4), workItemId: 2, workItem: { ...scope().workItem!, workItemId: 2 } } });
     await flush();
     expect(disposed).toBe(1);
   });

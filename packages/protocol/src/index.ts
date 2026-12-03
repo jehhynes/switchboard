@@ -55,7 +55,8 @@ export interface SessionEntry {
   provider?: string;
 }
 
-export interface ConversationEntry {
+/** The selected work item's entry in the view's dropdown: the work item by its current session, and its earlier sessions. */
+export interface WorkItemEntry {
   workItemId: number;
   title: string;
   sessionId: string | null;
@@ -77,7 +78,8 @@ export interface ScopeView {
   folder: string | null;
   title: string;
   scopeGen: number;
-  conversations: ConversationEntry[];
+  /** The selected work item's entry; null with none selected or one that is gone. */
+  workItem: WorkItemEntry | null;
   workItemId: number | null;
   cwd: string | null;
   sessionId: string | null;

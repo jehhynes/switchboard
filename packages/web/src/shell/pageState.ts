@@ -1,7 +1,7 @@
 import { SESSION_ICONS, SESSION_TONES, sessionIcon } from '@switchboard/core/group';
 import type { IconTone, SessionIcon } from '@switchboard/core/group';
 import { timeAt } from '@switchboard/core/time';
-import type { ArtifactView, ConversationEntry, ItemView, PageGroup, PageHeader, PageRow, QuestionsView, ScopeView, SessionView, StateView } from '@switchboard/protocol';
+import type { ArtifactView, ItemView, PageGroup, PageHeader, PageRow, QuestionsView, ScopeView, SessionView, StateView } from '@switchboard/protocol';
 import type { PageEvent, PageSettings } from '@switchboard/protocol/events';
 
 /** What the page shows, kept from its conversation stream (architecture.md § Web page). */
@@ -109,8 +109,8 @@ export function applyEvent(state: PageState, event: PageEvent, local = true): Pa
       return { ...state, groups: groups(event.groups), header: event.header ?? state.header };
     case 'scope':
       return { ...state, scope: event.scope ?? null };
-    case 'conversations':
-      return state.scope === null ? state : { ...state, scope: { ...state.scope, conversations: event.conversations } };
+    case 'work-item':
+      return state.scope === null ? state : { ...state, scope: { ...state.scope, workItem: event.workItem } };
     case 'session':
       return event.session.id === state.scope?.sessionId ? { ...state, session: event.session } : state;
     case 'message':
@@ -126,7 +126,8 @@ export function applyEvent(state: PageState, event: PageEvent, local = true): Pa
       return { ...state, artifacts: event.removed === true ? rest : newestFirst([...rest, event.artifact]) };
     }
     case 'unread': {
-      const scope = state.scope === null ? null : { ...state.scope, conversations: state.scope.conversations.map((entry) => (entry.workItemId === event.workItemId ? { ...entry, unread: event.count } : entry)) };
+      const entry = state.scope?.workItem ?? null;
+      const scope = state.scope === null || entry?.workItemId !== event.workItemId ? state.scope : { ...state.scope, workItem: { ...entry, unread: event.count } };
 
       // The count is the current session's, so it does not change the shown count of an earlier session.
       return { ...state, scope, unread: event.workItemId === state.scope?.workItemId && state.scope?.earlier !== true ? event.count : state.unread };
@@ -214,7 +215,3 @@ const SESSION_WORDS: Record<SessionIcon, string> = {
   none: 'No session',
 };
 
-/** The selected conversation's dropdown entry, or null. */
-export function selectedEntry(state: PageState): ConversationEntry | null {
-  return state.scope?.conversations.find((entry) => entry.workItemId === state.scope?.workItemId) ?? null;
-}

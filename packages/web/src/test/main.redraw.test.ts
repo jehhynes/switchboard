@@ -301,7 +301,7 @@ describe('the page', () => {
     source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [] });
     mic().click();
     FakeRecognition.last!.listen();
-    source.emit('hello', { key: 'pk', groups: [], scope: { ...scope, scopeGen: 4, workItemId: 2, conversations: [{ ...scope.conversations[0]!, workItemId: 2 }] }, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
+    source.emit('hello', { key: 'pk', groups: [], scope: { ...scope, scopeGen: 4, workItemId: 2, workItem: { ...scope.workItem!, workItemId: 2 } }, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
     expect(FakeRecognition.last!.aborted).toBe(true);
     expect(root.classList.contains('dictating')).toBe(false);
     expect(mic().getAttribute('data-on')).toBe('true');

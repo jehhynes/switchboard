@@ -24,6 +24,14 @@ describe('the page stream events', () => {
     expect(decodePageEvent('later', JSON.stringify({ anything: true }))).toBeNull();
   });
 
+  it("decodes the selected work item's one entry, or none, and refuses a list of entries", () => {
+    expect(decodePageEvent('work-item', JSON.stringify({ workItem: scope.workItem }))).toEqual({ value: { type: 'work-item', workItem: scope.workItem } });
+    expect(decodePageEvent('work-item', JSON.stringify({ workItem: null }))).toEqual({ value: { type: 'work-item', workItem: null } });
+    expect(decodePageEvent('work-item', JSON.stringify({ workItem: [scope.workItem] }))).toEqual({ error: 'work-item: workItem: Expected an object.' });
+    expect(decodePageEvent('hello', JSON.stringify({ scope: { ...scope, workItem: [scope.workItem] } }))).toEqual({ error: 'hello: scope: workItem: Expected an object.' });
+    expect(decodePageEvent('conversations', JSON.stringify({ conversations: [scope.workItem] }))).toBeNull();
+  });
+
   describe('on the page', () => {
     let root: HTMLElement;
 

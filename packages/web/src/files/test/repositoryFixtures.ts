@@ -78,7 +78,7 @@ export const STACK: StackData = {
   main: { ref: 'origin/main', behind: 15, fetchedAt: NOW * 1000 - 2 * 3600_000 },
 };
 export const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null };
-export const scope = () => ({ kind: 'page', key: 'pk', folder: '/wt', title: 'Fix it', scopeGen: 3, conversations: [{ workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }], workItemId: 1, cwd: '/wt', sessionId: 's' });
+export const scope = () => ({ kind: 'page', key: 'pk', folder: '/wt', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: '/wt', sessionId: 's' });
 
 export function repositoryFixtures() {
   let root: HTMLElement;

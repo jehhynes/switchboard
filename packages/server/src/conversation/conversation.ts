@@ -11,7 +11,7 @@ import type { MessageAnswer } from '@switchboard/core';
 import { carriedCards, dismissedAt, questionIndex, questionsSince } from './questions.js';
 import { promptInput, readPrompt, samePrompt, screenRows, stepsText, TYPING_PAUSE_MS } from '@switchboard/conversation';
 import type { QuestionsView } from '@switchboard/protocol';
-import { ARTIFACT, CONVERSATIONS, HELLO, LIST, MESSAGE, NEEDS, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD } from '@switchboard/protocol/events';
+import { ARTIFACT, HELLO, LIST, MESSAGE, NEEDS, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
 import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
 import type { ConversationHistoryRequest, TabsChange } from '@switchboard/protocol/viewRoutes';
 import type { Focus, Seen, Select } from '@switchboard/core/selectionRoutes';
@@ -236,8 +236,8 @@ export interface SessionEntry {
   provider?: Provider;
 }
 
-/** One entry of the view's dropdown (architecture.md § Window scope): a conversation of the window, by its current session. */
-export interface ConversationEntry {
+/** The selected work item's entry in the view's dropdown (architecture.md § Window scope): the work item by its current session, and its earlier sessions. */
+export interface WorkItemEntry {
   workItemId: number;
   title: string;
   sessionId: string | null;
@@ -254,8 +254,8 @@ export interface ConversationEntry {
   sessions?: SessionEntry[];
 }
 
-/** The scope a window is sent: its conversations as dropdown entries. */
-export type ScopeView = PageScope & { conversations: ConversationEntry[] };
+/** The scope a window is sent, with its work item's entry; null with no work item selected or one that is gone. */
+export type ScopeView = PageScope & { workItem: WorkItemEntry | null };
 
 /** Why a message waiting to be typed is no longer typed into its session. */
 export const NEWER_SESSION = 'A newer session of this work item started; the message was not sent.';
@@ -530,7 +530,7 @@ export class ConversationService {
 
     if (this.#titles.version !== this.#titlesSent) {
       this.#titlesSent = this.#titles.version;
-      this.conversationsChanged();
+      this.workItemChanged();
     }
   }
 
@@ -990,15 +990,13 @@ export class ConversationService {
     }
   }
 
-  /**
-   * The selected work item's session metadata, in the wire array older pages expect.
-   */
-  entries(workItemId: number | null): ConversationEntry[] {
+  /** The selected work item's entry: its current session's metadata and its earlier sessions; null with none or one that is gone. */
+  entry(workItemId: number | null): WorkItemEntry | null {
     const item = workItemId === null ? null : this.deps.store.work.workItem(workItemId);
     const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
 
     if (item === null || ticket === null) {
-      return [];
+      return null;
     }
 
     const all = this.deps.store.sessions.sessionsFor(item.id);
@@ -1006,28 +1004,26 @@ export class ConversationService {
     const view = session === null ? null : this.#view(session, true, this.deps.hooks());
     const earlier = all.slice(0, -1).reverse().map((one) => sessionEntry(one, this.#sessionName(one), this.deps.providerView(one)));
 
-    return [
-      {
-        workItemId: item.id,
-        title: ticket.title,
-        sessionId: session?.id ?? null,
-        state: view?.state ?? null,
-        conversation: view?.conversation ?? null,
-        unread: session === null ? 0 : this.deps.store.conversations.unreadCount(session.id),
-        ...(view?.provider === undefined ? {} : { provider: view.provider }),
-        ...(session === null ? {} : { sessionTitle: this.#sessionName(session), sessionStartedAt: session.startedAt }),
-        ...(earlier.length === 0 ? {} : { sessions: earlier }),
-      },
-    ];
+    return {
+      workItemId: item.id,
+      title: ticket.title,
+      sessionId: session?.id ?? null,
+      state: view?.state ?? null,
+      conversation: view?.conversation ?? null,
+      unread: session === null ? 0 : this.deps.store.conversations.unreadCount(session.id),
+      ...(view?.provider === undefined ? {} : { provider: view.provider }),
+      ...(session === null ? {} : { sessionTitle: this.#sessionName(session), sessionStartedAt: session.startedAt }),
+      ...(earlier.length === 0 ? {} : { sessions: earlier }),
+    };
   }
 
-  /** The scope as the window is sent it, with its conversations as dropdown entries. */
+  /** The scope as the window is sent it, with its work item's entry. */
   scopeView(scope: PageScope | null): ScopeView | null {
-    return scope === null ? null : { ...scope, conversations: this.entries(scope.workItemId) };
+    return scope === null ? null : { ...scope, workItem: this.entry(scope.workItemId) };
   }
 
-  /** The dropdown each window was last sent. */
-  readonly #conversationsShown = new Map<string, string>();
+  /** The work item entry each window was last sent. */
+  readonly #entryShown = new Map<string, string>();
   /** The list each page was last sent. */
   readonly #listShown = new Map<string, string>();
 
@@ -1499,8 +1495,8 @@ export class ConversationService {
     }
   }
 
-  /** Sends each page its selected work item's session metadata when it changes without changing the selection. */
-  conversationsChanged(): void {
+  /** Sends each page its selected work item's entry when it changes without changing the selection. */
+  workItemChanged(): void {
     for (const key of this.#streams.keys()) {
       const scope = this.deps.pageScopes.scope(key);
 
@@ -1508,12 +1504,12 @@ export class ConversationService {
         continue;
       }
 
-      const conversations = this.entries(scope.workItemId);
-      const text = JSON.stringify(conversations);
+      const workItem = this.entry(scope.workItemId);
+      const text = JSON.stringify(workItem);
 
-      if (this.#conversationsShown.get(key) !== text) {
-        this.#conversationsShown.set(key, text);
-        this.#send(key, CONVERSATIONS, { conversations });
+      if (this.#entryShown.get(key) !== text) {
+        this.#entryShown.set(key, text);
+        this.#send(key, WORK_ITEM, { workItem });
       }
     }
 
@@ -1597,7 +1593,7 @@ export class ConversationService {
         if (streams.size === 0) {
           this.#streams.delete(key);
           this.#stateShown.delete(key);
-          this.#conversationsShown.delete(key);
+          this.#entryShown.delete(key);
           this.#listShown.delete(key);
 
           for (const shown of [...this.#unreadShown.keys()].filter((one) => one.startsWith(`${key} `))) {
@@ -1618,7 +1614,7 @@ export class ConversationService {
 
     if (scope === null) {
       this.#stateShown.delete(key);
-      this.#conversationsShown.delete(key);
+      this.#entryShown.delete(key);
       return { protocol: CONVERSATION_PROTOCOL, scope: null, sessions: [], items: [], more: false, state: null, unread: 0, artifactsDir: null, artifacts: [], ...this.#settingsHello(), ...pageHello };
     }
 
@@ -1634,10 +1630,10 @@ export class ConversationService {
     const unread = scope.sessionId === null ? 0 : this.deps.store.conversations.unreadCount(scope.sessionId);
     const view = this.scopeView(scope)!;
 
-    this.#conversationsShown.set(key, JSON.stringify(view.conversations));
+    this.#entryShown.set(key, JSON.stringify(view.workItem));
 
-    for (const entry of view.conversations) {
-      this.#unreadShown.set(`${key} ${entry.workItemId}`, entry.unread);
+    if (view.workItem !== null) {
+      this.#unreadShown.set(`${key} ${view.workItem.workItemId}`, view.workItem.unread);
     }
 
     const folder = this.#artifactFolder(scope, key);
@@ -1859,7 +1855,7 @@ export class ConversationService {
 
     // A state reported with `report stage`, or a turn or session that ended, which makes the state shown old.
     this.#stateChanged(this.#streams.keys());
-    this.conversationsChanged();
+    this.workItemChanged();
   }
 
   /** The session a window shows, as it is sent: an earlier session the page chose is read-only, with no request to answer. */
@@ -2305,7 +2301,7 @@ export class ConversationService {
     // The page shows the new session, its current one, even when it showed an earlier one when New session in this work item… was chosen.
     this.deps.pageScopes.select(pageKey, workItemId);
     this.scopesChanged([pageKey]);
-    this.conversationsChanged();
+    this.workItemChanged();
 
     return { status: 200, body: answer };
   }

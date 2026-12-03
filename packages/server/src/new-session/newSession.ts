@@ -40,8 +40,8 @@ export interface NewSessionDeps {
   runSchedule(name: string): { workItemId: number } | { refused: string };
   /** Opens a work item on the page that holds `key`, as its `select` does. */
   show(key: string, workItemId: number): void;
-  /** Sends each page its conversations again. */
-  conversationsChanged(): void;
+  /** Sends each page its work item's entry again. */
+  workItemChanged(): void;
 }
 
 /** The refusal of a provider that is not registered, which names the registered ones, as "Choose Claude or Codex.". */
@@ -121,7 +121,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 
       deps.rememberFolder(allowed.folder);
       deps.show(key, result.workItemId);
-      deps.conversationsChanged();
+      deps.workItemChanged();
       return { status: 200, body: answer(result.workItemId) };
     }),
     // Only a schedule the list header offers is run; the run opens on the page.

@@ -119,7 +119,7 @@ describe('repository reads', () => {
 
   /** Leaves the page's conversation for another work item's, as the page does when the operator opens one. */
   const leave = (source: { emit(type: string, data: unknown): void }) => {
-    const other = { ...scope(), scopeGen: 4, workItemId: 2, conversations: [{ ...scope().conversations[0]!, workItemId: 2 }] };
+    const other = { ...scope(), scopeGen: 4, workItemId: 2, workItem: { ...scope().workItem!, workItemId: 2 } };
 
     source.emit('scope', { scope: other });
     source.emit('hello', { key: 'pk', groups: [], scope: other, sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });

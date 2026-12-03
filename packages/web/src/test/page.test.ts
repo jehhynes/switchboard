@@ -576,15 +576,8 @@ describe('drawing', () => {
     expect(root.querySelector('[data-work-item="9"] .playbook')!.textContent).toBe('session');
     expect(root.querySelector('.count')).toBeNull();
     // The dropdown shows no count, and no dot for the selected conversation's own unread items.
-    expect(html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, conversations: [{ ...scope.conversations[0]!, unread: 3 }] }, session: session(), unread: 3 }, { ...newView(), picker: true }))).not.toContain('class="count"');
-    expect(html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, conversations: [{ ...scope.conversations[0]!, unread: 3 }] }, session: session(), unread: 3 }, { ...newView(), picker: true }))).not.toContain('unread-dot');
-    // An older wire payload cannot add another work item to the session picker.
-    const other = { ...scope.conversations[0]!, workItemId: 77, title: 'Older', unread: 2 };
-    const header = document.createElement('div');
-
-    header.innerHTML = html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, conversations: [scope.conversations[0]!, other] }, session: session() }, { ...newView(), picker: true }));
-    expect([...header.querySelectorAll('.conversation-row')].map((row) => row.querySelector('.unread-dot') !== null)).toEqual([false]);
-    expect(header.querySelector('button.picker .unread-dot')).toBeNull();
+    expect(html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, workItem: { ...scope.workItem!, unread: 3 } }, session: session(), unread: 3 }, { ...newView(), picker: true }))).not.toContain('class="count"');
+    expect(html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, workItem: { ...scope.workItem!, unread: 3 } }, session: session(), unread: 3 }, { ...newView(), picker: true }))).not.toContain('unread-dot');
   });
 
   it("draws a row's three lines from the server's list row: priority, title and time; comment, playbook, ticket, links and Returned; mark and details", () => {
@@ -720,8 +713,8 @@ describe('drawing', () => {
     expect(root.querySelector('.header > .codicon')).toBeNull();
     // The provider's mark after the state codicon on the button and every row, the current session's and the earlier ones', each named as its CLI
     // names it; the button shows the work item's title over the session's name, both in its tooltip.
-    const conversations = [{ ...scope.conversations[0]!, provider: 'codex', sessionTitle: 'Review PR 21576', sessions: [{ sessionId: 'e1', title: 'Fix the badge', state: 'ended' as const, startedAt: 0, provider: 'claude' }, { sessionId: 'e0', title: 'Setup session', state: 'ended' as const, startedAt: 0 }] }];
-    root.innerHTML = html(renderHeader({ ...EMPTY, connected: true, header: { notices: [], sources: [], repoRoots: [], schedules: [], providers: PROVIDERS }, scope: { ...scope, conversations }, session: session({ provider: 'codex' }) }, { ...newView(), picker: true }));
+    const workItem = { ...scope.workItem!, provider: 'codex', sessionTitle: 'Review PR 21576', sessions: [{ sessionId: 'e1', title: 'Fix the badge', state: 'ended' as const, startedAt: 0, provider: 'claude' }, { sessionId: 'e0', title: 'Setup session', state: 'ended' as const, startedAt: 0 }] };
+    root.innerHTML = html(renderHeader({ ...EMPTY, connected: true, header: { notices: [], sources: [], repoRoots: [], schedules: [], providers: PROVIDERS }, scope: { ...scope, workItem }, session: session({ provider: 'codex' }) }, { ...newView(), picker: true }));
     expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [[...row.children].map((child) => child.classList[0]).slice(0, 3), row.querySelector('.provider')!.getAttribute('aria-label'), row.querySelector('.title')!.textContent])).toEqual([
       [['codicon', 'provider', 'title'], 'Codex', 'Review PR 21576'],
       [['codicon', 'provider', 'title'], 'Claude', 'Fix the badge'],
@@ -738,7 +731,7 @@ describe('drawing', () => {
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
     expect(root.querySelector('button.picker .picker-session')).toBeNull();
     expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('Fix it');
-    root.innerHTML = html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, conversations: [{ ...scope.conversations[0]!, sessionTitle: 'Fix it' }] }, session: session() }, newView()));
+    root.innerHTML = html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Fix it' } }, session: session() }, newView()));
     expect(root.querySelector('button.picker .picker-session')).toBeNull();
   });
 

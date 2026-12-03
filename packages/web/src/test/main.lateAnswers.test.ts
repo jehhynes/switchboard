@@ -41,7 +41,7 @@ describe('the page against late answers', () => {
       await new Promise((resolve) => setImmediate(resolve));
     }
   };
-  const scopeOf = (workItemId: number, scopeGen: number, sessionId: string) => ({ ...scope, workItemId, scopeGen, sessionId, conversations: [1, 2].map((id) => ({ ...scope.conversations[0]!, workItemId: id, title: `W${id}`, sessionId: `s${id}` })) });
+  const scopeOf = (workItemId: number, scopeGen: number, sessionId: string) => ({ ...scope, workItemId, scopeGen, sessionId, workItem: { ...scope.workItem!, workItemId, title: `W${workItemId}`, sessionId: `s${workItemId}` } });
   const helloFor = (source: FakeSource, workItemId: number, scopeGen: number, items: unknown[] = []) => source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: scopeOf(workItemId, scopeGen, `s${workItemId}`), sessions: [session({ id: `s${workItemId}` })], items, more: true, state: null, artifacts: [] });
   const type = (text: string) => {
     const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;

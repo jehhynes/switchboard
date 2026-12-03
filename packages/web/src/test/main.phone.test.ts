@@ -309,7 +309,7 @@ it("makes a phone's conversation a history entry, which the browser's back leave
 
     // Another work item opened while the conversation shows replaces the entry rather than adding one.
     root.querySelector<HTMLElement>('[data-work-item="2"]')!.click();
-    source.emit('hello', { key: 'pk', groups, scope: { ...scope, workItemId: 2, conversations: [...scope.conversations, { ...scope.conversations[0]!, workItemId: 2, title: 'Item 2' }] }, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
+    source.emit('hello', { key: 'pk', groups, scope: { ...scope, workItemId: 2, workItem: { ...scope.workItem!, workItemId: 2, title: 'Item 2' } }, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
     const after = history.length;
 
     root.querySelector<HTMLElement>('#list .row[data-work-item="1"]')!.click();
@@ -505,7 +505,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     const groups = [listGroup('progress', [listRow(1), listRow(2)])];
     const composer = root.querySelector<HTMLElement>('#composer')!;
     const labels = (selector: string) => [...root.querySelectorAll(selector)].map((one) => one.textContent);
-    const scope2 = { ...scope, workItemId: 2, scopeGen: 4, title: 'Item 2', conversations: [{ ...scope.conversations[0]!, workItemId: 2, title: 'Item 2' }] };
+    const scope2 = { ...scope, workItemId: 2, scopeGen: 4, title: 'Item 2', workItem: { ...scope.workItem!, workItemId: 2, title: 'Item 2' } };
 
     source.emit('hello', { key: 'pk', groups, scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
     expect(root.classList.contains('wide')).toBe(true);

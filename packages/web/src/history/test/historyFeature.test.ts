@@ -11,7 +11,7 @@ import { opened as openedSlice } from '../../tabs/tabs.js';
 const row: PageRow = { workItemId: 1, ticketId: null, title: 'Inbox badge', priority: null, time: null, ticket: 'gh 77', sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: { ticketId: 77, key: 'gh 77' } };
 /** An open History reads the server again every 30 seconds (architecture.md § Web page, History). */
 const REFRESH_MS = 30_000;
-const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Item 1', scopeGen: 1, conversations: [], workItemId: 1, cwd: 'D:/w', sessionId: 's1' };
+const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Item 1', scopeGen: 1, workItem: null, workItemId: 1, cwd: 'D:/w', sessionId: 's1' };
 
 // The History feature built from its declared inputs alone: a store, a post, hosts and the page's callbacks, no page around it.
 describe('the History feature (historyFeature.ts)', () => {

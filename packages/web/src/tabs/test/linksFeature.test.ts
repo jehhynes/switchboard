@@ -8,7 +8,7 @@ import { Store } from '../../shell/store.js';
 import type { TabKind } from '../tabs.js';
 import { listRow } from '../../test/pageFixtures.js';
 
-const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, conversations: [], workItemId: 1, cwd: 'D:/w', sessionId: 's' };
+const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: null, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
 const issue = 'https://github.com/o/r/issues/1';
 const docs = 'https://example.com/docs';
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

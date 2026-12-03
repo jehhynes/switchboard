@@ -5,7 +5,7 @@ import type { Decoded, StreamEvent } from '@switchboard/core/event';
 import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from '@switchboard/core/schema';
 import type { Result, Schema } from '@switchboard/core/schema';
 import { ROW_ACTION_IDS } from '@switchboard/core/rowRoutes';
-import type { ArtifactView, ConversationEntry, InfoNotice, ItemView, MessageView, PageAction, PageGroup, PageHeader, PageNotice, PageRow, QuestionsView, ReplyView, ScopeView, SessionEntry, SessionState, SessionView, SourceGroup, StateView } from './index.js';
+import type { ArtifactView, InfoNotice, ItemView, MessageView, PageAction, PageGroup, PageHeader, PageNotice, PageRow, QuestionsView, ReplyView, ScopeView, SessionEntry, SessionState, SessionView, SourceGroup, StateView, WorkItemEntry } from './index.js';
 
 const SESSION_STATES: SessionState[] = ['starting', 'running', 'waiting', 'idle', 'ended'];
 
@@ -30,7 +30,7 @@ const header = viewOf<PageHeader>({
   repoRoots: arrayOf(stringSchema),
   schedules: arrayOf(viewOf<PageHeader['schedules'][number]>({ name: stringSchema, playbook: stringSchema })),
 });
-const conversationEntry = viewOf<ConversationEntry>({
+const workItemEntry = viewOf<WorkItemEntry>({
   workItemId: numberSchema,
   title: stringSchema,
   sessionId: nullOr(stringSchema),
@@ -40,7 +40,7 @@ const conversationEntry = viewOf<ConversationEntry>({
 const scope = viewOf<ScopeView>({
   key: stringSchema,
   scopeGen: numberSchema,
-  conversations: arrayOf(conversationEntry),
+  workItem: nullOr(workItemEntry),
   workItemId: nullOr(numberSchema),
   sessionId: nullOr(stringSchema),
 });
@@ -148,8 +148,8 @@ export const LIST: StreamEvent<'list', { groups?: PageGroup[]; header?: PageHead
 
 export const SCOPE: StreamEvent<'scope', { scope?: ScopeView | null }> = { name: 'scope', payload: objectOf<{ scope?: ScopeView | null }>({ scope: absentOr(nullOr(scope)) }) };
 
-/** The selected work item's conversations, when they changed. */
-export const CONVERSATIONS: StreamEvent<'conversations', { conversations: ConversationEntry[] }> = { name: 'conversations', payload: objectOf({ conversations: arrayOf(conversationEntry) }) };
+/** The selected work item's entry, when it changed. */
+export const WORK_ITEM: StreamEvent<'work-item', { workItem: WorkItemEntry | null }> = { name: 'work-item', payload: objectOf<{ workItem: WorkItemEntry | null }>({ workItem: nullOr(workItemEntry) }) };
 
 export const SESSION: StreamEvent<'session', { session: SessionView }> = { name: 'session', payload: objectOf({ session }) };
 
@@ -219,7 +219,7 @@ export const TABS: StreamEvent<'tabs', { workItemId: number; tabs: PageTabs; opI
 export const TICK: StreamEvent<'tick', Record<string, never>> = { name: 'tick', payload: objectOf({}) };
 
 /** Every event of the page's stream. */
-export const PAGE_EVENTS = [HELLO, LIST, SCOPE, CONVERSATIONS, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, VIEWED, TABS, TICK] as const;
+export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, VIEWED, TABS, TICK] as const;
 
 /** An event of the page's stream, as the page reads it. */
 export type PageEvent = Decoded<(typeof PAGE_EVENTS)[number]>;

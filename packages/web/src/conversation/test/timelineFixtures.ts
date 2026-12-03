@@ -20,8 +20,7 @@ export const showing = (shown: string | null, current: { sessionStartedAt?: numb
     cwd: 'D:/w',
     sessionId: shown ?? 's',
     ...(shown === null ? {} : { earlier: true }),
-    conversations: [
-      {
+    workItem: {
         workItemId: 1,
         title: 'Fix it',
         sessionId: 's',
@@ -34,6 +33,5 @@ export const showing = (shown: string | null, current: { sessionStartedAt?: numb
           { sessionId: 'e1', title: 'Setup session', state: 'ended', startedAt: 100 },
         ],
       },
-    ],
   },
 });

@@ -1,6 +1,5 @@
 import type { ArtifactView, ItemView, ReplyView, SessionView } from '@switchboard/protocol';
 import type { PageState } from '../shell/pageState.js';
-import { selectedEntry } from '../shell/pageState.js';
 
 /**
  * When the shown session's part of the work item ends: for an earlier session, when the next session of the work item started; Infinity for the
@@ -8,7 +7,7 @@ import { selectedEntry } from '../shell/pageState.js';
  */
 export function sessionEnd(state: PageState): number {
   const scope = state.scope;
-  const entry = scope?.earlier === true ? selectedEntry(state) : null;
+  const entry = scope?.earlier === true ? scope.workItem : null;
   const shown = entry?.sessions?.find((one) => one.sessionId === scope?.sessionId);
 
   if (entry == null || shown === undefined) {

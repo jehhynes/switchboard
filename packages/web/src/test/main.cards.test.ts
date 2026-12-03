@@ -56,7 +56,7 @@ describe('the page in use', () => {
     return panel.textContent;
   };
   const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope: { ...scope, conversations: [...scope.conversations, { ...scope.conversations[0]!, workItemId: 2, title: 'Side' }] }, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
 
   it('links an answer and its card both ways, each going to the other and highlighting it, and supersedes an old card with a later reply', () => {
     const { page, source } = start();
@@ -945,7 +945,7 @@ describe('the page in use', () => {
     try {
       const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 1_000, provider: 'claude' }];
-      const listed = { ...scope, conversations: [{ ...scope.conversations[0]!, sessionTitle: 'Task session s', sessionStartedAt: 2_000, sessions: earlier }, { ...scope.conversations[0]!, workItemId: 2, title: 'Side' }] };
+      const listed = { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Task session s', sessionStartedAt: 2_000, sessions: earlier } };
       hello(source, { scope: listed, items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
       await vi.advanceTimersByTimeAsync(0);
       answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>(done => release = done) };
@@ -979,7 +979,7 @@ describe('the page in use', () => {
     try {
       const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 1_000, provider: 'claude' }];
-      const listed = { ...scope, conversations: [{ ...scope.conversations[0]!, sessionTitle: 'Task session s', sessionStartedAt: 2_000, sessions: earlier }, { ...scope.conversations[0]!, workItemId: 2, title: 'Side' }] };
+      const listed = { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Task session s', sessionStartedAt: 2_000, sessions: earlier } };
       hello(source, { scope: listed, items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
       await vi.advanceTimersByTimeAsync(0);
       answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>(done => release = done) };
@@ -1012,7 +1012,7 @@ describe('the page in use', () => {
     try {
       const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 1_000, provider: 'claude' }];
-      const listed = { ...scope, conversations: [{ ...scope.conversations[0]!, sessionTitle: 'Task session s', sessionStartedAt: 2_000, sessions: earlier }] };
+      const listed = { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Task session s', sessionStartedAt: 2_000, sessions: earlier } };
       hello(source, { scope: listed, items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
       await vi.advanceTimersByTimeAsync(0);
       const type = (text: string) => {

@@ -58,7 +58,7 @@ function setup() {
       return name === 'refused' ? { refused: 'nightly already has an open work item.' } : { workItemId: 70 + events.length };
     },
     show: (key, workItemId) => shown.push([key, workItemId]),
-    conversationsChanged: () => void changed++,
+    workItemChanged: () => void changed++,
   });
   const page = 'k1';
   /** Answers `path` as the router does once the caller passed its checks: the page `key`, from this computer unless `remote`. */

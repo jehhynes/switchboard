@@ -57,7 +57,7 @@ describe('the page in use', () => {
     return panel.textContent;
   };
   const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope: { ...scope, conversations: [...scope.conversations, { ...scope.conversations[0]!, workItemId: 2, title: 'Side' }] }, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
 
   it("opens another work item under its own head with a placeholder at once, never the one shown before, until its hello", async () => {
     const { page, source } = start();
@@ -80,7 +80,7 @@ describe('the page in use', () => {
     // An event for the work item shown before changes nothing.
     source.emit('reply', { reply: reply('r9', 9) });
     expect(root.querySelector('#panel ol.timeline')).toBeNull();
-    hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])], scope: { ...scope, workItemId: 3, title: 'Other work', conversations: [{ ...scope.conversations[0]!, workItemId: 3, title: 'Other work' }] } });
+    hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])], scope: { ...scope, workItemId: 3, title: 'Other work', workItem: { ...scope.workItem!, workItemId: 3, title: 'Other work' } } });
     expect(root.querySelector('#head .opening-title')).toBeNull();
     expect(root.querySelector('#panel ol.timeline')).not.toBeNull();
     page.close();
@@ -92,7 +92,7 @@ describe('the page in use', () => {
     hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])] });
     answers['/select'] = { status: 200, body: { scopeGen: 4 }, wait: new Promise(() => {}) };
     root.querySelector<HTMLElement>('[data-work-item="3"]')!.click();
-    source.emit('scope', { scope: { ...scope, workItemId: 3, title: 'Other work', scopeGen: 4, conversations: [{ ...scope.conversations[0]!, workItemId: 3, title: 'Other work' }] } });
+    source.emit('scope', { scope: { ...scope, workItemId: 3, title: 'Other work', scopeGen: 4, workItem: { ...scope.workItem!, workItemId: 3, title: 'Other work' } } });
     expect(root.querySelector('#panel .opening-note')).not.toBeNull();
     expect(root.querySelector('#panel ol.timeline')).toBeNull();
     page.close();

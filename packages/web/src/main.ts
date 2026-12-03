@@ -1,4 +1,4 @@
-import { applyEvent, OPEN_IN_VSCODE, EMPTY, pageTitle, rowLink, selectedEntry, selectedRow, tabUrl, withEarlier } from './shell/pageState.js';
+import { applyEvent, OPEN_IN_VSCODE, EMPTY, pageTitle, rowLink, selectedRow, tabUrl, withEarlier } from './shell/pageState.js';
 import { commandQuery, mentionOf, mentionQuery, sentTexts } from './conversation/composerInput.js';
 import { snoozeChoices } from '@switchboard/core/snooze';
 import type { PageState } from './shell/pageState.js';
@@ -3279,11 +3279,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     return flushing === null || flushing.then(() => selection.latest(mine));
   };
   /**
-   * Opens a work item; `sameHead` for a session chosen in the shown work item's dropdown, which opens under its head. `sessionId` names an earlier
-   * session of it to show read-only; null shows its current session. `behind` selects it for a row menu's control that acts in place: a phone's
-   * list and a drawer stay shown, and a refusal shows in the toast.
+   * Opens a work item. `sessionId` names an earlier session of it to show read-only; null shows its current session. `behind` selects it for a
+   * row menu's control that acts in place: a phone's list and a drawer stay shown, and a refusal shows in the toast.
    */
-  const select = async (workItemId: number, sameHead = false, sessionId: string | null = null, behind = false): Promise<void> => {
+  const select = async (workItemId: number, sessionId: string | null = null, behind = false): Promise<void> => {
     const left = leaveComments();
 
     if (left !== true && !(await left)) {
@@ -3311,7 +3310,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // A session of the shown work item opens under the same head.
     // Behind a phone's list or a drawer it opens as under the shown head, so a refusal shows in the toast rather than in the conversation the
     // list hides.
-    selection.choose({ workItemId, sessionId }, !sameHead && !behind && state.scope?.workItemId !== workItemId);
+    selection.choose({ workItemId, sessionId }, !behind && state.scope?.workItemId !== workItemId);
     showError(null);
 
     view.list = stay;
@@ -3786,7 +3785,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
     rowControl.wait(key, run);
-    void select(row.workItemId, false, null, !opens);
+    void select(row.workItemId, null, !opens);
   };
   /** The strip's tabs as drawn (tabs.ts), in its order at the page's width. */
   const docTabs = (): Array<TabView & { readonly kind: TabKind }> =>
@@ -4598,7 +4597,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     keepDraft();
 
     // The session shown, current or earlier, names the provider; with none, the server's default once the installed providers are known.
-    const draft: NewDraft = { workItemId, provider: state.session?.provider ?? selectedEntry(state)?.provider ?? '', installed: null, opId: newOp(), sending: false };
+    const draft: NewDraft = { workItemId, provider: state.session?.provider ?? state.scope?.workItem?.provider ?? '', installed: null, opId: newOp(), sending: false };
 
     view.newDraft = draft;
     tabKind = conversationKind;

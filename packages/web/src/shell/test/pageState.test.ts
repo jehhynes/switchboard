@@ -24,4 +24,18 @@ describe('the page model', () => {
     state = applyEvent(state, { type: 'hello', scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     expect(state).toMatchObject({ key: 'k', scope: null, items: [] });
   });
+
+  it("takes the selected work item's entry from a work-item event, and an unread count only for that work item", () => {
+    let state = applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [], unread: 0 });
+
+    state = applyEvent(state, { type: 'work-item', workItem: { ...scope.workItem, sessionTitle: 'Renamed' } });
+    expect(state.scope?.workItem).toMatchObject({ workItemId: 1, sessionTitle: 'Renamed', unread: 0 });
+    state = applyEvent(state, { type: 'unread', workItemId: 2, count: 4 });
+    expect(state.scope?.workItem?.unread).toBe(0);
+    state = applyEvent(state, { type: 'unread', workItemId: 1, count: 3 });
+    expect(state.scope?.workItem).toMatchObject({ sessionTitle: 'Renamed', unread: 3 });
+    state = applyEvent(state, { type: 'work-item', workItem: null });
+    expect(state.scope).toMatchObject({ workItemId: 1, workItem: null });
+    expect(applyEvent(state, { type: 'unread', workItemId: 1, count: 6 }).scope?.workItem).toBeNull();
+  });
 });

@@ -59,7 +59,7 @@ afterEach(() => { close?.(); vi.restoreAllMocks(); });
 it('selects only when a scope-bound menu control is chosen, waits for its matching scope and never acts on the old work item', async () => {
   const action = { id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'state' as const, confirm: null, input: null };
   const source = start([group('review', [row(1, { actions: [action] }), row(2, { actions: [action], url: 'https://example.test/2' })])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, conversations: [], workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
   key(el('.row[data-row="item:2"]'), 'ContextMenu');
   const control = el('.row-menu [data-id="mark-done"]') as HTMLButtonElement;
@@ -82,7 +82,7 @@ it('acts on a row-menu control in place with the phone list still shown', async 
     { id: 'comment' as const, label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, confirm: null, input: { question: 'Add a comment', detail: '', action: 'Add comment', text: null, choice: null } },
   ];
   const source = start([group('review', [row(1, { actions }), row(2, { actions, history: { ticketId: 2, key: 'gh 2' } })])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, conversations: [], workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
   const choose = (id: number, control: string): void => {
     key(el(`.row[data-row="item:${id}"]`), 'ContextMenu');
     el(control === 'history' ? '.row-menu [data-action="row-history"]' : `.row-menu [data-id="${control}"]`).click();
@@ -148,7 +148,7 @@ it('keeps the drawer open and shows a row-menu refusal in the toast', async () =
   history.replaceState(null, '', '#w=1');
   const action = { id: 'mark-done' as const, label: 'Mark done', action: 'mark-done', icon: 'check', group: 'state' as const, confirm: null, input: null };
   const source = start([group('review', [row(1, { actions: [action] }), row(2, { actions: [action] }), row(3, { actions: [action] })])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, conversations: [], workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
   await flush();
   el('.header > .list-toggle').click();
@@ -251,7 +251,7 @@ it.each(['Escape', 'reconnect'])('cancels a deferred control on %s before a matc
   el('.row-menu [data-id="mark-done"]').click();
   if (cancel === 'Escape') key(root, 'Escape');
   else source.emit('hello', { key: 'new-page-key', scope: null, sessions: [], items: [] });
-  source.emit('scope', { scope: { kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: 1, workItemId: 1, conversations: [], cwd: 'D:/scratch', sessionId: null } });
+  source.emit('scope', { scope: { kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: 1, workItemId: 1, workItem: null, cwd: 'D:/scratch', sessionId: null } });
   await flush();
   expect(posts.filter((post) => post.url.endsWith('/row-action'))).toEqual([]);
 });
@@ -410,7 +410,7 @@ it('restores focus when keyed rows reorder inside the same group and closes the 
 
 it('falls back to the opened row after a refused select or a local selection whose key vanished', async () => {
   const source = start([group('review', [row(1), row(2)]), group('done', [])]);
-  const scope = { kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: 1, conversations: [], workItemId: 1, cwd: 'D:/scratch', sessionId: null };
+  const scope = { kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: 1, workItem: null, workItemId: 1, cwd: 'D:/scratch', sessionId: null };
   source.emit('scope', { scope });
   refused = true;
   el('.row[data-row="item:2"]').click();
@@ -428,7 +428,7 @@ it('falls back to the opened row after a refused select or a local selection who
 
 it('keeps the selection on the open work item while the focus, a hover or a row menu moves, and moves it only when a row opens', async () => {
   const source = start([group('review', [row(1), row(2, { url: 'https://example.test/2' }), row(3, { url: 'https://example.test/3' })])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, conversations: [], workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
   const marked = (): Array<[string | undefined, string | null]> => [...root.querySelectorAll<HTMLElement>('.row.selected, .row[aria-current="true"]')].map((one) => [one.dataset['row'], one.getAttribute('aria-current')]);
   expect(marked()).toEqual([['item:1', 'true']]);
@@ -471,7 +471,7 @@ it('keeps a phone list\'s selection on the open work item when Back returns to t
   const source = start([group('review', [row(1), row(2)])]);
   el('.row[data-row="item:1"]').click();
   await flush();
-  source.emit('scope', { scope: { kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: 1, conversations: [], workItemId: 1, cwd: 'D:/scratch', sessionId: null } });
+  source.emit('scope', { scope: { kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: 1, workItem: null, workItemId: 1, cwd: 'D:/scratch', sessionId: null } });
   expect(root.classList.contains('listing')).toBe(false);
   el('[data-action="back"]').click();
   expect(root.classList.contains('listing')).toBe(true);
@@ -484,7 +484,7 @@ it('keeps a phone list\'s selection on the open work item when Back returns to t
 
 it('selects a work item before its scope comes, and shows a refusal under the requested work item', async () => {
   const source = start([group('review', [row(1), row(2)])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, conversations: [{ workItemId: 1, title: 'Item 1', sessionId: null, state: 'idle', conversation: 'full', unread: 0 }, { workItemId: 2, title: 'Item 2', sessionId: null, state: 'idle', conversation: 'full', unread: 0 }], workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: { workItemId: id, title: `Item ${id}`, sessionId: null, state: 'idle', conversation: 'full', unread: 0 }, workItemId: id, cwd: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
   const marked = (): Array<string | undefined> => [...root.querySelectorAll<HTMLElement>('.row.selected, .row[aria-current="true"]')].map((one) => one.dataset['row']);
   expect(marked()).toEqual(['item:1']);
@@ -505,7 +505,7 @@ it('selects a work item before its scope comes, and shows a refusal under the re
 
 it('selects the work item the server shows by itself, as New session opens one, over the one the page last asked for', async () => {
   const source = start([group('review', [row(1), row(2), row(3)])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, conversations: [], workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
   el('.row[data-row="item:2"]').click();
   await flush();
   source.emit('hello', { key: 'pk', groups: [group('review', [row(1), row(2), row(3)])], scope: scope(2), sessions: [], items: [], more: false, status: null, artifacts: [] });
@@ -516,8 +516,7 @@ it('selects the work item the server shows by itself, as New session opens one, 
 
 it('keeps the latest work item choice selected while a late scope of an earlier choice comes', async () => {
   const source = start([group('review', [row(1), row(2), row(3)])]);
-  const conversations = [1, 2, 3].map((id) => ({ workItemId: id, title: `Item ${id}`, sessionId: null, state: 'idle', conversation: 'full', unread: 0 }));
-  const scope = (id: number, gen = id) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: gen, conversations, workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number, gen = id) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: gen, workItem: { workItemId: id, title: `Item ${id}`, sessionId: null, state: 'idle', conversation: 'full', unread: 0 }, workItemId: id, cwd: 'D:/scratch', sessionId: null });
   const marked = (): Array<string | undefined> => [...root.querySelectorAll<HTMLElement>('.row.selected, .row[aria-current="true"]')].map((one) => one.dataset['row']);
   source.emit('scope', { scope: scope(1) });
   let release!: () => void;

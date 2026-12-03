@@ -861,7 +861,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         scopes.select(key, workItemId);
         conversation.scopesChanged([key]);
       },
-      conversationsChanged: () => conversation.conversationsChanged(),
+      workItemChanged: () => conversation.workItemChanged(),
     }),
     // Opening a work item, the replies and states its page saw, the page's focus, the conversation's earlier items, a ticket's
     // History and the tabs kept for every device (architecture.md § Web page), each for the page that owns the key.
