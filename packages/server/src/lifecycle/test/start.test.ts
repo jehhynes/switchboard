@@ -63,7 +63,8 @@ describe('server.log rotation when a server starts (architecture.md § Server lo
 describe("the server's log writer", () => {
   it('writes to its output while that is server.log, and to server.log by path once another start rotated its output away', () => {
     home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
-    const path = join(home, 'server.log');
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    const path = serverLogPath(home);
     const fd = openSync(path, 'a');
     const written: string[] = [];
     // The output stands for the server's stdout, the file its starter opened.
@@ -86,7 +87,8 @@ describe("the server's log writer", () => {
 
   it('tells its output from the server.log that replaced it when their inodes are equal only as numbers, as NTFS file IDs above 2^53 are', async () => {
     home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
-    const path = join(home, 'server.log');
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    const path = serverLogPath(home);
     const fd = openSync(path, 'a');
     const write = logWriter(path, (text) => appendFileSync(fd, text), fd);
     // Two file IDs observed for server.log and the file created under its name after a rename; the files themselves are real.
