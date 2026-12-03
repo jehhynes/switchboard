@@ -1,4 +1,4 @@
-import { EXTENSION_PORT } from '../hub.js';
+import { EXTENSION_PORT } from '../bridge/hub.js';
 /** Only bounded web URLs without embedded credentials may enter a website frame. */
 export function frameUrl(value: unknown, origin?: string): value is string {
   if (typeof value !== 'string' || value.length > 2048) return false;

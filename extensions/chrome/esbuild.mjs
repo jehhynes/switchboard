@@ -23,7 +23,7 @@ for (const size of [16, 32, 48, 128, 256]) {
 }
 
 await build({
-  entryPoints: { content: 'src/github/main.ts', layoutStart: 'src/github/layoutStart.ts', background: 'src/background.ts', iframeHost: 'src/embedding/iframeHost.ts' },
+  entryPoints: { content: 'src/github/main.ts', layoutStart: 'src/github/layoutStart.ts', background: 'src/entry.ts', iframeHost: 'src/embedding/iframeHost.ts' },
   bundle: true,
   format: 'iife',
   platform: 'browser',

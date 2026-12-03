@@ -30,7 +30,7 @@ export function writeCopied() {
 
 /** @type {import('esbuild').BuildOptions} */
 export const bundle = {
-  entryPoints: { content: `${chrome}/src/github/main.ts`, layoutStart: `${chrome}/src/github/layoutStart.ts`, background: `${chrome}/src/background.ts` },
+  entryPoints: { content: `${chrome}/src/github/main.ts`, layoutStart: `${chrome}/src/github/layoutStart.ts`, background: `${chrome}/src/entry.ts` },
   bundle: true,
   format: 'iife',
   platform: 'browser',

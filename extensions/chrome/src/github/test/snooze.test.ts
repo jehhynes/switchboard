@@ -1,7 +1,7 @@
 import { SNOOZE, UNSNOOZE } from '@switchboard/core/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { postSnooze, postUnsnooze, snoozeMenus, snoozeMessage, unsnoozeMessage } from '../snooze.js';
-import { remoteRoutes } from '../../hub.js';
+import { remoteRoutes } from '../../bridge/hub.js';
 import { atDeadline, hungHub, stalledHub } from '../../test/deadline.js';
 import type { SnoozeAnswer, SnoozeMenus } from '../snooze.js';
 

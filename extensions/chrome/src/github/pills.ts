@@ -2,8 +2,8 @@ import { MARK_GLYPHS, MARK_TITLES } from '@switchboard/core/group';
 import type { BoardTicket, Group } from '@switchboard/core/group';
 import { BOARD_TICKETS } from '@switchboard/core/extensionRoutes';
 import { PROJECT, REFRESH_MS, issueKey, itemHref, tableRows } from './board.js';
-import { LOCAL_ROUTES, parsedAnswer, withinDeadline } from '../hub.js';
-import type { FetchWithSignal, HubRoutes } from '../hub.js';
+import { LOCAL_ROUTES, parsedAnswer, withinDeadline } from '../bridge/hub.js';
+import type { FetchWithSignal, HubRoutes } from '../bridge/hub.js';
 
 export const PILL = 'switchboard-pill';
 const GROUPS: Record<Group, string> = { blocked: 'Blocked on you', review: 'Ready for review', progress: 'In progress', unstarted: 'Unstarted', done: 'Done' };

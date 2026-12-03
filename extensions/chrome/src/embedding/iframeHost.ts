@@ -1,5 +1,5 @@
 import { IframeHostAccess } from './iframeHostAccess.js';
-import { readRoutes, REMOTE_FILE } from '../hub.js';
+import { readRoutes, REMOTE_FILE } from '../bridge/hub.js';
 import { iframePage, iframeProbe } from './iframe.js';
 import { HostFocus } from './hostFocus.js';
 import { consumeSelection } from './iframeSelection.js';

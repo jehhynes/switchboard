@@ -5,7 +5,7 @@ import { BOARD_TICKETS } from '@switchboard/core/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REFRESH_MS } from '../board.js';
 import { applyPills, boardTicketsByIssue, readBoardTickets, watchPills } from '../pills.js';
-import { remoteRoutes } from '../../hub.js';
+import { remoteRoutes } from '../../bridge/hub.js';
 import { atDeadline, hungHub, stalledHub } from '../../test/deadline.js';
 
 const COLUMN = readFileSync(join(import.meta.dirname, 'fixtures', 'column.html'), 'utf8');

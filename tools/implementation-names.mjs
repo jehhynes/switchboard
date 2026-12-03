@@ -18,7 +18,7 @@ import { loadWorkspaces } from './check-plan.mjs';
 export const INVENTORY = 'tools/implementation-names-inventory.json';
 export const IMPLEMENTATIONS = ['@switchboard/claude', '@switchboard/codex', '@switchboard/github', '@switchboard/zoho'];
 /** Composition roots: a workspace's dir, or one entry file of a workspace that is otherwise shared code. */
-export const COMPOSITION_ROOTS = ['apps/hub', 'packages/hub/src/read-model/snapshotWorkerMain.ts', 'packages/web/src/entry.ts', 'extensions/chrome/src/background.ts'];
+export const COMPOSITION_ROOTS = ['apps/hub', 'packages/hub/src/read-model/snapshotWorkerMain.ts', 'packages/web/src/entry.ts', 'extensions/chrome/src/entry.ts'];
 const isRoot = (path) => COMPOSITION_ROOTS.some((root) => path === root || path.startsWith(`${root}/`));
 const NAMES = new Set(['claude', 'codex', 'github', 'zoho', 'adhoc', 'schedule', 'app-server']);
 const FLAGS = new Set(['codeMode', 'withoutCodeMode', 'execution']);

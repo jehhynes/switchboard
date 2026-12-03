@@ -4,7 +4,7 @@ import { EXTENSION_PORT as HUB_EXTENSION_PORT } from '@switchboard/core';
 import { IFRAME, SNOOZED } from '@switchboard/core/extensionRoutes';
 import { describe, expect, it, vi } from 'vitest';
 import { EXTENSION_PORT, LOCAL_ROUTES, readLocalPage, readRoutes, readSnoozed, remoteRoutes } from '../hub.js';
-import { atDeadline, hungHub, stalledHub } from './deadline.js';
+import { atDeadline, hungHub, stalledHub } from '../../test/deadline.js';
 
 const reply = (status: number, body: string) => async () => new Response(body, { status });
 
@@ -74,7 +74,7 @@ describe('readSnoozed', () => {
   });
 
   it('uses the hub\'s port, which the manifest permits', () => {
-    const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'manifest.json'), 'utf8'));
+    const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '../..', 'manifest.json'), 'utf8'));
 
     expect(EXTENSION_PORT).toBe(HUB_EXTENSION_PORT);
     expect(manifest.host_permissions).toEqual(['http://*/*', 'https://*/*']);

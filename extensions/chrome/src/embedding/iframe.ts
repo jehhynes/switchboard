@@ -1,5 +1,5 @@
 import { frameUrl } from './iframeUrl.js';
-import { loopbackUrl, parsedAnswer, withinDeadline } from '../hub.js';
+import { loopbackUrl, parsedAnswer, withinDeadline } from '../bridge/hub.js';
 import type { HostAccess, HostRefusal } from './iframeHostAccess.js';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/hubRecord';
 import { IFRAME } from '@switchboard/core/extensionRoutes';
