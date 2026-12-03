@@ -1,5 +1,5 @@
 import type { FlowEvent, LogLevel, PolledTicket, Settings, Source, SourceSettings, Store } from '@switchboard/core';
-import { homeRepo, repoOf, ticketRoot } from '@switchboard/core';
+import { defaultRepository, repoOf, ticketRoot } from '@switchboard/core';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
 import { noKind } from '../settings/config.js';
@@ -16,7 +16,7 @@ export type SourceEvent = Extract<FlowEvent, { type: 'poll' | 'poll-failed' | 'w
 
 /** What the sources service reads and writes in the store: the on/off states, and the tickets and worktrees its reads concern. */
 export type SourceStore = Pick<Store, 'enabledSources' | 'setSourceEnabled' | 'keepSourceStates'> & {
-  work: Pick<Store['work'], 'fillHomeRepo' | 'currentTickets' | 'handledTickets' | 'ticketByUrl' | 'reposBySource' | 'openRepos' | 'findTicket' | 'worktreeFor'>;
+  work: Pick<Store['work'], 'fillDefaultRepository' | 'currentTickets' | 'handledTickets' | 'ticketByUrl' | 'reposBySource' | 'openRepos' | 'findTicket' | 'worktreeFor'>;
 };
 
 export interface SourcesDeps {
@@ -198,7 +198,7 @@ export class SourcesService {
 
     const settings = this.deps.config().settings;
     const stored = this.deps.store.work.reposBySource();
-    const repos = [...new Set([homeRepo(settings.sources[name]), ...this.deps.store.work.openRepos(name).map((repo) => repoOf(settings, { source: name, repo }))])];
+    const repos = [...new Set([defaultRepository(settings.sources[name]), ...this.deps.store.work.openRepos(name).map((repo) => repoOf(settings, { source: name, repo }))])];
 
     for (const repo of repos) {
       await this.findWorktreesIn(name, keyOfBranch, repo, stored);
@@ -231,12 +231,12 @@ export class SourcesService {
     if (settingsError === null) {
       this.deps.store.keepSourceStates(Object.keys(settings.sources));
 
-      // Tickets stored before tickets recorded their repository are the home repository's, which the file cannot change from now on (PRD R44).
+      // Tickets stored before tickets recorded their repository are the default repository's, which the file cannot change from now on (PRD R44).
       for (const [name, source] of Object.entries(settings.sources)) {
-        const homeRepository = homeRepo(source);
+        const sourceRepository = defaultRepository(source);
 
-        if (homeRepository !== '') {
-          this.deps.store.work.fillHomeRepo(name, homeRepository);
+        if (sourceRepository !== '') {
+          this.deps.store.work.fillDefaultRepository(name, sourceRepository);
         }
       }
     }

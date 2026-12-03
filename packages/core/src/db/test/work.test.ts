@@ -278,7 +278,7 @@ describe('WorkQueries', () => {
     expect(work.dueSnoozes(50).map((one) => one.sourceKey)).toEqual(['7']);
     expect(work.openRepos('acme')).toEqual(['acme/app']);
     expect(work.reposBySource()).toEqual({ acme: ['acme/app'] });
-    expect(work.homeRepos()).toEqual({ acme: 'acme/app' });
+    expect(work.defaultRepositories()).toEqual({ acme: 'acme/app' });
   });
 
   it("finds a schedule's ticket by its name in its own stored source, and lists every ad-hoc key in use (PRD R6, R82, R83)", () => {

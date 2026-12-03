@@ -11,7 +11,7 @@ import { ModalFrame } from '../dialogs/modalFrame.js';
 import { isPhone } from '../shell/layout.js';
 import { copyAddress, PairAddress, QrCode, usedText } from './devicePairing.js';
 import type { Device, Pairing } from './devicePairing.js';
-import { applyPlaybookCell, configFolderHelp, applyPlaybookField, bar, clone, COMMON_SOURCE_KEYS, EditorState, emptyNewPlaybook, getAt, HOME, nav, navEntry, navPathTo, newPlaybookName, pageSections, pageView, playbookEntry, readField, readPlaybook, samePlaybook, setAt, sourceKind } from './settingsModel.js';
+import { applyPlaybookCell, configFolderHelp, applyPlaybookField, bar, clone, COMMON_SOURCE_KEYS, EditorState, emptyNewPlaybook, getAt, SESSIONS_PAGE, nav, navEntry, navPathTo, newPlaybookName, pageSections, pageView, playbookEntry, readField, readPlaybook, samePlaybook, setAt, sourceKind } from './settingsModel.js';
 import type { Field, FieldView, Json, JsonObject, NavEntry, NewNameView, PageButton, PageView, PlaybookFields, PlaybookTable, SectionView } from './settingsModel.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
@@ -510,11 +510,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
         break;
       case 'remove-schedule':
         // Its work items stay, and Discard restores it.
-        change(setAt(value, `schedules.${pressed.argument!}`, undefined), HOME);
+        change(setAt(value, `schedules.${pressed.argument!}`, undefined), SESSIONS_PAGE);
         break;
       case 'remove-source':
         // Its work items stay, and Discard restores it.
-        change(setAt(value, `sources.${pressed.argument!}`, undefined), HOME);
+        change(setAt(value, `sources.${pressed.argument!}`, undefined), SESSIONS_PAGE);
         break;
     }
   };
@@ -768,7 +768,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
 
         if (choice === 'delete' && state !== null && value !== null && state.hasPlaybook(asked.name)) {
           state.setDraft(withPlaybook(value, asked.name, undefined));
-          state.page = HOME;
+          state.page = SESSIONS_PAGE;
           view.typing.clear();
           edited();
           // The page's title takes the focus from the closed question's button.

@@ -25,7 +25,7 @@ describe('parseGithubConfig', () => {
     });
   });
 
-  it('reads the home repository and labels in lowercase, and refuses a label key or value it cannot use (PRD R27, R44)', () => {
+  it('reads the default repository and labels in lowercase, and refuses a label key or value it cannot use (PRD R27, R44)', () => {
     expect(parseGithubConfig({ ...VALID, repo: 'Acme/Widgets', labels: { 'Acme/Widgets-Dashboard': 'dash' } })).toMatchObject({ config: { repo: 'acme/widgets', labels: { 'acme/widgets-dashboard': 'dash' } } });
     expect(parseGithubConfig({ ...VALID, labels: ['dash'] })).toEqual({ error: 'sources.github.labels must map owner/name to a label.', key: 'labels' });
     expect(parseGithubConfig({ ...VALID, labels: { dashboard: 'dash' } })).toEqual({ error: 'sources.github.labels.dashboard: the key must be owner/name.', key: 'labels.dashboard' });
@@ -97,7 +97,7 @@ describe('parseGithubConfig for a named source', () => {
 });
 
 describe('describeGithub', () => {
-  it('gives the home repository and labels in lowercase with the keys that name them, and claims the project board', () => {
+  it('gives the default repository and labels in lowercase with the keys that name them, and claims the project board', () => {
     expect(describeGithub({ repo: 'Acme/App', labels: { 'Acme/Tools': 'tools', 'acme/web': 7 }, project: { owner: 'Acme', number: 3 } })).toEqual({
       home: { repository: 'acme/app', setting: 'repo' },
       labels: [{ repository: 'acme/tools', label: 'tools', setting: 'labels.Acme/Tools' }],

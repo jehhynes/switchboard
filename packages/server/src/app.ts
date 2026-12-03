@@ -206,7 +206,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const providers = BUILT_IN_PROVIDERS;
   const read = readSettingsText(configDir);
   await plugins.use(filePluginPaths(read, providers) ?? []);
-  let config = configOf(read, providers, undefined, store.work.homeRepos(), plugins.current);
+  let config = configOf(read, providers, undefined, store.work.defaultRepositories(), plugins.current);
   const deps: RuntimeDeps = {
     home: options.home,
     configDir,
@@ -364,7 +364,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         return;
       }
 
-      const next = configOf(read, providers, config, store.work.homeRepos(), resolved);
+      const next = configOf(read, providers, config, store.work.defaultRepositories(), resolved);
 
       // A rejected file keeps the settings in force, and with them their plugins (PRD R42).
       if (next.settingsError === null) {
@@ -769,7 +769,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleRoute(SETTINGS_CHECK, async ({ settings }) => {
       const draft = await plugins.resolve(pluginPaths(settings, providers) ?? []);
 
-      return { status: 200, body: { issues: [...checkErrors(settings, providers, runtime.enabledSources(), store.work.homeRepos(), draft), ...settingsWarnings(settings)] } };
+      return { status: 200, body: { issues: [...checkErrors(settings, providers, runtime.enabledSources(), store.work.defaultRepositories(), draft), ...settingsWarnings(settings)] } };
     }),
     handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read }): Promise<ReplyTo<typeof SETTINGS_SAVE>> => {
       const moved = movedFrom(read);
@@ -779,7 +779,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       }
 
       const draft = await plugins.resolve(pluginPaths(value, providers) ?? []);
-      const result = saveSettings(configDir, value, version, providers, runtime.enabledSources(), store.work.homeRepos(), draft);
+      const result = saveSettings(configDir, value, version, providers, runtime.enabledSources(), store.work.defaultRepositories(), draft);
 
       if (result.version === null) {
         return { status: 409, body: { errors: result.errors } };

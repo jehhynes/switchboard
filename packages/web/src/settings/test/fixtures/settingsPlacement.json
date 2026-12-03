@@ -1223,7 +1223,7 @@
     ]
   },
   {
-    "name": "home repository changed",
+    "name": "default repository changed",
     "value": {
       "sources": {
         "github": {

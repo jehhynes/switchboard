@@ -54,7 +54,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it("adds each ticket's repository as empty, the home repository, keeping keys and IDs, and lists the repositories polls record (PRD R44)", () => {
+  it("adds each ticket's repository as empty, the default repository, keeping keys and IDs, and lists the repositories polls record (PRD R44)", () => {
     const version = 37;
     const path = join(dir, `v${version}.db`);
     const raw = legacyDb(path);
@@ -76,16 +76,16 @@ describe('Store', () => {
     store.work.insertTicket({ ...seven, sourceKey: 'acme/widgets-dashboard#63', repo: 'acme/widgets-dashboard', url: 'u63' });
     store.work.insertTicket({ ...eight, source: 'personal', sourceKey: '4', repo: 'work-login/switchboard', url: 'u4' });
     expect(store.work.reposBySource()).toEqual({ github: ['acme/widgets', 'acme/widgets-dashboard'], personal: ['work-login/switchboard'] });
-    // The home repository is the one a bare key records; filling records it for bare keys that record none, and nothing else.
-    expect(store.work.homeRepos()).toEqual({ github: 'acme/widgets', personal: 'work-login/switchboard' });
+    // The default repository is the one a bare key records; filling records it for bare keys that record none, and nothing else.
+    expect(store.work.defaultRepositories()).toEqual({ github: 'acme/widgets', personal: 'work-login/switchboard' });
     store.work.updateTicket(7, { repo: '' });
-    expect(store.work.homeRepos()).toEqual({ personal: 'work-login/switchboard' });
-    store.work.fillHomeRepo('github', 'acme/widgets');
-    store.work.fillHomeRepo('github', 'bob/widgets');
-    store.work.fillHomeRepo('nothing', 'bob/widgets');
+    expect(store.work.defaultRepositories()).toEqual({ personal: 'work-login/switchboard' });
+    store.work.fillDefaultRepository('github', 'acme/widgets');
+    store.work.fillDefaultRepository('github', 'bob/widgets');
+    store.work.fillDefaultRepository('nothing', 'bob/widgets');
     // Recorded, it holds even when the source keeps only qualified keys.
     store.work.updateTicket(7, { sourceKey: 'acme/widgets#18941' });
-    expect(store.work.homeRepos()).toEqual({ github: 'acme/widgets', personal: 'work-login/switchboard' });
+    expect(store.work.defaultRepositories()).toEqual({ github: 'acme/widgets', personal: 'work-login/switchboard' });
     store.work.updateTicket(7, { sourceKey: '18941' });
     expect([store.work.ticket(7)?.repo, store.work.findTicket('github', 'acme/widgets-dashboard#63')?.repo, store.work.ticket(8)?.repo]).toEqual(['acme/widgets', 'acme/widgets-dashboard', '']);
     expect(store.work.ticketByUrl('U63')?.sourceKey).toBe('acme/widgets-dashboard#63');
@@ -170,7 +170,7 @@ describe('Store', () => {
         (1, 'github', '18941', '#18941', 'acme/widgets', 'Closed', '', 0, 0, ''),
         (2, 'github', 'acme/widgets-dashboard#63', 'acme/widgets-dashboard#63', 'acme/widgets-dashboard', 'Other repository', '', 1, 0, ''),
         (3, 'github', '17', '#17', '', 'Stored before its repository', '', 0, 0, ''),
-        (4, 'personal', '4', '#4', 'work-login/switchboard', 'Home recorded on the ticket', '', 1, 0, ''),
+        (4, 'personal', '4', '#4', 'work-login/switchboard', 'Default repository recorded on the ticket', '', 1, 0, ''),
         (5, 'zoho', '5', '#5', '', 'No repositories', '', 1, 0, ''),
         (6, 'adhoc', '6', '#6', '', 'Ad hoc', '', 1, 0, 'D:/repo'),
         (7, 'github', '8', '', 'acme/widgets', 'Not polled since refs', '', 0, 0, '');`);
@@ -182,7 +182,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it('gives a closed ticket stored before repositories its number when its source records its home repository', () => {
+  it('gives a closed ticket stored before repositories its number when its source records its default repository', () => {
     const version = 37;
     const path = join(dir, `numbers-v${version}.db`);
     const raw = legacyDb(path);
@@ -193,7 +193,7 @@ describe('Store', () => {
     const store = Store.open(path);
 
     expect([store.work.ticket(1)?.number, store.work.ticket(2)?.number]).toEqual(['', '']);
-    store.work.fillHomeRepo('github', 'acme/widgets');
+    store.work.fillDefaultRepository('github', 'acme/widgets');
     expect([store.work.ticket(1)?.number, store.work.ticket(2)?.number]).toEqual(['17', '']);
     store.close();
   });

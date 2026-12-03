@@ -37,7 +37,7 @@ describe('ad hoc key', () => {
 
 describe('shownNumber', () => {
   it("drops only the source's own label from the shown key, never another repository's prefix or an ad hoc folder", () => {
-    const keys = { homes: { github: 'o/r' }, prefixes: { 'acme/dash': 'dash' } };
+    const keys = { defaultRepositories: { github: 'o/r' }, prefixes: { 'acme/dash': 'dash' } };
 
     expect(shownNumber({ source: 'github', sourceKey: '18941' }, keys)).toBe('18941');
     expect(shownNumber({ source: 'github', sourceKey: 'o/r#5' }, keys)).toBe('5');
@@ -47,7 +47,7 @@ describe('shownNumber', () => {
     expect(shownNumber({ source: 'github', sourceKey: 'acme/other#63' }, keys)).toBeNull();
     expect(shownNumber({ source: 'adhoc', sourceKey: '12', repoRoot: 'D:/git/switchboard/' }, undefined)).toBeNull();
     // Another repository whose prefix is the source's label keeps its key whole.
-    const clash = { homes: { github: 'o/r' }, prefixes: { 'acme/x': 'gh' } };
+    const clash = { defaultRepositories: { github: 'o/r' }, prefixes: { 'acme/x': 'gh' } };
 
     expect(shownKey({ source: 'github', sourceKey: 'acme/x#63' }, clash)).toBe('gh 63');
     expect(shownNumber({ source: 'github', sourceKey: 'acme/x#63' }, clash)).toBeNull();

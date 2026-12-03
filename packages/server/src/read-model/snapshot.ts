@@ -4,7 +4,7 @@ import type { ProviderDeclarations, ProviderDescriptor, ProviderSessionView, Sou
  * inputs, so the server can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
 import type { Approval, Comment, ConversationState, Link, Paste, Playbook, Provider, PullRequestStatus, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
-import { effectiveFocus, homeRepo, isScheduleSource, itemProvider, playbookChoices, queuedItem, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
+import { effectiveFocus, defaultRepository, isScheduleSource, itemProvider, playbookChoices, queuedItem, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
 import type { HeldSession, HolderState } from '../sessions/held.js';
 import { doneSince } from './rows.js';
 import type { RepoKeys } from './rows.js';
@@ -125,7 +125,7 @@ export interface Snapshot {
 }
 
 
-/** Each source's home repository and label, and each other repository's short name: its label, else its name when no other owner shares it. */
+/** Each source's default repository and label, and each other repository's short name: its label, else its name when no other owner shares it. */
 export function repoKeysOf(settings: Settings, stored: Readonly<Record<string, readonly string[]>>): RepoKeys {
   const labels: Record<string, string> = {};
 
@@ -140,7 +140,7 @@ export function repoKeysOf(settings: Settings, stored: Readonly<Record<string, r
   const count = (name: string) => repos.filter((repo) => nameOf(repo) === name).length;
   const prefixes = Object.fromEntries(repos.flatMap((repo) => (labels[repo] !== undefined ? [[repo, labels[repo]]] : count(nameOf(repo)) === 1 ? [[repo, nameOf(repo)]] : [])));
 
-  return { homes: Object.fromEntries(Object.entries(settings.sources).map(([name, source]) => [name, homeRepo(source)])), prefixes };
+  return { defaultRepositories: Object.fromEntries(Object.entries(settings.sources).map(([name, source]) => [name, defaultRepository(source)])), prefixes };
 }
 
 

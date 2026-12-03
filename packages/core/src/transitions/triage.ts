@@ -213,9 +213,9 @@ export interface FailureRecords {
 export interface ResultRecords extends FailureRecords {
   /** The playbook the result chose, or null when none by that name is loaded. */
   playbook: Pick<Playbook, 'name' | 'kind' | 'autoStart' | 'focus'> | null;
-  /** The ticket's repository and its source's home repository, '' when either is unknown (PRD R44). */
+  /** The ticket's repository and its source's default repository, '' when either is unknown (PRD R44). */
   repo: string;
-  homeRepository: string;
+  defaultRepository: string;
 }
 
 /** The work item's next status: queued to start, waiting for Start with the reason, or failed at triage. */
@@ -264,7 +264,7 @@ function itemAfter(item: TriagedItem | null, next: (item: TriagedItem) => ItemCh
 
 /**
  * PRD R15, R44, R79, R80: stores the result and its focus and links. The work item takes the chosen playbook, and queues when the playbook starts
- * by itself, nothing new held and the ticket is in its source's home repository; otherwise it waits for Start with the reason.
+ * by itself, nothing new held and the ticket is in its source's default repository; otherwise it waits for Start with the reason.
  */
 export function triageSucceeded(records: ResultRecords, event: TriageSucceededEvent, now: number): EndChanges {
   const fact: TriageFact = { type: 'triaged', playbook: event.playbook, immediacy: event.immediacy, severity: event.severity, model: event.model, stale: event.stale === true };
@@ -283,7 +283,7 @@ export function triageSucceeded(records: ResultRecords, event: TriageSucceededEv
   }
 
   const attempt = records.attempt!;
-  const outside = records.repo === '' || records.homeRepository === '' || records.repo === records.homeRepository ? null : `${records.repo} is outside the home repository ${records.homeRepository}, so it waits for Start.`;
+  const outside = records.repo === '' || records.defaultRepository === '' || records.repo === records.defaultRepository ? null : `${records.repo} is outside the default repository ${records.defaultRepository}, so it waits for Start.`;
   const status = (): TriagedStatus =>
     // The row says why the work item waits; Start clears it (PRD R80, R44).
     playbook.autoStart && !event.stale && outside === null ? { status: 'queued' } : { status: 'unstarted', error: event.stale ? NOTHING_NEW : outside };

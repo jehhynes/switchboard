@@ -11,14 +11,14 @@ export function samePath(a: string, b: string): boolean {
   return pathKey(a) === pathKey(b);
 }
 
-/** A source's home repository, `owner/name` in lowercase, as its kind describes it. Empty when it has none. */
-export function homeRepo(source: SourceSettings | undefined): string {
+/** A source's default repository, `owner/name` in lowercase, as its kind describes it. Empty when it has none. */
+export function defaultRepository(source: SourceSettings | undefined): string {
   return source?.identity?.home?.repository ?? '';
 }
 
-/** A ticket's repository: its own, or its source's home repository when it records none. */
+/** A ticket's repository: its own, or its source's default repository when it records none. */
 export function repoOf(settings: Pick<Settings, 'sources'>, ticket: Pick<Ticket, 'source' | 'repo'>): string {
-  return ticket.repo || homeRepo(settings.sources[ticket.source]);
+  return ticket.repo || defaultRepository(settings.sources[ticket.source]);
 }
 
 /** Whether a source's `repoRoot` is a pattern, which `{name}` makes it. */
@@ -36,7 +36,7 @@ export type RootResult = { root: string } | { error: string };
 
 /**
  * A ticket's repo root (PRD R16, R21): its own `repoRoot` when it has one, as an ad-hoc, schedule or reported ticket does; else its source's
- * `repoRoot` with `{owner}` and `{name}` replaced by the ticket's repository; else, for a root without `{name}`, that root for the home
+ * `repoRoot` with `{owner}` and `{name}` replaced by the ticket's repository; else, for a root without `{name}`, that root for the default
  * repository only. `stored` lists the repositories with tickets in each source: two repositories, in any sources, that resolve to one root
  * are refused, so neither runs in the other's clone.
  */
@@ -52,10 +52,10 @@ export function ticketRoot(settings: Pick<Settings, 'sources'>, ticket: Pick<Tic
     return { error: `${path} is not set.` };
   }
 
-  const homeRepository = homeRepo(source);
-  const repo = ticket.repo || homeRepository;
+  const sourceRepository = defaultRepository(source);
+  const repo = ticket.repo || sourceRepository;
 
-  if (!isRootPattern(source.repoRoot) && repo !== homeRepository) {
+  if (!isRootPattern(source.repoRoot) && repo !== sourceRepository) {
     return { error: `${path} has no {name}, so ${repo} has no repo root.` };
   }
 
@@ -65,7 +65,7 @@ export function ticketRoot(settings: Pick<Settings, 'sources'>, ticket: Pick<Tic
 
   const root = plainRoot(source, repo)!;
   const other = Object.entries(settings.sources)
-    .flatMap(([name, entry]) => [homeRepo(entry), ...(stored[name] ?? [])].map((each) => ({ each, root: plainRoot(entry, each) })))
+    .flatMap(([name, entry]) => [defaultRepository(entry), ...(stored[name] ?? [])].map((each) => ({ each, root: plainRoot(entry, each) })))
     .find(({ each, root: theirs }) => each !== '' && each !== repo && theirs !== null && samePath(theirs, root))?.each;
 
   return other === undefined ? { root } : { error: `${repo} and ${other} both resolve to ${root}; add {owner} to the repo root patterns.` };
@@ -77,11 +77,11 @@ function plainRoot(source: SourceSettings, repo: string): string | null {
     return null;
   }
 
-  return isRootPattern(source.repoRoot) ? (repo === '' ? null : fill(source.repoRoot, repo)) : repo === homeRepo(source) ? source.repoRoot : null;
+  return isRootPattern(source.repoRoot) ? (repo === '' ? null : fill(source.repoRoot, repo)) : repo === defaultRepository(source) ? source.repoRoot : null;
 }
 
 /**
- * The repos an ad-hoc prompt or a task report can run in (PRD R6, R68), the first being the default: each source's root for its home
+ * The repos an ad-hoc prompt or a task report can run in (PRD R6, R68), the first being the default: each source's root for its default
  * repository, then the roots of the other repositories with stored tickets, so a repository stays listed after its work closes, with the ad-hoc
  * repo root where settings.json lists `sources.adhoc`. A pattern is never listed, and a root two repositories share is left out.
  */
@@ -103,7 +103,7 @@ export function repoRoots(settings: Settings, stored: Readonly<Record<string, re
     const [name, source] = entry;
     const repos = stored[name] ?? [];
 
-    for (const repo of isRootPattern(source.repoRoot) ? [homeRepo(source), ...repos] : ['']) {
+    for (const repo of isRootPattern(source.repoRoot) ? [defaultRepository(source), ...repos] : ['']) {
       const result = ticketRoot(settings, { source: name, repo, repoRoot: '' }, stored);
 
       if ('root' in result) {

@@ -409,7 +409,7 @@ describe('Runtime', () => {
 
     expect(cli.gitCwds.slice(0, 2)).toEqual(['D:/git/widgets', 'D:/git/widgets-dashboard']);
     expect(source.branchRepos).toContain('acme/widgets-dashboard');
-    // The fake clone's branch 7-fix is the dashboard's 7, not the home repository's.
+    // The fake clone's branch 7-fix is the dashboard's 7, not the default repository's.
     expect(store.work.findTicket('github', '7')).toBeNull();
     expect(store.work.worktreeFor(store.work.findTicket('github', 'acme/widgets-dashboard#7')!.id)).toMatchObject({ branch: '7-fix' });
   });
@@ -422,7 +422,7 @@ describe('Runtime', () => {
     };
 
     expect(repoKeysOf(settings, { github: ['acme/widgets', 'acme/widgets-test', 'alice/tools'], personal: ['work-login/switchboard', 'bob/tools'] })).toEqual({
-      homes: { github: 'acme/widgets', personal: 'work-login/switchboard' },
+      defaultRepositories: { github: 'acme/widgets', personal: 'work-login/switchboard' },
       prefixes: { 'acme/widgets-dashboard': 'dash', 'acme/widgets': 'widgets', 'acme/widgets-test': 'widgets-test', 'work-login/switchboard': 'switchboard' },
     });
   });

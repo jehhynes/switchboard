@@ -2812,7 +2812,7 @@
     "disabled": []
   },
   {
-    "name": "home repository changed",
+    "name": "default repository changed",
     "recorded": {
       "github": "acme/old"
     },

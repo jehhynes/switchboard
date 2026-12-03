@@ -160,17 +160,17 @@ export class FakeSource implements Source {
   /** The repository each branch was read in. */
   branchRepos: string[] = [];
 
-  /** The home repository, whose issues keep bare keys, as the source's `repo` option sets it. */
-  homeRepository = 'acme/widgets';
+  /** The default repository, whose issues keep bare keys, as the source's `repo` option sets it. */
+  defaultRepository = 'acme/widgets';
 
   /** GitHub's own keying, with its default branch pattern. */
   keyOfBranch(branch: string, repo: string): string | null {
     this.branchRepos.push(repo);
-    return new GithubSource({ ...GITHUB.config, repo: this.homeRepository }, async () => { throw new Error('unexpected gh call'); }).keyOfBranch(branch, repo);
+    return new GithubSource({ ...GITHUB.config, repo: this.defaultRepository }, async () => { throw new Error('unexpected gh call'); }).keyOfBranch(branch, repo);
   }
 }
 
-/** A valid GitHub source's settings, whose home repository a {@link FakeSource} replaces. */
+/** A valid GitHub source's settings, whose default repository a {@link FakeSource} replaces. */
 const GITHUB = (() => {
   const parsed = parseGithubConfig({ repo: 'acme/widgets', logins: ['alice'], project: { owner: 'acme', number: 1 } });
 
@@ -376,7 +376,7 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
       store,
       exec: cli.exec,
       git: cli.git,
-      makeSource: (name, settings) => (named[name] !== undefined ? { source: named[name] } : settings.kind === 'github' ? { source: Object.assign(source, { homeRepository: String(settings.options['repo']).toLowerCase() }) } : null),
+      makeSource: (name, settings) => (named[name] !== undefined ? { source: named[name] } : settings.kind === 'github' ? { source: Object.assign(source, { defaultRepository: String(settings.options['repo']).toLowerCase() }) } : null),
       now: clock,
       sleep: (ms) => {
         if (ms === REPORT_CHECK_MS) return late.promise;

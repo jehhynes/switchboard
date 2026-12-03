@@ -614,7 +614,7 @@ describe('createServerApp', () => {
     expect(((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[] }).sourceKinds).toEqual(['github', 'zoho', 'forum']);
   });
 
-  it("refuses two sources of a plugin that claim one board at check and save, and gives shared code the plugin's home repository and labels (PRD R3, R27, R42)", async () => {
+  it("refuses two sources of a plugin that claim one board at check and save, and gives shared code the plugin's default repository and labels (PRD R3, R27, R42)", async () => {
     const plugins = join(temp.home, 'plugins');
     mkdirSync(plugins, { recursive: true });
     writeFileSync(
@@ -631,7 +631,7 @@ describe('createServerApp', () => {
     const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
     const claimed = { ...value, sources: { ...value.sources, second: { kind: 'board', board: 'acme/1' } } };
 
-    expect(app.runtime.snapshot()).toMatchObject({ repoRoots: ['D:/git/app'], repoKeys: { homes: { board: 'acme/app' } } });
+    expect(app.runtime.snapshot()).toMatchObject({ repoRoots: ['D:/git/app'], repoKeys: { defaultRepositories: { board: 'acme/app' } } });
     expect(await check({ ...value, sources: { ...value.sources, second: { kind: 'board', board: 'acme/2' } } })).toEqual([]);
     expect(await check(claimed)).toEqual(['sources.second.board: sources.board already reads board acme/1.']);
     expect(await check({ ...value, sources: { board: { ...value.sources.board, short: { 'acme/tools': 'board' } } } })).toEqual(['sources.board.short.acme/tools: board names a source.']);

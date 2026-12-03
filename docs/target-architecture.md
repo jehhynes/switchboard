@@ -232,7 +232,7 @@ interface SourceKind {
   label: string;                         // list header, Settings
   icon?: SourceIcon;                     // path data and colour; a plugin without one gets the plug mark (R5)
   settings: SettingsSchema<unknown>;
-  describe?(options: Record<string, unknown>): SourceIdentity; // home repository, repository labels, exclusive claims; none without it
+  describe?(options: Record<string, unknown>): SourceIdentity; // default repository, repository labels, exclusive claims; none without it
   create(name: string, settings: unknown, ports: SourcePorts): Source;
 }
 
@@ -246,7 +246,7 @@ interface Source {
 }
 ```
 
-This is today's interface with three changes: `keyOfBranch` is optional, so Zoho no longer stubs it; `pullRequests` moves to the code host (§7); and the optional `describe` gives shared code, from the source's options, what it took by knowing GitHub — the home repository, the repository labels, and the board claim. The settings check validates the identity, rejects two sources with the same claim, and stores the identity on each loaded source's settings, where core reads it ([config.ts](../packages/hub/src/settings/config.ts), [repo.ts](../packages/core/src/git/repo.ts)); no code tests `kind === 'github'` for it.
+This is today's interface with three changes: `keyOfBranch` is optional, so Zoho no longer stubs it; `pullRequests` moves to the code host (§7); and the optional `describe` gives shared code, from the source's options, what it took by knowing GitHub — the default repository, the repository labels, and the board claim. The settings check validates the identity, rejects two sources with the same claim, and stores the identity on each loaded source's settings, where core reads it ([config.ts](../packages/hub/src/settings/config.ts), [repo.ts](../packages/core/src/git/repo.ts)); no code tests `kind === 'github'` for it.
 
 Adapters parse what they read. A poll or a confirming read whose response lacks the fields that decide scope is an error, not an empty result: today an empty JSON object from Zoho's search and from its confirming read counts as a ticket leaving ([zoho source.ts:165](../packages/zoho/src/source.ts#L165)), which breaks R88.
 
@@ -276,7 +276,7 @@ The GitHub module's source kind and code host share its `gh` transport and the `
 ```ts
 interface LinkKind {
   match(url: string): { key: string; name: string } | null; // canonical key (dedup, search, tab identity) and the name when none was reported; first registered match wins, generic web last
-  view(url: string, context: LinkContext): LinkView;        // context: the reported name, the sources' home repositories and repository labels
+  view(url: string, context: LinkContext): LinkView;        // context: the reported name, the sources' default repositories and repository labels
 }
 interface LinkView {
   kind: 'pr' | 'issue' | 'url'; // what the page styles the pill as

@@ -39,7 +39,7 @@ export interface SourcePlugin {
   fields?: readonly Field[];
   /** Null when the source's own keys are valid; a message alone names no key. */
   optionsError(options: Record<string, unknown>, name: string): SourceOptionsIssue | string | null;
-  /** The home repository, repository labels and claims these keys give, also when they are invalid; a kind without it gives none. */
+  /** The default repository, repository labels and claims these keys give, also when they are invalid; a kind without it gives none. */
   describe?(options: Record<string, unknown>): SourceIdentity;
   create(name: string, settings: SourceSettings, context: SourcePluginContext): { source: Source } | { error: string };
 }

@@ -3,7 +3,7 @@ import type { FactLog } from './historyLine.js';
 import type { Ticket, Triage, WorkItem } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { SessionQueries } from '../db/sessions.js';
-import { homeRepo } from '../git/repo.js';
+import { defaultRepository } from '../git/repo.js';
 import type { Settings } from '../settings/settings.js';
 import { handledWork, startTriage, triageCancelled, triageFailed, triageSucceeded } from './triage.js';
 import type { Attempt, EndChanges, HandledWork, TriageAction, TriagedItem, TriagedStatus, TriageEvent, TriageFact } from './triage.js';
@@ -123,7 +123,7 @@ export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'p
       const ticket = records.attempt === null ? null : triageTicket(store, records.attempt);
       const playbook = config.playbooks.get(event.playbook) ?? null;
 
-      return write(store, triageSucceeded({ ...records, item, playbook, repo: ticket?.repo ?? '', homeRepository: ticket === null ? '' : homeRepo(config.sources[ticket.source]) }, event, now), status);
+      return write(store, triageSucceeded({ ...records, item, playbook, repo: ticket?.repo ?? '', defaultRepository: ticket === null ? '' : defaultRepository(config.sources[ticket.source]) }, event, now), status);
     }
     case 'triage-failed':
       return write(store, triageFailed({ ...records, item }, event, now), status);

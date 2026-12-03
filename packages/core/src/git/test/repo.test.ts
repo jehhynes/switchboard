@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { homeRepo, repoOf, repoRoots, ticketRoot } from '../repo.js';
-import { homeRepositoryIdentity, settings } from '../../transitions/test/flowHarness.js';
+import { defaultRepository, repoOf, repoRoots, ticketRoot } from '../repo.js';
+import { defaultRepositoryIdentity, settings } from '../../transitions/test/flowHarness.js';
 
 function withGithub(repoRoot: string) {
   const value = settings();
-  value.sources['github'] = { ...value.sources['github']!, repoRoot, options: { repo: 'acme/widgets' }, identity: homeRepositoryIdentity('acme/widgets') };
+  value.sources['github'] = { ...value.sources['github']!, repoRoot, options: { repo: 'acme/widgets' }, identity: defaultRepositoryIdentity('acme/widgets') };
   return value;
 }
 
@@ -15,13 +15,13 @@ describe('ticketRoot (PRD R16, R21)', () => {
     expect(ticketRoot(withGithub('D:/git/{name}'), ticket('acme/widgets-dashboard', 'D:/scratch'))).toEqual({ root: 'D:/scratch' });
   });
 
-  it('fills {owner} and {name} from the ticket, or from the home repository when the ticket records none', () => {
+  it('fills {owner} and {name} from the ticket, or from the default repository when the ticket records none', () => {
     expect(ticketRoot(withGithub('D:/git/{name}'), ticket(''))).toEqual({ root: 'D:/git/widgets' });
     expect(ticketRoot(withGithub('D:/git/{name}'), ticket('acme/widgets-dashboard'))).toEqual({ root: 'D:/git/widgets-dashboard' });
     expect(ticketRoot(withGithub('D:/src/{owner}/{name}'), ticket('work-login/switchboard'))).toEqual({ root: 'D:/src/work-login/switchboard' });
   });
 
-  it('serves only the home repository from a root without {name}, so no other repository runs in its clone', () => {
+  it('serves only the default repository from a root without {name}, so no other repository runs in its clone', () => {
     const value = withGithub('D:/git/widgets');
 
     expect(ticketRoot(value, ticket(''))).toEqual({ root: 'D:/git/widgets' });
@@ -37,7 +37,7 @@ describe('ticketRoot (PRD R16, R21)', () => {
 
   it("refuses a repository in another source that resolves to the same root, and allows the same repository in two sources", () => {
     const value = withGithub('D:/git/widgets');
-    value.sources['personal'] = { ...value.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'work-login/switchboard' }, identity: homeRepositoryIdentity('work-login/switchboard') };
+    value.sources['personal'] = { ...value.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'work-login/switchboard' }, identity: defaultRepositoryIdentity('work-login/switchboard') };
 
     expect(ticketRoot(value, { source: 'personal', repo: 'bob/widgets', repoRoot: '' }, { personal: ['bob/widgets'] })).toEqual({ error: 'bob/widgets and acme/widgets both resolve to D:/git/widgets; add {owner} to the repo root patterns.' });
     expect(ticketRoot(value, ticket(''), { personal: ['bob/widgets'] })).toEqual({ error: 'acme/widgets and bob/widgets both resolve to D:/git/widgets; add {owner} to the repo root patterns.' });
@@ -53,16 +53,16 @@ describe('ticketRoot (PRD R16, R21)', () => {
     expect(ticketRoot(value, { source: 'zoho', repo: '', repoRoot: '' })).toEqual({ error: 'sources.zoho.repoRoot names {name}, but the ticket has no repository.' });
   });
 
-  it("reads the home repository from the identity its kind describes, and none without one", () => {
-    expect(homeRepo(withGithub('').sources['github'])).toBe('acme/widgets');
-    expect(homeRepo(settings().sources['zoho'])).toBe('');
+  it("reads the default repository from the identity its kind describes, and none without one", () => {
+    expect(defaultRepository(withGithub('').sources['github'])).toBe('acme/widgets');
+    expect(defaultRepository(settings().sources['zoho'])).toBe('');
     expect(repoOf(withGithub(''), ticket(''))).toBe('acme/widgets');
     expect(repoOf(withGithub(''), ticket('acme/widgets-dashboard'))).toBe('acme/widgets-dashboard');
   });
 });
 
 describe('repoRoots (PRD R6, R68)', () => {
-  it('lists each home root and the roots of stored repositories, never a pattern, once each', () => {
+  it("lists each default repository's root and the roots of stored repositories, never a pattern, once each", () => {
     const value = withGithub('D:/git/{name}');
 
     expect(repoRoots(value)).toEqual(['D:/git/widgets', 'D:/git/support']);

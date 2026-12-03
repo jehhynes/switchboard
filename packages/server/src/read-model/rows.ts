@@ -530,31 +530,31 @@ export function ticketKey(ticket: { source: string; sourceKey: string; repoRoot?
 
 /** How rows shorten repository keys (PRD R27), from the server's snapshot. */
 export interface RepoKeys {
-  /** Each source's home repository, `owner/name` in lowercase, or empty. */
-  homes: Record<string, string>;
+  /** Each source's default repository, `owner/name` in lowercase, or empty. */
+  defaultRepositories: Record<string, string>;
   /** Each other repository's short name: its label, such as `dash`, else its name when no other owner's repository shares it. */
   prefixes: Record<string, string>;
 }
 
 /**
- * An issue's key as rows show it (PRD R27): `<source label> <n>` in the source's home repository (`gh 18941`), `<prefix> <n>` in a repository
- * with a short name (`dash 63`, `widgets-dashboard 63`), else `owner/name#n`. A link names an issue in any source's home repository by that
+ * An issue's key as rows show it (PRD R27): `<source label> <n>` in the source's default repository (`gh 18941`), `<prefix> <n>` in a repository
+ * with a short name (`dash 63`, `widgets-dashboard 63`), else `owner/name#n`. A link names an issue in any source's default repository by that
  * source's label, the source's own first.
  */
 export function issueKey(source: string, repo: string, number: string, keys: RepoKeys | undefined, link = false): string {
-  const homeRepository = issueHome(source, repo, keys, link);
+  const defaultRepository = sourceOfDefaultRepository(source, repo, keys, link);
   const prefix = keys?.prefixes[repo];
 
-  return homeRepository !== undefined ? `${sourceLabel(homeRepository)} ${number}` : prefix === undefined ? `${repo}#${number}` : `${prefix} ${number}`;
+  return defaultRepository !== undefined ? `${sourceLabel(defaultRepository)} ${number}` : prefix === undefined ? `${repo}#${number}` : `${prefix} ${number}`;
 }
 
 /** The source whose label {@link issueKey} names an issue by, a GitHub source, or undefined where a prefix or `owner/name` names it. */
-export function issueHome(source: string, repo: string, keys: RepoKeys | undefined, link = false): string | undefined {
+export function sourceOfDefaultRepository(source: string, repo: string, keys: RepoKeys | undefined, link = false): string | undefined {
   if (keys === undefined) {
     return 'github';
   }
 
-  return repo === (keys.homes[source] ?? '') ? source : link ? Object.keys(keys.homes).find((name) => repo !== '' && keys.homes[name] === repo) : undefined;
+  return repo === (keys.defaultRepositories[source] ?? '') ? source : link ? Object.keys(keys.defaultRepositories).find((name) => repo !== '' && keys.defaultRepositories[name] === repo) : undefined;
 }
 
 /** The ticket's key as rows show it: {@link issueKey} for another repository's issue, else {@link ticketKey}. */
@@ -579,14 +579,14 @@ export function shownNumber(ticket: { source: string; sourceKey: string; repoRoo
     return null;
   }
 
-  // As shownKey: the source's label shows only for a plain key or an issue in the source's home repository, whatever another repository's prefix is.
+  // As shownKey: the source's label shows only for a plain key or an issue in the source's default repository, whatever another repository's prefix is.
   const qualified = /^([\w.-]+\/[\w.-]+)#(\d+)$/.exec(ticket.sourceKey);
 
   if (qualified === null || keys === undefined) {
     return ticket.sourceKey;
   }
 
-  return qualified[1] === (keys.homes[ticket.source] ?? '') ? qualified[2]! : null;
+  return qualified[1] === (keys.defaultRepositories[ticket.source] ?? '') ? qualified[2]! : null;
 }
 
 /** The prompt a session waits on before it starts (PRD R41), or a held session's permission prompt (PRD R70), for line 3. */
@@ -854,7 +854,7 @@ export function setupNotices(snapshot: Snapshot): Notice[] {
 
 /** What a link's view needs from the row of `ticket`: the link's label, and repositories' keys as the row names them (PRD R27). */
 export function linkContext(ticket: { source: string }, keys: RepoKeys | undefined, label: string): LinkContext {
-  return { label, repoKey: (repo, number) => ({ key: issueKey(ticket.source, repo, number, keys, true), homeRepository: issueHome(ticket.source, repo, keys, true) !== undefined }) };
+  return { label, repoKey: (repo, number) => ({ key: issueKey(ticket.source, repo, number, keys, true), defaultRepository: sourceOfDefaultRepository(ticket.source, repo, keys, true) !== undefined }) };
 }
 
 /** The row's links of a registered kind, such as `PR #<n>` and {@link issueKey}, as the row's menu names them (PRD R52). */

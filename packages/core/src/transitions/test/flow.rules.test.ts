@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PolledTicket } from '../../sources/source.js';
 import { MESSAGES } from '../flow.js';
 import { resumesHeld } from '../../list/group.js';
-import { Harness, homeRepositoryIdentity, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
+import { Harness, defaultRepositoryIdentity, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
 import { CONTRACT, FINISHING_REPORTS, only } from './flowFixtures.js';
 
 describe('limits and the one-session-in-a-turn rule', () => {
@@ -317,7 +317,7 @@ describe('ad-hoc', () => {
 describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
   function patterned(): Harness {
     const h = new Harness({ playbooks: playbooks(undefined, { 'dev:repo': { description: 'Name the repository', autoStart: true, workdir: 'repoRoot', template: '{{ticket.repo}} {{ticket.number}} {{ticket.ref}} {{ticket.sourceKey}}' } }) });
-    h.settings.sources['github'] = { ...h.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'Acme/Widgets' }, identity: homeRepositoryIdentity('acme/widgets') };
+    h.settings.sources['github'] = { ...h.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'Acme/Widgets' }, identity: defaultRepositoryIdentity('acme/widgets') };
     return h;
   }
 
@@ -330,7 +330,7 @@ describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
     expect(start).toMatchObject({ type: 'start-session', cwd: 'D:/git/widgets', prompt: expect.stringContaining('acme/widgets 18941 #18941 18941') });
   });
 
-  it('takes the home repository for a ticket stored before the repository was recorded', () => {
+  it('takes the default repository for a ticket stored before the repository was recorded', () => {
     const h = patterned();
     const [triage] = h.poll({ ...issue('18941'), number: '18941' });
     const [start] = h.triaged(triage, 'dev:repo');
@@ -365,7 +365,7 @@ describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
     const [triage] = h.poll({ ...issue('acme/widgets-dashboard#63'), ref: 'acme/widgets-dashboard#63', number: '63', repo: 'acme/widgets-dashboard', url: 'https://github.com/acme/widgets-dashboard/issues/63' });
 
     expect(h.triaged(triage, 'dev:repo')).toEqual([]);
-    expect(h.item(1)).toMatchObject({ status: 'unstarted', error: 'acme/widgets-dashboard is outside the home repository acme/widgets, so it waits for Start.' });
+    expect(h.item(1)).toMatchObject({ status: 'unstarted', error: 'acme/widgets-dashboard is outside the default repository acme/widgets, so it waits for Start.' });
     expect(h.act({ type: 'start', workItemId: 1 })).toEqual([
       expect.objectContaining({ type: 'start-session', cwd: 'D:/git/widgets-dashboard', prompt: expect.stringContaining('acme/widgets-dashboard 63 acme/widgets-dashboard#63 acme/widgets-dashboard#63') }),
     ]);

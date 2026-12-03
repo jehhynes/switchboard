@@ -143,7 +143,7 @@ const providerFields = (state: EditorState, place: ProviderPlace, provider?: str
  * from, the page, and the errors. Pages are `sessions`, the first the navigation offers, and those the later parts of this file add.
  */
 /** The page Settings opens on, and shows after a page's own entry is removed. */
-export const HOME = 'sessions';
+export const SESSIONS_PAGE = 'sessions';
 
 /** The settings pages of no list, each with its title, the line under it, and its sections. */
 const PAGES: Readonly<Record<string, { title: string; lede: string; sections: (state: EditorState) => Section[] }>> = {
@@ -161,7 +161,7 @@ export interface PlaybookIssue {
 }
 
 export class EditorState {
-  page = HOME;
+  page = SESSIONS_PAGE;
   /** The unsaved settings.json, or null when there are no unsaved changes. */
   draft: JsonObject | null = null;
   /** The file version the draft started from, null for a missing file. */
@@ -1134,7 +1134,7 @@ export function errorField(issue: Issue, paths: readonly string[]): string | nul
 }
 
 /** The page that shows each section of settings.json whose settings are on one page, for an issue on no field, such as `web` holding no object. */
-const SECTION_PAGES: Readonly<Record<string, string>> = { sessions: HOME, triage: 'triage', alerts: 'display', voice: 'display', web: 'advanced' };
+const SECTION_PAGES: Readonly<Record<string, string>> = { sessions: SESSIONS_PAGE, triage: 'triage', alerts: 'display', voice: 'display', web: 'advanced' };
 
 /** The page that holds each error's field; an error with no field, or whose page the navigation does not offer, maps to null and shows on every page. */
 export function errorPages(state: EditorState): Map<Issue, string | null> {
@@ -1535,7 +1535,7 @@ export function pageView(state: EditorState): PageView {
     return { title: name, lede: null, buttons, notes: [], errors: loose, message: null, sections };
   }
 
-  const fixed = PAGES[page] ?? PAGES[HOME]!;
+  const fixed = PAGES[page] ?? PAGES[SESSIONS_PAGE]!;
   return settingsPage(state, fixed.title, fixed.sections(state), [], [], fixed.lede);
 }
 

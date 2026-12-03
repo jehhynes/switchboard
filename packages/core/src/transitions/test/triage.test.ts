@@ -56,7 +56,7 @@ function triaging(change: Partial<TriagedItem> = {}): TriagedItem {
 }
 
 function result(change: Partial<ResultRecords> = {}): ResultRecords {
-  return { attempt: running(), item: triaging(), playbook: PLAYBOOKS.get('support:case')!, repo: 'acme/app', homeRepository: 'acme/app', ...change };
+  return { attempt: running(), item: triaging(), playbook: PLAYBOOKS.get('support:case')!, repo: 'acme/app', defaultRepository: 'acme/app', ...change };
 }
 
 function succeeded(change: Partial<TriageSucceededEvent> = {}): TriageSucceededEvent {
@@ -176,7 +176,7 @@ describe('result (PRD R15, R44, R79, R80)', () => {
     });
   });
 
-  it('keeps the work item waiting for Start, with the reason, when nothing is new, the ticket is outside the home repository or the playbook waits', () => {
+  it('keeps the work item waiting for Start, with the reason, when nothing is new, the ticket is outside the default repository or the playbook waits', () => {
     const status = (records: Partial<ResultRecords>, event: Partial<TriageSucceededEvent> = {}) => {
       const changes = triageSucceeded(result(records), succeeded(event), NOW);
       return 'item' in changes && changes.item !== null && 'status' in changes.item ? changes.item.status : changes;
@@ -184,8 +184,8 @@ describe('result (PRD R15, R44, R79, R80)', () => {
 
     expect(status({}, { stale: true })).toEqual({ status: 'unstarted', error: NOTHING_NEW });
     expect(triageSucceeded(result(), succeeded({ stale: true }), NOW)).toMatchObject({ fact: { ...TRIAGED, stale: true } });
-    expect(status({ repo: 'acme/tools' })).toEqual({ status: 'unstarted', error: 'acme/tools is outside the home repository acme/app, so it waits for Start.' });
-    expect(status({ repo: 'acme/tools', homeRepository: '' })).toEqual({ status: 'queued' });
+    expect(status({ repo: 'acme/tools' })).toEqual({ status: 'unstarted', error: 'acme/tools is outside the default repository acme/app, so it waits for Start.' });
+    expect(status({ repo: 'acme/tools', defaultRepository: '' })).toEqual({ status: 'queued' });
     expect(status({ playbook: PLAYBOOKS.get('support:reply')! }, { playbook: 'support:reply' })).toEqual({ status: 'unstarted', error: null });
   });
 

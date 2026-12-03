@@ -271,9 +271,9 @@ export class WorkQueries {
   readonly #poolTickets: StatementSync;
   readonly #adhocKeys: StatementSync;
   readonly #reposBySource: StatementSync;
-  readonly #homeRepos: StatementSync;
-  readonly #fillHomeTickets: StatementSync;
-  readonly #fillHome: StatementSync;
+  readonly #defaultRepositories: StatementSync;
+  readonly #fillDefaultRepositoryTickets: StatementSync;
+  readonly #fillDefaultRepository: StatementSync;
   readonly #openRepos: StatementSync;
   readonly #workItem: StatementSync;
   readonly #workItemsForTicket: StatementSync;
@@ -322,14 +322,14 @@ export class WorkQueries {
     this.#poolTickets = db.prepare('SELECT * FROM tickets WHERE pool = 1 ORDER BY sortAt IS NULL, sortAt, id');
     this.#adhocKeys = db.prepare('SELECT sourceKey AS key FROM tickets WHERE source = ? UNION SELECT adhocKey FROM tickets WHERE adhocKey IS NOT NULL');
     this.#reposBySource = db.prepare("SELECT DISTINCT source, repo FROM tickets WHERE repo != '' ORDER BY source, repo");
-    this.#homeRepos = db.prepare(
+    this.#defaultRepositories = db.prepare(
       "SELECT source, repo FROM sourceHomes UNION SELECT source, MIN(repo) FROM tickets WHERE repo != '' AND instr(sourceKey, '#') = 0 AND source NOT IN (SELECT source FROM sourceHomes) GROUP BY source",
     );
     // A ticket stored before migration 38 had no repository, so the ticket-number migration could not tell its source had numbers.
-    this.#fillHomeTickets = db.prepare(
+    this.#fillDefaultRepositoryTickets = db.prepare(
       "UPDATE tickets SET repo = ?, number = CASE WHEN number = '' AND instr(ref, '#') > 0 THEN substr(ref, instr(ref, '#') + 1) ELSE number END WHERE source = ? AND repo = '' AND instr(sourceKey, '#') = 0",
     );
-    this.#fillHome = db.prepare('INSERT OR IGNORE INTO sourceHomes (source, repo) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM tickets WHERE source = ?)');
+    this.#fillDefaultRepository = db.prepare('INSERT OR IGNORE INTO sourceHomes (source, repo) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM tickets WHERE source = ?)');
     this.#openRepos = db.prepare('SELECT DISTINCT repo FROM tickets WHERE source = ? AND (assigned = 1 OR pool = 1 OR handledAssignmentKey IS NOT NULL) ORDER BY repo');
     this.#workItem = db.prepare('SELECT * FROM workItems WHERE id = ?');
     this.#workItemsForTicket = db.prepare('SELECT * FROM workItems WHERE ticketId = ? ORDER BY id');
@@ -478,7 +478,7 @@ export class WorkQueries {
     return this.#adhocKeys.all(ADHOC_SOURCE).map((row) => text.read(row['key'], 'tickets', 'key'));
   }
 
-  /** The repositories each source's tickets record, without the empty home repository (PRD R44). */
+  /** The repositories each source's tickets record, without the empty default repository (PRD R44). */
   reposBySource(): Record<string, string[]> {
     const repos: Record<string, string[]> = {};
 
@@ -490,20 +490,20 @@ export class WorkQueries {
   }
 
   /**
-   * The home repository each source's tickets record: the repository of a ticket with a bare key, which only the home repository's issues
+   * The default repository each source's tickets record: the repository of a ticket with a bare key, which only the default repository's issues
    * have (PRD R44). A source whose tickets record none is absent.
    */
-  homeRepos(): Record<string, string> {
-    return Object.fromEntries(this.#homeRepos.all().map((row) => [text.read(row['source'], 'sourceHomes', 'source'), text.read(row['repo'], 'sourceHomes', 'repo')]));
+  defaultRepositories(): Record<string, string> {
+    return Object.fromEntries(this.#defaultRepositories.all().map((row) => [text.read(row['source'], 'sourceHomes', 'source'), text.read(row['repo'], 'sourceHomes', 'repo')]));
   }
 
   /**
-   * Records `repo` as the source's home repository once it has tickets, and on its bare-key tickets that record none, as tickets stored before
-   * migration 38 do, giving those their number from their `#<n>` ref. A home repository already recorded is kept.
+   * Records `repo` as the source's default repository once it has tickets, and on its bare-key tickets that record none, as tickets stored before
+   * migration 38 do, giving those their number from their `#<n>` ref. A default repository already recorded is kept.
    */
-  fillHomeRepo(source: string, repo: string): void {
-    this.#fillHomeTickets.run(repo, source);
-    this.#fillHome.run(source, repo, source);
+  fillDefaultRepository(source: string, repo: string): void {
+    this.#fillDefaultRepositoryTickets.run(repo, source);
+    this.#fillDefaultRepository.run(source, repo, source);
   }
 
   /** Each source's repositories with a ticket that is assigned, in the pool or registered, for worktree linking (PRD R25). */

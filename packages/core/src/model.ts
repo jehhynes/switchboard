@@ -59,7 +59,7 @@ export interface Ticket {
   repoRoot: string;
   /**
    * The ticket's repository, `owner/name` in lowercase, which the source's `repoRoot` pattern resolves (PRD R44). Empty for a source without
-   * repositories, and for the source's home repository until a poll fills it.
+   * repositories, and for the source's default repository until a poll fills it.
    */
   repo: string;
   /** The ad-hoc key of a ticket a ticket report moved to a source (PRD R83), so the key is not used again and the item window keeps its name. */

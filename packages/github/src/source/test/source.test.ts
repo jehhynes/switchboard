@@ -787,7 +787,7 @@ describe('GithubSource.keyOfBranch', () => {
     expect(new GithubSource(config({ branchPattern: /^issue-(\d+)$/ }), fakeGh()).keyOfBranch('issue-12', 'acme/widgets')).toBe('12');
   });
 
-  it("keys a branch in another repository's clone to that repository's issue, so 63-fix there never links home issue 63 (PRD R25)", () => {
+  it("keys a branch in another repository's clone to that repository's issue, so 63-fix there never links issue 63 in the default repository (PRD R25)", () => {
     expect(new GithubSource(config(), fakeGh()).keyOfBranch('63-fix', 'acme/widgets-dashboard')).toBe('acme/widgets-dashboard#63');
   });
 });

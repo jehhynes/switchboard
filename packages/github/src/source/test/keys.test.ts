@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { keyOf, parseKey, refOf } from '../keys.js';
 
 describe('GitHub ticket keys (PRD R44)', () => {
-  it('keeps bare numbers for the home repository and qualifies every other repository in lowercase', () => {
+  it('keeps bare numbers for the default repository and qualifies every other repository in lowercase', () => {
     expect(keyOf('acme/widgets', 'Acme/Widgets', 18941)).toBe('18941');
     expect(keyOf('acme/widgets', 'Acme/Widgets-Dashboard', 63)).toBe('acme/widgets-dashboard#63');
     expect(refOf('acme/widgets', 'acme/widgets', 18941)).toBe('#18941');

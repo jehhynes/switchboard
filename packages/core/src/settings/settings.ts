@@ -59,7 +59,7 @@ export interface SourceSettings {
   identity?: SourceIdentity;
 }
 
-/** A setting of a source's `options` that names a repository, such as its home repository or a label for one. */
+/** A setting of a source's `options` that names a repository, such as its default repository or a label for one. */
 export interface SourceRepository {
   /** `owner/name` in lowercase. */
   repository: string;

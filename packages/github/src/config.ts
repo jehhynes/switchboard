@@ -3,7 +3,7 @@ import type { Field, SourceIdentity } from '@switchboard/core';
 
 export interface GithubConfig {
   ghPath: string;
-  /** The home repository, `owner/name` in lowercase: its issues keep bare keys, such as `18941` (PRD R44). */
+  /** The default repository, `owner/name` in lowercase: its issues keep bare keys, such as `18941` (PRD R44). */
   repo: string;
   /** Short display names of other repositories on the board, by `owner/name` in lowercase, such as `dash` (PRD R27). */
   labels: Record<string, string>;
@@ -60,8 +60,8 @@ export function inAssignedStatus(config: GithubConfig, status: string | undefine
 }
 
 /**
- * The home repository, labels and project board a GitHub source's keys name, read as far as they are valid: an invalid source still keeps
- * its home repository and board from every other source (PRD R3, R44).
+ * The default repository, labels and project board a GitHub source's keys name, read as far as they are valid: an invalid source still keeps
+ * its default repository and board from every other source (PRD R3, R44).
  */
 export function describeGithub(options: Record<string, unknown>): SourceIdentity {
   const { repo, labels, project } = options;

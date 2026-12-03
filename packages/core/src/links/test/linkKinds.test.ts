@@ -3,7 +3,7 @@ import { isPullRequest, knownLinkView, linkKey, linkKinds, linksIn, linkView, we
 import type { LinkContext, LinkKind } from '../linkKinds.js';
 import { registry } from '../../registry.js';
 
-const context: LinkContext = { label: 'Reported', repoKey: (repo, number) => ({ key: `${repo}#${number}`, homeRepository: false }) };
+const context: LinkContext = { label: 'Reported', repoKey: (repo, number) => ({ key: `${repo}#${number}`, defaultRepository: false }) };
 const GITHUB_LINKS = ['https://github.com/acme/app/pull/7', 'https://github.com/acme/app/issues/12'];
 
 // A code host GitHub knows nothing of: its merge requests, cut to the number.

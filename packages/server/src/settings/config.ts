@@ -95,17 +95,17 @@ function parseIdentity(value: unknown): { value: SourceIdentity } | null {
     return null;
   }
 
-  const homeRepository = identity['home'] === null ? null : fields(identity['home'], ['repository', 'setting']);
+  const defaultRepository = identity['home'] === null ? null : fields(identity['home'], ['repository', 'setting']);
   const labels = identity['labels'].map((label: unknown) => fields(label, ['repository', 'label', 'setting']));
   const claims = identity['claims'].map((claim: unknown) => fields(claim, ['name', 'setting']));
 
-  if ((identity['home'] !== null && homeRepository === null) || labels.includes(null) || claims.includes(null)) {
+  if ((identity['home'] !== null && defaultRepository === null) || labels.includes(null) || claims.includes(null)) {
     return null;
   }
 
   return {
     value: {
-      home: homeRepository === null ? null : { repository: homeRepository['repository']!.toLowerCase(), setting: homeRepository['setting']! },
+      home: defaultRepository === null ? null : { repository: defaultRepository['repository']!.toLowerCase(), setting: defaultRepository['setting']! },
       labels: labels.map((label) => ({ repository: label!['repository']!.toLowerCase(), label: label!['label']!, setting: label!['setting']! })),
       claims: claims.map((claim) => ({ name: claim!['name']!, setting: claim!['setting']! })),
     },
@@ -113,7 +113,7 @@ function parseIdentity(value: unknown): { value: SourceIdentity } | null {
 }
 
 /**
- * Errors between sources, which reject the file whole (PRD R42): no source may take another kind's name, a home repository cannot change
+ * Errors between sources, which reject the file whole (PRD R42): no source may take another kind's name, a default repository cannot change
  * under stored tickets, a label names one repository and no source, and no two sources may hold one claim, such as a project board,
  * including a source that is off, because an issue would then belong to both. Also gives the settings with each source's identity, which shared
  * code reads in place of the kind's own keys: the one description checked, so a plugin's later answer cannot differ from it.
@@ -142,11 +142,11 @@ export function checkSources(settings: Settings, recorded: Readonly<Record<strin
 
     const identity = described.value;
     sources[name] = { ...source, identity };
-    const homeRepository = identity.home;
+    const defaultRepository = identity.home;
 
-    // Bare keys mean the home repository, so it cannot change under stored tickets (PRD R44).
-    if (recorded[name] !== undefined && homeRepository !== null && homeRepository.repository !== recorded[name]) {
-      add(`${path}.${homeRepository.setting}`, `${path}.${homeRepository.setting} cannot change from ${recorded[name]} while the source has tickets; add another source for ${homeRepository.repository}.`);
+    // Bare keys mean the default repository, so it cannot change under stored tickets (PRD R44).
+    if (recorded[name] !== undefined && defaultRepository !== null && defaultRepository.repository !== recorded[name]) {
+      add(`${path}.${defaultRepository.setting}`, `${path}.${defaultRepository.setting} cannot change from ${recorded[name]} while the source has tickets; add another source for ${defaultRepository.repository}.`);
     }
 
     for (const { repository, label, setting } of identity.labels) {
@@ -413,7 +413,7 @@ export function loadConfig(
 /**
  * settings.json's settings and playbooks, with the settings `providers` declare and the source kinds of `plugins`, which were resolved for
  * this same text. A missing file means the defaults and no playbooks; an invalid one keeps `previous`, by default the defaults (PRD R42).
- * `recorded` holds the home repository each source's tickets record, which the file may not change.
+ * `recorded` holds the default repository each source's tickets record, which the file may not change.
  */
 export function configOf(
   read: SettingsText,

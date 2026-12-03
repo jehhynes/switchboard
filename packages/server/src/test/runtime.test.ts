@@ -250,7 +250,7 @@ describe('Runtime', () => {
     expect(runtime.snapshot().pullRequests?.['https://github.com/acme/widgets/pull/12']?.state).toBe('merged');
   });
 
-  it("lists worktrees in the home repository's resolved root and offers no pattern as a repo root (PRD R6, R25)", async () => {
+  it("lists worktrees in the default repository's resolved root and offers no pattern as a repo root (PRD R6, R25)", async () => {
     const cfg = config();
     cfg.settings.sources['github'] = { ...cfg.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'acme/widgets' } };
     const { store, cli, source, runtime, activity } = setup(cfg);

@@ -278,14 +278,14 @@ describe('loadConfig', () => {
   });
 });
 
-describe('labels and home repositories between sources (PRD R27, R44)', () => {
+describe('labels and default repositories between sources (PRD R27, R44)', () => {
   it('refuses a label that names a source or repeats for another repository', () => {
     expect(
       checkSettings({ sources: { github: { ...GITHUB, labels: { 'o/dash': 'dash', 'o/x': 'personal', 'o/y': 'gh' } }, personal: { kind: 'github', labels: { 'o/other': 'dash', 'O/Dash': 'dash' } } } }, BUILT_IN_PROVIDERS, new Set()),
     ).toEqual(['sources.github.labels.o/x: personal names a source.', 'sources.github.labels.o/y: gh names a source.', 'sources.personal.labels.o/other: dash already labels o/dash.']);
   });
 
-  it("refuses a home repository other than the one the source's tickets record, at check, save and load, and allows one for a source without tickets", () => {
+  it("refuses a default repository other than the one the source's tickets record, at check, save and load, and allows one for a source without tickets", () => {
     const moved = { sources: { github: { ...GITHUB, repo: 'O/Elsewhere' } } };
     const error = 'sources.github.repo cannot change from o/r while the source has tickets; add another source for o/elsewhere.';
 
@@ -302,7 +302,7 @@ describe('labels and home repositories between sources (PRD R27, R44)', () => {
 });
 
 describe("a plugin's describe", () => {
-  it('accepts a plugin that describes no home repository', () => {
+  it('accepts a plugin that describes no default repository', () => {
     const plugins = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe: () => ({ home: null, labels: [], claims: [] }) } }]]);
     const value = { sources: { forum: { userId: '1' } } };
 
@@ -318,7 +318,7 @@ describe("a plugin's describe", () => {
     const withDescribe = (describe: NonNullable<SourcePlugin['describe']>) => pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe } }]]);
     const value = { sources: { forum: { userId: '1', repoRoot: 'D:/git/{name}' } } };
 
-    expect(checkSettings(value, BUILT_IN_PROVIDERS, new Set(), {}, withDescribe(() => { throw new Error('no home'); }))).toEqual(["sources.forum: the forum plugin's describe failed: no home"]);
+    expect(checkSettings(value, BUILT_IN_PROVIDERS, new Set(), {}, withDescribe(() => { throw new Error('no default repository'); }))).toEqual(["sources.forum: the forum plugin's describe failed: no default repository"]);
     expect(checkSettings(value, BUILT_IN_PROVIDERS, new Set(), {}, withDescribe(() => ({ home: 'acme/app' }) as never))).toEqual(["sources.forum: the forum plugin's describe must give home, labels and claims."]);
 
     const identity = { home: { repository: 'acme/app', setting: 'userId' }, labels: [{ repository: 'acme/tools', label: 'tools', setting: 'userId' }], claims: [] };

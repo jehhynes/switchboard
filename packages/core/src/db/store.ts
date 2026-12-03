@@ -345,9 +345,9 @@ export const MIGRATIONS = [
   ALTER TABLE sessions ADD COLUMN movedAt INTEGER;`,
   // The open issues blocking a ticket, as JSON (PRD R90).
   `ALTER TABLE tickets ADD COLUMN blockers TEXT NOT NULL DEFAULT '[]';`,
-  // A ticket's repository (PRD R44); empty is the source's home repository, which cannot change while the source has tickets.
+  // A ticket's repository (PRD R44); empty is the source's default repository, which cannot change while the source has tickets.
   `ALTER TABLE tickets ADD COLUMN repo TEXT NOT NULL DEFAULT '';`,
-  // The home repository of each source with tickets, which bare keys mean (PRD R44), kept even when every stored key is qualified.
+  // The default repository of each source with tickets, which bare keys mean (PRD R44), kept even when every stored key is qualified.
   `CREATE TABLE sourceHomes (source TEXT PRIMARY KEY, repo TEXT NOT NULL);`,
   // Code Mode sessions (PRD R93): the mode a session started in, and the launch of its current process.
   `ALTER TABLE sessions ADD COLUMN codeMode INTEGER NOT NULL DEFAULT 0;

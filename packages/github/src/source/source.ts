@@ -468,7 +468,7 @@ export class GithubSource implements Source {
   }
 
   private async readIssues(current: readonly Ticket[]): Promise<PollResult> {
-    const { repo: homeRepository, logins, requireAssignee, includeClosed, project, maxPages } = this.config;
+    const { repo: defaultRepository, logins, requireAssignee, includeClosed, project, maxPages } = this.config;
     const assignees = requireAssignee ? logins.map((login) => `assignee:${login}`) : [];
     // The board, not a repository, scopes the search, so every repository on it is read in one search (mechanics M59). Without `is:open`
     // the search returns both states (mechanics M60).
@@ -513,7 +513,7 @@ export class GithubSource implements Source {
         const issue = node as unknown as IssueNode;
         const item = boardItem(issue.projectItems, (project) => this.onProject(project));
 
-        checkSearchIssue(node, refOf(homeRepository, node.repository.nameWithOwner.toLowerCase(), node.number));
+        checkSearchIssue(node, refOf(defaultRepository, node.repository.nameWithOwner.toLowerCase(), node.number));
 
         const field = item?.fieldValueByName;
         // An issue on more projects than the query reads has no item for the board, and is not assigned.
@@ -528,8 +528,8 @@ export class GithubSource implements Source {
         const repo = issue.repository.nameWithOwner.toLowerCase();
 
         tickets.push({
-          sourceKey: keyOf(homeRepository, repo, issue.number),
-          ref: refOf(homeRepository, repo, issue.number),
+          sourceKey: keyOf(defaultRepository, repo, issue.number),
+          ref: refOf(defaultRepository, repo, issue.number),
           number: String(issue.number),
           repo,
           sourceId: null,

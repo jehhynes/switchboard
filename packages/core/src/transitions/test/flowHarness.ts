@@ -40,8 +40,8 @@ export function playbooks(names: string[] = Object.keys(PLAYBOOKS), extra: Recor
   return result;
 }
 
-/** The identity a source kind gives a source whose home repository is `repo`, as GitHub's does. */
-export function homeRepositoryIdentity(repo: string): SourceIdentity {
+/** The identity a source kind gives a source whose default repository is `repo`, as GitHub's does. */
+export function defaultRepositoryIdentity(repo: string): SourceIdentity {
   return { home: { repository: repo, setting: 'repo' }, labels: [], claims: [] };
 }
 
