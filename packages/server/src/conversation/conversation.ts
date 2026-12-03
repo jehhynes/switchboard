@@ -1,5 +1,5 @@
 import type { LogLevel } from '@switchboard/core';
-import { MAX_MESSAGE_CHARS, opIdSchema, plainError, REFUSAL, RepeatedLog, seconds, SESSION_ENDED } from '@switchboard/core';
+import { MAX_MESSAGE_CHARS, plainError, REFUSAL, RepeatedLog, seconds, SESSION_ENDED } from '@switchboard/core';
 import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switchboard/core';
 import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, ProviderSessionView, Store } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, PERMISSION_PROMPT, START_PROMPT, waitsOnLimit } from '@switchboard/core';
@@ -16,10 +16,11 @@ import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
 import type { ConversationHistoryRequest, TabsChange } from '@switchboard/protocol/viewRoutes';
 import type { Focus, Seen, Select } from '@switchboard/core/selectionRoutes';
 import type { PromptKeyPress, RequestAnswer, Resume } from '@switchboard/core/sessionInputRoutes';
+import type { PAGE_SESSION, ItemSession } from '@switchboard/core/newSessionRoutes';
 import type { CardDismissal, CardDraftChange, Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
 import type { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import type { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
-import type { ANSWER, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
+import type { ANSWER, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { operationKey, record, repeated } from '../routes/operations.js';
 import type { ReplyTo } from '../routes/http.js';
@@ -38,7 +39,6 @@ import { realInsideSync, realPathSync, under } from '@switchboard/core/realPath'
 import { writeUpload } from './uploads.js';
 import { CATEGORIES, historyView } from '../read-model/history.js';
 import { providerChoiceError } from '../new-session/newSession.js';
-import type { PageFile } from '../files/filePicker.js';
 import type { PageHeader, PageListGroup } from '../read-model/pageList.js';
 import { GONE_ITEM, NOT_IN_SESSION, outOfScope, pageClosed, scopeChanged } from '../access/pageScopes.js';
 import type { PageScope, PageScopes } from '../access/pageScopes.js';
@@ -1451,11 +1451,11 @@ export class ConversationService {
     }
   }
 
-  /** The `@` picker's files under the selected conversation's folder (architecture.md § Web page); null with no selection. */
-  async files(key: string, query: string): Promise<PageFile[] | null> {
+  /** `files` (`PICKER_FILES`): the `@` picker's files under the selected conversation's folder (architecture.md § Web page); 403 with none. */
+  async files(key: string, { q }: { q: string }): Promise<ReplyTo<typeof PICKER_FILES>> {
     const scope = this.deps.pageScopes.scope(key);
 
-    return scope?.cwd == null ? null : findFiles(scope.cwd, query);
+    return scope?.cwd == null ? { status: 403, body: { error: 'This page has no conversation folder to list files from.' } } : { status: 200, body: { files: await findFiles(scope.cwd, q) } };
   }
 
   /**
@@ -2237,6 +2237,7 @@ export class ConversationService {
    */
   select(pageKey: string, { workItemId, sessionId }: Select): ReplyTo<typeof SELECT> {
     if (!this.deps.pageScopes.select(pageKey, workItemId, sessionId ?? null)) {
+      // A work item or session that is gone is this route's own refusal, not a scope one: `select` names its whole target, so it carries no code.
       return { status: 403, body: this.deps.pageScopes.isPage(pageKey) ? { error: GONE_ITEM } : pageClosed().body };
     }
 
@@ -2246,23 +2247,15 @@ export class ConversationService {
   }
 
   /**
-   * `page-session {pageKey, scopeGen, opId, text, provider?}` (architecture.md § Web page): the dropdown's New session in this work item… on the page, sent
-   * with the draft's first message. Starts a new session of the work item the page shows, never one the page names, with `text` as its prompt, in
-   * `provider` or else its latest session's; its earlier sessions stay listed, read-only. Shows the new session and answers `{workItemId, sessionId}`.
-   * 403 for a key that is not a page's or a page with no selection, 409 for a stale `scopeGen` and with the flow's refusal. A repeated `opId` of
-   * the same sign-in, from the same page, the page reconnected under a new key or after a server restart, answers the first session and starts none
-   * while the page shows its work item and sends the same text and provider; 409 when it does not.
+   * `page-session` (`PAGE_SESSION`, architecture.md § Web page): the dropdown's New session in this work item… on the page, sent with the draft's
+   * first message. Starts a new session of the work item the page shows, never one the page names, with `text` as its prompt, in `provider` or else
+   * its latest session's; its earlier sessions stay listed, read-only. Shows the new session and answers `{workItemId, sessionId}`. 403 for a key
+   * that is not a page's or a page with no selection, 409 for a stale `scopeGen` and with the flow's refusal. A repeated `opId` of the same sign-in,
+   * from the same page, the page reconnected under a new key or after a server restart, answers the first session and starts none while the page
+   * shows its work item and sends the same text and provider; 409 when it does not.
    */
-  pageConversation(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { pageKey, scopeGen, provider, text } = body;
-    const parsedOp = opIdSchema.parse(body['opId']);
-
-    if (typeof pageKey !== 'string' || typeof scopeGen !== 'number' || 'error' in parsedOp || typeof text !== 'string' || text.length > MAX_MESSAGE_CHARS) {
-      return { status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, text, provider?}.' } };
-    }
-
-    const opId = parsedOp.value;
-    if (provider !== undefined && (typeof provider !== 'string' || !this.#registered(provider))) return { status: 400, body: { error: this.#providerChoiceError() } };
+  pageConversation(pageKey: string, { scopeGen, opId, provider, text }: ItemSession): ReplyTo<typeof PAGE_SESSION> {
+    if (provider !== undefined && !this.#registered(provider)) return { status: 400, body: { error: this.#providerChoiceError() } };
 
     const scope = this.deps.pageScopes.isPage(pageKey) ? this.deps.pageScopes.scope(pageKey) : null;
     const actor = this.deps.actor?.(pageKey) ?? null;

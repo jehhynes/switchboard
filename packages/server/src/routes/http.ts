@@ -1,10 +1,7 @@
 import type { LogLevel } from '@switchboard/core';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { closeSync, createReadStream } from 'node:fs';
-import type { FileHandle } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
-import { pipeline } from 'node:stream';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { BROWSER_EXTENSION_ID, REFUSAL } from '@switchboard/core';
 import { EXTENSION_PATH } from '@switchboard/core';
@@ -15,12 +12,11 @@ import type { DeviceView, Pairing } from '@switchboard/core/deviceRoutes';
 import { Paused } from '../activity.js';
 import { answerExtension, extensionRoutesByPath } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
-import { ARTIFACT_CSP } from '../files/artifactFiles.js';
+import { NO_ARTIFACT, sendArtifact, sendFile } from './fileReplies.js';
+import type { ArtifactFile, ServedFile } from './fileReplies.js';
 import { CONSOLE_QUEUE_BYTES, cookieValue, deviceId, deviceLabel, PAGE_COOKIE, PAGE_CSP, pageCookie, pageOrigin, PAIR_CSP, pairHtml, PUBLIC_PAGE_FILES, SIGNED_OUT_HTML } from '../access/pageAccess.js';
 import type { PageAccess, PageOrigin, RemoteAccess } from '../access/pageAccess.js';
 import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';
-import { openFileSync } from '@switchboard/core/openFile';
-import type { OpenedFd } from '@switchboard/core/openFile';
 import { SERVER_LOG_LINES, SERVER_LOG_MAX_LINES } from '../log/serverLog.js';
 import type { LogName, LogTail } from '../log/serverLog.js';
 import { LOG_FILES } from '../log/serverLog.js';
@@ -37,21 +33,6 @@ export interface Reply {
   file?: ServedFile;
   /** An artifact route's answer: the artifact's file, sent in place of `body`. */
   artifact?: ArtifactFile;
-}
-
-/** A file a file route answers with: its bytes, or a file opened for it, streamed from its start and no further than `size`. */
-export type ServedFile = { mime: string; bytes: Buffer } | { mime: string; handle: FileHandle; size: number };
-
-/**
- * An artifact's file, or a file an artifact uses, as the server found it: its real path, its media type and whether it goes out under the sandbox,
- * and with `fd` the file opened, to be read no further than its checked `size`; without, the router opens `path` while it still names that file.
- */
-export interface ArtifactFile {
-  path: string;
-  mime: string;
-  sandboxed: boolean;
-  fd?: number;
-  size?: number;
 }
 
 /** What the router learned of a declared route's caller, never from its body: the page key it owns and whether it came through a remote host. */
@@ -139,9 +120,6 @@ export function handleFileRoute<I>(route: FileRoute<I>, handle: (input: I, conte
   };
 }
 
-/** The 404 of an artifact route, for any name it does not serve, so a refusal tells nothing of why. */
-const NO_ARTIFACT: Reply = { status: 404, body: { error: 'No such artifact here.' } };
-
 /** Joins an artifact route's declaration to the server's lookup of a name for a page key, null for any name it does not serve. */
 export function handleArtifact(route: ArtifactRoute, find: (name: string, context: RouteContext) => ArtifactFile | null): RouteHandler {
   return {
@@ -195,8 +173,6 @@ export interface PageRoutes {
   opened(installed?: boolean, remote?: boolean, signIn?: string | null): string;
   isPage(key: string): boolean;
   list(): unknown;
-  /** The `@` picker's files for a page key, or null with no selection. */
-  files(key: string, query: string): Promise<unknown>;
   /**
    * Opens a page's console on a session (architecture.md § Web page), writing its SSE events with `send` and ending the stream with `end`; a refusal
    * with no stream for a key that is not a page's or a session it does not show.
@@ -221,12 +197,6 @@ const megabytes = (bytes: number): number => Math.floor(bytes / (1024 * 1024));
 
 /** The least JSON body sent gzipped to a client that takes it. */
 const GZIP_MIN_BYTES = 1024;
-
-/**
- * The conversation commands a page may post with its cookie that are not declared routes. Its New session in this work item… is `page-session`, a new
- * session of the work item the page shows.
- */
-export const PAGE_COMMANDS = new Set(['page-session', 'page-trace']);
 
 /** The page routes only the server token reaches, which the page's own routes never answer. */
 const SERVER_PAGE_ROUTES = new Set(['/page/link', '/page/revoke', '/page/pair', '/page/devices']);
@@ -518,7 +488,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         : `page: refused an upload from ${from}${retry} (${outcome})${bytes > 0 ? ` after ${size}` : ''}`, outcome === '200' && !mismatch ? 'debug' : 'warn');
     };
     const artifactRoute = artifactRoutes.find((one) => path.startsWith(one.route.path));
-    const isPageRoute = path === '/' || path === '/page' || path.startsWith('/page/') || path === '/v1/page/list' || path === '/v1/page/server-log' || path.startsWith(EXTENSION_PATH) || artifactRoute !== undefined || (path === '/v1/conversation/events' && url.searchParams.has('page')) || path === '/v1/conversation/files' || path === '/v1/conversation/console' || (request.method === 'GET' && routes.get(path)?.route.method === 'GET');
+    const isPageRoute = path === '/' || path === '/page' || path.startsWith('/page/') || path === '/v1/page/list' || path === '/v1/page/server-log' || path.startsWith(EXTENSION_PATH) || artifactRoute !== undefined || (path === '/v1/conversation/events' && url.searchParams.has('page')) || path === '/v1/conversation/console' || (request.method === 'GET' && routes.get(path)?.route.method === 'GET');
     const bearer = request.headers.authorization !== undefined;
     const cookiePost = request.method === 'POST' && !bearer && path.startsWith('/v1/conversation/') && (request.headers.cookie !== undefined || isUpload);
 
@@ -571,7 +541,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
       const reply = page.isPage(key) && pageKeyOrigins.get(key) === originOf(origin) ? artifactRoute.answer({ name }, { key, remote }) : Promise.resolve(NO_ARTIFACT);
 
-      reply.then((answer) => sendArtifact(response, answer), (error: unknown) => failed(response, error));
+      reply.then((answer) => sendArtifact(response, answer.status === 200 ? (answer.artifact ?? null) : null), (error: unknown) => failed(response, error));
       return true;
     }
 
@@ -834,26 +804,23 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       return true;
     }
 
-    if (request.method === 'GET' && path === '/v1/conversation/files') {
-      if (!page.isPage(pageKey)) {
-        json(response, 403, pageClosed().body);
-        return true;
-      }
-
-      void page.files(pageKey, url.searchParams.get('q') ?? '').then(
-        (files) => json(response, files === null ? 403 : 200, files === null ? { error: 'This page has no conversation folder to list files from.' } : { files }),
-        (error: unknown) => json(response, 500, { error: String(error) }),
-      );
-      return true;
-    }
-
     // A page key must be held by an open page stream of the same sign-in and from the same place, so one device never reads what another
     // device's page has open.
     const owns = (key: string): boolean => pageKeyOrigins.get(key) === originOf(origin) && pageKeySessions.get(key) === page.access.sessionOf(request.headers.cookie);
 
-    /** Why a page key is refused, checked again once an upload's body is read; null for this sign-in's own open page. */
-    const keyRefusal = (key: string): RefusalBody | null =>
-      !page.isPage(key) ? pageClosed().body : !owns(key) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : null;
+    /** Why a page key is refused, checked again once a body is read; null for this sign-in's own open page. */
+    const keyRefusal = (key: unknown): RefusalBody | null =>
+      typeof key !== 'string' || !page.isPage(key) ? pageClosed().body : !owns(key) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : null;
+    /**
+     * Why a declared route is refused before its input is read: a `POST` from another origin than the page's, or a local-only route from a paired
+     * device; null otherwise. A read needs no `Origin`, which a browser leaves off a same-origin `GET`.
+     */
+    const callerRefusal = (route: PageRouteHandler['route']): RefusalBody | null =>
+      route.method === 'POST' && request.headers.origin !== origin.origin
+        ? { error: 'The page posts only from its own origin.', code: REFUSAL.origin }
+        : remote && route.access.localOnly
+          ? { error: 'Do this from the page on the computer that runs Switchboard.', code: REFUSAL.localOnly }
+          : null;
     /**
      * A declared upload: a file's bytes as the body, from the page's own origin, for a page key of this sign-in's own stream, at most the
      * route's limit, with or without its length.
@@ -871,13 +838,9 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         response.setHeader('Connection', 'close');
         refuse(status, body);
       };
-      const refused = keyRefusal(pageKey);
+      const refused = callerRefusal(route) ?? keyRefusal(pageKey);
 
-      if (request.headers.origin !== origin.origin) {
-        refuseUnread(403, { error: 'The page posts only from its own origin.', code: REFUSAL.origin });
-      } else if (remote && route.access.localOnly) {
-        refuseUnread(403, { error: 'Do this from the page on the computer that runs Switchboard.', code: REFUSAL.localOnly });
-      } else if (refused !== null) {
+      if (refused !== null) {
         refuseUnread(403, refused);
       } else if (length !== null && (!Number.isSafeInteger(length) || length < 0)) {
         refuseUnread(400, { error: 'The file length is invalid.', code: REFUSAL.invalidInput });
@@ -925,96 +888,56 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       }
     };
 
-    // A declared page command: checked against its access and the page key's owner before its body is parsed and its handler runs.
-    if (declared !== undefined) {
-      if (request.method !== declared.route.method) {
-        json(response, 404, { error: 'not found' });
-      } else if (request.method === 'GET') {
-        // A read names its page key in its query, and needs no Origin, which a browser leaves off a same-origin GET.
-        if (remote && declared.route.access.localOnly) {
-          json(response, 403, { error: 'Do this from the page on the computer that runs Switchboard.', code: REFUSAL.localOnly });
-        } else if (!page.isPage(pageKey)) {
-          json(response, 403, pageClosed().body);
-        } else if (!owns(pageKey)) {
-          json(response, 403, { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn });
-        } else {
-          declared.answer(queryOf(url.searchParams), { key: pageKey, remote }).then(
-            (reply) => {
-              if (reply.status === 200 && reply.file !== undefined && 'sandbox' in declared.route) {
-                sendFile(response, declared.route, reply.file);
-              } else {
-                jsonCompressed(request, response, reply);
-              }
-            },
-            (error: unknown) => json(response, 500, { error: String(error) }),
-          );
-        }
-      } else if (upload !== null) {
-        receiveUpload(upload, declared);
-      } else if (request.headers.origin !== origin.origin) {
-        json(response, 403, { error: 'The page posts only from its own origin.', code: REFUSAL.origin });
-      } else if (remote && declared.route.access.localOnly) {
-        json(response, 403, { error: 'Do this from the page on the computer that runs Switchboard.', code: REFUSAL.localOnly });
-      } else {
-        readJson(request).then(
-          (body) => {
-            const key = (body as { pageKey?: unknown } | null)?.pageKey;
-
-            if (!stillAllowed()) {
-              json(response, 403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device });
-            } else if (typeof key !== 'string' || !page.isPage(key)) {
-              json(response, 403, pageClosed().body);
-            } else if (!owns(key)) {
-              json(response, 403, { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn });
-            } else {
-              declared.answer(body, { key, remote }).then(
-                (reply) => json(response, reply.status, reply.body),
-                (error: unknown) => failed(response, error),
-              );
-            }
-          },
-          (error: Error) => json(response, 400, { error: error.message, code: REFUSAL.invalidInput }),
-        );
-      }
-
-      return true;
-    }
-
-    // A command a page posts: from the page's own origin, naming a page key, and only a conversation command.
-    const command = path.slice('/v1/conversation/'.length);
-    const handler = options.post?.[path];
-
-    if (request.method !== 'POST' || !PAGE_COMMANDS.has(command) || handler === undefined) {
+    // A declared page command: checked against its access and the page key's owner before its body is parsed and its handler runs. Nothing else
+    // under the page's commands is served.
+    if (declared === undefined || request.method !== declared.route.method) {
       json(response, 404, { error: 'not found' });
       return true;
     }
 
-    if (request.headers.origin !== origin.origin) {
-      json(response, 403, { error: 'The page posts only from its own origin.', code: REFUSAL.origin });
-      return true;
+    const refused = upload === null ? callerRefusal(declared.route) : null;
+
+    if (refused !== null) {
+      json(response, 403, refused);
+    } else if (request.method === 'GET') {
+      // A read names its page key in its query.
+      const refusedKey = keyRefusal(pageKey);
+
+      if (refusedKey !== null) {
+        json(response, 403, refusedKey);
+      } else {
+        declared.answer(queryOf(url.searchParams), { key: pageKey, remote }).then(
+          (reply) => {
+            if (reply.status === 200 && reply.file !== undefined && 'sandbox' in declared.route) {
+              sendFile(response, declared.route, reply.file);
+            } else {
+              jsonCompressed(request, response, reply);
+            }
+          },
+          (error: unknown) => json(response, 500, { error: String(error) }),
+        );
+      }
+    } else if (upload !== null) {
+      receiveUpload(upload, declared);
+    } else {
+      readJson(request).then(
+        (body) => {
+          const key = (body as { pageKey?: unknown } | null)?.pageKey;
+          const now = stillAllowed() ? keyRefusal(key) : { error: 'Remote access no longer allows this device.', code: REFUSAL.device };
+
+          if (typeof key === 'string' && now === null) {
+            declared.answer(body, { key, remote }).then(
+              (reply) => json(response, reply.status, reply.body),
+              (error: unknown) => failed(response, error),
+            );
+          } else {
+            json(response, 403, now ?? pageClosed().body);
+          }
+        },
+        (error: Error) => json(response, 400, { error: error.message, code: REFUSAL.invalidInput }),
+      );
     }
 
-    readJson(request).then(
-      (body) => {
-        const key = (body as { pageKey?: unknown } | null)?.pageKey;
-
-        if (!stillAllowed()) {
-          json(response, 403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device });
-          return;
-        }
-
-        if (typeof key !== 'string' || !page.isPage(key)) {
-          json(response, 403, pageClosed().body);
-          return;
-        }
-
-        handler(body).then(
-          (reply) => json(response, reply.status, reply.body),
-          (error: unknown) => failed(response, error),
-        );
-      },
-      (error: Error) => json(response, 400, { error: error.message, code: REFUSAL.invalidInput }),
-    );
     return true;
   };
 
@@ -1217,51 +1140,4 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       });
     });
   });
-}
-
-/** An opened file's descriptor and size, as a route streams it. */
-function openedSize(opened: OpenedFd | null): { fd: number; size: number } | null {
-  return opened === null ? null : { fd: opened.fd, size: Number(opened.info.size) };
-}
-
-/**
- * A file route's answer, under its media type, inline, never cached, and under the artifacts' sandbox when its route sandboxes every file or it
- * is an SVG, so an SVG's scripts run with an opaque origin. A file opened for it is read from that handle, no further than its checked size.
- */
-function sendFile(response: ServerResponse, route: FileRoute<unknown>, file: ServedFile): void {
-  const size = 'bytes' in file ? file.bytes.length : file.size;
-  const sandboxed = route.sandbox === 'every file' || file.mime === 'image/svg+xml';
-
-  response.writeHead(200, { 'Content-Type': file.mime, 'Content-Length': size, 'Cache-Control': 'no-store', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', ...(sandboxed ? { 'Content-Security-Policy': ARTIFACT_CSP } : {}) });
-
-  if ('bytes' in file) {
-    response.end(file.bytes);
-  } else {
-    pipeline(file.handle.createReadStream({ start: 0, end: Math.max(0, size - 1) }), response, () => {});
-  }
-}
-
-/**
- * An artifact route's answer, under its media type and, for an HTML page, an SVG or an unknown type, the artifacts' sandbox. An external
- * artifact's file comes open, checked as the file listed; a folder's is opened here only while its checked real path still names it. Either is
- * read from that handle, at most its checked size.
- */
-function sendArtifact(response: ServerResponse, reply: Reply): void {
-  const file = reply.status === 200 ? (reply.artifact ?? null) : null;
-  const opened = file === null ? null : file.fd !== undefined ? { fd: file.fd, size: file.size! } : openedSize(openFileSync(file.path));
-
-  if (file === null || opened === null) {
-    json(response, NO_ARTIFACT.status, NO_ARTIFACT.body);
-    return;
-  }
-
-  response.writeHead(200, { 'Content-Type': file.mime, 'Cache-Control': 'no-cache', ...(file.sandboxed ? { 'Content-Security-Policy': ARTIFACT_CSP } : {}) });
-
-  if (!(opened.size > 0)) {
-    closeSync(opened.fd);
-    response.end();
-    return;
-  }
-
-  pipeline(createReadStream('', { fd: opened.fd, start: 0, end: opened.size - 1 }), response, () => {});
 }

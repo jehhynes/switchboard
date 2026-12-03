@@ -69,14 +69,14 @@ import type { ExtensionRouteHandler } from './routes/extension.js';
 import { browserExtensionZip } from './install/browserExtension.js';
 import { SETTINGS_RELOADED, NOTICE, SETTINGS, VIEWED } from '@switchboard/protocol/events';
 import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
-import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
+import { PAGE_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { newSessionRoutes } from './new-session/newSession.js';
-import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
+import { PAGE_FOCUS, PAGE_TRACE, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import { REFUSAL } from '@switchboard/core/route';
 import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
-import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
+import { ANSWER, CONSOLE_INPUT, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
 
@@ -868,6 +868,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleRoute(SELECT, async (input, { key }) => conversation.select(key, input)),
     handleRoute(SEEN, async (input, { key }) => conversation.seen(key, input)),
     handleRoute(PAGE_FOCUS, async (input, { key }) => conversation.pageFocus(key, input)),
+    // Temporary (mechanics.md M176, M177): a tap or a page shift traced on a touch screen, into the server's log.
+    handleRoute(PAGE_TRACE, async (input) => {
+      deps.log(`page trace: ${JSON.stringify(input).slice(0, 16000)}`);
+      return { status: 200, body: {} };
+    }),
     handleRoute(CONVERSATION_HISTORY, async (input, { key }) => conversation.history(key, input)),
     handleRoute(TICKET_HISTORY, async (input, { key }) => conversation.pageHistory(key, input)),
     handleRoute(PAGE_TABS, async (input, { key }) => conversation.pageTabs(key, input)),
@@ -907,6 +912,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleUpload(UPLOAD, async ({ scopeGen, name }, bytes, { key }) => conversation.pageUpload(key, Number(scopeGen), name, bytes)),
     handleRoute(CONTEXT_DETAILS, async (input, { key }) => conversation.contextDetails(key, input)),
     handleRoute(COMMANDS, async (input, { key }) => conversation.commands(key, input)),
+    // The @ picker's files, and New session in this work item…, which starts a session of the work item the page shows.
+    handleRoute(PICKER_FILES, async (input, { key }) => conversation.files(key, input)),
+    handleRoute(PAGE_SESSION, async (input, { key }) => conversation.pageConversation(key, input)),
     // The shown conversation's worktree, read for the Changes and Files tabs, and a changed file ticked viewed, or its tick cleared, for every
     // device (architecture.md § Web page).
     handleRoute(CHANGES, async ({ from, to }, { key }) => pageChanges.changes(key, from ?? null, to ?? null)),
@@ -1081,12 +1089,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         const result = await activity.run(REPORTING, () => runtime.handled(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.nativeSessionId));
         return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
       },
-      '/v1/conversation/page-session': async (body) => (isRecord(body) ? conversation.pageConversation(body) : { status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, text, provider?}.' } }),
-      // Temporary (mechanics.md M176, M177): a tap or a page shift traced on a touch screen, into the server's log.
-      '/v1/conversation/page-trace': async (body) => {
-        deps.log(`page trace: ${JSON.stringify(body).slice(0, 16000)}`);
-        return { status: 200, body: {} };
-      },
     },
     windowClosed: (key) => {
       pageSignIns.delete(key);
@@ -1113,7 +1115,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       },
       isPage: (key) => scopes.isPage(key),
       list: () => conversation.pageList(),
-      files: (key, query) => conversation.files(key, query),
       console: (key, sessionId, send, end) => pageConsole.open(key, sessionId, send, end),
       browser,
     },

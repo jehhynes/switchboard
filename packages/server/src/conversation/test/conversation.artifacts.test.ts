@@ -29,6 +29,8 @@ import { PROVIDERS } from '../../test/helpers.js';
 import { declaredAnswers, promptKeyVia, promptVia, resumeVia, sendVia } from './sessionRouteCalls.js';
 import { UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { declared } from '../../routes/test/declared.js';
+import { handleRoute } from '../../routes/http.js';
+import { PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
 
 describe('ConversationService artifacts', () => {
   /** World 2 and 3 as in `world`, with their sessions in this test's folder, so their artifact folders are real. */
@@ -764,7 +766,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(checked).toEqual([held.rev - 1]);
   });
 
-  it("starts New session in this work item…'s session in the work item the page shows, with the draft's first message, once per opId (architecture.md § Web page)", () => {
+  it("starts New session in this work item…'s session in the work item the page shows, with the draft's first message, once per opId (architecture.md § Web page)", async () => {
     const made: Array<[number, string, string | undefined]> = [];
     let refuse: string | null = null;
     let signIn: string | null = 'sign-in';
@@ -797,49 +799,52 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     scopes.update(view.view);
 
     const page = scopes.openPage();
+    // As the router answers the route: the declaration parses the body, and the page key is the caller's.
+    const routed = handleRoute(PAGE_SESSION, async (input, { key }) => service.pageConversation(key, input));
+    const ask = (body: Record<string, unknown>) => routed.answer(body, { key: String(body['pageKey']), remote: false });
 
-    expect(service.pageConversation({ pageKey: page, scopeGen: 0, opId: 'n', text: 'Hi' }).status).toBe(403);
+    expect((await ask({ pageKey: page, scopeGen: 0, opId: 'n', text: 'Hi' })).status).toBe(403);
     service.select(page, { workItemId: 3 });
-    expect(service.pageConversation({ pageKey: page, scopeGen: 0, opId: 'n', text: 'Hi' }).status).toBe(409);
-    expect(service.pageConversation({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Hi', provider: 'gpt' }).status).toBe(400);
-    expect(service.pageConversation({ pageKey: page, scopeGen: 1, opId: 'n' }).status).toBe(400);
-    expect(service.pageConversation({ pageKey: page, scopeGen: 1, opId: 'n', text: '  ' })).toEqual({ status: 400, body: { error: 'Write the first message of the new conversation.' } });
+    expect((await ask({ pageKey: page, scopeGen: 0, opId: 'n', text: 'Hi' })).status).toBe(409);
+    expect((await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Hi', provider: 'gpt' })).status).toBe(400);
+    expect((await ask({ pageKey: page, scopeGen: 1, opId: 'n' })).status).toBe(400);
+    expect(await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: '  ' })).toEqual({ status: 400, body: { error: 'Write the first message of the new conversation.' } });
     expect(made).toEqual([]);
 
     // The work item is the page's, never one it names; the flow's refusal comes back as it is.
     refuse = 'A session of this work item is in a turn.';
-    expect(service.pageConversation({ pageKey: page, scopeGen: 1, opId: 'r', text: 'Hi', workItemId: 2 })).toEqual({ status: 409, body: { error: refuse } });
+    expect(await ask({ pageKey: page, scopeGen: 1, opId: 'r', text: 'Hi', workItemId: 2 })).toEqual({ status: 409, body: { error: refuse } });
     refuse = null;
-    expect(service.pageConversation({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'codex', workItemId: 2 })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    expect(await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'codex', workItemId: 2 })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
     expect(made).toEqual([[3, 'Why did it fail?', 'codex']]);
     // The page shows the new session, its work item's current one, with a new scope generation.
     expect(scopes.scope(page)).toMatchObject({ workItemId: 3, scopeGen: 2 });
     expect(scopes.scope(page)!.earlier).not.toBe(true);
 
     // A retry of the same send starts nothing more, even after the scope moved on.
-    expect(service.pageConversation({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    expect(await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
     expect(made).toHaveLength(1);
 
     // So does one from the page reconnected under a new key and scope generation, while it shows the same work item.
     const again = scopes.openPage();
 
     service.select(again, { workItemId: 3 });
-    expect(service.pageConversation({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
     expect(made).toHaveLength(1);
     // The same opId with another message or provider, or from a page showing another work item, is refused.
     const reused = { status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } };
-    expect(service.pageConversation({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it pass?', provider: 'codex' })).toEqual(reused);
-    expect(service.pageConversation({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?' })).toEqual(reused);
+    expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it pass?', provider: 'codex' })).toEqual(reused);
+    expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?' })).toEqual(reused);
     service.select(again, { workItemId: 2 });
-    expect(service.pageConversation({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual(reused);
+    expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual(reused);
     // A page with no selection is refused as before, not answered.
-    expect(service.pageConversation({ pageKey: scopes.openPage(), scopeGen: 0, opId: 'n', text: 'Why did it fail?', provider: 'codex' }).status).toBe(403);
+    expect((await ask({ pageKey: scopes.openPage(), scopeGen: 0, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).status).toBe(403);
     // A page key with no sign-in is refused, not kept under the key.
     const unsigned = scopes.openPage();
 
     service.select(unsigned, { workItemId: 3 });
     signIn = null;
-    expect(service.pageConversation({ pageKey: unsigned, scopeGen: scopes.scope(unsigned)!.scopeGen, opId: 'u', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 403, body: { error: PAGE_GONE, code: 'page-closed' } });
+    expect(await ask({ pageKey: unsigned, scopeGen: scopes.scope(unsigned)!.scopeGen, opId: 'u', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 403, body: { error: PAGE_GONE, code: 'page-closed' } });
     expect(made).toHaveLength(1);
   });
 
@@ -866,11 +871,11 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: folder, codeMode: true }) as StoredSession);
 
     expect(service.artifactFile(page.key, 'chat/plan.md')).toBeNull();
-    expect(await service.files(page.key, '')).toBeNull();
+    expect(await service.files(page.key, { q: '' })).toEqual({ status: 403, body: { error: 'This page has no conversation folder to list files from.' } });
     service.select(page.key, { workItemId: 3 });
     expect(service.artifactFile(page.key, 'chat/plan.md')).toMatchObject({ mime: 'text/markdown; charset=utf-8' });
     expect(service.artifactFile(page.key, 'chat/other.md')).toBeNull();
     expect(service.artifactFile(page.key, '../w2/chat/other.md')).toBeNull();
-    expect(await service.files(page.key, 'readme')).toEqual([{ path: 'readme.md', dir: false }]);
+    expect(await service.files(page.key, { q: 'readme' })).toEqual({ status: 200, body: { files: [{ path: 'readme.md', dir: false }] } });
   });
 });

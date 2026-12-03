@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, openSync, renameSync, rmSync, symlinkSync, writ
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { handleArtifact, handleFileRoute, handleRoute, handleUpload, PAGE_COMMANDS, listenHttp } from '../http.js';
+import { handleArtifact, handleFileRoute, handleRoute, handleUpload, listenHttp } from '../http.js';
 import { zip } from '../../install/browserExtension.js';
 import { unzip } from '../../install/test/unzip.js';
 import type { HttpServer, PageRoutes } from '../http.js';
@@ -16,11 +16,11 @@ import { createHash } from 'node:crypto';
 import { REFUSAL, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, Store } from '@switchboard/core';
 import { OTHER_SIGN_IN, pageClosed } from '../../access/pageScopes.js';
 import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
-import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
-import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
+import { FOLDERS, NEW_SESSION, PAGE_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
+import { PAGE_FOCUS, PAGE_TRACE, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
-import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
+import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
 import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
@@ -182,7 +182,6 @@ describe('the web page routes', () => {
       },
       isPage: (key) => pages.has(key),
       list: () => [{ kind: 'item', title: 'T', conversations: [] }],
-      files: async (key) => (key === 'page-1' ? [{ path: 'a.ts', dir: false }] : null),
       console: (key, sessionId, write) => {
         if (key !== 'page-1' || sessionId !== 's1') {
           return { status: 403, error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' };
@@ -219,18 +218,20 @@ describe('the web page routes', () => {
         write(`event: hello\ndata: {"key":"${key}"}\n\n`);
         return { close: () => {} };
       },
-      post: {
-        '/v1/conversation/new-conversation': async () => ({ status: 200, body: {} }),
-        '/v1/conversation/page-session': async (body) => { posted.push(body); return { status: 200, body: { workItemId: 4 } }; },
-      },
       routes: [
-        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED].map((route: Route<unknown, unknown>) =>
+        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED, PAGE_SESSION, PAGE_TRACE].map((route: Route<unknown, unknown>) =>
           handleRoute(route, async (input, context) => {
             posted.push(input);
             contexts.push(context);
             return { status: 200, body: { command: route.path.slice('/v1/conversation/'.length) } };
           }),
         ),
+        // The `@` picker's files, which only the first page's work item has.
+        handleRoute(PICKER_FILES, async (input, context) => {
+          posted.push(input);
+          contexts.push(context);
+          return context.key === 'page-1' ? { status: 200, body: { files: [{ path: 'a.ts', dir: false }] } } : { status: 403, body: { error: 'This page has no conversation folder to list files from.' } };
+        }),
         // The worktree's reads: the list as the server sends it, under an ETag, and a picture's bytes.
         handleRoute(CHANGES, async (input, context) => {
           posted.push(input);
@@ -769,37 +770,12 @@ describe('the web page routes', () => {
 
     expect(posted).toHaveLength(handled);
 
-    expect(PAGE_COMMANDS).toEqual(new Set(['page-session', 'page-trace']));
-    // The server's dictation was removed with its commands.
-    for (const command of ['talk-here', 'mic', 'mic-timing', 'composer', 'page-voice-state', 'page-voice-ticket', 'page-device-voice', 'page-voice-enroll', 'page-voice-computer']) {
-      expect(PAGE_COMMANDS.has(command)).toBe(false);
+    // Only declared commands are served: the server's dictation, the panes' and the old New conversation… are gone.
+    for (const command of ['talk-here', 'mic', 'page-voice-state', 'pane-open', 'new-conversation']) {
+      expect((await post(command, { Cookie: localCookie, Origin: here }, local)).status).toBe(404);
     }
-    // The list header's commands are declared routes, no longer in the list.
-    for (const command of ['page-source', 'page-poll', 'page-notice-dismiss', 'page-search']) {
-      expect(PAGE_COMMANDS.has(command)).toBe(false);
-    }
-    // So are the New session form's.
-    for (const command of ['providers', 'page-folders', 'page-new-session', 'page-adhoc']) {
-      expect(PAGE_COMMANDS.has(command)).toBe(false);
-    }
-    // And the shown work item's.
-    for (const command of ['select', 'seen', 'page-focus', 'history', 'states', 'page-history', 'page-tabs']) {
-      expect(PAGE_COMMANDS.has(command)).toBe(false);
-    }
-    // And the list rows'.
-    for (const command of ['row-action', 'pool-action', 'row-move', 'row-command', 'row-open', 'row-paste']) {
-      expect(PAGE_COMMANDS.has(command)).toBe(false);
-    }
-    // And the shown session's.
-    for (const command of ['send', 'card-draft', 'card-dismiss', 'answer', 'resume', 'prompt', 'prompt-key', 'console-input', 'context-details', 'commands']) {
-      expect(PAGE_COMMANDS.has(command)).toBe(false);
-    }
-    // And a changed file's viewed tick.
-    expect(PAGE_COMMANDS.has('viewed')).toBe(false);
-    // And pairing, the devices and Held sessions'.
-    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-list', 'held-stop', 'held-open', 'page-holder-restart']) {
-      expect(PAGE_COMMANDS.has(command)).toBe(false);
-    }
+
+    expect(posted).toHaveLength(handled);
 
     const devices = JSON.parse((await post('page-devices', { Cookie: localCookie, Origin: here })).body) as { devices: Array<{ id: string; label: string; host: string | null; login: string | null; current: boolean }> };
 
@@ -1773,6 +1749,66 @@ describe('the web page routes', () => {
 
     adaPage.destroy();
     phonePage.destroy();
+    await until(() => (http.clients() === 0 ? true : null));
+  });
+
+  it("answers New session in this work item…, the touch trace and the @ picker only for the page that owns the page key, and refuses another sign-in's key before the handler runs", async () => {
+    const { posted, contexts } = await serve();
+    const here = `http://127.0.0.1:${http.port}`;
+    const signIn = async () => {
+      const link = new URL(JSON.parse((await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).body).url);
+
+      return String((await send(http.port, 'GET', `${link.pathname}${link.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    };
+    const openPage = (cookie: string) => {
+      const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => response.resume());
+
+      stream.on('error', () => {});
+      stream.end();
+      return stream;
+    };
+    const ada = await signIn();
+    const adaPage = openPage(ada);
+
+    await until(() => (http.clients() === 1 ? true : null));
+
+    const ben = await signIn();
+    const benPage = openPage(ben);
+
+    await until(() => (http.clients() === 2 ? true : null));
+
+    const post = (path: string, cookie: string, body: unknown) => send(http.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, Cookie: cookie }, body);
+    const draft = { scopeGen: 3, opId: 'd1', text: 'Start over', provider: 'codex' };
+
+    // Ada's own page starts a session and is offered its files; each handler gets its parsed input and Ada's page key.
+    expect((await post(PAGE_SESSION.path, ada, { pageKey: 'page-1', ...draft })).status).toBe(200);
+    expect((await post(PAGE_TRACE.path, ada, { pageKey: 'page-1', kind: 'tap', y: 40 })).status).toBe(200);
+    expect(JSON.parse((await send(http.port, 'GET', `${PICKER_FILES.path}?pageKey=page-1&q=a`, { Cookie: ada })).body)).toEqual({ files: [{ path: 'a.ts', dir: false }] });
+    expect(posted.splice(0)).toEqual([draft, { pageKey: 'page-1', kind: 'tap', y: 40 }, { q: 'a' }]);
+    expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }, { key: 'page-1', remote: false }, { key: 'page-1', remote: false }]);
+
+    // Ben is signed in too, but page-1 is Ada's page: he can neither start a session in what it shows, nor list its folder's files.
+    const otherSignIn = { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' };
+    const refusals = [
+      await post(PAGE_SESSION.path, ben, { pageKey: 'page-1', ...draft }),
+      await post(PAGE_TRACE.path, ben, { pageKey: 'page-1', kind: 'tap' }),
+      await send(http.port, 'GET', `${PICKER_FILES.path}?pageKey=page-1&q=a`, { Cookie: ben }),
+    ];
+
+    expect(refusals.map((one) => [one.status, JSON.parse(one.body)])).toEqual([[403, otherSignIn], [403, otherSignIn], [403, otherSignIn]]);
+
+    // A malformed draft is refused by the declaration before the handler runs.
+    const malformed = await post(PAGE_SESSION.path, ada, { pageKey: 'page-1', ...draft, text: 7 });
+
+    expect([malformed.status, JSON.parse(malformed.body)]).toEqual([400, { error: 'Expected {pageKey, scopeGen, opId, text, provider?}.', code: 'invalid-input' }]);
+    expect(posted).toEqual([]);
+
+    // Ben's own page key reaches the handler, which has no folder for it.
+    expect(JSON.parse((await send(http.port, 'GET', `${PICKER_FILES.path}?pageKey=page-2&q=a`, { Cookie: ben })).body)).toEqual({ error: 'This page has no conversation folder to list files from.' });
+    expect(contexts.splice(0)).toEqual([{ key: 'page-2', remote: false }]);
+
+    adaPage.destroy();
+    benPage.destroy();
     await until(() => (http.clients() === 0 ? true : null));
   });
 

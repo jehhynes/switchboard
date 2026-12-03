@@ -1,7 +1,7 @@
 // The New session form's routes (PRD R122): the providers a session can start in, the folders it can run in, a new session or task, and a
 // schedule run now (PRD R82) (architecture.md § Web page, List header).
 import type { ModelChoice, ProviderDescriptor } from '../providers/provider.js';
-import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH } from './route.js';
+import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
 import type { Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, textUpTo, trueSchema } from './schema.js';
 import type { Schema } from './schema.js';
@@ -136,6 +136,34 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
   response: objectOf<NewSessionMade>({ workItemId: numberSchema, folder: stringSchema, run: oneOf<NewSessionRun>('now', 'queue', 'wait') }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
+};
+
+export type ItemSession = {
+  scopeGen: number;
+  /** The draft's operation ID, the same for its retries, so the server starts one session. */
+  opId: string;
+  /** The first message, the new session's prompt. */
+  text: string;
+  /** A registered provider; the work item's latest session's when left out. */
+  provider?: string;
+};
+
+/**
+ * New session in this work item…: starts a new session of the work item the page shows, never one the page names, with `text` as its prompt, and
+ * shows it; its earlier sessions stay listed, read-only. 400 for empty text or a provider that is not registered, 403 with no selection, 409 for a
+ * stale `scopeGen` and with the server's refusal. A repeated `opId` of the same sign-in, also after a reconnect or a server restart, answers the
+ * first session while the page shows its work item and sends the same text and provider; 409 when it does not.
+ */
+export const PAGE_SESSION: Route<ItemSession, { workItemId: number; sessionId: string }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}page-session`,
+  input: expecting(
+    'Expected {pageKey, scopeGen, opId, text, provider?}.',
+    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), provider: absentOr(stringSchema) }),
+  ),
+  response: objectOf<{ workItemId: number; sessionId: string }>({ workItemId: numberSchema, sessionId: stringSchema }),
+  access: { localOnly: false },
+  timeoutMs: SEND_TRY_MS,
 };
 
 /** Runs a schedule the list header offers now; its run opens on the page. 400 for another schedule, 409 with the server's refusal; a repeated `opId` answers the first success. */

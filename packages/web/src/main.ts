@@ -39,19 +39,19 @@ import { composerOptionId, renderComposer, renderComposerMenu, renderDraftNote, 
 import { drawShell } from './shell/shell.js';
 import { composerInput } from './conversation/composerInput.js';
 import { listHeader, NO_PROVIDER } from './list/listHeader.js';
-import { call } from './connection/call.js';
+import { call, read } from './connection/call.js';
 import type { Called } from './connection/call.js';
 import type { Route as Declared } from '@switchboard/core/route';
-import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
-import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
+import { PAGE_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
+import { PAGE_FOCUS, PAGE_TRACE, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import type { RowControl } from '@switchboard/core/rowRoutes';
-import { ANSWER, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
+import { ANSWER, PICKER_FILES, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import type { PromptKeyName } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
-import { REFUSAL, SEND_TRY_MS } from '@switchboard/core/route';
+import { REFUSAL } from '@switchboard/core/route';
 import { traceTouches } from './shell/touchTrace.js';
 import { pageLayers } from './shell/layers.js';
 import { fontReloader } from './pwa/fonts.js';
@@ -919,7 +919,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const callRetrying = <I extends Record<string, unknown>, O>(route: Declared<I, O>, build: () => NoInfer<I>, retryFor: number): Promise<Called<O, Answer>> =>
     call<I, O, Answer>((name, _first, { timeout }) => post(name, build, false, { timeout, retryFor }), route, build());
 
-  traceTouches((body) => void post('page-trace', body));
+  traceTouches((body) => void callRoute(PAGE_TRACE, body));
 
   // ---- The composer ----
   mount(composerHost, renderComposer());
@@ -1236,8 +1236,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const current = (): boolean => box.current(ask) && shown === state.scope?.scopeGen && selection.latest(picked);
 
     if (mention !== null && state.key !== null) {
-      const response = await readFetch(`/v1/conversation/files?pageKey=${encodeURIComponent(state.key)}&q=${encodeURIComponent(mention.query)}`, { credentials: 'same-origin' }).catch(() => null);
-      const files = response?.ok === true ? (((await response.json()) as { files?: Array<{ path: string; dir: boolean }> }).files ?? []) : [];
+      const answer = await read(timers, PICKER_FILES, state.key, { q: mention.query });
+      const files = 'value' in answer ? answer.value.files : [];
 
       if (current()) {
         menuOpen = { kind: 'files', start: mention.start, items: files };
@@ -4635,13 +4635,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     // A retry after the page moved to another work item goes with no scope generation the server takes, so it never starts there; one after a
     // reconnect to the same work item takes its new generation.
-    const answer = await post('page-session', () => ({ scopeGen: state.scope?.workItemId === draft.workItemId ? state.scope.scopeGen : -1, provider: draft.provider, text }), false, { timeout: SEND_TRY_MS, retryFor: SEND_RETRY_MS, opId: draft.opId });
+    const answer = await callRetrying(PAGE_SESSION, () => ({ scopeGen: state.scope?.workItemId === draft.workItemId ? state.scope.scopeGen : -1, opId: draft.opId, provider: draft.provider, text }), SEND_RETRY_MS);
 
     draft.sending = false;
     input.readOnly = false;
     composerHost.classList.remove('sending');
 
-    if (answer.status === 200) {
+    if ('value' in answer) {
       keepNewDraft(draft.workItemId, null);
 
       if (view.newDraft === draft) {
@@ -4657,7 +4657,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         selection.followCurrent();
       }
     } else if (view.newDraft === draft) {
-      showError(String(answer.body['error'] ?? 'The session was not started.'));
+      showError(String(answer.failed.body['error'] ?? 'The session was not started.'));
     }
 
     grow();

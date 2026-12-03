@@ -198,13 +198,15 @@ describe('Notices one-time notices', () => {
     expect(sent).toEqual([]);
   });
 
-  it('counts a page without a known sign-in by its own key', () => {
+  it('sends nothing to a page key that has no sign-in, as once its stream closed, and still sends to the open pages that have one', () => {
     const { notices, pages, sent } = server();
 
-    pages.set('p1', null).set('p2', null);
+    pages.set('p1', null).set('p2', 'computer');
     notices.announce([restarted]);
     notices.pageOpened('p1');
-    expect(sent.map(([key]) => key)).toEqual(['p1', 'p2']);
+    pages.set('p3', 'phone');
+    notices.pageOpened('p3');
+    expect(sent.map(([key]) => key)).toEqual(['p2', 'p3']);
   });
 });
 

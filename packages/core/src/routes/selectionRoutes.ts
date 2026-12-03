@@ -85,3 +85,16 @@ export const PAGE_FOCUS: Route<Focus, { focused: boolean }> = {
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
 };
+
+/**
+ * Temporary (mechanics.md M176, M177): a tap or a page shift the page traced on a touch screen, written to the server's log whole. The answer is
+ * empty.
+ */
+export const PAGE_TRACE: Route<Record<string, unknown>, Record<string, never>> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}page-trace`,
+  input: { parse: (value) => (isObject(value) ? { value } : { error: 'Expected an object.' }) },
+  response: objectOf<Record<string, never>>({}),
+  access: { localOnly: false },
+  timeoutMs: COMMAND_MS,
+};

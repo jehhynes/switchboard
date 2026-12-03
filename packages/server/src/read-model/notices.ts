@@ -57,7 +57,7 @@ export interface NoticesDeps {
   save(ids: string[]): void;
   /** The open pages' keys. */
   pages(): string[];
-  /** The sign-in a page key's stream was opened with; null when unknown. */
+  /** The sign-in a page key's stream was opened with; null once it closed. */
   signIn(key: string): string | null;
   send(key: string, notice: InfoNotice): void;
 }
@@ -68,7 +68,7 @@ export class Notices {
   readonly #since = new Map<string, number>();
   readonly #dismissed = new Set<string>();
   #kept: string[];
-  /** The one-time notices of the last `INFO_SHOWN_MS`, with the sign-ins (or page keys) each went to. */
+  /** The one-time notices of the last `INFO_SHOWN_MS`, with the sign-ins each went to. */
   #recent: Array<{ notice: InfoNotice; to: Set<string> }> = [];
   readonly #announced = new Set<string>();
 
@@ -159,10 +159,14 @@ export class Notices {
 
       this.#recent.push(entry);
 
-      // Every page open now gets it, two tabs of one sign-in included; their sign-ins keep it from a later reload.
+      // Every page open now gets it, two tabs of one sign-in included; their sign-ins keep it from a later reload. A key with no sign-in has closed.
       for (const key of this.#deps.pages()) {
-        entry.to.add(this.#recipient(key));
-        this.#deps.send(key, notice);
+        const to = this.#deps.signIn(key);
+
+        if (to !== null) {
+          entry.to.add(to);
+          this.#deps.send(key, notice);
+        }
       }
     }
   }
@@ -173,14 +177,10 @@ export class Notices {
     this.#recent.forEach((entry) => this.#deliver(entry, key));
   }
 
-  #recipient(key: string): string {
-    return this.#deps.signIn(key) ?? `page:${key}`;
-  }
-
   #deliver(entry: { notice: InfoNotice; to: Set<string> }, key: string): void {
-    const to = this.#recipient(key);
+    const to = this.#deps.signIn(key);
 
-    if (!entry.to.has(to)) {
+    if (to !== null && !entry.to.has(to)) {
       entry.to.add(to);
       this.#deps.send(key, entry.notice);
     }

@@ -17,7 +17,7 @@ import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { routeOf, temp, closers, noCli, fakeCodex, writeSettings, start } from './appFixtures.js';
-import { FOLDERS, NEW_SESSION } from '@switchboard/core/newSessionRoutes';
+import { FOLDERS, NEW_SESSION, PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';
 import { LOCAL_FILE } from '@switchboard/core/fileRoutes';
 import { LOCAL_FILES_PAIRED_ONLY } from '../files/localFiles.js';
@@ -182,7 +182,7 @@ describe('createServerApp', () => {
     const send = async (server: ServerApp, key: string, text: string) => {
       const { scopeGen } = (await routeOf(server, SELECT.path)({ pageKey: key, opId: 's', workItemId: 1 })).body as { scopeGen: number };
 
-      return server.post['/v1/conversation/page-session']!({ pageKey: key, scopeGen, opId: 'n', text, provider: 'codex' });
+      return routeOf(server, PAGE_SESSION.path)({ pageKey: key, scopeGen, opId: 'n', text, provider: 'codex' });
     };
     const made = await send(app, page, 'Start over');
 
@@ -215,8 +215,8 @@ describe('createServerApp', () => {
     writer.sessions.updateSession(first.id, { state: 'idle' });
 
     const scopeGen = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 's', workItemId: 1 })).body as { scopeGen: number };
-    expect(await app.post['/v1/conversation/page-session']!({ pageKey: page, scopeGen: scopeGen.scopeGen, opId: 'u', text: 'Start over', provider: 'gemini' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
-    const made = await app.post['/v1/conversation/page-session']!({ pageKey: page, scopeGen: scopeGen.scopeGen, opId: 'n', text: 'Start over', provider: 'codex' });
+    expect(await routeOf(app, PAGE_SESSION.path)({ pageKey: page, scopeGen: scopeGen.scopeGen, opId: 'u', text: 'Start over', provider: 'gemini' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
+    const made = await routeOf(app, PAGE_SESSION.path)({ pageKey: page, scopeGen: scopeGen.scopeGen, opId: 'n', text: 'Start over', provider: 'codex' });
 
     expect(made).toMatchObject({ status: 200, body: { workItemId: 1 } });
     expect(writer.sessions.sessionsFor(1).map((one) => one.id)).toEqual([first.id, (made.body as { sessionId: string }).sessionId]);

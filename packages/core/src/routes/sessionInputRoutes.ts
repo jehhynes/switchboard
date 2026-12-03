@@ -2,9 +2,9 @@
 // terminal shows, the console's keys and a file the composer attaches. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen` and with the server's reason.
 // The routes whose answers use the conversation's types (send, the prompt, the context details, the commands) are declared in
 // packages/protocol's sessionRoutes.ts.
-import { COMMAND_MS, PAGE_COMMAND_PATH, UPLOAD_MS } from './route.js';
+import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS, UPLOAD_MS } from './route.js';
 import type { Route, UploadRoute } from './route.js';
-import { absentOr, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema } from './schema.js';
 import type { Schema } from './schema.js';
 
 /** The most text one `console-input` types: a pasted block, not a message, which the composer sends. */
@@ -123,4 +123,20 @@ export const UPLOAD: UploadRoute<UploadQuery, { path: string; image: boolean }> 
   response: objectOf<{ path: string; image: boolean }>({ path: stringSchema, image: booleanSchema }),
   access: { localOnly: false },
   timeoutMs: UPLOAD_MS,
+};
+
+/** A file or folder the composer's `@` picker offers, relative to the session's folder with forward slashes; a folder ends with a slash. */
+export interface PickerFile {
+  path: string;
+  dir: boolean;
+}
+
+/** The `@` picker's files and folders under the page's session's folder whose path holds `q`; 403 when the page shows no session with a folder. */
+export const PICKER_FILES: Route<{ q: string }, { files: PickerFile[] }, 'GET'> = {
+  method: 'GET',
+  path: `${PAGE_COMMAND_PATH}files`,
+  input: expecting('Expected pageKey and q.', objectOf<{ q: string }>({ q: { parse: (value) => (value === undefined ? { value: '' } : stringSchema.parse(value)) } })),
+  response: objectOf<{ files: PickerFile[] }>({ files: arrayOf(objectOf<PickerFile>({ path: stringSchema, dir: booleanSchema })) }),
+  access: { localOnly: false },
+  timeoutMs: READ_MS,
 };
