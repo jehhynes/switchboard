@@ -231,7 +231,7 @@ export function applySnoozedRows(
 }
 
 export interface BoardWatch {
-  /** Applies the snoozed set now, reading it first when it is older than `REFRESH_MS`. */
+  /** Applies the snoozed set now, reading it first when it is older than `REFRESH_MS`; the page's pass (`watchPage`) runs it as GitHub renders. */
   update(): void;
   /** Reads the snoozed set now and applies it, as after a snooze from the page. */
   refresh(): void;
@@ -250,7 +250,6 @@ export function watchBoard(doc: Document, read: () => Promise<string[] | null>, 
   let snoozed = new Set<string>();
   let readAt = -Infinity;
   let reads = 0;
-  let pending: ReturnType<typeof setTimeout> | undefined;
 
   const apply = (): void => {
     // Another view or project lists other issues, or the same ones in other groups.
@@ -295,13 +294,6 @@ export function watchBoard(doc: Document, read: () => Promise<string[] | null>, 
     apply();
   };
 
-  // Attribute changes, including this script's own, are not observed, so applying never re-triggers the observer.
-  const observer = new MutationObserver(() => {
-    pending ??= setTimeout(() => {
-      pending = undefined;
-      update();
-    }, 50);
-  });
   const refresh = (): void => {
     readAt = -Infinity;
     update();
@@ -313,7 +305,6 @@ export function watchBoard(doc: Document, read: () => Promise<string[] | null>, 
   };
   const timer = setInterval(update, REFRESH_MS);
 
-  observer.observe(doc.body, { childList: true, subtree: true });
   doc.addEventListener('visibilitychange', onVisible);
   update();
 
@@ -321,9 +312,7 @@ export function watchBoard(doc: Document, read: () => Promise<string[] | null>, 
     update,
     refresh,
     stop: () => {
-      observer.disconnect();
       clearInterval(timer);
-      clearTimeout(pending);
       doc.removeEventListener('visibilitychange', onVisible);
     },
   };

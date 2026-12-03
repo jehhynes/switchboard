@@ -186,11 +186,10 @@ export function watchPills(
   read: () => Promise<BoardTicket[] | null>,
   now: () => number = Date.now,
   onTickets: (tickets: BoardTicket[] | null) => void = () => {},
-): { refresh(): void; stop(): void } {
+): { update(): void; refresh(): void; stop(): void } {
   let tickets = new Map<string, BoardTicket>();
   let readAt = -Infinity;
   let reads = 0;
-  let pending: ReturnType<typeof setTimeout> | undefined;
 
   const update = (): void => {
     if (doc.querySelector(PROJECT) === null) {
@@ -215,12 +214,6 @@ export function watchPills(
     applyPills(doc, tickets);
   };
 
-  const observer = new MutationObserver(() => {
-    pending ??= setTimeout(() => {
-      pending = undefined;
-      update();
-    }, 50);
-  });
   const refresh = (): void => {
     readAt = -Infinity;
     update();
@@ -232,16 +225,14 @@ export function watchPills(
   };
   const timer = setInterval(update, REFRESH_MS);
 
-  observer.observe(doc.body, { childList: true, subtree: true });
   doc.addEventListener('visibilitychange', onVisible);
   update();
 
   return {
+    update,
     refresh,
     stop: () => {
-      observer.disconnect();
       clearInterval(timer);
-      clearTimeout(pending);
       doc.removeEventListener('visibilitychange', onVisible);
     },
   };

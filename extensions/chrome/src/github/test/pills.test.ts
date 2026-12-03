@@ -5,6 +5,7 @@ import { BOARD_TICKETS } from '@switchboard/core/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REFRESH_MS } from '../board.js';
 import { applyPills, boardTicketsByIssue, readBoardTickets, watchPills } from '../pills.js';
+import { watchPage } from '../observer.js';
 import { remoteRoutes } from '../../bridge/server.js';
 import { atDeadline, hungServer, stalledServer } from '../../test/deadline.js';
 
@@ -342,6 +343,12 @@ describe('applyPills', () => {
 
 describe('watchPills', () => {
   let watch: { stop(): void } | null = null;
+  let page: { stop(): void } | null = null;
+  /** Runs the watcher's update in the page's one pass, as main.ts does. */
+  const observed = <T extends { update(): void }>(watcher: T): T => {
+    page = watchPage(document, { coalesced: [watcher.update] });
+    return watcher;
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -350,6 +357,8 @@ describe('watchPills', () => {
   afterEach(() => {
     watch?.stop();
     watch = null;
+    page?.stop();
+    page = null;
     vi.useRealTimers();
     document.body.innerHTML = '';
   });
@@ -359,7 +368,7 @@ describe('watchPills', () => {
     const read = vi.fn(async (): Promise<BoardTicket[] | null> => [needs]);
 
     document.body.innerHTML = '<main>repository page</main>';
-    watch = watchPills(document, read, () => time);
+    watch = observed(watchPills(document, read, () => time));
     await vi.advanceTimersByTimeAsync(REFRESH_MS);
     expect(read).not.toHaveBeenCalled();
 
@@ -388,7 +397,7 @@ describe('watchPills', () => {
     const read = vi.fn(async (): Promise<BoardTicket[] | null> => [needs]);
 
     document.body.innerHTML = COLUMN;
-    const watcher = watchPills(document, read, () => 0);
+    const watcher = observed(watchPills(document, read, () => 0));
     watch = watcher;
     await vi.advanceTimersByTimeAsync(0);
     expect(read).toHaveBeenCalledTimes(1);
@@ -404,7 +413,7 @@ describe('watchPills', () => {
     const replies: ((cards: BoardTicket[]) => void)[] = [];
 
     document.body.innerHTML = COLUMN;
-    watch = watchPills(document, () => new Promise((resolve) => replies.push(resolve)), () => 0);
+    watch = observed(watchPills(document, () => new Promise((resolve) => replies.push(resolve)), () => 0));
     document.dispatchEvent(new Event('visibilitychange'));
     expect(replies).toHaveLength(2);
 

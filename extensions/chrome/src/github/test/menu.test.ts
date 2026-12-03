@@ -3,14 +3,15 @@ import { join } from 'node:path';
 import type { BoardTicket } from '@switchboard/core/group';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { issueKey } from '../board.js';
-import { menuCard, watchCardMenus } from '../menu.js';
+import { menuCard, updateCardMenus } from '../menu.js';
+import { watchPage } from '../observer.js';
 import type { SnoozeMenus } from '../snooze.js';
 
 const FIXTURE = readFileSync(join(import.meta.dirname, 'fixtures', 'card-menu.html'), 'utf8');
 const ISSUE = 'https://github.com/github/roadmap/issues/1090';
 const card = (group: BoardTicket['group'], snoozed = false): BoardTicket => ({ url: 'https://github.com/GitHub/roadmap/issues/1090', playbook: 'dev:review', group, snoozed });
 
-describe('watchCardMenus', () => {
+describe('updateCardMenus in the page\'s pass', () => {
   let watch: { stop(): void } | null = null;
   let snooze: { choose: ReturnType<typeof vi.fn>; unsnooze: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> };
   let opened: string[];
@@ -39,7 +40,7 @@ describe('watchCardMenus', () => {
   }
 
   function start(found: BoardTicket | undefined) {
-    watch = watchCardMenus(document, (url) => (issueKey(url) === 'github/roadmap#1090' ? found : undefined), snooze as unknown as SnoozeMenus, (uri) => opened.push(uri));
+    watch = watchPage(document, { immediate: [() => updateCardMenus(document, (url) => (issueKey(url) === 'github/roadmap#1090' ? found : undefined), snooze as unknown as SnoozeMenus, (uri) => opened.push(uri))] });
   }
 
   it('finds the card whose More actions button opened the menu, and none for another menu', async () => {
@@ -78,7 +79,7 @@ describe('watchCardMenus', () => {
   it('updates the items in place when the card is snoozed while the menu is open, so the focused item keeps its focus', async () => {
     let found = card('blocked');
 
-    watch = watchCardMenus(document, () => found, snooze as unknown as SnoozeMenus, (uri) => opened.push(uri));
+    watch = watchPage(document, { immediate: [() => updateCardMenus(document, () => found, snooze as unknown as SnoozeMenus, (uri) => opened.push(uri))] });
     await openMenu();
 
     const open = item('Open in Switchboard');
@@ -147,7 +148,7 @@ describe('watchCardMenus', () => {
       await new Promise((done) => setTimeout(done, 0));
     };
 
-    watch = watchCardMenus(document, () => found, snooze as unknown as SnoozeMenus, (uri) => opened.push(uri));
+    watch = watchPage(document, { immediate: [() => updateCardMenus(document, () => found, snooze as unknown as SnoozeMenus, (uri) => opened.push(uri))] });
     await openMenu();
     expect(labels().slice(-3)).toEqual(['---', 'Open in Switchboard', 'Snooze in Switchboard…']);
 
@@ -200,7 +201,7 @@ describe('watchCardMenus', () => {
   });
 });
 
-describe('watchCardMenus in a project table', () => {
+describe('updateCardMenus in a project table', () => {
   afterEach(() => {
     document.body.innerHTML = '';
   });
@@ -211,7 +212,7 @@ describe('watchCardMenus in a project table', () => {
 
     document.body.innerHTML = readFileSync(join(import.meta.dirname, 'fixtures', 'row-menu.html'), 'utf8');
 
-    const watch = watchCardMenus(document, (url) => (issueKey(url) === 'github/roadmap#1090' ? card('blocked') : undefined), snooze as unknown as SnoozeMenus, (uri) => opened.push(uri));
+    const watch = watchPage(document, { immediate: [() => updateCardMenus(document, (url) => (issueKey(url) === 'github/roadmap#1090' ? card('blocked') : undefined), snooze as unknown as SnoozeMenus, (uri) => opened.push(uri))] });
     const button = document.querySelector('[role="row"] button[aria-haspopup="true"]')!;
 
     document.body.append(document.querySelector<HTMLTemplateElement>('template#menu')!.content.cloneNode(true));

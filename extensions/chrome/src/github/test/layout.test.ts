@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LAYOUT_ATTRIBUTES, LAYOUT_BUTTONS, LAYOUT_KEYS, applyLayout, isConversationPage, pageStorage, placeButtons, readLayout, startLayout, watchLayout } from '../layout.js';
+import { LAYOUT_ATTRIBUTES, LAYOUT_BUTTONS, LAYOUT_KEYS, applyLayout, isConversationPage, pageStorage, placeButtons, readLayout, startLayout, watchLayout, LAYOUT_HANDOFF } from '../layout.js';
+import { watchPage } from '../observer.js';
 
 const fixture = (name: string) => readFileSync(join(import.meta.dirname, 'fixtures', `layout-${name}.html`), 'utf8');
 const ISSUE = fixture('issue');
@@ -255,6 +256,14 @@ describe('placeButtons', () => {
 
 describe('watchLayout', () => {
   let stop: (() => void) | undefined;
+  /** Runs the watcher's update in the page's one pass, as main.ts does, and gives what stops both. */
+  const observed = (watcher: { update(): void; stop(): void }): (() => void) => {
+    const page = watchPage(document, { coalesced: [watcher.update] });
+    return () => {
+      page.stop();
+      watcher.stop();
+    };
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -274,7 +283,7 @@ describe('watchLayout', () => {
     // Only "true" turns a setting on.
     storage.setItem(LAYOUT_KEYS.sidebarHidden, 'yes');
     document.body.innerHTML = PULL;
-    stop = watchLayout(document, storage, () => path).stop;
+    stop = observed(watchLayout(document, storage, () => path));
 
     expect(html().hasAttribute(LAYOUT_ATTRIBUTES.fullWidth)).toBe(true);
     expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebarHidden)).toBe(false);
@@ -306,7 +315,7 @@ describe('watchLayout', () => {
 
     storage.setItem(LAYOUT_KEYS.sidebarHidden, 'true');
     document.body.innerHTML = PULL;
-    stop = watchLayout(document, storage, () => path).stop;
+    stop = observed(watchLayout(document, storage, () => path));
     group()!.remove();
     await vi.advanceTimersByTimeAsync(50);
 
@@ -324,7 +333,7 @@ describe('watchLayout', () => {
     const storage = new MemoryStorage();
 
     document.body.innerHTML = ISSUE;
-    stop = watchLayout(document, storage, () => ISSUE_PATH).stop;
+    stop = observed(watchLayout(document, storage, () => ISSUE_PATH));
     storage.setItem(LAYOUT_KEYS.fullWidth, 'true');
     window.dispatchEvent(new StorageEvent('storage', { key: 'unrelated' }));
 
@@ -339,7 +348,7 @@ describe('watchLayout', () => {
     const storage = { getItem: () => null, setItem: () => { throw new DOMException('full', 'QuotaExceededError'); } };
 
     document.body.innerHTML = ISSUE;
-    stop = watchLayout(document, storage, () => ISSUE_PATH).stop;
+    stop = observed(watchLayout(document, storage, () => ISSUE_PATH));
     buttonFor('sidebarHidden').click();
 
     expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebarHidden)).toBe(false);
@@ -349,12 +358,12 @@ describe('watchLayout', () => {
     const storage = new MemoryStorage();
 
     document.body.innerHTML = ISSUE;
-    const watcher = watchLayout(document, storage, () => ISSUE_PATH);
+    const stopWatching = observed(watchLayout(document, storage, () => ISSUE_PATH));
 
     document.querySelector('svg.octicon-three-bars')!.closest('button')!.click();
     expect(storage.items.size).toBe(0);
 
-    watcher.stop();
+    stopWatching();
     group()!.remove();
     await vi.advanceTimersByTimeAsync(50);
 
@@ -402,6 +411,41 @@ describe('startLayout', () => {
     buttonFor('sidebarHidden').click();
 
     expect(storage.getItem(LAYOUT_KEYS.sidebarHidden)).toBeNull();
+  });
+
+  it("hands the layout to the board's pass, leaving one observer, when the board's script starts", async () => {
+    vi.useFakeTimers();
+    const storage = new MemoryStorage();
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+    const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
+
+    document.body.innerHTML = ISSUE;
+    stop = startLayout(document, storage, () => ISSUE_PATH).stop;
+    expect(group()).not.toBeNull();
+
+    // Before the handoff the layout script keeps the buttons as GitHub renders.
+    group()!.remove();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(group()).not.toBeNull();
+
+    document.dispatchEvent(new Event(LAYOUT_HANDOFF));
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    const layout = watchLayout(document, storage, () => ISSUE_PATH);
+    const page = watchPage(document, { coalesced: [layout.update] });
+    group()!.remove();
+    await vi.advanceTimersByTimeAsync(50);
+
+    expect(group()).not.toBeNull();
+    expect(observe).toHaveBeenCalledTimes(2);
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    // The layout script's click listener went with its watch, so one click switches the setting once.
+    buttonFor('sidebarHidden').click();
+    expect(storage.getItem(LAYOUT_KEYS.sidebarHidden)).toBe('true');
+    page.stop();
+    layout.stop();
+    observe.mockRestore();
+    disconnect.mockRestore();
+    vi.useRealTimers();
   });
 
   it('never watches a page stopped before its DOM was parsed', () => {

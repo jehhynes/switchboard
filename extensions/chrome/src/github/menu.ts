@@ -168,15 +168,9 @@ export function addMenuItems(doc: Document, list: Element, card: (url: string) =
   }
 }
 
-/** Watches for GitHub opening a card's or table row's actions menu in its portal and adds Switchboard's items before it paints. */
-export function watchCardMenus(doc: Document, card: (url: string) => BoardTicket | undefined, snooze: SnoozeMenus, open: (ticketUrl: string) => void): { stop(): void } {
-  const observer = new MutationObserver(() => {
-    for (const list of doc.querySelectorAll('ul[role="menu"][aria-labelledby]')) {
-      addMenuItems(doc, list, card, snooze, open);
-    }
-  });
-
-  observer.observe(doc.body, { childList: true, subtree: true });
-
-  return { stop: () => observer.disconnect() };
+/** Adds Switchboard's items to each card's or table row's actions menu GitHub has open in its portal; the page's pass runs it before GitHub's menu paints. */
+export function updateCardMenus(doc: Document, card: (url: string) => BoardTicket | undefined, snooze: SnoozeMenus, open: (ticketUrl: string) => void): void {
+  for (const list of doc.querySelectorAll('ul[role="menu"][aria-labelledby]')) {
+    addMenuItems(doc, list, card, snooze, open);
+  }
 }

@@ -1,3 +1,4 @@
+import { watchPage } from './observer.js';
 /** The two page settings the buttons switch: the right sidebar hidden, and the content at the window's full width. */
 export type LayoutSetting = 'sidebarHidden' | 'fullWidth';
 
@@ -163,21 +164,40 @@ export function placeButtons(doc: Document, path: string, layout: Layout): void 
 }
 
 /**
+ * The event the board's content script dispatches on the document when it starts, to take over watching the layout in its pass over the page,
+ * so the page keeps one observer. A page script could dispatch it too; that only stops this watch early, until the board's script starts its own.
+ */
+export const LAYOUT_HANDOFF = 'switchboard-layout-handoff';
+
+/**
  * Applies the saved layout at once, before GitHub paints, and watches the page once its DOM is parsed. The manifest runs it in every frame,
- * so an embedded link tab gets the buttons as a browser tab does; the board's content script runs in the top frame only.
+ * so an embedded link tab gets the buttons as a browser tab does. The board's content script runs in the top frame only, later, at
+ * document_idle; there it takes the layout into the page's one pass with `LAYOUT_HANDOFF`, which stops this watch.
  */
 export function startLayout(
   doc: Document,
   storage: Pick<Storage, 'getItem' | 'setItem'>,
   path: () => string = () => doc.location.pathname,
 ): { stop(): void } {
-  let watch: { stop(): void } | null = null;
+  let layout: { stop(): void } | null = null;
+  let page: { stop(): void } | null = null;
   let stopped = false;
   const begin = (): void => {
-    if (!stopped) watch = watchLayout(doc, storage, path);
+    if (stopped) return;
+    const watched = watchLayout(doc, storage, path);
+    layout = watched;
+    page = watchPage(doc, { coalesced: [watched.update] });
+  };
+  const stop = (): void => {
+    stopped = true;
+    doc.removeEventListener('DOMContentLoaded', begin);
+    doc.removeEventListener(LAYOUT_HANDOFF, stop);
+    page?.stop();
+    layout?.stop();
   };
 
   applyLayout(doc, path(), readLayout(storage));
+  doc.addEventListener(LAYOUT_HANDOFF, stop);
 
   if (doc.readyState === 'loading') {
     doc.addEventListener('DOMContentLoaded', begin, { once: true });
@@ -185,26 +205,19 @@ export function startLayout(
     begin();
   }
 
-  return {
-    stop: () => {
-      stopped = true;
-      doc.removeEventListener('DOMContentLoaded', begin);
-      watch?.stop();
-    },
-  };
+  return { stop };
 }
 
 /**
- * Keeps the layout and its buttons on GitHub's issue and pull request pages while GitHub renders them and moves between pages
- * without a reload. A click switches a setting for every repository and saves it; a change saved in another tab applies here too.
+ * Keeps the layout and its buttons on GitHub's issue and pull request pages: `update` applies them, which the page's pass (`watchPage`) runs
+ * while GitHub renders and moves between pages without a reload. A click switches a setting for every repository and saves it; a change saved
+ * in another tab applies here too.
  */
 export function watchLayout(
   doc: Document,
   storage: Pick<Storage, 'getItem' | 'setItem'>,
   path: () => string = () => doc.location.pathname,
-): { stop(): void } {
-  let pending: ReturnType<typeof setTimeout> | undefined;
-
+): { update(): void; stop(): void } {
   const update = (): void => {
     const layout = readLayout(storage);
 
@@ -236,22 +249,13 @@ export function watchLayout(
     }
   };
 
-  const observer = new MutationObserver(() => {
-    pending ??= setTimeout(() => {
-      pending = undefined;
-      update();
-    }, 50);
-  });
-
-  observer.observe(doc.body, { childList: true, subtree: true });
   doc.addEventListener('click', onClick);
   doc.defaultView?.addEventListener('storage', onStorage);
   update();
 
   return {
+    update,
     stop: () => {
-      observer.disconnect();
-      clearTimeout(pending);
       doc.removeEventListener('click', onClick);
       doc.defaultView?.removeEventListener('storage', onStorage);
     },

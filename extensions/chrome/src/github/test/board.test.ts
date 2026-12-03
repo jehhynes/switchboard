@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REFRESH_MS, applySnoozed, applySnoozedRows, issueKey, itemHref, viewKey, watchBoard } from '../board.js';
 import type { BoardWatch } from '../board.js';
+import { watchPage } from '../observer.js';
 
 const COLUMN = readFileSync(join(import.meta.dirname, 'fixtures', 'column.html'), 'utf8');
 const TABLE = readFileSync(join(import.meta.dirname, 'fixtures', 'table.html'), 'utf8');
@@ -292,6 +293,12 @@ describe('applySnoozedRows', () => {
 
 describe('watchBoard', () => {
   let watch: BoardWatch | null = null;
+  let page: { stop(): void } | null = null;
+  /** Runs the watcher's update in the page's one pass, as main.ts does. */
+  const observed = (watcher: BoardWatch): BoardWatch => {
+    page = watchPage(document, { coalesced: [watcher.update] });
+    return watcher;
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -300,6 +307,8 @@ describe('watchBoard', () => {
   afterEach(() => {
     watch?.stop();
     watch = null;
+    page?.stop();
+    page = null;
     vi.useRealTimers();
     document.body.innerHTML = '';
   });
@@ -309,7 +318,7 @@ describe('watchBoard', () => {
     const read = vi.fn(async () => ['https://github.com/GitHub/Roadmap/issues/1035', 'https://desk.example.test/1']);
 
     document.body.innerHTML = '<main>repository page</main>';
-    watch = watchBoard(document, read, () => time);
+    watch = observed(watchBoard(document, read, () => time));
     await vi.advanceTimersByTimeAsync(REFRESH_MS);
     expect(read).not.toHaveBeenCalled();
 
@@ -338,7 +347,7 @@ describe('watchBoard', () => {
 
   it('shows and hides a column\'s snoozed cards from its button', async () => {
     board();
-    watch = watchBoard(document, async () => ['https://github.com/github/roadmap/issues/1090']);
+    watch = observed(watchBoard(document, async () => ['https://github.com/github/roadmap/issues/1090']));
     await vi.advanceTimersByTimeAsync(0);
 
     toggle('Paused')!.click();
@@ -355,7 +364,7 @@ describe('watchBoard', () => {
 
     history.replaceState(null, '', '/orgs/github/projects/4247/views/1');
     document.body.innerHTML = TABLE;
-    watch = watchBoard(document, read, () => 0);
+    watch = observed(watchBoard(document, read, () => 0));
     await vi.advanceTimersByTimeAsync(0);
 
     expect(read).toHaveBeenCalledTimes(1);
@@ -404,7 +413,7 @@ describe('watchBoard', () => {
 
   it('shows every card when the server does not answer', async () => {
     board();
-    watch = watchBoard(document, async () => null);
+    watch = observed(watchBoard(document, async () => null));
     await vi.advanceTimersByTimeAsync(0);
 
     expect(document.querySelectorAll('[data-switchboard-snoozed], .switchboard-snoozed-toggle')).toHaveLength(0);
@@ -414,7 +423,7 @@ describe('watchBoard', () => {
     const replies: ((urls: string[]) => void)[] = [];
 
     board();
-    watch = watchBoard(document, () => new Promise((resolve) => replies.push(resolve)), () => 0);
+    watch = observed(watchBoard(document, () => new Promise((resolve) => replies.push(resolve)), () => 0));
     document.dispatchEvent(new Event('visibilitychange'));
     expect(replies).toHaveLength(2);
 
@@ -430,7 +439,7 @@ describe('watchBoard', () => {
     const read = vi.fn(async () => []);
 
     board();
-    watch = watchBoard(document, read, () => 0);
+    watch = observed(watchBoard(document, read, () => 0));
     await vi.advanceTimersByTimeAsync(0);
     expect(read).toHaveBeenCalledTimes(1);
 
@@ -442,7 +451,7 @@ describe('watchBoard', () => {
     const read = vi.fn(async (): Promise<string[]> => []);
 
     board();
-    watch = watchBoard(document, read, () => 0);
+    watch = observed(watchBoard(document, read, () => 0));
     await vi.advanceTimersByTimeAsync(0);
     expect(hiddenIds('Paused')).toEqual([]);
 
