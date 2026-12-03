@@ -92,13 +92,13 @@ describe("the New session form's routes (PRD R122)", () => {
     expect(shown).toEqual([[page, 71], ['k2', 72]]);
   });
 
-  it("makes the New session form's conversation or task in a folder the hub checks, once per opId, and remembers the folder", async () => {
+  it("makes the New session form's session or task in a folder the hub checks, once per opId, and remembers the folder", async () => {
     const { answer, created, remembered, shown, page, changed } = setup();
     const folder = join(dir, 'work');
 
     mkdirSync(folder, { recursive: true });
 
-    // Empty: a conversation now; the page shows it.
+    // Empty: a session now; the page shows it.
     expect(await answer(NEW_SESSION.path, { opId: 's1', folder, provider: 'codex', model: ' gpt-6.2-sol ' })).toEqual({ status: 200, body: { workItemId: 51, folder: realpathSync.native(folder), run: 'now' } });
     expect(created.at(-1)).toEqual({ kind: 'session', folder: realpathSync.native(folder), provider: 'codex', model: 'gpt-6.2-sol', prompt: null });
     expect(remembered).toEqual([realpathSync.native(folder)]);

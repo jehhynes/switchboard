@@ -130,7 +130,7 @@ export function renderEndedNote(session: PageState['session'], resuming: boolean
 
 
 /**
- * The note above the composer while New conversation…'s draft shows: that nothing has started yet, the New session form's provider switch while
+ * The note above the composer while New session in this work item…'s draft shows: that nothing has started yet, the New session form's provider switch while
  * more than one provider is installed, and Cancel, which goes back to the current session and starts nothing.
  */
 export function renderDraftNote(draft: NewDraft): VNode {

@@ -150,7 +150,7 @@ const SEND_OPS = 'switchboard.sendOps';
 const DRAFTS = 'switchboard.drafts';
 /** Where the page keeps the work items whose draft holds dictated words, over a reload. */
 const DICTATED = 'switchboard.dictated';
-/** Where the page keeps New conversation…'s draft, by work item, with its provider and opId, over a reload. */
+/** Where the page keeps New session in this work item…'s draft, by work item, with its provider and opId, over a reload. */
 const NEW_DRAFTS = 'switchboard.newDrafts';
 
 export interface PageDeps {
@@ -1044,14 +1044,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   let menuOpen: { kind: 'files'; start: number; items: Array<{ path: string; dir: boolean }> } | { kind: 'commands'; items: Array<{ name: string; description: string }> } | null = null;
   let active = 0;
 
-  /** Whether the page shows New conversation…'s draft for the work item it shows. */
+  /** Whether the page shows New session in this work item…'s draft for the work item it shows. */
   const draftShown = (): boolean => view.newDraft !== null && view.newDraft.workItemId === (state.scope?.workItemId ?? null);
   const drafts = (): Record<string, string> => {
     const kept = device.readJson(DRAFTS);
 
     return kept !== null && typeof kept === 'object' && !Array.isArray(kept) ? (kept as Record<string, string>) : {};
   };
-  /** New conversation…'s drafts kept, by work item; any malformed one is left out. */
+  /** New session in this work item…'s drafts kept, by work item; any malformed one is left out. */
   const newDrafts = (): Record<string, { provider: string; text: string; opId: string }> => {
     const kept = device.readJson(NEW_DRAFTS);
 
@@ -1059,7 +1059,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       ? {}
       : Object.fromEntries(Object.entries(kept as Record<string, Record<string, unknown>>).filter(([, one]) => one !== null && typeof one === 'object' && typeof one['provider'] === 'string' && typeof one['text'] === 'string' && typeof one['opId'] === 'string')) as Record<string, { provider: string; text: string; opId: string }>;
   };
-  /** Keeps New conversation…'s draft of a work item, its text the box's, or with null drops it. */
+  /** Keeps New session in this work item…'s draft of a work item, its text the box's, or with null drops it. */
   const keepNewDraft = (workItemId: number, draft: NewDraft | null): void => {
     const all = newDrafts();
 
@@ -1073,7 +1073,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     device.writeJson(NEW_DRAFTS, all);
   };
   const keepDraft = (): void => {
-    // New conversation…'s text is not the work item's draft, which waits for its session; it is kept apart.
+    // New session in this work item…'s text is not the work item's draft, which waits for its session; it is kept apart.
     if (draftShown()) {
       keepNewDraft(view.newDraft!.workItemId, view.newDraft);
       return;
@@ -1191,7 +1191,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       mirror.scrollTop = input.scrollTop;
     }
   };
-  /** Leaves New conversation…'s draft unsent, starting nothing, and puts the work item's own draft back in the box. */
+  /** Leaves New session in this work item…'s draft unsent, starting nothing, and puts the work item's own draft back in the box. */
   const leaveDraft = (): void => {
     if (view.newDraft === null) {
       return;
@@ -1205,7 +1205,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     grow();
     refresh();
   };
-  // New conversation…'s draft sends its text alone, with no session yet to take files or commands.
+  // New session in this work item…'s draft sends its text alone, with no session yet to take files or commands.
   const canSend = (): boolean =>
     state.connected && !sending && (draftShown() ? view.newDraft?.sending === false && input.value.trim() !== '' : state.session?.conversation === 'full' && !uploading() && (input.value.trim() !== '' || shownAttachments().length > 0));
   const refresh = (): void => {
@@ -1630,7 +1630,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   let contextDetails: { key: string | null; scopeGen: number | null; sessionId: string; state: ContextDetailsState } | null = null;
   const detailsShown = (asked: { key: string | null; scopeGen: number | null; sessionId: string }): boolean => asked.key === state.key && asked.scopeGen === (state.scope?.scopeGen ?? null) && asked.sessionId === state.session?.id;
   const drawContext = (): void => {
-    // New conversation…'s draft has no session whose context to show yet.
+    // New session in this work item…'s draft has no session whose context to show yet.
     const full = state.connected && state.session?.conversation === 'full' && !draftShown();
 
     if (!full && contextMenu === 'confirm') {
@@ -1754,7 +1754,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const id = state.scope?.workItemId ?? null;
 
     if (id !== draftOf) {
-      // New conversation…'s draft belongs to the work item it was chosen in.
+      // New session in this work item…'s draft belongs to the work item it was chosen in.
       if (view.newDraft !== null && view.newDraft.workItemId !== id) {
         view.newDraft = null;
       }
@@ -1764,7 +1764,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       draftOf = id;
       input.value = id === null ? '' : (drafts()[id] ?? '');
 
-      // New conversation…'s draft left unsent, as before a reload, comes back with its text, provider and opId.
+      // New session in this work item…'s draft left unsent, as before a reload, comes back with its text, provider and opId.
       const keptNew = id === null || view.newDraft !== null ? undefined : newDrafts()[id];
 
       if (id !== null && keptNew !== undefined) {
@@ -4007,7 +4007,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         break;
       }
       case 'new-conversation':
-        void newConversation();
+        void newItemSession();
         break;
       case 'draft-provider':
         if (view.newDraft !== null && !view.newDraft.sending) {
@@ -4570,12 +4570,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   };
 
-  // ---- New conversation… (architecture.md § Web page) ----
+  // ---- New session in this work item… (architecture.md § Web page) ----
   /**
-   * The dropdown's New conversation…: an empty draft in the shown work item, its composer focused, in the provider of the conversation shown; nothing
+   * The dropdown's New session in this work item…: an empty draft in the shown work item, its composer focused, in the provider of the conversation shown; nothing
    * starts until its first message is sent (`sendDraft`). The work item's own draft is kept for when the page goes back to its session.
    */
-  const newConversation = async (): Promise<void> => {
+  const newItemSession = async (): Promise<void> => {
     const workItemId = state.scope?.workItemId ?? null;
 
     view.picker = false;
@@ -4601,7 +4601,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     input.focus();
     await askProviders(draft);
   };
-  /** Asks which providers are installed for New conversation…'s draft, keeping its provider when installed, else the hub's default. */
+  /** Asks which providers are installed for New session in this work item…'s draft, keeping its provider when installed, else the hub's default. */
   const askProviders = async (draft: NewDraft): Promise<void> => {
     const answer = await call((name, body, options) => post(name, body, false, options), PROVIDER_LIST, {});
 

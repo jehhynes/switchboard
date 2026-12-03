@@ -764,7 +764,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(checked).toEqual([held.rev - 1]);
   });
 
-  it("starts New conversation…'s session in the work item the page shows, with the draft's first message, once per opId (architecture.md § Web page)", () => {
+  it("starts New session in this work item…'s session in the work item the page shows, with the draft's first message, once per opId (architecture.md § Web page)", () => {
     const made: Array<[number, string, string | undefined]> = [];
     let refuse: string | null = null;
     let signIn: string | null = 'sign-in';

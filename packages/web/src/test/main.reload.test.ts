@@ -582,7 +582,7 @@ describe('the page in use', () => {
     }
   });
 
-  it("keeps New conversation…'s draft over a reload, with its provider and text, until it is cancelled", async () => {
+  it("keeps New session in this work item…'s draft over a reload, with its provider and text, until it is cancelled", async () => {
     answers['/providers'] = { status: 200, body: { defaultProvider: 'claude', providers: PROVIDERS, installed: ['claude', 'codex'], models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] } } };
     history.replaceState(null, '', '#w=1');
 

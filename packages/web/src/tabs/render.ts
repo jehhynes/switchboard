@@ -149,7 +149,7 @@ export interface View {
   /** A row action is running, so its controls wait. */
   acting: boolean;
   /**
-   * New conversation…'s draft in the shown work item (architecture.md § Web page), which starts nothing until its first message is sent; null
+   * New session in this work item…'s draft in the shown work item (architecture.md § Web page), which starts nothing until its first message is sent; null
    * while the page shows a session.
    */
   newDraft: NewDraft | null;
@@ -162,7 +162,7 @@ export interface View {
 }
 
 /**
- * New conversation…'s draft: the work item its session will start in, the provider chosen, the providers installed (null while they load), the
+ * New session in this work item…'s draft: the work item its session will start in, the provider chosen, the providers installed (null while they load), the
  * opId its send keeps across retries so the hub starts one session, and whether that send waits for its answer.
  */
 export interface NewDraft {

@@ -290,7 +290,7 @@ export interface ConversationServiceDeps {
    */
   claudeUsage?(): Promise<{ windows: UsageWindow[] } | { error: string }>;
   /**
-   * Starts a new session of the work item with `prompt`, the operator's first message, as New conversation… on the page does (architecture.md
+   * Starts a new session of the work item with `prompt`, the operator's first message, as New session in this work item… on the page does (architecture.md
    * § Web page): the session, or why it was refused. `made` runs with the session in the transaction that makes it.
    */
   newItemSession?(workItemId: number, prompt: string, provider: Provider | undefined, made: (sessionId: string) => void): { sessionId: string } | { refused: string };
@@ -298,7 +298,7 @@ export interface ConversationServiceDeps {
   actor?(key: string): string | null;
   /** A state was stored from a reply, which the list row shows. */
   stateAdded?(): void;
-  /** A message was added to a work item's conversation, whose first titles a standalone conversation. */
+  /** A message was added to a work item's conversation, whose first titles a standalone session. */
   messageAdded?(workItemId: number, text: string): void;
   providerTitle?(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
   /** Resumes an ended Codex app-server session before a message typed to it is sent (PRD R107); why not, or null. */
@@ -2248,7 +2248,7 @@ export class ConversationService {
   }
 
   /**
-   * `page-conversation {window, scopeGen, opId, text, provider?}` (architecture.md § Web page): the dropdown's New conversation… on the page, sent
+   * `page-conversation {window, scopeGen, opId, text, provider?}` (architecture.md § Web page): the dropdown's New session in this work item… on the page, sent
    * with the draft's first message. Starts a new session of the work item the page shows, never one the page names, with `text` as its prompt, in
    * `provider` or else its latest session's; its earlier sessions stay listed, read-only. Shows the new session and answers `{workItemId, sessionId}`.
    * 403 for a key that is not a page's or a page with no selection, 409 for a stale `scopeGen` and with the flow's refusal. A repeated `opId` of
@@ -2300,7 +2300,7 @@ export class ConversationService {
 
     const answer = { workItemId, sessionId: made.sessionId };
 
-    // The page shows the new session, its current one, even when it showed an earlier one when New conversation… was chosen.
+    // The page shows the new session, its current one, even when it showed an earlier one when New session in this work item… was chosen.
     this.deps.pageScopes.select(window, workItemId);
     this.scopesChanged([window]);
     this.conversationsChanged();

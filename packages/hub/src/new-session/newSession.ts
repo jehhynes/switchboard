@@ -25,7 +25,7 @@ export interface NewSessionDeps {
   actor(key: string): string | null;
   now(): number;
   /**
-   * Makes a standalone conversation (PRD R122), empty or with `prompt` as its first message, and starts it: its work item, or why not. `made`
+   * Makes a standalone session (PRD R122), empty or with `prompt` as its first message, and starts it: its work item, or why not. `made`
    * runs with the work item in the transaction that makes it.
    */
   newStandalone(folder: string, provider: string, model: string | null, prompt: string | null, made: (workItemId: number) => void): { workItemId: number } | { refused: string };
@@ -75,7 +75,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 
       return 'error' in listed ? { status: 400, body: listed } : { status: 200, body: listed };
     }),
-    // Without a first message, or with `run` `now`, a standalone conversation that starts at once; with `queue` or `wait`, an ad-hoc task
+    // Without a first message, or with `run` `now`, a standalone session that starts at once; with `queue` or `wait`, an ad-hoc task
     // started when a slot is free or waiting for Start. The folder must pass `allowedFolder`; the work item opens on the page.
     handleRoute(NEW_SESSION, async ({ opId, folder, provider, model, prompt, run }, { key, remote }) => {
       const providers = deps.providers();

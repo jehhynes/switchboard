@@ -54,7 +54,7 @@ export interface DoneSearchEntry {
   parentId: number | null;
   /** Whether it has a task prompt. */
   prompted: boolean;
-  /** Whether it is a standalone conversation. */
+  /** Whether it is a standalone session. */
   interactive: boolean;
   /** Whether it is its ticket's first work item. */
   first: boolean;

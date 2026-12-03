@@ -328,7 +328,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("opens New conversation… as an empty draft in the shown work item, starting nothing until its first message is sent", async () => {
+  it("opens New session in this work item… as an empty draft in the shown work item, starting nothing until its first message is sent", async () => {
     const { page, source } = start();
     const input = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
     const typed = (text: string) => {
@@ -409,7 +409,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("presets New conversation…'s provider to the session shown, an earlier one included, not to the work item's current one", async () => {
+  it("presets New session in this work item…'s provider to the session shown, an earlier one included, not to the work item's current one", async () => {
     const { page, source } = start();
 
     answers['/providers'] = { status: 200, body: { defaultProvider: 'claude', providers: PROVIDERS, installed: ['claude', 'codex'], models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] } } };

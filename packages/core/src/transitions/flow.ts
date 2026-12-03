@@ -38,8 +38,8 @@ export { nothingNew } from './triage.js';
 export type { HandledWork, TriageChoice } from './triage.js';
 
 export { ADHOC_SOURCE } from './adhoc.js';
-/** A standalone conversation's title until its first message titles it (architecture.md § Standalone sessions). */
-export const NEW_CONVERSATION_TITLE = 'New session';
+/** A standalone session's title until its first message titles it (architecture.md § Standalone sessions). */
+export const NEW_SESSION_TITLE = 'New session';
 /** Why a Claude start is refused while hooks are off: a held session's state comes only from its hook markers (PRD R93). */
 export const NEEDS_HOOKS = 'Claude sessions need Install hooks turned on in Settings › Advanced.';
 
@@ -158,10 +158,10 @@ export type FlowEvent =
   | { type: 'worktree-found'; source: string; sourceKey: string; path: string; branch: string }
   /** `start` queues the work item to run now; otherwise it waits `unstarted` for Start (PRD R6). */
   | { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; provider?: Provider; model?: string | null }
-  /** A standalone conversation (PRD R122), empty or with `prompt` as its first message. */
+  /** A standalone session (PRD R122), empty or with `prompt` as its first message. */
   | { type: 'new-session'; repoRoot: string; provider?: Provider; model?: string | null; prompt?: string }
   /**
-   * New conversation… on the web page (architecture.md § Web page): a new session of the work item, in its folder, with `prompt`, the
+   * New session in this work item… on the web page (architecture.md § Web page): a new session of the work item, in its folder, with `prompt`, the
    * operator's first message, as its prompt; in `provider`, else its latest session's.
    */
   | { type: 'item-session'; workItemId: number; prompt: string; provider?: Provider }
@@ -811,7 +811,7 @@ class Flow {
   }
 
   /**
-   * Starts an independent conversation in its own work item (PRD R122): empty, or with `prompt` as its first message, which titles it until the
+   * Starts an standalone session in its own work item (PRD R122): empty, or with `prompt` as its first message, which titles it until the
    * provider names it.
    */
   private newSession(repoRoot: string, provider?: Provider, model?: string | null, prompt?: string): void {
@@ -819,14 +819,14 @@ class Flow {
     if (repoRoot === '') throw new Refusal('Choose a folder for the session.');
     checkModel(model);
     const message = prompt?.trim() ?? '';
-    const title = message === '' ? NEW_CONVERSATION_TITLE : summarizeMessage(message) || NEW_CONVERSATION_TITLE;
+    const title = message === '' ? NEW_SESSION_TITLE : summarizeMessage(message) || NEW_SESSION_TITLE;
     const item = insertAdhoc(this.store.work, { prompt: message === '' ? null : message, title, repoRoot, parentId: null, status: 'running', provider, interactive: true }, this.now).item;
-    this.store.work.updateWorkItem(item.id, { ...(model != null ? { model: model.trim() } : {}), ...(title === NEW_CONVERSATION_TITLE ? {} : { titleOrigin: 'generated' as const }) });
+    this.store.work.updateWorkItem(item.id, { ...(model != null ? { model: model.trim() } : {}), ...(title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) });
     this.startSession(this.store.work.workItem(item.id)!);
   }
 
   /**
-   * New conversation… on the web page (architecture.md § Web page): another session of the work item, started at once with the operator's first
+   * New session in this work item… on the web page (architecture.md § Web page): another session of the work item, started at once with the operator's first
    * message as its prompt, in the folder its sessions run in; its earlier sessions stay, read-only on the page. Only a work item whose work has
    * started and stopped for the operator takes one, and never while a session of its ticket is in a turn (PRD R17).
    */
@@ -867,7 +867,7 @@ class Flow {
     const ticket = item === null ? null : this.store.work.ticket(item.ticketId);
     if (item === null || ticket?.source !== 'adhoc' || !this.interactive(item)) return;
     const title = origin === undefined ? summarizeMessage(text) : text.trim();
-    if (title === '' || (title === item.lastProviderName && origin === item.titleOrigin) || (origin !== undefined && title === sessionName('task', item, ticket)) || (origin === undefined && ticket.title !== NEW_CONVERSATION_TITLE)) return;
+    if (title === '' || (title === item.lastProviderName && origin === item.titleOrigin) || (origin !== undefined && title === sessionName('task', item, ticket)) || (origin === undefined && ticket.title !== NEW_SESSION_TITLE)) return;
     if (origin === 'provider-auto' && item.titleOrigin === 'provider-manual') return;
     if (origin === undefined && item.titleOrigin?.startsWith('provider')) return;
     this.store.work.updateTicket(ticket.id, { title });
@@ -1390,7 +1390,7 @@ class Flow {
     } else if (TURN_ENDED.includes(state) && current.outcome === null && item.status === 'running') {
       const cause = state === 'failed' ? `The turn failed: ${detail ?? 'unknown error'}.` : null;
 
-      // A standalone conversation offers no done report, so a turn that ends leaves it open (architecture.md § Standalone sessions).
+      // A standalone session offers no done report, so a turn that ends leaves it open (architecture.md § Standalone sessions).
       // A turn that asked in a question card leaves the work item running, waiting on the answer (PRD R103).
       if (cause === null && (this.interactive(item) || detail === QUESTION_CARD)) {
         return;
@@ -2134,7 +2134,7 @@ class Flow {
 
   /**
    * Whether a turn of this Code Mode or Codex app-server task session that ends now would leave a question card unanswered and would otherwise
-   * settle its running work item as finished or blocked (PRD R103). A standalone conversation, an unassigned ticket, a pending approval and a report
+   * settle its running work item as finished or blocked (PRD R103). A standalone session, an unassigned ticket, a pending approval and a report
    * decide as before.
    */
   private asksInCard(session: Session): boolean {
@@ -2153,7 +2153,7 @@ class Flow {
     );
   }
 
-  /** Whether the work item is a standalone conversation, which offers no done report and stays open when a turn or its session ends. */
+  /** Whether the work item is a standalone session, which offers no done report and stays open when a turn or its session ends. */
   private interactive(item: WorkItem): boolean {
     return item.interactive === true;
   }
@@ -2224,7 +2224,7 @@ class Flow {
 
   /**
    * Starts the work item's setup or task session. The task after a setup session takes the setup session's slot (PRD R38). `fresh`, from New
-   * conversation… (`itemSession`), starts a task session with the operator's message as its prompt in that provider instead, never a setup.
+   * session in this work item… (`itemSession`), starts a task session with the operator's message as its prompt in that provider instead, never a setup.
    */
   private startSession(item: WorkItem, fresh: { prompt: string; provider: Provider } | null = null): void {
     const ticket = this.store.work.ticket(item.ticketId)!;
@@ -2301,7 +2301,7 @@ class Flow {
     const interactive = this.interactive(item);
     const provider = fresh?.provider ?? (playbook === null ? (item.provider ?? sessions.provider) : (playbook.provider ?? sessions.provider));
     const instructions = this.context.instructions(provider);
-    // A playbook's permission mode and model were checked against its own provider, so a new conversation in another takes the sessions' own.
+    // A playbook's permission mode and model were checked against its own provider, so a new session in another takes the sessions' own.
     const launchPlaybook = fresh !== null && provider !== (playbook?.provider ?? sessions.provider) ? null : playbook;
     const reports = sessionReports(this.context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !interactive || (report !== 'done' && report !== 'approval'));
     // Stored before the start, so a hub restarted during it finds the session.

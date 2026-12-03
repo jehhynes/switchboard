@@ -372,7 +372,7 @@ function startOfDay(at: number): number {
 
 /** The Chat tab: why the page cannot talk to the session, earlier messages, and the timeline with its spinner. */
 export function renderTimeline(state: PageState, view: View, now: number = Date.now()): VNode {
-  // New conversation…'s draft is empty until its first message starts its session (architecture.md § Web page).
+  // New session in this work item…'s draft is empty until its first message starts its session (architecture.md § Web page).
   if (view.newDraft !== null && view.newDraft.workItemId === state.scope?.workItemId) {
     return <p class="empty new-draft">A new session in this work item. It starts when you send its first message; earlier sessions stay in the menu above.</p>;
   }

@@ -26,7 +26,7 @@ function developed(h: Harness): { setup: string; task: string } {
   return { setup, task };
 }
 
-describe("New conversation… in a work item (architecture.md § Web page)", () => {
+describe("New session in this work item… in a work item (architecture.md § Web page)", () => {
   it("starts a new task session in the work item's worktree with the first message as its prompt, keeping its earlier sessions and its own prompt", () => {
     const h = new Harness();
     const { setup, task } = developed(h);

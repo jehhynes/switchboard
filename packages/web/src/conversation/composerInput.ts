@@ -13,7 +13,7 @@ export interface ComposerInput {
   readonly walking: boolean;
   /** A change of the text other than a choice or a recall: keeps the chosen command only while the text starts with it, ends a walk and drops the list's request. */
   changed(text: string): void;
-  /** Another work item, or New conversation…: nothing chosen, no walk, no request. */
+  /** Another work item, or New session in this work item…: nothing chosen, no walk, no request. */
   reset(): void;
   /** Chooses `/name` from the list, returning the box's new text. */
   choose(name: string): string;

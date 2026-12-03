@@ -5,7 +5,7 @@ import type { FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
-import { sessionFolderKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
+import { sessionFolderKey, hubBundlePath, SCHEDULE_SOURCE, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
 import { SESSION_ENDED, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import { reportInput, reportTools } from '@switchboard/core';
 import type { FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
@@ -600,7 +600,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       const item = store.work.workItem(workItemId);
       const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
-      if (ticket?.source === 'adhoc' && ticket.title === NEW_CONVERSATION_TITLE && item?.interactive) {
+      if (ticket?.source === 'adhoc' && ticket.title === NEW_SESSION_TITLE && item?.interactive) {
         runtime.send({ type: 'conversation-title', workItemId, text });
       }
     },

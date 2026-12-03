@@ -222,7 +222,7 @@ const megabytes = (bytes: number): number => Math.floor(bytes / (1024 * 1024));
 const GZIP_MIN_BYTES = 1024;
 
 /**
- * The conversation commands a page may post with its cookie that are not declared routes. Its New conversation… is `page-conversation`, a new
+ * The conversation commands a page may post with its cookie that are not declared routes. Its New session in this work item… is `page-conversation`, a new
  * session of the work item the page shows.
  */
 export const PAGE_COMMANDS = new Set(['page-conversation', 'page-trace']);

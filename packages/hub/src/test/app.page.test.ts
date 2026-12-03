@@ -166,7 +166,7 @@ describe('createHubApp', () => {
     writer.close();
   });
 
-  it("starts New conversation… once for a request repeated after a reconnect and a hub restart, and refuses its operation ID with other details (architecture.md § Web page)", async () => {
+  it("starts New session in this work item… once for a request repeated after a reconnect and a hub restart, and refuses its operation ID with other details (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
     const app = await reopened();
     const page = app.page!.opened(false, false, 'sign-in-a');
@@ -178,7 +178,7 @@ describe('createHubApp', () => {
 
     writer.sessions.updateSession(writer.sessions.sessionsFor(1)[0]!.id, { state: 'idle' });
 
-    /** Shows work item 1 on `key` and posts New conversation… with `text`, as a page that shows it does. */
+    /** Shows work item 1 on `key` and posts New session in this work item… with `text`, as a page that shows it does. */
     const send = async (hub: HubApp, key: string, text: string) => {
       const { scopeGen } = (await routeOf(hub, SELECT.path)({ window: key, opId: 's', workItemId: 1 })).body as { scopeGen: number };
 
@@ -200,7 +200,7 @@ describe('createHubApp', () => {
     writer.close();
   });
 
-  it("starts the page's New conversation… as a new session of the work item it shows, keeping the earlier one (architecture.md § Web page)", async () => {
+  it("starts the page's New session in this work item… as a new session of the work item it shows, keeping the earlier one (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
     const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
     closers.push(() => app.close());

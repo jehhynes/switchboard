@@ -232,7 +232,7 @@ export function renderHeader(state: PageState, view: View, now = Date.now()): VN
   const shownName = earlier?.title ?? selected?.sessionTitle;
   const title = selected?.title ?? scope.title;
   const tooltip = shownName === undefined || shownName === title ? title : `${shownName} · ${title}`;
-  // New conversation…'s draft shows in the shown work item in place of its current session until its first message starts one.
+  // New session in this work item…'s draft shows in the shown work item in place of its current session until its first message starts one.
   const drafting = view.newDraft !== null && view.newDraft.workItemId === scope.workItemId;
   const pickerMenu =
     view.picker ? (
