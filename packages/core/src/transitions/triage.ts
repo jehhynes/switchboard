@@ -215,7 +215,7 @@ export interface ResultRecords extends FailureRecords {
   playbook: Pick<Playbook, 'name' | 'kind' | 'autoStart' | 'focus'> | null;
   /** The ticket's repository and its source's home repository, '' when either is unknown (PRD R44). */
   repo: string;
-  home: string;
+  homeRepository: string;
 }
 
 /** The work item's next status: queued to start, waiting for Start with the reason, or failed at triage. */
@@ -283,7 +283,7 @@ export function triageSucceeded(records: ResultRecords, event: TriageSucceededEv
   }
 
   const attempt = records.attempt!;
-  const outside = records.repo === '' || records.home === '' || records.repo === records.home ? null : `${records.repo} is outside the home repository ${records.home}, so it waits for Start.`;
+  const outside = records.repo === '' || records.homeRepository === '' || records.repo === records.homeRepository ? null : `${records.repo} is outside the home repository ${records.homeRepository}, so it waits for Start.`;
   const status = (): TriagedStatus =>
     // The row says why the work item waits; Start clears it (PRD R80, R44).
     playbook.autoStart && !event.stale && outside === null ? { status: 'queued' } : { status: 'unstarted', error: event.stale ? NOTHING_NEW : outside };

@@ -36,7 +36,7 @@ export interface HolderCliDeps {
   post(path: '/holder/list' | '/holder/stop', body: unknown): Promise<{ status: number; error: string | null; body: unknown } | string>;
   /** The holder `holder.json` names, or null when there is none or it does not answer. */
   holder(): Promise<HolderControl | null>;
-  /** The holder build installed in the home (`<home>/holder/current.json`), or null when none is. */
+  /** The holder build installed in the Switchboard folder (`<Switchboard folder>/holder/current.json`), or null when none is. */
   installed(): string | null;
   now(): number;
   /** Whether a process runs with this pid. */
@@ -48,12 +48,12 @@ export interface HolderCliDeps {
   err(text: string): void;
 }
 
-/** Connects to the holder of a Switchboard home with any protocol, checking that the process answering is the one the record names. */
-export async function connectHolder(switchboardHome: string): Promise<HolderControl | null> {
+/** Connects to the holder of a Switchboard folder with any protocol, checking that the process answering is the one the record names. */
+export async function connectHolder(switchboardFolder: string): Promise<HolderControl | null> {
   let record;
 
   try {
-    record = parseHolderRecord(readFileSync(recordPath(switchboardHome), 'utf8'));
+    record = parseHolderRecord(readFileSync(recordPath(switchboardFolder), 'utf8'));
   } catch {
     return null;
   }

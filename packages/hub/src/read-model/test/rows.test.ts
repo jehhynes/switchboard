@@ -510,7 +510,7 @@ describe('priorityTitle', () => {
 });
 
 describe('errorNotices and setupNotices', () => {
-  it('lists every configuration error by a stable ID, none dismissible, and what an unconfigured home lacks', () => {
+  it('lists every configuration error by a stable ID, none dismissible, and what an unconfigured Switchboard folder lacks', () => {
     expect(errorNotices(snapshot([], { errors: { settings: 'bad JSON', playbooks: ['dev/x.md: no description'], hooks: 'malformed', sources: { zoho: 'no token' } } }))).toEqual([
       { id: 'settings', class: 'action', text: 'Settings: bad JSON', dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },
       { id: 'playbook:dev/x.md', class: 'action', text: 'Playbook dev/x.md: no description', dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },

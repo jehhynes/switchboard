@@ -12,9 +12,9 @@ export interface IssueId {
 const QUALIFIED = /^([\w.-]+\/[\w.-]+)#(\d+)$/;
 
 /** The repository and number of a key; a bare number is the home repository's. Null for a key no GitHub source writes. */
-export function parseKey(home: string, key: string): IssueId | null {
+export function parseKey(homeRepository: string, key: string): IssueId | null {
   if (/^\d+$/.test(key)) {
-    return { repo: home, number: Number(key) };
+    return { repo: homeRepository, number: Number(key) };
   }
 
   const match = QUALIFIED.exec(key);
@@ -22,13 +22,13 @@ export function parseKey(home: string, key: string): IssueId | null {
   return match === null ? null : { repo: match[1]!.toLowerCase(), number: Number(match[2]) };
 }
 
-export function keyOf(home: string, repo: string, number: number): string {
-  return repo.toLowerCase() === home ? String(number) : `${repo.toLowerCase()}#${number}`;
+export function keyOf(homeRepository: string, repo: string, number: number): string {
+  return repo.toLowerCase() === homeRepository ? String(number) : `${repo.toLowerCase()}#${number}`;
 }
 
 /** The reference people use: `#18941` in the home repository, `owner/name#63` elsewhere. */
-export function refOf(home: string, repo: string, number: number): string {
-  return repo.toLowerCase() === home ? `#${number}` : `${repo.toLowerCase()}#${number}`;
+export function refOf(homeRepository: string, repo: string, number: number): string {
+  return repo.toLowerCase() === homeRepository ? `#${number}` : `${repo.toLowerCase()}#${number}`;
 }
 
 /** `owner` and `name` for a GraphQL `repository(owner:, name:)` read. */

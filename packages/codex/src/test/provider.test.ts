@@ -40,7 +40,7 @@ describe('codexProvider', () => {
 
   it('asks for the model list once, and again after a failure', async () => {
     const request = vi.fn<(method: string) => Promise<unknown>>().mockRejectedValueOnce(new Error('not ready')).mockResolvedValue(list);
-    const provider = codexProvider({ exec: vi.fn<Exec>(), server: { request: request as never }, home: tmpdir(), env: {}, threads });
+    const provider = codexProvider({ exec: vi.fn<Exec>(), server: { request: request as never }, codexHome: tmpdir(), env: {}, threads });
 
     expect(provider.label).toBe('Codex');
     expect(provider.icon).toMatch(/^M[0-9.]/);
@@ -54,7 +54,7 @@ describe('codexProvider', () => {
     vi.useFakeTimers();
     let answer: (value: unknown) => void = () => {};
     const request = vi.fn(() => new Promise((done) => (answer = done)));
-    const provider = codexProvider({ exec: vi.fn<Exec>(), server: { request: request as never }, home: tmpdir(), env: {}, threads });
+    const provider = codexProvider({ exec: vi.fn<Exec>(), server: { request: request as never }, codexHome: tmpdir(), env: {}, threads });
 
     const slow = provider.models(settings('gpt-custom'), []);
     await vi.advanceTimersByTimeAsync(CODEX_MODELS_MS);
@@ -66,29 +66,29 @@ describe('codexProvider', () => {
   });
 
   it("runs triage with the configured CLI, its environment and Codex's config.toml, and is not available without the CLI", async () => {
-    const home = mkdtempSync(join(tmpdir(), 'switchboard-codex-'));
+    const codexHome = mkdtempSync(join(tmpdir(), 'switchboard-codex-'));
 
     try {
-      writeFileSync(join(home, 'config.toml'), '');
+      writeFileSync(join(codexHome, 'config.toml'), '');
       const exec = vi.fn<Exec>(async (_file, args) => {
         writeFileSync(args[args.indexOf('--output-last-message') + 1]!, '{"playbook":"dev:build"}');
         return { code: 0, stdout: readFileSync(join(import.meta.dirname, 'fixtures/classifier-output.jsonl'), 'utf8'), stderr: '', missing: false, timedOut: false };
       });
-      const provider = codexProvider({ exec, server: { request: vi.fn() as never }, home, env: { CODEX_HOME: home }, threads });
+      const provider = codexProvider({ exec, server: { request: vi.fn() as never }, codexHome, env: { CODEX_HOME: codexHome }, threads });
 
       expect(await provider.classify(INPUT, settings('', 'custom-codex'))).toMatchObject({ playbook: 'dev:build' });
       expect(exec.mock.calls[0]![0]).toBe('custom-codex');
-      expect(exec.mock.calls[0]![2].env).toEqual({ CODEX_HOME: home });
-      expect(await provider.available(settings('', join(home, 'missing.exe')))).toBe(false);
+      expect(exec.mock.calls[0]![2].env).toEqual({ CODEX_HOME: codexHome });
+      expect(await provider.available(settings('', join(codexHome, 'missing.exe')))).toBe(false);
     } finally {
-      rmSync(home, { recursive: true, force: true });
+      rmSync(codexHome, { recursive: true, force: true });
     }
   });
 });
 
 describe('a new Codex session (PRD R107)', () => {
   it("runs as an app-server thread under a launch chosen before its start", () => {
-    const provider = codexProvider({ exec: vi.fn<Exec>(), server: { request: vi.fn() as never }, home: tmpdir(), env: {}, threads });
+    const provider = codexProvider({ exec: vi.fn<Exec>(), server: { request: vi.fn() as never }, codexHome: tmpdir(), env: {}, threads });
 
     expect(provider.prepare(DEFAULT_SETTINGS, () => 'uuid-1')).toEqual({ execution: 'app-server', launchId: 'uuid-1' });
     expect(codexLaunch(() => 'uuid-2')).toEqual({ execution: 'app-server', launchId: 'uuid-2' });
@@ -100,7 +100,7 @@ describe("a Codex session's operations (PRD R107)", () => {
 
   it('resumes an app-server thread through its thread resume, and offers a codex exec run nothing', async () => {
     const resumes = { resume: vi.fn(async (id: string) => `refused ${id}`), resumedElsewhere: vi.fn() };
-    const provider = codexProvider({ exec: vi.fn<Exec>(), server: { request: vi.fn() as never }, home: tmpdir(), env: {}, threads: resumes });
+    const provider = codexProvider({ exec: vi.fn<Exec>(), server: { request: vi.fn() as never }, codexHome: tmpdir(), env: {}, threads: resumes });
     const ops = provider.session(stored({ execution: 'app-server' }));
 
     expect(ops.attach).toBeUndefined();

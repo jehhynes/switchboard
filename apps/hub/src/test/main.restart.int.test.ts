@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { hubBundlePath, hubLogPath, hubRecordPath, switchboardHome } from '@switchboard/core';
+import { hubBundlePath, hubLogPath, hubRecordPath, switchboardFolderOf } from '@switchboard/core';
 import { buildOf, serveHub, vscodeSettingsPath } from '@switchboard/hub';
 import { describe, expect, it } from 'vitest';
 import { main, home, useTestHome, writeBuildFolder, start, launch, record, recorded, until, stopAndWait, pageStreamStatus, pageCookie, get, hubLog } from './hubProcess.js';
@@ -17,7 +17,7 @@ describe('hub entry point', () => {
     const bundle = hubBundlePath(home);
     const shim = `import(${JSON.stringify(pathToFileURL(main).href)});\n`;
 
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     writeFileSync(bundle, shim);
 
     const first = launch(bundle, {}, ['--idle-ms=60000']);
@@ -73,7 +73,7 @@ describe('hub entry point', () => {
   it('waits on hub.js install --wait through a restart the hub begins by itself, when no hub answers its restart request', async () => {
     // A fake for the old hub answers the command's lookup, then, as a hub that restarts onto the new bundle the moment it is copied, answers
     // nothing more: it drops a restart request unanswered and is gone once the bundle changes. The successor starts only once the command waits.
-    const board = switchboardHome(home);
+    const board = switchboardFolderOf(home);
     const bundle = hubBundlePath(home);
     const dist = join(home, 'build');
 
@@ -190,7 +190,7 @@ describe('hub entry point', () => {
 
     writeBuildFolder(dist, `import(${JSON.stringify(pathToFileURL(main).href)});\n`, holderBuild);
 
-    // A scratch VS Code setting under the test home, and a running hub on another folder: the install imports the running hub's folder, which
+    // A scratch VS Code setting under the test Switchboard folder, and a running hub on another folder: the install imports the running hub's folder, which
     // its restart onto the new build then reads, rather than the setting.
     const vscode = vscodeSettingsPath({ home: resolve(home), osHome: homedir(), platform: process.platform, env: process.env });
 
@@ -200,7 +200,7 @@ describe('hub entry point', () => {
     const server = createServer((_req, res) => res.end(JSON.stringify({ hub: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid })));
 
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'old', configDir: resolve(home, 'running'), execPath: process.execPath, port: (server.address() as AddressInfo).port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     let installed: Awaited<ReturnType<typeof launch>['exited']>;
@@ -215,9 +215,9 @@ describe('hub entry point', () => {
     expect(installed.stderr).toBe('');
     expect(installed.code).toBe(0);
     expect(installed.stdout).toBe(`Installed hub build ${buildOf(join(dist, 'hub.js'))} in ${hubBundlePath(home)}.\nConfig folder: ${resolve(home, 'running')}.\nThe running hub (pid ${process.pid}, build old) restarts onto it once it is quiet; hub.js restart waits for that.\n`);
-    expect(JSON.parse(readFileSync(join(switchboardHome(home), 'config.json'), 'utf8'))).toEqual({ configDir: resolve(home, 'running') });
+    expect(JSON.parse(readFileSync(join(switchboardFolderOf(home), 'config.json'), 'utf8'))).toEqual({ configDir: resolve(home, 'running') });
     expect(readFileSync(hubBundlePath(home), 'utf8')).toBe(readFileSync(join(dist, 'hub.js'), 'utf8'));
-    expect(JSON.parse(readFileSync(join(switchboardHome(home), 'holder', 'current.json'), 'utf8'))).toEqual({ build: holderBuild });
+    expect(JSON.parse(readFileSync(join(switchboardFolderOf(home), 'holder', 'current.json'), 'utf8'))).toEqual({ build: holderBuild });
 
     const again = await launch(join(dist, 'hub.js'), {}, ['install']).exited;
 
@@ -235,7 +235,7 @@ describe('hub entry point', () => {
     const first = await launch(join(dist, 'hub.js'), {}, ['install', '--wait']).exited;
 
     // No hub runs, so there is nothing to wait for.
-    expect(first).toMatchObject({ code: 0, stderr: '', stdout: `Installed hub build ${buildOf(join(dist, 'hub.js'))} in ${hubBundlePath(home)}.\nConfig folder: ${switchboardHome(home)}.\n` });
+    expect(first).toMatchObject({ code: 0, stderr: '', stdout: `Installed hub build ${buildOf(join(dist, 'hub.js'))} in ${hubBundlePath(home)}.\nConfig folder: ${switchboardFolderOf(home)}.\n` });
 
     launch(hubBundlePath(home), {}, ['--idle-ms=60000']);
 
@@ -244,7 +244,7 @@ describe('hub entry point', () => {
     try {
       const same = await launch(join(dist, 'hub.js'), {}, ['install', '--wait']).exited;
 
-      expect(same).toMatchObject({ code: 0, stdout: `Already installed: hub build ${before.build} in ${hubBundlePath(home)}.\nConfig folder: ${switchboardHome(home)}.\n` });
+      expect(same).toMatchObject({ code: 0, stdout: `Already installed: hub build ${before.build} in ${hubBundlePath(home)}.\nConfig folder: ${switchboardFolderOf(home)}.\n` });
       expect(record()?.token).toBe(before.token);
 
       writeBuildFolder(dist, `${shim}// another build\n`);

@@ -5,7 +5,7 @@ import type { FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
-import { sessionFolderKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardHome, ticketRoot } from '@switchboard/core';
+import { sessionFolderKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
 import { SESSION_ENDED, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import { reportInput, reportTools } from '@switchboard/core';
 import type { FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
@@ -169,7 +169,7 @@ export interface AppOptions {
   home: string;
   /** Source kinds registered before loading the modules in settings; the built-ins when omitted. */
   sourcePlugins?: readonly SourcePlugin[];
-  /** The folder holding settings.json; the Switchboard home when left out. */
+  /** The folder holding settings.json; the Switchboard folder when left out. */
   configDir?: string;
   log(line: string, level?: LogLevel): void;
   /** The Code Mode idle limit (`--code-mode-idle-ms`); 1 hour when left out. */
@@ -187,16 +187,16 @@ export interface AppOptions {
 
 /** Opens the store, loads configuration, and runs the core for the hub process. */
 export async function createHubApp(options: AppOptions): Promise<HubApp & { runtime: Runtime; activity: Activity; routes: readonly RouteHandler[] }> {
-  const home = switchboardHome(options.home);
-  const configDir = options.configDir ?? home;
+  const switchboardFolder = switchboardFolderOf(options.home);
+  const configDir = options.configDir ?? switchboardFolder;
 
   mkdirSync(configDir, { recursive: true });
 
-  const store = Store.open(join(home, 'switchboard.db'));
+  const store = Store.open(join(switchboardFolder, 'switchboard.db'));
   // The hub's running operations, which the restart onto a new build waits for (architecture.md § Hub lifecycle).
   const activity = new Activity();
 
-  markHubLog(home);
+  markHubLog(switchboardFolder);
   const plugins = new PluginRegistry(options.home, undefined, options.sourcePlugins);
   // The providers settings.json is checked against: those the runtime registers.
   const providers = BUILT_IN_PROVIDERS;
@@ -204,7 +204,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   await plugins.use(filePluginPaths(read, providers) ?? []);
   let config = configOf(read, providers, undefined, store.work.homeRepos(), plugins.current);
   const deps: RuntimeDeps = {
-    userHome: options.home,
+    home: options.home,
     configDir,
     store,
     exec: spawnExec,
@@ -223,7 +223,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     reports: reportTools(),
     claudeSettings: claudeSettingsPath(homedir(), process.env),
     // Codex reads CODEX_HOME when the operator set it, else ~/.codex.
-    codex: { home: process.env['CODEX_HOME'] || join(homedir(), '.codex'), env: {} },
+    codex: { codexHome: process.env['CODEX_HOME'] || join(homedir(), '.codex'), env: {} },
     log: (line, level) => options.log(labelSessions(line, (id) => store.sessions.session(id)?.workItemId ?? null), level),
     activity,
     ...(options.codeModeIdleMs === undefined ? {} : { codeModeIdleMs: options.codeModeIdleMs }),
@@ -412,7 +412,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       return { snapshot, list: listView(snapshot, inputs.now, windows) };
     },
     onBuilt: (built) => published(built),
-    worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(home, 'switchboard.db'), windows } },
+    worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(switchboardFolder, 'switchboard.db'), windows } },
     now: deps.now,
     log: deps.log,
   });
@@ -526,7 +526,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     adapters: changed => [new CodexConversationAdapter({ server: runtime.codexServer, runner: runtime.codexAppServer, store, now: deps.now, newId: randomUUID, log: deps.log, requestsChanged: () => conversation.sessionsChanged(), providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }) }, changed)],
     store,
     pageScopes: scopes,
-    switchboardHome: home,
+    switchboardFolder: switchboardFolder,
     artifactTagged: (cwd, real) => {
       void learnExplorerFolder(explorer, cwd, real).then(
         (learned) => learned && deps.log(`explorer: learned the ignored folder of ${real}`),
@@ -667,8 +667,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     rowPaste: async (workItemId, label) => {
       const paste = listRowOf(views().list, workItemId)?.pastes.find((one) => one.label === label);
 
-      // Read as the approval draft is: the one file, never in the Switchboard home (architecture.md § Web page).
-      return paste === undefined ? null : pasteText(paste.file, [home]);
+      // Read as the approval draft is: the one file, never in the Switchboard folder (architecture.md § Web page).
+      return paste === undefined ? null : pasteText(paste.file, [switchboardFolder]);
     },
   });
   /** A finished build: windows bound to a new work item start from empty, and every stream gets the new views. */
@@ -950,7 +950,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       const report = row === null ? null : pageReportOf(row);
 
       // A file that is one of the work item's artifacts opens as that artifact's tab on the page.
-      return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts), files: report === null ? [] : [report], never: [home] }, target, (real) => conversation.pageArtifactAt(key, real));
+      return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts), files: report === null ? [] : [report], never: [switchboardFolder] }, target, (real) => conversation.pageArtifactAt(key, real));
     }),
     handleArtifact(ARTIFACT, (name, { key }) => conversation.artifactFile(key, name)),
   ];
@@ -986,7 +986,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   ];
   const browser: PageBrowser = {
     iframeEnabled: () => config.settings.web.iframeBrowser,
-    download: (origin) => browserExtensionZip(join(home, 'web'), origin),
+    download: (origin) => browserExtensionZip(join(switchboardFolder, 'web'), origin),
   };
 
   return {
@@ -1108,8 +1108,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     page: {
       access: new PageAccess(store.access, deps.now),
       remote: () => remote,
-      hubLog: (lines, name) => readLog(home, name, lines),
-      asset: (name) => pageAsset(name, home),
+      hubLog: (lines, name) => readLog(switchboardFolder, name, lines),
+      asset: (name) => pageAsset(name, switchboardFolder),
       opened: (installed, _remote, signIn) => {
         const key = scopes.openPage();
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PolledTicket } from '../../sources/source.js';
 import { MESSAGES } from '../flow.js';
 import { resumesHeld } from '../../list/group.js';
-import { Harness, homeIdentity, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
+import { Harness, homeRepositoryIdentity, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
 import { CONTRACT, FINISHING_REPORTS, only } from './flowFixtures.js';
 
 describe('limits and the one-session-in-a-turn rule', () => {
@@ -317,11 +317,11 @@ describe('ad-hoc', () => {
 describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
   function patterned(): Harness {
     const h = new Harness({ playbooks: playbooks(undefined, { 'dev:repo': { description: 'Name the repository', autoStart: true, workdir: 'repoRoot', template: '{{ticket.repo}} {{ticket.number}} {{ticket.ref}} {{ticket.sourceKey}}' } }) });
-    h.settings.sources['github'] = { ...h.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'Acme/Widgets' }, identity: homeIdentity('acme/widgets') };
+    h.settings.sources['github'] = { ...h.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'Acme/Widgets' }, identity: homeRepositoryIdentity('acme/widgets') };
     return h;
   }
 
-  it("starts a home-repository ticket in the pattern's root and fills {{ticket.repo}} and {{ticket.number}}", () => {
+  it("starts a Switchboard folder-repository ticket in the pattern's root and fills {{ticket.repo}} and {{ticket.number}}", () => {
     const h = patterned();
     const [triage] = h.poll({ ...issue('18941'), number: '18941', repo: 'acme/widgets' });
     const [start] = h.triaged(triage, 'dev:repo');

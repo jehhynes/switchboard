@@ -1,4 +1,4 @@
-import { NODE_NAME, scriptHome } from '@switchboard/core';
+import { NODE_NAME, scriptFolder } from '@switchboard/core';
 
 /** How far up the process tree the Codex process may be: a shell, then Codex (GC M40). */
 export const PID_WALK_HOPS = 3;
@@ -16,7 +16,7 @@ export const CONTRACT_TIMEOUT_SECONDS = 10;
 export const CODEX_HOOK_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'PostToolUse', 'Stop', 'SessionEnd'] as const;
 
 /**
- * The Codex hook writer, installed as `<switchboard home>/codex-hook.mjs`. For a thread that a run record in `codex/` names, it writes `activity/<thread id>.json` beside itself,
+ * The Codex hook writer, installed as `<Switchboard folder>/codex-hook.mjs`. For a thread that a run record in `codex/` names, it writes `activity/<thread id>.json` beside itself,
  * with the identity of the Codex process that ran the hook, found once per turn and kept for the turn's later events. It always
  * exits 0 and prints nothing.
  */
@@ -221,24 +221,24 @@ function runsScript(hook: unknown, scriptPath: string): boolean {
   return !/\s/.test(node) && NODE_NAME.test(node);
 }
 
-/** The Switchboard home of an entry that runs a Switchboard script from a home other than this hub's, or null. */
-function otherHome(hook: unknown, own: readonly string[]): string | null {
+/** The Switchboard folder of an entry that runs a Switchboard script from a Switchboard folder other than this hub's, or null. */
+function otherFolder(hook: unknown, own: readonly string[]): string | null {
   const parts = isRecord(hook) && typeof hook['command'] === 'string' ? /^(\S+) "([^"]+)"$/.exec(hook['command']) : null;
 
-  return parts === null || !NODE_NAME.test(parts[1]!) || own.includes(parts[2]!) ? null : scriptHome(parts[2]!);
+  return parts === null || !NODE_NAME.test(parts[1]!) || own.includes(parts[2]!) ? null : scriptFolder(parts[2]!);
 }
 
 /**
  * The hooks.json text with Switchboard's entries added, `{unchanged: true}` when all are there, or why the file is left alone.
  * Other hooks are kept as they are; an earlier Switchboard entry, found by its script, with another Node.js or other settings is replaced in place.
- * An entry that runs a script of another Switchboard home whose hub is gone (`stale`) is removed, with its group when nothing else is left in it.
+ * An entry that runs a script of another Switchboard folder whose hub is gone (`stale`) is removed, with its group when nothing else is left in it.
  */
 export function planCodexHooks(
   text: string | null,
   hookPath: string,
   contractPath: string,
   nodePath: string,
-  stale: (home: string) => boolean = () => false,
+  stale: (switchboardFolder: string) => boolean = () => false,
 ): { text: string } | { unchanged: true } | { error: string } {
   let root: Record<string, unknown> = {};
 
@@ -268,9 +268,9 @@ export function planCodexHooks(
   ];
   let changed = false;
   const isStale = (hook: unknown) => {
-    const home = otherHome(hook, [hookPath, contractPath]);
+    const switchboardFolder = otherFolder(hook, [hookPath, contractPath]);
 
-    return home !== null && stale(home);
+    return switchboardFolder !== null && stale(switchboardFolder);
   };
 
   for (const [event, groups] of Object.entries(hooks)) {

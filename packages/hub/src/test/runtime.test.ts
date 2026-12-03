@@ -712,7 +712,7 @@ describe('Runtime', () => {
         return ok(JSON.stringify(roster));
       },
       now: () => now,
-      home: join(home, '.switchboard'),
+      switchboardFolder: join(home, '.switchboard'),
       claudeSettings: join(home, '.claude', 'settings.json'),
       hooks: () => true,
       nodePath: () => 'node',
@@ -786,7 +786,7 @@ describe('Runtime', () => {
   });
 
   it('leaves a marker reading that needs the roster read to it, without changing the session', async () => {
-    const real = new ExternalSessionRunner({ claudePath: () => 'claude', exec: async () => ({ code: 0, stdout: '[]', stderr: '', missing: false, timedOut: false }), now: () => T0, home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
+    const real = new ExternalSessionRunner({ claudePath: () => 'claude', exec: async () => ({ code: 0, stdout: '[]', stderr: '', missing: false, timedOut: false }), now: () => T0, switchboardFolder: home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
     const roster = deferred();
     let reads = 0;
     const runner: SessionRunner = Object.assign(Object.create(real) as SessionRunner, {

@@ -14,7 +14,7 @@ describe('parseHolderRecord', () => {
 });
 
 describe('holderLockAddress', () => {
-  it('names a pipe per home on Windows, ignoring case, and a socket in the home elsewhere', () => {
+  it('names a pipe per Switchboard folder on Windows, ignoring case, and a socket in the Switchboard folder elsewhere', () => {
     expect(holderLockAddress('C:\\Users\\a\\.switchboard', 'win32')).toMatch(/^\\\\\.\\pipe\\switchboard-holder-[0-9a-f]{16}$/);
     expect(holderLockAddress('C:\\Users\\a\\.switchboard', 'win32')).toBe(holderLockAddress('c:\\users\\A\\.switchboard', 'win32'));
     expect(holderLockAddress('C:\\Users\\a\\.switchboard', 'win32')).not.toBe(holderLockAddress('C:\\Users\\b\\.switchboard', 'win32'));

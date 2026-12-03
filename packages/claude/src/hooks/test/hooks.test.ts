@@ -81,7 +81,7 @@ describe('planHooks', () => {
     expect(settings.hooks.Stop).toEqual([{ hooks: [check] }, { hooks: [wrapped] }, { hooks: [ENTRY] }]);
   });
 
-  it('removes the entries of another Switchboard home whose hub is gone, and keeps those of a running hub and of Ground Control', () => {
+  it('removes the entries of another Switchboard folder whose hub is gone, and keeps those of a running hub and of Ground Control', () => {
     const gone = 'C:/Temp/sb-live-home-a/.switchboard';
     const live = 'D:/acceptance/.switchboard';
     const entry = (script: string) => ({ type: 'command', command: 'node', args: [script], async: true, timeout: 5 });
@@ -95,7 +95,7 @@ describe('planHooks', () => {
       },
     };
     const asked: string[] = [];
-    const plan = planHooks(JSON.stringify(existing), HOOK, CONTRACT_HOOK, 'node', (home) => (asked.push(home), home !== live)) as { text: string };
+    const plan = planHooks(JSON.stringify(existing), HOOK, CONTRACT_HOOK, 'node', (switchboardFolder) => (asked.push(switchboardFolder), switchboardFolder !== live)) as { text: string };
     const hooks = JSON.parse(plan.text).hooks;
 
     expect(hooks.Stop).toEqual([{ hooks: [gc] }, { hooks: [entry(`${live}/hook.mjs`)] }, { hooks: [ENTRY] }]);
@@ -104,7 +104,7 @@ describe('planHooks', () => {
     expect(hooks.PostToolUse).toEqual([{ matcher: 'Write', hooks: [{ type: 'command', command: 'fmt' }] }, { matcher: 'AskUserQuestion|ExitPlanMode', hooks: [ENTRY] }]);
     // This hub's own home and Ground Control's are never checked.
     expect([...new Set(asked)].sort()).toEqual([live, gone].sort());
-    expect(planHooks(plan.text, HOOK, CONTRACT_HOOK, 'node', (home) => home !== live)).toEqual({ unchanged: true });
+    expect(planHooks(plan.text, HOOK, CONTRACT_HOOK, 'node', (switchboardFolder) => switchboardFolder !== live)).toEqual({ unchanged: true });
   });
 
   it('refuses malformed settings', () => {

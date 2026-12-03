@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { switchboardHome } from '@switchboard/core';
+import { switchboardFolderOf } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
 import { holdHubLock, releaseHubLock } from '../hubLock.js';
 import { tempHome as makeHome } from '../../test/helpers.js';
@@ -8,7 +8,7 @@ import { tempHome as makeHome } from '../../test/helpers.js';
 function tempHome(): { home: string; remove(): void } {
   const made = makeHome();
 
-  mkdirSync(switchboardHome(made.home), { recursive: true });
+  mkdirSync(switchboardFolderOf(made.home), { recursive: true });
 
   return made;
 }
@@ -34,7 +34,7 @@ describe('holdHubLock', () => {
     }
   });
 
-  it('gives separate homes separate locks', async () => {
+  it('gives separate folders separate locks', async () => {
     const one = tempHome();
     const two = tempHome();
 

@@ -61,7 +61,7 @@ describe('ConversationService artifacts', () => {
       hooks: () => true,
       now: () => NOW,
       newId: () => 'id',
-      switchboardHome: join(dir, 'home'),
+      switchboardFolder: join(dir, 'home'),
       artifactTagged: (cwd, real) => tagged.push([cwd, real]),
       log: (line) => logged.push(line),
     }));
@@ -129,7 +129,7 @@ describe('ConversationService artifacts', () => {
     expect(logged).toEqual(expect.arrayContaining([
       'session s2: artifact tag "plans/missing.md" ignored: no such file',
       'session s2: artifact tag ".git/config" ignored: in a .git folder',
-      `session s2: artifact tag ${JSON.stringify(join(real, 'home', 'hub.json'))} ignored: in the Switchboard home`,
+      `session s2: artifact tag ${JSON.stringify(join(real, 'home', 'hub.json'))} ignored: in the Switchboard folder`,
       'session s2: artifact tag ".wip/artifacts/w2/chat/copy.md" ignored: in the artifact folder, which lists it already',
       'session s2: artifact tag "plans" ignored: not a file',
     ]));
@@ -157,7 +157,7 @@ describe('ConversationService artifacts', () => {
     expect(served('@1/summary.md')).toEqual({ path: report, mime: 'text/markdown; charset=utf-8', sandboxed: false, fd: expect.any(Number), size: readFileSync(report).length });
     expect(served('@2/page.html')).toMatchObject({ path: page, sandboxed: true });
     expect(served('@2/page/a.png')).toMatchObject({ path: join(real, 'w12', 'plans', 'page', 'a.png'), mime: 'image/png', size: 0 });
-    // The operator's decision: any file under the tagged file's folder, never .git, the Switchboard home, or a parent segment.
+    // The operator's decision: any file under the tagged file's folder, never .git, the Switchboard folder, or a parent segment.
     expect(served('@2/secret.txt')).toMatchObject({ path: join(real, 'w12', 'plans', 'secret.txt') });
     expect(service.artifactFile(mine.key, '@2/page/../secret.txt')).toBeNull();
     expect(service.artifactFile(mine.key, '@2/../.git/config')).toBeNull();

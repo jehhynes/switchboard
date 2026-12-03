@@ -9,7 +9,7 @@ export interface LinkContext {
   /** The name the link was reported or found with. */
   label: string;
   /** Item `number` of repository `repo` (`owner/name`, lowercase) as rows name it (PRD R27), and whether a source's label stands for the repository. */
-  repoKey(repo: string, number: string): { key: string; home: boolean };
+  repoKey(repo: string, number: string): { key: string; homeRepository: boolean };
 }
 
 /** How a row shows a link (PRD R52). */
@@ -61,7 +61,7 @@ export function linkKey(url: string, kinds: Registry<LinkKind> = linkKinds): str
 }
 
 /** A context without source labels, for asking what a link is rather than drawing it. */
-const PLAIN: LinkContext = { label: '', repoKey: (repo, number) => ({ key: `${repo}#${number}`, home: false }) };
+const PLAIN: LinkContext = { label: '', repoKey: (repo, number) => ({ key: `${repo}#${number}`, homeRepository: false }) };
 
 /** Whether a registered kind shows the URL as a pull request. */
 export function isPullRequest(url: string, kinds: Registry<LinkKind> = linkKinds): boolean {

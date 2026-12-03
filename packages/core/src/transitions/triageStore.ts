@@ -123,7 +123,7 @@ export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'p
       const ticket = records.attempt === null ? null : triageTicket(store, records.attempt);
       const playbook = config.playbooks.get(event.playbook) ?? null;
 
-      return write(store, triageSucceeded({ ...records, item, playbook, repo: ticket?.repo ?? '', home: ticket === null ? '' : homeRepo(config.sources[ticket.source]) }, event, now), status);
+      return write(store, triageSucceeded({ ...records, item, playbook, repo: ticket?.repo ?? '', homeRepository: ticket === null ? '' : homeRepo(config.sources[ticket.source]) }, event, now), status);
     }
     case 'triage-failed':
       return write(store, triageFailed({ ...records, item }, event, now), status);

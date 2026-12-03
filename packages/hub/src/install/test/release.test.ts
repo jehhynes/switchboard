@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { hubBundlePath, switchboardHome } from '@switchboard/core';
+import { hubBundlePath, switchboardFolderOf } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lockAddress } from '../../lifecycle/processLock.js';
@@ -52,14 +52,14 @@ function writeRelease(parts: Record<string, string[]>): void {
   writeFileSync(join(dist, 'release.json'), JSON.stringify({ parts: Object.fromEntries(Object.entries(parts).map(([name, files]) => [name, Object.fromEntries(files.map((file) => [file, sha256(file)]))])) }));
 }
 
-const web = (): string => join(switchboardHome(home), 'web');
-const current = (): unknown => JSON.parse(readFileSync(join(switchboardHome(home), 'holder', 'current.json'), 'utf8'));
+const web = (): string => join(switchboardFolderOf(home), 'web');
+const current = (): unknown => JSON.parse(readFileSync(join(switchboardFolderOf(home), 'holder', 'current.json'), 'utf8'));
 
-/** Asserts the home still holds the release installed by `build(HOLDER_A, 'hub one')`, and no staged copy. */
+/** Asserts the Switchboard folder still holds the release installed by `build(HOLDER_A, 'hub one')`, and no staged copy. */
 function expectFirstRelease(): void {
   expect(readFileSync(hubBundlePath(home), 'utf8')).toBe('hub one');
   expect(current()).toEqual({ build: HOLDER_A });
-  expect(readdirSync(join(switchboardHome(home), 'staging'))).toEqual([]);
+  expect(readdirSync(join(switchboardFolderOf(home), 'staging'))).toEqual([]);
 }
 
 beforeEach(() => {
@@ -79,11 +79,11 @@ describe('installRelease', () => {
     expect(await installRelease(dist, home)).toEqual({ hub: true });
     expect(readFileSync(hubBundlePath(home), 'utf8')).toBe('hub one');
     expect(current()).toEqual({ build: HOLDER_A });
-    expect(readFileSync(join(switchboardHome(home), 'holder', HOLDER_A, 'node_modules', 'node-pty', 'pty.node'), 'utf8')).toBe('binary');
+    expect(readFileSync(join(switchboardFolderOf(home), 'holder', HOLDER_A, 'node_modules', 'node-pty', 'pty.node'), 'utf8')).toBe('binary');
     expect(readFileSync(join(web(), 'mermaid.min.js'), 'utf8')).toBe('mermaid');
     expect(readFileSync(join(web(), 'diff', DIFF, 'diff.js'), 'utf8')).toBe('diff');
     expect(readFileSync(join(web(), 'chrome', 'manifest.json'), 'utf8')).toBe('{"manifest_version":3}');
-    expect(readdirSync(join(switchboardHome(home), 'staging'))).toEqual([]);
+    expect(readdirSync(join(switchboardFolderOf(home), 'staging'))).toEqual([]);
 
     expect(await installRelease(dist, home)).toEqual({ hub: false });
 
@@ -96,12 +96,12 @@ describe('installRelease', () => {
   it("keeps a running holder's build folder when it switches to a new holder build", async () => {
     build(HOLDER_A, 'hub one');
     await installRelease(dist, home);
-    writeFileSync(recordPath(switchboardHome(home)), JSON.stringify({ protocol: 1, build: HOLDER_A, port: 1234, token: 't', pid: process.pid, startedAt: '2026-01-01T00:00:00Z' }));
+    writeFileSync(recordPath(switchboardFolderOf(home)), JSON.stringify({ protocol: 1, build: HOLDER_A, port: 1234, token: 't', pid: process.pid, startedAt: '2026-01-01T00:00:00Z' }));
 
     build(HOLDER_B, 'hub two');
     expect(await installRelease(dist, home)).toEqual({ hub: true });
     expect(current()).toEqual({ build: HOLDER_B });
-    expect(readFileSync(join(switchboardHome(home), 'holder', HOLDER_A, 'holder.js'), 'utf8')).toBe(`holder ${HOLDER_A}`);
+    expect(readFileSync(join(switchboardFolderOf(home), 'holder', HOLDER_A, 'holder.js'), 'utf8')).toBe(`holder ${HOLDER_A}`);
   });
 
   it.each(Object.keys(PARTS))('refuses a release without its %s part and leaves the installed release in place', async (part) => {
@@ -112,7 +112,7 @@ describe('installRelease', () => {
 
     expect(await installRelease(dist, home)).toEqual({ error: expect.stringMatching(new RegExp(`^The release in .* does not carry .+\\.$`)) as unknown });
     expectFirstRelease();
-    expect(existsSync(join(switchboardHome(home), 'holder', HOLDER_B))).toBe(false);
+    expect(existsSync(join(switchboardFolderOf(home), 'holder', HOLDER_B))).toBe(false);
   });
 
   it('refuses a release whose listed file is missing or changed, before it changes anything installed', async () => {
@@ -123,7 +123,7 @@ describe('installRelease', () => {
 
     expect(await installRelease(dist, home)).toEqual({ error: `The release in ${dist} is incomplete: holder/node_modules/node-pty/pty.node is missing or differs from release.json.` });
     expectFirstRelease();
-    expect(existsSync(join(switchboardHome(home), 'holder', HOLDER_B))).toBe(false);
+    expect(existsSync(join(switchboardFolderOf(home), 'holder', HOLDER_B))).toBe(false);
 
     build(HOLDER_B, 'hub two');
     writeFileSync(join(dist, 'diff', 'diff.js'), 'diff changed');
@@ -182,15 +182,15 @@ describe('installRelease', () => {
 
   it('removes a staging folder an ended install left', async () => {
     build(HOLDER_A, 'hub one');
-    mkdirSync(join(switchboardHome(home), 'staging', '999999999', 'holder'), { recursive: true });
+    mkdirSync(join(switchboardFolderOf(home), 'staging', '999999999', 'holder'), { recursive: true });
 
     expect(await installRelease(dist, home)).toEqual({ hub: true });
-    expect(readdirSync(join(switchboardHome(home), 'staging'))).toEqual([]);
+    expect(readdirSync(join(switchboardFolderOf(home), 'staging'))).toEqual([]);
   });
 });
 
 describe('one install at a time', () => {
-  const refused = (): string => `Another install into ${switchboardHome(home)} is running. Run this one again when it ends.`;
+  const refused = (): string => `Another install into ${switchboardFolderOf(home)} is running. Run this one again when it ends.`;
 
   it('refuses a second install started while one runs, leaving a hub and holder from one release', async () => {
     const first = join(root, 'first');
@@ -203,7 +203,7 @@ describe('one install at a time', () => {
 
     expect(results).toEqual([{ hub: true }, { error: refused() }]);
     expectFirstRelease();
-    expect(existsSync(join(switchboardHome(home), 'holder', HOLDER_B))).toBe(false);
+    expect(existsSync(join(switchboardFolderOf(home), 'holder', HOLDER_B))).toBe(false);
 
     // Once the first has ended, the lock is free.
     expect(await installRelease(dist, home)).toEqual({ hub: true });
@@ -219,11 +219,11 @@ describe('one install at a time', () => {
 
   it('refuses while another process holds the lock, and installs once that process is killed', async () => {
     build(HOLDER_A, 'hub one');
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
 
     // Hex-encoded, since Linux's abstract socket address starts with a NUL, which a command line cannot carry. On macOS the lock is a file
     // opened with O_EXLOCK (0x20).
-    const address = Buffer.from(lockAddress(switchboardHome(home), 'release-install')).toString('hex');
+    const address = Buffer.from(lockAddress(switchboardFolderOf(home), 'release-install')).toString('hex');
     const hold = process.platform === 'darwin'
       ? "const fs = require('node:fs'); fs.openSync(Buffer.from(process.argv[1], 'hex').toString(), fs.constants.O_RDWR | fs.constants.O_CREAT | 0x20); console.log('held'); setInterval(() => {}, 60_000)"
       : "require('node:net').createServer().listen(Buffer.from(process.argv[1], 'hex').toString(), () => console.log('held'))";

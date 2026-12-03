@@ -48,11 +48,11 @@ export function writeBuildFolder(dist: string, hub: string, holderBuild = '01234
   writeFileSync(join(dist, 'release.json'), JSON.stringify({ parts: Object.fromEntries(Object.entries(RELEASE_PARTS).map(([part, names]) => [part, Object.fromEntries(names.map((file) => [file, sha256(file)]))])) }));
 }
 
-/** The temporary home of the test that runs now. */
+/** The temporary Switchboard folder of the test that runs now. */
 export let home: string;
 const children: ChildProcess[] = [];
 
-/** Gives each test a temporary home, prints its hub log when the test fails, and ends the processes it started before removing it. */
+/** Gives each test a temporary Switchboard folder, prints its hub log when the test fails, and ends the processes it started before removing it. */
 export function useTestHome(): void {
   beforeEach(() => {
     home = mkdtempSync(join(tmpdir(), 'switchboard-app-'));
@@ -118,8 +118,8 @@ export function withoutRealAgents(): Record<string, string | undefined> {
 }
 
 export function launch(entry: string, extra: Record<string, string | undefined>, args: string[]): { child: ChildProcess; exited: Promise<{ code: number | null; stdout: string; stderr: string; pid: number | undefined }> } {
-  // CLAUDE_CONFIG_DIR and CODEX_HOME keep hook installation inside the temporary home. PATH holds only a folder with Node.js alone and, on
-  // Windows, System32, so the hub runs no real Claude or Codex: an orphaned Codex app-server from the hook trust exchange held <home>/.codex
+  // CLAUDE_CONFIG_DIR and CODEX_HOME keep hook installation inside the temporary Switchboard folder. PATH holds only a folder with Node.js alone and, on
+  // Windows, System32, so the hub runs no real Claude or Codex: an orphaned Codex app-server from the hook trust exchange held <Switchboard folder>/.codex
   // past the cleanup.
   const env: Record<string, string | undefined> = { ...withoutRealAgents(), CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex'), ...extra };
 
@@ -151,7 +151,7 @@ export function record(): HubRecord | null {
   }
 }
 
-/** The test home's hub log, or a note that there is none, for a failure message. */
+/** The test Switchboard folder's hub log, or a note that there is none, for a failure message. */
 export function hubLog(): string {
   try {
     return `hub.log:\n${readFileSync(hubLogPath(home), 'utf8')}`;
@@ -203,7 +203,7 @@ export async function until<T>(check: () => T | null, within = 10_000): Promise<
   throw new Error('condition not met in time');
 }
 
-/** Stop the hub and wait for its process to release the test home. */
+/** Stop the hub and wait for its process to release the test Switchboard folder. */
 export async function stopAndWait(): Promise<void> {
   const pid = record()?.pid;
 

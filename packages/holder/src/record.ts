@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { join, resolve, win32 } from 'node:path';
 
-/** Contents of `holder.json` in the Switchboard home: how a client reaches the running terminal holder. */
+/** Contents of `holder.json` in the Switchboard folder: how a client reaches the running terminal holder. */
 export interface HolderRecord {
   protocol: number;
   build: string;
@@ -14,19 +14,19 @@ export interface HolderRecord {
 export const RECORD_FILE = 'holder.json';
 export const LOG_FILE = 'holder.log';
 
-export function recordPath(home: string): string {
-  return join(home, RECORD_FILE);
+export function recordPath(switchboardFolder: string): string {
+  return join(switchboardFolder, RECORD_FILE);
 }
 
-/** The single-instance lock of a Switchboard home's holder: a named pipe on Windows, a socket file elsewhere. */
-export function holderLockAddress(home: string, platform: NodeJS.Platform = process.platform): string {
+/** The single-instance lock of a Switchboard folder's holder: a named pipe on Windows, a socket file elsewhere. */
+export function holderLockAddress(switchboardFolder: string, platform: NodeJS.Platform = process.platform): string {
   if (platform === 'win32') {
-    const key = createHash('sha256').update(win32.resolve(home).toLowerCase()).digest('hex').slice(0, 16);
+    const key = createHash('sha256').update(win32.resolve(switchboardFolder).toLowerCase()).digest('hex').slice(0, 16);
 
     return `\\\\.\\pipe\\switchboard-holder-${key}`;
   }
 
-  return join(resolve(home), 'holder.sock');
+  return join(resolve(switchboardFolder), 'holder.sock');
 }
 
 const isInteger = (value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): value is number => typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;

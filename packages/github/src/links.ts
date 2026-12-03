@@ -46,9 +46,9 @@ export const githubIssue: LinkKind = {
   },
   view(url, context) {
     const { repo, number } = githubItem(url, 'issues')!;
-    const { key, home } = context.repoKey(repo, number);
+    const { key, homeRepository } = context.repoKey(repo, number);
 
     // GitHub's mark stands for a source's label, such as `gh`, as on the ticket key; a repository's prefix stays.
-    return { kind: 'issue', rowLabel: key, badge: home ? number : key, glyph: GITHUB_GLYPH, tabLabel: `#${number}`, color: GITHUB_COLOR };
+    return { kind: 'issue', rowLabel: key, badge: homeRepository ? number : key, glyph: GITHUB_GLYPH, tabLabel: `#${number}`, color: GITHUB_COLOR };
   },
 };

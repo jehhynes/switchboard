@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { homeRepo, repoOf, repoRoots, ticketRoot } from '../repo.js';
-import { homeIdentity, settings } from '../../transitions/test/flowHarness.js';
+import { homeRepositoryIdentity, settings } from '../../transitions/test/flowHarness.js';
 
 function withGithub(repoRoot: string) {
   const value = settings();
-  value.sources['github'] = { ...value.sources['github']!, repoRoot, options: { repo: 'acme/widgets' }, identity: homeIdentity('acme/widgets') };
+  value.sources['github'] = { ...value.sources['github']!, repoRoot, options: { repo: 'acme/widgets' }, identity: homeRepositoryIdentity('acme/widgets') };
   return value;
 }
 
@@ -37,7 +37,7 @@ describe('ticketRoot (PRD R16, R21)', () => {
 
   it("refuses a repository in another source that resolves to the same root, and allows the same repository in two sources", () => {
     const value = withGithub('D:/git/widgets');
-    value.sources['personal'] = { ...value.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'work-login/switchboard' }, identity: homeIdentity('work-login/switchboard') };
+    value.sources['personal'] = { ...value.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'work-login/switchboard' }, identity: homeRepositoryIdentity('work-login/switchboard') };
 
     expect(ticketRoot(value, { source: 'personal', repo: 'bob/widgets', repoRoot: '' }, { personal: ['bob/widgets'] })).toEqual({ error: 'bob/widgets and acme/widgets both resolve to D:/git/widgets; add {owner} to the repo root patterns.' });
     expect(ticketRoot(value, ticket(''), { personal: ['bob/widgets'] })).toEqual({ error: 'acme/widgets and bob/widgets both resolve to D:/git/widgets; add {owner} to the repo root patterns.' });

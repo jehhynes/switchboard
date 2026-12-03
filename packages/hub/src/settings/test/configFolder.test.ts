@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { hubConfigPath, switchboardHome, writeHubConfig } from '@switchboard/core';
+import { hubConfigPath, switchboardFolderOf, writeHubConfig } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CONFIG_USAGE, loadConfigFolder, parseJsonc, runConfig, vscodeSettingsPath } from '../configFolder.js';
 import type { ConfigCli, ConfigFolderDeps } from '../configFolder.js';
@@ -47,7 +47,7 @@ describe('vscodeSettingsPath', () => {
 });
 
 describe('loadConfigFolder', () => {
-  it("imports VS Code's switchboard.configDir once, with ~ as the home, and then reads config.json whatever the setting says", () => {
+  it("imports VS Code's switchboard.configDir once, with ~ as the Switchboard folder, and then reads config.json whatever the setting says", () => {
     writeVscode('{\n  // mine\n  "switchboard.configDir": "~/repo/switchboard",\n}');
 
     expect(loadConfigFolder(deps, null)).toEqual({ dir: resolve(home, 'repo', 'switchboard'), source: 'vscode', notices: [] });
@@ -75,16 +75,16 @@ describe('loadConfigFolder', () => {
     expect(loadConfigFolder(deps, join(home, 'flag'))).toEqual({ dir: resolve(home, 'flag'), source: 'file', notices: [] });
   });
 
-  it('falls back to the Switchboard home, and reports a setting it cannot import', () => {
+  it('falls back to the Switchboard folder, and reports a setting it cannot import', () => {
     writeVscode('{"switchboard.configDir": "relative/cfg"}');
 
-    expect(loadConfigFolder(deps, null)).toEqual({ dir: resolve(switchboardHome(home)), source: 'default', notices: ['switchboard.configDir must be an absolute path or start with ~: relative/cfg, so it was not imported.'] });
+    expect(loadConfigFolder(deps, null)).toEqual({ dir: resolve(switchboardFolderOf(home)), source: 'default', notices: ['switchboard.configDir must be an absolute path or start with ~: relative/cfg, so it was not imported.'] });
 
     rmSync(hubConfigPath(home));
     writeVscode('{ not json');
 
-    expect(loadConfigFolder(deps, null)).toEqual({ dir: resolve(switchboardHome(home)), source: 'default', notices: [`${vscodeSettingsPath(deps)} could not be read as JSON, so switchboard.configDir was not imported.`] });
-    expect(stored()).toEqual({ configDir: resolve(switchboardHome(home)) });
+    expect(loadConfigFolder(deps, null)).toEqual({ dir: resolve(switchboardFolderOf(home)), source: 'default', notices: [`${vscodeSettingsPath(deps)} could not be read as JSON, so switchboard.configDir was not imported.`] });
+    expect(stored()).toEqual({ configDir: resolve(switchboardFolderOf(home)) });
   });
 
   it('imports without writing config.json when asked not to persist, as for a dry run', () => {
@@ -94,8 +94,8 @@ describe('loadConfigFolder', () => {
     expect(() => readFileSync(hubConfigPath(home))).toThrow();
   });
 
-  it('refuses a config.json it cannot use rather than import over it or fall back to the Switchboard home', () => {
-    mkdirSync(switchboardHome(home), { recursive: true });
+  it('refuses a config.json it cannot use rather than import over it or fall back to the Switchboard folder', () => {
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     writeFileSync(hubConfigPath(home), '{"configDir": "cfg"}');
     writeVscode('{"switchboard.configDir": "~/vscode"}');
 
@@ -152,7 +152,7 @@ describe('hub.js config', () => {
     expect(got.out).toEqual([`${resolve(home, 'cfg')}\n`]);
   });
 
-  it('sets an existing folder, with ~ as the home, and restarts a running hub that reads another folder only', async () => {
+  it('sets an existing folder, with ~ as the Switchboard folder, and restarts a running hub that reads another folder only', async () => {
     mkdirSync(join(home, 'cfg'));
 
     const idle = fake(null);
@@ -201,7 +201,7 @@ describe('hub.js config', () => {
   });
 
   it('reports a config.json it cannot use, and set replaces it', async () => {
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     writeFileSync(hubConfigPath(home), '{');
 
     const broken = fake(null);

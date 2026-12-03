@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { EXTENSION_PORT, HUB_NAME, PROTOCOL, hubRecordPath, switchboardHome } from '@switchboard/core';
+import { EXTENSION_PORT, HUB_NAME, PROTOCOL, hubRecordPath, switchboardFolderOf } from '@switchboard/core';
 import type { HubRecord } from '@switchboard/core';
 import { listenExtension } from '../routes/extensionPort.js';
 import type { ExtensionPort } from '../routes/extensionPort.js';
@@ -73,7 +73,7 @@ export interface ServeOptions {
 }
 
 export interface RestartOptions {
-  /** The installed bundle, `<home>/.switchboard/hub.js`. */
+  /** The installed bundle, `<home folder>/.switchboard/hub.js`. */
   bundle: string;
   /** Starts the installed bundle as the successor and resolves once it is ready. */
   successor(): Promise<Successor | { error: string }>;
@@ -114,7 +114,7 @@ async function waitForHub(home: string, waitMs: number, wanted: (found: HubRecor
 }
 
 /**
- * Serve the hub for a home, or report the hub already serving it. Only the holder of the hub lock writes or removes
+ * Serve the hub for a Switchboard folder, or report the hub already serving it. Only the holder of the hub lock writes or removes
  * `hub.json`, so concurrent starts leave one hub. Runs until it is stopped, or with `idleMs` until that long passes with no connected client.
  */
 export async function serveHub(options: ServeOptions): Promise<ServeResult> {
@@ -124,7 +124,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
   const log = options.log ?? ((line: string, level: LogLevel = 'info') => process.stdout.write(logLine(new Date(), level, line)));
   const idleMs = options.idleMs;
 
-  mkdirSync(switchboardHome(home), { recursive: true });
+  mkdirSync(switchboardFolderOf(home), { recursive: true });
 
   // A hub restarting onto a new build hands over to its successor; a hub that starts meanwhile waits for that one, since it could
   // take the lock first, and stops waiting once the handover names no running successor.
@@ -237,7 +237,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
   let extension: ExtensionPort | null = null;
 
   if (app !== undefined && extensionPort !== null) {
-    // A taken port, such as one held by a second hub for another home, costs only the Chrome extension.
+    // A taken port, such as one held by a second hub for another Switchboard folder, costs only the Chrome extension.
     extension = await listenExtension(extensionPort, app.extensionRoutes ?? []).catch((error: unknown) => {
       log(`hub: extension port not served on 127.0.0.1:${extensionPort}: ${String(error)}`, 'warn');
 

@@ -48,7 +48,7 @@ describe('linksIn, beyond the GitHub patterns', () => {
 
 describe('linkView', () => {
   const homes: Record<string, string> = { 'acme/app': 'gh' };
-  const context: LinkContext = { label: 'Reported', repoKey: (repo, number) => (homes[repo] === undefined ? { key: `${repo}#${number}`, home: false } : { key: `${homes[repo]} ${number}`, home: true }) };
+  const context: LinkContext = { label: 'Reported', repoKey: (repo, number) => (homes[repo] === undefined ? { key: `${repo}#${number}`, homeRepository: false } : { key: `${homes[repo]} ${number}`, homeRepository: true }) };
 
   it('shows a pull request by its number, whatever follows it', () => {
     expect(linkView('https://github.com/acme/app/pull/63/files', context)).toEqual({ kind: 'pr', rowLabel: 'PR #63', badge: '63', glyph: '\u{ea64}', tabLabel: '#63', color: { dark: '#a371f7', light: '#8250df' } });

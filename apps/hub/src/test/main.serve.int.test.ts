@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { switchboardHome } from '@switchboard/core';
+import { switchboardFolderOf } from '@switchboard/core';
 import { holdHubLock, releaseHubLock } from '@switchboard/hub';
 import { describe, expect, it } from 'vitest';
 import { home, useTestHome, start, record, recorded, status, until, stopAndWait } from './hubProcess.js';
@@ -49,7 +49,7 @@ describe('hub entry point', () => {
     const first = start('--idle-ms=60000', `--config=${imported}`);
 
     expect((await recorded()).configDir).toBe(resolve(imported));
-    expect(JSON.parse(readFileSync(join(switchboardHome(home), 'config.json'), 'utf8'))).toEqual({ configDir: resolve(imported) });
+    expect(JSON.parse(readFileSync(join(switchboardFolderOf(home), 'config.json'), 'utf8'))).toEqual({ configDir: resolve(imported) });
     await stopAndWait();
     expect((await first.exited).code).toBe(0);
 
@@ -67,12 +67,12 @@ describe('hub entry point', () => {
     expect((await second.exited).code).toBe(0);
     await until(() => (record() === null ? true : null));
 
-    writeFileSync(join(switchboardHome(home), 'config.json'), '{');
+    writeFileSync(join(switchboardFolderOf(home), 'config.json'), '{');
 
     const refused = await start('--idle-ms=60000').exited;
 
     expect(refused.code).toBe(1);
-    expect(refused.stderr).toMatch(stamped('error', `hub: did not start: ${join(switchboardHome(home), 'config.json')} is not valid JSON; fix it, or run hub.js config set configDir <folder>`));
+    expect(refused.stderr).toMatch(stamped('error', `hub: did not start: ${join(switchboardFolderOf(home), 'config.json')} is not valid JSON; fix it, or run hub.js config set configDir <folder>`));
     expect(record()).toBeNull();
   }, 60_000);
 
@@ -80,11 +80,11 @@ describe('hub entry point', () => {
     const stop = await start('--stop').exited;
 
     expect(stop.code).toBe(0);
-    expect(stop.stdout).toBe('No hub is running for this home.\n');
+    expect(stop.stdout).toBe('No hub is running for this Switchboard folder.\n');
   });
 
   it('exits 1 when another process holds the lock and no hub answers', async () => {
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
 
     const lock = await holdHubLock(home);
 

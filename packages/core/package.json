@@ -29,14 +29,14 @@
       "default": "./dist/files/byteLimit.js"
     },
     "./answers": {
-      "source": "./src/home/answers.ts",
-      "types": "./dist/home/answers.d.ts",
-      "default": "./dist/home/answers.js"
+      "source": "./src/folders/answers.ts",
+      "types": "./dist/folders/answers.d.ts",
+      "default": "./dist/folders/answers.js"
     },
     "./hubRecord": {
-      "source": "./src/home/hubRecord.ts",
-      "types": "./dist/home/hubRecord.d.ts",
-      "default": "./dist/home/hubRecord.js"
+      "source": "./src/folders/hubRecord.ts",
+      "types": "./dist/folders/hubRecord.d.ts",
+      "default": "./dist/folders/hubRecord.js"
     },
     ".": {
       "source": "./src/index.ts",

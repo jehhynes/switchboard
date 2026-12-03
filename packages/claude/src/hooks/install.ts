@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { hubRunning, stoppedHomes } from '@switchboard/core';
+import { hubRunning, stoppedFolders } from '@switchboard/core';
 import { CONTRACT_HOOK_SOURCE, HOOK_SOURCE, planHooks } from './hooks.js';
 import type { Marker } from './hooks.js';
 
@@ -46,19 +46,19 @@ function writeAtomically(path: string, text: string): void {
 }
 
 /**
- * Writes `<switchboard home>/hook.mjs` and `contract.mjs`, adds their entries to Claude's settings, and removes the entries of other
- * Switchboard homes whose hub does not run (`running`). Returns why settings were left alone, or null.
+ * Writes `<Switchboard folder>/hook.mjs` and `contract.mjs`, adds their entries to Claude's settings, and removes the entries of other
+ * Switchboard folders whose hub does not run (`running`). Returns why settings were left alone, or null.
  */
 export async function installHooks(
-  switchboardHome: string,
+  switchboardFolder: string,
   settingsPath: string,
   nodePath: string,
-  running: (home: string) => Promise<boolean> = hubRunning,
+  running: (switchboardFolder: string) => Promise<boolean> = hubRunning,
 ): Promise<string | null> {
-  const hookPath = join(switchboardHome, 'hook.mjs').replaceAll('\\', '/');
-  const contractPath = join(switchboardHome, 'contract.mjs').replaceAll('\\', '/');
+  const hookPath = join(switchboardFolder, 'hook.mjs').replaceAll('\\', '/');
+  const contractPath = join(switchboardFolder, 'contract.mjs').replaceAll('\\', '/');
 
-  mkdirSync(switchboardHome, { recursive: true });
+  mkdirSync(switchboardFolder, { recursive: true });
 
   for (const [path, source] of [
     [hookPath, HOOK_SOURCE],
@@ -70,7 +70,7 @@ export async function installHooks(
   }
 
   const text = readText(settingsPath);
-  const stopped = await stoppedHomes((stale) => planHooks(text, hookPath, contractPath, nodePath, stale), running);
+  const stopped = await stoppedFolders((stale) => planHooks(text, hookPath, contractPath, nodePath, stale), running);
   const plan = planHooks(text, hookPath, contractPath, nodePath, (other) => stopped.has(other));
 
   if ('error' in plan) {
@@ -161,8 +161,8 @@ function readFolder(dir: string): Map<string, Marker> {
  * Hook markers by native session ID. An unreadable marker is skipped; the next hook event rewrites it. Only files whose stat changed are read
  * again, and inside a {@link markerPass} the folder is read once.
  */
-export function readMarkers(switchboardHome: string): Map<string, Marker> {
-  const dir = join(switchboardHome, 'activity');
+export function readMarkers(switchboardFolder: string): Map<string, Marker> {
+  const dir = join(switchboardFolder, 'activity');
   let markers = pass?.get(dir);
 
   if (markers === undefined) {
@@ -177,12 +177,12 @@ export function readMarkers(switchboardHome: string): Map<string, Marker> {
 export const MARKER_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * Deletes each marker in `<home>/activity` last written more than `MARKER_KEEP_MS` before `now` whose session ID, by file name or content,
+ * Deletes each marker in `<Switchboard folder>/activity` last written more than `MARKER_KEEP_MS` before `now` whose session ID, by file name or content,
  * `known` does not hold. Every Claude session on the computer writes a marker, and only its `SessionEnd` deletes it, so a session that is killed
  * or crashes leaves its marker for good. Returns how many it deleted and how many it could not.
  */
-export function pruneMarkers(switchboardHome: string, known: (sessionId: string) => boolean, now: number): { removed: number; failed: number } {
-  const dir = join(switchboardHome, 'activity');
+export function pruneMarkers(switchboardFolder: string, known: (sessionId: string) => boolean, now: number): { removed: number; failed: number } {
+  const dir = join(switchboardFolder, 'activity');
   const result = { removed: 0, failed: 0 };
   let files: string[];
 

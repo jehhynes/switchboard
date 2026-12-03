@@ -1027,7 +1027,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       describe('restart (architecture.md § Restarting the holder)', () => {
         const INSTALLED = 'cccccccccccccccc';
 
-        /** Installs the build `INSTALLED` in the test home, so the connected holder, of build `b`, is from an older build. */
+        /** Installs the build `INSTALLED` in the test Switchboard folder, so the connected holder, of build `b`, is from an older build. */
         function install(): void {
           mkdirSync(join(home, '.switchboard', 'holder', INSTALLED), { recursive: true });
           writeFileSync(join(home, '.switchboard', 'holder', INSTALLED, 'holder.js'), '');

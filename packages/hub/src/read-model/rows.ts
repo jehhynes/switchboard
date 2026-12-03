@@ -541,10 +541,10 @@ export interface RepoKeys {
  * source's label, the source's own first.
  */
 export function issueKey(source: string, repo: string, number: string, keys: RepoKeys | undefined, link = false): string {
-  const home = issueHome(source, repo, keys, link);
+  const homeRepository = issueHome(source, repo, keys, link);
   const prefix = keys?.prefixes[repo];
 
-  return home !== undefined ? `${sourceLabel(home)} ${number}` : prefix === undefined ? `${repo}#${number}` : `${prefix} ${number}`;
+  return homeRepository !== undefined ? `${sourceLabel(homeRepository)} ${number}` : prefix === undefined ? `${repo}#${number}` : `${prefix} ${number}`;
 }
 
 /** The source whose label {@link issueKey} names an issue by, a GitHub source, or undefined where a prefix or `owner/name` names it. */
@@ -832,7 +832,7 @@ export function errorNotices(snapshot: Snapshot): Notice[] {
   ];
 }
 
-/** What an unconfigured home is missing, said plainly, as the bell's notices; each clears once configured. */
+/** What an unconfigured Switchboard folder is missing, said plainly, as the bell's notices; each clears once configured. */
 export function setupNotices(snapshot: Snapshot): Notice[] {
   // The path is joined with the separator the folder already uses.
   const settings = `${snapshot.configDir}${snapshot.configDir.includes('\\') ? '\\' : '/'}settings.json`;
@@ -851,7 +851,7 @@ export function setupNotices(snapshot: Snapshot): Notice[] {
 
 /** What a link's view needs from the row of `ticket`: the link's label, and repositories' keys as the row names them (PRD R27). */
 export function linkContext(ticket: { source: string }, keys: RepoKeys | undefined, label: string): LinkContext {
-  return { label, repoKey: (repo, number) => ({ key: issueKey(ticket.source, repo, number, keys, true), home: issueHome(ticket.source, repo, keys, true) !== undefined }) };
+  return { label, repoKey: (repo, number) => ({ key: issueKey(ticket.source, repo, number, keys, true), homeRepository: issueHome(ticket.source, repo, keys, true) !== undefined }) };
 }
 
 /** The row's links of a registered kind, such as `PR #<n>` and {@link issueKey}, as the row's menu names them (PRD R52). */

@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { hubRecordPath, switchboardHome } from '@switchboard/core';
+import { hubRecordPath, switchboardFolderOf } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { findHub, readHubRecord } from '../discover.js';
 import { listenHub } from '../../routes/server.js';
@@ -12,7 +12,7 @@ let remove: () => void;
 
 beforeEach(() => {
   ({ home, remove } = tempHome());
-  mkdirSync(switchboardHome(home), { recursive: true });
+  mkdirSync(switchboardFolderOf(home), { recursive: true });
 });
 
 afterEach(() => remove());

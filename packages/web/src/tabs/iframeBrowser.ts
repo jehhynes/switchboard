@@ -61,7 +61,7 @@ export interface FrameLink {
 }
 
 /** A tab reads only its link view's label, glyph and colour, which no row's repository key changes. */
-const tabContext = (label: string): LinkContext => ({ label, repoKey: (repo, number) => ({ key: `${repo}#${number}`, home: false }) });
+const tabContext = (label: string): LinkContext => ({ label, repoKey: (repo, number) => ({ key: `${repo}#${number}`, homeRepository: false }) });
 
 /**
  * A link's tab from its URL and its own name, the site's host without one: a link of a registered kind is labelled as its view says, such as

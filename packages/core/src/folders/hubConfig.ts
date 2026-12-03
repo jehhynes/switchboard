@@ -1,10 +1,10 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { switchboardHome } from './paths.js';
+import { switchboardFolderOf } from './paths.js';
 
-/** The hub's own settings file, `<home>/.switchboard/config.json`, which names the config folder (architecture.md § Config folder). */
+/** The hub's own settings file, `<home folder>/.switchboard/config.json`, which names the config folder (architecture.md § Config folder). */
 export function hubConfigPath(home: string): string {
-  return join(switchboardHome(home), 'config.json');
+  return join(switchboardFolderOf(home), 'config.json');
 }
 
 /** The config folder config.json names: null when there is no file, else the folder or why the file cannot be used. */

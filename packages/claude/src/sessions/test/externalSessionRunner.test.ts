@@ -46,7 +46,7 @@ function runner(exec: Exec, patch: Partial<ExternalSessionRunnerDeps> = {}): Ext
     claudePath: () => 'claude',
     exec,
     now: () => 0,
-    home: join(root, '.switchboard'),
+    switchboardFolder: join(root, '.switchboard'),
     claudeSettings: join(root, '.claude', 'settings.json'),
     hooks: () => true,
     nodePath: () => 'node',

@@ -349,7 +349,7 @@ function session(overrides: Partial<Session> = {}): Session {
   };
 }
 
-let home: string;
+let switchboardFolder: string;
 let clock: number;
 let holder: FakeHolder;
 let lookup: HolderLookup;
@@ -359,14 +359,14 @@ let roster: Array<{ sessionId: string; pid?: number }>;
 let made: string[];
 
 function marker(sessionId: string, fields: Record<string, unknown>): void {
-  mkdirSync(join(home, 'activity'), { recursive: true });
-  writeFileSync(join(home, 'activity', `${sessionId}.json`), JSON.stringify({ v: 1, sessionId, at: clock, notificationType: null, source: null, toolName: null, backgroundTasks: 0, error: null, errorMessage: null, ...fields }));
+  mkdirSync(join(switchboardFolder, 'activity'), { recursive: true });
+  writeFileSync(join(switchboardFolder, 'activity', `${sessionId}.json`), JSON.stringify({ v: 1, sessionId, at: clock, notificationType: null, source: null, toolName: null, backgroundTasks: 0, error: null, errorMessage: null, ...fields }));
 }
 
 function runner(extra: Partial<CodeModeRunnerDeps> = {}): CodeModeRunner {
   return new CodeModeRunner({
     claudePath: () => 'claude',
-    home,
+    switchboardFolder,
     hooks: () => hooks,
     holder: () => Promise.resolve(lookup),
     now: () => clock,
@@ -386,7 +386,7 @@ function runner(extra: Partial<CodeModeRunnerDeps> = {}): CodeModeRunner {
 }
 
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), 'code-mode-'));
+  switchboardFolder = mkdtempSync(join(tmpdir(), 'code-mode-'));
   clock = 1_000;
   holder = new FakeHolder();
   lookup = { holder };
@@ -397,7 +397,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  rmSync(home, { recursive: true, force: true });
+  rmSync(switchboardFolder, { recursive: true, force: true });
 });
 
 describe('CodeModeRunner.start', () => {
@@ -569,14 +569,14 @@ describe('CodeModeRunner.start', () => {
   it('names a missing bare executable from the Linux terminal exit', async () => {
     holder.screens.set('sb-1', { head: '', text: 'execvp(3) failed.: No such file or directory' });
     holder.spawn = async request => {
-      holder.entries.push({ ...entry(request.session, true), cwd: home });
+      holder.entries.push({ ...entry(request.session, true), cwd: switchboardFolder });
       return { session: request.session, pid: 100 };
     };
     expect(await runner({ claudePath: () => 'missing-claude' }).start(ACTION)).toEqual({ error: 'Claude Code was not found at missing-claude. Install it or set sessions.claudePath.' });
   });
 
   it('names an absolute missing executable before asking the holder to spawn', async () => {
-    const missing = join(home, 'missing', 'claude');
+    const missing = join(switchboardFolder, 'missing', 'claude');
     expect(await runner({ claudePath: () => missing }).start(ACTION)).toEqual({ error: `Claude Code was not found at ${missing}. Install it or set sessions.claudePath.` });
   });
 

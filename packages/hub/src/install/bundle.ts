@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 
 /**
- * Copy the hub bundle to the Switchboard home, so the running hub does not depend on the extension's install
+ * Copy the hub bundle to the Switchboard folder, so the running hub does not depend on the extension's install
  * directory. True when the file changed.
  */
 export function installBundle(source: string, target: string): boolean {
@@ -32,8 +32,8 @@ export function installBundle(source: string, target: string): boolean {
 }
 
 /**
- * The home a session command (`report`, `register`, `attach`, `holder`) runs for: `<home>/.switchboard/hub.js` names `<home>`. A bundle
- * anywhere else, such as the extension's own `dist/hub.js`, names no home, so `fallback`, the user's home folder, is used.
+ * The home folder a session command (`report`, `register`, `attach`, `holder`) runs for: `<home folder>/.switchboard/hub.js` names `<home folder>`. A bundle
+ * anywhere else, such as the extension's own `dist/hub.js`, names no home folder, so `fallback`, the home folder, is used.
  */
 export function bundleHome(bundle: string | undefined, fallback: string): string {
   const dir = bundle === undefined ? null : dirname(resolve(bundle));

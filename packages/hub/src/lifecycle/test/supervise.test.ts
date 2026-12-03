@@ -3,7 +3,7 @@ import { createConnection } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearStopped, holdSupervisorLock, HubSupervisor, readStopped, restartDelay, SUPERVISE_GRACE_MS, SUPERVISE_STABLE_MS, stopSupervisor, stoppedPath, supervisorAddress, supervisorTokenPath, writeStopped } from '../supervise.js';
 import type { StoppedRecord, SuperviseDeps } from '../supervise.js';
-import { answers, switchboardHome } from '@switchboard/core';
+import { answers, switchboardFolderOf } from '@switchboard/core';
 import { tempHome, until } from '../../test/helpers.js';
 
 /** A hub lock, handover and stop record that `script` sets for each time, on a clock each check moves on by a second. */
@@ -127,7 +127,7 @@ describe('stop record and supervisor lock', () => {
   afterEach(() => remove());
 
   it('reads back a stop record, ignores a malformed one, and clears it', () => {
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     expect(readStopped(home)).toBeNull();
     writeFileSync(stoppedPath(home), '{"pid":"x"}');
     expect(readStopped(home)).toBeNull();
@@ -137,7 +137,7 @@ describe('stop record and supervisor lock', () => {
     expect(existsSync(stoppedPath(home))).toBe(false);
   });
 
-  it('holds one supervisor lock per home, which a stop line ends, and says when none runs', async () => {
+  it('holds one supervisor lock per Switchboard folder, which a stop line ends, and says when none runs', async () => {
     let asked = 0;
     const lock = await holdSupervisorLock(home, () => {
       asked += 1;
@@ -161,7 +161,7 @@ describe('stop record and supervisor lock', () => {
     expect(await stopSupervisor(home)).toBe(false);
   });
 
-  it('names a pipe beside the hub lock on Windows and an abstract socket, which no file outlives, on Linux, one per home', () => {
+  it('names a pipe beside the hub lock on Windows and an abstract socket, which no file outlives, on Linux, one per Switchboard folder', () => {
     expect(supervisorAddress('C:\\Users\\me', 'win32')).toMatch(/^\\\\\.\\pipe\\switchboard-[0-9a-f]{16}-supervisor$/);
     expect(supervisorAddress('/home/me', 'linux')).toMatch(/^\0switchboard-supervisor-[0-9a-f]{16}$/);
     expect(supervisorAddress('/home/other', 'linux')).not.toBe(supervisorAddress('/home/me', 'linux'));

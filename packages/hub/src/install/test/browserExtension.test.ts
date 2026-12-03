@@ -17,7 +17,7 @@ function built(): string {
 }
 
 describe('the browser extension download (PRD R121)', () => {
-  it('installs the carried build in the home, and nothing from a dist that carries none', () => {
+  it('installs the carried build in the Switchboard folder, and nothing from a dist that carries none', () => {
     const web = join(mkdtempSync(join(tmpdir(), 'sb-chrome-home-')), 'web');
 
     expect(installBrowserExtension(join(web, 'none'), web)).toBe(false);

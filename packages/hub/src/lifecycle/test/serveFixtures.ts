@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { hubRecordPath, parseHubRecord, Store, switchboardHome } from '@switchboard/core';
+import { hubRecordPath, parseHubRecord, Store, switchboardFolderOf } from '@switchboard/core';
 import type { BoardTicket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findHub } from '../discover.js';
@@ -87,7 +87,7 @@ export async function writeStale(): Promise<void> {
 
   await new Promise<void>((done) => other.listen(0, '127.0.0.1', done));
   servers.push(other);
-  mkdirSync(switchboardHome(home), { recursive: true });
+  mkdirSync(switchboardFolderOf(home), { recursive: true });
   writeFileSync(
     hubRecordPath(home),
     JSON.stringify({ protocol: 1, version: '0.0.1', build: 'old', port: (other.address() as { port: number }).port, token: 'stale', pid: 1, startedAt: '2026-01-01T00:00:00.000Z' }),

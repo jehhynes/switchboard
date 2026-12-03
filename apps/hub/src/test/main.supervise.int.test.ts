@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { hubBundlePath, hubLogPath, switchboardHome } from '@switchboard/core';
+import { hubBundlePath, hubLogPath, switchboardFolderOf } from '@switchboard/core';
 import { buildOf, stopSupervisor, supervisorAddress, supervisorOffPath } from '@switchboard/hub';
 import { describe, expect, it } from 'vitest';
 import { main, home, useTestHome, start, startWith, launch, record, recorded, status, until, stopAndWait } from './hubProcess.js';
@@ -15,7 +15,7 @@ describe('hub entry point', () => {
     const lines = (): { argv: string[]; NO_COLOR: string | null; FORCE_COLOR: string | null }[] => (existsSync(seen) ? readFileSync(seen, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
     const clean = (from: number): boolean => lines().slice(from).every((line) => line.NO_COLOR === null && line.FORCE_COLOR === null);
 
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     // The installed bundle notes the environment each process it runs was started with, hubs and their snapshot workers, then runs the hub.
     writeFileSync(
       hubBundlePath(home),
@@ -53,7 +53,7 @@ describe('hub entry point', () => {
     } finally {
       await stopSupervisor(home).catch(() => false);
       await stopAndWait();
-      // The stopped hub may still hold hub.log for a moment; the home is deleted after the test.
+      // The stopped hub may still hold hub.log for a moment; the Switchboard folder is deleted after the test.
       await until(() => (record() === null ? true : null));
     }
   }, 60_000);
@@ -65,7 +65,7 @@ describe('hub entry point', () => {
     expect(missing.stderr).toBe(`No hub is installed in ${hubBundlePath(home)}; run npm run install-local in the repository, or hub.js install from a build folder, first.\n`);
     expect((await start('start', '--takeover=1').exited).code).toBe(1);
 
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     writeFileSync(hubBundlePath(home), `import(${JSON.stringify(pathToFileURL(main).href)});\n`);
 
     const configDir = join(home, 'config');
@@ -105,8 +105,8 @@ describe('hub entry point', () => {
     }
   }, 60_000);
 
-  it('starts the hub again on hub.js supervise when it is killed, not when it restarts onto a new build or is stopped with --stop, runs one supervisor per home, and stops when asked', async () => {
-    mkdirSync(switchboardHome(home), { recursive: true });
+  it('starts the hub again on hub.js supervise when it is killed, not when it restarts onto a new build or is stopped with --stop, runs one supervisor per Switchboard folder, and stops when asked', async () => {
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     writeFileSync(hubBundlePath(home), `import(${JSON.stringify(pathToFileURL(main).href)});\n`);
 
     const usage = await start('supervise', '--grace-ms=soon').exited;
@@ -131,7 +131,7 @@ describe('hub entry point', () => {
 
       const second = await start('supervise').exited;
 
-      expect(second).toMatchObject({ code: 0, stdout: `A supervisor is already running for this home on ${supervisorAddress(home)}.\n` });
+      expect(second).toMatchObject({ code: 0, stdout: `A supervisor is already running for this Switchboard folder on ${supervisorAddress(home)}.\n` });
 
       // A forced exit is a crash: the supervisor starts the hub again. A new hub is told by its record's token, since Windows can give it the
       // killed hub's pid.

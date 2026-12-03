@@ -20,7 +20,7 @@ export interface ClassifyInput {
   context: string;
   model: string | null;
   timeoutSeconds: number;
-  /** A directory with no project instructions, such as the Switchboard home. */
+  /** A directory with no project instructions, such as the Switchboard folder. */
   cwd: string;
 }
 

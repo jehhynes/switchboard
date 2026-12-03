@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { hubBundlePath, switchboardHome } from '@switchboard/core';
+import { hubBundlePath, switchboardFolderOf } from '@switchboard/core';
 import { installBundle } from './bundle.js';
 import { installHolder } from './holderInstall.js';
 import { installBrowserExtension } from './browserExtension.js';
@@ -116,11 +116,11 @@ function alive(pid: number): boolean {
 }
 
 /**
- * Installs the release a build folder carries into the home (architecture.md § Hub lifecycle). It copies the files release.json lists into a
- * staging folder of the home and checks each against its hash, so an incomplete or changed release fails before anything installed changes.
+ * Installs the release a build folder carries into the Switchboard folder (architecture.md § Hub lifecycle). It copies the files release.json lists into a
+ * staging folder of the Switchboard folder and checks each against its hash, so an incomplete or changed release fails before anything installed changes.
  * Then it switches: the holder build first, since its install lock can refuse, then Mermaid, the diff viewer and the browser extension, and
  * the hub bundle last, which a running hub restarts onto. A running holder keeps running from its own build folder. Answers whether the hub
- * bundle changed, or the error; after an error the installed hub bundle is the one before. One install runs at a time in a home, so two cannot
+ * bundle changed, or the error; after an error the installed hub bundle is the one before. One install runs at a time in a Switchboard folder, so two cannot
  * leave a hub and holder from different releases: another is refused while it runs.
  */
 export async function installRelease(dist: string, home: string): Promise<{ hub: boolean } | { error: string }> {
@@ -130,7 +130,7 @@ export async function installRelease(dist: string, home: string): Promise<{ hub:
     return files;
   }
 
-  const board = switchboardHome(home);
+  const board = switchboardFolderOf(home);
   let lock: Lock | null;
 
   try {
@@ -153,7 +153,7 @@ export async function installRelease(dist: string, home: string): Promise<{ hub:
 
 /** Stages, checks and switches a release while its install holds the lock. */
 async function switchRelease(dist: string, home: string, files: ReleaseFiles): Promise<{ hub: boolean } | { error: string }> {
-  const stagingRoot = join(switchboardHome(home), 'staging');
+  const stagingRoot = join(switchboardFolderOf(home), 'staging');
   const staged = join(stagingRoot, String(process.pid));
 
   // A folder an install left when it was killed.
@@ -190,14 +190,14 @@ async function switchRelease(dist: string, home: string, files: ReleaseFiles): P
       return { error: `The release in ${dist} is incomplete: ${wrong} is missing or differs from ${RELEASE_FILE}.` };
     }
 
-    const holder = await installHolder(join(staged, 'holder'), switchboardHome(home));
+    const holder = await installHolder(join(staged, 'holder'), switchboardFolderOf(home));
 
     if ('error' in holder) {
       // Named by the build folder's path, since the staged copy is removed.
       return { error: holder.error.replaceAll(staged, dist) };
     }
 
-    const web = join(switchboardHome(home), 'web');
+    const web = join(switchboardFolderOf(home), 'web');
 
     try {
       installBundle(join(staged, 'mermaid', 'mermaid.min.js'), join(web, 'mermaid.min.js'));

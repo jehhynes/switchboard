@@ -67,7 +67,7 @@ export const noCli: Exec = async (file, args) => {
  * test starts a real `codex` (testing.md § Codex app-server).
  */
 export function fakeCodex(): NonNullable<RuntimeDeps['runners']> {
-  const codex = new RetiredExecRunner({ codexPath: () => 'codex', nodePath: () => 'node', home: join(temp.home, '.switchboard'), codexHome: join(temp.home, '.codex'), env: {}, trust: async () => null });
+  const codex = new RetiredExecRunner({ codexPath: () => 'codex', nodePath: () => 'node', switchboardFolder: join(temp.home, '.switchboard'), codexHome: join(temp.home, '.codex'), env: {}, trust: async () => null });
 
   return { codexAppServer: appServerRunner(), codex };
 }

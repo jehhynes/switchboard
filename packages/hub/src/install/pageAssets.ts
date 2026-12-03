@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { PAGE_ASSETS } from '@switchboard/web';
 
-/** Mermaid's self-contained build, which the extension installs in `<home>/web/` beside the hub bundle, since it is too large to carry in it. */
+/** Mermaid's self-contained build, which the extension installs in `<Switchboard folder>/web/` beside the hub bundle, since it is too large to carry in it. */
 export const PAGE_MERMAID = 'mermaid.min.js';
 
 /** A page file the hub serves: its type and bytes, and for the audio worklet and the diff viewer's files that they never change under their name, the diff viewer's going gzipped. */
@@ -40,7 +40,7 @@ function readDiffManifest(dir: string): DiffManifest | null {
 }
 
 /**
- * Installs the diff viewer an extension carries (`<dist>/diff`) in `<home>/web/diff/<build>/` (architecture.md § Web page), whole or not at all:
+ * Installs the diff viewer an extension carries (`<dist>/diff`) in `<Switchboard folder>/web/diff/<build>/` (architecture.md § Web page), whole or not at all:
  * copied beside it first and renamed into place, then every other build's folder removed. Answers the build, or null when the dist carries
  * none; throws when it cannot be copied.
  */
@@ -77,7 +77,7 @@ export function installDiffViewer(source: string, webDir: string): string | null
 const diffBuilds = new Map<string, { manifest: DiffManifest; gzipped: Map<string, Buffer> }>();
 
 /** A file of an installed diff viewer build, `diff/<build>/<file>`, only by a name its manifest lists; null for any other. */
-function diffAsset(name: string, home: string): PageFileAsset | null {
+function diffAsset(name: string, switchboardFolder: string): PageFileAsset | null {
   const [, build = '', ...rest] = name.split('/');
   const file = rest.join('/');
 
@@ -85,7 +85,7 @@ function diffAsset(name: string, home: string): PageFileAsset | null {
     return null;
   }
 
-  const dir = join(home, 'web', 'diff', build);
+  const dir = join(switchboardFolder, 'web', 'diff', build);
   let known = diffBuilds.get(build);
 
   if (known === undefined) {
@@ -125,19 +125,19 @@ function diffAsset(name: string, home: string): PageFileAsset | null {
 
 /**
  * A file of the web page (architecture.md § Web page): the page's own files, carried in the hub bundle so they always match the hub, Mermaid
- * and the diff viewer's files from the Switchboard home; null for any other name.
+ * and the diff viewer's files from the Switchboard folder; null for any other name.
  */
-export function pageAsset(name: string, home: string): PageFileAsset | null {
+export function pageAsset(name: string, switchboardFolder: string): PageFileAsset | null {
   if (name === PAGE_MERMAID) {
     try {
-      return { mime: 'text/javascript; charset=utf-8', body: readFileSync(join(home, 'web', PAGE_MERMAID)) };
+      return { mime: 'text/javascript; charset=utf-8', body: readFileSync(join(switchboardFolder, 'web', PAGE_MERMAID)) };
     } catch {
       return null;
     }
   }
 
   if (name.startsWith('diff/')) {
-    return diffAsset(name, home);
+    return diffAsset(name, switchboardFolder);
   }
 
   // A shell file by its hashed name never changes under it, so the browser keeps it for good, gzipped when it takes gzip.

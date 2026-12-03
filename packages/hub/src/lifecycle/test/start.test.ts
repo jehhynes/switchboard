@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { hubLogPath, LOG_ROTATE_BYTES, switchboardHome } from '@switchboard/core';
+import { hubLogPath, LOG_ROTATE_BYTES, switchboardFolderOf } from '@switchboard/core';
 import { closeSync, fstatSync, openSync, renameSync, statSync, type StatOptions } from 'node:fs';
 import { logWriter, startDetached } from '../start.js';
 import { startSuccessor } from '../restart.js';
@@ -25,7 +25,7 @@ const until = async (check: () => boolean): Promise<void> => {
 describe('hub.log rotation when a hub starts (architecture.md § Hub log)', () => {
   it('rotates a full hub.log to hub.log.1 before hub.js start appends the new hub to it', async () => {
     home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     const script = join(home, 'hub.js');
     writeFileSync(script, "process.stdout.write('new hub\\n');");
     writeFileSync(hubLogPath(home), 'o'.repeat(LOG_ROTATE_BYTES));
@@ -45,7 +45,7 @@ describe('hub.log rotation when a hub starts (architecture.md § Hub log)', () =
 
   it('rotates a full hub.log before a restart starts the successor, and leaves a smaller one', async () => {
     home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     const script = join(home, 'hub.js');
     writeFileSync(script, "process.stdout.write('successor\\n'); process.exit(1);");
     writeFileSync(hubLogPath(home), 'o'.repeat(LOG_ROTATE_BYTES));

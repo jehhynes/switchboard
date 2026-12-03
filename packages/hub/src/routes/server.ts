@@ -183,7 +183,7 @@ export interface PageRoutes {
   access: PageAccess;
   /** The remote hosts and logins the page is served to through `tailscale serve` (architecture.md § Remote access); none without it. */
   remote?(): RemoteAccess;
-  /** The fixed hub.log tail, read only from the hub's injected home. */
+  /** The fixed hub.log tail, read only from the hub's injected Switchboard folder. */
   hubLog?(lines: number, name: LogName): Promise<LogTail>;
   /** A file of the page itself, by its name under `/page/`, `index.html` for the page; null for none. */
   asset(name: string): { mime: string; body: Buffer | string; immutable?: boolean; gzip?: Buffer } | null;

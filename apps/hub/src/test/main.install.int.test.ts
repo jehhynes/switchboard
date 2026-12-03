@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { hubBundlePath, switchboardHome } from '@switchboard/core';
+import { hubBundlePath, switchboardFolderOf } from '@switchboard/core';
 import { HolderLink, buildOf } from '@switchboard/hub';
 import type { HolderConnection } from '@switchboard/hub';
 import { PROTOCOL, parseHolderRecord, recordPath } from '@switchboard/holder';
@@ -62,18 +62,18 @@ describe('the standalone build (npm run install-local)', () => {
     mkdirSync(home);
 
     const installed = await run([join(copy, 'hub.js'), 'install', '--wait', `--home=${home}`]);
-    const web = join(switchboardHome(home), 'web');
+    const web = join(switchboardFolderOf(home), 'web');
 
     expect(installed.stderr).toBe('');
     expect(installed.code).toBe(0);
-    expect(installed.stdout).toBe(`Installed hub build ${buildOf(join(BUILD, 'hub.js'))} in ${hubBundlePath(home)}.\nConfig folder: ${switchboardHome(home)}.\n`);
+    expect(installed.stdout).toBe(`Installed hub build ${buildOf(join(BUILD, 'hub.js'))} in ${hubBundlePath(home)}.\nConfig folder: ${switchboardFolderOf(home)}.\n`);
     expect(readFileSync(hubBundlePath(home)).equals(readFileSync(join(BUILD, 'hub.js')))).toBe(true);
 
     for (const program of ['holder']) {
       const build = manifestBuild(join(BUILD, program));
 
-      expect(JSON.parse(readFileSync(join(switchboardHome(home), program, 'current.json'), 'utf8'))).toEqual({ build });
-      expect(existsSync(join(switchboardHome(home), program, build, `${program}.js`))).toBe(true);
+      expect(JSON.parse(readFileSync(join(switchboardFolderOf(home), program, 'current.json'), 'utf8'))).toEqual({ build });
+      expect(existsSync(join(switchboardFolderOf(home), program, build, `${program}.js`))).toBe(true);
     }
 
     expect(readFileSync(join(web, 'mermaid.min.js')).equals(readFileSync(join(BUILD, 'mermaid', 'mermaid.min.js')))).toBe(true);
@@ -89,8 +89,8 @@ describe('the standalone build (npm run install-local)', () => {
     mkdirSync(home);
     expect((await run([join(copy, 'hub.js'), 'install', `--home=${home}`])).code).toBe(0);
 
-    const holderHome = switchboardHome(home);
-    const link = new HolderLink({ home: holderHome, nodePath: () => process.execPath, log: () => undefined, now: Date.now, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) });
+    const holderFolder = switchboardFolderOf(home);
+    const link = new HolderLink({ switchboardFolder: holderFolder, nodePath: () => process.execPath, log: () => undefined, now: Date.now, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) });
     const log = (): string => (existsSync(link.logPath) ? readFileSync(link.logPath, 'utf8') : '');
     const exited = async (pid: number): Promise<boolean> => {
       for (const deadline = Date.now() + 10_000; alive(pid); await new Promise((resolve) => setTimeout(resolve, 50))) {
@@ -114,8 +114,8 @@ describe('the standalone build (npm run install-local)', () => {
     } finally {
       link.close();
 
-      // A holder that started but failed the test is ended, so it holds no file of the home when the home is removed.
-      const record = existsSync(recordPath(holderHome)) ? parseHolderRecord(readFileSync(recordPath(holderHome), 'utf8')) : null;
+      // A holder that started but failed the test is ended, so it holds no file of the Switchboard folder when the Switchboard folder is removed.
+      const record = existsSync(recordPath(holderFolder)) ? parseHolderRecord(readFileSync(recordPath(holderFolder), 'utf8')) : null;
 
       if (record !== null && alive(record.pid)) {
         process.kill(record.pid);
@@ -149,7 +149,7 @@ describe('the standalone build (npm run install-local)', () => {
     expect(installed).toMatchObject({ code: 3, stdout: '' });
     expect(installed.stderr).toBe(`The release in ${incomplete} is incomplete: ${binaries[0]} is missing or differs from release.json.\nThe installed hub bundle is unchanged.\n`);
     expect(readFileSync(hubBundlePath(home)).equals(readFileSync(join(BUILD, 'hub.js')))).toBe(true);
-    expect(readdirSync(join(switchboardHome(home), 'holder')).filter((entry) => /^[0-9a-f]{16}$/.test(entry))).toEqual([manifestBuild(join(BUILD, 'holder'))]);
+    expect(readdirSync(join(switchboardFolderOf(home), 'holder')).filter((entry) => /^[0-9a-f]{16}$/.test(entry))).toEqual([manifestBuild(join(BUILD, 'holder'))]);
   }, 60_000);
   it('lets one of two installs started together run, leaving a hub and holder from one release', async () => {
     const home = join(root, 'home-race');
@@ -182,7 +182,7 @@ describe('the standalone build (npm run install-local)', () => {
 
     for (const result of results) {
       if (result.code !== 0) {
-        expect(result).toEqual({ code: 3, stdout: '', stderr: `Another install into ${switchboardHome(home)} is running. Run this one again when it ends.\nThe installed hub bundle is unchanged.\n` });
+        expect(result).toEqual({ code: 3, stdout: '', stderr: `Another install into ${switchboardFolderOf(home)} is running. Run this one again when it ends.\nThe installed hub bundle is unchanged.\n` });
       }
     }
 
@@ -191,7 +191,7 @@ describe('the standalone build (npm run install-local)', () => {
     const hubIsSecond = readFileSync(hubBundlePath(home)).equals(readFileSync(join(second, 'hub.js')));
 
     expect(hubIsSecond || readFileSync(hubBundlePath(home)).equals(readFileSync(join(first, 'hub.js')))).toBe(true);
-    expect(JSON.parse(readFileSync(join(switchboardHome(home), 'holder', 'current.json'), 'utf8'))).toEqual({ build: hubIsSecond ? secondHolder : manifestBuild(join(BUILD, 'holder')) });
+    expect(JSON.parse(readFileSync(join(switchboardFolderOf(home), 'holder', 'current.json'), 'utf8'))).toEqual({ build: hubIsSecond ? secondHolder : manifestBuild(join(BUILD, 'holder')) });
   }, 60_000);
 });
 

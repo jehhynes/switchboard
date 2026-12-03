@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { hubRecordPath, switchboardHome } from '@switchboard/core';
+import { hubRecordPath, switchboardFolderOf } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { recordedHubPid } from '../discover.js';
 import { tempHome } from '../../test/helpers.js';
@@ -10,7 +10,7 @@ let remove: () => void;
 
 beforeEach(() => {
   ({ home, remove } = tempHome());
-  mkdirSync(switchboardHome(home), { recursive: true });
+  mkdirSync(switchboardFolderOf(home), { recursive: true });
 });
 
 afterEach(() => remove());

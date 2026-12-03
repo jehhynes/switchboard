@@ -112,7 +112,7 @@ describe('workspace files', () => {
     );
   });
 
-  it('is under the Switchboard home', () => {
+  it('is under the Switchboard folder', () => {
     expect(windowsDir('C:/Users/op')).toBe(join('C:/Users/op', '.switchboard', 'windows'));
   });
 

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { answers } from '../answers.js';
-import { lockAddress } from '../hookHomes.js';
+import { lockAddress } from '../hookFolders.js';
 
 describe('a busy hub lock', () => {
   let profile: string;

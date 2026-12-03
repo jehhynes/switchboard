@@ -128,7 +128,7 @@ describe('allowedPath', () => {
     expect(await allowedPath({ ...roots, files: [join(dir, 'to-outside')] }, join(dir, 'to-outside'))).toBeNull();
   });
 
-  it('never takes a single file inside a never folder, such as the Switchboard home, by any spelling or link', async () => {
+  it('never takes a single file inside a never folder, such as the Switchboard folder, by any spelling or link', async () => {
     const keys = join(dir, 'home', 'hub.json');
 
     mkdirSync(join(dir, 'home'));
@@ -548,48 +548,48 @@ describe('mainCheckout', () => {
 });
 
 describe('pasteText', () => {
-  const home = (): string => join(dir, 'home');
+  const switchboardFolder = (): string => join(dir, 'home');
 
-  // A never folder that does not resolve refuses every single file, so the home exists, as the hub's does.
-  beforeEach(() => mkdirSync(home()));
+  // A never folder that does not resolve refuses every single file, so the Switchboard folder exists, as the hub's does.
+  beforeEach(() => mkdirSync(switchboardFolder()));
 
   it('reads a drafted text as Copy pastes it, without a byte order mark or trailing whitespace', async () => {
     writeFileSync(join(dir, 'outside', 'reply.md'), '\uFEFFDear Ana,\n\nThanks.  \n\n');
-    expect(await pasteText(join(dir, 'outside', 'reply.md'), [home()])).toBe('Dear Ana,\n\nThanks.');
+    expect(await pasteText(join(dir, 'outside', 'reply.md'), [switchboardFolder()])).toBe('Dear Ana,\n\nThanks.');
   });
 
   it('reads a drafted text of exactly the byte limit and refuses one a byte over it', async () => {
     writeFileSync(join(dir, 'outside', 'reply.md'), 'a'.repeat(LOCAL_TEXT_MAX_BYTES));
-    expect((await pasteText(join(dir, 'outside', 'reply.md'), [home()])).length).toBe(LOCAL_TEXT_MAX_BYTES);
+    expect((await pasteText(join(dir, 'outside', 'reply.md'), [switchboardFolder()])).length).toBe(LOCAL_TEXT_MAX_BYTES);
     writeFileSync(join(dir, 'outside', 'reply.md'), 'a'.repeat(LOCAL_TEXT_MAX_BYTES + 1));
-    await expect(pasteText(join(dir, 'outside', 'reply.md'), [home()])).rejects.toThrow('over 4 MB');
+    await expect(pasteText(join(dir, 'outside', 'reply.md'), [switchboardFolder()])).rejects.toThrow('over 4 MB');
   });
 
   it('refuses a drafted text whose path leads through a junction into a never folder, or lies in one or in .git', async () => {
-    mkdirSync(join(home(), 'keys'));
-    writeFileSync(join(home(), 'keys', 'token.txt'), 'secret');
-    symlinkSync(join(home(), 'keys'), join(dir, 'link'), 'junction');
+    mkdirSync(join(switchboardFolder(), 'keys'));
+    writeFileSync(join(switchboardFolder(), 'keys', 'token.txt'), 'secret');
+    symlinkSync(join(switchboardFolder(), 'keys'), join(dir, 'link'), 'junction');
 
-    await expect(pasteText(join(dir, 'link', 'token.txt'), [home()])).rejects.toThrow('does not read');
-    await expect(pasteText(join(home(), 'keys', 'token.txt'), [home()])).rejects.toThrow('does not read');
-    await expect(pasteText(join(work, '.git', 'config'), [home()])).rejects.toThrow('does not read');
+    await expect(pasteText(join(dir, 'link', 'token.txt'), [switchboardFolder()])).rejects.toThrow('does not read');
+    await expect(pasteText(join(switchboardFolder(), 'keys', 'token.txt'), [switchboardFolder()])).rejects.toThrow('does not read');
+    await expect(pasteText(join(work, '.git', 'config'), [switchboardFolder()])).rejects.toThrow('does not read');
     // The same file through the junction reads when it is not in a never folder.
     expect(await pasteText(join(dir, 'link', 'token.txt'), [])).toBe('secret');
   });
 
-  it('refuses a drafted text whose folder became the Switchboard home between the check and the open', async () => {
+  it('refuses a drafted text whose folder became the Switchboard folder between the check and the open', async () => {
     writeFileSync(join(dir, 'outside', 'reply.md'), 'Dear Ana');
 
     const swap = async (): Promise<void> => {
-      rmSync(home(), { recursive: true });
-      symlinkSync(join(dir, 'outside'), home(), 'junction');
+      rmSync(switchboardFolder(), { recursive: true });
+      symlinkSync(join(dir, 'outside'), switchboardFolder(), 'junction');
     };
 
-    await expect(pasteText(join(dir, 'outside', 'reply.md'), [home()], swap)).rejects.toThrow('does not read');
+    await expect(pasteText(join(dir, 'outside', 'reply.md'), [switchboardFolder()], swap)).rejects.toThrow('does not read');
   });
 
   it('refuses a missing drafted text and a folder', async () => {
-    await expect(pasteText(join(dir, 'outside', 'gone.md'), [home()])).rejects.toThrow('missing');
-    await expect(pasteText(join(dir, 'outside'), [home()])).rejects.toThrow('not a regular file');
+    await expect(pasteText(join(dir, 'outside', 'gone.md'), [switchboardFolder()])).rejects.toThrow('missing');
+    await expect(pasteText(join(dir, 'outside'), [switchboardFolder()])).rejects.toThrow('not a regular file');
   });
 });

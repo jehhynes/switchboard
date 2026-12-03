@@ -62,10 +62,10 @@ export function codexSession(session: Session, threads: Pick<ThreadResume, 'resu
 export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView };
 
 /**
- * Codex as a provider. `server` is the hub's app-server, `home` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs
+ * Codex as a provider. `server` is the hub's app-server, `codexHome` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs
  * need, and `threads` resumes its sessions' threads. The model list is asked once per hub start; a failed or slow answer is asked again next time (PRD R122).
  */
-export function codexProvider(deps: { exec: Exec; server: Pick<AppServer, 'request'>; home: string; env: Record<string, string>; threads: Pick<ThreadResume, 'resume' | 'resumedElsewhere'> }): ProviderKind {
+export function codexProvider(deps: { exec: Exec; server: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: Pick<ThreadResume, 'resume' | 'resumedElsewhere'> }): ProviderKind {
   let listed: Promise<ModelChoice[]> | null = null;
   const listModels = async (): Promise<ModelChoice[]> => {
     listed ??= codexModelChoices(deps.server);
@@ -84,7 +84,7 @@ export function codexProvider(deps: { exec: Exec; server: Pick<AppServer, 'reque
     session: (session) => codexSession(session, deps.threads),
     available: (settings) => onPath(settings.sessions.codexPath),
     models: async (settings) => ({ configured: settings.sessions.codex.model, choices: withConfigured(await listModels(), settings.sessions.codex.model) }),
-    classify: (input, settings) => classifyCodex({ ...input, codexPath: settings.sessions.codexPath, env: deps.env, configPath: join(deps.home, 'config.toml') }, deps.exec),
+    classify: (input, settings) => classifyCodex({ ...input, codexPath: settings.sessions.codexPath, env: deps.env, configPath: join(deps.codexHome, 'config.toml') }, deps.exec),
     prepare: (_settings, newUuid) => codexLaunch(newUuid),
     instructions: CODEX_INSTRUCTIONS,
   };

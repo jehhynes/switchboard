@@ -20,10 +20,10 @@ function carried(build: string, text = 'export const x = 1;'): string {
   return dir;
 }
 
-describe('the diff viewer in the home', () => {
+describe('the diff viewer in the Switchboard folder', () => {
   it('installs a build in a folder of its own and removes the build before it', () => {
-    const home = mkdtempSync(join(tmpdir(), 'sb-diff-home-'));
-    const web = join(home, 'web');
+    const switchboardFolder = mkdtempSync(join(tmpdir(), 'sb-diff-home-'));
+    const web = join(switchboardFolder, 'web');
 
     expect(installDiffViewer(carried('aaaaaaaaaaaaaaaa'), web)).toBe('aaaaaaaaaaaaaaaa');
     expect(readFileSync(join(web, 'diff', 'aaaaaaaaaaaaaaaa', 'chunks', 'ts-1.js'), 'utf8')).toBe('export const ts = 1;');
@@ -44,22 +44,22 @@ describe('the diff viewer in the home', () => {
   });
 
   it('serves only the files its manifest lists, gzipped too, and kept by the browser', () => {
-    const home = mkdtempSync(join(tmpdir(), 'sb-diff-home-'));
+    const switchboardFolder = mkdtempSync(join(tmpdir(), 'sb-diff-home-'));
 
-    installDiffViewer(carried('cccccccccccccccc', 'export const big = "' + 'x'.repeat(5000) + '";'), join(home, 'web'));
+    installDiffViewer(carried('cccccccccccccccc', 'export const big = "' + 'x'.repeat(5000) + '";'), join(switchboardFolder, 'web'));
 
-    const asset = pageAsset('diff/cccccccccccccccc/diff.js', home)!;
+    const asset = pageAsset('diff/cccccccccccccccc/diff.js', switchboardFolder)!;
 
     expect(asset).toMatchObject({ mime: 'text/javascript; charset=utf-8', immutable: true });
     expect(gunzipSync(asset.gzip!).toString('utf8')).toBe(String(asset.body));
     expect(asset.gzip!.length).toBeLessThan(Buffer.byteLength(String(asset.body)));
-    expect(pageAsset('diff/cccccccccccccccc/chunks/ts-1.js', home)).not.toBeNull();
+    expect(pageAsset('diff/cccccccccccccccc/chunks/ts-1.js', switchboardFolder)).not.toBeNull();
 
     // A build named by the page but not installed is not remembered.
-    expect(pageAsset('diff/ffffffffffffffff/diff.js', home)).toBeNull();
+    expect(pageAsset('diff/ffffffffffffffff/diff.js', switchboardFolder)).toBeNull();
 
     for (const name of ['diff/cccccccccccccccc/secret.txt', 'diff/cccccccccccccccc/manifest.json', 'diff/cccccccccccccccc/../cccccccccccccccc/diff.js', 'diff/dddddddddddddddd/diff.js', 'diff/../web/diff.js', 'diff/cccccccccccccccc/missing.js']) {
-      expect(pageAsset(name, home)).toBeNull();
+      expect(pageAsset(name, switchboardFolder)).toBeNull();
     }
   });
 });
@@ -75,7 +75,7 @@ describe('pageAsset', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("serves the page's own files and Mermaid from the home, and nothing else", () => {
+  it("serves the page's own files and Mermaid from the Switchboard folder, and nothing else", () => {
     expect(pageAsset('index.html', dir)?.mime).toBe('text/html; charset=utf-8');
     expect(Buffer.isBuffer(pageAsset(PAGE_ASSETS['codicon.ttf']!.hashed!, dir)?.body)).toBe(true);
     // VS Code's Seti file icons, with their licence in the mapping.

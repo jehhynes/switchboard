@@ -88,10 +88,10 @@ describe('planCodexHooks', () => {
     expect(hooks['Stop']).toEqual([{ hooks: [check] }, { hooks: [shell] }, { hooks: [{ type: 'command', command: `node "${HOOK}"`, timeout: 5 }] }]);
   });
 
-  it('removes the entries of another Switchboard home whose hub is gone, and keeps those of a home whose hub runs', () => {
+  it('removes the entries of another Switchboard folder whose hub is gone, and keeps those of a Switchboard folder whose hub runs', () => {
     const gone = 'C:/Temp/sb-live-home-a/.switchboard';
     const live = 'D:/acceptance/.switchboard';
-    const entry = (home: string, script: string) => ({ type: 'command', command: `node "${home}/${script}"`, timeout: 5 });
+    const entry = (switchboardFolder: string, script: string) => ({ type: 'command', command: `node "${switchboardFolder}/${script}"`, timeout: 5 });
     const other = { type: 'command', command: 'node other.js' };
     const file = {
       hooks: {
@@ -99,12 +99,12 @@ describe('planCodexHooks', () => {
         SessionStart: [{ hooks: [entry(gone, 'codex-hook.mjs')] }, { hooks: [entry(gone, 'contract.mjs')] }],
         Interrupt: [{ hooks: [entry(gone, 'codex-hook.mjs')] }],
         PreToolUse: [{ matcher: 'x', hooks: [other, entry(gone, 'codex-hook.mjs')] }],
-        // Not a Switchboard home: the script's folder is not named .switchboard.
+        // Not a Switchboard folder: the script's folder is not named .switchboard.
         PostToolUse: [{ hooks: [entry('C:/tools', 'codex-hook.mjs')] }],
       },
     };
     const asked: string[] = [];
-    const plan = planCodexHooks(JSON.stringify(file), HOOK, CONTRACT, 'node', (home) => (asked.push(home), home === gone)) as { text: string };
+    const plan = planCodexHooks(JSON.stringify(file), HOOK, CONTRACT, 'node', (switchboardFolder) => (asked.push(switchboardFolder), switchboardFolder === gone)) as { text: string };
     const hooks = ours(plan.text).hooks;
     const own = (timeout = 5) => ({ hooks: [{ type: 'command', command: `node "${HOOK}"`, timeout }] });
 
@@ -115,7 +115,7 @@ describe('planCodexHooks', () => {
     expect(hooks['PostToolUse']).toEqual([{ hooks: [entry('C:/tools', 'codex-hook.mjs')] }, own()]);
     // This hub's own home is never checked.
     expect([...new Set(asked)].sort()).toEqual([live, gone].sort());
-    expect(planCodexHooks(plan.text, HOOK, CONTRACT, 'node', (home) => home === gone)).toEqual({ unchanged: true });
+    expect(planCodexHooks(plan.text, HOOK, CONTRACT, 'node', (switchboardFolder) => switchboardFolder === gone)).toEqual({ unchanged: true });
   });
 
   it('leaves a file it cannot read as hooks alone', () => {

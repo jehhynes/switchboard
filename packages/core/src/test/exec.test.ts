@@ -29,11 +29,11 @@ describe('executableDirOnPath', () => {
 
 describe('onPath', () => {
   it('finds a bare name on PATH, with a PATHEXT extension on Windows, and a path as given', async () => {
-    const home = mkdtempSync(join(tmpdir(), 'switchboard-path-'));
+    const tempFolder = mkdtempSync(join(tmpdir(), 'switchboard-path-'));
 
     try {
-      const bin = join(home, 'bin');
-      const other = join(home, 'other');
+      const bin = join(tempFolder, 'bin');
+      const other = join(tempFolder, 'other');
       mkdirSync(bin);
       mkdirSync(join(other, 'codex'), { recursive: true });
       writeFileSync(join(bin, 'claude.CMD'), '');
@@ -51,7 +51,7 @@ describe('onPath', () => {
       // A folder with the command's name is not the command.
       expect(await onPath('codex', { PATH: other }, 'win32')).toBe(false);
     } finally {
-      rmSync(home, { recursive: true, force: true });
+      rmSync(tempFolder, { recursive: true, force: true });
     }
   });
 });

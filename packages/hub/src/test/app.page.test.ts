@@ -335,7 +335,7 @@ describe('createHubApp', () => {
     await vi.waitFor(async () => expect((await local(plan)).body).toMatchObject({ kind: 'markdown', artifact: 'chat/plan.md' }), { timeout: 5_000 });
     expect((await local(report)).body).not.toHaveProperty('artifact');
 
-    // A draft a session names inside the Switchboard home, which holds the hub's keys, never opens.
+    // A draft a session names inside the Switchboard folder, which holds the hub's keys, never opens.
     const keys = join(temp.home, '.switchboard', 'hub-keys.md');
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 

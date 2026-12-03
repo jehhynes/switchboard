@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { BOARD_TICKETS, hubRecordPath, parseHubRecord, SETTINGS_CHECK, SNOOZE, SNOOZED, Store, switchboardHome, UNSNOOZE } from '@switchboard/core';
+import { BOARD_TICKETS, hubRecordPath, parseHubRecord, SETTINGS_CHECK, SNOOZE, SNOOZED, Store, switchboardFolderOf, UNSNOOZE } from '@switchboard/core';
 import type { BoardTicket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findHub } from '../discover.js';
@@ -74,7 +74,7 @@ describe('serveHub', () => {
   });
 
   it('refuses when another process holds the lock but no hub answers', async () => {
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
 
     const lock = await holdHubLock(home);
 

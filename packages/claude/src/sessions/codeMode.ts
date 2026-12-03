@@ -359,8 +359,8 @@ export type HolderLookup = { holder: HolderAccess } | { gone: true } | { error: 
 export interface CodeModeRunnerDeps {
   /** Read at each use, so a change to `sessions.claudePath` applies to the next start. */
   claudePath(): string;
-  /** The Switchboard home, which holds the activity markers. */
-  home: string;
+  /** The Switchboard folder, which holds the activity markers. */
+  switchboardFolder: string;
   /** Whether hook markers are written (`sessions.installHooks`); held sessions need them (PRD R93). */
   hooks(): boolean;
   /** The running holder; with `start`, one is started when none runs. */
@@ -485,7 +485,7 @@ export class CodeModeRunner implements SessionRunner {
   }
 
   private markerMap(): Map<string, Marker> {
-    return this.deps.hooks() ? readMarkers(this.deps.home) : new Map();
+    return this.deps.hooks() ? readMarkers(this.deps.switchboardFolder) : new Map();
   }
 
   async start(action: StartAction): Promise<StartResult> {
@@ -777,7 +777,7 @@ export class CodeModeRunner implements SessionRunner {
   /** The session whose held process, or a nested run of it, wrote the native session's marker under its launch, or null. */
   heldBy(nativeSessionId: string, sessions: Session[]): Session | null {
     // Read whatever the hooks setting, since a held session can change its ID before hooks are turned off.
-    const launch = readMarkers(this.deps.home).get(nativeSessionId)?.launch;
+    const launch = readMarkers(this.deps.switchboardFolder).get(nativeSessionId)?.launch;
 
     return launch == null ? null : (sessions.find((session) => session.codeMode === true && session.launchId === launch) ?? null);
   }

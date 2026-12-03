@@ -52,10 +52,10 @@ export function ticketRoot(settings: Pick<Settings, 'sources'>, ticket: Pick<Tic
     return { error: `${path} is not set.` };
   }
 
-  const home = homeRepo(source);
-  const repo = ticket.repo || home;
+  const homeRepository = homeRepo(source);
+  const repo = ticket.repo || homeRepository;
 
-  if (!isRootPattern(source.repoRoot) && repo !== home) {
+  if (!isRootPattern(source.repoRoot) && repo !== homeRepository) {
     return { error: `${path} has no {name}, so ${repo} has no repo root.` };
   }
 

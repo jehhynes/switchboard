@@ -34,7 +34,7 @@ export interface LocalRoots {
   sessionIds: string[];
   /** Single files that may be read wherever they are, such as the selected work item's approval draft, except inside `never`. */
   files?: string[];
-  /** Folders nothing is read from, through `files` or any root, such as the Switchboard home, which holds the hub's keys and sign-ins. */
+  /** Folders nothing is read from, through `files` or any root, such as the Switchboard folder, which holds the hub's keys and sign-ins. */
   never?: string[];
   /** Whether a folder's entries may be listed; false for a paired device. */
   listFolders?: boolean;
@@ -188,7 +188,7 @@ export async function allowedPath(roots: LocalRoots, target: string): Promise<st
     return null;
   }
 
-  // Nothing in a never folder, such as the Switchboard home a session's home folder holds, through any root.
+  // Nothing in a never folder, such as the Switchboard folder a session's home folder holds, through any root.
   for (const folder of roots.never ?? []) {
     const top = await realPath(folder);
 

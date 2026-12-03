@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, closeSync, fstatSync, mkdirSync, openSync, statSync } from 'node:fs';
-import { hubLogPath, rotateLog, switchboardHome } from '@switchboard/core';
+import { hubLogPath, rotateLog, switchboardFolderOf } from '@switchboard/core';
 import { spawnEnvironment } from './processEnvironment.js';
 
 /** The serving flags `hub.js start` passes on to the hub it starts (architecture.md § Hub lifecycle). */
@@ -16,7 +16,7 @@ export const START_WAIT_MS = 15_000;
  * rotated (architecture.md § Hub log).
  */
 export function startDetached(runtime: string, bundle: string, home: string, args: readonly string[], options: { rotate?: boolean } = {}): ChildProcess {
-  mkdirSync(switchboardHome(home), { recursive: true });
+  mkdirSync(switchboardFolderOf(home), { recursive: true });
 
   // Only when no hub holds the lock: a running hub would go on writing to hub.log.1 while the page reads the new hub.log.
   if (options.rotate === true) {

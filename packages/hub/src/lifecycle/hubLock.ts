@@ -15,7 +15,7 @@ function listenOn(address: string): Promise<Server | null> {
   });
 }
 
-/** Hold the hub lock for a home, or null when another live process holds it. */
+/** Hold the hub lock for a Switchboard folder, or null when another live process holds it. */
 export async function holdHubLock(home: string): Promise<Server | null> {
   const address = lockAddress(home);
   const held = await listenOn(address);

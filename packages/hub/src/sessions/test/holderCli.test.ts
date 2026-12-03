@@ -253,7 +253,7 @@ describe('hub.js holder (architecture.md § Visibility of held sessions)', () =>
       'Terminal holder: pid 34000, build bbbbbbbbbbbbbbbb, protocol 1; it is from an older build than the installed aaaaaaaaaaaaaaaa, and `holder stop --all` ends it so the next session starts the installed build.\nNo held sessions.\n',
     );
 
-    // A hub from before `installed` sends none, so the CLI reads the home's.
+    // A hub from before `installed` sends none, so the CLI reads the Switchboard folder's.
     const local = cli({ status: 200, error: null, body: { sessions: [], holder: otherBuild } }, null);
 
     expect(await local.run('list')).toBe(0);

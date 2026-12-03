@@ -13,7 +13,7 @@ export const HUB_LOG_MAX_BYTES = 4 * 1024 * 1024;
  */
 export type LogTail = { text: string; more: boolean; limited: boolean; missing: boolean; file: string; size: number; withheld?: string; earlierWithheld?: boolean };
 
-/** The logs the page can read, each a fixed file in the Switchboard home: the hub's and the terminal holder's. */
+/** The logs the page can read, each a fixed file in the Switchboard folder: the hub's and the terminal holder's. */
 export const LOG_FILES = { hub: 'hub.log', holder: 'holder.log' } as const;
 export type LogName = keyof typeof LOG_FILES;
 
@@ -22,7 +22,7 @@ export type LogName = keyof typeof LOG_FILES;
  * login in hub.log started writing (architecture.md § Hub log); the page is not given that file's lines before it.
  */
 export const HUB_LOG_MARKER = 'hub-log.json';
-export const HUB_LOG_WITHHELD = `The Switchboard log cannot be shown: ${HUB_LOG_MARKER} in the Switchboard home, which marks where lines without draft or spoken text start, is missing or unreadable. Restarting the hub writes it again.`;
+export const HUB_LOG_WITHHELD = `The Switchboard log cannot be shown: ${HUB_LOG_MARKER} in the Switchboard folder, which marks where lines without draft or spoken text start, is missing or unreadable. Restarting the hub writes it again.`;
 const STAMP = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\s/;
 
 /** Where a log's lines that may be shown start: byte `cleanFrom` of the file whose identity is `file`. */
@@ -51,15 +51,15 @@ function birthMs(stat: BigIntStats): number {
 }
 
 /** Writes the hub log's marker at a hub's start when it is missing, unreadable or in the earlier form that held a start time. */
-export function markHubLog(home: string, logPath = join(home, LOG_FILES.hub)): void {
-  if (cleanStart(home) !== null) {
+export function markHubLog(switchboardFolder: string, logPath = join(switchboardFolder, LOG_FILES.hub)): void {
+  if (cleanStart(switchboardFolder) !== null) {
     return;
   }
 
   let start: CleanStart;
   try {
     const stat = statSync(logPath, { bigint: true });
-    start = { file: fileIdentity(stat), cleanFrom: legacyStart(home, logPath) ?? Number(stat.size) };
+    start = { file: fileIdentity(stat), cleanFrom: legacyStart(switchboardFolder, logPath) ?? Number(stat.size) };
   } catch (error) {
     // Any other failure leaves the marker unwritten, so the page gets none of hub.log's lines.
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return;
@@ -68,7 +68,7 @@ export function markHubLog(home: string, logPath = join(home, LOG_FILES.hub)): v
   }
 
   try {
-    writeFileSync(join(home, HUB_LOG_MARKER), `${JSON.stringify(start)}\n`);
+    writeFileSync(join(switchboardFolder, HUB_LOG_MARKER), `${JSON.stringify(start)}\n`);
   } catch {
     // Without the marker, the page gets none of hub.log's lines.
   }
@@ -79,10 +79,10 @@ export function markHubLog(home: string, logPath = join(home, LOG_FILES.hub)): v
  * line after the cut is stamped before that time, which a clock moved back could cause; the end of the file when the last stamped line is. Any other marker that cannot be read gives null, and is written again from the end of the file,
  * which withholds more, never less.
  */
-function legacyStart(home: string, logPath: string): number | null {
+function legacyStart(switchboardFolder: string, logPath: string): number | null {
   let since: number;
   try {
-    since = Date.parse((JSON.parse(readFileSync(join(home, HUB_LOG_MARKER), 'utf8')) as { cleanSince?: unknown }).cleanSince as string);
+    since = Date.parse((JSON.parse(readFileSync(join(switchboardFolder, HUB_LOG_MARKER), 'utf8')) as { cleanSince?: unknown }).cleanSince as string);
   } catch {
     return null;
   }
@@ -107,9 +107,9 @@ function legacyStart(home: string, logPath: string): number | null {
   return cut ?? bytes.length;
 }
 
-function cleanStart(home: string): CleanStart | null {
+function cleanStart(switchboardFolder: string): CleanStart | null {
   try {
-    const { file, cleanFrom } = JSON.parse(readFileSync(join(home, HUB_LOG_MARKER), 'utf8')) as Partial<CleanStart>;
+    const { file, cleanFrom } = JSON.parse(readFileSync(join(switchboardFolder, HUB_LOG_MARKER), 'utf8')) as Partial<CleanStart>;
     return typeof file === 'string' && Number.isSafeInteger(cleanFrom) && cleanFrom! >= 0 ? { file, cleanFrom: cleanFrom! } : null;
   } catch {
     return null;
@@ -117,20 +117,20 @@ function cleanStart(home: string): CleanStart | null {
 }
 
 /** Reads only the tail of one of the fixed logs; no caller-supplied path or writes. */
-export async function readLog(home: string, name: LogName, lines: number): Promise<LogTail> {
-  const start = name === 'hub' ? cleanStart(home) : null;
+export async function readLog(switchboardFolder: string, name: LogName, lines: number): Promise<LogTail> {
+  const start = name === 'hub' ? cleanStart(switchboardFolder) : null;
 
   // Without a valid marker, which lines older builds wrote is unknown, so none are given.
   if (name === 'hub' && start === null) {
     return { text: '', more: false, limited: false, missing: true, file: '', size: 0, withheld: HUB_LOG_WITHHELD };
   }
 
-  return readTail(join(home, LOG_FILES[name]), lines, start ?? undefined);
+  return readTail(join(switchboardFolder, LOG_FILES[name]), lines, start ?? undefined);
 }
 
 /** Reads only the tail of this hub's log. */
-export function readHubLog(home: string, lines: number): Promise<LogTail> {
-  return readLog(home, 'hub', lines);
+export function readHubLog(switchboardFolder: string, lines: number): Promise<LogTail> {
+  return readLog(switchboardFolder, 'hub', lines);
 }
 
 /**

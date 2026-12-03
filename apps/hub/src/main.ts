@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
-import { answers, hubBundlePath, hubLogPath, lockAddress, logLine, reportTools, reportUsage, switchboardHome, usageLine } from '@switchboard/core';
+import { answers, hubBundlePath, hubLogPath, lockAddress, logLine, reportTools, reportUsage, switchboardFolderOf, usageLine } from '@switchboard/core';
 import type { LogLevel } from '@switchboard/core';
 import { linkKinds } from '@switchboard/core/linkKinds';
 import { githubIssue, githubPullRequest } from '@switchboard/github/links';
@@ -224,8 +224,8 @@ function holder(home: string, argv: readonly string[]): Promise<number> {
 
       return reply ?? noHub(home);
     },
-    holder: () => connectHolder(switchboardHome(home)),
-    installed: () => currentHolderBuild(switchboardHome(home)),
+    holder: () => connectHolder(switchboardFolderOf(home)),
+    installed: () => currentHolderBuild(switchboardFolderOf(home)),
     now: () => Date.now(),
     alive: (pid) => {
       try {
@@ -312,7 +312,7 @@ async function web(home: string, rest: readonly string[]): Promise<number> {
 }
 
 /**
- * Installs the release a build folder carries into the home (architecture.md § Hub lifecycle): the running hub restarts onto the hub bundle
+ * Installs the release a build folder carries into the Switchboard folder (architecture.md § Hub lifecycle): the running hub restarts onto the hub bundle
  * once quiet, and `--wait` waits for that, as `hub.js restart` does. Run as `apps/hub/dist/install/hub.js install` (`npm run install-local`).
  * Exit codes: 0 installed, 1 usage or not a build folder, 3 the release incomplete or not installed, leaving the installed hub bundle, or the
  * config folder not imported, 4 with `--wait`, the hub not restarted within 60 seconds.
@@ -449,7 +449,7 @@ async function restart(home: string, rest: readonly string[]): Promise<number> {
 const START_USAGE = `Usage: hub.js start [--config=<dir>] [--no-wait] [${START_FLAGS.filter((name) => name !== 'config').map((name) => `--${name}=<value>`).join('] [')}]\n`;
 
 /**
- * Starts the installed hub detached, when none runs for the home, with the runtime that runs this command, and waits for it (architecture.md
+ * Starts the installed hub detached, when none runs for the Switchboard folder, with the runtime that runs this command, and waits for it (architecture.md
  * § Hub lifecycle); `--no-wait`, for a login start or a link, returns once it is started. Exit codes: 0 running or started, 1 usage or no
  * installed hub, 4 not started.
  */
@@ -543,7 +543,7 @@ async function autostart(home: string, rest: readonly string[]): Promise<number>
     },
     supervisorRunning: answers,
     stopSupervisor: async (address) => {
-      // The step names this home's supervisor address; the request goes there with this home's token.
+      // The step names this Switchboard folder's supervisor address; the request goes there with this Switchboard folder's token.
       const stopped = address === supervisorAddress(home) ? await stopSupervisor(home) : false;
 
       // Task Scheduler counts the task as running until wscript.exe, which waits for the supervisor, has exited too, and ignores a run meanwhile.
@@ -639,7 +639,7 @@ async function supervise(home: string, rest: readonly string[]): Promise<number>
     ...(restartDelay === null ? {} : { restartDelayMs: Number(restartDelay) }),
   });
 
-  mkdirSync(switchboardHome(home), { recursive: true });
+  mkdirSync(switchboardFolderOf(home), { recursive: true });
 
   const lock = await holdSupervisorLock(home, () => {
     log('stopping: asked by hub.js autostart');
@@ -647,7 +647,7 @@ async function supervise(home: string, rest: readonly string[]): Promise<number>
   });
 
   if (lock === null) {
-    process.stdout.write(`A supervisor is already running for this home on ${supervisorAddress(home)}.\n`);
+    process.stdout.write(`A supervisor is already running for this Switchboard folder on ${supervisorAddress(home)}.\n`);
     return 0;
   }
 
@@ -683,7 +683,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const bundle = process.argv[1];
 
   if (argv[0] === 'report' || argv[0] === 'register' || argv[0] === 'attach' || argv[0] === 'holder' || argv[0] === 'web' || argv[0] === 'restart' || argv[0] === 'install' || argv[0] === 'start' || argv[0] === 'autostart' || argv[0] === 'config' || argv[0] === 'supervise') {
-    // A session runs `<home>/.switchboard/hub.js report …`, so the bundle's location names its home; a build folder's bundle names none.
+    // A session runs `<home folder>/.switchboard/hub.js report …`, so the bundle's location names its home folder; a build folder's bundle names none.
     const home = flag(argv, 'home') || bundleHome(bundle, homedir());
     const rest = argv.slice(1).filter((argument) => !argument.startsWith('--home'));
 
@@ -698,7 +698,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const running = await findHub(home);
     const stopped = running !== null && (await stopHub(running));
 
-    process.stdout.write(stopped ? 'Stopped the hub.\n' : 'No hub is running for this home.\n');
+    process.stdout.write(stopped ? 'Stopped the hub.\n' : 'No hub is running for this Switchboard folder.\n');
 
     return 0;
   }

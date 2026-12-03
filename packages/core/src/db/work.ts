@@ -493,7 +493,7 @@ export class WorkQueries {
 
   /**
    * Records `repo` as the source's home repository once it has tickets, and on its bare-key tickets that record none, as tickets stored before
-   * migration 38 do, giving those their number from their `#<n>` ref. A home already recorded is kept.
+   * migration 38 do, giving those their number from their `#<n>` ref. A home repository already recorded is kept.
    */
   fillHomeRepo(source: string, repo: string): void {
     this.#fillHomeTickets.run(repo, source);

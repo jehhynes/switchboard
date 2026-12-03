@@ -161,12 +161,12 @@ export class FakeSource implements Source {
   branchRepos: string[] = [];
 
   /** The home repository, whose issues keep bare keys, as the source's `repo` option sets it. */
-  home = 'acme/widgets';
+  homeRepository = 'acme/widgets';
 
   /** GitHub's own keying, with its default branch pattern. */
   keyOfBranch(branch: string, repo: string): string | null {
     this.branchRepos.push(repo);
-    return new GithubSource({ ...GITHUB.config, repo: this.home }, async () => { throw new Error('unexpected gh call'); }).keyOfBranch(branch, repo);
+    return new GithubSource({ ...GITHUB.config, repo: this.homeRepository }, async () => { throw new Error('unexpected gh call'); }).keyOfBranch(branch, repo);
   }
 }
 
@@ -202,7 +202,7 @@ export class FakeCodex {
   runner(): RetiredExecRunner {
     return new RetiredExecRunner({
       codexPath: () => 'codex',
-      home: join(home, '.switchboard'),
+      switchboardFolder: join(home, '.switchboard'),
       codexHome: join(home, '.codex'),
       env: {},
       nodePath: () => 'node',
@@ -372,11 +372,11 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
 
   const runtime = new Runtime(
     {
-      userHome: home,
+      home: home,
       store,
       exec: cli.exec,
       git: cli.git,
-      makeSource: (name, settings) => (named[name] !== undefined ? { source: named[name] } : settings.kind === 'github' ? { source: Object.assign(source, { home: String(settings.options['repo']).toLowerCase() }) } : null),
+      makeSource: (name, settings) => (named[name] !== undefined ? { source: named[name] } : settings.kind === 'github' ? { source: Object.assign(source, { homeRepository: String(settings.options['repo']).toLowerCase() }) } : null),
       now: clock,
       sleep: (ms) => {
         if (ms === REPORT_CHECK_MS) return late.promise;

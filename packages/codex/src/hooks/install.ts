@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { executableDirOnPath, hubRunning, stoppedHomes } from '@switchboard/core';
+import { executableDirOnPath, hubRunning, stoppedFolders } from '@switchboard/core';
 import { CODEX_HOOK_SOURCE, codexHookCommands, planCodexHooks } from './hooks.js';
 import { readText } from '../sessions/records.js';
 import { trustHooks } from './trust.js';
@@ -8,8 +8,8 @@ import { trustHooks } from './trust.js';
 export interface CodexHookDeps {
   /** Read at each use, so a change to `sessions.codexPath` applies to the next trust call. */
   codexPath(): string;
-  /** The Switchboard home, which holds the hook script. */
-  home: string;
+  /** The Switchboard folder, which holds the hook script. */
+  switchboardFolder: string;
   /** Codex's home, `CODEX_HOME` or `~/.codex`, which holds hooks.json. */
   codexHome: string;
   /** Variables for every Codex process besides `CODEX_HOME`, which is always `codexHome`. */
@@ -17,26 +17,26 @@ export interface CodexHookDeps {
   /** The Node.js the hooks run (`sessions.nodePath`). */
   nodePath(): string;
   trust?: (commands: ReadonlySet<string>) => Promise<string | null>;
-  /** Whether another Switchboard home's hub runs, so its hook entries stay. */
-  hubRunning?: (home: string) => Promise<boolean>;
+  /** Whether another Switchboard folder's hub runs, so its hook entries stay. */
+  hubRunning?: (switchboardFolder: string) => Promise<boolean>;
 }
 
 /** Writes the hook script and Switchboard's entries in hooks.json, then has Codex trust them; the contract hook serves app-server threads. */
 export async function installCodexHooks(deps: CodexHookDeps): Promise<string | null> {
-  const hookPath = join(deps.home, 'codex-hook.mjs').replaceAll('\\', '/');
-  const contractPath = join(deps.home, 'contract.mjs').replaceAll('\\', '/');
+  const hookPath = join(deps.switchboardFolder, 'codex-hook.mjs').replaceAll('\\', '/');
+  const contractPath = join(deps.switchboardFolder, 'contract.mjs').replaceAll('\\', '/');
   const hooksPath = join(deps.codexHome, 'hooks.json');
   const nodePath = deps.nodePath();
 
   try {
-    mkdirSync(deps.home, { recursive: true });
+    mkdirSync(deps.switchboardFolder, { recursive: true });
 
     if (readText(hookPath) !== CODEX_HOOK_SOURCE) {
       writeFileSync(hookPath, CODEX_HOOK_SOURCE);
     }
 
     const text = readText(hooksPath) || null;
-    const stopped = await stoppedHomes((stale) => planCodexHooks(text, hookPath, contractPath, nodePath, stale), deps.hubRunning ?? hubRunning);
+    const stopped = await stoppedFolders((stale) => planCodexHooks(text, hookPath, contractPath, nodePath, stale), deps.hubRunning ?? hubRunning);
     const plan = planCodexHooks(text, hookPath, contractPath, nodePath, (other) => stopped.has(other));
 
     if ('error' in plan) {

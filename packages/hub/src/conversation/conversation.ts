@@ -324,8 +324,8 @@ export interface ConversationServiceDeps {
   uploads?: string;
   /** A session's questions were settled outside a turn, as by a dismissal, which can end its wait on them (PRD R103). */
   questionsSettled?(sessionId: string): void;
-  /** The Switchboard home, whose files an artifact tag never makes artifacts, since it holds the hub's keys and sign-ins. */
-  switchboardHome?: string;
+  /** The Switchboard folder, whose files an artifact tag never makes artifacts, since it holds the hub's keys and sign-ins. */
+  switchboardFolder?: string;
   /** Hears each file an artifact tag named, by real path, with its session's folder, so Explore learns its ignored folder (`learnExplorerFolder`). */
   artifactTagged?(cwd: string, real: string): void;
   log(line: string, level?: LogLevel): void;
@@ -1388,14 +1388,14 @@ export class ConversationService {
 
   /**
    * A file of an external artifact of the work item, or one it uses, while it is listed (architecture.md § Artifacts): by real path, never in
-   * a `.git` folder or the Switchboard home, and at most `LOCAL_RAW_MAX_BYTES`. It is opened here and checked to be the file found, so a
+   * a `.git` folder or the Switchboard folder, and at most `LOCAL_RAW_MAX_BYTES`. It is opened here and checked to be the file found, so a
    * file swapped for a link after the check is not served; the caller streams from `fd` and the stream closes it.
    */
   #externalFile(workItemId: number, id: number, rest: string): ArtifactServed | null {
     const entry = this.#external.get(workItemId)?.entry(id) ?? null;
     const real = entry === null ? null : externalFile(entry, rest);
 
-    if (real === null || 'why' in taggedFile(real, null, [{ dir: this.deps.switchboardHome, why: 'home' }])) {
+    if (real === null || 'why' in taggedFile(real, null, [{ dir: this.deps.switchboardFolder, why: 'Switchboard folder' }])) {
       return null;
     }
 
@@ -1414,7 +1414,7 @@ export class ConversationService {
 
   /**
    * Keeps the files a reply's artifact tags name as its session's work item's external artifacts (architecture.md § Artifacts): by real path, a
-   * relative path against the session's folder, only an existing file outside any `.git` folder and the Switchboard home. A tag that names
+   * relative path against the session's folder, only an existing file outside any `.git` folder and the Switchboard folder. A tag that names
    * anything else is logged and dropped.
    */
   #tagged(sessionId: string, tags: ArtifactTag[]): void {
@@ -1425,7 +1425,7 @@ export class ConversationService {
     }
 
     const workItemId = session.workItemId;
-    const refused = [{ dir: this.deps.switchboardHome, why: 'in the Switchboard home' }, { dir: session.cwd ? artifactsDir(session.cwd, workItemId) : undefined, why: 'in the artifact folder, which lists it already' }];
+    const refused = [{ dir: this.deps.switchboardFolder, why: 'in the Switchboard folder' }, { dir: session.cwd ? artifactsDir(session.cwd, workItemId) : undefined, why: 'in the artifact folder, which lists it already' }];
     let changed = false;
 
     for (const tag of tags) {

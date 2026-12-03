@@ -41,8 +41,8 @@ export type HolderRestart = { holder: HolderConnection } | { live: string[] } | 
 const STARTING_WAIT_MS = 20_000;
 
 export interface HolderLinkDeps {
-  /** The Switchboard home, which holds `holder.json` and the installed builds. */
-  home: string;
+  /** The Switchboard folder, which holds `holder.json` and the installed builds. */
+  switchboardFolder: string;
   /** Read at each start, so a change to `sessions.nodePath` applies to the next one. */
   nodePath(): string;
   log(line: string, level?: LogLevel): void;
@@ -80,7 +80,7 @@ function launchDetached(nodePath: string, args: string[], logPath: string): void
 }
 
 /**
- * The hub's link to the terminal holder of its home (architecture.md § Terminal holder): one connection, kept while it lasts. `find(true)` starts
+ * The hub's link to the terminal holder of its Switchboard folder (architecture.md § Terminal holder): one connection, kept while it lasts. `find(true)` starts
  * a holder when none runs, and replaces one of another protocol once it holds no live session.
  */
 export class HolderLink {
@@ -93,7 +93,7 @@ export class HolderLink {
   constructor(private readonly deps: HolderLinkDeps) {}
 
   get logPath(): string {
-    return join(this.deps.home, LOG_FILE);
+    return join(this.deps.switchboardFolder, LOG_FILE);
   }
 
   find(start: boolean): Promise<HolderFound> {
@@ -118,9 +118,9 @@ export class HolderLink {
     return this.#client?.holder ?? null;
   }
 
-  /** The holder build installed in the home, which the next start runs; null when none is. */
+  /** The holder build installed in the Switchboard folder, which the next start runs; null when none is. */
   installed(): string | null {
-    return currentHolderBuild(this.deps.home);
+    return currentHolderBuild(this.deps.switchboardFolder);
   }
 
   /**
@@ -339,14 +339,14 @@ export class HolderLink {
 
   #readRecord(): HolderRecord | null {
     try {
-      return parseHolderRecord(readFileSync(recordPath(this.deps.home), 'utf8'));
+      return parseHolderRecord(readFileSync(recordPath(this.deps.switchboardFolder), 'utf8'));
     } catch {
       return null;
     }
   }
 
   #lockHeld(): Promise<boolean> {
-    return this.deps.lockHeld?.() ?? answers(holderLockAddress(this.deps.home));
+    return this.deps.lockHeld?.() ?? answers(holderLockAddress(this.deps.switchboardFolder));
   }
 
   /** A holder of another protocol keeps its live sessions; once it holds none it is asked to exit, and this build starts. */
@@ -385,14 +385,14 @@ export class HolderLink {
   }
 
   async #start(): Promise<HolderFound> {
-    const build = currentHolderBuild(this.deps.home);
+    const build = currentHolderBuild(this.deps.switchboardFolder);
 
-    if (build === null || !(await reserveHolderBuild(this.deps.home, build))) {
-      return { error: `The terminal holder is not installed in ${join(this.deps.home, 'holder')}; run hub.js install (npm run install-local) to install it.` };
+    if (build === null || !(await reserveHolderBuild(this.deps.switchboardFolder, build))) {
+      return { error: `The terminal holder is not installed in ${join(this.deps.switchboardFolder, 'holder')}; run hub.js install (npm run install-local) to install it.` };
     }
 
     try {
-      (this.deps.launch ?? launchDetached)(this.deps.nodePath(), [join(this.deps.home, 'holder', build, 'holder.js'), `--home=${this.deps.home}`, `--build=${build}`], this.logPath);
+      (this.deps.launch ?? launchDetached)(this.deps.nodePath(), [join(this.deps.switchboardFolder, 'holder', build, 'holder.js'), `--home=${this.deps.switchboardFolder}`, `--build=${build}`], this.logPath);
     } catch (error) {
       return { error: `The terminal holder could not start: ${(error as Error).message} Log: ${this.logPath}` };
     }

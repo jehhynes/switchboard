@@ -96,17 +96,17 @@ function parseIdentity(value: unknown): { value: SourceIdentity } | null {
     return null;
   }
 
-  const home = identity['home'] === null ? null : fields(identity['home'], ['repository', 'setting']);
+  const homeRepository = identity['home'] === null ? null : fields(identity['home'], ['repository', 'setting']);
   const labels = identity['labels'].map((label: unknown) => fields(label, ['repository', 'label', 'setting']));
   const claims = identity['claims'].map((claim: unknown) => fields(claim, ['name', 'setting']));
 
-  if ((identity['home'] !== null && home === null) || labels.includes(null) || claims.includes(null)) {
+  if ((identity['home'] !== null && homeRepository === null) || labels.includes(null) || claims.includes(null)) {
     return null;
   }
 
   return {
     value: {
-      home: home === null ? null : { repository: home['repository']!.toLowerCase(), setting: home['setting']! },
+      home: homeRepository === null ? null : { repository: homeRepository['repository']!.toLowerCase(), setting: homeRepository['setting']! },
       labels: labels.map((label) => ({ repository: label!['repository']!.toLowerCase(), label: label!['label']!, setting: label!['setting']! })),
       claims: claims.map((claim) => ({ name: claim!['name']!, setting: claim!['setting']! })),
     },
@@ -143,11 +143,11 @@ export function checkSources(settings: Settings, recorded: Readonly<Record<strin
 
     const identity = described.value;
     sources[name] = { ...source, identity };
-    const home = identity.home;
+    const homeRepository = identity.home;
 
     // Bare keys mean the home repository, so it cannot change under stored tickets (PRD R44).
-    if (recorded[name] !== undefined && home !== null && home.repository !== recorded[name]) {
-      add(`${path}.${home.setting}`, `${path}.${home.setting} cannot change from ${recorded[name]} while the source has tickets; add another source for ${home.repository}.`);
+    if (recorded[name] !== undefined && homeRepository !== null && homeRepository.repository !== recorded[name]) {
+      add(`${path}.${homeRepository.setting}`, `${path}.${homeRepository.setting} cannot change from ${recorded[name]} while the source has tickets; add another source for ${homeRepository.repository}.`);
     }
 
     for (const { repository, label, setting } of identity.labels) {

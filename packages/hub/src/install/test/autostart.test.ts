@@ -31,7 +31,7 @@ interface Fake {
   tasks: Map<string, string>;
   /** The files the steps wrote, which never reach the disk. */
   files: Map<string, string | Uint8Array>;
-  /** Whether this home's supervisor answers on its lock. */
+  /** Whether this Switchboard folder's supervisor answers on its lock. */
   supervising: { now: boolean; stops: string[] };
 }
 
@@ -141,7 +141,7 @@ describe('regValue', () => {
 });
 
 describe('hub.js autostart on Windows', () => {
-  it('writes the Run value and the switchboard: link with reg.exe from System32, both running hub.js start for this home, with no URL argument, and registers and runs the supervisor task', async () => {
+  it('writes the Run value and the switchboard: link with reg.exe from System32, both running hub.js start for this Switchboard folder, with no URL argument, and registers and runs the supervisor task', async () => {
     const { cli, runs, out, registry, tasks, files, supervising } = fake();
 
     expect(await runAutostart(['on'], cli)).toBe(0);
@@ -192,7 +192,7 @@ describe('hub.js autostart on Windows', () => {
     expect(taskCommand(odd)).toBe(`"${WSCRIPT}" //B //Nologo //E:JScript "C:\\A&B<C>\\.switchboard\\run-hidden.js" "${NODE}" "C:\\A&B<C>\\.switchboard\\hub.js" "supervise" "--home=C:\\A&B<C>"`);
   });
 
-  it('names the Run value and the supervisor task by hash for another home, so a test home never replaces the real one', async () => {
+  it('names the Run value and the supervisor task by hash for another Switchboard folder, so a test Switchboard folder never replaces the real one', async () => {
     const { cli, runs } = fake({ home: 'D:\\scratch', bundle: 'D:\\scratch\\.switchboard\\hub.js' });
     const entry = { runtime: NODE, bundle: cli.bundle, home: cli.home };
     const name = runValueName(entry, cli.osHome);
@@ -223,7 +223,7 @@ describe('hub.js autostart on Windows', () => {
     expect(out.join('').split('\n').filter((line) => line.startsWith('Would run'))).toHaveLength(6);
   });
 
-  it("turns all three off, deleting the supervisor task before stopping the supervisor, and leaves entries that start another home's hub", async () => {
+  it("turns all three off, deleting the supervisor task before stopping the supervisor, and leaves entries that start another Switchboard folder's hub", async () => {
     const mine = fake();
 
     await runAutostart(['on'], mine.cli);
@@ -253,7 +253,7 @@ describe('hub.js autostart on Windows', () => {
     expect(await runAutostart(['off'], other.cli)).toBe(0);
     expect(changes(other.runs)).toEqual([[REG, 'delete', RUN_KEY, '/v', 'Switchboard', '/f']]);
     expect(other.supervising.stops).toEqual([]);
-    expect(other.out.at(-1)).toBe("The switchboard: link starts another hub, so it was left as it is; anything else of this home's is removed.\n");
+    expect(other.out.at(-1)).toBe("The switchboard: link starts another hub, so it was left as it is; anything else of this Switchboard folder's is removed.\n");
 
     // Entries under the same names whose command runs another script, even one that mentions this bundle, are left alone.
     const foreign = fake();
@@ -264,7 +264,7 @@ describe('hub.js autostart on Windows', () => {
     expect(await runAutostart(['off'], foreign.cli)).toBe(0);
     expect(changes(foreign.runs)).toEqual([]);
     expect(foreign.tasks.size).toBe(1);
-    expect(foreign.out.at(-1)).toBe("The login entry, the switchboard: link and the supervisor task start another hub, so they were left as they are; anything else of this home's is removed.\n");
+    expect(foreign.out.at(-1)).toBe("The login entry, the switchboard: link and the supervisor task start another hub, so they were left as they are; anything else of this Switchboard folder's is removed.\n");
 
     // A task shaped like the supervisor's whose script is another, with this bundle only as an argument, is another program's too.
     const lookalike = fake();
@@ -281,7 +281,7 @@ describe('hub.js autostart on Windows', () => {
 
     loose.supervising.now = true;
     expect(await runAutostart([], loose.cli)).toBe(0);
-    expect(loose.out.at(-1)).toBe('Login start: off\nswitchboard: link: off\nSupervisor: off, but one is running for this home\n');
+    expect(loose.out.at(-1)).toBe('Login start: off\nswitchboard: link: off\nSupervisor: off, but one is running for this Switchboard folder\n');
     expect(await runAutostart(['off'], loose.cli)).toBe(0);
     expect(loose.supervising.stops).toEqual([supervisorAddress('C:\\Users\\me', 'win32')]);
     expect(changes(loose.runs)).toEqual([]);
@@ -292,7 +292,7 @@ describe('hub.js autostart on Windows', () => {
     expect(none.out).toEqual(['Nothing to change.\n']);
   });
 
-  it('says when turning on replaced the link of another home', async () => {
+  it('says when turning on replaced the link of another Switchboard folder', async () => {
     const { cli, out, registry } = fake();
 
     registry.set(`${LINK_KEY}\\shell\\open\\command|(Default)`, '"node" "D:\\other\\.switchboard\\hub.js" "start"');

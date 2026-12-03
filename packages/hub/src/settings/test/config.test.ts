@@ -296,6 +296,18 @@ describe('labels and home repositories between sources (PRD R27, R44)', () => {
 });
 
 describe("a plugin's describe", () => {
+  it('accepts a plugin that describes no home repository', () => {
+    const plugins = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe: () => ({ home: null, labels: [], claims: [] }) } }]]);
+    const value = { sources: { forum: { userId: '1' } } };
+
+    expect(checkSettings(value, BUILT_IN_PROVIDERS, new Set(), {}, plugins)).toEqual([]);
+    write(settingsFile(), JSON.stringify(value));
+    expect(loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, {}, plugins)).toMatchObject({
+      settingsError: null,
+      settings: { sources: { forum: { identity: { home: null, labels: [], claims: [] } } } },
+    });
+  });
+
   it('rejects the file when describe throws or gives a malformed identity, and loads the identity of one that answers', () => {
     const withDescribe = (describe: NonNullable<SourcePlugin['describe']>) => pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe } }]]);
     const value = { sources: { forum: { userId: '1', repoRoot: 'D:/git/{name}' } } };

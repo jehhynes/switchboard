@@ -12,7 +12,7 @@ import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { CONTINUE_TEXT, givesUp, keptFields, waitsOnLimit } from '@switchboard/core';
 import type { AttachResult, ProviderDeclarations, ProviderKind, Registry, ReportReaders, ReportTool, SessionOps } from '@switchboard/core';
-import { activeSession, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, SESSION_ENDED, sessionName, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
+import { activeSession, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, SESSION_ENDED, sessionName, sessionContract, switchboardFolderOf, triageModel } from '@switchboard/core';
 import { ignorePaused } from './activity.js';
 import type { Activity } from './activity.js';
 import type { Config } from './settings/config.js';
@@ -100,8 +100,8 @@ function runnerKey(session: { provider: Provider; codeMode?: boolean; execution?
 }
 
 export interface RuntimeDeps {
-  /** The operator's home directory; the Switchboard home is `<userHome>/.switchboard`. */
-  userHome: string;
+  /** The operator's home directory; the Switchboard folder is `<home>/.switchboard`. */
+  home: string;
   /** The folder holding settings.json. */
   configDir: string;
   store: Store;
@@ -118,10 +118,10 @@ export interface RuntimeDeps {
   newSessionId(): string;
   /** The report tools: the reports the hub takes, their checks and transitions (PRD R23). */
   reports: Registry<ReportTool>;
-  /** Claude's settings.json, where the hooks are installed: the operator's profile's even when the Switchboard home is overridden. */
+  /** Claude's settings.json, where the hooks are installed: the operator's profile's even when the Switchboard folder is overridden. */
   claudeSettings: string;
   /** Codex's home (`CODEX_HOME` or `~/.codex`) and the variables Codex runs need; defaults for tests that run no Codex session. */
-  codex?: { home: string; env: Record<string, string> };
+  codex?: { codexHome: string; env: Record<string, string> };
   /** Fake runners for tests; each runner is built from the fields above otherwise. */
   runners?: Partial<Record<RunnerKey, SessionRunner>>;
   /** Whether a process runs; a stub for tests. */
@@ -204,7 +204,7 @@ export class Runtime {
   private reconcileMessages = new Map<string, string>();
   /** One runner per agent, chosen by each session's provider (PRD R22), and one for Code Mode sessions (PRD R93). */
   private readonly runners: Record<RunnerKey, SessionRunner>;
-  /** The terminal holder of this home, connected on first use (PRD R94). */
+  /** The terminal holder of this Switchboard folder, connected on first use (PRD R94). */
   private readonly holder: HolderLink;
   /** Each session's end and resume that run now, and the attach and input reservations that defer a held session's end (PRD R95). */
   private readonly lanes: SessionLanes;
@@ -241,17 +241,17 @@ export class Runtime {
     this.config = config;
     // Made now, so retention carries unresolved questions from the first item it deletes (`QuestionIndex`).
     questionIndex(deps.store, deps.now);
-    this.holder = new HolderLink({ home: this.home, nodePath: () => this.config.settings.sessions.nodePath, log: (line, level) => deps.log(line, level), now: deps.now, sleep: deps.sleep, gone: () => this.holderGone(), ...deps.holder });
+    this.holder = new HolderLink({ switchboardFolder: this.switchboardFolder, nodePath: () => this.config.settings.sessions.nodePath, log: (line, level) => deps.log(line, level), now: deps.now, sleep: deps.sleep, gone: () => this.holderGone(), ...deps.holder });
 
     const hooks = () => this.config.settings.sessions.installHooks;
-    const codex = deps.codex ?? { home: join(deps.userHome, '.codex'), env: {} };
-    this.codexHome = codex.home;
+    const codex = deps.codex ?? { codexHome: join(deps.home, '.codex'), env: {} };
+    this.codexHome = codex.codexHome;
     const claudePath = () => this.config.settings.sessions.claudePath;
     const nodePath = () => this.config.settings.sessions.nodePath;
     const codexPath = () => this.config.settings.sessions.codexPath;
 
     this.lanes = new SessionLanes({ activity: deps.activity, now: deps.now });
-    this.codexServer = new AppServer({ codexPath, codexHome: codex.home, env: codex.env, log: deps.log });
+    this.codexServer = new AppServer({ codexPath, codexHome: codex.codexHome, env: codex.env, log: deps.log });
     this.codexAppServer = new AppServerRunner({
       server: this.codexServer,
       session: id => deps.store.sessions.session(id),
@@ -285,7 +285,7 @@ export class Runtime {
       },
       workItemKey: (id) => this.workItemKey(id),
       codexPath,
-      codexHome: codex.home,
+      codexHome: codex.codexHome,
       env: codex.env,
       hasTurns: (session) => this.codexAppServer.hasTurns(session.nativeSessionId!),
       ending: (id) => this.lanes.endOf(id),
@@ -295,16 +295,16 @@ export class Runtime {
     this.runners = {
       claude:
         deps.runners?.claude ??
-        new ExternalSessionRunner({ claudePath, nodePath, exec: deps.exec, now: deps.now, home: this.home, claudeSettings: deps.claudeSettings, hooks }),
+        new ExternalSessionRunner({ claudePath, nodePath, exec: deps.exec, now: deps.now, switchboardFolder: this.switchboardFolder, claudeSettings: deps.claudeSettings, hooks }),
       codex:
         deps.runners?.codex ??
-        new RetiredExecRunner({ codexPath, nodePath, home: this.home, codexHome: codex.home, env: codex.env }),
+        new RetiredExecRunner({ codexPath, nodePath, switchboardFolder: this.switchboardFolder, codexHome: codex.codexHome, env: codex.env }),
       codexAppServer: deps.runners?.codexAppServer ?? this.codexAppServer,
       codeMode:
         deps.runners?.codeMode ??
         new CodeModeRunner({
           claudePath,
-          home: this.home,
+          switchboardFolder: this.switchboardFolder,
           hooks,
           holder: (start) => this.holder.find(start),
           workItemKey: (id) => this.workItemKey(id),
@@ -361,7 +361,7 @@ export class Runtime {
     });
 
     this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held }));
-    this.providers.add('codex', codexProvider({ exec: deps.exec, server: this.codexServer, home: codex.home, env: codex.env, threads }));
+    this.providers.add('codex', codexProvider({ exec: deps.exec, server: this.codexServer, codexHome: codex.codexHome, env: codex.env, threads }));
     this.pullRequests = new PullRequestStatuses({ codeHosts: deps.codeHosts ?? [], store: deps.store, activity: deps.activity, changed: () => this.changed(), now: deps.now, log: deps.log });
     this.sources = new SourcesService({
       config: () => this.config,
@@ -376,18 +376,18 @@ export class Runtime {
     });
   }
 
-  get home(): string {
-    return switchboardHome(this.deps.userHome);
+  get switchboardFolder(): string {
+    return switchboardFolderOf(this.deps.home);
   }
 
   /** The report command prefix sessions run (architecture.md § Session reports). */
   get reportCommand(): string {
-    return `${this.config.settings.sessions.nodePath} "${this.home.replaceAll('\\', '/')}/hub.js" report`;
+    return `${this.config.settings.sessions.nodePath} "${this.switchboardFolder.replaceAll('\\', '/')}/hub.js" report`;
   }
 
   /** The command that ends the terminal holder and its sessions, so the next session starts the installed build. */
   get holderStopCommand(): string {
-    return `${this.config.settings.sessions.nodePath} "${this.home.replaceAll('\\', '/')}/hub.js" holder stop --all`;
+    return `${this.config.settings.sessions.nodePath} "${this.switchboardFolder.replaceAll('\\', '/')}/hub.js" holder stop --all`;
   }
 
   /** The connected holder's `welcome`, for `POST /holder/list`; null while none is connected. */
@@ -395,7 +395,7 @@ export class Runtime {
     return this.holder.connected()?.welcome ?? null;
   }
 
-  /** The holder build installed in the home, which the next holder start runs; null when none is. */
+  /** The holder build installed in the Switchboard folder, which the next holder start runs; null when none is. */
   holderInstalled(): string | null {
     return this.holder.installed();
   }
@@ -890,7 +890,7 @@ export class Runtime {
   pruneMarkers(): void {
     const known = this.deps.store.sessions.nativeSessionIds();
     // File times come from the wall clock, so the injected clock does not apply.
-    const { removed, failed } = pruneMarkers(this.home, (id) => known.has(id), Date.now());
+    const { removed, failed } = pruneMarkers(this.switchboardFolder, (id) => known.has(id), Date.now());
 
     if (removed > 0 || failed > 0) {
       this.deps.log(`removed ${removed} activity markers a week old of sessions the store does not hold${failed > 0 ? `; ${failed} could not be removed` : ''}`);
@@ -899,7 +899,7 @@ export class Runtime {
 
   /** Reads the markers soon after a hook writes one; the `MARKER_MS` timer stays as a fallback. */
   private watchMarkers(): void {
-    const dir = join(this.home, 'activity');
+    const dir = join(this.switchboardFolder, 'activity');
     const rearm = (reason: string) => {
       this.markerWatcher?.close();
       this.markerWatcher = null;
@@ -1901,7 +1901,7 @@ export class Runtime {
    * the orphans of a reset store show. Without a holder record it never connects, so a hub that never held a session does nothing.
    */
   private async readHeld(): Promise<void> {
-    const found = existsSync(recordPath(this.home)) ? await this.holder.find(false) : { gone: true as const };
+    const found = existsSync(recordPath(this.switchboardFolder)) ? await this.holder.find(false) : { gone: true as const };
     let entries: SessionEntry[] = [];
     let error: string | null = null;
 
@@ -2245,7 +2245,7 @@ export class Runtime {
           context: text,
           model,
           timeoutSeconds: Math.ceil(leftMs / 1000),
-          cwd: this.home,
+          cwd: this.switchboardFolder,
         };
         const kind = this.providers.get(provider);
         const classified = leftMs <= 0

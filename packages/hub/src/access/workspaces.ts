@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { switchboardHome } from '@switchboard/core';
+import { switchboardFolderOf } from '@switchboard/core';
 import { ticketKey } from '../read-model/rows.js';
 import type { WorkItemView } from '../runtime.js';
 
@@ -13,13 +13,13 @@ export interface CodeWindow {
   name: string;
   title: string;
   folders: string[];
-  /** The window's `.code-workspace` file, `<Switchboard home>/windows/<name>.code-workspace`; null for a folder window, which has none. */
+  /** The window's `.code-workspace` file, `<Switchboard folder>/windows/<name>.code-workspace`; null for a folder window, which has none. */
   file: string | null;
 }
 
-/** Where the item windows' workspace files are, `<Switchboard home>/windows`. */
+/** Where the item windows' workspace files are, `<Switchboard folder>/windows`. */
 export function windowsDir(home: string): string {
-  return join(switchboardHome(home), 'windows');
+  return join(switchboardFolderOf(home), 'windows');
 }
 
 /**

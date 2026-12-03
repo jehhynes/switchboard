@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join, posix, resolve, win32 } from 'node:path';
-import { hubConfigPath, readHubConfig, resolveConfigDir, switchboardHome, writeHubConfig } from '@switchboard/core';
+import { hubConfigPath, readHubConfig, resolveConfigDir, switchboardFolderOf, writeHubConfig } from '@switchboard/core';
 
 /**
  * Parses JSON with comments and trailing commas, as VS Code's settings.json allows; null when it is not that. Commas and comment marks
@@ -54,7 +54,7 @@ export function parseJsonc(text: string): unknown {
 export interface ConfigFolderDeps {
   /** The directory holding `.switchboard`, resolved. */
   home: string;
-  /** The user's own home: only its Switchboard home imports from the environment's VS Code settings, so a test home never reads the operator's. */
+  /** The user's own home folder: only its Switchboard folder imports from the environment's VS Code settings, so a test Switchboard folder never reads the operator's. */
   osHome: string;
   platform: NodeJS.Platform;
   env: NodeJS.ProcessEnv;
@@ -65,8 +65,8 @@ function samePath(a: string, b: string, platform: NodeJS.Platform): boolean {
 }
 
 /**
- * VS Code's user settings.json for the home: under `%APPDATA%` on Windows, `~/Library/Application Support` on macOS and `$XDG_CONFIG_HOME` or
- * `~/.config` elsewhere. The environment's folders count only for the user's own home; another home uses the defaults under itself.
+ * VS Code's user settings.json for the home folder: under `%APPDATA%` on Windows, `~/Library/Application Support` on macOS and `$XDG_CONFIG_HOME` or
+ * `~/.config` elsewhere. The environment's folders count only for the user's own home folder; another home folder uses the defaults under itself.
  */
 export function vscodeSettingsPath(deps: ConfigFolderDeps): string {
   const own = samePath(deps.home, deps.osHome, deps.platform);
@@ -97,7 +97,7 @@ function readText(path: string): string | null {
 /**
  * The config folder the hub uses (architecture.md § Config folder). config.json wins, so a `--config` that differs is ignored with a notice; a
  * config.json that cannot be used is an error, so the hub never falls back to a folder without the operator's playbooks. Without config.json the
- * folder is imported once, from `--config`, the running hub's folder (which a login entry or an earlier start chose), VS Code's `switchboard.configDir` (read only), else the Switchboard home,
+ * folder is imported once, from `--config`, the running hub's folder (which a login entry or an earlier start chose), VS Code's `switchboard.configDir` (read only), else the Switchboard folder,
  * and written to config.json unless \`persist\` is false, as for a dry run.
  */
 export function loadConfigFolder(deps: ConfigFolderDeps, flag: string | null, options: { persist?: boolean; running?: string | null } = {}): LoadedConfigFolder {
@@ -146,7 +146,7 @@ export function loadConfigFolder(deps: ConfigFolderDeps, flag: string | null, op
       }
     }
 
-    return { dir: resolve(switchboardHome(deps.home)), source: 'default' };
+    return { dir: resolve(switchboardFolderOf(deps.home)), source: 'default' };
   })();
 
   try {
@@ -165,7 +165,7 @@ const SOURCES: Record<ConfigSource, string> = {
   flag: 'imported from --config',
   hub: 'imported from the running hub',
   vscode: "imported from VS Code's switchboard.configDir",
-  default: 'the Switchboard home, since nothing named another',
+  default: 'the Switchboard folder, since nothing named another',
 };
 
 export const CONFIG_USAGE = 'Usage: hub.js config [get configDir | set configDir <folder>]\n';

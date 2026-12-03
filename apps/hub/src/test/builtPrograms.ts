@@ -47,8 +47,8 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
     throw new Error(`No ${what}.`);
   }
 
-  function holderRecord(home: string): HolderRecord | null {
-    return existsSync(recordPath(home)) ? parseHolderRecord(readFileSync(recordPath(home), 'utf8')) : null;
+  function holderRecord(switchboardFolder: string): HolderRecord | null {
+    return existsSync(recordPath(switchboardFolder)) ? parseHolderRecord(readFileSync(recordPath(switchboardFolder), 'utf8')) : null;
   }
 
   const program = {
@@ -84,11 +84,11 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
     });
 
     it('spawns, resizes and kills a pseudo-terminal', async () => {
-      const home = join(scratch(), 'home-spawn');
+      const switchboardFolder = join(scratch(), 'home-spawn');
 
-      run(join(holderDir(), 'holder.js'), [`--home=${home}`, '--build=package-test']);
+      run(join(holderDir(), 'holder.js'), [`--home=${switchboardFolder}`, '--build=package-test']);
 
-      const record = await until(() => holderRecord(home), 'holder record');
+      const record = await until(() => holderRecord(switchboardFolder), 'holder record');
       const client = await HolderClient.connect({ port: record.port, token: record.token });
       const shows = async (text: string): Promise<void> => {
         for (const deadline = Date.now() + 10_000; !(await client.screen('s1')).head.includes(text); await new Promise((resolve) => setTimeout(resolve, 100))) {
@@ -125,11 +125,11 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
       });
       await until(() => (existsSync(join(home, '.switchboard', 'hub.json')) ? true : null), 'hub record');
 
-      const holderHome = join(scratch(), 'home-native');
+      const holderFolder = join(scratch(), 'home-native');
 
-      run(join(holderDir(), 'holder.js'), [`--home=${holderHome}`, '--build=package-test']);
+      run(join(holderDir(), 'holder.js'), [`--home=${holderFolder}`, '--build=package-test']);
 
-      const record = await until(() => holderRecord(holderHome), 'holder record');
+      const record = await until(() => holderRecord(holderFolder), 'holder record');
       const client = await HolderClient.connect({ port: record.port, token: record.token });
 
       await expect(client.spawn({ session: 's1', ...program })).rejects.toThrow(/could not be started: .*conpty\.node/);

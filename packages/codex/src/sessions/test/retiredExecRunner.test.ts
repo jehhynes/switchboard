@@ -5,29 +5,29 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CODEX_HOOK_SOURCE } from '../../hooks/hooks.js';
 import { RetiredExecRunner, EXEC_RETIRED } from '../retiredExecRunner.js';
 
-let home: string;
+let switchboardFolder: string;
 let codexHome: string;
 
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), 'switchboard-codex-runner-'));
-  codexHome = join(home, '.codex');
+  switchboardFolder = mkdtempSync(join(tmpdir(), 'switchboard-codex-runner-'));
+  codexHome = join(switchboardFolder, '.codex');
 });
 
 afterEach(() => {
-  rmSync(home, { recursive: true, force: true });
+  rmSync(switchboardFolder, { recursive: true, force: true });
 });
 
 /** The trust call and the running hubs the hook install sees. */
 class Fake {
   trusted: ReadonlySet<string>[] = [];
   trustResult: string | null = null;
-  /** Switchboard homes whose hub holds its lock. */
+  /** Switchboard folders whose hub holds its lock. */
   runningHubs = new Set<string>();
 
   runner(): RetiredExecRunner {
     return new RetiredExecRunner({
       codexPath: () => 'codex',
-      home,
+      switchboardFolder,
       codexHome,
       env: { CODEX_HOME: codexHome },
       nodePath: () => 'node',
@@ -57,12 +57,12 @@ describe('installHooks', () => {
     const fake = new Fake();
 
     expect(await fake.runner().installHooks()).toBeNull();
-    expect(readFileSync(join(home, 'codex-hook.mjs'), 'utf8')).toBe(CODEX_HOOK_SOURCE);
+    expect(readFileSync(join(switchboardFolder, 'codex-hook.mjs'), 'utf8')).toBe(CODEX_HOOK_SOURCE);
     expect(readFileSync(join(codexHome, 'hooks.json'), 'utf8')).toContain('codex-hook.mjs');
-    expect([...fake.trusted[0]!]).toEqual([`node "${join(home, 'codex-hook.mjs').replaceAll('\\', '/')}"`, `node "${join(home, 'contract.mjs').replaceAll('\\', '/')}"`]);
+    expect([...fake.trusted[0]!]).toEqual([`node "${join(switchboardFolder, 'codex-hook.mjs').replaceAll('\\', '/')}"`, `node "${join(switchboardFolder, 'contract.mjs').replaceAll('\\', '/')}"`]);
   });
 
-  it("removes the entries of a Switchboard home whose hub does not run, and keeps a running hub's", async () => {
+  it("removes the entries of a Switchboard folder whose hub does not run, and keeps a running hub's", async () => {
     const fake = new Fake();
     const stopped = 'C:/Temp/sb-live-home-a/.switchboard';
     const running = 'C:/Temp/sb-live-home-b/.switchboard';
@@ -75,7 +75,7 @@ describe('installHooks', () => {
     expect(await fake.runner().installHooks()).toBeNull();
     const stop = (JSON.parse(readFileSync(join(codexHome, 'hooks.json'), 'utf8')) as { hooks: { Stop: unknown[] } }).hooks.Stop;
 
-    expect(stop).toEqual([entry(running), { hooks: [{ type: 'command', command: `node "${join(home, 'codex-hook.mjs').replaceAll('\\', '/')}"`, timeout: 5 }] }]);
+    expect(stop).toEqual([entry(running), { hooks: [{ type: 'command', command: `node "${join(switchboardFolder, 'codex-hook.mjs').replaceAll('\\', '/')}"`, timeout: 5 }] }]);
   });
 
   it('reports a hooks file it must not change and a trust failure', async () => {

@@ -6,17 +6,17 @@ import type { ExecResult } from '@switchboard/core';
 import { classifyCodex } from '../classifier.js';
 import type { CodexClassifyInput } from '../classifier.js';
 
-let home: string;
+let tempFolder: string;
 let configDir: string;
 let input: CodexClassifyInput;
 const ok: ExecResult = { code: 0, stdout: readFileSync(join(import.meta.dirname, '../../test/fixtures/classifier-output.jsonl'), 'utf8'), stderr: '', missing: false, timedOut: false };
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), 'triage-codex-'));
+  tempFolder = mkdtempSync(join(tmpdir(), 'triage-codex-'));
   configDir = mkdtempSync(join(tmpdir(), 'triage-codex-config-'));
-  input = { codexPath: 'custom-codex', env: { CODEX_HOME: join(home, 'auth') }, configPath: join(configDir, 'config.toml'), cwd: home, systemPrompt: 'Classify.', choices: [{ name: 'dev:build', description: 'Build', focus: null }], rates: true, focusIds: ['ticket'], context: '[ticket] Fix a typo.', model: null, timeoutSeconds: 12 };
+  input = { codexPath: 'custom-codex', env: { CODEX_HOME: join(tempFolder, 'auth') }, configPath: join(configDir, 'config.toml'), cwd: tempFolder, systemPrompt: 'Classify.', choices: [{ name: 'dev:build', description: 'Build', focus: null }], rates: true, focusIds: ['ticket'], context: '[ticket] Fix a typo.', model: null, timeoutSeconds: 12 };
 });
 afterEach(() => {
-  rmSync(home, { recursive: true, force: true });
+  rmSync(tempFolder, { recursive: true, force: true });
   rmSync(configDir, { recursive: true, force: true });
 });
 
@@ -25,7 +25,7 @@ describe('classifyCodex', () => {
     const result = await classifyCodex(input, async (file, args, options) => {
       expect(file).toBe('custom-codex');
       expect(args).toEqual(['exec', '--json', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--skip-git-repo-check', '-c', 'approval_policy="never"', '-c', 'sandbox_mode="read-only"', '-c', 'project_doc_max_bytes=0', '-c', 'web_search="disabled"', '--disable', 'shell_tool', '--disable', 'apps', '--disable', 'hooks', '--output-schema', join(options.cwd!, 'schema.json'), '--output-last-message', join(options.cwd!, 'answer.json'), '-']);
-      expect(options.env).toEqual({ CODEX_HOME: join(home, 'auth') });
+      expect(options.env).toEqual({ CODEX_HOME: join(tempFolder, 'auth') });
       expect(options.timeoutMs).toBe(12000);
       expect(options.stdin).toContain('Classify.');
       expect(options.stdin).toContain('[ticket] Fix a typo.');
@@ -36,7 +36,7 @@ describe('classifyCodex', () => {
       return ok;
     });
     expect(result).toEqual({ playbook: 'dev:build', immediacy: 'NON-BLOCKING', severity: 'LOW', focus: 'ticket' });
-    expect(readdirSync(home)).toEqual([]);
+    expect(readdirSync(tempFolder)).toEqual([]);
   });
   it("keeps the model endpoint from config.toml ahead of the classifier's own overrides", async () => {
     writeFileSync(input.configPath, 'model_provider = "openai"\nopenai_base_url = "http://127.0.0.1:8319/v1"\n');
@@ -71,7 +71,7 @@ describe('classifyCodex', () => {
     [ok, 'Codex returned no valid JSON triage result.'],
   ] as const)('reports CLI failures and missing output, then removes temporary files (%j)', async (output, error) => {
     expect(await classifyCodex(input, async () => output)).toEqual({ error });
-    expect(readdirSync(home)).toEqual([]);
+    expect(readdirSync(tempFolder)).toEqual([]);
   });
   it.each(['bad json', 'null', '{}', '{"playbook":"unknown"}'])('rejects an invalid result %s', async (answer) => {
     const result = await classifyCodex(input, async (_file, args) => {
@@ -79,10 +79,10 @@ describe('classifyCodex', () => {
       return ok;
     });
     expect(result).toHaveProperty('error');
-    expect(readdirSync(home)).toEqual([]);
+    expect(readdirSync(tempFolder)).toEqual([]);
   });
   it('cleans temporary files after a spawn exception', async () => {
     await expect(classifyCodex(input, async () => { throw new Error('spawn failed'); })).rejects.toThrow('spawn failed');
-    expect(readdirSync(home)).toEqual([]);
+    expect(readdirSync(tempFolder)).toEqual([]);
   });
 });

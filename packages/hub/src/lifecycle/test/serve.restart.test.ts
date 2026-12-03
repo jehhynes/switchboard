@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { hubRecordPath, parseHubRecord, Store, switchboardHome } from '@switchboard/core';
+import { hubRecordPath, parseHubRecord, Store, switchboardFolderOf } from '@switchboard/core';
 import type { BoardTicket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findHub } from '../discover.js';
@@ -50,7 +50,7 @@ describe('serveHub restart onto a new build', () => {
 
     expect(await serve({ takeover: 1 })).toEqual({ existing: first.record });
 
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     await first.stop('test');
 
     const lock = await holdHubLock(home);
@@ -65,10 +65,10 @@ describe('serveHub restart onto a new build', () => {
   it('ends the successor instead of handing over when the hub was asked to stop while the successor loaded', async () => {
     const lines: string[] = [];
     const cancelled: string[] = [];
-    const bundle = join(switchboardHome(home), 'hub.js');
+    const bundle = join(switchboardFolderOf(home), 'hub.js');
     let hub: Served | null = null;
 
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     hub = served(
       await serve({
         log: (line) => lines.push(line),
@@ -91,7 +91,7 @@ describe('serveHub restart onto a new build', () => {
   });
 
   it('makes a hub started during a handover wait for the successor the handover names, rather than take the lock first', async () => {
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     writeHandover(home, process.pid);
 
     // In one process the successor has this pid too.
@@ -107,7 +107,7 @@ describe('serveHub restart onto a new build', () => {
   });
 
   it('starts at once over a handover whose successor no longer runs', async () => {
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
 
     // A successor that died leaves a handover naming a pid that no longer runs, which a start ignores.
     writeFileSync(handoverPath(home), JSON.stringify({ pid: 2 ** 22 + 12345, at: Date.now() }));
@@ -119,12 +119,12 @@ describe('serveHub restart onto a new build', () => {
   });
 
   it('withdraws the handover when the successor exits before it takes over, though another process now has its pid', async () => {
-    const bundle = join(switchboardHome(home), 'hub.js');
+    const bundle = join(switchboardFolderOf(home), 'hub.js');
     const lines: string[] = [];
     const exit = vi.fn();
     let die: () => void = () => {};
 
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     served(
       await serve({
         log: (line) => lines.push(line),
@@ -151,14 +151,14 @@ describe('serveHub restart onto a new build', () => {
   });
 
   it('waits while a request is answered or the app is busy, then hands its lock, port and record to the successor and exits', async () => {
-    const bundle = join(switchboardHome(home), 'hub.js');
+    const bundle = join(switchboardFolderOf(home), 'hub.js');
     const lines: string[] = [];
     const exit = vi.fn();
     let busy: string | null = 'a session is starting';
     let release: (() => void) | null = null;
     let successor: Promise<ServeResult> | null = null;
 
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
 
     const old = served(
       await serve({
@@ -208,10 +208,10 @@ describe('serveHub restart onto a new build', () => {
   });
 
   it('records no deliberate stop when it stops to hand over, so the supervisor waits for the successor', async () => {
-    const bundle = join(switchboardHome(home), 'hub.js');
+    const bundle = join(switchboardFolderOf(home), 'hub.js');
     const exit = vi.fn();
 
-    mkdirSync(switchboardHome(home), { recursive: true });
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
     served(await serve({ exit, browserPort: null, app: async () => app(() => null), restart: { bundle, checkMs: 20, successor: async () => ({ pid: process.pid, cancel: () => {}, exited: new Promise<void>(() => {}) }) } }));
     writeFileSync(bundle, 'the new build');
     // The old hub has stopped and removed its record; the successor has not started yet.
@@ -224,7 +224,7 @@ describe('serveHub restart onto a new build', () => {
   });
 
   it('keeps running when the handover cannot be written', async () => {
-    const bundle = join(switchboardHome(home), 'hub.js');
+    const bundle = join(switchboardFolderOf(home), 'hub.js');
     const exit = vi.fn();
     const lines: string[] = [];
     const cancel = vi.fn();

@@ -31,7 +31,7 @@ describe('installBundle', () => {
 });
 
 describe('bundleHome', () => {
-  it("names the home of a bundle in its .switchboard folder, and the fallback for any other bundle, such as the extension's", () => {
+  it("names the Switchboard folder of a bundle in its .switchboard folder, and the fallback for any other bundle, such as the extension's", () => {
     expect(bundleHome(join(dir, '.switchboard', 'hub.js'), 'fallback')).toBe(dir);
     expect(bundleHome(join(dir, 'extensions', 'switchboard.switchboard-0.0.0', 'dist', 'hub.js'), 'fallback')).toBe('fallback');
     expect(bundleHome(undefined, 'fallback')).toBe('fallback');

@@ -221,7 +221,7 @@ export interface FlowContext {
   now: number;
   settings: Settings;
   playbooks: ReadonlyMap<string, Playbook>;
-  /** The report command prefix, `<sessions.nodePath> "<home>/hub.js" report`. */
+  /** The report command prefix, `<sessions.nodePath> "<Switchboard folder>/hub.js" report`. */
   report: string;
   /** The report tools, which decide the reports a session offers and apply those with a transition. */
   reports: Registry<ReportTool>;

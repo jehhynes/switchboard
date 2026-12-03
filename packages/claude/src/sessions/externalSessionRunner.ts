@@ -15,8 +15,8 @@ export interface ExternalSessionRunnerDeps {
   claudePath(): string;
   exec: Exec;
   now(): number;
-  /** The Switchboard home, which holds the hook scripts and the activity markers. */
-  home: string;
+  /** The Switchboard folder, which holds the hook scripts and the activity markers. */
+  switchboardFolder: string;
   /** Claude's settings.json, where Switchboard installs its hooks. */
   claudeSettings: string;
   /** Whether hook markers decide state (`sessions.installHooks`); without them the roster alone does. */
@@ -87,7 +87,7 @@ export class ExternalSessionRunner implements SessionRunner {
 
   /** Hook markers, or none when hooks are off, so the roster alone decides state. */
   private rawMarkers(): Map<string, Marker> {
-    return this.deps.hooks() ? readMarkers(this.deps.home) : new Map();
+    return this.deps.hooks() ? readMarkers(this.deps.switchboardFolder) : new Map();
   }
 
   markers(_sessions: Session[]): Map<string, MarkerReading> {
@@ -112,7 +112,7 @@ export class ExternalSessionRunner implements SessionRunner {
 
   async installHooks(): Promise<string | null> {
     try {
-      return await installHooks(this.deps.home, this.deps.claudeSettings, this.deps.nodePath());
+      return await installHooks(this.deps.switchboardFolder, this.deps.claudeSettings, this.deps.nodePath());
     } catch (error) {
       return `Switchboard could not add its hooks to ${this.deps.claudeSettings}: ${(error as Error).message}`;
     }

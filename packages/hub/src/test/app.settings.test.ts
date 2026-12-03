@@ -169,7 +169,7 @@ describe('createHubApp', () => {
     });
   });
 
-  it('reads, reloads and writes settings and playbooks in a configDir outside the Switchboard home', async () => {
+  it('reads, reloads and writes settings and playbooks in a configDir outside the Switchboard folder', async () => {
     const configDir = join(temp.home, 'repo', 'switchboard');
     mkdirSync(configDir, { recursive: true });
     writeFileSync(join(configDir, 'settings.json'), JSON.stringify({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' } } }));

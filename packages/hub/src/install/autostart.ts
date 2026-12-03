@@ -4,7 +4,7 @@ import { dirname, join, posix, win32 } from 'node:path';
 import { supervisorAddress, supervisorOffPath } from '../lifecycle/supervise.js';
 
 /**
- * What the login start and the `switchboard:` link run: `<runtime> <bundle> start --no-wait --home=<home>`. They name no config folder, so `hub.js start`
+ * What the login start and the `switchboard:` link run: `<runtime> <bundle> start --no-wait --home=<home folder>`. They name no config folder, so `hub.js start`
  * reads config.json and `hub.js config set` needs no new entries (architecture.md § Config folder).
  */
 export interface StartEntry {
@@ -15,7 +15,7 @@ export interface StartEntry {
 
 export interface AutostartDeps {
   platform: NodeJS.Platform;
-  /** The user's own home, whose Switchboard home gets the plain entry names; another home's names carry its hash. */
+  /** The user's own home folder, whose Switchboard folder gets the plain entry names; another Switchboard folder's names carry its hash. */
   osHome: string;
   env: NodeJS.ProcessEnv;
   /** Runs a program without a shell and answers its exit code and output. */
@@ -34,7 +34,7 @@ export type Step =
   | { kind: 'remove'; path: string }
   | { kind: 'stop-supervisor'; address: string };
 
-/** What is registered now: each entry's command, or null when there is none, and whether this home's supervisor runs. */
+/** What is registered now: each entry's command, or null when there is none, and whether this Switchboard folder's supervisor runs. */
 export interface AutostartState {
   login: string | null;
   link: string | null;
@@ -56,7 +56,7 @@ function suffix(entry: StartEntry, osHome: string, platform: NodeJS.Platform): s
   return same ? '' : createHash('sha256').update(resolve(entry.home)).digest('hex').slice(0, 8);
 }
 
-/** The Run key's value name: `Switchboard`, or `Switchboard <hash>` for another home, such as a test's. */
+/** The Run key's value name: `Switchboard`, or `Switchboard <hash>` for another Switchboard folder, such as a test's. */
 export function runValueName(entry: StartEntry, osHome: string): string {
   const hash = suffix(entry, osHome, 'win32');
 
@@ -67,12 +67,12 @@ export function startArguments(entry: StartEntry): string[] {
   return [entry.runtime, entry.bundle, 'start', '--no-wait', `--home=${entry.home}`];
 }
 
-/** What the supervisor task or unit runs: `<runtime> <bundle> supervise --home=<home>`, naming no config folder, as the start entries do. */
+/** What the supervisor task or unit runs: `<runtime> <bundle> supervise --home=<home folder>`, naming no config folder, as the start entries do. */
 export function superviseArguments(entry: StartEntry): string[] {
   return [entry.runtime, entry.bundle, 'supervise', `--home=${entry.home}`];
 }
 
-/** The supervisor's scheduled task, `Switchboard supervisor`, or its systemd user unit, `switchboard-supervisor.service`; another home's carry its hash. */
+/** The supervisor's scheduled task, `Switchboard supervisor`, or its systemd user unit, `switchboard-supervisor.service`; another Switchboard folder's carry its hash. */
 export function supervisorName(entry: StartEntry, osHome: string, platform: NodeJS.Platform): string {
   const hash = suffix(entry, osHome, platform);
 
@@ -230,7 +230,7 @@ export function supervisorUnit(entry: StartEntry): string {
 }
 
 /**
- * Whether a registered supervisor command runs this home's bundle: on Windows `"<wscript>" //B //Nologo //E:JScript "<launcher>" "<runtime>"
+ * Whether a registered supervisor command runs this Switchboard folder's bundle: on Windows `"<wscript>" //B //Nologo //E:JScript "<launcher>" "<runtime>"
  * "<bundle>" "supervise"`, elsewhere `"<runtime>" "<bundle>" "supervise"`, so a command that only mentions the bundle is another program's.
  */
 export function supervisesBundle(command: string, entry: StartEntry, platform: NodeJS.Platform): boolean {
@@ -315,7 +315,7 @@ export async function autostartState(entry: StartEntry, deps: AutostartDeps): Pr
   return { login: read(paths.login, execOf), link: read(paths.link, execOf), supervisor: read(paths.unit, execStartOf), supervising: await deps.supervisorRunning(supervisorAddress(entry.home, deps.platform)) };
 }
 
-/** Whether a registered command starts this home's hub: its second quoted argument, the script Node runs, is this home's bundle. */
+/** Whether a registered command starts this Switchboard folder's hub: its second quoted argument, the script Node runs, is this Switchboard folder's bundle. */
 export function namesBundle(command: string, entry: StartEntry, platform: NodeJS.Platform): boolean {
   const script = /^"[^"]*" "([^"]*)" "start"/.exec(command)?.[1];
 
@@ -362,7 +362,7 @@ export function onSteps(entry: StartEntry, deps: AutostartDeps): Step[] {
   ];
 }
 
-/** The steps that turn them off: each entry only while it starts this home's hub, and this home's supervisor whatever started it. */
+/** The steps that turn them off: each entry only while it starts this Switchboard folder's hub, and this Switchboard folder's supervisor whatever started it. */
 export function offSteps(entry: StartEntry, state: AutostartState, deps: AutostartDeps): Step[] {
   const steps: Step[] = [];
   const ours = state.link !== null && namesBundle(state.link, entry, deps.platform);
@@ -472,13 +472,13 @@ export async function applySteps(steps: readonly Step[], deps: AutostartDeps): P
 }
 
 export interface AutostartCli extends AutostartDeps {
-  /** The Switchboard home's parent, resolved. */
+  /** The Switchboard folder's parent, resolved. */
   home: string;
   /** The runtime running the command, which the entries run. */
   runtime: string;
   /** Whether that runtime is VS Code's Electron. */
   electron: boolean;
-  /** The installed hub, `<home>/.switchboard/hub.js`. */
+  /** The installed hub, `<home folder>/.switchboard/hub.js`. */
   bundle: string;
   /** The config folder `hub.js start` reads from config.json, imported first when there is none, or why config.json cannot be used. */
   configDir(persist: boolean): Promise<string | { error: string }>;
@@ -490,7 +490,7 @@ export interface AutostartCli extends AutostartDeps {
 export const AUTOSTART_USAGE = 'Usage: hub.js autostart [on | off] [--dry-run]\n';
 
 /**
- * `hub.js autostart`: shows, turns on or turns off the login-time start and the `switchboard:` link, which both run `hub.js start` for this home with
+ * `hub.js autostart`: shows, turns on or turns off the login-time start and the `switchboard:` link, which both run `hub.js start` for this Switchboard folder with
  * the Node.js that runs this command, and the supervisor, which runs `hub.js supervise` (architecture.md § Hub lifecycle). `--dry-run` prints the changes and makes none. Exit codes: 0 done, 1
  * usage or refused, 3 a change failed.
  */
@@ -524,8 +524,8 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
     const running = state.supervising ? 'running' : 'not running';
 
     cli.out(
-      `Login start: ${state.login ?? 'off'}\nswitchboard: link: ${state.link === null ? 'off' : `${state.link}${ours ? '' : " (another home's hub)"}`}\n` +
-        `Supervisor: ${state.supervisor === null ? `off${state.supervising ? ", but one is running for this home" : ''}` : `${state.supervisor} (${supervisor ? running : `another home's hub; this home's is ${running}`})`}\n`,
+      `Login start: ${state.login ?? 'off'}\nswitchboard: link: ${state.link === null ? 'off' : `${state.link}${ours ? '' : " (another Switchboard folder's hub)"}`}\n` +
+        `Supervisor: ${state.supervisor === null ? `off${state.supervising ? ", but one is running for this Switchboard folder" : ''}` : `${state.supervisor} (${supervisor ? running : `another Switchboard folder's hub; this Switchboard folder's is ${running}`})`}\n`,
     );
     return 0;
   }
@@ -591,7 +591,7 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
     cli.out(
       kept.length === 0
         ? 'The hub no longer starts at login, switchboard: links no longer start it, and no supervisor starts it again.\n'
-        : `The ${list} ${kept.length === 1 ? 'starts' : 'start'} another hub, so ${kept.length === 1 ? 'it was' : 'they were'} left as ${kept.length === 1 ? 'it is' : 'they are'}; anything else of this home's is removed.\n`,
+        : `The ${list} ${kept.length === 1 ? 'starts' : 'start'} another hub, so ${kept.length === 1 ? 'it was' : 'they were'} left as ${kept.length === 1 ? 'it is' : 'they are'}; anything else of this Switchboard folder's is removed.\n`,
     );
   }
 

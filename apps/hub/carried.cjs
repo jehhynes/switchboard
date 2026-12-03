@@ -1,4 +1,4 @@
-// The builds hub.js install copies into the Switchboard home (architecture.md § Hub lifecycle): the hub bundle, the terminal holder with its
+// The builds hub.js install copies into the Switchboard folder (architecture.md § Hub lifecycle): the hub bundle, the terminal holder with its
 // native module, Mermaid, the web page's diff viewer and the browser extension, listed in release.json. apps/hub/build.cjs writes them to
 // apps/hub/dist/install for npm run install-local.
 const crypto = require('node:crypto');
@@ -97,7 +97,7 @@ function writeRelease(outdir) {
 }
 
 /**
- * Copies the files the home's web folder takes: Mermaid's self-contained build, which sets `globalThis.mermaid`, so diagrams draw offline;
+ * Copies the files the Switchboard folder's web folder takes: Mermaid's self-contained build, which sets `globalThis.mermaid`, so diagrams draw offline;
  * the web page's diff viewer, built by packages/web into its own folder with a manifest; and the browser extension's unpacked build, which the
  * web page offers for download.
  */

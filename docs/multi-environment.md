@@ -17,7 +17,7 @@ Separating projects is for order, not security: one environment and one store ma
 
 | Term | Meaning |
 |---|---|
-| Environment | One install of Switchboard: one hub with its own home, store and settings, reached at its own page address. A computer usually runs one; two homes on one computer are two environments with two addresses. |
+| Environment | One install of Switchboard: one hub with its own Switchboard folder, store and settings, reached at its own page address. A computer usually runs one; two Switchboard folders on one computer are two environments with two addresses. |
 | Project | A group of sources, repositories, playbooks and schedules, identified by its key in the settings file, such as `acme-storefront`, and shown by its name, such as "ACME Storefront". Every ticket and work item belongs to one project. The same key in two environments' settings files is the same project. |
 | Managing environment | The one environment that polls a project's sources for new work, triages its tickets, runs its schedules and starts its work automatically. The project's settings name it. |
 | Ticket lookup | A source's read of one ticket, which says of it what a poll would: whether it is in the assigned state, for which assignment, and its blockers. |
@@ -27,7 +27,7 @@ Separating projects is for order, not security: one environment and one store ma
 
 ### Environments stay independent
 
-Every environment runs the whole hub as it is today: one hub per home, one store, read-only sources. An environment's own page, opened with no other environment added, shows that environment's work alone.
+Every environment runs the whole hub as it is today: one hub per Switchboard folder, one store, read-only sources. An environment's own page, opened with no other environment added, shows that environment's work alone.
 
 Two things connect environments, and no others:
 
@@ -189,7 +189,7 @@ The managing environment may later hand work to other environments without the o
 | Alternative | Why not |
 |---|---|
 | Every environment a full peer with signed, replicated logs and a movable coordinator role (the `environments` branch, where an environment is such a peer) | It keeps work running through the loss of any environment, which these goals do not ask for, at the cost of replication, forks, key management and relays. |
-| One central store for a project's tickets, work items and statuses, with environments running sessions against it | It removes the notice and the merged list, but no environment works while the store is unreachable, and one store per home cannot be shared over a network. |
+| One central store for a project's tickets, work items and statuses, with environments running sessions against it | It removes the notice and the merged list, but no environment works while the store is unreachable, and one store per Switchboard folder cannot be shared over a network. |
 | The page carries facts between hubs | It works only while a page is open, and each added duty makes the page a coordinator. |
 | A channel on which one hub instructs another | Each new need becomes a new command. Records an environment writes or reads keep every decision in the environment that acts on it. |
 | A notice that names only the ticket and hides the managing environment's work item | A late notice would hide a later assignment's work, and one arriving after an automatic start would hide a running session. |

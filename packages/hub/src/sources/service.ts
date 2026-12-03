@@ -233,10 +233,10 @@ export class SourcesService {
 
       // Tickets stored before tickets recorded their repository are the home repository's, which the file cannot change from now on (PRD R44).
       for (const [name, source] of Object.entries(settings.sources)) {
-        const home = homeRepo(source);
+        const homeRepository = homeRepo(source);
 
-        if (home !== '') {
-          this.deps.store.work.fillHomeRepo(name, home);
+        if (homeRepository !== '') {
+          this.deps.store.work.fillHomeRepo(name, homeRepository);
         }
       }
     }

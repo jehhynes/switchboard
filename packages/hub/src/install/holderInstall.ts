@@ -4,7 +4,7 @@ import { parseHolderRecord, recordPath } from '@switchboard/holder';
 import { takeLock } from '../lifecycle/processLock.js';
 import type { Lock } from '../lifecycle/processLock.js';
 
-/** The holder's folder in the home, which holds a folder per build. */
+/** The holder's folder in the Switchboard folder, which holds a folder per build. */
 const HOLDER_DIR = 'holder';
 const ENTRY_FILE = 'holder.js';
 
@@ -15,7 +15,7 @@ export interface HolderManifest {
 }
 
 export const MANIFEST_FILE = 'manifest.json';
-/** Names the build a hub starts, in `<home>/holder/`. */
+/** Names the build a hub starts, in `<Switchboard folder>/holder/`. */
 export const CURRENT_FILE = 'current.json';
 /** Touched in a build's folder when a hub starts a holder from it, so an install in another window does not remove it meanwhile. */
 export const IN_USE_FILE = 'in-use';
@@ -47,11 +47,11 @@ function complete(dir: string, build: string): boolean {
 }
 
 /** The holder build a hub starts, or null when none is installed. */
-export function currentHolderBuild(home: string): string | null {
+export function currentHolderBuild(switchboardFolder: string): string | null {
   try {
-    const raw = JSON.parse(readFileSync(join(home, HOLDER_DIR, CURRENT_FILE), 'utf8')) as { build?: unknown };
+    const raw = JSON.parse(readFileSync(join(switchboardFolder, HOLDER_DIR, CURRENT_FILE), 'utf8')) as { build?: unknown };
 
-    return typeof raw.build === 'string' && /^[0-9a-f]{16}$/.test(raw.build) && existsSync(join(home, HOLDER_DIR, raw.build, ENTRY_FILE)) ? raw.build : null;
+    return typeof raw.build === 'string' && /^[0-9a-f]{16}$/.test(raw.build) && existsSync(join(switchboardFolder, HOLDER_DIR, raw.build, ENTRY_FILE)) ? raw.build : null;
   } catch {
     return null;
   }
@@ -61,9 +61,9 @@ export function currentHolderBuild(home: string): string | null {
  * Marks a complete build as in use before a holder starts from it, under the install lock, so an install in another window keeps its folder.
  * False when the build is not installed whole.
  */
-export async function reserveHolderBuild(home: string, build: string): Promise<boolean> {
-  const reserved = await withInstallLock(home, () => {
-    const dir = join(home, HOLDER_DIR, build);
+export async function reserveHolderBuild(switchboardFolder: string, build: string): Promise<boolean> {
+  const reserved = await withInstallLock(switchboardFolder, () => {
+    const dir = join(switchboardFolder, HOLDER_DIR, build);
 
     if (!complete(dir, build)) {
       return false;
@@ -93,13 +93,13 @@ function alive(pid: number): boolean {
   }
 }
 
-/** Runs `work` while holding the install lock of the home, so windows activating at once and a hub reserving a build take turns. */
-async function withInstallLock<T>(home: string, work: () => T, waitMs = LOCK_WAIT_MS): Promise<T | { error: string }> {
+/** Runs `work` while holding the install lock of the Switchboard folder, so windows activating at once and a hub reserving a build take turns. */
+async function withInstallLock<T>(switchboardFolder: string, work: () => T, waitMs = LOCK_WAIT_MS): Promise<T | { error: string }> {
   let lock: Lock | null = null;
 
   try {
-    mkdirSync(join(home, HOLDER_DIR), { recursive: true });
-    lock = await takeLock(home, 'holder-install', waitMs);
+    mkdirSync(join(switchboardFolder, HOLDER_DIR), { recursive: true });
+    lock = await takeLock(switchboardFolder, 'holder-install', waitMs);
 
     if (lock === null) {
       return { error: 'Another window is installing the terminal holder.' };
@@ -116,22 +116,22 @@ async function withInstallLock<T>(home: string, work: () => T, waitMs = LOCK_WAI
 }
 
 /**
- * Installs the holder build the extension carries into `<home>/holder/<build>/` and names it current. Each build has its own folder because
+ * Installs the holder build the extension carries into `<Switchboard folder>/holder/<build>/` and names it current. Each build has its own folder because
  * Windows refuses to replace a native module a running holder has loaded (mechanics M76). A complete installed build is never replaced; an
  * incomplete one is moved aside and copied again. Other build folders are removed, except the running holder's and one a hub reserved in the last
  * 10 minutes. Returns the build, or the error; a failure affects only Code Mode starts.
  */
-export async function installHolder(source: string, home: string, running: (pid: number) => boolean = alive, now: () => number = Date.now): Promise<{ build: string } | { error: string }> {
+export async function installHolder(source: string, switchboardFolder: string, running: (pid: number) => boolean = alive, now: () => number = Date.now): Promise<{ build: string } | { error: string }> {
   const manifest = readManifest(source);
 
   if (manifest === null) {
     return { error: `${join(source, MANIFEST_FILE)} is missing or invalid.` };
   }
 
-  const root = join(home, HOLDER_DIR);
+  const root = join(switchboardFolder, HOLDER_DIR);
   const target = join(root, manifest.build);
 
-  return withInstallLock(home, () => {
+  return withInstallLock(switchboardFolder, () => {
       try {
         if (!complete(target, manifest.build)) {
           const temporary = `${target}.${process.pid}.tmp`;
@@ -170,7 +170,7 @@ export async function installHolder(source: string, home: string, running: (pid:
       }
 
       try {
-        removeOldBuilds(home, manifest.build, running, now);
+        removeOldBuilds(switchboardFolder, manifest.build, running, now);
       } catch {
         // A folder that cannot be listed is left for a later install.
       }
@@ -191,12 +191,12 @@ function recentlyUsed(dir: string, now: () => number): boolean {
  * Removes build folders, and copies an install left, other than `keep`, the running process's and recent ones; a folder a process has loaded
  * stays until a later install. Any other entry is never touched.
  */
-function removeOldBuilds(home: string, keep: string, running: (pid: number) => boolean, now: () => number): void {
-  const root = join(home, HOLDER_DIR);
+function removeOldBuilds(switchboardFolder: string, keep: string, running: (pid: number) => boolean, now: () => number): void {
+  const root = join(switchboardFolder, HOLDER_DIR);
   let inUse: string | null = null;
 
   try {
-    const record = parseHolderRecord(readFileSync(recordPath(home), 'utf8'));
+    const record = parseHolderRecord(readFileSync(recordPath(switchboardFolder), 'utf8'));
 
     inUse = record !== null && running(record.pid) ? record.build : null;
   } catch {

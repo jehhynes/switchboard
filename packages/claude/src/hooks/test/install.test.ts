@@ -24,22 +24,22 @@ describe('claudeSettingsPath', () => {
 
 describe('installHooks', () => {
   it('writes the hooks and adds entries, keeping existing settings', async () => {
-    const home = join(dir, '.switchboard');
+    const switchboardFolder = join(dir, '.switchboard');
     const settings = join(dir, '.claude', 'settings.json');
     mkdirSync(join(dir, '.claude'));
     writeFileSync(settings, JSON.stringify({ theme: 'dark' }));
 
-    expect(await installHooks(home, settings, 'node')).toBeNull();
-    expect(readFileSync(join(home, 'hook.mjs'), 'utf8')).toBe(HOOK_SOURCE);
-    expect(readFileSync(join(home, 'contract.mjs'), 'utf8')).toBe(CONTRACT_HOOK_SOURCE);
+    expect(await installHooks(switchboardFolder, settings, 'node')).toBeNull();
+    expect(readFileSync(join(switchboardFolder, 'hook.mjs'), 'utf8')).toBe(HOOK_SOURCE);
+    expect(readFileSync(join(switchboardFolder, 'contract.mjs'), 'utf8')).toBe(CONTRACT_HOOK_SOURCE);
 
     const written = JSON.parse(readFileSync(settings, 'utf8'));
     expect(written.theme).toBe('dark');
-    expect(written.hooks.Stop[0].hooks[0].args).toEqual([join(home, 'hook.mjs').replaceAll('\\', '/')]);
-    expect(written.hooks.SessionStart[1].hooks[0].args).toEqual([join(home, 'contract.mjs').replaceAll('\\', '/')]);
+    expect(written.hooks.Stop[0].hooks[0].args).toEqual([join(switchboardFolder, 'hook.mjs').replaceAll('\\', '/')]);
+    expect(written.hooks.SessionStart[1].hooks[0].args).toEqual([join(switchboardFolder, 'contract.mjs').replaceAll('\\', '/')]);
 
     const before = readFileSync(settings, 'utf8');
-    expect(await installHooks(home, settings, 'node')).toBeNull();
+    expect(await installHooks(switchboardFolder, settings, 'node')).toBeNull();
     expect(readFileSync(settings, 'utf8')).toBe(before);
   });
 
@@ -54,8 +54,8 @@ describe('installHooks', () => {
     expect(readFileSync(settings, 'utf8')).toBe('{ broken');
   });
 
-  it("removes the entries of a Switchboard home whose hub does not run, and keeps a running hub's", async () => {
-    const home = join(dir, '.switchboard');
+  it("removes the entries of a Switchboard folder whose hub does not run, and keeps a running hub's", async () => {
+    const switchboardFolder = join(dir, '.switchboard');
     const settings = join(dir, '.claude', 'settings.json');
     const stopped = 'C:/Temp/sb-live-home-a/.switchboard';
     const running = 'C:/Temp/sb-live-home-b/.switchboard';
@@ -65,8 +65,8 @@ describe('installHooks', () => {
     mkdirSync(join(dir, '.claude'));
     writeFileSync(settings, JSON.stringify({ hooks: { Stop: [entry(stopped), entry(running)] } }));
 
-    expect(await installHooks(home, settings, 'node', async (other) => (asked.push(other), other === running))).toBeNull();
-    expect(JSON.parse(readFileSync(settings, 'utf8')).hooks.Stop).toEqual([entry(running), entry(home.replaceAll('\\', '/'))]);
+    expect(await installHooks(switchboardFolder, settings, 'node', async (other) => (asked.push(other), other === running))).toBeNull();
+    expect(JSON.parse(readFileSync(settings, 'utf8')).hooks.Stop).toEqual([entry(running), entry(switchboardFolder.replaceAll('\\', '/'))]);
     expect(asked.sort()).toEqual([running, stopped].sort());
   });
 });

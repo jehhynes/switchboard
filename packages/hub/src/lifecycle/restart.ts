@@ -3,7 +3,7 @@ import type { LogLevel } from '@switchboard/core';
 import { spawn } from 'node:child_process';
 import { closeSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { switchboardHome } from '@switchboard/core';
+import { switchboardFolderOf } from '@switchboard/core';
 import { buildOf } from '../install/bundle.js';
 
 /** How often the hub looks at the installed bundle and, while a restart waits, whether it is quiet. */
@@ -283,9 +283,9 @@ export function reportReady(channel: Pick<NodeJS.Process, 'send' | 'connected' |
   }
 }
 
-/** `<home>/.switchboard/hub-handover.json`: the successor a restarting hub hands over to, so a hub started meanwhile waits for it. */
+/** `<home folder>/.switchboard/hub-handover.json`: the successor a restarting hub hands over to, so a hub started meanwhile waits for it. */
 export function handoverPath(home: string): string {
-  return join(switchboardHome(home), 'hub-handover.json');
+  return join(switchboardFolderOf(home), 'hub-handover.json');
 }
 
 /** Names the successor before the old hub lets go of the lock (architecture.md § Hub lifecycle). */
