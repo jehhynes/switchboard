@@ -756,6 +756,8 @@ export const MIGRATIONS = [
   ALTER TABLE approvals ADD COLUMN state TEXT NOT NULL DEFAULT 'none' CHECK (state IN ('pending', 'kept', 'none'));
   UPDATE approvals SET state = CASE stateBefore WHEN 'held' THEN 'pending' ELSE stateBefore END;
   ALTER TABLE approvals DROP COLUMN stateBefore;`,
+  // The page dropped its choice to open a work item on History or Browser (`openOn`), so its stored row goes.
+  `DELETE FROM pagePrefs WHERE name = 'openOn';`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */

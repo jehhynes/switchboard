@@ -182,6 +182,21 @@ describe('Store', () => {
     store.close();
   });
 
+  it("deletes the page's unread History or Browser opening choice when upgrading, keeping every other page choice", () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes("DELETE FROM pagePrefs WHERE name = 'openOn'"));
+    const path = join(dir, 'open-on.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO pagePrefs (name, value) VALUES ('openOn', 'browser'), ('sample', 'kept');`);
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([store.pageState.pagePref('openOn'), store.pageState.pagePref('sample')]).toEqual([null, 'kept']);
+    store.close();
+  });
+
   it('gives a closed ticket stored before repositories its number when its source records its default repository', () => {
     const version = 37;
     const path = join(dir, `numbers-v${version}.db`);
@@ -991,10 +1006,10 @@ describe('Store', () => {
     expect(store.pageState.pageTabs(7)).toEqual({ tab: null, closed: [] });
     expect(store.pageState.pageTabs(8)).toBeNull();
     // A choice for every work item.
-    expect(store.pageState.pagePref('openOn')).toBeNull();
-    store.pageState.setPagePref('openOn', 'browser');
-    store.pageState.setPagePref('openOn', 'status');
-    expect(store.pageState.pagePref('openOn')).toBe('status');
+    expect(store.pageState.pagePref('sample')).toBeNull();
+    store.pageState.setPagePref('sample', 'browser');
+    store.pageState.setPagePref('sample', 'status');
+    expect(store.pageState.pagePref('sample')).toBe('status');
     store.close();
 
     const raw = new DatabaseSync(path);

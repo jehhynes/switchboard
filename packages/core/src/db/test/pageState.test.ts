@@ -49,7 +49,7 @@ describe('PageStateQueries', () => {
     page.setPageTabs(7, { tab: 'browser', closed: [{ path: 'chat/a.md', updatedAt: 5 }] });
     page.setViewedFile(7, 'src/a.ts', 'h1', 10);
     page.setViewedFile(7, 'src/a.ts', 'c1', 11, 'b..c');
-    page.setPagePref('openOn', 'browser');
+    page.setPagePref('sample', 'browser');
     page.rememberFolders(['D:/acme/app'], (a, b) => a === b);
     expect(page.addExplorerFolder('D:/acme/app', 'out/reports', 12)).toBe(true);
     expect(page.addExplorerFolder('D:/acme/app', 'out/reports', 13)).toBe(false);
@@ -57,7 +57,7 @@ describe('PageStateQueries', () => {
     expect(page.pageTabs(7)).toEqual({ tab: 'browser', closed: [{ path: 'chat/a.md', updatedAt: 5 }] });
     expect(page.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h1']]));
     expect(page.viewedFiles(7, 'b..c')).toEqual(new Map([['src/a.ts', 'c1']]));
-    expect(page.pagePref('openOn')).toBe('browser');
+    expect(page.pagePref('sample')).toBe('browser');
     expect(page.recentFolders()).toEqual(['D:/acme/app']);
     expect(page.explorerFolders('D:/acme/app')).toEqual(['out/reports']);
   });
@@ -70,7 +70,7 @@ describe('PageStateQueries', () => {
     page.setViewedFile(7, 'src/a.ts', 'h1', 10);
     page.setViewedFile(7, 'src/a.ts', 'c1', 11, 'b..c');
     page.setViewedFile(8, 'src/a.ts', 'h2', 12);
-    page.setPagePref('openOn', 'browser');
+    page.setPagePref('sample', 'browser');
     page.deleteWorkItem(7);
 
     expect(page.pageTabs(7)).toBeNull();
@@ -78,7 +78,7 @@ describe('PageStateQueries', () => {
     expect(page.viewedFiles(7, 'b..c')).toEqual(new Map());
     expect(page.pageTabs(8)).toEqual({ tab: 'browser', closed: [] });
     expect(page.viewedFiles(8)).toEqual(new Map([['src/a.ts', 'h2']]));
-    expect(page.pagePref('openOn')).toBe('browser');
+    expect(page.pagePref('sample')).toBe('browser');
   });
 
   it('fails reading a stored row that does not hold page state, rather than returning it', () => {
@@ -88,11 +88,11 @@ describe('PageStateQueries', () => {
     db.exec("INSERT INTO pageTabs (workItemId, tab, closed) VALUES (7, x'00', '[]')");
     db.exec("INSERT INTO viewedFiles (workItemId, range, path, hash, at) VALUES (7, '', 'src/a.ts', x'00', 1)");
     db.exec("INSERT INTO explorerFolders (root, path, at) VALUES ('D:/acme/app', x'00', 1)");
-    db.exec("INSERT INTO pagePrefs (name, value) VALUES ('openOn', x'00')");
+    db.exec("INSERT INTO pagePrefs (name, value) VALUES ('sample', x'00')");
     expect(() => page.pageTabs(7)).toThrow("A pageTabs row's tab is not text.");
     expect(() => page.viewedFiles(7)).toThrow("A viewedFiles row's hash is not text.");
     expect(() => page.explorerFolders('D:/acme/app')).toThrow("An explorerFolders row's path is not text.");
-    expect(() => page.pagePref('openOn')).toThrow("A pagePrefs row's value is not text.");
+    expect(() => page.pagePref('sample')).toThrow("A pagePrefs row's value is not text.");
   });
 });
 
@@ -111,13 +111,13 @@ describe('Store.pageState', () => {
     const path = join(dir, 'page.db');
     const store = Store.open(path);
 
-    store.pageState.setPagePref('openOn', 'browser');
+    store.pageState.setPagePref('sample', 'browser');
     store.close();
 
     const readOnly = Store.openReadOnly(path);
 
-    expect(readOnly.pageState.pagePref('openOn')).toBe('browser');
-    expect(() => readOnly.pageState.setPagePref('openOn', 'history')).toThrow(/readonly/);
+    expect(readOnly.pageState.pagePref('sample')).toBe('browser');
+    expect(() => readOnly.pageState.setPagePref('sample', 'history')).toThrow(/readonly/);
     readOnly.close();
   });
 
