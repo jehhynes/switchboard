@@ -6,7 +6,7 @@
  * off, so a pointer over it never types (mechanics M101), and the terminal's own answers to the program's queries are never sent.
  */
 
-import { dimCss, LightColors, MINIMUM_CONTRAST, terminalTheme } from './consoleColors.js';
+import { dimCss, LightColors, readLightColors, MINIMUM_CONTRAST, terminalTheme } from './consoleColors.js';
 import { CONSOLE_INPUT_CHARS } from '@switchboard/core/sessionInputRoutes';
 
 /** The part of xterm.js's `Terminal` the console uses, so tests can pass a fake. */
@@ -628,6 +628,16 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
         }
       });
 
+    on('terminal', (data) => {
+      const map = readLightColors(data['lightColors']);
+
+      if (map === null) {
+        end('The console received invalid terminal colours.');
+        return;
+      }
+
+      colours = scheme?.matches === true ? new LightColors(map) : null;
+    });
     on('size', (data) => {
       const cols = Number(data['cols']);
       const rows = Number(data['rows']);

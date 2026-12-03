@@ -59,7 +59,8 @@ export class PageConsole {
     }
 
     const session = this.deps.session(sessionId);
-    const why = session === null ? 'The session is gone.' : this.deps.providerView(session).noConsole;
+    const view = session === null ? null : this.deps.providerView(session);
+    const why = view === null ? 'The session is gone.' : view.noConsole;
     let viewer: { close(): void } | null = null;
     let closed = false;
     const entry = {
@@ -98,6 +99,9 @@ export class PageConsole {
     }
 
     this.#open.add(entry);
+    deliver('terminal', view?.console ?? { lightColors: { text: {}, background: {} } });
+
+    if (closed) return entry;
     this.deps
       .view(sessionId, {
         onSize: (cols, rows) => deliver('size', { cols, rows }),

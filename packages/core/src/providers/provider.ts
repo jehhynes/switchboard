@@ -49,6 +49,17 @@ export interface ProviderSettings {
   launch: { permissionMode: string; model: string };
 }
 
+/** The provider's dark-to-light terminal colour mapping, as hex RGB strings. */
+export interface TerminalColorMap {
+  text: Readonly<Record<string, string>>;
+  background: Readonly<Record<string, string>>;
+}
+
+/** Data the page uses to draw a session's terminal without running provider code. */
+export interface TerminalDescriptor {
+  lightColors: TerminalColorMap;
+}
+
 /**
  * What the server shows and offers for a session that only its provider knows, from the stored session alone: rows, the list view, the console,
  * the conversation view and History read it instead of the provider's own fields.
@@ -56,6 +67,8 @@ export interface ProviderSettings {
 export interface ProviderSessionView {
   /** Its short ID as the page shows it (PRD R78). */
   displayId: string | null;
+  /** The console terminal’s appearance, supplied by its provider. */
+  console?: TerminalDescriptor;
   /**
    * The server holds its process, or holds it again once a resume starts: its waits are answered in its terminal, Switchboard continues it after a
    * limit, and the page's composer works with it (PRD R95, R107, R111).

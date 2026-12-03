@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { sessionViewOf } from '@switchboard/core';
-import type { Session } from '@switchboard/core';
+import type { Session, ProviderSessionView } from '@switchboard/core';
+import { CODEX_TERMINAL } from '@switchboard/codex';
+import { CLAUDE_TERMINAL } from '@switchboard/claude';
 import { PageConsole } from '../console.js';
 import { CONSOLE_INPUT_CHARS } from '@switchboard/core/sessionInputRoutes';
 import type { HeldViewHandlers } from '../../runtime.js';
@@ -12,7 +14,7 @@ const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', provider: '
 /** Why the page has no console for `session`, as its provider says. */
 const noConsole = (session: Session): string | null => sessionViewOf(BUILT_IN_PROVIDERS, session).noConsole;
 
-function setup() {
+function setup(providerView: (session: Session) => ProviderSessionView = session => sessionViewOf(BUILT_IN_PROVIDERS, session)) {
   const scopes = new Map<string, Partial<PageScope>>([['page-1', { sessionId: 's1', scopeGen: 3 }]]);
   const sessions = new Map<string, Session>([['s1', held()]]);
   const calls: string[] = [];
@@ -25,7 +27,7 @@ function setup() {
     isPage: (key) => key.startsWith('page-'),
     scope: (key) => (scopes.get(key) as PageScope | undefined) ?? null,
     session: (id) => sessions.get(id) ?? null,
-    providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    providerView,
     view: async (session, handlers) => {
       if (viewError !== null) {
         throw new Error(viewError);
@@ -101,6 +103,18 @@ afterEach(() => {
 });
 
 describe('the page console stream', () => {
+  it('sends the session provider’s terminal colours before its output', async () => {
+    const descriptor = { lightColors: { text: { '#123456': '#654321' }, background: { '#112233': '#ccddee' } } };
+    const t = setup(session => ({ ...sessionViewOf(BUILT_IN_PROVIDERS, held()), displayId: session.id, console: descriptor }));
+    t.sessions.set('s1', held({ provider: 'acme' }));
+    const s = t.stream();
+    current = t.pageConsole;
+    t.pageConsole.open('page-1', 's1', s.send, s.end);
+    await tick();
+    t.views[0]!.handlers.onData('screen');
+    expect(s.events).toEqual([['terminal', descriptor], ['data', { data: 'screen' }]]);
+  });
+
   it("streams the shown session's size, screen and output, and ends when the page moves to another conversation", async () => {
     const t = setup();
     const s = t.stream();
@@ -117,6 +131,7 @@ describe('the page console stream', () => {
     t.views[0]!.handlers.onReplayed();
     t.views[0]!.handlers.onExit(0);
     expect(s.events).toEqual([
+      ['terminal', CLAUDE_TERMINAL],
       ['size', { cols: 120, rows: 40 }],
       ['data', { data: 'screen' }],
       ['replayed', {}],
@@ -142,7 +157,7 @@ describe('the page console stream', () => {
     await tick();
     t.scopes.set('page-1', { sessionId: 's2', scopeGen: 4 });
     t.views[0]!.handlers.onData('secret');
-    expect(moved.events).toEqual([]);
+    expect(moved.events).toEqual([['terminal', CLAUDE_TERMINAL]]);
     expect(moved.ended()).toBe(1);
     expect(t.views[0]!.closed).toBe(true);
 
@@ -155,7 +170,7 @@ describe('the page console stream', () => {
     await tick();
     t.scopes.set('page-1', { sessionId: 's1', scopeGen: 7 });
     t.views[1]!.handlers.onData('after a round trip');
-    expect(back.events).toEqual([]);
+    expect(back.events).toEqual([['terminal', CLAUDE_TERMINAL]]);
     expect(back.ended()).toBe(1);
 
     const resumed = t.stream();
@@ -164,7 +179,7 @@ describe('the page console stream', () => {
     await tick();
     t.sessions.set('s1', held({ launchId: 'L2' }));
     t.views[2]!.handlers.onData('new launch');
-    expect(resumed.events).toEqual([]);
+    expect(resumed.events).toEqual([['terminal', CLAUDE_TERMINAL]]);
     expect(resumed.ended()).toBe(1);
   });
 
@@ -207,7 +222,7 @@ describe('the page console stream', () => {
     await tick();
     expect(t.views.map((view) => view.session)).toEqual(['s1']);
     t.views[0]!.handlers.onData('codex');
-    expect(thread.events).toEqual([['data', { data: 'codex' }]]);
+    expect(thread.events).toEqual([['terminal', CODEX_TERMINAL], ['data', { data: 'codex' }]]);
     t.scopes.set('page-1', { sessionId: 's2', scopeGen: 4 });
     t.pageConsole.check();
     t.scopes.set('page-1', { sessionId: 's1', scopeGen: 3 });
@@ -219,7 +234,7 @@ describe('the page console stream', () => {
 
     t.pageConsole.open('page-1', 's1', older.send, older.end);
     await tick();
-    expect(older.events).toEqual([['unavailable', { reason: 'The terminal holder is from an older build and cannot show its sessions here.' }]]);
+    expect(older.events).toEqual([['terminal', CLAUDE_TERMINAL], ['unavailable', { reason: 'The terminal holder is from an older build and cannot show its sessions here.' }]]);
     expect(older.ended()).toBe(1);
     expect(t.pageConsole.size).toBe(0);
   });

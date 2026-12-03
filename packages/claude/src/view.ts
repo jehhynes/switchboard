@@ -1,3 +1,4 @@
+import { CLAUDE_TERMINAL } from './sessions/terminal.js';
 import { resumesHeld } from '@switchboard/core';
 import type { Session, ProviderSessionView } from '@switchboard/core';
 
@@ -12,6 +13,7 @@ export function claudeView(session: Session): ProviderSessionView {
   return {
     displayId: session.shortId,
     held,
+    ...(held ? { console: CLAUDE_TERMINAL } : {}),
     terminal: held ? 'attach' : null,
     terminalFields: held ? { codeMode: true } : {},
     resumeArgs: session.nativeSessionId === null ? null : ['--resume', session.nativeSessionId],

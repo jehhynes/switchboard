@@ -1,3 +1,4 @@
+import { CLAUDE_TERMINAL } from '@switchboard/claude';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'preact';
@@ -228,10 +229,23 @@ describe("the console's colours", () => {
 
     const { term, source } = mounted();
 
+    source().emit('terminal', CLAUDE_TERMINAL);
     source().emit('data', { data: DARK_DRAWN });
     expect(term.written).toEqual([LIGHT_DRAWN]);
     expect(term.created.theme).toMatchObject({ background: '#F8F8F8', white: '#555555' });
     expect(term.created.minimumContrastRatio).toBe(4.5);
+  });
+
+  it('uses an unfamiliar terminal colour map and refuses a malformed one', () => {
+    systemScheme(true).set(true);
+    const { term, source } = mounted();
+    source().emit('terminal', { lightColors: { text: { '#123456': '#654321' }, background: {} } });
+    source().emit('data', { data: '\u001b[38;2;18;52;86mcustom' });
+    expect(term.written).toEqual(['\u001b[38;2;101;67;33mcustom']);
+    source().emit('terminal', { lightColors: { text: { '#123456': 'invalid' }, background: {} } });
+    expect(source().closed).toBe(true);
+    source().emit('data', { data: 'after refusal' });
+    expect(term.written).toEqual(['\u001b[38;2;101;67;33mcustom']);
   });
 
   it('rewrites a colour cut between two chunks once the second completes it, and writes what is held back before an exit note', () => {
@@ -239,6 +253,7 @@ describe("the console's colours", () => {
 
     const { term, source } = mounted();
 
+    source().emit('terminal', CLAUDE_TERMINAL);
     source().emit('data', { data: 'a\u001b[48;2;55;' });
     source().emit('data', { data: '55;55mb\u001b' });
     source().emit('exited', { exitCode: 0 });
@@ -264,10 +279,12 @@ describe("the console's colours", () => {
     // Dim text takes the light scheme's dim colours, for the default colour and the 256 numbered ones.
     expect(host.querySelector('style')!.textContent!.split('\n')).toHaveLength(257);
     first.emit('data', { data: 'late' });
+    source().emit('terminal', CLAUDE_TERMINAL);
     source().emit('data', { data: DARK_DRAWN });
     expect(term.written).toEqual([DARK_DRAWN, '\u001bc', LIGHT_DRAWN]);
 
     scheme.set(false);
+    source().emit('terminal', CLAUDE_TERMINAL);
     source().emit('data', { data: DARK_DRAWN });
     expect(term.written.slice(3)).toEqual(['\u001bc', DARK_DRAWN]);
     expect(term.options.theme).toMatchObject({ background: '#181818', white: '#E5E5E5' });
@@ -291,6 +308,7 @@ describe("the console's colours", () => {
     expect(FakeSource.all).toHaveLength(1);
     expect(term.options.theme).toMatchObject({ background: '#F8F8F8' });
     host.querySelector<HTMLButtonElement>('.console-reconnect')!.click();
+    source().emit('terminal', CLAUDE_TERMINAL);
     source().emit('data', { data: DARK_DRAWN });
     expect(term.written.at(-1)).toBe(LIGHT_DRAWN);
   });

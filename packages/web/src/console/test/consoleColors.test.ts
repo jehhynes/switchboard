@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { contrast, DIM_CONTRAST, dimColor, dimCss, LightColors, lightColor, lightParams, MINIMUM_CONTRAST, paletteRgb, terminalTheme, TERMINAL_VARIABLES } from '../consoleColors.js';
+import { contrast, DIM_CONTRAST, dimColor, dimCss, LightColors, lightColor, lightParams as mapParams, MINIMUM_CONTRAST, paletteRgb, terminalTheme, TERMINAL_VARIABLES } from '../consoleColors.js';
+import { CLAUDE_TERMINAL } from '@switchboard/claude';
 import { PAGE_ASSETS } from '@switchboard/web';
+
+const lightParams = (params: string) => mapParams(params, CLAUDE_TERMINAL.lightColors);
 
 describe("the console's light colours", () => {
   it("gives each of Claude Code's dark theme colours its light theme colour, in either SGR form", () => {
@@ -48,7 +51,7 @@ describe("the console's light colours", () => {
   });
 
   it("rewrites only SGR sequences, holding one cut at a chunk's end until the next completes it", () => {
-    const colours = new LightColors();
+    const colours = new LightColors(CLAUDE_TERMINAL.lightColors);
 
     expect(colours.push('\u001b[2J\u001b[?1049h\u001b[>4;2m\u001b]0;t\u0007x\u001b[48;2;55;55;55my')).toBe('\u001b[2J\u001b[?1049h\u001b[>4;2m\u001b]0;t\u0007x\u001b[48;2;240;240;240my');
     expect(colours.push('a\u001b[38;2;25')).toBe('a');

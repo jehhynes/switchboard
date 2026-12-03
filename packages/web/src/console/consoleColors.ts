@@ -1,8 +1,10 @@
 /**
  * The console's colours (architecture.md § Web page): xterm.js's theme read from the page's terminal variables (theme.css), which follow the
- * operating system's light or dark setting, and a rewrite of the 24-bit colours Claude Code draws for its dark theme into its light theme's, for a
+ * operating system's light or dark setting, and a rewrite using the terminal descriptor’s colour map for a
  * console drawn in light colours (mechanics M106, M126).
  */
+
+import type { TerminalColorMap } from '@switchboard/core';
 
 /** xterm.js's theme options and the variables VS Code gives a webview for them, which theme.css sets in both schemes. */
 export const TERMINAL_VARIABLES: Readonly<Record<string, string>> = {
@@ -35,7 +37,7 @@ export const TERMINAL_VARIABLES: Readonly<Record<string, string>> = {
 /**
  * The contrast xterm.js keeps in the light scheme between a cell's text and its background, raising the text's lightness or darkness where it is
  * lower, as VS Code's terminal does by default (`terminal.integrated.minimumContrastRatio`); dim text gets half of it. The dark scheme keeps the
- * program's own colours, which it draws for a dark terminal: there the adjustment turned white text on Claude Code's mid-green word highlight dark.
+ * program's own colours, which it draws for a dark terminal.
  */
 export const MINIMUM_CONTRAST = 4.5;
 
@@ -53,78 +55,6 @@ export function terminalTheme(style: Pick<CSSStyleDeclaration, 'getPropertyValue
 
   return theme;
 }
-
-/**
- * Claude Code 2.1.330's colours: each of its `dark` theme's, and of `dark-daltonized`'s, that its `light` (or `light-daltonized`) theme draws in
- * another colour for the same purpose, apart for text and for backgrounds (its message rows, diff lines and selection), since a colour can be
- * both, as white is text in one theme and a background in the other. #b1b9f9 is four purposes' text in the dark theme and two colours in the light
- * one; it takes the permission colour. Black is left out, as it is both the logo's background in both themes and the text on a coloured mark,
- * black in the dark theme and white in the light one: `lightColor` turns black text white and a black background, as any dark one, light.
- */
-const CLAUDE_LIGHT_TEXT: ReadonlyMap<string, string> = new Map(
-  Object.entries({
-    '#af87ff': '#8700ff',
-    '#fd5db1': '#ff0087',
-    '#eb9f7f': '#f59575',
-    '#93a5ff': '#5769f7',
-    '#b1c3ff': '#7587ff',
-    '#b1b9f9': '#5769f7',
-    '#cfd7ff': '#899bff',
-    '#48968c': '#006666',
-    '#888888': '#8a8a8a',
-    '#a6a6a6': '#b7b7b7',
-    '#ffffff': '#000000',
-    '#999999': '#666666',
-    '#c1c1c1': '#8e8e8e',
-    '#505050': '#afafaf',
-    '#00cccc': '#009999',
-    '#4eba65': '#2c7a39',
-    '#ff6b80': '#ab2b3f',
-    '#ffc107': '#966c1e',
-    '#ffdf39': '#c89e50',
-    '#505370': '#d5dafd',
-    '#ff7814': '#ff6a00',
-    '#ffa546': '#ff9632',
-    '#7ab4e8': '#2563eb',
-    '#3399ff': '#0066cc',
-    '#99ccff': '#3366ff',
-    '#b7e0ff': '#6598ff',
-    '#669999': '#336666',
-    '#ff6666': '#cc0000',
-    '#ffcc00': '#ff9900',
-    '#ffea32': '#ffb732',
-    '#66b2ff': '#0066cc',
-    '#66ff66': '#00cc00',
-    '#ffff66': '#ffcc00',
-    '#b266ff': '#800080',
-    '#ffb266': '#ff8000',
-    '#ff99cc': '#ff66b2',
-    '#66cccc': '#00b2b2',
-    '#455c73': '#ccd9ff',
-  }),
-);
-const CLAUDE_LIGHT_BACKGROUND: ReadonlyMap<string, string> = new Map(
-  Object.entries({
-    '#225c2b': '#69db7c',
-    '#7a2936': '#ffa8b4',
-    '#47584a': '#c7e1cb',
-    '#69484d': '#fdd2d8',
-    '#38a660': '#2f9d44',
-    '#b3596b': '#d1454b',
-    '#373737': '#f0f0f0',
-    '#464646': '#fcfcfc',
-    '#262626': '#f5f5f5',
-    '#264f78': '#b4d5ff',
-    '#413c41': '#faf5fa',
-    '#374146': '#e6f5fa',
-    '#004466': '#99ccff',
-    '#660000': '#ffcccc',
-    '#3e515b': '#d1e7fd',
-    '#3e2c2c': '#ffe9e9',
-    '#0077b3': '#3366cc',
-    '#b30000': '#993333',
-  }),
-);
 
 /** The SGR colour parameters: text, background and underline. */
 const KINDS: Readonly<Record<string, 'text' | 'background'>> = { '38': 'text', '48': 'background', '58': 'text' };
@@ -146,12 +76,12 @@ export function paletteRgb(index: number): [number, number, number] {
 }
 
 /**
- * The colour a console drawn in light colours shows for `rgb`, which the program drew for a dark terminal: Claude Code's light theme colour for a
+ * The colour a console drawn in light colours shows for `rgb`, which the program drew for a dark terminal: the provider's light theme colour for a
  * dark theme one, else white for black text and a dark background with its lightness inverted. Other text colours stay; the minimum contrast
  * makes them readable.
  */
-export function lightColor(rgb: readonly [number, number, number], kind: 'text' | 'background'): [number, number, number] {
-  const mapped = (kind === 'text' ? CLAUDE_LIGHT_TEXT : CLAUDE_LIGHT_BACKGROUND).get(hex(rgb));
+export function lightColor(rgb: readonly [number, number, number], kind: 'text' | 'background', colors?: TerminalColorMap): [number, number, number] {
+  const mapped = colors?.[kind][hex(rgb)];
 
   if (mapped !== undefined) {
     return [1, 3, 5].map((at) => Number.parseInt(mapped.slice(at, at + 2), 16)) as [number, number, number];
@@ -238,7 +168,7 @@ export function dimCss(theme: Readonly<Record<string, string>>): string {
 }
 
 /** One SGR sequence's parameters with each 24-bit or 256-colour colour drawn for a dark terminal given its light colour. */
-export function lightParams(params: string): string {
+export function lightParams(params: string, colors?: TerminalColorMap): string {
   const parts = params.split(';');
   const out: string[] = [];
   const valid = (values: number[]): boolean => values.every((value) => Number.isInteger(value) && value >= 0 && value <= 255);
@@ -254,9 +184,9 @@ export function lightParams(params: string): string {
       const rgb = sub.slice(first, first + 3).map(Number);
 
       if (kind !== undefined && sub[1] === '2' && rgb.length === 3 && valid(rgb)) {
-        out.push([...sub.slice(0, first), ...lightColor(rgb as [number, number, number], kind)].join(':'));
+        out.push([...sub.slice(0, first), ...lightColor(rgb as [number, number, number], kind, colors)].join(':'));
       } else if (kind === 'background' && sub[1] === '5' && Number(sub[2]) >= 16 && valid([Number(sub[2])])) {
-        out.push([sub[0], '2', ...lightColor(paletteRgb(Number(sub[2])), kind)].join(':'));
+        out.push([sub[0], '2', ...lightColor(paletteRgb(Number(sub[2])), kind, colors)].join(':'));
       } else {
         out.push(part);
       }
@@ -268,14 +198,14 @@ export function lightParams(params: string): string {
     const rgb = parts.slice(at + 2, at + 5).map(Number);
 
     if (kind !== undefined && parts[at + 1] === '2' && rgb.length === 3 && valid(rgb)) {
-      out.push(part, '2', ...lightColor(rgb as [number, number, number], kind).map(String));
+      out.push(part, '2', ...lightColor(rgb as [number, number, number], kind, colors).map(String));
       at += 4;
     } else if (kind !== undefined && parts[at + 1] === '5' && at + 2 < parts.length) {
       const index = Number(parts[at + 2]);
 
       // The 16 named colours come from the theme, which has light ones; the others are fixed, so a dark background among them is turned light.
       if (kind === 'background' && index >= 16 && valid([index])) {
-        out.push(part, '2', ...lightColor(paletteRgb(index), kind).map(String));
+        out.push(part, '2', ...lightColor(paletteRgb(index), kind, colors).map(String));
       } else {
         out.push(part, '5', parts[at + 2]!);
       }
@@ -300,6 +230,8 @@ const CUT = /\u001b(?:\[[0-9;:]*)?$/;
 export class LightColors {
   #held = '';
 
+  constructor(private readonly colors?: TerminalColorMap) {}
+
   /** The chunk's text to write, rewritten, less a sequence cut off at its end. */
   push(data: string): string {
     const text = this.#held + data;
@@ -307,7 +239,7 @@ export class LightColors {
 
     this.#held = cut === null ? '' : cut[0];
 
-    return (cut === null ? text : text.slice(0, cut.index)).replace(SGR, (_sequence, params: string) => `\u001b[${lightParams(params)}m`);
+    return (cut === null ? text : text.slice(0, cut.index)).replace(SGR, (_sequence, params: string) => `\u001b[${lightParams(params, this.colors)}m`);
   }
 
   /** What is held back, for the end of the stream. */
@@ -317,4 +249,16 @@ export class LightColors {
     this.#held = '';
     return held;
   }
+}
+
+/** A terminal's colour map from the server, with only hex colours accepted. */
+export function readLightColors(value: unknown): TerminalColorMap | null {
+  if (value === null || typeof value !== 'object') return null;
+  const maps = value as Record<string, unknown>;
+  for (const kind of ['text', 'background']) {
+    const map = maps[kind];
+    if (map === null || typeof map !== 'object' || Array.isArray(map)) return null;
+    if (!Object.entries(map).every(([from, to]) => /^#[0-9a-f]{6}$/.test(from) && typeof to === 'string' && /^#[0-9a-f]{6}$/i.test(to))) return null;
+  }
+  return value as TerminalColorMap;
 }

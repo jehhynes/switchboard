@@ -1,3 +1,4 @@
+import { CODEX_TERMINAL } from './sessions/terminal.js';
 import type { Session, ProviderSessionView } from '@switchboard/core';
 
 /**
@@ -12,6 +13,7 @@ export function codexView(session: Session): ProviderSessionView {
     // A Codex session's short ID is its whole thread ID, so the page shows its last 8 characters.
     displayId: session.shortId === null ? null : session.shortId.slice(-8),
     held: appServer,
+    ...(thread ? { console: CODEX_TERMINAL } : {}),
     terminal: thread ? 'native' : null,
     terminalFields: thread ? { execution: 'app-server' } : {},
     resumeArgs: session.nativeSessionId === null ? null : ['resume', session.nativeSessionId],
