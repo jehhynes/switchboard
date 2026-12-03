@@ -23,7 +23,7 @@ import type { RuntimeDeps } from '../runtime.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, questionsSince, QUESTIONS_SINCE } from '../conversation/questions.js';
-import { T0, home, playbook, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup, resume, resumedElsewhere } from './runtimeFixtures.js';
+import { T0, home, playbook, claudeRunner, writeMarker, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup, resume, resumedElsewhere } from './runtimeFixtures.js';
 import { PROVIDERS } from './helpers.js';
 import { CodexConversationAdapter } from '../conversation/codexConversation.js';
 import { ServerRestart } from '../lifecycle/restart.js';
@@ -148,21 +148,19 @@ describe('activity since the earlier work item (PRD R80)', () => {
 describe('forks (PRD R78)', () => {
   const FORK = { nativeSessionId: '9e8d7c6b-0000', shortId: '9e8d7c6b' };
 
-  /** A Claude runner whose roster, markers and transcript answers the test sets. */
+  /** A Claude runner whose roster and transcript answers the test sets, reading the markers the test writes. */
   function forking() {
-    const real = new ExternalSessionRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, switchboardFolder: home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
+    const real = claudeRunner();
     const state = {
       reads: 0,
       listed: true,
       forks: [] as { sessionId: string; nativeSessionId: string; shortId: string; state: 'running' | 'idle'; detail: null }[],
-      markers: new Map<string, { at: number; cwd: string | null; observed: null; recheck: false }>(),
       relation: 'unrelated' as 'newer' | 'older' | 'unrelated',
       forkOf: null as Session | null,
     };
     const runner: SessionRunner = Object.assign(Object.create(real) as SessionRunner, {
       start: async () => ({ shortId: 'abc12345', nativeSessionId: 'native-1' }),
       stop: async () => null,
-      markers: () => state.markers,
       observe: async (sessions: Session[]) => {
         state.reads += 1;
         return { sessions: state.listed ? sessions.filter((session) => session.state !== 'ended').map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) : [], forks: state.forks };
@@ -210,13 +208,13 @@ describe('forks (PRD R78)', () => {
     };
     const before = state.reads;
 
-    state.markers.set(FORK.nativeSessionId, { at: 1, cwd: 'd:\\git\\widgets', observed: null, recheck: false });
+    writeMarker(FORK, { at: 1, cwd: 'd:\\git\\widgets' });
     expect(await reads()).toBe(before + 1);
     expect(await reads()).toBe(before + 1);
-    state.markers.set(FORK.nativeSessionId, { at: 2, cwd: 'd:\\git\\widgets', observed: null, recheck: false });
+    writeMarker(FORK, { at: 2, cwd: 'd:\\git\\widgets' });
     expect(await reads()).toBe(before + 2);
-    state.markers.set('other', { at: 1, cwd: 'D:/git/other', observed: null, recheck: false });
-    state.markers.set('old', { at: 1, cwd: null, observed: null, recheck: false });
+    writeMarker({ nativeSessionId: 'other' }, { at: 1, cwd: 'D:/git/other' });
+    writeMarker({ nativeSessionId: 'old' }, { at: 1 });
     expect(await reads()).toBe(before + 2);
     runtime.stop();
   });
@@ -322,7 +320,7 @@ describe('registered sessions (PRD R81)', () => {
 
   /** A Claude runner whose roster lists `live` and whose transcripts relate a native ID to a session by `relation`. */
   function registering(live: Awaited<ReturnType<NonNullable<SessionRunner['live']>>>, relation: (native: string) => CopyRelation = () => 'unrelated') {
-    const real = new ExternalSessionRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, switchboardFolder: home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
+    const real = claudeRunner();
 
     return Object.assign(Object.create(real) as SessionRunner, { live: async () => live, relation });
   }
@@ -336,6 +334,11 @@ describe('registered sessions (PRD R81)', () => {
     expect(runtime.contract(NATIVE)).toBe((result as { contract: string }).contract);
     expect(store.sessions.session('s1')).toMatchObject({ nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets', released: true, external: true });
     expect(runtime.snapshot().workItems).toMatchObject([{ status: 'running', ticket: { title: 'Fix the badge', repoRoot: 'D:/git/widgets' } }]);
+
+    // Its hook's marker in the Switchboard folder gives its state.
+    writeMarker({ nativeSessionId: NATIVE }, { event: 'Stop', at: 1, backgroundTasks: 0 });
+    runtime.readMarkers();
+    expect(store.sessions.session('s1')?.state).toBe('idle');
   });
 
   it('refuses a session the roster does not list, a failed roster read, and a newer, older or retired copy of a Switchboard session, and answers a second registration again', async () => {
@@ -410,7 +413,7 @@ describe('ticket reports (PRD R83)', () => {
   const found = (open = true) => ({ ticket: { sourceKey: '115', ref: '#115', number: '115', repo: '', title: 'Snapshot wrapper', url: URL, open } });
 
   async function registered() {
-    const real = new ExternalSessionRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, switchboardFolder: home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
+    const real = claudeRunner();
     // `old-copy` is a copy a fork retired, and so is the registered copy once a fork named `fork-copy` continues it (PRD R78).
     const claude = Object.assign(Object.create(real) as SessionRunner, {
       live: async () => ({ shortId: '9273f594', cwd: 'D:/git/widgets' }),
@@ -424,7 +427,7 @@ describe('ticket reports (PRD R83)', () => {
   }
 
   it('asks each enabled source until one has the issue on its board, refuses when none has, and treats a failed read as a refusal (PRD R83)', async () => {
-    const real = new ExternalSessionRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, switchboardFolder: home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
+    const real = claudeRunner();
     const claude = Object.assign(Object.create(real) as SessionRunner, { live: async () => ({ shortId: '9273f594', cwd: 'D:/git/widgets' }), relation: (): CopyRelation => 'unrelated' });
     const cfg = config();
     cfg.settings.sources['personal'] = { ...cfg.settings.sources['github']! };
@@ -450,6 +453,10 @@ describe('ticket reports (PRD R83)', () => {
     expect(runtime.setSourceEnabled('personal', true)).toBeNull();
     source.ticketAt = async () => ({ error: 'offline' });
     expect(await runtime.ticket('s1', 'https://github.com/o/r/issues/9', null, NATIVE)).toEqual({ refused: 'offline' });
+    // Its hook's marker in the Switchboard folder gives its state.
+    writeMarker({ nativeSessionId: NATIVE }, { event: 'Stop', at: 1, backgroundTasks: 0 });
+    runtime.readMarkers();
+    expect(store.sessions.session('s1')?.state).toBe('idle');
   });
 
   it("moves a registered session's work item onto the issue and answers its key and the playbook's contract, again for a retry and after compaction", async () => {
@@ -471,6 +478,10 @@ describe('ticket reports (PRD R83)', () => {
     expect(store.work.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', number: '115', title: 'Snapshot wrapper', url: URL, assigned: false, adhocKey: '1' });
     expect(runtime.snapshot().workItems).toMatchObject([{ playbook: 'dev:develop', status: 'running', moved: true, ticket: { source: 'github', sourceKey: '115' } }]);
     expect(await runtime.ticket('s1', URL, 'dev:develop', NATIVE)).toEqual(result);
+    // Its hook's marker in the Switchboard folder gives its state.
+    writeMarker({ nativeSessionId: NATIVE }, { event: 'Stop', at: 1, backgroundTasks: 0 });
+    runtime.readMarkers();
+    expect(store.sessions.session('s1')?.state).toBe('idle');
 
     // Once the work is done, the issue's return to scope makes a work item of its own, which was not moved.
     runtime.send({ type: 'mark-done', workItemId: 1 });

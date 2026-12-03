@@ -222,6 +222,11 @@ export function writeMarker(session: { nativeSessionId: string | null; launchId?
   writeFileSync(join(dir, `${session.nativeSessionId}.json`), JSON.stringify({ sessionId: session.nativeSessionId, launch: session.launchId, startSource: null, ...fields }));
 }
 
+/** Claude's runner of sessions Switchboard does not hold, with an empty roster, reading the markers {@link writeMarker} writes. */
+export function claudeRunner(): ExternalSessionRunner {
+  return new ExternalSessionRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, switchboardFolder: join(home, '.switchboard'), claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
+}
+
 /** The start of Claude's output in a held terminal with Code Mode on (mechanics M63). */
 export const CODE_MODE_BANNER = `Claude Code\n${CODE_MODE_ON}\n`;
 

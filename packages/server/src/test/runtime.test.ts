@@ -22,7 +22,7 @@ import type { RuntimeDeps } from '../runtime.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
-import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, fakeRunner, FakeCodex, writeMarker } from './runtimeFixtures.js';
+import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, fakeRunner, FakeCodex, writeMarker, claudeRunner } from './runtimeFixtures.js';
 import { appServerRunner, busyWith, until } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 
@@ -786,12 +786,13 @@ describe('Runtime', () => {
   });
 
   it('leaves a marker reading that needs the roster read to it, without changing the session', async () => {
-    const real = new ExternalSessionRunner({ claudePath: () => 'claude', exec: async () => ({ code: 0, stdout: '[]', stderr: '', missing: false, timedOut: false }), now: () => T0, switchboardFolder: home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
+    const real = claudeRunner();
     const roster = deferred();
     let reads = 0;
     const runner: SessionRunner = Object.assign(Object.create(real) as SessionRunner, {
       start: async () => ({ shortId: 'abc', nativeSessionId: 'native-1' }),
-      markers: () => new Map([['native-1', { at: 1, observed: { state: 'idle' as const, detail: null }, recheck: true }]]),
+      // The hook's marker, read as one whose process may have ended.
+      markers: (sessions: Session[]) => new Map([...real.markers(sessions)].map(([id, reading]) => [id, { ...reading, recheck: true }])),
       observe: async (sessions: Session[]) => {
         reads += 1;
         await roster.promise;
@@ -802,6 +803,7 @@ describe('Runtime', () => {
 
     runtime.send({ type: 'adhoc', prompt: 'test', repoRoot: 'D:/git/widgets', start: true });
     await activity.settled();
+    writeMarker({ nativeSessionId: 'native-1' }, { event: 'Stop', at: 1, backgroundTasks: 0 });
     runtime.readMarkers();
     await new Promise((done) => setImmediate(done));
 
