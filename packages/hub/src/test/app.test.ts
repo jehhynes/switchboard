@@ -671,7 +671,7 @@ describe('createHubApp', () => {
 });
 
 describe('claudeUsageOnce', () => {
-  it('ClaudeUsageOnce_PressWhileReading_SharesTheReadAndStartsAnotherAfter', async () => {
+  it('shares a usage read when pressed while reading and starts another after it', async () => {
     let finish: (value: string) => void = () => {};
     const read = vi.fn(() => new Promise<string>((done) => (finish = done)));
     const usage = claudeUsageOnce(read);

@@ -122,7 +122,7 @@ describe('createHubApp', () => {
     expect(await routeOf(app, NEW_SESSION.path)({ window: page, folder: temp.home, opId: 'd1', provider: 'claude' })).toEqual({ status: 409, body: { error: 'Claude sessions need Install hooks turned on in Settings › Advanced.' } });
     expect(app.runtime.snapshot().workItems).toHaveLength(1);
   });
-  it('App_RetiredVoiceEnabled_NoMicMarkVoiceNoticeOrVoiceRoutes', async () => {
+  it('shows no mic mark or voice notice and serves no voice routes when retired voice is enabled', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } }, voice: { enabled: true } });
     const app = await start(() => {});
 

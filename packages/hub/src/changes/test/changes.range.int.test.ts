@@ -14,7 +14,7 @@ afterAll(() => removeRepos());
 const gitTimeout = { timeout: ciTimeouts.testTimeout ?? (process.platform === 'win32' ? 15_000 : 5_000) };
 
 describe('readChanges with a range', gitTimeout, () => {
-  it('ReadChanges_CommitsSinceTheBase_ListsThemNewestFirstWithParentSubjectAndDates', async () => {
+  it('lists commits since the base newest first with their parent, subject and dates', async () => {
     const { repo, base, first, second } = twoCommits();
     const view = ((await readChanges(repo.root)) as WorktreeChanges).view;
     const date = (format: string, sha: string) => Number(repo.git('log', '-1', `--format=${format}`, sha).trim());
@@ -26,7 +26,7 @@ describe('readChanges with a range', gitTimeout, () => {
     expect(view.commitsMore).toBe(false);
   });
 
-  it('ReadChanges_AmendedCommit_KeepsTheAuthorDateApartFromTheCommitterDate', async () => {
+  it('keeps an amended commit\'s author date apart from its committer date', async () => {
     const repo = makeRepo({ 'a.txt': 'a\n' });
     const at = (date: number, ...args: string[]) => execFileSync('git', ['-C', repo.root, ...args], { encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: `${date} +0000`, GIT_COMMITTER_DATE: `${date} +0000` } });
 
@@ -40,7 +40,7 @@ describe('readChanges with a range', gitTimeout, () => {
     expect(view.commits).toEqual([{ sha: repo.git('rev-parse', 'HEAD').trim(), parent: repo.git('rev-parse', 'origin/main').trim(), subject: 'work: amended', authored: 1_800_000_000, committed: 1_800_005_400 }]);
   });
 
-  it('ReadChanges_OneCommit_ListsOnlyItsFilesHashedInTheCommitAndReadsItsSides', async () => {
+  it('lists only one commit\'s files hashed in that commit and reads its sides', async () => {
     const { repo, first, second } = twoCommits();
     const read = (await readChanges(repo.root, nodeGit, true, { from: first, to: second })) as WorktreeChanges;
 
@@ -68,7 +68,7 @@ describe('readChanges with a range', gitTimeout, () => {
     expect(await readFileView(read, 'src/kept.ts', 'disk')).toBeNull();
   });
 
-  it('ReadChanges_TwoPoints_ComparesThemAndACommitToDiskAddsTheUncommittedWork', async () => {
+  it('compares two points and includes uncommitted work when comparing a commit to disk', async () => {
     const { repo, base, first, second } = twoCommits();
     const both = (await readChanges(repo.root, nodeGit, true, { from: 'base', to: second })) as WorktreeChanges;
 
@@ -99,7 +99,7 @@ describe('readChanges with a range', gitTimeout, () => {
     expect(fromFirst.view.rows.find((row) => row.path === 'src/kept.ts')).toMatchObject({ status: 'D' });
   });
 
-  it('ReadChanges_ACommitNotSinceTheBase_IsRefusedAsStale', async () => {
+  it('refuses a commit not since the base as stale', async () => {
     const { repo, base, first, second } = twoCommits();
     const before = repo.git('rev-parse', 'HEAD~2').trim();
 
@@ -115,7 +115,7 @@ describe('readChanges with a range', gitTimeout, () => {
     expect(await readChanges(repo.root, nodeGit, false, { from: base, to: second })).toEqual({ error: COMMIT_GONE, stale: true });
   });
 
-  it('ParseRange_EachValue_TakesTheBaseHeadOrACommitAndRefusesTheRest', () => {
+  it('accepts the base, HEAD or a commit as a range and refuses other values', () => {
     const sha = 'a'.repeat(40);
 
     expect(parseRange(null, null)).toEqual({ from: 'base', to: 'worktree' });
@@ -129,7 +129,7 @@ describe('readChanges with a range', gitTimeout, () => {
     }
   });
 
-  it('ReadChanges_MoreCommitsThanItLists_SaysSo', { timeout: 60_000 }, async () => {
+  it('says when there are more commits than the list holds', { timeout: 60_000 }, async () => {
     const repo = makeRepo({ 'a.txt': '0\n' });
 
     // The commits in one fast-import, each on the last.
@@ -155,7 +155,7 @@ describe('readChanges with a range', gitTimeout, () => {
 describe('PageChanges with a range', gitTimeout, () => {
   const scope = (cwd: string): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen: 1, workItemId: 7, cwd, sessionId: 's1' });
 
-  it('PageChanges_Uncommitted_AnswersTheListDiffsAndFilesAgainstHead', { timeout: 30_000 }, async () => {
+  it('answers the uncommitted list, diffs and files against HEAD', { timeout: 30_000 }, async () => {
     const repo = busyRepo();
 
     repo.write('committed.ts', lines(5));
@@ -188,7 +188,7 @@ describe('PageChanges with a range', gitTimeout, () => {
     }
   });
 
-  it('PageChanges_CommitRange_AnswersItAndAStaleCommitWithStale', async () => {
+  it('answers a commit range and marks a stale commit as stale', async () => {
     const { repo, first, second } = twoCommits();
     const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root) });
 
@@ -201,7 +201,7 @@ describe('PageChanges with a range', gitTimeout, () => {
     }
   });
 
-  it('ViewedCommand_ByRange_KeepsACommitsTicksApartFromTheChangesToDisk', async () => {
+  it('keeps a commit\'s viewed ticks apart from the changes to disk', async () => {
     const { repo, first, second } = twoCommits();
     const ticks = new Map<string, string>();
     const told: unknown[] = [];

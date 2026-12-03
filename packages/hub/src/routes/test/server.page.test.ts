@@ -511,7 +511,7 @@ describe('the web page routes', () => {
     expect((await send(server.port, 'GET', '/page/manifest.webmanifest', { Cookie: cookie })).headers['set-cookie']).toBeUndefined();
   });
 
-  it('PageRequest_SignInWithoutName_TakesItsUserAgentsName', async () => {
+  it('takes the user agent\'s name for a page sign-in without a name', async () => {
     const edge = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0';
     await serve();
     // A sign-in made before names were kept, as this computer's browser had: stored without a name.

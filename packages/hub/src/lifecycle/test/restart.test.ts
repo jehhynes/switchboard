@@ -332,7 +332,7 @@ describe('startSuccessor', () => {
   const start = (child: FakeChild) =>
     startSuccessor({ execPath: process.execPath, bundle: 'hub.js', args: [], env: {}, logPath: join(home, 'hub.log'), spawn: (() => child) as unknown as typeof spawn });
 
-  it('StartSuccessor_ChannelClosedByTheSuccessorBeforeItsMessageIsHandled_ResolvesReady', async () => {
+  it('resolves ready when the successor closes the channel before its message is handled', async () => {
     const child = new FakeChild();
     const started = start(child);
 
@@ -343,7 +343,7 @@ describe('startSuccessor', () => {
     expect(child.disconnects).toBe(0);
   });
 
-  it('StartSuccessor_ChannelStillOpen_DisconnectsItAndResolvesReady', async () => {
+  it('disconnects an open successor channel and resolves ready', async () => {
     const child = new FakeChild();
     const started = start(child);
 
@@ -352,7 +352,7 @@ describe('startSuccessor', () => {
     expect(child.disconnects).toBe(1);
   });
 
-  it('StartSuccessor_ExitAfterReady_ResolvesExited', async () => {
+  it('resolves exited when the successor exits after ready', async () => {
     const child = new FakeChild();
     const started = start(child);
 
@@ -395,7 +395,7 @@ describe('reportReady', () => {
     return { port, sent };
   };
 
-  it('ReportReady_OldHubDisconnectedFirst_SendsWithoutThrowing', () => {
+  it('reports ready without throwing when the old hub disconnected first', () => {
     const { port, sent } = channel(false);
 
     expect(() => reportReady(port as unknown as NodeJS.Process)).not.toThrow();
@@ -403,7 +403,7 @@ describe('reportReady', () => {
     expect(port.disconnects).toBe(0);
   });
 
-  it('ReportReady_ChannelOpen_SendsAndDisconnects', () => {
+  it('sends ready and disconnects an open channel', () => {
     const { port, sent } = channel(true);
 
     reportReady(port as unknown as NodeJS.Process);

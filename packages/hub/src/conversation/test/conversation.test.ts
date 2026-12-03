@@ -421,7 +421,7 @@ describe('ConversationService', () => {
   describe('a transcript more than one bounded read behind (mechanics M165)', () => {
     const replies = (reply: (uuid: string, text: string) => string, count: number, from = 0) => Array.from({ length: count }, (_, n) => reply(`r${from + n}`, `Reply ${from + n}, ${'padding '.repeat(10)}`));
 
-    it('ReadNow_BacklogPastOneRead_ReadsToTheEndSoTheLastQuestionCounts', () => {
+    it('reads a backlog past one read to the end so the last question counts', () => {
       const { service, transcript, reply, store } = setup(new FakeHeld(), { transcriptReadBytes: 256 });
 
       transcript('D:/w12', 'n2', [...replies(reply, 20), reply('q', 'Which one?\n\n- A) This\n- B) That')]);
@@ -432,7 +432,7 @@ describe('ConversationService', () => {
       expect(items.at(-1)).toMatchObject({ type: 'reply', opening: 'Which one?\n\n- A) This\n- B) That' });
     });
 
-    it('Poll_SessionEndedWithBacklog_ReadsItAllBeforeDroppingItsReader', async () => {
+    it('reads all of an ended session\'s backlog before dropping its reader', async () => {
       const { service, transcript, reply, store } = setup(new FakeHeld(), { transcriptReadBytes: 256 });
 
       transcript('D:/w12', 'n2', [reply('first', 'First.')]);
@@ -446,7 +446,7 @@ describe('ConversationService', () => {
       expect(items.at(-1)).toMatchObject({ type: 'reply', opening: 'Last.' });
     });
 
-    it('ContextDetails_ClaudeSession_AnswersTranscriptUsagePlanUsageAndLimitOnce', async () => {
+    it('answers transcript usage, plan usage and the limit once for a Claude session\'s context details', async () => {
       let usage: { windows: UsageWindow[] } | { error: string } = { windows: [{ minutes: 300, limit: null, usedPercent: 79, resetsAt: 1_800_000_000_000 }] };
       const claudeUsage = vi.fn(async () => usage);
       const { service, transcript, open, store } = setup(new FakeHeld(), { claudeUsage });
@@ -483,7 +483,7 @@ describe('ConversationService', () => {
       expect(claudeUsage).toHaveBeenCalledTimes(3);
     });
 
-    it('Commands_SkillsPastOneRead_ListedInOneRequest', async () => {
+    it('lists skills past one read in one commands request', async () => {
       const { service, transcript, reply, open } = setup(new FakeHeld(), { transcriptReadBytes: 256 });
       const listing = JSON.stringify({ type: 'attachment', attachment: { type: 'skill_listing', content: '- late: Listed late', isInitial: true, names: ['late'] } });
 
@@ -661,7 +661,7 @@ describe('the Claude conversation poll (mechanics M165)', () => {
     await poll;
   }
 
-  it('ClaudePoll_SixBusySessions_ReadsAtMostFourScreensAtOnceAndEachOnce', async () => {
+  it('reads at most four screens at once and each once when polling six busy Claude sessions', async () => {
     const { service, waiting, asked, most } = busy();
     const poll = service.poll();
 
@@ -676,7 +676,7 @@ describe('the Claude conversation poll (mechanics M165)', () => {
     expect(most()).toBe(4);
   });
 
-  it('ClaudePoll_PollStillReading_NextPollSkipped', async () => {
+  it('skips the next Claude poll while the previous poll is still reading', async () => {
     const { service, waiting, asked } = busy();
     const first = service.poll();
 

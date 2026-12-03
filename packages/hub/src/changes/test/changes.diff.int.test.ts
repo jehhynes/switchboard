@@ -93,7 +93,7 @@ describe('readDiff without sides', gitTimeout, () => {
     return { calls, git: ((args, cwd, options) => (calls.push(args), nodeGit(args, cwd, options))) as typeof nodeGit };
   };
 
-  it('ReadDiff_WithoutSides_RunsOnlyGitDiffAndSendsThePatch', async () => {
+  it('runs only git diff and sends the patch when sides are not requested', async () => {
     const changes = await read(busyRepo().root);
     const { calls, git } = recording();
     const edited = await readDiff(changes, 'edited.md', git, false);
@@ -102,7 +102,7 @@ describe('readDiff without sides', gitTimeout, () => {
     expect(calls.map((args) => args[0])).toEqual(['diff']);
   });
 
-  it('ReadDiff_WithoutSides_KeepsRenameDeletionAndUntrackedPatches', async () => {
+  it('keeps rename, deletion and untracked patches when sides are not requested', async () => {
     const changes = await read(busyRepo().root);
 
     expect(await readDiff(changes, 'src/new-name.ts', nodeGit, false)).toMatchObject({ from: 'src/old-name.ts', status: 'R', old: null, new: null, partial: true, patch: expect.stringContaining('rename from src/old-name.ts\nrename to src/new-name.ts') });
@@ -110,7 +110,7 @@ describe('readDiff without sides', gitTimeout, () => {
     expect(await readDiff(changes, 'notes/new.txt', nodeGit, false)).toMatchObject({ status: 'U', old: null, new: null, patch: expect.stringContaining('+++ b/notes/new.txt') });
   });
 
-  it('ReadDiff_WithoutSidesForBinaryFiles_SendsBinaryWithoutBytes', async () => {
+  it('sends a binary diff without bytes when sides are not requested', async () => {
     const repo = busyRepo();
 
     repo.write('tracked.bin', Buffer.from([0, 1, 2]));
@@ -125,7 +125,7 @@ describe('readDiff without sides', gitTimeout, () => {
     expect(await readDiff(changes, 'tracked.bin', nodeGit, false)).toMatchObject({ binary: true, patch: null });
   });
 
-  it('ReadDiff_WithoutSidesForASideOverItsCap_SendsThePatchUnmarked', async () => {
+  it('sends the patch unmarked when a side exceeds its cap but sides are not requested', async () => {
     const big = lines(Math.ceil(SIDE_MAX_BYTES / 10));
     const repo = makeRepo({ 'big.txt': big });
 
@@ -138,7 +138,7 @@ describe('readDiff without sides', gitTimeout, () => {
     expect(await readDiff(changes, 'big.txt', nodeGit, false)).toMatchObject({ tooLarge: null, partial: true, patch: expect.stringContaining('-line 5\n+changed') });
   });
 
-  it('ReadDiff_WithoutSidesForAPatchOverItsCap_SendsNothing', async () => {
+  it('sends nothing when the patch exceeds its cap and sides are not requested', async () => {
     const repo = makeRepo({ 'big.txt': 'a\n' });
 
     repo.write('big.txt', 'x'.repeat(SIDE_MAX_BYTES + 10) + '\n');
@@ -183,7 +183,7 @@ describe('PageChanges.diff', gitTimeout, () => {
     expect((await changes.diff('p1', 'edited.md', null, null, null, 'all')).status).toBe(400);
   });
 
-  it('Diff_WithSidesZero_AnswersThePatchAloneWithItsOwnETag', async () => {
+  it('answers the patch alone with its own ETag when sides is zero', async () => {
     const repo = busyRepo();
     const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root) });
     const full = await changes.diff('p1', 'edited.md');

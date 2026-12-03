@@ -27,7 +27,7 @@ const read = (offset: number) => {
 };
 
 describe('titleLines (architecture.md § Conversation, mechanics M165)', () => {
-  it('TitleLines_TitlesAcrossChunks_ReturnsTitleLinesInOrderUpToTheLastWholeLine', () => {
+  it('returns title lines across chunks in order up to the last whole line', () => {
     const whole = filler(10) + ai('First') + filler(30) + custom('Second') + ai('Third');
     writeFileSync(path, whole + '{"type":"ai-title","aiTitle":"Ha');
 
@@ -37,7 +37,7 @@ describe('titleLines (architecture.md § Conversation, mechanics M165)', () => {
     expect(read(Buffer.byteLength(whole)).lines).toEqual([JSON.stringify({ type: 'ai-title', aiTitle: 'Half' })]);
   });
 
-  it('TitleLines_LineLongerThanChunk_PassedOverAndLaterTitleFound', () => {
+  it('skips a line longer than the chunk and finds a later title', () => {
     // The long line mentions ai-title in its text, but no line longer than a chunk is a title line.
     const long = line({ type: 'assistant', text: `about ai-title ${'y'.repeat(300)}` });
     writeFileSync(path, ai('Before') + long + ai('After'));
@@ -45,7 +45,7 @@ describe('titleLines (architecture.md § Conversation, mechanics M165)', () => {
     expect(read(0)).toEqual({ lines: [ai('Before').trimEnd(), ai('After').trimEnd()], offset: Buffer.byteLength(ai('Before') + long + ai('After')) });
   });
 
-  it('TitleLines_LongLineNotWrittenWhole_ReadAgainFromItsStart', () => {
+  it('reads an incomplete long line again from its start', () => {
     const start = ai('Before');
     writeFileSync(path, start + `{"type":"assistant","text":"${'z'.repeat(300)}`);
 
@@ -56,20 +56,20 @@ describe('titleLines (architecture.md § Conversation, mechanics M165)', () => {
     expect(read(first.offset).lines).toEqual([custom('After').trimEnd()]);
   });
 
-  it('TitleLines_UnparseableTitleLine_OffsetPassesIt', () => {
+  it('advances the offset past an unparseable title line', () => {
     const text = '{"type":"ai-title", broken\n' + filler(100) + ai('Fine');
     writeFileSync(path, text);
 
     expect(read(0)).toEqual({ lines: ['{"type":"ai-title", broken', ai('Fine').trimEnd()], offset: Buffer.byteLength(text) });
   });
 
-  it('TitleLines_FileShrank_ReadFromItsStart', () => {
+  it('reads title lines from the start when the file shrinks', () => {
     writeFileSync(path, custom('New'));
 
     expect(read(10_000)).toEqual({ lines: [custom('New').trimEnd()], offset: Buffer.byteLength(custom('New')) });
   });
 
-  it('TitleLines_MissingFile_Throws', () => {
+  it('throws when the title file is missing', () => {
     expect(() => titleLines(join(dir, 'none.jsonl'), 0, () => {})).toThrow();
   });
 });

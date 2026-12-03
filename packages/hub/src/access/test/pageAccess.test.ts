@@ -171,7 +171,7 @@ describe('PageAccess', () => {
     expect(pageCookie('ab')).toBe(`sb_page=ab; HttpOnly; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`);
   });
 
-  it('Allows_SignInWithoutFullName_TakesAFullNameOnceAndKeepsIt', () => {
+  it('takes a full name once for a sign-in without one and keeps it', () => {
     let now = 1_000;
     const access = new PageAccess(store.access, () => now);
     const hashOf = (cookie: string) => createHash('sha256').update(cookie).digest('hex');
@@ -208,7 +208,7 @@ describe('PageAccess', () => {
     expect(store.access.pageSession(hashOf(remote))).toBeNull();
   });
 
-  it('KnownDevice_FallbackOrEmptyName_IsFalse', () => {
+  it('does not recognise a device by a fallback or empty name', () => {
     expect(['Windows · Edge', 'iPhone · Safari', 'Android · Samsung Internet'].map(knownDevice)).toEqual([true, true, true]);
     expect(['', 'Unknown device · browser', 'Unknown device · Chrome', 'Linux · browser'].map(knownDevice)).toEqual([false, false, false, false]);
   });
@@ -334,7 +334,7 @@ describe('remote access', () => {
     expect(pageCookie('ab', true)).toBe(`sb_page=ab; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`);
   });
 
-  it('DeviceLabel_ReducedUserAgents_NamesSystemAndBrowser', () => {
+  it('names the system and browser from a reduced user agent', () => {
     // User-Agent strings as current browsers send them, Chrome's and Edge's reduced to a fixed system and version.
     expect(deviceLabel('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0')).toBe('Windows · Edge');
     expect(deviceLabel('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36')).toBe('Windows · Chrome');

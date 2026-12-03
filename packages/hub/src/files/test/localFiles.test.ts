@@ -280,7 +280,7 @@ describe('openLocalFile', () => {
     expect(mediaOf('a.mp4', Buffer.from('not a video'))).toBeNull();
   });
 
-  it('OpenLocalFile_RecordingOrVideo_NamesItsKindAndKeepsItOpenToSend', async () => {
+  it('names a recording or video\'s kind and keeps its local file open to send', async () => {
     writeFileSync(join(work, 'note.mp3'), Buffer.from([0x49, 0x44, 0x33]));
     writeFileSync(join(work, 'demo.MP4'), Buffer.from([0, 0, 0, 0x18]));
 

@@ -357,7 +357,7 @@ describe('createHubApp', () => {
     expect(await post(SETTINGS_SAVE.path, { value: {}, version: 'stale' })).toMatchObject({ status: 409, body: { errors: [expect.stringContaining('changed on disk')] } });
   });
 
-  it('Routes_RemovedVoiceAndDisplayCommands_NotServed', async () => {
+  it('does not serve removed voice and display commands', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();
 

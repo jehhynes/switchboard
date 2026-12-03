@@ -60,7 +60,7 @@ describe('readChanges', gitTimeout, () => {
     expect(read.view.rows.map((row) => [row.path, row.status])).toEqual([['a.txt', 'M']]);
   });
 
-  it('ReadChanges_AbsentBaseRefs_AsksGitForTheMergeBaseOfOnlyTheRefsThatExist', async () => {
+  it('asks git for the merge base of only the base refs that exist', async () => {
     const mergeBases = (calls: string[][]) => calls.filter((args) => args[0] === 'merge-base').map((args) => args.slice(1));
     const recording = (refsFail = false) => {
       const calls: string[][] = [];
@@ -116,7 +116,7 @@ describe('readChanges', gitTimeout, () => {
     expect(mergeBases(none.calls)).toEqual([]);
   });
 
-  it('ReadChanges_Uncommitted_ListsOnlyChangesFromHeadToDisk', async () => {
+  it('lists only changes from HEAD to disk for the uncommitted range', async () => {
     const repo = busyRepo();
 
     // Committed after the base, then changed again on disk: the uncommitted list has only the change since HEAD.
@@ -243,7 +243,7 @@ describe('readChanges', gitTimeout, () => {
 });
 
 describe('git output parsing', () => {
-  it('ParseStatusWorking_PorcelainV2_ReadsHeadAndEachPathsWorkingTreeChange', () => {
+  it('reads HEAD and each path\'s working tree change from porcelain v2', () => {
     const sha = 'a'.repeat(40);
     const entry = (xy: string, path: string) => `1 ${xy} N... 100644 100644 100644 ${sha} ${sha} ${path}`;
     const output = Buffer.from(

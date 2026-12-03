@@ -28,7 +28,7 @@ function transcript(id: string, text: string): string {
 }
 
 describe('the name each CLI gives a session (architecture.md § Web page, Earlier sessions)', () => {
-  it('ClaudeTranscript_CustomAndAiTitles_LatestCustomTitleWins', () => {
+  it('uses the latest custom title when a Claude transcript has custom and AI titles', () => {
     const path = transcript('n1', lines({ type: 'user', message: 'hi' }, { type: 'ai-title', aiTitle: 'First guess' }));
     const names = titles();
 
@@ -43,7 +43,7 @@ describe('the name each CLI gives a session (architecture.md § Web page, Earlie
     expect(names.version).toBe(3);
   });
 
-  it('ClaudeTranscript_PartialLastLine_ReadOnceWhole', () => {
+  it('reads a partial last transcript line once it is whole', () => {
     const path = transcript('n1', lines({ type: 'ai-title', aiTitle: 'Whole' }) + '{"type":"custom-title","customTitle":"Ha');
     const names = titles();
 
@@ -52,7 +52,7 @@ describe('the name each CLI gives a session (architecture.md § Web page, Earlie
     expect(names.title(claude('s1', 'n1'))).toBe('Half');
   });
 
-  it('ClaudeTranscript_Replaced_ReadFromItsStart', () => {
+  it('reads a replaced Claude transcript from its start', () => {
     const path = transcript('n1', lines({ type: 'custom-title', customTitle: 'A long name for the old file' }));
     const names = titles();
 
@@ -62,7 +62,7 @@ describe('the name each CLI gives a session (architecture.md § Web page, Earlie
     expect(names.title(claude('s1', 'n1'))).toBe('New');
   });
 
-  it('ClaudeTranscript_ReplacedBySameSizeOrLarger_ReadFromItsStart', () => {
+  it('reads a Claude transcript replaced by a same-size or larger file from its start', () => {
     const path = transcript('n1', lines({ type: 'custom-title', customTitle: 'Old' }));
     const names = titles();
 
@@ -76,7 +76,7 @@ describe('the name each CLI gives a session (architecture.md § Web page, Earlie
     expect(names.title(claude('s1', 'n1'))).toBe('Automatic, in a longer file');
   });
 
-  it('ClaudeTranscript_SwappedForSameSizeAndTime_ReadFromItsStart', () => {
+  it('reads a Claude transcript swapped for one of the same size and time from its start', () => {
     const path = transcript('n1', lines({ type: 'custom-title', customTitle: 'Old' }));
     const names = titles();
 
@@ -91,7 +91,7 @@ describe('the name each CLI gives a session (architecture.md § Web page, Earlie
     expect(names.title(claude('s1', 'n1'))).toBe('New');
   });
 
-  it('CodexIndex_ReplacedByLargerFile_ForgetsOldNames', () => {
+  it('forgets old names when a larger file replaces the Codex index', () => {
     mkdirSync(join(dir, 'codex'));
     const index = join(dir, 'codex', 'session_index.jsonl');
     const names = titles();
@@ -104,7 +104,7 @@ describe('the name each CLI gives a session (architecture.md § Web page, Earlie
     expect(names.title(codex('s1', 't1'))).toBeNull();
   });
 
-  it('ClaudeSession_NoNameYet_NullAndLooksAgainLater', () => {
+  it('returns no name for an unnamed Claude session and looks again later', () => {
     const names = titles();
 
     expect(names.title(claude('s1', null))).toBeNull();
@@ -116,14 +116,14 @@ describe('the name each CLI gives a session (architecture.md § Web page, Earlie
     expect(names.title(claude('s1', 'n1'))).toBe('Found');
   });
 
-  it('ClaudeSession_ResumedUnderNewId_NamedByTheTranscriptItLeft', () => {
+  it('names a Claude session resumed under a new ID by the transcript it left', () => {
     transcript('old', lines({ type: 'custom-title', customTitle: 'Before the resume' }));
     transcript('new', lines({ type: 'user', message: 'hi' }));
 
     expect(titles().title(claude('s1', 'new', ['old']))).toBe('Before the resume');
   });
 
-  it('CodexIndex_ThreadNamedTwice_LatestNameWins', () => {
+  it('uses the latest name when the Codex index names a thread twice', () => {
     mkdirSync(join(dir, 'codex'));
     const index = join(dir, 'codex', 'session_index.jsonl');
     const names = titles();

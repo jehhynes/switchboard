@@ -82,7 +82,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
     return { git, calls, reads: () => calls.filter((args) => args[0] === 'rev-parse' && args[1] === '--show-toplevel').length };
   };
 
-  it('PageChangesDiff_AfterTheList_ChecksTheRefsAndThePathsAndReadsOnlyThePatch', { timeout: 60_000 }, async () => {
+  it('checks refs and paths after the changes list and reads only the diff patch', { timeout: 60_000 }, async () => {
     const repo = busyRepo();
     const { git, calls, reads } = recording();
     const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root), git });
@@ -110,7 +110,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
     expect(reads()).toBe(0);
   });
 
-  it('PageChangesDiff_ThreeAtOnceWithNoList_ReadTheChangesOnceWithoutHashes', { timeout: 60_000 }, async () => {
+  it('reads the changes once without hashes for three diff requests at once with no list', { timeout: 60_000 }, async () => {
     const repo = busyRepo();
     const { git, calls, reads } = recording();
     const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root), git });
@@ -121,7 +121,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
     expect(calls.some((args) => args[0] === 'hash-object')).toBe(false);
   });
 
-  it('PageChangesDiff_ChangesSinceTheList_AnswersAsAFreshReadWould', { timeout: 120_000 }, async () => {
+  it('answers a diff after changes since the list as a fresh read would', { timeout: 120_000 }, async () => {
     const repo = busyRepo();
     const { git, reads } = recording();
     let gen = 1;
@@ -192,7 +192,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
     expect(reads()).toBe(before + 1);
   });
 
-  it('PageChangesDiff_ATagShadowingABaseRefSinceTheList_ReadsAgain', { timeout: 60_000 }, async () => {
+  it('reads the diff again when a tag has shadowed a base ref since the list', { timeout: 60_000 }, async () => {
     const repo = busyRepo();
     const { git, reads } = recording();
     const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root), git });
@@ -204,7 +204,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
     expect(reads()).toBe(2);
   });
 
-  it('PageChangesDiff_AListAtItsRowLimit_ReadsAgain', { timeout: 120_000 }, async () => {
+  it('reads the diff again when the changes list reached its row limit', { timeout: 120_000 }, async () => {
     const repo = busyRepo();
 
     // As many rows as a list shows, so a file added before the last one would push it out.
@@ -220,7 +220,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
     expect(reads()).toBe(2);
   });
 
-  it('PageChangesDiff_ACommitRewrittenSinceTheList_AnswersStaleAndNeverReadsAtIt', { timeout: 60_000 }, async () => {
+  it('answers stale without reading a commit rewritten since the changes list', { timeout: 60_000 }, async () => {
     const { repo, first, second } = twoCommits();
     const { git, calls } = recording();
     const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root), git });

@@ -185,7 +185,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(held.writes).toHaveLength(2);
   });
 
-  it('Send_TypedMessageAndSlashCommand_TypedUntagged', async () => {
+  it('types a message and a slash command without tags', async () => {
     const settings = { briefReplies: true, expandReplies: false, diffLayout: 'auto' as const, diffWrap: 'auto' as const, messageTimes: false };
     const { service, held, open, body, store } = setupSend(new FakeHeld(), { viewSettings: () => settings });
     const mine = open(2);
@@ -214,7 +214,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(logs.filter((line) => /^session s2: message sent/.test(line)).every((line) => /^session s2: message sent in \d+\.\d s$/.test(line))).toBe(true);
   });
 
-  it('Send_DictatedDraft_TypedWithVoiceTagButCommandUntagged', async () => {
+  it('types a dictated draft with the voice tag but leaves a command untagged', async () => {
     const { service, held, open, body, store } = setupSend();
     const mine = open(2);
 
@@ -233,7 +233,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await settled(() => expect(store.conversations.message('m-3')?.delivery).toBe('sent'));
   });
 
-  it('ReplyAdded_PrimaryResponse_SentToWindows', async () => {
+  it('sends the primary response to windows when a reply is added', async () => {
     const { service, open } = setupSend();
     const mine = open(2);
     const theirs = open(3);
