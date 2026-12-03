@@ -355,7 +355,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('HistoryTab_HeaderMenu_OpensItAfterChangesBeforeConsoleAndAnArtifactTabReplacesIt', () => {
+  it('opens History from the header menu after Changes and before Console, and replaces it with an artifact tab', () => {
     window.innerWidth = 1920;
     history.replaceState(null, '', '#w=1');
     onTestFinished(() => {
@@ -734,7 +734,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('FitTabs_FixedTabLaidOut_CountsItsWholeLabel', () => {
+  it('counts a fixed tab\'s whole label when laid out', () => {
     window.innerWidth = 1920;
     onTestFinished(() => {
       vi.restoreAllMocks();
@@ -875,7 +875,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('ArtifactTab_TextDataOrCode_ShowsInTheFileViewersCodeViewWithItsHead', async () => {
+  it('shows text, data and code artifacts in the file viewer\'s code view with its header', async () => {
     const mounted: Array<{ path: string; contents: string | null }> = [];
     const module = {
       mountFile: (host: HTMLElement, data: { path: string; contents: string | null }) => {

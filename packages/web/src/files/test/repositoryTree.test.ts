@@ -262,7 +262,7 @@ describe('the repository tree', () => {
     expect(fixture.row('old.md')).toBeUndefined();
   });
 
-  it('FilesTab_DiskReadPendingWhileTheChangesRangeChanges_StillShowsTheFile', async () => {
+  it('still shows the file when the Changes range changes during its disk read', async () => {
     let release: () => void = () => {};
 
     fixture.start();
@@ -281,7 +281,7 @@ describe('the repository tree', () => {
     expect(fixture.root.querySelector('.files-view .file-overlay')!.textContent).not.toContain('Reading the file');
   });
 
-  it('FilesTab_TextSearchAnsweredAfterTheChangesTabShows_FillsTheFilesTree', async () => {
+  it('fills the Files tree when a text search answers after the Changes tab shows', async () => {
     fixture.start();
     await fixture.openFilesTab();
     fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
@@ -303,7 +303,7 @@ describe('the repository tree', () => {
     expect(fixture.rows().map(([label]) => label)).toContain('const pool = exact();');
   });
 
-  it('FilesTab_DiffOfAFileTheShownRangeLacks_ShowsItInTheUncommittedChanges', async () => {
+  it('shows a file\'s diff in the uncommitted changes when the shown range lacks it', async () => {
     fixture.start();
     await fixture.openTab();
     fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
@@ -325,7 +325,7 @@ describe('the repository tree', () => {
     expect(fixture.root.querySelector('.changes-bar [data-action="file-diff"]')).toBeNull();
   });
 
-  it('FolderLink_IntoAnIgnoredFolder_ReadsEachFolderOnTheWayAndFocusesIt', async () => {
+  it('reads each folder on the way to a linked ignored folder and focuses it', async () => {
     fixture.ignoredTop = ['.wip/'];
     fixture.folderAnswers.set('.wip', { status: 200, body: { scopeGen: 3, dir: '.wip', paths: [], ignored: ['.wip/artifacts/', '.wip/notes.md'], more: false } });
     fixture.folderAnswers.set('.wip/artifacts', { status: 200, body: { scopeGen: 3, dir: '.wip/artifacts', paths: [], ignored: ['.wip/artifacts/plan.md'], more: false } });

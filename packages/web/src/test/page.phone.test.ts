@@ -12,7 +12,7 @@ const css = PAGE_ASSETS['page.css']!.body;
 const phone = /@media \(max-width: 600px\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
 
 describe('the page on a phone', () => {
-  it('ComposerMax_ShortOrKeyboardCoveredScreen_CapsTheBoxAtAThirdOfWhatShows', () => {
+  it('caps the composer at a third of the visible screen when short or covered by the keyboard', () => {
     // A phone on its side, 393 px tall: a third, 131 px.
     expect(composerMax({ innerHeight: 393 })).toBe(131);
     // The keyboard leaves 420 of 793 px showing: a third of what shows, not of the layout's height.

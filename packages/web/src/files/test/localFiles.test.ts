@@ -445,7 +445,7 @@ describe('local file tabs', () => {
     expect(root.querySelector('.file-viewer .empty')!.textContent).toBe('No such file in this conversation’s folders.');
   });
 
-  it('FolderLink_OutsideTheWorktree_SaysSoAndOpensNoTab', async () => {
+  it('says when a folder link is outside the worktree and opens no tab', async () => {
     answers['E:/other/'] = { status: 200, body: file({ path: 'E:/other', name: 'other', kind: 'dir', entries: [] }) };
     start();
     root.querySelector('#panel .body')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target="E:/other/">other</a>');
@@ -457,7 +457,7 @@ describe('local file tabs', () => {
     expect(root.querySelector('#detail [data-side="files"]')!.getAttribute('aria-selected')).not.toBe('true');
   });
 
-  it('FolderLink_TheWorktreeItself_OpensTheExplorerAtItsRoot', async () => {
+  it('opens the file tree at its root for a link to the worktree itself', async () => {
     answers['./'] = { status: 200, body: file({ path: 'D:/w', name: 'w', kind: 'dir', entries: [] }) };
     start();
     root.querySelector('#panel .body')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target="./">here</a>');
@@ -469,7 +469,7 @@ describe('local file tabs', () => {
     expect(root.querySelector('#detail [data-side="files"]')!.getAttribute('aria-selected')).toBe('true');
   });
 
-  it('FileLink_RecordingOrVideo_PlaysInTheFileViewer', async () => {
+  it('plays a linked recording or video in the file viewer', async () => {
     answers['note.mp3'] = { status: 200, body: file({ path: 'D:/w/note.mp3', name: 'note.mp3', kind: 'audio', modified: 5 }) };
     answers['demo.mp4'] = { status: 200, body: file({ path: 'D:/w/demo.mp4', name: 'demo.mp4', kind: 'video', modified: 6 }) };
     start();

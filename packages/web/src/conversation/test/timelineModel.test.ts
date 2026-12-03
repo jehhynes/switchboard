@@ -19,18 +19,18 @@ describe('the timeline model', () => {
 import { showing, message as earlierMessage, artifact as earlierArtifact } from './timelineFixtures.js';
 
 describe("an earlier session's artifacts", () => {
-  it('SessionEnd_EarlierSession_EndsWhereTheNextSessionStarted', () => {
+  it('ends an earlier session where the next session started', () => {
     expect(sessionEnd(showing('e1'))).toBe(200);
     expect(sessionEnd(showing('e2'))).toBe(300);
   });
 
-  it('SessionEnd_CurrentSessionOrNoStart_HasNoEnd', () => {
+  it('gives no end to the current session or one without a start', () => {
     expect(sessionEnd(showing(null))).toBe(Infinity);
     expect(sessionEnd(showing('e2', {}))).toBe(Infinity);
     expect(sessionEnd(showing('gone'))).toBe(Infinity);
   });
 
-  it('Timeline_ArtifactLastWrittenInALaterSession_ShowsOnlyThere', () => {
+  it('shows an artifact only in the later session that last wrote it', () => {
     const items = [earlierMessage('m1', 110), earlierMessage('m2', 150)];
     const artifacts = [earlierArtifact('chat/setup.md', 180), earlierArtifact('chat/review.md', 320), earlierArtifact('chat/edge.md', 200)];
     const paths = (until: number) => timeline(items, artifacts, until).flatMap((entry) => (entry.type === 'artifact' ? [entry.artifact.path] : []));

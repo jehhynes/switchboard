@@ -19,7 +19,7 @@ const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it'
 const message: MessageView = { type: 'message', id: 'm1', sessionId: 's', workItemId: 1, at: 500, ord: 1, provisional: false, withdrawn: false, origin: 'typed', text: 'Write the plan', delivery: 'sent', error: null };
 
 describe('artifactType', () => {
-  it('ArtifactType_EachWayThePageShowsAFile_NamesItAndPicksItsIcon', () => {
+  it('names each way the page shows a file and picks its icon', () => {
     expect([
       artifact('chat/a.md', 'markdown'),
       artifact('chat/a.html', 'html'),
@@ -43,7 +43,7 @@ describe('artifactType', () => {
     ]);
   });
 
-  it('ConversationArtifactCard_ArtifactWithKind_ShowsTypeIconTitleAndAgeNotKind', () => {
+  it('shows an artifact\'s type, icon, title and age instead of its kind on a conversation card', () => {
     const root = parse(html(renderTimeline({ ...EMPTY, connected: true, scope, session, items: [message], artifacts: [artifact('chat/plan.html', 'html')] }, newView(), 1_000 + 2 * 3_600_000)));
     const card = root.querySelector('li.artifact .artifact-open')!;
 

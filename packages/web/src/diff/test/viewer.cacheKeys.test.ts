@@ -49,7 +49,7 @@ beforeEach(() => {
 });
 
 describe("the Changes tab's highlight cache keys", () => {
-  it('MountChanges_SamePathInALaterViewOrShownAgain_GivesEachDiffItsOwnCacheKey', () => {
+  it('gives each diff its own cache key for the same path in a later view or shown again', () => {
     // The tab mounted for one scope, then again for another (a commit), then the row dropped and shown again.
     const one = mounted();
 
@@ -70,7 +70,7 @@ describe("the Changes tab's highlight cache keys", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('MountChanges_SameReadShownInALaterView_KeepsItsCacheKeyWithANewVersion', () => {
+  it('keeps the cache key with a new version when the same read is shown in a later view', () => {
     // The tab chosen again mounts a new view and gives it the diffs the page holds; a diff read again is a new object.
     const read = data(later);
     const one = mounted();
@@ -96,7 +96,7 @@ describe("the Changes tab's highlight cache keys", () => {
     expect(afterCollapse!.collapsed).toBe(true);
   });
 
-  it("MountChanges_PoolHoldsAnEarlierViewsHighlight_DrawsTheLaterDiffWithoutMissingLines", async () => {
+  it("draws the later diff without missing lines when the pool holds an earlier view's highlight", async () => {
     const one = mounted();
 
     one.setRow(row.path, { data: data(earlier) });

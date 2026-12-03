@@ -73,7 +73,7 @@ it('selects only when a scope-bound menu control is chosen, waits for its matchi
   expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ workItemId: 2, scopeGen: 2, id: 'mark-done' });
 });
 
-it('RowMenuControl_PhoneList_ActsInPlaceWithTheListShown', async () => {
+it('acts on a row-menu control in place with the phone list still shown', async () => {
   window.innerWidth = 375;
   history.replaceState(null, '', '#list');
   const actions = [
@@ -142,7 +142,7 @@ it('RowMenuControl_PhoneList_ActsInPlaceWithTheListShown', async () => {
   expect(history.state).toEqual({ switchboardConversation: true });
 });
 
-it('RowMenuControl_Drawer_StaysOpenAndShowsARefusalInTheToast', async () => {
+it('keeps the drawer open and shows a row-menu refusal in the toast', async () => {
   window.innerWidth = 1024;
   localStorage.setItem('switchboard.listCollapsed', '1');
   history.replaceState(null, '', '#w=1');

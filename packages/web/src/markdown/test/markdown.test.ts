@@ -385,7 +385,7 @@ describe('links a caller refuses', () => {
 });
 
 describe('renderMarkdown kept', () => {
-  it('RenderMarkdown_SameTextAgain_RendersOnceAndLongTextEachTime', () => {
+  it('renders the same Markdown once and long text each time', () => {
     const render = vi.spyOn(MarkdownIt.prototype, 'render');
     const short = 'Kept **once**.';
     const long = `# Long\n\n${'word '.repeat(KEPT_LONGEST / 5 + 1)}`;

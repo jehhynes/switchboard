@@ -332,7 +332,7 @@ describe('the Changes tree', () => {
     expect(fixture.root.querySelector('[data-action="changes-whitespace"]')!.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('CommitDates_Default_ShowAuthorDatesWithBothDatesInTheTooltip', async () => {
+  it('shows author dates by default with both commit dates in the tooltip', async () => {
     fixture.start();
     await fixture.openTab();
 
@@ -347,7 +347,7 @@ describe('the Changes tree', () => {
     expect(localStorage.getItem('switchboard.commitDate')).toBeNull();
   });
 
-  it('CommitDatesToggle_Checked_ShowsCommitterDatesEverywhereAndKeepsTheChoiceOnTheDevice', async () => {
+  it('shows committer dates everywhere when chosen and keeps the choice on the device', async () => {
     fixture.start();
     await fixture.openTab();
 
@@ -389,7 +389,7 @@ describe('the Changes tree', () => {
     expect(fixture.rows().find(([label]) => label === 'add match table')![1]).toBe('5 h ago');
   });
 
-  it('CommitDatesToggle_StorageRefusesTheWrite_KeepsTheChoiceUntilReload', () => {
+  it('keeps the commit date choice until reload when storage refuses the write', () => {
     const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError');
     });
@@ -405,7 +405,7 @@ describe('the Changes tree', () => {
     }
   });
 
-  it('CommitDatesToggle_StoredChoice_StartsTheNextPageWithCommitterDates', async () => {
+  it('starts the next page with committer dates when that choice is stored', async () => {
     localStorage.setItem('switchboard.commitDate', 'committed');
     fixture.start();
     await fixture.openTab();

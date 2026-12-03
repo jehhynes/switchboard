@@ -70,14 +70,14 @@ beforeEach(() => {
 });
 
 describe("the Changes tab's placeholders", () => {
-  it('PlaceholderLines_FromCounts_AddsContextPerHunkAndCapsAt400', () => {
+  it('adds context per hunk to placeholder line counts and caps them at 400', () => {
     expect(placeholderLines({ additions: 3, deletions: 1 })).toBe(4 + 6);
     expect(placeholderLines({ additions: 100, deletions: 0 })).toBe(100 + 6 * 3);
     expect(placeholderLines({ additions: null, deletions: null })).toBe(6);
     expect(placeholderLines({ additions: 5000, deletions: 5000 })).toBe(PLACEHOLDER_MAX_LINES);
   });
 
-  it('PlaceholderPatch_ForEachStatus_ParsesAsThatKindWithTheGivenLines', () => {
+  it('makes a placeholder patch for each status parse as that kind with the given lines', () => {
     const parse = (status: string, from?: string) => processFile(placeholderPatch({ path: 'dir/a b.ts', status, ...(from === undefined ? {} : { from }) }, 7), { isGitDiff: true })!;
     // A path git would quote parses too, since the patch does not carry it.
     const odd = syntheticItem({ ...row('a\tb\nc.ts', 'R'), from: 'x\ny.ts' }, 'placeholder', '', 3, 1)!;
@@ -91,7 +91,7 @@ describe("the Changes tab's placeholders", () => {
     expect(parse('R', 'old/a.ts')).toMatchObject({ type: 'rename-changed' });
   });
 
-  it('SyntheticItem_ForAPlaceholderOrANote_IsWholeNamedByTheRowAndMarked', () => {
+  it('makes a whole synthetic item for a placeholder or note, named by its row and marked', () => {
     const shown = syntheticItem({ ...row('x.ts', 'R'), from: 'y.ts' }, 'placeholder', '', 12, 4)!;
 
     expect(shown).toMatchObject({ id: 'x.ts', type: 'diff', version: 4, fileDiff: { name: 'x.ts', prevName: 'y.ts', isPartial: false } });
@@ -108,14 +108,14 @@ describe('visibleRange', () => {
   const tops = [0, 100, 300, 600];
   const top = (index: number) => tops[index]!;
 
-  it('VisibleRange_ForAScrolledView_NamesTheRowsItMeets', () => {
+  it('names the rows a scrolled view meets', () => {
     expect(visibleRange(4, top, 0, 50, 1000)).toEqual({ first: 0, last: 0 });
     expect(visibleRange(4, top, 150, 200, 1000)).toEqual({ first: 1, last: 2 });
     expect(visibleRange(4, top, 650, 200, 1000)).toEqual({ first: 3, last: 3 });
     expect(visibleRange(4, top, 99, 2, 1000)).toEqual({ first: 0, last: 1 });
   });
 
-  it('VisibleRange_WithNoRows_IsNull', () => {
+  it('returns no visible range when there are no rows', () => {
     expect(visibleRange(0, top, 0, 100, 0)).toBeNull();
   });
 });
@@ -131,7 +131,7 @@ describe('mountChanges', () => {
     return { mount, view: views.at(-1)!, loadSides, onLine, onHeader, host };
   };
 
-  it('MountChanges_WithRows_DrawsEachAsAPlaceholderInOrder', () => {
+  it('draws each changes row as a placeholder in order', () => {
     const { view } = mounted();
 
     expect(view.items.map((item) => item.id)).toEqual(['a.ts', 'b.ts', 'c.png']);
@@ -139,7 +139,7 @@ describe('mountChanges', () => {
     expect(view.items[0]!.fileDiff.unifiedLineCount).toBe(placeholderLines({ additions: 3, deletions: 1 }));
   });
 
-  it('SetRow_WithADiffANoteOrNull_BumpsTheVersionEachTime', () => {
+  it('bumps a row\'s version each time it is set to a diff, a note or null', () => {
     const { mount, view } = mounted();
     const first = view.items[1]!.version!;
 
@@ -159,7 +159,7 @@ describe('mountChanges', () => {
     expect(view.updates[2]!.fileDiff.unifiedLineCount).toBe(30);
   });
 
-  it('SetRow_WithAPatchThatDoesNotParse_ShowsWhyInItsPlace', () => {
+  it('says why in a row\'s place when its patch does not parse', () => {
     const { mount, view } = mounted();
 
     mount.setRow('a.ts', { data: { path: 'a.ts', status: 'M', patch: 'not a patch', old: null, new: null, binary: false, tooLarge: null } });
@@ -167,7 +167,7 @@ describe('mountChanges', () => {
     expect(view.updates[0]!.fileDiff.additionLines.join('')).toContain("git's patch for this file could not be read.");
   });
 
-  it('SetCollapsed_OnARow_KeepsItCollapsedAcrossLaterContent', () => {
+  it('keeps a row collapsed across later content', () => {
     const { mount, view } = mounted();
 
     mount.setCollapsed('a.ts', true);
@@ -182,7 +182,7 @@ describe('mountChanges', () => {
     expect(view.updates[2]).toMatchObject({ id: 'a.ts', collapsed: false });
   });
 
-  it('SetRows_WithANewList_KeepsKnownRowsAndAddsPlaceholders', () => {
+  it('keeps known rows and adds placeholders when the row list changes', () => {
     const { mount, view } = mounted();
 
     mount.setRow('a.ts', { note: 'kept' });
@@ -194,7 +194,7 @@ describe('mountChanges', () => {
     expect(view.items[1]).toBe(kept);
   });
 
-  it('LoadDiffFiles_ForAPartialDiff_ReadsBothSidesOfThatRow', async () => {
+  it('reads both sides of a row for a partial diff', async () => {
     const { mount, view, loadSides } = mounted();
 
     mount.setRow('b.ts', { data: { path: 'b.ts', status: 'M', patch, old: null, new: null, binary: false, tooLarge: null, partial: true } });
@@ -216,7 +216,7 @@ describe('mountChanges', () => {
     await expect(load(view.updates[0]!.fileDiff)).rejects.toThrow('could not be read');
   });
 
-  it('Callbacks_FromPierre_NameTheRowAndMarkItsKind', () => {
+  it('names the row and marks its kind in callbacks from Pierre', () => {
     const { mount, view, onLine } = mounted();
     const node = document.createElement('div');
     const placeholder = view.items[0]!.fileDiff;
@@ -237,7 +237,7 @@ describe('mountChanges', () => {
     expect(onLine).toHaveBeenCalledWith('b.ts', 'old', 4);
   });
 
-  it('Navigation_OverTheRows_FollowsPierresTops', () => {
+  it('follows Pierre\'s row tops when navigating', () => {
     const { mount, view } = mounted();
 
     view.tops = new Map([['a.ts', 0], ['b.ts', 500], ['c.png', 900]]);
@@ -258,7 +258,7 @@ describe('mountChanges', () => {
     expect(view.cleaned).toBe(true);
   });
 
-  it('HeaderClick_AwayFromThePagesControls_NamesTheFile', () => {
+  it('names the file when its header is clicked away from the page\'s controls', () => {
     const { view, onHeader, host, mount } = mounted();
     const element = document.createElement('div');
     const header = document.createElement('div');
@@ -282,7 +282,7 @@ describe('mountChanges', () => {
     expect(onHeader).toHaveBeenCalledTimes(1);
   });
 
-  it('Visible_WithNoHeightOrTallerThanTheWindow_IsNullOrCut', () => {
+  it('returns no visible range with no height and cuts it when taller than the window', () => {
     const host = document.createElement('div');
     const { mount, view } = mounted(undefined, host);
 
@@ -297,7 +297,7 @@ describe('mountChanges', () => {
     vi.unstubAllGlobals();
   });
 
-  it('Tints_OfChangedLines_AreVsCodes2026LineBackgroundsAtFullStrength', () => {
+  it('tints changed lines with VS Code\'s 2026 line backgrounds at full strength', () => {
     const { view } = mounted();
     const css = String(view.options['unsafeCSS']);
 
@@ -308,7 +308,7 @@ describe('mountChanges', () => {
     expect(css).toContain('--diffs-dark-bg: var(--sb-content, var(--vscode-editor-background))');
   });
 
-  it('HeaderSuffix_ForACollapsedLargeFile_SaysWhyAndHowToRead', () => {
+  it('says why a collapsed file is large and how to read it in its header suffix', () => {
     const { mount, view } = mounted([row('a.ts'), row('package-lock.json', 'M', 5, 5), row('c.png', 'M', null, null)]);
     const suffix = (index: number) => (view.options['renderHeaderFilenameSuffix'] as (diff: unknown) => Element)(view.updates.at(index)!.fileDiff).textContent;
 
@@ -321,7 +321,7 @@ describe('mountChanges', () => {
     expect(suffix(-1)).toBe('+3 · −1');
   });
 
-  it('HunkStarts_ForADrawnDiff_NameEachChangesFirstLine', () => {
+  it('names each change\'s first line among a drawn diff\'s hunk starts', () => {
     const { mount, view } = mounted();
 
     expect(mount.hunkStarts('b.ts')).toEqual([]);

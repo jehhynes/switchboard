@@ -242,17 +242,17 @@ describe('canInstallExtension', () => {
   };
   const brands = (...names: string[]) => names.map((brand) => ({ brand }));
 
-  it('CanInstallExtension_DesktopChromeOrEdgeUserAgent_IsTrue', () => {
+  it('allows extension installation for desktop Chrome or Edge user agents', () => {
     expect([agents.chromeWindows, agents.edgeWindows, agents.chromeMac].map((userAgent) => canInstallExtension({ userAgent }))).toEqual([true, true, true]);
   });
 
-  it('CanInstallExtension_SafariFirefoxIosOrAndroidUserAgent_IsFalse', () => {
+  it('disallows extension installation for Safari, Firefox, iOS or Android user agents', () => {
     const cannot = [agents.safariIphone, agents.chromeIphone, agents.safariIpad, agents.safariMac, agents.firefoxWindows, agents.chromeAndroid, agents.chromeAndroidTablet];
 
     expect(cannot.map((userAgent) => canInstallExtension({ userAgent }))).toEqual(cannot.map(() => false));
   });
 
-  it('CanInstallExtension_ClientHints_DecideOverTheUserAgentString', () => {
+  it('uses client hints over the user agent string to decide whether the extension can be installed', () => {
     // Chrome and Edge on a desktop name Chromium among their brands and are not mobile.
     expect(canInstallExtension({ userAgent: '', userAgentData: { brands: brands('Chromium', 'Google Chrome', 'Not_A Brand'), mobile: false, platform: 'Windows' } })).toBe(true);
     expect(canInstallExtension({ userAgent: '', userAgentData: { brands: brands('Chromium', 'Microsoft Edge'), mobile: false, platform: 'macOS' } })).toBe(true);

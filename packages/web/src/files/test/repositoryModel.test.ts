@@ -26,7 +26,7 @@ describe('repository helpers', () => {
 import { fileKind, fileNote } from '../repositoryModel.js';
 
 
-  it('FileKind_RecordingOrVideoSentAsBytes_PlaysAsTheFileTabDoes', () => {
+  it('plays a recording or video sent as bytes as the file tab does', () => {
     const data = (path: string, media: string | null, contents: string | null = null) => ({ path, side: 'disk' as const, contents, binary: contents === null, tooLarge: false, media });
 
     expect(fileKind(data('a.mp3', 'audio/mpeg'))).toBe('audio');

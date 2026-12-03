@@ -274,7 +274,7 @@ describe('the Changes list', () => {
     await flush();
   };
 
-  it('ChangesTab_Chosen_ReadsTheListAndItsGoToMenuDrawsEachRowWithItsNameFolderCountsAndStatus', async () => {
+  it('reads the chosen Changes tab\'s list and draws each Go to row with its name, folder, counts and status', async () => {
     start();
     expect(root.querySelectorAll('.changes-tab')).toHaveLength(1);
     expect(button().querySelector('.unread-dot')).toBeNull();
@@ -358,7 +358,7 @@ describe('the Changes list', () => {
     expect(rangeButton().textContent).toBe('All changes');
   });
 
-  it('ScopeMenu_UncommittedPicked_ReadsTheUncommittedListSaysSoAndIsNotKept', async () => {
+  it('reads and names the uncommitted range when picked without keeping the choice', async () => {
     const only = structuredClone({ ...LIST, from: 'HEAD', rows: LIST.rows.slice(1), stages: { ...LIST.stages, committed: 0 }, shown: 2, total: 2 });
 
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 200, body: only }, { status: 200, body: { ...only, rows: [], shown: 0, total: 0 } });
@@ -398,7 +398,7 @@ describe('the Changes list', () => {
     expect(rangeButton().textContent).toBe('All changes');
   });
 
-  it('ScopeMenu_CommitPicked_ReadsThatCommitAgainstItsParentAndNamesIt', async () => {
+  it('reads a picked commit against its parent and names it', async () => {
     const commit = structuredClone({ ...LIST, from: FIRST, to: HEAD, rows: LIST.rows.slice(0, 1), shown: 1, total: 1 });
 
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 200, body: commit }, { status: 200, body: { ...commit, rows: [], shown: 0, total: 0 } });
@@ -419,7 +419,7 @@ describe('the Changes list', () => {
     expect(root.querySelector('.changes-empty')!.textContent).toBe('This commit changes no files. Choose another range in the tree.');
   });
 
-  it('ScopeMenu_CommitGoneAfterARebase_FallsBackToEveryChangeSinceTheBase', async () => {
+  it('falls back to every change since the base when a picked commit is gone after a rebase', async () => {
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 409, body: { error: 'The chosen commit is no longer on this branch.', stale: true } });
     start();
     await openList();
@@ -432,7 +432,7 @@ describe('the Changes list', () => {
     expect(root.querySelectorAll('.change-row')).toHaveLength(3);
   });
 
-  it('ChangesTab_DiffReadForACommitGone_FallsBackToEveryChangeSinceTheBase', async () => {
+  it('falls back to every change since the base when a diff read finds its commit gone', async () => {
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 200, body: structuredClone({ ...LIST, from: FIRST, to: HEAD }) });
     start();
     await openRow(0);
@@ -623,7 +623,7 @@ describe('the Changes list text', () => {
     expect(listRef({ ...LIST, from: FIRST, to: HEAD })).toBe(`${FIRST}..${HEAD}`);
   });
 
-  it('ScopeKind_EachRange_NamesItsChoiceLabelTickScopeAndFileSide', () => {
+  it('names each range\'s choice, label, tick scope and file side', () => {
     expect(rangeKind({ from: 'base', to: 'worktree' }, COMMITS, BASE)).toBe('all');
     expect(rangeKind({ from: 'HEAD', to: 'worktree' }, COMMITS, BASE)).toBe('uncommitted');
     expect(rangeKind({ from: FIRST, to: 'worktree' }, COMMITS, BASE)).toBe('compare');

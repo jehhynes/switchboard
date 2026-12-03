@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { nextReadVersion } from '../readVersion.js';
 
 describe('nextReadVersion', () => {
-  it('ReadVersion_TwoReadsInOneMillisecond_AreDistinct', () => {
+  it('gives distinct versions to two reads in one millisecond', () => {
     vi.spyOn(Date, 'now').mockReturnValue(1_000);
 
     const first = nextReadVersion();

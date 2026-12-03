@@ -26,7 +26,7 @@ const drawArtifact = (one: ArtifactView, doc?: { html: string | null | undefined
 
 describe('artifacts', () => {
 
-  it('ArtifactsTab_ArtifactWithKind_ShowsTypeIconTitleAndAgeNotKind', () => {
+  it('shows an artifact\'s type, icon, title and age instead of its kind in the Artifacts tab', () => {
     const root = parse(html(renderArtifacts({ ...EMPTY, artifacts: [artifact('chat/plan.pdf', 'file')] }, 1_000 + 4 * 60_000)));
     const open = root.querySelector('.artifact-open')!;
 

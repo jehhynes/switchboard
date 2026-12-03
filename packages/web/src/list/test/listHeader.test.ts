@@ -788,7 +788,7 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
-  it('FolderBrowser_FolderWithoutSubfolders_SaysWhatToDoInTwoSentences', async () => {
+  it('says what to do in two sentences for a folder without subfolders', async () => {
     const { page, source } = start(false);
 
     answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };

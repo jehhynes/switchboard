@@ -17,20 +17,20 @@ const rule = (sheet: string, selector: string): string => {
   return start === -1 ? '' : sheet.slice(sheet.indexOf('{', start) + 1, sheet.indexOf('}', start));
 };
 describe('a session that takes no answers', () => {
-  it('CardNote_EarlierSession_SaysItIsReadOnly', () => {
+  it('says an earlier session\'s card is read-only', () => {
     expect(cardNote({ ...showing('e1'), session: session({ state: 'ended', conversation: 'read-only' }) })).toBe('Earlier session, read-only.');
   });
 
-  it('CardNote_EndedSessionThePageResumes_PointsToResume', () => {
+  it('points to Resume on a card for an ended session the page resumes', () => {
     expect(cardNote({ ...showing(null), session: session({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' }) })).toBe('Resume the session to answer.');
   });
 
-  it('CardNote_EndedCodexThreadThatTakesAnswers_SaysNothing', () => {
+  it('adds no card note for an ended Codex thread that takes answers', () => {
     expect(cardNote({ ...showing(null), session: session({ state: 'ended', conversation: 'full' }) })).toBeNull();
     expect(cardNote({ ...showing(null), session: session() })).toBeNull();
   });
 
-  it('CardNote_SessionThePageCannotTalkTo_SaysItsReasonAndNoTerminal', () => {
+  it('says why the page cannot talk to a card\'s session without mentioning the terminal', () => {
     const reason = 'This session runs in your own Claude window; talk to it there.';
 
     expect(cardNote({ ...showing(null), session: session({ state: 'ended', conversation: 'none', reason }) })).toBe(reason);
@@ -40,7 +40,7 @@ describe('a session that takes no answers', () => {
 });
 
 describe('the marks and buttons that compete', () => {
-  it('GroupCount_Drawn_UsesANeutralChipNotTheUnreadColour', () => {
+  it('draws group counts in a neutral chip instead of the unread colour', () => {
     const rule = /^\.group-count \{[^}]*\}/m.exec(css)![0];
 
     expect(rule).toContain('background: color-mix(in srgb, var(--vscode-foreground) 20%, transparent); color: var(--vscode-foreground);');
@@ -49,24 +49,24 @@ describe('the marks and buttons that compete', () => {
     expect(rule).not.toContain('activityBarBadge');
   });
 
-  it('GroupCount_BlockedOnYou_UsesTheWarningColour', () => {
+  it('draws the Blocked on you count in the warning colour', () => {
     const rules = css.match(/^[^\n{]*\.group-count[^\n{]*\{[^}]*\}/gm)!;
 
     expect(rules.filter((rule) => rule.includes('editorWarning'))).toEqual(['.group[data-group="blocked"] .group-count { background: var(--vscode-editorWarning-foreground); color: var(--vscode-editor-background); }']);
   });
 
-  it('GroupCount_ReadyForReview_UsesTheAccentBadgeWhenNotZero', () => {
+  it('draws a nonzero Ready for review count in the accent badge', () => {
     const rules = css.match(/^[^\n{]*\.group-count[^\n{]*\{[^}]*\}/gm)!;
 
     expect(rules.filter((rule) => rule.includes('badge'))).toEqual(['.group[data-group="review"] .group-count:not(.zero) { background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }']);
   });
 
-  it('ReplyDot_Unread_StaysTheMutedBullet', () => {
+  it('keeps the unread reply dot as the muted bullet', () => {
     expect(css).toContain('.reply .dot {');
     expect(css).not.toMatch(/\.reply\.unread \.dot/);
   });
 
-  it('SessionNoteButton_Drawn_IsSecondarySoTheHeaderControlIsTheOnePrimary', () => {
+  it('draws the session note button as secondary so the header control is the only primary button', () => {
     const rule = /^\.session-resume \{[^}]*\}/m.exec(css)![0];
 
     expect(rule).toContain('background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground);');
@@ -75,7 +75,7 @@ describe('the marks and buttons that compete', () => {
 });
 
 describe('the conversation status row and question card', () => {
-  it('EndedNote_SessionThatTakesMessages_SaysSendOrResume', () => {
+  it('says send or resume in the ended note for a session that takes messages', () => {
     const note = document.createElement('div');
 
     note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'full' }), false));
@@ -83,7 +83,7 @@ describe('the conversation status row and question card', () => {
     expect(note.querySelector('[data-action="resume"]')!.textContent).toBe('Resume');
   });
 
-  it('EndedNote_ReadOnlySession_SaysResumeToSend', () => {
+  it('says resume to send in the ended note for a read-only session', () => {
     const note = document.createElement('div');
 
     note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' }), false));
@@ -91,7 +91,7 @@ describe('the conversation status row and question card', () => {
     expect(note.querySelector('[data-action="resume"]')).not.toBeNull();
   });
 
-  it('PromptCard_WithOptions_SaysAnswerHereOrInTheTerminal', () => {
+  it('says to answer here or in the terminal on a prompt card with options', () => {
     const card = document.createElement('div');
 
     card.innerHTML = html(renderPrompt({ id: 'p1', lines: [' Do you want to proceed?', ' ❯ 1. Yes', '   2. No'], options: [{ key: '1', label: 'Yes', selected: true }, { key: '2', label: 'No', selected: false }], next: false }, 'permission', false));
@@ -99,7 +99,7 @@ describe('the conversation status row and question card', () => {
     expect(card.querySelector('.prompt-note')!.textContent).toBe('Answer here or in the terminal.');
   });
 
-  it('PromptCard_NoOptions_SaysAnswerInTheTerminal', () => {
+  it('says to answer in the terminal on a prompt card without options', () => {
     const card = document.createElement('div');
 
     card.innerHTML = html(renderPrompt({ id: 'p2', lines: [' Type your answer:'], options: [], next: false }, 'question', false));
@@ -107,7 +107,7 @@ describe('the conversation status row and question card', () => {
     expect(card.querySelector('.prompt-note')!.textContent).toBe('Answer it in the terminal.');
   });
 
-  it('QuestionsChip_Stylesheet_FloatsCentred8PxOverTheComposerInTheGlass', () => {
+  it('centres the questions chip 8 px over the composer in the glass', () => {
     const chip = rule(css, '.question-waiting');
 
     expect(chip).toMatch(/position: absolute; z-index: 2; bottom: 100%; margin-bottom: 8px; left: 50%; transform: translateX\(-50%\)/);
@@ -115,7 +115,7 @@ describe('the conversation status row and question card', () => {
     expect(rule(css, '.glass, .question-waiting')).toMatch(/backdrop-filter: blur\(8px\)/);
   });
 
-  it('QuestionCard_Stylesheet_TopicIsNoLinkAndDisabledButtonsLoseTheAccentBorder', () => {
+  it('draws a question card\'s topic without a link and removes disabled buttons\' accent border', () => {
     expect(rule(cardCss, '.qc-topic')).toMatch(/color: var\(--vscode-descriptionForeground\)/);
     expect(rule(cardCss, '.qc-topic')).not.toMatch(/textLink/);
     expect(rule(cardCss, '.qc-primary:disabled, .qc-secondary:disabled')).toMatch(/border-color: transparent/);

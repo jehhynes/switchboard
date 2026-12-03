@@ -49,7 +49,7 @@ describe('trusted markup', () => {
     }
   };
 
-  it('Trusted_RedrawOfAFourThousandItemConversation_ParsesNothingAgain', () => {
+  it('parses nothing again when redrawing a four-thousand-item conversation', () => {
     // A 4000-item conversation's draw: a body and a meta line per reply, about 4050 strings, walked in the same order each draw.
     const strings = Array.from({ length: 4050 }, (_, i) => `<p>long ${i}</p>`);
 
@@ -57,7 +57,7 @@ describe('trusted markup', () => {
     expect(parses(() => strings.forEach((one) => trusted(one)))).toBe(0);
   });
 
-  it('Trusted_StringUsedAgain_OutlivesStringsParsedBeforeItsLastUse', () => {
+  it('keeps a reused trusted string longer than strings parsed before its last use', () => {
     trusted('<p>kept</p>');
     trusted('<p>first gone</p>');
     Array.from({ length: KEPT_ENTRIES - 2 }, (_, i) => trusted(`<p>filler ${i}</p>`));
@@ -69,7 +69,7 @@ describe('trusted markup', () => {
     expect(parses(() => trusted('<p>first gone</p>'))).toBe(1);
   });
 
-  it('Trusted_HtmlLongerThanTheLongestKept_IsParsedEachTime', () => {
+  it('parses trusted HTML longer than the cache limit each time', () => {
     const long = `<p>${'x'.repeat(KEPT_LONGEST)}</p>`;
     const short = '<p>short, kept</p>';
 

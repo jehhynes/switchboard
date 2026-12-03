@@ -709,7 +709,7 @@ describe('the page in use', () => {
     }
   });
 
-  it('OpeningControlsFromRowMenu_PhoneListWhileACardCommentIsSent_RunOnlyTheLatestAfterTheComment', async () => {
+  it('runs only the latest row-menu opening action after a card comment is sent from the phone list', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
     try {

@@ -295,7 +295,7 @@ describe('the Changes list', () => {
   };
   const diffGets = () => gets.filter((one) => one.startsWith('/v1/conversation/diff'));
 
-  it('ChangesTab_PickingAFile_ScrollsTheOneTabToItUnderItsBar', async () => {
+  it('scrolls the Changes tab to a picked file under its bar', async () => {
     start();
     await openRow(1);
 
@@ -352,7 +352,7 @@ describe('the Changes list', () => {
     expect(listGets()).toHaveLength(reads);
   });
 
-  it('ChangesTab_TooLargeOnPairedDevice_SaysSoWithoutVsCode', async () => {
+  it('explains a file is too large on a paired device without offering VS Code', async () => {
     diffAnswers['src/new.ts'] = { status: 200, body: { path: 'src/new.ts', status: 'M', patch: null, old: null, new: null, binary: false, tooLarge: 'patch' } };
     const unread = () => ({ ...LIST, rows: LIST.rows.map((row) => ({ ...row, viewed: false, binary: false, additions: row.additions ?? 1, deletions: row.deletions ?? 0 })) });
 
@@ -365,7 +365,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.sets).toContainEqual(['src/new.ts', 'This change is too large to show here.']);
   });
 
-  it('ChangesTab_ForTheFilesInView_ReadsEachPatchAloneAndDrawsItOrWhyNot', async () => {
+  it('reads each visible file\'s patch alone and draws it or says why it cannot', async () => {
     diffAnswers['src/new.ts'] = { status: 404, body: { error: 'src/new.ts is not one of the changes now.' } };
     diffAnswers['logo.png'] = { status: 200, body: { path: 'logo.png', status: 'U', patch: null, old: null, new: null, binary: true, tooLarge: null, partial: true } };
     // None viewed, so none starts collapsed and unread.
@@ -391,7 +391,7 @@ describe('the Changes list', () => {
     expect(diffGets().at(-1)).toBe('/v1/conversation/diff?window=pk&path=docs%2Fa.md');
   });
 
-  it('ChangesTab_WhileScrolling_ReadsAtMostThreeAtOnceAndOnlyWhatTheViewWants', async () => {
+  it('reads at most three diffs at once while scrolling and only those the view wants', async () => {
     const many: ChangesList = { ...LIST, rows: Array.from({ length: 12 }, (_, index) => ({ ...LIST.rows[0]!, path: `f${index}.ts`, hash: `h${index}` })), shown: 12, total: 12 };
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
@@ -419,7 +419,7 @@ describe('the Changes list', () => {
     expect(diffGets().map((one) => /path=([^&]*)/.exec(one)![1])).toEqual(['f0.ts', 'f1.ts', 'f2.ts', 'f9.ts', 'f10.ts', 'f11.ts']);
   });
 
-  it('ChangesTab_With142Files_ReadsNothingUpFrontAndOnlyTheViewAndTheNext', async () => {
+  it('reads nothing up front for 142 files, then only the visible files and the next', async () => {
     const many: ChangesList = { ...LIST, rows: Array.from({ length: 142 }, (_, index) => ({ ...LIST.rows[0]!, path: `f${index}.ts`, hash: `h${index}` })), shown: 142, total: 142 };
 
     answers.push({ status: 200, body: many }, { status: 200, body: many });
@@ -453,7 +453,7 @@ describe('the Changes list', () => {
     expect(diffGets().map((one) => /path=([^&]*)/.exec(one)![1]).slice(5)).toEqual(['f100.ts', 'f101.ts', 'f102.ts', 'f103.ts']);
   });
 
-  it('ChangesTab_WhenAFileChanges_ReadsItAgainWithItsETagAndKeepsItOn304', async () => {
+  it('reads a changed file again with its ETag and keeps it on 304', async () => {
     let etag = '"e1"';
     const { source } = start();
 
@@ -484,7 +484,7 @@ describe('the Changes list', () => {
     etag = '"e2"';
   });
 
-  it('ChangesTab_AnswerForARowThatChangedMeanwhile_IsDroppedAndReadAgain', async () => {
+  it('drops a diff answer for a row changed meanwhile and reads it again', async () => {
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     const { source } = start();
@@ -510,7 +510,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.sets.filter(([path, what]) => path === 'docs/a.md' && what === 'diff')).toHaveLength(1);
   });
 
-  it('LoadSides_ForAFileChangedSinceItsPatch_GivesNothingAndReadsItAgain', async () => {
+  it('returns no sides for a file changed since its patch and reads it again', async () => {
     start();
     await openRow(0);
     await flush();
@@ -521,7 +521,7 @@ describe('the Changes list', () => {
     expect(diffGets().filter((one) => one.includes('docs%2Fa.md') && one.endsWith('sides=0'))).toHaveLength(2);
   });
 
-  it('Chevron_InAFilesHeader_CollapsesAndExpandsThatFile', async () => {
+  it('collapses and expands a file with the chevron in its header', async () => {
     start();
     await openRow(0);
 
@@ -540,7 +540,7 @@ describe('the Changes list', () => {
     expect(chevron('docs/a.md').getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('CollapsedHeader_AfterCollapseAll_ExpandsThatFileAlone', async () => {
+  it('expands only the chosen file after collapsing all files', async () => {
     start();
     await openRow(0);
     button().click();
@@ -563,7 +563,7 @@ describe('the Changes list', () => {
     expect(root.querySelectorAll('.diff-host .diff-chevron[aria-expanded="true"]')).toHaveLength(3);
   });
 
-  it('ChangesTab_CollapsedFiles_AreNotReadUntilExpanded', async () => {
+  it('reads collapsed files only when expanded', async () => {
     const many: ChangesList = { ...LIST, rows: Array.from({ length: 142 }, (_, index) => ({ ...LIST.rows[0]!, path: `f${index}.ts`, hash: `h${index}` })), shown: 142, total: 142 };
 
     answers.push({ status: 200, body: many }, { status: 200, body: many }, { status: 200, body: many });
@@ -592,7 +592,7 @@ describe('the Changes list', () => {
     expect(diffGets().map((one) => /path=([^&]*)/.exec(one)![1])).toEqual(['f3.ts']);
   });
 
-  it('ViewedTick_InAHeader_CollapsesTheFileAndUntickingExpandsIt', async () => {
+  it('collapses a file when its header\'s viewed box is ticked and expands it when unticked', async () => {
     start();
     await openRow(0);
 
@@ -610,7 +610,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('docs/a.md false');
   });
 
-  it('ViewedTick_OnTheFileAtTheTop_BringsTheNextFileUp', async () => {
+  it('brings the next file up when the file at the top is marked viewed', async () => {
     start();
     await openRow(0);
     current = 'docs/a.md';
@@ -620,7 +620,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.scrolls.at(-1)).toBe('src/new.ts');
   });
 
-  it('ViewedTick_Refused_ExpandsTheFileAgain', async () => {
+  it('expands the file again when marking it viewed is refused', async () => {
     start();
     await openRow(2);
     root.querySelectorAll<HTMLElement>('.diff-host .diff-viewed input')[2]!.click();
@@ -631,7 +631,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.collapsed.slice(-2)).toEqual(['logo.png true', 'logo.png false']);
   });
 
-  it('ViewedEvent_FromAnotherDevice_CollapsesOnlyAFileOffScreen', async () => {
+  it('collapses only an off-screen file marked viewed from another device', async () => {
     const { source } = start();
 
     await openRow(0);
@@ -649,7 +649,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('logo.png false');
   });
 
-  it('ViewedTick_AtTheTopWithViewedHidden_BringsTheNextShownFileUp', async () => {
+  it('brings the next shown file up when the top file is marked viewed with viewed files hidden', async () => {
     // A file before the ticked one, so a jump back to the tab's first file would show.
     const four = { ...LIST, rows: [{ ...LIST.rows[0]!, path: 'a-first.md', hash: 'h-0' }, ...LIST.rows], shown: 4, total: 4 };
 
@@ -667,7 +667,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.scrolls.at(-1)).toBe('logo.png');
   });
 
-  it('ViewedCollapse_WhenTheTickGoesWithAChange_ExpandsButAnExpandedFileStaysOpen', async () => {
+  it('expands a file when a change removes its viewed tick and keeps an expanded file open', async () => {
     const { source } = start();
 
     await openRow(0);
@@ -703,7 +703,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.collapsed.lastIndexOf('src/new.ts false')).toBeGreaterThan(changesMounts[0]!.collapsed.lastIndexOf('src/new.ts true'));
   });
 
-  it('LargeFiles_BinaryGeneratedOrPast1500Lines_StartCollapsedAndAreReadOnlyWhenExpanded', async () => {
+  it('starts binary, generated and over-1500-line files collapsed and reads them only when expanded', async () => {
     const rows = [
       { ...LIST.rows[0]!, path: 'small.ts', hash: 'h-1', viewed: false },
       { ...LIST.rows[0]!, path: 'package-lock.json', hash: 'h-2', viewed: false },
@@ -736,7 +736,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.collapsed.filter((one) => one === 'big.ts true')).toHaveLength(1);
   });
 
-  it('Keys_InTheChangesTab_MoveBetweenFilesAndChangesTickAndCollapse', async () => {
+  it('moves between files and changes, marks viewed and collapses files with keys in the Changes tab', async () => {
     start();
     await openRow(0);
 
@@ -790,7 +790,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.scrolls).toHaveLength(before);
   });
 
-  it('HunkKeys_AfterAScroll_GoOnFromTheLineAtTheTop', async () => {
+  it('continues hunk navigation from the line at the top after scrolling', async () => {
     start();
     await openRow(0);
 
@@ -812,7 +812,7 @@ describe('the Changes list', () => {
     expect(changesMounts[1]!.scrolls.at(-1)).toBe('docs/a.md:3');
   });
 
-  it('ViewedTick_InAHeader_KeepsItsNameForScreenReadersWhenOnlyTheBoxShows', async () => {
+  it('keeps the viewed box\'s name for screen readers when only the box shows', async () => {
     start();
     await openRow(0);
 
@@ -823,7 +823,7 @@ describe('the Changes list', () => {
     expect(box.parentElement!.querySelector('.diff-viewed-label')!.textContent).toBe('Viewed');
   });
 
-  it('Escape_InAFileView_GoesBackToTheDiffs', async () => {
+  it('returns to the diffs on Escape in a file view', async () => {
     start();
     await openRow(1);
     changesMounts[0]!.onLine!('src/new.ts', 'old', 12);
@@ -836,7 +836,7 @@ describe('the Changes list', () => {
     expect(document.activeElement).toBe(root.querySelector('.diff-view'));
   });
 
-  it('ChangesMenu_Buttons_HideViewedCollapseAndExpandEveryFile', async () => {
+  it('hides viewed files, collapses all files and expands all files from the Changes menu', async () => {
     start();
     await openRow(0);
     goToButton().click();
@@ -856,7 +856,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.rows).toEqual(['docs/a.md', 'src/new.ts', 'logo.png']);
   });
 
-  it('ChangesTab_ScopeChanged_DropsTheDiffsAndReadsThemAndTheFilesForTheNewScope', async () => {
+  it('drops the diffs and reads them and the files for a new scope', async () => {
     const commit = structuredClone({ ...LIST, from: FIRST, to: HEAD });
     const range = `&from=${FIRST}&to=${HEAD}`;
 
@@ -891,7 +891,7 @@ describe('the Changes list', () => {
     expect(root.querySelector('.changes-bar .diff-at')!.textContent).toBe(':3 at fedcba9');
   });
 
-  it('ViewedEvent_InAnotherScope_LeavesTheListShownAlone', async () => {
+  it('leaves the shown list alone when a viewed event belongs to another scope', async () => {
     const commit = structuredClone({ ...LIST, from: FIRST, to: HEAD });
 
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 200, body: commit });
@@ -912,7 +912,7 @@ describe('the Changes list', () => {
     expect(boxes()).toEqual([true, true, false]);
   });
 
-  it('ChangesTab_UncommittedPickedWhileTheViewerLoads_SaysThereAreNoUncommittedChanges', async () => {
+  it('says there are no uncommitted changes when that range is picked while the viewer loads', async () => {
     let release: () => void = () => {};
 
     moduleGate = new Promise<void>((resolve) => (release = resolve));
@@ -930,7 +930,7 @@ describe('the Changes list', () => {
     expect(root.querySelector('.diff-host')!.textContent).toBe('No uncommitted changes.');
   });
 
-  it('ViewedTick_QueuedBeforeAnotherScopeIsPicked_PostsForTheListItWasShownIn', async () => {
+  it('posts a viewed tick queued before a scope change for the list it was shown in', async () => {
     let answer: () => void = () => {};
     const held = new Promise<void>((resolve) => (answer = resolve));
 
@@ -952,7 +952,7 @@ describe('the Changes list', () => {
     expect(ticks.map((one) => `${String(one['from'])} ${String(one['to'])}`)).toEqual(['base worktree', 'base worktree']);
   });
 
-  it("ChangesTab_LineNumberClicked_ShowsTheFileOnDiskInFilesAndARevisionOverTheDiffs", async () => {
+  it("shows a clicked line's file on disk in Files and a revision over the diffs", async () => {
     start();
     await openRow(1);
     // The new side of the changes to disk is the file on disk, which the Files tab shows at the line, beside its tree.
@@ -993,7 +993,7 @@ describe('the Changes list', () => {
     expect(changesMounts.at(-1)!.disposed).toBe(false);
   });
 
-  it('DiffHeader_File_ShowsTheFileOnDiskInFiles', async () => {
+  it('shows the file on disk in Files when its diff header is chosen', async () => {
     start();
     await openRow(1);
     root.querySelector<HTMLElement>('.diff-host [data-action="diff-file"][data-path="src/new.ts"]')!.click();
@@ -1023,7 +1023,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked false');
   });
 
-  it("ChangesMenu_WhileTheRowOffersOpenInVsCode_HasNoOpenInVsCode", async () => {
+  it("leaves Open in VS Code out of the Changes menu while the row offers it", async () => {
     const { source } = start();
 
     source.emit('list', { groups: [{ key: 'progress', title: 'progress', glyph: '', empty: null, rows: [listRow({ opens: [{ label: 'Open in VS Code', icon: 'vscode' }] })] }] });
@@ -1076,7 +1076,7 @@ describe('the Changes list', () => {
 
   const wrapButton = () => root.querySelector<HTMLElement>('[data-action="changes-wrap"]')!;
 
-  it("WrapToggle_NoStoredChoice_ShowsTheSettingsEffectiveWrapAndFollowsAutoOnResize", async () => {
+  it("shows the setting's effective wrap with no stored choice and follows auto on resize", async () => {
     const observers: Array<(entries: Array<{ target: Element }>) => void> = [];
 
     vi.stubGlobal('ResizeObserver', class {
@@ -1105,7 +1105,7 @@ describe('the Changes list', () => {
     vi.unstubAllGlobals();
   });
 
-  it("WrapToggle_Clicked_AppliesAtOnceAndKeepsTheChoiceOnTheDevice", async () => {
+  it("applies a clicked wrap choice at once and keeps it on the device", async () => {
     const { source } = start();
 
     await openRow(0);
@@ -1124,7 +1124,7 @@ describe('the Changes list', () => {
     expect(localStorage.getItem('switchboard.diffWrap')).toBe('on');
   });
 
-  it('WrapToggle_StorageRefusesTheWrite_KeepsTheChoiceUntilReload', () => {
+  it('keeps the wrap choice until reload when storage refuses the write', () => {
     localStorage.setItem('switchboard.diffWrap', 'on');
     const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError');
@@ -1145,7 +1145,7 @@ describe('the Changes list', () => {
     expect(storedWrap()).toBe('off');
   });
 
-  it("WrapToggle_StoredChoice_StartsTheNextPageWithIt", async () => {
+  it("starts the next page with the stored wrap choice", async () => {
     localStorage.setItem('switchboard.diffWrap', 'off');
     start();
     await openRow(0);
@@ -1154,7 +1154,7 @@ describe('the Changes list', () => {
     expect(wrapButton().getAttribute('aria-pressed')).toBe('false');
   });
 
-  it("WrapToggle_StoredChoiceUnknown_FollowsTheSetting", async () => {
+  it("follows the wrap setting when the stored choice is unknown", async () => {
     localStorage.setItem('switchboard.diffWrap', 'sometimes');
     const { source } = start();
 
@@ -1163,7 +1163,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]).toMatchObject({ layout: 'stacked', wrap: false });
   });
 
-  it("WrapToggle_ClickedInAFileView_WrapsTheFile", async () => {
+  it("wraps the file when the wrap toggle is clicked in a file view", async () => {
     start();
     await openRow(1);
     changesMounts[0]!.onLine!('src/new.ts', 'new', 12);
@@ -1185,7 +1185,7 @@ describe('the Changes list', () => {
     expect(fileWrap().getAttribute('aria-pressed')).toBe('true');
   });
 
-  it("WrapToggle_EmptyList_IsDisabled", async () => {
+  it("disables the wrap toggle for an empty list", async () => {
     answers.push({ status: 200, body: { ...structuredClone(LIST), rows: [], shown: 0, total: 0 } });
     start();
     button().click();

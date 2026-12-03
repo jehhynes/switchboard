@@ -29,7 +29,7 @@ describe('drawing the page', () => {
   };
   const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-  it('Draw_EventThatChangesNoItem_RendersNoMarkdownAndKeepsEachItemsNodes', () => {
+  it('renders no Markdown and keeps each item\'s nodes for an event that changes no item', () => {
     const { page, source } = start();
     const items = Array.from({ length: 40 }, (_, i) => (i % 2 === 0 ? message(`m${i}`, i) : reply(`r${i}`, i, { opening: `## Step ${i}\n\n- one **${i}**\n- two` })));
 
@@ -52,7 +52,7 @@ describe('drawing the page', () => {
     page.close();
   });
 
-  it('Draw_ItemsChangedEventByEvent_DrawsTheTimelineAFreshDrawDraws', () => {
+  it('draws the same timeline after successive item changes as a fresh draw', () => {
     const final = [message('m1', 1, { delivery: 'uncertain', error: 'Check.' }), reply('r1', 2, { opening: 'Fixed it. More after.', primaryResponse: 'Fixed it.', unread: true }), message('m2', 3, { text: 'port B' }), reply('r2', 4, { opening: 'Before I go on:\n\n1. Port? {#port}\n   - A) 1\n   - B) 2', unread: true }), reply('r3', 5, { opening: 'Last **one**.' })];
     const hello = (items: ReplyView[] | Array<ReplyView | MessageView>) => ({ key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope, sessions: [session()], items, more: false, state: null, artifacts: [] });
     // Attributes sorted: a patched node keeps them in the order they were set.
@@ -80,7 +80,7 @@ describe('drawing the page', () => {
     fresh.page.close();
   });
 
-  it('Draw_ListEventWithACardShown_LeavesTheTimelineAsDrawn', () => {
+  it('leaves the timeline as drawn for a list event with a card shown', () => {
     const { page, source } = start();
     const asked = reply('r1', 1, { opening: 'Before I go on:\n\n1. Port? {#port}\n   - A) *one*\n   - B) two' });
 
@@ -101,7 +101,7 @@ describe('drawing the page', () => {
     page.close();
   });
 
-  it('Draw_DayPassesWithNoItemChanged_DrawsTheDividerAgain', () => {
+  it('redraws the day divider when a day passes with no item changed', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     onTestFinished(() => void vi.useRealTimers());
     vi.setSystemTime(new Date(2026, 10, 25, 23, 0));
@@ -115,7 +115,7 @@ describe('drawing the page', () => {
     page.close();
   });
 
-  it('Draw_LiveWords_AskForNoDraw', () => {
+  it('asks for no draw for live words', () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
     onTestFinished(() => void vi.unstubAllGlobals());
     const frames: Array<() => void> = [];
@@ -146,7 +146,7 @@ describe('drawing the page', () => {
     page.close();
   });
 
-  it('ArtifactDocs_WorkItemsSwitchedWithAnArtifactOpen_KeepsOnlyTheCurrentScopes', async () => {
+  it('keeps only the current scope\'s artifact documents when work items switch with an artifact open', async () => {
     const set = vi.spyOn(Map.prototype, 'set');
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => (url.startsWith('/v1/conversation/artifact/') ? `# Plan of ${url.split('/').pop()}` : '') }) as unknown as Response);
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
@@ -175,7 +175,7 @@ describe('drawing the page', () => {
     page.close();
   });
 
-  it('ArtifactDocs_ManyArtifactsOpenedInOneScope_KeepsTheNewestUpToTheCap', async () => {
+  it('keeps the newest artifact documents up to the cap when many open in one scope', async () => {
     const set = vi.spyOn(Map.prototype, 'set');
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => (url.startsWith('/v1/conversation/artifact/') ? `# ${url.split('/').pop()}` : '') }) as unknown as Response);
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });

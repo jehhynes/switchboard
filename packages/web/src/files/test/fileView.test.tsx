@@ -33,7 +33,7 @@ const spec = (patch: Partial<FileSpec> = {}): FileSpec => ({ id: 'file:D:/w/docs
 describe('the file viewer', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('FileHead_EachKind_NamesItsTypeTitlePathAndTime', () => {
+  it('names each file kind\'s type, title, path and time in its header', () => {
     const host = document.createElement('div');
     const named = (kind: Parameters<typeof FileHead>[0]['kind'], html = false) => {
       mount(host, <FileHead kind={kind} html={html} title="t" path="p" line={null} />);
@@ -52,7 +52,7 @@ describe('the file viewer', () => {
     expect([...host.querySelectorAll<HTMLElement>('.file-tools [data-action]')].map((one) => [one.dataset['action'], one.dataset['path'] ?? null])).toEqual([['viewer-copy-path', 'D:/w/src/a.ts']]);
   });
 
-  it('FileHead_Tools_ShowOnlyWhereTheyApplyInOneOrder', () => {
+  it('shows file tools only where they apply and in one order', () => {
     const host = document.createElement('div');
 
     mount(host, <FileHead kind="markdown" title="a.md" path="a.md" line={null} quote={{ action: 'q' }} extra={<button data-action="extra" />} source={{ on: true, action: 's' }} wrap={{ on: true, action: 'w' }} open={{ action: 'artifact-window' }} />);
@@ -66,7 +66,7 @@ describe('the file viewer', () => {
     expect(host.querySelector('a[title="Open in new window"]')!.getAttribute('target')).toBe('_blank');
   });
 
-  it('FileViews_Markdown_TogglesBetweenItsPreviewAndItsSourceInTheCodeView', async () => {
+  it('toggles Markdown between its preview and its source in the code view', async () => {
     const pane = document.body.appendChild(document.createElement('div'));
     const { views, deps, mounted } = viewer();
 
@@ -92,7 +92,7 @@ describe('the file viewer', () => {
     expect(pane.querySelector('[data-action="viewer-wrap"]')).toBeNull();
   });
 
-  it('FileViews_NewVersionOfAPreview_KeepsItsScroller', () => {
+  it('keeps the scroller for a new version of a preview', () => {
     const pane = document.body.appendChild(document.createElement('div'));
     const { views } = viewer();
 
@@ -107,7 +107,7 @@ describe('the file viewer', () => {
     expect(pane.querySelector('.artifact-doc')).not.toBe(doc);
   });
 
-  it('FileViews_LinesSelected_OffersQuoteWithTheirText', async () => {
+  it('offers Quote with the selected lines\' text in a file view', async () => {
     const pane = document.body.appendChild(document.createElement('div'));
     const { views, deps, mounted } = viewer();
     const code = spec({ id: 'file:D:/w/a.ts', kind: 'code', title: 'a.ts', path: 'D:/w/a.ts', shown: 'a.ts', contents: 'one\ntwo\nthree\nfour', markdown: undefined, open: null });
@@ -132,7 +132,7 @@ describe('the file viewer', () => {
     expect(pane.querySelector('[data-action="viewer-quote"]')).toBeNull();
   });
 
-  it('FileViews_RecordingVideoPageAndNote_DrawnInThePage', () => {
+  it('draws recordings, videos, pages and notes in the page\'s file viewer', () => {
     const pane = document.body.appendChild(document.createElement('div'));
     const { views } = viewer();
 
@@ -147,7 +147,7 @@ describe('the file viewer', () => {
     expect(pane.querySelector('[data-action="viewer-source"]')).toBeNull();
   });
 
-  it('FileViews_CopyPath_CopiesTheFullPath', async () => {
+  it('copies the full path from the file viewer', async () => {
     const writeText = vi.fn(async () => {});
 
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });

@@ -44,33 +44,33 @@ const selected = (tabs: TabView[]): string[] => tabs.filter((tab) => tab.selecte
 const ORDER = ['changes', 'files', 'history', `link:${links[0]!.url}`, `link:${links[1]!.url}`, 'artifact:chat/a9.md', 'artifact:chat/a5.md', 'artifact:chat/a2.md', 'file:D:/w/src/b.ts', 'file:docs/a.md', 'console'];
 
 describe('stripTabs', () => {
-  it('StripTabs_WideLayout_OrdersChangesHistoryLinksArtifactsFilesConsole', () => {
+  it('orders wide-layout tabs as Changes, History, links, artifacts, Files and Console', () => {
     expect(ids(inputTabs(full, 'wide'))).toEqual(ORDER);
   });
 
-  it('StripTabs_NarrowLayout_PutsConversationFirstThenTheSameOrder', () => {
+  it('puts Conversation first in a narrow layout, then keeps the same tab order', () => {
     expect(ids(inputTabs(full, 'narrow'))).toEqual(['conversation', ...ORDER]);
   });
 
-  it('StripTabs_NothingOptionalApplies_ShowsStatusAloneOrWithConversation', () => {
+  it('shows Status alone or with Conversation when no optional tab applies', () => {
     const bare: StripInputs = { ...full, browser: false, links: undefined, artifacts: [], files: { tabs: [], open: null }, changes: false, console: false };
 
     expect(ids(inputTabs(bare, 'wide'))).toEqual(['history']);
     expect(ids(inputTabs(bare, 'narrow'))).toEqual(['conversation', 'history']);
   });
 
-  it('StripTabs_BrowserWithoutLinkTabs_ShowsTheBrowserTabWhereTheLinksGo', () => {
+  it('shows the Browser tab where links go when there are no link tabs', () => {
     expect(ids(inputTabs({ ...full, links: undefined }, 'wide')).slice(0, 5)).toEqual(['changes', 'files', 'history', 'browser', 'artifact:chat/a9.md']);
     // No Browser tab beside link tabs, even an empty list of them, nor without the browser.
     expect(ids(inputTabs({ ...full, links: [] }, 'wide'))).not.toContain('browser');
     expect(ids(inputTabs({ ...full, links: undefined, browser: false }, 'wide'))).not.toContain('browser');
   });
 
-  it('StripTabs_LinkTabsWithoutTheBrowserTab_StillShowEachLink', () => {
+  it('shows each link tab even without the Browser tab', () => {
     expect(ids(inputTabs({ ...full, browser: false }, 'wide')).filter((id) => id.startsWith('link:'))).toEqual(links.map((link) => `link:${link.url}`));
   });
 
-  it('StripTabs_ClosedArtifact_HasNoTabUnlessItShows', () => {
+  it('gives a closed artifact no tab unless it is shown', () => {
     const closed = new Set(['chat/a5.md']);
 
     expect(ids(inputTabs({ ...full, closed }, 'wide'))).not.toContain('artifact:chat/a5.md');
@@ -79,7 +79,7 @@ describe('stripTabs', () => {
     expect(selected(inputTabs({ ...full, closed, open: 'chat/a5.md', shown: 'artifacts' }, 'wide'))).toEqual(['artifact:chat/a5.md']);
   });
 
-  it('StripTabs_EachShownTab_IsTheOneSelected', () => {
+  it('selects each tab when it is shown', () => {
     expect(selected(inputTabs(full, 'narrow'))).toEqual(['history']);
     expect(selected(inputTabs({ ...full, shown: 'conversation' }, 'narrow'))).toEqual(['conversation']);
     expect(selected(inputTabs({ ...full, shown: 'browser' }, 'wide'))).toEqual([`link:${links[1]!.url}`]);
@@ -92,18 +92,18 @@ describe('stripTabs', () => {
     expect(selected(inputTabs({ ...full, open: 'chat/a2.md', files: { tabs: [read], open: 7 } }, 'wide'))).toEqual(['history']);
   });
 
-  it('StripTabs_UnreadStatus_MarksStatusAlone', () => {
+  it('marks only Status when it is unread', () => {
     const tabs = inputTabs({ ...full, shown: 'conversation', stateUnread: true }, 'narrow');
 
     expect(tabs.filter((tab) => tab.unread).map((tab) => tab.id)).toEqual(['history']);
     expect(inputTabs(full, 'narrow').some((tab) => tab.unread)).toBe(false);
   });
 
-  it('StripTabs_HistoryShown_DropsItsUnreadDot', () => {
+  it('drops History\'s unread dot when shown', () => {
     expect(inputTabs({ ...full, shown: 'history', stateUnread: true }, 'narrow').some((tab) => tab.unread)).toBe(false);
   });
 
-  it('StripTabs_HistoryNotOpened_LeavesItOutWithItsUnreadDot', () => {
+  it('leaves History and its unread dot out until opened', () => {
     const { history: _history, ...closed } = full;
 
     // Not open by default: no tab, so no unread dot for the state anywhere in the strip, nor in More.
@@ -115,7 +115,7 @@ describe('stripTabs', () => {
     }
   });
 
-  it('Closable_HistoryLinksArtifactsFiles_HaveACloseMarkAndTheFixedTabsNone', () => {
+  it('gives History, links, artifacts and Files a close mark and none to fixed tabs', () => {
     expect(inputTabs(full, 'narrow').filter(closable).map((tab) => tab.id)).toEqual(ORDER.filter((id) => id !== 'changes' && id !== 'files' && id !== 'console'));
   });
 });
@@ -135,15 +135,15 @@ describe('the strips drawn from stripTabs', () => {
     tab.dataset['tab'] ?? tab.dataset['side'] ?? (tab.dataset['url'] !== undefined ? `link:${tab.dataset['url']}` : tab.closest<HTMLElement>('.artifact-tab')?.dataset['path'] !== undefined ? `artifact:${tab.closest<HTMLElement>('.artifact-tab')!.dataset['path']}` : tab.dataset['local'] !== undefined ? `file:${tab.dataset['local']}` : tab.classList.contains('changes-tab') ? 'changes' : '?');
   const drawnOrder = ['changes', 'files', 'history', `link:${links[0]!.url}`, `link:${links[1]!.url}`, 'artifact:chat/a9.md', 'artifact:chat/a5.md', 'artifact:chat/a2.md', 'file:7', 'file:4', 'console'];
 
-  it('SideSwitch_EveryTab_DrawnInTheStripOrderSoLeftAndRightFollowIt', () => {
+  it('draws every side-switch tab in strip order so Left and Right follow it', () => {
     expect(draw(drawSideSwitch('history', state, true, open, true)).map(name)).toEqual(drawnOrder);
   });
 
-  it('ConversationStrip_EveryTab_DrawnInTheSameOrderAfterConversation', () => {
+  it('draws every conversation-strip tab in the same order after Conversation', () => {
     expect(draw(drawTabs('conversation', state, true, open, true)).map(name)).toEqual(['conversation', ...drawnOrder]);
   });
 
-  it('Strip_TabsBeyondTheFit_GoToMoreAtTheEnd', () => {
+  it('puts tabs beyond the strip\'s fit in More at the end', () => {
     const host = document.createElement('div');
     // Room for Changes, Files and History beside More.
     const fit: TabFit = { width: 350, more: 50, plain: 100, closable: 100, measured: {} };
@@ -157,7 +157,7 @@ describe('the strips drawn from stripTabs', () => {
     expect([...host.querySelectorAll<HTMLElement>('nav > [data-id]')].map((tab) => tab.dataset['id'])).toEqual(ORDER.slice(0, 3));
   });
 
-  it('HistoryTab_Open_DrawsACloseMarkAndNoneWhileClosed', () => {
+  it('draws a close mark on an open History tab and none while closed', () => {
     const host = document.createElement('div');
 
     mount(host, drawSideSwitch('history', { ...state, state: { id: 'st', sessionId: null, at: 0, headline: 'Built', body: null, stale: null, unread: true } }, true, { ...strip, history: true }, true));
@@ -176,7 +176,7 @@ describe('the strips drawn from stripTabs', () => {
     expect(host.querySelector('.unread-dot')).toBeNull();
   });
 
-  it('LinkTab_Tooltip_IsItsFullNameAndUrl', () => {
+  it('uses a link tab\'s full name and URL as its tooltip', () => {
     const host = document.createElement('div');
 
     mount(host, drawSideSwitch('browser', state, true, strip, true));
@@ -194,7 +194,7 @@ describe('fitTabs', () => {
   // 4 plain tabs (Chat, Changes, Files, Console) and 8 closable ones (History, two links, three artifacts, two files).
   const total = 4 * 100 + 8 * 120;
 
-  it('FitTabs_UnmeasuredOrRoomForAll_ShowsEveryTab', () => {
+  it('shows every tab when unmeasured or when there is room for all', () => {
     expect(ids2(fitTabs(tabs, UNMEASURED))).toEqual([all, []]);
     expect(ids2(fitTabs(tabs, fit(total)))).toEqual([all, []]);
     // More for the closed artifacts needs its room too.
@@ -202,7 +202,7 @@ describe('fitTabs', () => {
     expect(ids2(fitTabs(tabs, fit(total + 60), true))).toEqual([all, []]);
   });
 
-  it('FitTabs_TooNarrow_KeepsTheSelectedTabConversationChangesAndHistoryThenTheRestInStripOrder', () => {
+  it('keeps the selected tab, Conversation, Changes and History in a narrow strip, then the rest in strip order', () => {
     // 60 for More, 120 for the selected artifact, 100 each for Chat and Changes, 120 for History, then Files at 100 and the first link at 120: 720.
     const [shown, hidden] = ids2(fitTabs(tabs, fit(720)));
 
@@ -212,7 +212,7 @@ describe('fitTabs', () => {
     expect(ids2(fitTabs(tabs, fit(719)))[0]).toEqual(['conversation', 'changes', 'files', 'history', 'artifact:chat/a2.md']);
   });
 
-  it('FitTabs_StripTooNarrowForTheKeptTabs_DropsHistoryThenChangesThenConversationButNeverTheSelectedTab', () => {
+  it('drops History, then Changes, then Conversation when kept tabs do not fit, but never the selected tab', () => {
     expect(ids2(fitTabs(tabs, fit(499)))[0]).toEqual(['conversation', 'changes', 'artifact:chat/a2.md']);
     expect(ids2(fitTabs(tabs, fit(379)))[0]).toEqual(['conversation', 'artifact:chat/a2.md']);
     expect(ids2(fitTabs(tabs, fit(279)))[0]).toEqual(['artifact:chat/a2.md']);
@@ -221,7 +221,7 @@ describe('fitTabs', () => {
     expect(ids2(fitTabs(tabs, fit(10)))[1]).toHaveLength(all.length - 1);
   });
 
-  it('FitTabs_SelectedConversation_KeepsChangesThenHistoryNext', () => {
+  it('keeps Changes then History next when Conversation is selected', () => {
     const conversation = inputTabs({ ...full, shown: 'conversation' }, 'narrow');
 
     expect(ids2(fitTabs(conversation, fit(260)))[0]).toEqual(['conversation', 'changes']);
@@ -229,7 +229,7 @@ describe('fitTabs', () => {
     expect(ids2(fitTabs(conversation, fit(380)))[0]).toEqual(['conversation', 'changes', 'history']);
   });
 
-  it('FitTabs_MeasuredTab_UsesItsOwnWidthOverItsKinds', () => {
+  it('uses a measured tab\'s own width over its kind\'s', () => {
     // The first link measured at 300 px no longer fits where it did at 120.
     expect(ids2(fitTabs(tabs, fit(720, { [`link:${links[0]!.url}`]: 300 })))[0]).toEqual(['conversation', 'changes', 'files', 'history', 'artifact:chat/a2.md']);
     // A narrow History measured at 60 px lets the first link in at 660.
@@ -259,7 +259,7 @@ describe('a kind of tab the strip does not know', () => {
   const kinds = [...page.slice(0, 5), acme, ...page.slice(5)];
   const strip = { ...drawn, kinds };
 
-  it('Strip_UnknownKind_DrawsItsTabsInItsOrderWithItsOwnMarkup', () => {
+  it('draws an unknown tab kind in its order with its own markup', () => {
     const host = document.createElement('div');
 
     mount(host, drawSideSwitch('history', state, true, strip, true));
@@ -267,7 +267,7 @@ describe('a kind of tab the strip does not know', () => {
     expect(host.querySelector('[data-id="acme:one"]')!.classList.contains('acme-tab')).toBe(true);
   });
 
-  it('Strip_UnknownKindCrowded_KeepsItByItsFitAndListsTheRestInMoreWithItsUnreadDot', () => {
+  it('keeps a crowded unknown tab kind by its fit and lists the rest in More with its unread dot', () => {
     const host = document.createElement('div');
     // Room for the selected History and one more tab beside More.
     const fit: TabFit = { width: 250, more: 50, plain: 100, closable: 100, measured: {} };
@@ -283,7 +283,7 @@ describe('a kind of tab the strip does not know', () => {
     expect(host.querySelector('.tab-more-button')!.getAttribute('aria-label')).toMatch(/, 1 unread$/);
   });
 
-  it('Strip_MeasuredRoomChanged_RedrawsFromTheFittingSliceWithoutTheCallerDrawing', async () => {
+  it('redraws the fitting tabs when measured room changes without the caller drawing', async () => {
     const writer = new Store().own<'tabFit', TabFit>('tabFit', UNMEASURED);
     const host = document.createElement('div');
 
@@ -295,7 +295,7 @@ describe('a kind of tab the strip does not know', () => {
     expect(host.querySelector('nav')!.lastElementChild!.classList.contains('tab-more')).toBe(true);
   });
 
-  it('More_KindRowsBeyondItsTabs_ListedOnlyForTheKindsRegistered', () => {
+  it('lists More rows beyond tabs only for registered kinds', () => {
     const host = document.createElement('div');
     const closed = new Set(['chat/a9.md']);
     const parked: StripKind = { tabs: () => [], more: () => [{ unread: true, row: () => h('button', { class: 'menu-row', role: 'menuitem', 'data-parked': 'x' }, 'Parked') as VNode }] };

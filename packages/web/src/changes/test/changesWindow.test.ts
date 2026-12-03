@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { evictions, largeReason, rowKey, wantedIndexes } from '../changesWindow.js';
 
 describe("the Changes tab's reads", () => {
-  it('WantedIndexes_ForTheView_ListsOnScreenThenTheNextOne', () => {
+  it('lists the on-screen indexes then the next one for the view', () => {
     expect(wantedIndexes({ first: 4, last: 6 }, 20)).toEqual([4, 5, 6, 7, 8, 9]);
     expect(wantedIndexes({ first: 0, last: 0 }, 20)).toEqual([0, 1, 2, 3]);
     expect(wantedIndexes({ first: 18, last: 19 }, 20)).toEqual([18, 19]);
@@ -11,7 +11,7 @@ describe("the Changes tab's reads", () => {
     expect(wantedIndexes({ first: 0, last: 0 }, 0)).toEqual([]);
   });
 
-  it('RowKey_ForAMovedBaseOrADeletedFile_Differs', () => {
+  it('changes a row\'s key when its base moves or its file is deleted', () => {
     const row = { path: 'a.ts', status: 'D', hash: 'deleted' };
 
     expect(rowKey('b1', row)).not.toBe(rowKey('b2', row));
@@ -24,11 +24,11 @@ describe("the Changes tab's reads", () => {
 describe("the Changes tab's budget", () => {
   const cachedDiff = (path: string, index: number, chars: number, hydrated = false) => ({ path, index, chars, hydrated });
 
-  it('Evictions_UnderBudget_GiveUpNothing', () => {
+  it('evicts nothing while under budget', () => {
     expect(evictions([cachedDiff('a', 0, 10)], new Set(), { first: 0, last: 0 }, 100)).toEqual([]);
   });
 
-  it('Evictions_OverBudget_GiveUpHydratedThenFurthestNeverWanted', () => {
+  it('evicts hydrated rows then the furthest rows, never wanted rows, when over budget', () => {
     const all = [cachedDiff('near', 4, 40), cachedDiff('far', 30, 40), cachedDiff('wanted', 5, 40), cachedDiff('sides', 6, 40, true), cachedDiff('gone', -1, 40), cachedDiff('behind', 0, 40)];
 
     expect(evictions(all, new Set(['wanted']), { first: 5, last: 5 }, 239)).toEqual(['sides']);
@@ -39,7 +39,7 @@ describe("the Changes tab's budget", () => {
 describe('large files', () => {
   const row = (path: string, additions: number | null = 10, deletions: number | null = 0, binary = false) => ({ path, additions, deletions, binary });
 
-  it('LargeReason_ForBinaryGeneratedAndLongDiffs_NamesWhy', () => {
+  it('explains why binary, generated and long diffs are large', () => {
     expect(largeReason(row('a.png', null, null, true))).toBe('binary');
     expect(largeReason(row('package-lock.json'))).toBe('generated');
     expect(largeReason(row('web/yarn.lock'))).toBe('generated');

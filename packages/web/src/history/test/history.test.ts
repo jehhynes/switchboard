@@ -638,7 +638,7 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
-  it('CloseDoc_ArtifactAfterHistory_ShowsHistoryAndFocusesIt', async () => {
+  it('shows and focuses History when an artifact opened after it is closed', async () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     const { page, source } = start();
@@ -654,7 +654,7 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
-  it('HeaderActions_OpenWorkItemWithoutAListRow_OffersHistory', async () => {
+  it('offers History in header actions for an open work item without a list row', async () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     const { page, source } = start();
@@ -669,7 +669,7 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
-  it('ChangesFallback_LeftForHistory_IsNotReadAgainWhenTheWorkItemReopens', async () => {
+  it('does not read the Changes fallback again when the work item reopens after leaving it for History', async () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     resizeTo(1800);
@@ -697,7 +697,7 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
-  it('HistoryTab_Route_OpensItAndKeepsItOverAReload', async () => {
+  it('opens History from its route and keeps it over a reload', async () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     resizeTo(1800);
@@ -718,7 +718,7 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
-  it('HistoryTab_ClosedOnAWidePage_LeavesTheColumnOnChangesWithNoUnreadDot', async () => {
+  it('leaves the column on Changes with no unread dot when History is closed on a wide page', async () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     resizeTo(1800);

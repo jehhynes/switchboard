@@ -612,7 +612,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('EmbeddedTabs_BrowserThatCannotInstallTheExtension_MakesNoBrowserTabsNorAsksForItAndOpensLinksOutside', async () => {
+  it('opens links outside without browser tabs or extension prompts when the browser cannot install the extension', async () => {
     window.innerWidth = 1920;
     const opened = vi.fn();
     const sent: Record<string, unknown>[] = [];
@@ -638,7 +638,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('EmbeddedTabs_DesktopChromiumWithoutTheExtension_SelectsTheLinkTabAndOffersABrowserTabAndTheExtension', async () => {
+  it('selects the link tab and offers a browser tab and the extension on desktop Chromium without it', async () => {
     window.innerWidth = 1920;
     const opened = vi.fn();
     const page = startPage(root, {
@@ -677,7 +677,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('EmbeddedTabs_ExtensionAnswersWhereItCouldNotBeTold_ShowsTheLinkTabs', async () => {
+  it('shows link tabs when the extension answers where its availability could not be determined', async () => {
     window.innerWidth = 1920;
     const page = startPage(root, {
       fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init) })) as unknown as typeof globalThis.fetch,
@@ -690,7 +690,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('EmbeddedTabs_WorkItemWithNoSessionWhereTheColumnFolds_OpensOnBrowserAndOneWithASessionOnChat', async () => {
+  it('opens a work item without a session on Browser and one with a session on Chat where the column folds', async () => {
     window.innerWidth = 1000;
     const page = startPage(root, {
       fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init) })) as unknown as typeof globalThis.fetch,
@@ -721,7 +721,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('EmbeddedTabs_ReloadAtAWorkItemWithNoSessionWhereTheColumnFolds_OpensOnBrowser', async () => {
+  it('opens on Browser after reloading a work item without a session where the column folds', async () => {
     window.innerWidth = 1000;
     history.replaceState(null, '', '#w=1');
     const page = startPage(root, {
@@ -804,7 +804,7 @@ describe('the page in use', () => {
     expect(await reload([])).toEqual({ folded: 'https://github.com/o/r/issues/1', column: '#1' });
   });
 
-  it('EmbeddedTabs_PoolTicketRowClickedInTheHost_ShowsItsTicketInTheBrowserPaneUntilAWorkItemIsChosen', async () => {
+  it('shows a pool ticket clicked in the host in the browser pane until a work item is chosen', async () => {
     const postMessage = vi.fn();
     vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
     onTestFinished(() => { vi.restoreAllMocks(); });
@@ -883,7 +883,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('EmbeddedTabs_PoolTicketRowClickedOutsideTheHost_OpensItsMenu', async () => {
+  it('opens a pool ticket\'s menu when its row is clicked outside the host', async () => {
     window.innerWidth = 1920;
     const page = startPage(root, {
       fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init) })) as unknown as typeof globalThis.fetch,

@@ -42,7 +42,7 @@ describe('the tab strips', () => {
     draw(drawSideSwitch('history', state, true, { openArtifactPath: 'chat/a2.md', fit: room(7), menu: false, now: 0, changes, history: true }, true)),
   ];
 
-  it('TabStrips_EveryTab_ShowsAnIcon', () => {
+  it('shows an icon on every tab', () => {
     // The column's strip has room for all but Console, so More shows there.
     expect(strips[1]!.querySelector('.tab-more-button')).not.toBeNull();
     for (const strip of strips) {
@@ -55,7 +55,7 @@ describe('the tab strips', () => {
     }
   });
 
-  it('FixedTabs_Drawn_NameTheirIconAndKeepTheirNameWithoutTheLabel', () => {
+  it('names fixed tabs\' icons and keeps their names without labels', () => {
     const tabs = [...strips[0]!.querySelectorAll<HTMLElement>('[data-tab]')];
 
     // In the strip's order (tabs.ts): History before the links, Console last, after Changes.
@@ -74,7 +74,7 @@ describe('the tab strips', () => {
     expect(strips.map((strip) => strip.querySelector('.history-tab > [data-action="close-history"]')?.getAttribute('aria-label'))).toEqual(['Close History', 'Close History']);
   });
 
-  it('LinkTabs_Drawn_ShowAnIconForWhatTheyOpenBeforeALabelNamingTheItem', () => {
+  it('shows a link tab\'s icon for what it opens before the label naming the item', () => {
     const links = [
       frameLink('https://github.com/o/r/issues/21602', 'gh 21602', { kind: 'github', ticket: 'gh 21602' }),
       frameLink('https://github.com/o/r/pull/22234', 'PR #22234'),
@@ -108,14 +108,14 @@ describe('the tab strips', () => {
     expect(css).toContain('.row-line .pill.link.link-color { border-color: var(--link-color);');
   });
 
-  it('ConversationDropdown_EarlierSessions_ShareTheRowEdgeAndTheMenuWidens', () => {
+  it('aligns earlier sessions with the conversation dropdown\'s row edge and widens the menu', () => {
     // An earlier session's row is drawn as its conversation's, with no indent of its own.
     expect(css).not.toMatch(/\.session-row[^{]*\{[^}]*padding-left/);
     // Wider than a menu's 360 px, in px, which placeMenus reads as the most it may take before the viewport's edge.
     expect(css).toContain('.menu.conversation-menu { max-width: 720px; }');
   });
 
-  it('ConversationDropdown_ProviderMark_StandsInOneColumnWithNoBackground', () => {
+  it('puts provider marks in one column without a background in the conversation dropdown', () => {
     // After the state codicon, on the button and every row, an unknown provider's empty mark as wide as a mark.
     expect(css).toContain(':is(.conversation-row, button.picker) > .provider { width: 16px; justify-content: center; }');
     expect(css).toContain(':is(.conversation-row, button.picker) > .provider { order: 1; }');
@@ -124,7 +124,7 @@ describe('the tab strips', () => {
     expect(css).not.toMatch(/\.provider(?![-\w])[^{,]*\{[^}]*background/);
   });
 
-  it('ConversationDropdown_Icons_CentredInBoxesOnWholePixels', () => {
+  it('centres conversation dropdown icons in boxes on whole pixels', () => {
     // Each icon in a 16 px box that centres its glyph, the codicons at their own 16 px grid; no baseline alignment or offset.
     expect(css).toContain(':is(.conversation-menu .menu-row, button.picker) > :is(.codicon, .provider), .conversation-menu .menu-gutter > .codicon { display: flex; flex: none; align-items: center; justify-content: center; height: 16px; line-height: 1; }');
     expect(css).toContain(':is(.conversation-menu .menu-row, button.picker) > .codicon { font-size: 16px; }');
@@ -137,7 +137,7 @@ describe('the tab strips', () => {
     expect(css).toMatch(/\nbutton\.picker \{[^}]*min-height: 32px; box-sizing: border-box;/);
   });
 
-  it('TabStrip_EveryTabButTheChosen_DrawsTheBottomBorder', () => {
+  it('draws the bottom border on every tab except the chosen one', () => {
     const tab = /\n\.tab \{([^}]*)\}/.exec(css)?.[1] ?? '';
     const chosen = /\n\.tab\.selected \{([^}]*)\}/.exec(css)?.[1] ?? '';
 
@@ -147,7 +147,7 @@ describe('the tab strips', () => {
     expect(chosen).toContain('border-bottom-color: var(--sb-tab-surface);');
   });
 
-  it('TabStrip_EveryTab_GrowsEvenlyToItsContentAndNeverBelowItsLeastWidth', () => {
+  it('grows each tab evenly to its content and never below its least width', () => {
     // One rule for every tab: grown evenly from nothing, never past the tab's own content, never below its least width: its padding, 16 px icon,
     // 6 px gap, 1 px border and a 44 px label, with its close mark's room.
     expect(css).toContain('\n.tab { --sb-tab-pad: 14px; --sb-tab-close-room: 32px; box-sizing: border-box; flex: 1 1 0; min-width: calc(2 * var(--sb-tab-pad) + 23px + var(--sb-tab-label-least)); max-width: max-content; position: relative;');
@@ -168,7 +168,7 @@ describe('the tab strips', () => {
     expect(own).toEqual(['.tab']);
   });
 
-  it('NarrowStrip_AnyWidth_KeepsEveryLabelAndIcon', () => {
+  it('keeps every label and icon at any width in the narrow strip', () => {
     // The icon-only rules are gone: no rule hides a tab's label or icon, at any width.
     expect(css).not.toContain('--sb-tab-label-display');
     expect(css).not.toContain('--sb-tab-icons');
@@ -176,11 +176,11 @@ describe('the tab strips', () => {
     expect(css).not.toMatch(/\.tab[^{]*codicon(?!-chevron-down)[^{]*\{[^}]*display: (?:none|var)/);
   });
 
-  it('CloseMark_OnATouchScreen_IsA44pxTargetCountedInTheTabsLeastWidth', () => {
+  it('gives the close mark a 44 px touch target counted in the tab\'s least width', () => {
     expect(css).toContain('@media (hover: none), (pointer: coarse) {\n  .tab { --sb-tab-close-room: 50px; }\n  .tab-close { width: 44px; height: 44px; margin-right: calc(-1 * var(--sb-tab-pad)); border-radius: 0; }\n}');
   });
 
-  it('LinkTabs_InTheStrip_AreItsOwnChildrenSoTheyAreCounted', () => {
+  it('counts link tabs as the strip\'s own children', () => {
     const strip = draw(drawTabs('browser', state, true, { openArtifactPath: null, menu: false, now: 0, links: [frameLink('https://github.com/o/r/issues/1', 'Ticket'), frameLink('https://github.com/o/r/pull/2', 'PR #2')], link: 'https://github.com/o/r/pull/2' }));
 
     expect([...strip.querySelectorAll(':scope .tabs > .link-tab')].map((tab) => tab.textContent)).toEqual(['#1', '#2']);
@@ -188,7 +188,7 @@ describe('the tab strips', () => {
 });
 
 describe('the label beside an icon', () => {
-  it('IconRows_EveryTextBesideAnIcon_IsTrimmedToItsCapHeight', () => {
+  it('trims every text beside an icon to its cap height', () => {
     const selector = labelSelector();
     const hosts = [
       draw(drawTabs('conversation', state, true, { openArtifactPath: null, fit: room(3), menu: true, now: 0, changes }, true)),
@@ -206,7 +206,7 @@ describe('the label beside an icon', () => {
     expect(hosts[0]!.querySelector('.tab .codicon')!.matches(selector)).toBe(false);
   });
 
-  it('LabelRule_Declared_PadsEquallySoTheLabelStaysCentredAndUnclipped', () => {
+  it('pads labels equally so they stay centred and unclipped', () => {
     expect(css).toMatch(/@supports \(text-box: trim-both cap alphabetic\) \{ [^{}]+\{ text-box: trim-both cap alphabetic; padding-block: calc\(\(1lh - 1cap\) \/ 2\); \} \}/);
     // No rule zeroes a menu title's padding, which would clip its descenders.
     expect(css).not.toMatch(/\.menu-row \.title \{[^}]*padding: 0;/);
@@ -216,7 +216,7 @@ describe('the label beside an icon', () => {
 describe("Claude's provider mark", () => {
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) => selector!.includes('[aria-label="Claude"]')).map(([, selector, body]) => [selector!.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^.*@media[^{]*\{/s, '').trim(), body!.trim()]);
 
-  it('ClaudeMark_AnyContext_HasNoBackgroundStaysOrangeInBothSchemesAndTakesTheTextColourOnlyOnAPressedButton', () => {
+  it('keeps the Claude mark orange without a background in both schemes and uses the text colour only on a pressed button', () => {
     expect(rules).toEqual([
       [':is(.provider, .provider-option-mark)[aria-label="Claude"]', 'color: #D97757;'],
       ['[aria-pressed="true"] :is(.provider, .provider-option-mark)[aria-label="Claude"]', 'color: inherit;'],
@@ -226,7 +226,7 @@ describe("Claude's provider mark", () => {
     expect(css).toMatch(/@media \(prefers-color-scheme: light\) \{ :is\(\.provider, \.provider-option-mark\)\[aria-label="Claude"\] \{ color: #C96442; \} \}/);
   });
 
-  it('ClaudeMark_HoveredOrFocusedMenuRow_KeepsItsColour', () => {
+  it('keeps the Claude mark\'s colour in a hovered or focused menu row', () => {
     // No rule recolours a provider's mark on a hovered or focused row, so it stays orange in the dark theme, as Codex's mark keeps its colour.
     const markRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector]) => selector!.replace(/\/\*[\s\S]*?\*\//g, '').trim()).filter((selector) => /\.provider/.test(selector));
     expect(markRules.length).toBeGreaterThan(3);

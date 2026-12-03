@@ -206,7 +206,7 @@ describe('drawing', () => {
   // The page's state with these items, as a hello brings them.
   const pageState = (items: Array<MessageView | ReplyView>) => applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items, more: false, state: null, artifacts: [], settings: { briefReplies: true } });
 
-  it('Fold_PrimaryResponseNotAtStart_ShowsReplyOnceUnfolded', () => {
+  it('shows a reply once unfolded when its primary response is not at the start', () => {
     const host = document.createElement('div');
     // An older reply's [speak] passage need not open the reply; folding it would show the passage above text that also holds it.
     const opening = 'Checked the logs.\n\nThe token expires early.\n\nMore detail here.\n\nAnd more.';

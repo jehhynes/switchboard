@@ -64,7 +64,7 @@ describe('the artifact tabs', () => {
     expect(menu.querySelector('.menu-separator')).toBeNull();
   });
 
-  it('ArtifactMenuRowAndTab_KindGiven_ShowTitleTypeAndAgeNotKind', () => {
+  it('shows an artifact\'s title, type and age instead of its kind in its menu row and tab', () => {
     const typed = [{ ...artifact(1), kind: 'plan', title: 'Rollout steps' }, { ...artifact(2), path: 'chat/a2.pdf', ext: 'pdf', type: 'file' as const, kind: 'report', title: 'Load test', updatedAt: 1_001 }, ...eight.slice(3)];
     const markup = html(drawSideSwitch('history', { ...state, artifacts: typed }, false, { openArtifactPath: null, fit: room(2), menu: true, now: 1_001 + 3 * 60_000 }));
     const menu = parse(markup).querySelector('.tab-menu')!;
@@ -83,7 +83,7 @@ describe('the artifact tabs', () => {
     expect(markup).toContain('title="Note 7 · Markdown document · 2 min ago"');
   });
 
-  it('MoreMenuLinkRow_Drawn_NamesLinkForScreenReadersOnly', () => {
+  it('names a More menu link row as a link only for screen readers', () => {
     const links = [frameLink('https://example.com/spec', 'Spec')];
     const menu = parse(html(drawSideSwitch('history', state, false, { history: true, openArtifactPath: null, fit: room(0), menu: true, now: 2_000, links }))).querySelector('.tab-menu')!;
     const linkRow = menu.querySelector('[data-action="iframe-open"]')!;
@@ -193,7 +193,7 @@ describe('the tab strip on a narrow screen', () => {
     expect(css).toMatch(/@container \(max-width: 480px\) \{\n  \.tab \{ --sb-tab-pad: 9px; \}/);
   });
 
-  it('ChangesBar_OnATouchScreenUnder480px_PutsTheNoteOnARowOfItsOwn', () => {
+  it('puts the Changes bar\'s note on its own row on a touch screen under 480 px', () => {
     const changes = PAGE_ASSETS['page.css']!.body;
 
     expect(changes).toMatch(/\.changes-bar \{[^}]*display: flex; flex-wrap: wrap;/);
@@ -202,14 +202,14 @@ describe('the tab strip on a narrow screen', () => {
     expect(changes).toContain('.changes-bar button[data-action="changes-wrap"] { order: 1; } } }');
   });
 
-  it('MaximizeButton_FocusedOrPressed_KeepsTheStripBackgroundNotTheChosenTabs', () => {
+  it('keeps the strip background on a focused or pressed maximize button instead of the chosen tab\'s', () => {
     expect(css).toContain('.tab.panel-max, .tab.panel-max:hover, .tab.panel-max:focus, .tab.panel-max:active { background: var(--sb-tab-strip); }');
     expect(css).toContain('@media (hover: hover) { .tab.panel-max:hover { background: var(--vscode-toolbar-hoverBackground); } }');
     // The keyboard's focus shows as the outline every tab has.
     expect(css).toContain('.tab:focus-visible { outline: 1px solid var(--vscode-focusBorder);');
   });
 
-  it('MoreMenuCss_Drawn_LinesUpTheAgesInAColumnAndHasNoKindColumn', () => {
+  it('lines up More menu ages in a column and has no kind column', () => {
     expect(css).toContain('.tab-menu { display: grid; grid-template-columns: auto minmax(0, 1fr) auto;');
     expect(css).toContain('.tab-menu .menu-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid;');
     expect(css).not.toContain('menu-kind');
@@ -246,7 +246,7 @@ describe('the tab strip on a narrow screen', () => {
 });
 
 describe('the Changes tab on a narrow pane', () => {
-  it('ViewedTick_InAPaneUnder600px_ShowsItsBoxAlone', () => {
+  it('shows only the viewed box in a pane under 600 px', () => {
     const changesCss = PAGE_ASSETS['page.css']!.body;
 
     expect(changesCss).toContain('container-type: inline-size;');
