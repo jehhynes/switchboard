@@ -9,8 +9,8 @@ import type { Called } from '../connection/call.js';
 import { mount } from '../shell/island.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { isPhone } from '../shell/layout.js';
-import { copyAddress, PairAddress, QrCode, usedText } from '../list/listHeader.js';
-import type { Device, Pairing } from '../list/listHeader.js';
+import { copyAddress, PairAddress, QrCode, usedText } from './devicePairing.js';
+import type { Device, Pairing } from './devicePairing.js';
 import { applyPlaybookCell, configFolderHelp, applyPlaybookField, bar, clone, COMMON_SOURCE_KEYS, EditorState, emptyNewPlaybook, getAt, HOME, nav, navEntry, navPathTo, newPlaybookName, pageSections, pageView, playbookEntry, readField, readPlaybook, samePlaybook, setAt, sourceKind } from './settingsModel.js';
 import type { Field, FieldView, Json, JsonObject, NavEntry, NewNameView, PageButton, PageView, PlaybookFields, PlaybookTable, SectionView } from './settingsModel.js';
 
@@ -1604,4 +1604,3 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
     </ModalFrame>
   );
 }
-

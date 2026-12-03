@@ -1,6 +1,9 @@
+import { devicePairing, DevicesDialog } from '../settings/devicePairing.js';
+import type { DeviceDialog } from '../settings/devicePairing.js';
+import { heldSessions as createHeldSessions, HeldDialog } from '../console/heldSessions.js';
+import type { HeldSessionsDialog } from '../console/heldSessions.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
 import type { ComponentChildren, VNode } from 'preact';
-import qrcode from 'qrcode-generator';
 import { providerMark } from '@switchboard/conversation/providerIcons';
 import { mount } from '../shell/island.js';
 import { LogViewer } from '../log/logViewer.js';
@@ -14,20 +17,13 @@ import type { NoticeAction, PageGroup, PageHeader, PageNotice, PageRow, SourceGr
 import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import type { FolderPlaces } from '@switchboard/core/newSessionRoutes';
-import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
-import type { DeviceView, Pairing } from '@switchboard/core/deviceRoutes';
-import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
-import type { HeldView } from '@switchboard/core/heldRoutes';
+import { HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 import { call } from '../connection/call.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
 import { device } from '../shell/deviceStorage.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
-
-/** A session in the hub's list view (PRD R94). */
-/** A row of Held sessions, as the hub lists it. */
-export type HeldRow = HeldView;
 
 export interface ListHeaderDeps {
   fetch?: typeof fetch;
@@ -55,10 +51,6 @@ export interface ListHeaderDeps {
   connection?(): DotView | null;
 }
 
-export type { Pairing };
-
-/** A signed-in device as the hub lists it (architecture.md § Remote access). */
-export type Device = DeviceView;
 
 /** How long after the last key the New session form asks the hub about a typed folder. */
 export const FOLDER_CHECK_MS = 300;
@@ -256,11 +248,11 @@ export interface NewSessionDialog {
 export type HeaderDialog =
   | NewSessionDialog
   | { kind: 'log' }
-  | { kind: 'held'; rows: HeldRow[] | null; busy: boolean; refreshing: boolean; listError: string | null; error: string | null; result: string | null; stopping: HeldRow | null }
+  | HeldSessionsDialog
   | { kind: 'extension'; remote: boolean }
   | { kind: 'shortcut' }
   | { kind: 'holder'; busy: boolean; error: string | null }
-  | { kind: 'devices'; pairing: Pairing | null; copied: boolean | null; devices: Device[] | null; busy: boolean; error: string | null };
+  | DeviceDialog;
 
 /**
  * What the header has open: a source kind's menu (`source:<kind>`), the range menu (`range`), More Actions (`more`), the bell's notices
@@ -550,125 +542,6 @@ export function renderMoreMenu(header: PageHeader | null, local = false): VNode 
   );
 }
 
-/** A QR code of `text` as an SVG of dark modules on a light square with a quiet zone of 4 modules, which phone cameras read in either theme. */
-export function QrCode({ text }: { text: string }) {
-  const qr = qrcode(0, 'M');
-
-  qr.addData(text);
-  qr.make();
-
-  const count = qr.getModuleCount();
-  const size = count + 8;
-  let path = '';
-
-  for (let row = 0; row < count; row++) {
-    for (let col = 0; col < count; col++) {
-      if (qr.isDark(row, col)) {
-        path += `M${col + 4} ${row + 4}h1v1h-1z`;
-      }
-    }
-  }
-
-  return (
-    <svg class="pair-qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label="QR code of the pairing link" shape-rendering="crispEdges">
-      <rect width={size} height={size} fill="#ffffff" />
-      <path d={path} fill="#000000" />
-    </svg>
-  );
-}
-
-/** Puts the pairing address on the clipboard; false when the browser refuses. */
-export function copyAddress(host: string): Promise<boolean> {
-  return navigator.clipboard?.writeText(`https://${host}/`).then(() => true, () => false) ?? Promise.resolve(false);
-}
-
-/**
- * The address a device opens to type the pairing code, on its own line, whole where it fits and broken anywhere where it does not, with Copy,
- * which says Copied, or why it could not copy. `copy` is the button's `data-action` or click handler.
- */
-export function PairAddress({ host, copied, copy }: { host: string; copied: boolean | null; copy: string | (() => void) }) {
-  return (
-    <>
-      <div class="pair-address">
-        <code class="pair-url">https://{host}/</code>
-        <button type="button" class="dialog-button secondary" title="Copy the address" {...(typeof copy === 'string' ? { 'data-action': copy } : { onClick: copy })}>
-          <span aria-live="polite">{copied === true ? 'Copied' : 'Copy'}</span>
-        </button>
-      </div>
-      {copied === false ? (
-        <p class="dialog-error" role="alert">
-          The browser did not allow the clipboard. Select the address and copy it.
-        </p>
-      ) : null}
-    </>
-  );
-}
-
-/** When a device was last used, as the device list says it. */
-export function usedText(at: number): string {
-  return timeAt(at, Date.now());
-}
-
-/**
- * Pair a device (architecture.md § Remote access): the pairing link's QR code and code, how long they work, and the signed-in devices, each
- * with Sign out.
- */
-function DevicesDialog({ dialog, now }: { dialog: Extract<HeaderDialog, { kind: 'devices' }>; now: number }) {
-  const pairing = dialog.pairing;
-  const minutes = pairing === null ? 0 : Math.max(0, Math.ceil((pairing.expiresAt - now) / 60_000));
-
-  return (
-    <Frame
-      title="Pair a device"
-      wide="pair-dialog"
-      close
-      buttons={
-        <button type="button" class="dialog-button secondary" data-action="list-dialog-go" disabled={dialog.busy}>
-          New code
-        </button>
-      }
-    >
-      {pairing === null ? (
-        dialog.busy ? <p class="dialog-detail">Asking Switchboard for a code…</p> : null
-      ) : (
-        <div class="pair" data-key="pair">
-          <QrCode text={pairing.url} />
-          <p class="dialog-detail">Scan this with the device's camera, or open this address on it and type the code below:</p>
-          <PairAddress host={pairing.host} copied={dialog.copied} copy="list-pair-copy" />
-          <p class="pair-code">{pairing.code}</p>
-          <p class="dialog-detail">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired. Choose New code.'}</p>
-        </div>
-      )}
-      {dialog.error === null ? null : <p class="dialog-error" role="alert">{dialog.error}</p>}
-      <h3 class="dialog-label">Signed-in devices</h3>
-      {dialog.devices === null ? (
-        <p class="dialog-detail">Loading…</p>
-      ) : dialog.devices.length === 0 ? (
-        <p class="dialog-detail">No device is signed in.</p>
-      ) : (
-        <ul class={`device-list dialog-card${dialog.devices.length > 2 ? ' many' : ''}`}>
-          {dialog.devices.map((one) => (
-            <li class="device" data-key={`device-${one.id}`}>
-              <span class="device-text">
-                <span class="device-name">
-                  {one.label || 'Unknown device'}
-                  {one.current ? ' (this browser)' : ''}
-                </span>
-                <span class="device-detail">
-                  {one.host === null ? 'This computer' : `${one.host} as ${one.login ?? ''}`} · last used {usedText(one.usedAt)}
-                </span>
-              </span>
-              <button type="button" class="dialog-button secondary" data-action="list-device-revoke" data-id={one.id} disabled={dialog.busy}>
-                Sign out
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Frame>
-  );
-}
-
 /** A select's options, the chosen one selected. */
 function Options({ items, chosen }: { items: ReadonlyArray<{ value: string; label: string }>; chosen: string }) {
   return (
@@ -693,28 +566,6 @@ function Select({ label, field, items, chosen, after }: { label: string; field: 
       {after}
     </label>
   );
-}
-
-
-function HeldDialog({ dialog }: { dialog: Extract<HeaderDialog, { kind: 'held' }> }) {
-  const stopping = dialog.stopping;
-  return <Frame title="Held sessions" wide="held-dialog" close buttons={<button type="button" class="dialog-button secondary" data-action="list-held-refresh" disabled={dialog.busy}>Refresh</button>}>
-    <p class="dialog-detail">Sessions Switchboard keeps running in the background, with or without a work item. Stop ends a session's process.</p>
-    {dialog.error === null ? null : <p class="dialog-error" role="alert">{dialog.error}</p>}
-    {dialog.listError === null ? null : <p class="dialog-error" role="alert">{dialog.listError}</p>}
-    {dialog.result === null ? null : <p role="status">{dialog.result}</p>}
-    {stopping === null ? null : <div class="held-confirm" role="group" aria-label="Confirm Stop">
-      <h3 class="dialog-title">{stopping.orphan ? `Stop held session ${stopping.session}?` : `Stop the held session of ${stopping.item}?`}</h3>
-      <p class="dialog-detail">{`Session ${stopping.session} in ${stopping.cwd}. Its process ends and anything it is doing stops.`}</p>
-      <div class="dialog-buttons"><button type="button" class="dialog-button secondary" data-action="list-held-cancel" disabled={dialog.busy}>Cancel</button><button type="button" class="dialog-button primary danger" data-action="list-held-confirm" disabled={dialog.busy}>Stop</button></div>
-    </div>}
-    {dialog.rows === null ? (dialog.listError === null ? <p class="dialog-detail" role="status">Loading…</p> : null) : dialog.rows.length === 0 ? <p class="dialog-detail">No held sessions. They appear here while they run.</p> : <div class="held-rows">
-      {dialog.rows.map((row) => <section class="held-row" key={row.session} aria-label={`${row.item}: ${row.session}`}>
-        <dl>{[['Work item', row.item], ['Switchboard ID', row.session], ['Claude ID', row.nativeSessionId], ['Folder', row.cwd], ['State', row.state], ['Idle', row.idle], ['Memory', row.memory], ['Terminals', String(row.clients)]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd title={value}>{value}</dd></div>)}</dl>
-        <div class="dialog-buttons"><button type="button" class="dialog-button secondary" data-action="list-held-open" data-id={row.session} disabled={dialog.busy || row.terminal === null}>Open in terminal</button><button type="button" class="dialog-button secondary" data-action="list-held-stop" data-id={row.session} disabled={dialog.busy || row.exited}>Stop</button></div>
-      </section>)}
-    </div>}
-  </Frame>;
 }
 
 /** Where the page downloads the browser extension (PRD R121); the hub's `EXTENSION_DOWNLOAD`. */
@@ -1405,94 +1256,16 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     dialog.choices = list?.modelChoices ?? {};
     redraw();
   };
-  /** Asks the hub for a new pairing link, or the devices again, into the open Pair a device dialog; a refusal shows in it. */
-  const pairAgain = async (dialog: Extract<HeaderDialog, { kind: 'devices' }>): Promise<void> => {
-    dialog.busy = true;
-    dialog.error = null;
-    redraw();
-
-    const [pairing, devices] = await Promise.all([call(deps.post, PAIR, {}), call(deps.post, DEVICES, {})]);
-
-    dialog.busy = false;
-    dialog.pairing = 'value' in pairing ? pairing.value : null;
-    dialog.copied = null;
-    dialog.error = 'value' in pairing ? null : String(pairing.failed.body['error'] ?? 'Switchboard did not give a code.');
-    dialog.devices = 'value' in devices ? devices.value.devices : (dialog.devices ?? []);
-    redraw();
-  };
-  /** Pair a device…: a new pairing link and the signed-in devices. */
-  const openDevices = async (): Promise<void> => {
-    const dialog: Extract<HeaderDialog, { kind: 'devices' }> = { kind: 'devices', pairing: null, copied: null, devices: null, busy: true, error: null };
-
-    view.dialog = dialog;
-    redraw();
-    dialogHost.querySelector<HTMLElement>('.dialog-button.primary')?.focus();
-    await pairAgain(dialog);
-  };
-  /** Signs one device out, then lists the devices again. */
-  const revokeDevice = async (id: string): Promise<void> => {
-    const dialog = view.dialog;
-
-    if (dialog?.kind !== 'devices' || dialog.busy) {
-      return;
-    }
-
-    dialog.busy = true;
-    dialog.error = null;
-    redraw();
-
-    const answer = await call(deps.post, DEVICE_REVOKE, { id });
-    const devices = await call(deps.post, DEVICES, {});
-
-    dialog.busy = false;
-    dialog.error = 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The device was not signed out.');
-    dialog.devices = 'value' in devices ? devices.value.devices : dialog.devices;
-    redraw();
-  };
-  let heldTimer: ReturnType<typeof setTimeout> | null = null;
-  let heldRead = 0;
-  const refreshHeld = async (dialog: Extract<HeaderDialog, { kind: 'held' }>): Promise<void> => {
-    if (dialog.busy || dialog.refreshing || view.dialog !== dialog) return;
-    if (heldTimer !== null) clearTimeout(heldTimer);
-    dialog.refreshing = true;
-    const read = ++heldRead;
-    const answer = await call(deps.post, HELD_LIST, {});
-    dialog.refreshing = false;
-    if (view.dialog !== dialog) return;
-    if (read !== heldRead) {
-      void refreshHeld(dialog);
-      return;
-    }
-    if ('value' in answer) {
-      dialog.rows = answer.value.held;
-      dialog.listError = null;
-    } else dialog.listError = String(answer.failed.body['error'] ?? 'Held sessions could not be listed.');
-    redraw();
-    heldTimer = setTimeout(() => { if (dialog.stopping === null) void refreshHeld(dialog); }, 5000);
-  };
-  const heldAction = async (command: 'held-stop' | 'held-open', id: string): Promise<void> => {
-    const dialog = view.dialog;
-    if (dialog?.kind !== 'held' || dialog.busy) return;
-    heldRead++;
-    dialog.busy = true;
-    dialog.error = null;
-    dialog.result = null;
-    redraw();
-    const answer = command === 'held-stop' ? await call(deps.post, HELD_STOP, { id }) : await call(deps.post, HELD_OPEN, { id });
-    if (view.dialog !== dialog) return;
-    dialog.busy = false;
-    if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? 'Switchboard did not answer.');
-    else dialog.result = command === 'held-stop' ? `Stopped held session ${id}.` : 'Opening terminal…';
-    dialog.stopping = null;
-    redraw();
-    await refreshHeld(dialog);
-  };
+  const pairing = devicePairing(() => view.dialog?.kind === 'devices' ? view.dialog : null, (dialog) => { view.dialog = dialog; }, deps.post, redraw, dialogHost);
+  const { pairAgain, openDevices, revokeDevice } = pairing;
+  const heldSessions = createHeldSessions(() => view.dialog?.kind === 'held' ? view.dialog : null, (dialog) => { view.dialog = dialog; }, () => { view.menu = null; }, deps.post, redraw, dialogHost);
+  const { openHeld } = heldSessions;
   const closeDialog = (): void => {
     if (view.dialog !== null && view.dialog.kind !== 'log' && view.dialog.kind !== 'extension' && view.dialog.kind !== 'shortcut' && view.dialog.kind !== 'devices' && view.dialog.kind !== 'held' && view.dialog.busy) {
       return;
     }
 
-    if (heldTimer !== null) clearTimeout(heldTimer);
+    heldSessions.close();
     view.dialog = null;
     // The page gives the focus back to the control that opened the dialog (layers.ts).
     redraw();
@@ -1670,27 +1443,11 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     }
 
     if (held !== null && action?.startsWith('list-held-')) {
-      if (action === 'list-held-refresh') { held.error = null; void refreshHeld(held); }
-      else if (action === 'list-held-open') void heldAction('held-open', button!.dataset['id'] ?? '');
-      else if (action === 'list-held-confirm' && held.stopping !== null) void heldAction('held-stop', held.stopping.session);
-      else if (action === 'list-held-cancel') { held.stopping = null; void refreshHeld(held); }
-      else if (action === 'list-held-stop' && !held.busy) {
-        held.stopping = held.rows?.find((row) => row.session === button!.dataset['id'] && !row.exited) ?? null;
-        redraw();
-        dialogHost.querySelector<HTMLElement>('[data-action="list-held-cancel"]')?.focus();
-      }
+      heldSessions.click(held, action, button!);
     } else if (button?.dataset['action'] === 'list-dialog-go') {
       void dialogGo();
     } else if (action === 'list-pair-copy' && view.dialog?.kind === 'devices' && view.dialog.pairing !== null) {
-      const dialog = view.dialog;
-      const pairing = dialog.pairing;
-
-      void copyAddress(pairing!.host).then((copied) => {
-        if (view.dialog === dialog && dialog.pairing === pairing) {
-          dialog.copied = copied;
-          redraw();
-        }
-      });
+      pairing.copy();
     } else if (button?.dataset['action'] === 'list-device-revoke') {
       void revokeDevice(button.dataset['id'] ?? '');
     } else if (button?.dataset['action'] === 'list-dialog-cancel' && (!button.classList.contains('dialog-backdrop') || target === button)) {
@@ -1718,15 +1475,6 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     view.dialog = { kind: 'extension', remote: view.local !== true };
     redraw();
     dialogHost.querySelector<HTMLElement>('.dialog-button.primary')?.focus();
-  };
-  /** Held sessions' dialog, from More actions or a notice's Review. */
-  const openHeld = (): void => {
-    view.menu = null;
-    const dialog: Extract<HeaderDialog, { kind: 'held' }> = { kind: 'held', rows: null, busy: false, refreshing: false, listError: null, error: null, result: null, stopping: null };
-    view.dialog = dialog;
-    redraw();
-    void refreshHeld(dialog);
-    dialogHost.querySelector<HTMLElement>('.dialog-close')?.focus();
   };
   const openSettings = (): void => {
     view.menu = null;
@@ -1959,7 +1707,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     close: () => {
       mount(dialogHost, null);
       cancelTimer();
-      if (heldTimer !== null) clearTimeout(heldTimer);
+      heldSessions.close();
       view.dialog = null;
 
       if (folderTimer !== null) {
