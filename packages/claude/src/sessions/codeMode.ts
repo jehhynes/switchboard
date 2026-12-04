@@ -5,8 +5,8 @@ import { ARTIFACTS_ENV, artifactsDir } from '@switchboard/core';
 import { PERMISSION_MODES } from '../settings.js';
 import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, PermissionMode, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult } from '@switchboard/core';
 import { HolderError, killTree, processTable } from '@switchboard/holder';
-import type { ProcessRow, SessionEntry, SpawnRequest, TerminalOwner } from '@switchboard/holder';
-import { executableDirOnPath } from '@switchboard/core';
+import type { HolderAccess, HolderLookup, ProcessRow, SessionEntry, TerminalOwner } from '@switchboard/holder';
+import { executableDirOnPath, executableFile } from '@switchboard/core';
 import { markerState } from '../hooks/hooks.js';
 import type { Marker } from '../hooks/hooks.js';
 import { readMarkers } from '../hooks/install.js';
@@ -295,11 +295,6 @@ export function makeArtifactsDir(dir: string): void {
   }
 }
 
-/** The file the pseudo-terminal runs: Windows looks for `claude.exe` when the path names no extension. */
-export function claudeFile(claudePath: string, platform: NodeJS.Platform = process.platform): string {
-  return platform === 'win32' && !/\.[A-Za-z0-9]+$/.test(claudePath.split(/[\\/]/).pop() ?? '') ? `${claudePath}.exe` : claudePath;
-}
-
 /**
  * Terminal output as text: cursor moves forward or to a column as spacing, other escape sequences removed, and runs of whitespace, including line
  * ends, as one space, so a line wrapped at the terminal's width reads whole.
@@ -345,17 +340,6 @@ function lastLines(screen: string, count = 5): string {
     .slice(-count)
     .join('\n');
 }
-
-/** The holder calls the runner makes; `HolderClient` provides them, each failing at its request deadline, so an unanswered call is a failed read, never a hang. */
-export interface HolderAccess {
-  spawn(request: SpawnRequest): Promise<{ session: string; pid: number }>;
-  list(): Promise<SessionEntry[]>;
-  kill(session: string): Promise<number | null>;
-  screen(session: string): Promise<{ head: string; text: string }>;
-}
-
-/** `gone`: no holder holds the lock, so every session it held has ended (PRD R94). */
-export type HolderLookup = { holder: HolderAccess } | { gone: true } | { error: string };
 
 export interface CodeModeRunnerDeps {
   /** Read at each use, so a change to `sessions.claudePath` applies to the next start. */
@@ -563,7 +547,7 @@ export class CodeModeRunner implements SessionRunner {
     }
 
     const claudePath = this.deps.claudePath();
-    const file = claudeFile(claudePath, this.deps.platform);
+    const file = executableFile(claudePath, this.deps.platform);
 
     if (isAbsolute(file) && !existsSync(file)) {
       return { error: claudeNotFound(claudePath) };

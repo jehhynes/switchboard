@@ -476,7 +476,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const conversation: ConversationService = new ConversationService({
     activity,
     reports: deps.reports,
-    adapters: changed => [new CodexConversationAdapter({ appServer: runtime.appServer, runner: runtime.codexAppServer, store, now: deps.now, newId: randomUUID, log: deps.log, requestsChanged: () => conversation.sessionsChanged(), providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }) }, changed)],
+    adapters: (_changed, sink) => [new CodexConversationAdapter({ appServer: runtime.appServer, runner: runtime.codexAppServer, store, sink, now: deps.now, log: deps.log, requestsChanged: () => conversation.sessionsChanged(), providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }) })],
     store,
     pageScopes: scopes,
     switchboardFolder: switchboardFolder,

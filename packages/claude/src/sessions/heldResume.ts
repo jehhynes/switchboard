@@ -3,7 +3,7 @@ import { NOT_LATEST } from '@switchboard/core';
 import type { AttachResult, FlowEvent, PermissionMode, Session, SessionRunner } from '@switchboard/core';
 import { transcriptEnd } from '@switchboard/conversation';
 import { HOOKS_REQUIRED, readTranscriptLaunch } from './codeMode.js';
-import type { HolderLookup } from './codeMode.js';
+import type { HolderLookup } from '@switchboard/holder';
 import { findTranscript } from './transcript.js';
 
 /** How long `POST /attach` defers a held session's end for its client to connect (architecture.md § Code Mode sessions). */

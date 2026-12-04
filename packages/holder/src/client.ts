@@ -111,6 +111,17 @@ function open(options: ConnectOptions, onMessage: (message: HostMessage) => void
   });
 }
 
+/** The holder calls a provider makes; `HolderClient` provides them, each failing at its request deadline, so an unanswered call is a failed read, never a hang. */
+export interface HolderAccess {
+  spawn(request: SpawnRequest): Promise<{ session: string; pid: number }>;
+  list(): Promise<SessionEntry[]>;
+  kill(session: string): Promise<number | null>;
+  screen(session: string): Promise<{ head: string; text: string }>;
+}
+
+/** The running holder, as the server finds it; `gone`: no holder holds the lock, so every session it held has ended (PRD R94). */
+export type HolderLookup = { holder: HolderAccess } | { gone: true } | { error: string };
+
 /** A control connection to the terminal holder. */
 export class HolderClient {
   #socket!: Socket;

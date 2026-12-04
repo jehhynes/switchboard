@@ -2,10 +2,8 @@ import type { LogLevel } from '@switchboard/core';
 import type { ConversationMessage, Session, Store } from '@switchboard/core';
 import { AppServer, AppServerError, AppServerRunner, items, notMaterialized, object, settingsDifferences, threadSettings } from '@switchboard/codex';
 import type { Json, ThreadSettings } from '@switchboard/codex';
-import { ConversationLog } from '@switchboard/conversation';
 import { codexContext } from '@switchboard/conversation';
-import type { ContextDetails, ContextParts, ContextView, SlashCommand } from '@switchboard/conversation';
-import type { ConversationAdapter, ConversationChanged, DeliveryOutcome, NativeRequest, ResolveGuard, SendGuard } from './conversationAdapter.js';
+import type { ContextDetails, ContextParts, ContextView, ConversationAdapter, ConversationSink, DeliveryOutcome, NativeRequest, ResolveGuard, SendGuard, SlashCommand } from '@switchboard/conversation';
 
 const UNKNOWN = 'Codex did not confirm delivery. Switchboard will check its history; check the terminal before resending.';
 
@@ -13,8 +11,9 @@ export interface CodexConversationDeps {
   appServer: AppServer;
   runner: AppServerRunner;
   store: Store;
+  /** Where the session's conversation items go; asked once per session. */
+  sink(session: Session): ConversationSink;
   now(): number;
-  newId(): string;
   log(line: string, level?: LogLevel): void;
   requestsChanged(): void;
   providerTitle?(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
@@ -22,7 +21,7 @@ export interface CodexConversationDeps {
 
 /** Codex history and structured events, with message confirmation by client ID. No terminal or transcript parsing. */
 export class CodexConversationAdapter implements ConversationAdapter {
-  #logs = new Map<string, ConversationLog>();
+  #logs = new Map<string, ConversationSink>();
   #followed = new Map<string, string>();
   #requests = new Map<string, { sessionId: string; generation: number; nativeId: string | number; method: string; params: Json; view: NativeRequest }>();
   #commands = new Map<string, SlashCommand[]>();
@@ -45,7 +44,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   readonly #unlisten: () => void;
   #closed = false;
 
-  constructor(private readonly deps: CodexConversationDeps, private readonly changed: ConversationChanged) {
+  constructor(private readonly deps: CodexConversationDeps) {
     this.#unlisten = deps.appServer.listen(event => this.#event(event));
   }
   supports(session: Session): boolean { return session.execution === 'app-server'; }
@@ -91,10 +90,10 @@ export class CodexConversationAdapter implements ConversationAdapter {
     this.#log(session).note(text);
   }
 
-  #log(session: Session): ConversationLog {
+  #log(session: Session): ConversationSink {
     let log = this.#logs.get(session.id);
     if (log === undefined) {
-      log = new ConversationLog(session.id, session.workItemId, { ...this.deps, store: this.deps.store.conversations, onChange: change => this.changed(session.id, change) });
+      log = this.deps.sink(session);
       this.#logs.set(session.id, log);
     }
     return log;
@@ -262,7 +261,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
   send(session: Session, message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {
     // Checked again at dispatch, after any wait for the connection, in which the session can stop or relaunch.
-    const check = (): string | null => guard.check?.() ?? (this.deps.store.sessions.session(session.id)?.releasing ? 'This session is being released. Open it again before sending.' : null);
+    const check = (): string | null => guard.check() ?? (this.deps.store.sessions.session(session.id)?.releasing ? 'This session is being released. Open it again before sending.' : null);
     void (async () => {
       const why = check();
       if (why !== null) { done({ delivery: 'not-sent', error: why }); return; }

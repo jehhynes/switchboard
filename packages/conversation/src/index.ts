@@ -1,3 +1,4 @@
+export * from './adapter.js';
 export * from './artifacts.js';
 export * from './transcript/commands.js';
 export * from './transcript/context.js';

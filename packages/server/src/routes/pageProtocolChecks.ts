@@ -3,9 +3,8 @@
  * a server view that no longer carries one of them fails the server's build, so the page's types cannot drift from what the server sends.
  */
 
-import type { ScreenPrompt } from '@switchboard/conversation';
+import type { NativeRequest, ScreenPrompt } from '@switchboard/conversation';
 import type * as Page from '@switchboard/protocol';
-import type { NativeRequest } from '../conversation/conversationAdapter.js';
 import type { ArtifactView, MessageView, ReplyView, ScopeView, SessionView, StateView, WorkItemEntry } from '../conversation/conversation.js';
 import type { SourceGroup } from '../read-model/listView.js';
 import type { CATEGORIES, Entry, HistoryView, Section } from '../read-model/history.js';

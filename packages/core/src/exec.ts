@@ -40,6 +40,11 @@ export function executableDirOnPath(executable: string, env: NodeJS.ProcessEnv =
   return { [key]: current ? `${path.dirname(executable)}${path.delimiter}${current}` : path.dirname(executable) };
 }
 
+/** The file a pseudo-terminal runs for a CLI path: Windows looks for `<name>.exe` when the path names no extension. */
+export function executableFile(path: string, platform: NodeJS.Platform = process.platform): string {
+  return platform === 'win32' && !/\.[A-Za-z0-9]+$/.test(path.split(/[\\/]/).pop() ?? '') ? `${path}.exe` : path;
+}
+
 /** Leaves out VS Code window and build variables, so the CLI and the sessions it starts do not target a VS Code window (GC M26, M49). */
 export function cliEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const result: NodeJS.ProcessEnv = {};

@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cliEnvironment, executableDirOnPath, onPath } from '../exec.js';
+import { cliEnvironment, executableDirOnPath, executableFile, onPath } from '../exec.js';
 
 describe('cliEnvironment', () => {
   it('leaves out VS Code and Electron variables', () => {
@@ -24,6 +24,15 @@ describe('executableDirOnPath', () => {
     expect(executableDirOnPath('C:/Codex/bin/codex.exe', { Path: 'C:\\Windows' }, 'win32')).toEqual({ Path: 'C:/Codex/bin;C:\\Windows' });
     expect(executableDirOnPath('C:/Codex/bin/codex.exe', { PATH: '/usr/bin' }, 'linux')).toEqual({});
     expect(executableDirOnPath('/opt/codex/bin/codex', { PATH: '/usr/bin' }, 'linux')).toEqual({ PATH: '/opt/codex/bin:/usr/bin' });
+  });
+});
+
+describe('executableFile', () => {
+  it('runs claude.exe on Windows when the path names no extension', () => {
+    expect(executableFile('claude', 'win32')).toBe('claude.exe');
+    expect(executableFile('C:/x.y/claude', 'win32')).toBe('C:/x.y/claude.exe');
+    expect(executableFile('C:/bin/claude.exe', 'win32')).toBe('C:/bin/claude.exe');
+    expect(executableFile('claude', 'linux')).toBe('claude');
   });
 });
 

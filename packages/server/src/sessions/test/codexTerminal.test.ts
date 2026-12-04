@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HolderAccess, HolderLookup } from '@switchboard/claude';
+import type { HolderAccess, HolderLookup } from '@switchboard/holder';
 import type { Session } from '@switchboard/core';
 import { HolderError } from '@switchboard/holder';
 import type { SessionEntry, SpawnRequest } from '@switchboard/holder';

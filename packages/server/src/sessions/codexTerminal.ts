@@ -1,10 +1,9 @@
 import type { LogLevel } from '@switchboard/core';
 import { join } from 'node:path';
-import { claudeFile } from '@switchboard/claude';
-import type { HolderLookup } from '@switchboard/claude';
 import type { Session } from '@switchboard/core';
-import { cliEnvironment, executableDirOnPath } from '@switchboard/core';
+import { cliEnvironment, executableDirOnPath, executableFile } from '@switchboard/core';
 import { HolderError } from '@switchboard/holder';
+import type { HolderLookup } from '@switchboard/holder';
 
 /** The size a Codex terminal starts at; the first console that types resizes it to its own. */
 const COLS = 120;
@@ -133,7 +132,7 @@ export class CodexTerminals {
       session: sessionId,
       label: this.deps.label(session!),
       owner: { session: sessionId, workItemId: session!.workItemId, key: this.deps.workItemKey(session!.workItemId), nativeSessionId: session!.nativeSessionId, role: 'console' },
-      file: claudeFile(codexPath, this.deps.platform),
+      file: executableFile(codexPath, this.deps.platform),
       args: ['resume', '--no-alt-screen', '--remote', controlSocket(this.deps.codexHome), session!.nativeSessionId!],
       cwd: session!.cwd,
       env: { ...(env as Record<string, string>), ...this.deps.env, ...executableDirOnPath(codexPath, env, this.deps.platform), CODEX_HOME: this.deps.codexHome, TERM: 'xterm-256color' },

@@ -1,12 +1,10 @@
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { isAdhocSource, sessionName } from '@switchboard/core';
-import type { ConversationMessage, Session } from '@switchboard/core';
+import { isAdhocSource, seconds, sessionName } from '@switchboard/core';
+import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
 import { findTranscript } from '@switchboard/claude';
-import { SessionCommands, SessionConversation, SessionInput, SNAPSHOT_SCROLLBACK, TranscriptContext, readSnapshot, transcriptDetails } from '@switchboard/conversation';
-import type { ContextDetails, ContextView, InputOutcome, SlashCommand } from '@switchboard/conversation';
-import type { ConversationServiceDeps } from './conversation.js';
-import type { ConversationAdapter, ConversationChanged, SendGuard, ResolveGuard } from './conversationAdapter.js';
+import { SessionCommands, SessionConversation, SessionInput, SNAPSHOT_SCROLLBACK, TranscriptContext, readSnapshot, stepsText, transcriptDetails } from '@switchboard/conversation';
+import type { ContextDetails, ContextView, ConversationAdapter, ConversationChanged, ConversationStore, DeliveryOutcome, HeldInput, InputSteps, ReadHeldScreen, ResolveGuard, SendGuard, SlashCommand, UsageWindow } from '@switchboard/conversation';
 
 const SCREEN_AFTER_MS = 5_000;
 const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
@@ -41,6 +39,50 @@ interface Reader {
 }
 
 
+/** What Claude's adapter reaches of the server. */
+export interface ClaudeConversationDeps {
+  store: { sessions: Pick<Store['sessions'], 'session'>; work: Pick<Store['work'], 'workItem' | 'ticket'>; conversations: ConversationStore };
+  /** Claude's `projects` folder, under `CLAUDE_CONFIG_DIR` or `~/.claude`. */
+  projectsDir: string;
+  /** Claude's global config, whose theme says whether inline code is palette blue. */
+  claudeConfig: string;
+  /** The most one read of a Claude transcript holds at once; `READ_LINES_BYTES` by default, smaller in tests. */
+  transcriptReadBytes?: number;
+  screen: ReadHeldScreen;
+  input: HeldInput;
+  now(): number;
+  /** Waits between screen reads while a message is typed; a timer by default. */
+  sleep?(ms: number): Promise<void>;
+  newId(): string;
+  /** Asks Claude Code once for the plan usage windows (architecture.md § Context meter); without it no plan usage is read, as in tests. */
+  claudeUsage?(): Promise<{ windows: UsageWindow[] } | { error: string }>;
+  /** Hears a title Claude Code gave the session. */
+  providerTitle?(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
+  log(line: string, level?: LogLevel): void;
+}
+
+/** A sent message slower than this, from its queueing to its outcome, gets a warning in the server log. */
+export const SLOW_SEND_MS = 3_000;
+
+/**
+ * The server log's line for a sent message (operator decision 2026-11-25): a warning when it took over `SLOW_SEND_MS` or its text was not seen in
+ * the input box, else a debug line, since the conversation already shows each message.
+ */
+export function sentLine(steps: InputSteps, now: number): { line: string; level: LogLevel } {
+  const total = now - steps.queuedAt;
+  const recorded = steps.enterAt === null || steps.confirmedAt === null ? null : steps.confirmedAt - steps.enterAt;
+
+  if (total > SLOW_SEND_MS) {
+    return { line: `message sent, but slowly (${seconds(total)}; ${recorded === null ? "Claude Code's transcript has not shown it yet" : `Claude Code took ${seconds(recorded)} to record it`})`, level: 'warn' };
+  }
+
+  if (steps.echoAt === null) {
+    return { line: 'message sent, but its text was not seen in the input box', level: 'warn' };
+  }
+
+  return { line: `message sent in ${seconds(total)}`, level: 'debug' };
+}
+
 /** Claude's transcript, screen and guarded terminal input, isolated from the shared conversation service. */
 export class ClaudeConversationAdapter implements ConversationAdapter {
   readonly #readers = new Map<string, Reader>();
@@ -49,7 +91,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   /** Each shown session's context reading, with the transcript it reads, found again only when the Claude session ID changes. */
   readonly #contexts = new Map<string, { nativeSessionId: string; path: string | null; reader: TranscriptContext }>();
   readonly #ansiTheme: boolean;
-  constructor(private readonly deps: ConversationServiceDeps, private readonly changed: ConversationChanged) {
+  constructor(private readonly deps: ClaudeConversationDeps, private readonly changed: ConversationChanged) {
     this.#ansiTheme = ansiTheme(deps.claudeConfig);
   }
   supports(session: Session): boolean { return session.codeMode === true; }
@@ -145,8 +187,11 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       await this.#sleep(TURN_END_POLL_MS);
     }
   }
-  send(session: Session, _message: ConversationMessage, text: string, done: (outcome: InputOutcome) => void, guard: SendGuard): void { void this.#input(session).send(text, done, guard); }
-  resolve(message: ConversationMessage, text: string, done: (outcome: InputOutcome) => void, guard: ResolveGuard): void {
+  send(session: Session, _message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {
+    const { steps, ...rest } = guard;
+    void this.#input(session).send(text, done, { ...rest, ...(steps === undefined ? {} : { steps: (typed: InputSteps) => steps({ text: (now) => stepsText(typed, now), sent: (now) => sentLine(typed, now) }) }) });
+  }
+  resolve(message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: ResolveGuard): void {
     const session = this.deps.store.sessions.session(message.sessionId);
     if (session === null || message.pastedAt === null || message.launch == null) { done({delivery:'not-sent',error:message.pastedAt === null ? RESTARTED_UNTYPED : RESTARTED}); return; }
     void this.#input(session).resolve(text, message.pastedAt, done, RESTARTED, guard);

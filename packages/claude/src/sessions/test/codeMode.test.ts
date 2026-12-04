@@ -5,14 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PERMISSION_PROMPT, START_PROMPT } from '../../view.js';
 import type { Session, StartAction } from '@switchboard/core';
 import { HolderError } from '@switchboard/holder';
-import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
+import type { HolderAccess, HolderLookup, SessionEntry, SpawnRequest } from '@switchboard/holder';
 import {
   CODE_MODE_IDLE_MS,
   CodeModeRunner,
   HOOKS_REQUIRED,
   LINK_PROMPT,
   PANEL_PROMPT,
-  claudeFile,
   codeModeEnvironment,
   codeModeEvidence,
   codeModePrompt,
@@ -25,7 +24,7 @@ import {
   showsStartPrompt,
   transcriptLaunch,
 } from '../codeMode.js';
-import type { CodeModeRunnerDeps, HolderAccess, HolderLookup } from '../codeMode.js';
+import type { CodeModeRunnerDeps } from '../codeMode.js';
 import { conversationRules } from '../conversationRules.js';
 
 const fixture = (name: string): { head: string; text: string } => JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'codemode', `${name}.json`), 'utf8')) as { head: string; text: string };
@@ -226,12 +225,6 @@ describe('Code Mode command', () => {
     expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, { codeMode: false, contract: 'Report with …' }).at(-1)).toBe('{"viewMode":"focus","tui":"default"}');
   });
 
-  it('runs claude.exe on Windows when the path names no extension', () => {
-    expect(claudeFile('claude', 'win32')).toBe('claude.exe');
-    expect(claudeFile('C:/x.y/claude', 'win32')).toBe('C:/x.y/claude.exe');
-    expect(claudeFile('C:/bin/claude.exe', 'win32')).toBe('C:/bin/claude.exe');
-    expect(claudeFile('claude', 'linux')).toBe('claude');
-  });
 });
 
 describe('codeModeEvidence', () => {

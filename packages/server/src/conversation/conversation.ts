@@ -1,15 +1,15 @@
 import type { LogLevel } from '@switchboard/core';
-import { MAX_MESSAGE_CHARS, plainError, REFUSAL, RepeatedLog, seconds, SESSION_ENDED } from '@switchboard/core';
+import { MAX_MESSAGE_CHARS, plainError, REFUSAL, RepeatedLog, SESSION_ENDED } from '@switchboard/core';
 import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switchboard/core';
 import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, ProviderSessionView, Store } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, RefusalCode, ViewSettings } from '@switchboard/core';
-import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers } from '@switchboard/conversation';
+import { ArtifactFolder, ConversationLog, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers } from '@switchboard/conversation';
 import type { UsageWindow } from '@switchboard/conversation';
 import type { CardDraft, CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
 import type { MessageAnswer } from '@switchboard/core';
 import { carriedCards, dismissedAt, questionIndex, questionsSince } from './questions.js';
-import { promptInput, readPrompt, samePrompt, screenRows, stepsText, TYPING_PAUSE_MS } from '@switchboard/conversation';
+import { promptInput, readPrompt, samePrompt, screenRows, TYPING_PAUSE_MS } from '@switchboard/conversation';
 import type { QuestionsView } from '@switchboard/protocol';
 import { ARTIFACT, HELLO, LIST, MESSAGE, NEEDS, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
 import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
@@ -25,7 +25,7 @@ import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND 
 import { operationKey, record, repeated } from '../routes/operations.js';
 import type { ReplyTo } from '../routes/http.js';
 import type { StreamEvent } from '@switchboard/core/event';
-import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationChange, InputOutcome, InputSteps, PromptKey, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
+import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, PromptKey, ReadHeldScreen, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
 import { SESSION_RELAUNCHED } from '../runtime.js';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
@@ -44,7 +44,6 @@ import { GONE_ITEM, NOT_IN_SESSION, outOfScope, pageClosed, scopeChanged } from 
 import type { PageScope, PageScopes } from '../access/pageScopes.js';
 import { ClaudeConversationAdapter } from './claudeConversation.js';
 import { SessionTitles } from './sessionTitles.js';
-import type { ConversationAdapter, ConversationChanged, DeliveryOutcome, NativeRequest } from './conversationAdapter.js';
 export { ansiTheme, claudePaths } from './claudeConversation.js';
 
 export type { CardDraftView, QuestionsView } from '@switchboard/protocol';
@@ -214,18 +213,6 @@ export function itemView(item: ({ type: 'message' } & ConversationMessage) | ({ 
   return { ...reply, primaryResponse: primaryResponse ?? null, provisional: !inTranscript(item), unread: seenAt === null && countsUnread(reply) };
 }
 
-/** A screen read of a held session from the holder; null when the holder is not connected or does not serve snapshots. */
-export type ReadHeldScreen = (session: string, scrollback: number) => Promise<{ data: string; cols: number; rows: number; rev: number; keyAt?: number | null } | null>;
-
-/** Typing into held sessions (architecture.md § Typing a message): the runtime's input reservation and the holder's `write`. */
-export interface HeldInput {
-  reserve(sessionId: string, launch: string | null): Promise<{ release(): void } | { refused: string }>;
-  /** With `ifRev`, a snapshot's revision, the holder types only while the screen is still the one read. */
-  write(session: string, data: string, ifRev?: number): Promise<{ rev: number }>;
-  /** Why the holder cannot take `write`, as one from an older build cannot; null when it can. */
-  cannotType(): string | null;
-}
-
 /** An earlier session of a page's dropdown entry (architecture.md § Web page), which the page can open read-only. */
 export interface SessionEntry {
   sessionId: string;
@@ -265,7 +252,8 @@ const RESTARTED_UNTYPED = 'The server restarted before typing the message. Send 
 const CARD_GONE = 'That card is no longer in the conversation.';
 
 export interface ConversationServiceDeps {
-  adapters?(changed: ConversationChanged): ConversationAdapter[];
+  /** The adapters besides Claude's, given where they write each session's conversation. */
+  adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink): ConversationAdapter[];
   store: Store;
   /** The server's running operations: each typed message runs under it from when it is stored until its outcome (architecture.md § Server lifecycle). */
   activity: Activity;
@@ -336,28 +324,6 @@ export interface ConversationServiceDeps {
 /** How long the server gathers a session's changes before it sends its windows the questions again. */
 export const QUESTIONS_SETTLE_MS = 40;
 
-/** A sent message slower than this, from its queueing to its outcome, gets a warning in the server log. */
-export const SLOW_SEND_MS = 3_000;
-
-/**
- * The server log's line for a sent message (operator decision 2026-11-25): a warning when it took over `SLOW_SEND_MS` or its text was not seen in
- * the input box, else a debug line, since the conversation already shows each message.
- */
-export function sentLine(steps: InputSteps, now: number): { line: string; level: LogLevel } {
-  const total = now - steps.queuedAt;
-  const recorded = steps.enterAt === null || steps.confirmedAt === null ? null : steps.confirmedAt - steps.enterAt;
-
-  if (total > SLOW_SEND_MS) {
-    return { line: `message sent, but slowly (${seconds(total)}; ${recorded === null ? "Claude Code's transcript has not shown it yet" : `Claude Code took ${seconds(recorded)} to record it`})`, level: 'warn' };
-  }
-
-  if (steps.echoAt === null) {
-    return { line: 'message sent, but its text was not seen in the input box', level: 'warn' };
-  }
-
-  return { line: `message sent in ${seconds(total)}`, level: 'debug' };
-}
-
 /** Sends an event of the page's stream, through its declaration. */
 type Send = <N extends string, T>(event: StreamEvent<N, T>, payload: NoInfer<T>) => void;
 
@@ -387,7 +353,10 @@ export class ConversationService {
     // Shared with the runtime; made now, so retention carries unresolved questions from the first item it deletes.
     questionIndex(deps.store, deps.now);
     this.#titles = new SessionTitles({ projectsDir: deps.projectsDir, ...(deps.codexHome === undefined ? {} : { codexHome: deps.codexHome }), now: deps.now });
-    this.#adapters = [new ClaudeConversationAdapter(deps, (id, change) => this.#changed(id, change)), ...(deps.adapters?.((id, change) => this.#changed(id, change)) ?? [])];
+    const changed: ConversationChanged = (id, change) => this.#changed(id, change);
+    const sink = (session: Session): ConversationSink =>
+      new ConversationLog(session.id, session.workItemId, { store: this.deps.store.conversations, now: () => this.deps.now(), newId: () => this.deps.newId(), log: (line, level) => this.deps.log(line, level), onChange: (change) => changed(session.id, change) });
+    this.#adapters = [new ClaudeConversationAdapter(deps, changed), ...(deps.adapters?.(changed, sink) ?? [])];
 
     for (const message of deps.store.conversations.openMessages()) {
       this.#leftOpen.set(message.sessionId, [...(this.#leftOpen.get(message.sessionId) ?? []), message]);
@@ -2171,7 +2140,7 @@ export class ConversationService {
   /** Ends the send of each typed message this server is sending, by message ID, once its outcome is in. */
   readonly #sending = new Map<string, () => void>();
   /** Each typed message's input steps, from its typing's end until its outcome is logged. */
-  readonly #steps = new Map<string, InputSteps>();
+  readonly #steps = new Map<string, DeliverySteps>();
   readonly #repeated = new RepeatedLog((line, level) => this.deps.log(line, level), () => this.deps.now());
 
   /**
@@ -2190,12 +2159,12 @@ export class ConversationService {
     const session = `session ${message.sessionId}`;
 
     if (message.delivery === 'sent') {
-      const sent = sentLine(steps, now);
+      const sent = steps.sent(now);
 
       this.deps.log(`${session}: ${sent.line}`, sent.level);
     }
 
-    this.deps.log(`${session}: message ${id} ${message.delivery === 'sent' ? 'sent' : outcome.delivery}, steps: ${stepsText(steps, now)}`, 'debug');
+    this.deps.log(`${session}: message ${id} ${message.delivery === 'sent' ? 'sent' : outcome.delivery}, steps: ${steps.text(now)}`, 'debug');
   }
 
   /**
