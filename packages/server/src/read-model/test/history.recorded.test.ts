@@ -1,5 +1,4 @@
 import type { FlowEvent, HistoryEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
-import { MESSAGES } from '@switchboard/core';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The recorded times and their words are in the zone the fixture was recorded in, whatever the machine's. The zone is set before the modules
@@ -7,7 +6,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 const zone = process.env['TZ'];
 process.env['TZ'] = 'America/New_York';
 
-const { DEFAULT_SETTINGS, Store, handle, parsePlaybook, reportTools } = await import('@switchboard/core');
+const { DEFAULT_SETTINGS, MESSAGES, Store, handle, parsePlaybook, reportTools } = await import('@switchboard/core');
 const { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } = await import('@switchboard/claude');
 const { BUILT_IN_PROVIDERS } = await import('../../runtime.js');
 const { historyView } = await import('../history.js');
