@@ -107,7 +107,51 @@ describe('server entry point', () => {
 
   it('starts the server again on server.js supervise when it is killed, not when it restarts onto a new build or is stopped with --stop, runs one supervisor per Switchboard folder, and stops when asked', async () => {
     mkdirSync(switchboardFolderOf(home), { recursive: true });
-    writeFileSync(serverBundlePath(home), `import(${JSON.stringify(pathToFileURL(main).href)});\n`);
+    const ready = join(home, 'allow-server-start');
+    const cancel = join(home, 'cancel-server-start');
+    const clock = join(home, 'supervisor-clock.mjs');
+    const requested = join(home, 'supervisor-clock-requested');
+    const checked = join(home, 'supervisor-clock-checked');
+    const restartDelayMs = 15_000;
+    const checkMs = 50;
+    const checkAt = async (step: 'slow-start' | 'crash' | 'stopped'): Promise<void> => {
+      writeFileSync(`${requested}-${step}`, '');
+      await until(() => existsSync(`${checked}-${step}`) ? true : null);
+    };
+    // Hold the first start before it takes the lock to model a slow runner. An unexpected start after the stop exits before serving.
+    writeFileSync(serverBundlePath(home), `
+import { existsSync } from 'node:fs';
+import { setTimeout } from 'node:timers/promises';
+const cancelled = () => existsSync(${JSON.stringify(cancel)}) || existsSync(${JSON.stringify(`${requested}-stopped`)});
+while (!existsSync(${JSON.stringify(ready)}) && !cancelled()) await setTimeout(25);
+if (!cancelled()) await import(${JSON.stringify(pathToFileURL(main).href)});
+`);
+    // Only the supervisor gets this preload. Detached servers drop NODE_OPTIONS and use the real clock.
+    writeFileSync(clock, `
+import { existsSync, writeFileSync } from 'node:fs';
+const now = Date.now;
+const began = now() - ${restartDelayMs};
+let step;
+let acknowledged;
+Date.now = () => {
+  if (step === 'stopped') return now() + ${2 * restartDelayMs + 1};
+  if (step === 'crash') return now();
+  return began + (step === 'slow-start' ? 6_000 : 0);
+};
+// Select the clock before a poll and acknowledge it when the completed poll schedules its next wait.
+const schedule = globalThis.setTimeout;
+globalThis.setTimeout = (callback, ms, ...args) => {
+  if (ms !== ${checkMs}) return schedule(callback, ms, ...args);
+  if (step !== acknowledged) {
+    writeFileSync(${JSON.stringify(checked)} + '-' + step, '');
+    acknowledged = step;
+  }
+  return schedule(() => {
+    step = ['stopped', 'crash', 'slow-start'].find((name) => existsSync(${JSON.stringify(requested)} + '-' + name));
+    callback(...args);
+  }, ms);
+};
+`);
 
     const usage = await start('supervise', '--grace-ms=soon').exited;
 
@@ -115,15 +159,16 @@ describe('server entry point', () => {
     expect(usage.stderr).toMatch(/^Usage: server\.js supervise \[--config=<dir>\]/);
 
     // The supervisor passes the serving flags on, here those that keep the test's servers off the fixed ports.
-    const checkMs = 100;
-    // A restart delay long enough for a started server to take the lock, which takes 6 seconds on a slow runner: a check that finds no server while
-    // it waits logs so, which starts() counts, and a start after the delay would find the first server running.
-    const supervisor = start('supervise', '--grace-ms=0', `--check-ms=${checkMs}`, '--restart-delay-ms=15000');
-    // What the supervisor did not do shows only after it had the chance: five of its checks.
-    const fiveChecks = () => new Promise((done) => setTimeout(done, 5 * checkMs));
+    const supervisor = startWith({ NODE_OPTIONS: `--import=${pathToFileURL(clock).href}` }, 'supervise', '--grace-ms=0', `--check-ms=${checkMs}`, `--restart-delay-ms=${restartDelayMs}`);
     const log = (): string => (existsSync(serverLogPath(home)) ? readFileSync(serverLogPath(home), 'utf8') : '');
+    const starts = (): number => log().split('\n').filter((line) => /supervisor: (no server is running; starting one|the server stopped without server\.js --stop; starting it again)/.test(line)).length;
 
     try {
+      await until(() => (log().includes('the server is not running; starting it again 15 seconds after the last start') ? true : null));
+      await checkAt('slow-start');
+      expect(record()).toBeNull();
+      expect(starts()).toBe(1);
+      writeFileSync(ready, '');
       const first = await recorded();
 
       expect(first.pid).not.toBe(supervisor.child.pid);
@@ -136,6 +181,7 @@ describe('server entry point', () => {
       // A forced exit is a crash: the supervisor starts the server again. A new server is told by its record's token, since Windows can give it the
       // killed server's pid.
       process.kill(first.pid, 'SIGKILL');
+      await checkAt('crash');
 
       const again = await until(() => {
         const found = record();
@@ -145,26 +191,28 @@ describe('server entry point', () => {
 
       expect(await status(again)).toBe(200);
       expect(log()).toContain('supervisor: the server stopped without server.js --stop; starting it again');
+      expect(starts()).toBe(2);
 
       // A restart onto a new build hands over to a successor; the supervisor starts no server of its own meanwhile.
-      const starts = (): number => log().split('\n').filter((line) => /supervisor: (no server is running; starting one|the server stopped without server\.js --stop; starting it again|the server is not running; starting it again)/.test(line)).length;
-      const before = starts();
+      const beforeRestart = log().length;
       const restarted = await start('restart').exited;
 
       expect(restarted.code).toBe(0);
-      await fiveChecks();
-      expect(starts()).toBe(before);
-      expect(log()).not.toContain('a second start found the server already running');
+      expect((await recorded()).token).not.toBe(again.token);
 
       // A deliberate stop stays stopped.
       await stopAndWait();
       await until(() => (log().includes('was stopped on purpose (a client asked it to stop)') ? true : null));
-      await fiveChecks();
+      await checkAt('stopped');
+      expect(starts()).toBe(2);
       expect(record()).toBeNull();
-      expect(starts()).toBe(before);
 
       expect(await stopSupervisor(home)).toBe(true);
       expect((await supervisor.exited).code).toBe(0);
+      expect(record()).toBeNull();
+      expect(starts()).toBe(2);
+      expect(log().slice(beforeRestart)).not.toContain('supervisor: the server is not running; starting it again');
+      expect(log()).not.toContain('a second start found the server already running');
       expect(log()).toContain('supervisor: stopping: asked by server.js autostart');
 
       // After server.js autostart off, a supervisor its task had already launched exits once it holds its lock.
@@ -175,6 +223,7 @@ describe('server entry point', () => {
       expect(late).toMatchObject({ code: 0, stdout: 'server.js autostart off removed the supervisor; run server.js autostart on to turn it on again.\n' });
       expect(record()).toBeNull();
     } finally {
+      writeFileSync(cancel, '');
       await stopSupervisor(home).catch(() => false);
       await stopAndWait();
     }
