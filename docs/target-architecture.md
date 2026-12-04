@@ -306,6 +306,7 @@ interface ProviderKind {
   icon: ProviderIcon;                        // the mark in New session, the conversation picker, History
   settings: SettingsSchema<unknown>;         // default model and permission mode, program path, its own options
   launchOptions(settings: unknown, playbook: unknown): Result<LaunchOptions>; // R22: per-playbook mode and model
+  environment?: readonly string[];          // the shell variables the shared CLI sends with a report or a registration
   create(ports: ProviderPorts): ProviderRuntime;
 }
 
@@ -315,7 +316,7 @@ interface ProviderRuntime {
   models(): Promise<ModelCatalog>;           // R122
   questionReport: boolean;                   // its sessions ask with the question report tool, not in a reply (R70)
   instructions(session: Session, contract: string): string; // the contract and how to ask, as system prompt (R23)
-  restore(evidence: unknown): Promise<string | null>; // instructions again after compaction or resume
+  restore(session: Session | null, nativeSessionId: string, source: 'compact' | 'resume'): Promise<string | null>; // instructions again after compaction or resume; asked of every provider for an ID no session has (a fork not adopted yet)
   prepare(launch: LaunchInput): ProviderRecord; // IDs chosen before any spawn; no side effect
   start(session: Session): Promise<StartOutcome>; // started, waiting on a start prompt, unconfirmed, or failed (R41, R107)
   reconcile(sessions: readonly Session[]): Promise<readonly Reconciled[]>; // R43: never resend a prompt
@@ -325,7 +326,7 @@ interface ProviderRuntime {
   stop(target: StopTarget, reason: StopReason): Promise<StopOutcome>; // R40, R120: may run after Delete removed the row
   wake?(): Promise<void>;                    // on the server's timer: releases idle sessions (R39, R95), rechecking native activity first, and retries ends that failed
   localRoots?(session: Session): Promise<readonly string[]>; // folders beside the worktree its local file links may read; never on a paired device
-  register?(evidence: unknown): Promise<Result<Registration>>; // R81: Claude
+  register?(environment: Record<string, string>, add: (registration: Registration) => Result<void>): Promise<Result<void>>; // R81: Claude; adds in the same step as its last check, so two copies cannot both register
   close(): Promise<void>;                    // closes connections; never ends a session
 }
 
@@ -339,7 +340,7 @@ interface SessionOps {
   contextDetails?(): Promise<ContextDetails>;
   answer?(interactionId: string, revision: string, answer: unknown): Promise<Result<void>>; // R70, R107
   terminal?(): Promise<Result<TerminalRef>>; // Console and Open in terminal (R95, R109)
-  authorizeReport(environment: Record<string, string>): Result<void>; // R45, R78: the caller is this session, not a retired copy
+  authorizeReport?(environment: Record<string, string>): Result<void>; // R45, R78: the caller is this session, not a retired copy; a provider without it authorizes every caller
 }
 
 interface StopTarget {
@@ -370,7 +371,7 @@ Limits keep their shared reading (kind, window, reset, exactness, self-continuat
 
 ### 8.4 Reports and registration
 
-The `report` command stays shared and finds the running server without starting one. A report names its Switchboard session; the server resolves that session's provider and passes the caller's environment to its `authorizeReport` alone, so a Codex process that inherited Claude's variables is never judged by Claude's rules. Hooks are installed by `available()`'s provider, in its own format. Registration (R81) is the Claude provider's `register` behind the shared `register` command; the domain creates the work item.
+The `report` command stays shared and finds the running server without starting one. A report names its Switchboard session; the server resolves that session's provider and passes the caller's environment, only the variables the providers declare, to its `authorizeReport` alone, so a Codex process that inherited Claude's variables is never judged by Claude's rules. Hooks are installed by `available()`'s provider, in its own format. Registration (R81) is the Claude provider's `register` behind the shared `register` command; the domain creates the work item.
 
 ### 8.5 Conversation
 
