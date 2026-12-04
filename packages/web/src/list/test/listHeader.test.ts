@@ -9,6 +9,7 @@ import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { PROVIDERS, serverAnswer } from '../../test/pageFixtures.js';
 
 import { menuRows, FakeSource, listRow, listGroup, github, zoho, header, notice, orphans, closed, posts, answers, root, reloads, start, flush, click, review, hello } from './listHeaderFixtures.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 describe('the list header (architecture.md § Web page)', () => {
   it("draws each source kind's logo, grey while off, with the server's tooltip, and a plug for a kind without a logo", () => {
@@ -264,7 +265,7 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
     root.replaceChildren();
 
-    const second = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => new Date(2026, 10, 21, 12).getTime() });
+    const second = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => new Date(2026, 10, 21, 12).getTime() });
     const stream = FakeSource.last!;
 
     searchHello(stream);

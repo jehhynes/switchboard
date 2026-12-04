@@ -6,6 +6,7 @@ import type { DiffModule } from '../../diff/types.js';
 import { LINK_ANSWER_MS, startPage } from '../../main.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -171,7 +172,7 @@ describe('web links with the browser pane', () => {
 
       return { status, ok: status === 200, json: async () => (status === 200 ? serverAnswer(url, init) : { error: 'The Chrome pane is not connected.' }) } as unknown as Response;
     });
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, standalone: () => options.installed, local: options.local ?? true, openUrl: (url) => opened.push(url), toExtension: options.toExtension ?? (async () => ({ ok: true })) });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, standalone: () => options.installed, local: options.local ?? true, openUrl: (url) => opened.push(url), toExtension: options.toExtension ?? (async () => ({ ok: true })) });
     const source = FakeSource.last!;
     const scope = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
     const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null };
@@ -355,7 +356,7 @@ describe('local file tabs', () => {
 
       return { status, ok: status === 200, headers: { get: (name: string) => (name === 'ETag' ? etag : null) }, json: async () => answer.body } as unknown as Response;
     });
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module, local, filePollMs });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module, local, filePollMs });
     const source = FakeSource.last!;
     const scope = (scopeGen = 3) => ({ kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' });
     const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null };

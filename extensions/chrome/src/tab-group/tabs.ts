@@ -1,4 +1,4 @@
-import { linkKinds } from '@switchboard/core/linkKinds';
+import type { LinkKinds } from '@switchboard/core/linkKinds';
 
 const LOOPBACK_PAGE = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/;
 
@@ -8,11 +8,8 @@ export const GROUP_TITLE = 'Switchboard';
 /** The longest link the page may ask the extension to open. */
 export const MAX_LINK = 2_048;
 
-/**
- * The kind of page a tab shows, which one tab of the Switchboard group holds: the ID of the registered link kind that matches the URL, else
- * the host and first path segment, such as `desk.zoho.com/agent` or `forum.example.com/t`. Null for a URL that is not http(s).
- */
-export function tabKind(url: string): string | null {
+/** The URL parsed, or null when it is not an http or https URL. */
+function webUrl(url: string): URL | null {
   let parsed: URL;
 
   try {
@@ -21,12 +18,22 @@ export function tabKind(url: string): string | null {
     return null;
   }
 
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+  return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed : null;
+}
+
+/**
+ * The kind of page a tab shows, which one tab of the Switchboard group holds: the ID of the first of `kinds` that matches the URL, else
+ * the host and first path segment, such as `desk.zoho.com/agent` or `forum.example.com/t`. Null for a URL that is not http(s).
+ */
+export function tabKind(kinds: LinkKinds, url: string): string | null {
+  const parsed = webUrl(url);
+
+  if (parsed === null) {
     return null;
   }
 
   // The parsed URL has its host lowercased, which link kinds expect.
-  const registered = linkKinds.all().find(([, kind]) => kind.match(parsed.href) !== null);
+  const registered = kinds.all().find(([, kind]) => kind.match(parsed.href) !== null);
 
   if (registered !== undefined) {
     return registered[0];
@@ -90,10 +97,10 @@ export interface Tabs {
 /**
  * Opens a link the web page asked for in the Switchboard tab group, one tab per kind: the group's tab of the link's kind loads it, or only comes
  * to the front when it already shows it, and otherwise a new tab joins the group, which is made in the last focused window when no window has
- * one. Returns what it did.
+ * one. Returns what it did. `kinds` tell the link's kind.
  */
-export async function openLink(tabs: Tabs, url: string): Promise<'shown' | 'loaded' | 'opened'> {
-  const kind = tabKind(url);
+export async function openLink(kinds: LinkKinds, tabs: Tabs, url: string): Promise<'shown' | 'loaded' | 'opened'> {
+  const kind = tabKind(kinds, url);
 
   if (kind === null) {
     throw new Error(`Not an http or https link: ${url}`);
@@ -102,7 +109,7 @@ export async function openLink(tabs: Tabs, url: string): Promise<'shown' | 'load
   const windowId = await tabs.window();
   const group = await tabs.group(windowId);
   // A site such as Zoho Desk redirects a link to another address, so a grouped tab's kind is the one recorded, not its address's.
-  const old = group?.tabs.find((tab) => (tab.kind ?? tabKind(tab.url)) === kind);
+  const old = group?.tabs.find((tab) => (tab.kind ?? tabKind(kinds, tab.url)) === kind);
 
   if (group !== null && old !== undefined) {
     const same = old.url === url;
@@ -129,7 +136,7 @@ export async function openLink(tabs: Tabs, url: string): Promise<'shown' | 'load
  * instead of making its own. A failed run does not stop the next. A link whose turn comes after `deadline` is refused unopened, because the
  * page has stopped waiting and opened it itself.
  */
-export function linkOpener(tabs: Tabs, now: () => number = Date.now): (url: string, deadline?: number) => Promise<'shown' | 'loaded' | 'opened'> {
+export function linkOpener(kinds: LinkKinds, tabs: Tabs, now: () => number = Date.now): (url: string, deadline?: number) => Promise<'shown' | 'loaded' | 'opened'> {
   let last: Promise<unknown> = Promise.resolve();
 
   return (url, deadline = Infinity) => {
@@ -138,7 +145,7 @@ export function linkOpener(tabs: Tabs, now: () => number = Date.now): (url: stri
         throw new Error('The page stopped waiting for this link.');
       }
 
-      return openLink(tabs, url);
+      return openLink(kinds, tabs, url);
     };
     const run = last.then(one, one);
 
@@ -167,7 +174,7 @@ export function linkRequest(message: unknown): LinkRequest | null {
 
   const { url, until } = message as { url?: unknown; until?: unknown };
 
-  return { type, url: typeof url === 'string' && url.length <= MAX_LINK && tabKind(url) !== null ? url : null, until: typeof until === 'number' && Number.isFinite(until) ? until : null };
+  return { type, url: typeof url === 'string' && url.length <= MAX_LINK && webUrl(url) !== null ? url : null, until: typeof until === 'number' && Number.isFinite(until) ? until : null };
 }
 
 /**

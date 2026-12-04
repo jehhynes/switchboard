@@ -2,8 +2,8 @@ import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { answers, serverBundlePath, serverLogPath, lockAddress, logLine, reportTools, reportUsage, switchboardFolderOf, usageLine } from '@switchboard/core';
 import type { LogLevel } from '@switchboard/core';
-import { linkKinds } from '@switchboard/core/linkKinds';
-import { githubIssue, githubPullRequest } from '@switchboard/github/links';
+import { linkKindRegistry } from '@switchboard/core/linkKinds';
+import { githubLinkKinds } from '@switchboard/github/links';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { ATTACH_TIMEOUT_MS, BUILT_IN_PROVIDERS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, handledBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, registerTitle, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody } from '@switchboard/server';
@@ -754,7 +754,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   const configDir = loaded.dir;
-  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ home, configDir, log, ...(codeModeIdle === null ? {} : { codeModeIdleMs: Number(codeModeIdle) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
+  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ home, configDir, log, linkKinds: LINK_KINDS, ...(codeModeIdle === null ? {} : { codeModeIdleMs: Number(codeModeIdle) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
 
   if ('existing' in result) {
     log(`server: a second start found the server already running on port ${result.existing.port}; it exited`, 'debug');
@@ -808,12 +808,11 @@ process.on('unhandledRejection', (error) => {
 dropColourOverrides(process.env);
 
 // The link kinds, in the order a URL is tried, for the server and its snapshot worker.
-linkKinds.add('github-pull-request', githubPullRequest);
-linkKinds.add('github-issue', githubIssue);
+const LINK_KINDS = linkKindRegistry(githubLinkKinds);
 
 // The server runs its own bundle again as its snapshot worker (architecture.md § Server lifecycle).
 if (isSnapshotWorker()) {
-  runSnapshotWorker(BUILT_IN_PROVIDERS);
+  runSnapshotWorker(BUILT_IN_PROVIDERS, LINK_KINDS);
 } else {
   void main(process.argv.slice(2))
     .then((code) => {

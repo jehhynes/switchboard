@@ -7,6 +7,7 @@ import type { SearchView } from '../listHeader.js';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { PROVIDERS, serverAnswer } from '../../test/pageFixtures.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 export class FakeSource {
   static last: FakeSource | null = null;
@@ -69,7 +70,7 @@ export const closed = (): SearchView => ({ open: false, query: '', filter: '', r
 
       return { status: answer.status, ok: answer.status === 200, json: async () => answer.body, text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, reload: () => void reloads++, ...(local === undefined ? {} : { local }) });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, reload: () => void reloads++, ...(local === undefined ? {} : { local }) });
 
     return { page, source: FakeSource.last! };
   };

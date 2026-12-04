@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { linkKindRegistry } from '@switchboard/core/linkKinds';
+import { githubLinkKinds } from '@switchboard/github/links';
 import { startBackground } from '../../background.js';
 import { startExternal } from '../../external.js';
 import { githubHandlers } from '../../github/background.js';
@@ -51,7 +53,7 @@ describe('background handlers', () => {
       throw new Error(`Unexpected fetch: ${url}`);
     });
     vi.stubGlobal('fetch', fetch);
-    startExternal(startBackground(githubHandlers));
+    startExternal(startBackground(githubHandlers), linkKindRegistry(githubLinkKinds));
     expect(fetch).not.toHaveBeenCalled();
     expect(runtime).toHaveLength(1);
     expect(external).toHaveLength(1);

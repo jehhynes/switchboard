@@ -4,7 +4,7 @@ import { folderKey, isAdhocSource, isScheduleSource } from '@switchboard/core/bu
 import type { RowActionId } from '@switchboard/core/rowRoutes';
 import { waitsOnLimit } from '@switchboard/core/limit';
 import { knownLinkView } from '@switchboard/core/linkKinds';
-import type { LinkContext } from '@switchboard/core/linkKinds';
+import type { LinkContext, LinkKinds } from '@switchboard/core/linkKinds';
 import { timeAt } from '@switchboard/core/time';
 import type { Group } from '@switchboard/core/group';
 import type { Notice, NoticeAction } from './notices.js';
@@ -867,15 +867,15 @@ export function linkContext(ticket: { source: string }, keys: RepoKeys | undefin
   return { label, repoKey: (repo, number) => ({ key: issueKey(ticket.source, repo, number, keys, true), defaultRepository: sourceOfDefaultRepository(ticket.source, repo, keys, true) !== undefined }) };
 }
 
-/** The row's links of a registered kind, such as `PR #<n>` and {@link issueKey}, as the row's menu names them (PRD R52). */
-export function linkedKeys(entry: WorkItemView | PoolView, repoKeys?: RepoKeys): string[] {
-  const keys = entry.links.flatMap((link) => knownLinkView(link.target, linkContext(entry.ticket, repoKeys, link.label))?.rowLabel ?? []);
+/** The row's links of one of `kinds`, such as `PR #<n>` and {@link issueKey}, as the row's menu names them (PRD R52). */
+export function linkedKeys(entry: WorkItemView | PoolView, kinds: LinkKinds, repoKeys?: RepoKeys): string[] {
+  const keys = entry.links.flatMap((link) => knownLinkView(kinds, link.target, linkContext(entry.ticket, repoKeys, link.label))?.rowLabel ?? []);
 
   // A link to the ticket itself repeats its key.
   return [...new Set(keys)].filter((key) => key !== shownKey(entry.ticket, repoKeys));
 }
 
 /** What Go to Work Item matches besides the title and branch: the key, linked pull requests and issues, playbook and group (PRD R63). */
-export function searchDescription(entry: WorkItemView | PoolView, group: RowGroup, namespaces: Record<string, string>, repoKeys?: RepoKeys): string {
-  return [shownKey(entry.ticket, repoKeys), ...linkedKeys(entry, repoKeys), playbookText(entry, namespaces), GROUP_TITLES[group]].filter((part) => part !== '').join(' · ');
+export function searchDescription(entry: WorkItemView | PoolView, group: RowGroup, namespaces: Record<string, string>, kinds: LinkKinds, repoKeys?: RepoKeys): string {
+  return [shownKey(entry.ticket, repoKeys), ...linkedKeys(entry, kinds, repoKeys), playbookText(entry, namespaces), GROUP_TITLES[group]].filter((part) => part !== '').join(' · ');
 }

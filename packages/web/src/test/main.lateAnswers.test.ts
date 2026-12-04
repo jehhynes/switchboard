@@ -3,6 +3,7 @@ import { startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { listGroup, listRow, message, sendAnswer, reply, session, scope, FakeSource, serverAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
+import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page against late answers', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -32,7 +33,7 @@ describe('the page against late answers', () => {
 
       return held.test(url) ? new Promise<Response>((resolve) => pending.push({ url, resolve: (answer) => resolve(reply(answer)) })) : Promise.resolve(reply({ status: 200, body: serverAnswer(url, init) }));
     });
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
 
     return { page, source: FakeSource.last! };
   };

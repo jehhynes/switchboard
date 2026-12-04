@@ -2,7 +2,7 @@ import type { PageRow } from '@switchboard/protocol';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
 import { FRAME_HOLES_MAX, frameUrl as sharedFrameUrl } from '@switchboard/core/embedding';
 import type { FrameHole, FrameLayers, FrameReport, PageMessage } from '@switchboard/core/embedding';
-import { knownLinkView, type LinkContext, type LinkView } from '@switchboard/core/linkKinds';
+import { knownLinkView, type LinkContext, type LinkKinds, type LinkView } from '@switchboard/core/linkKinds';
 
 /** Must match the key-derived ID verified by extensions/chrome/src/test/manifest.test.ts. */
 export const IFRAME_EXTENSION_ID = BROWSER_EXTENSION_ID;
@@ -62,11 +62,11 @@ export interface FrameLink {
 const tabContext = (label: string): LinkContext => ({ label, repoKey: (repo, number) => ({ key: `${repo}#${number}`, defaultRepository: false }) });
 
 /**
- * A link's tab from its URL and its own name, the site's host without one: a link of a registered kind is labelled as its view says, such as
+ * A link's tab from its URL and its own name, the site's host without one: a link of one of `kinds` is labelled as its view says, such as
  * `#<n>` for a GitHub issue or pull request; a ticket of another `source` its key without the source's prefix, `4521` for `zoho 4521`; any
  * other link its name.
  */
-export function frameLink(url: string, name: string, source?: { kind: string; ticket: string }): FrameLink {
+export function frameLink(kinds: LinkKinds, url: string, name: string, source?: { kind: string; ticket: string }): FrameLink {
   let named = name.trim();
 
   if (named === '' || named === url) {
@@ -84,7 +84,7 @@ export function frameLink(url: string, name: string, source?: { kind: string; ti
   } catch {
     // An unparsable URL matches as written.
   }
-  const view = knownLinkView(parsed, tabContext(named));
+  const view = knownLinkView(kinds, parsed, tabContext(named));
 
   if (view !== null) {
     return { url, label: view.tabLabel, name: named, icon: { glyph: view.glyph, color: view.color } };
@@ -93,10 +93,10 @@ export function frameLink(url: string, name: string, source?: { kind: string; ti
   return source === undefined ? { url, label: named, name: named, icon: null } : { url, label: source.ticket.replace(/^\S+ (?=\S)/, ''), name: named, icon: { source: source.kind } };
 }
 
-/** The work item's link tabs: its ticket's, then each attached web link's, once each. */
-export function frameLinks(row: PageRow | null): FrameLink[] {
+/** The work item's link tabs: its ticket's, then each attached web link's, once each, named by `kinds`. */
+export function frameLinks(kinds: LinkKinds, row: PageRow | null): FrameLink[] {
   if (row === null) return [];
-  const links = [frameLink(row.url, row.ticket, { kind: row.sourceKind, ticket: row.ticket }), ...row.links.map((link) => frameLink(link.url, link.label))];
+  const links = [frameLink(kinds, row.url, row.ticket, { kind: row.sourceKind, ticket: row.ticket }), ...row.links.map((link) => frameLink(kinds, link.url, link.label))];
   return links.filter((link, i) => frameUrl(link.url) && links.findIndex((one) => one.url === link.url) === i);
 }
 
@@ -176,6 +176,8 @@ export function isLinkSet(value: unknown): value is LinkSet {
 const LINK_SETS_KEPT = 30;
 
 export interface IframeBrowserDeps {
+  /** The link kinds that name the link tabs. */
+  linkKinds: LinkKinds;
   send(message: Record<string, unknown>): Promise<unknown>;
   changed(becameReady?: boolean): void;
   external(url: string): void;
@@ -236,13 +238,13 @@ export class IframeBrowser {
     if (item !== this.#item) {
       this.#discard();
       this.#closed.clear();
-      this.#links = frameLinks(row);
+      this.#links = frameLinks(this.deps.linkKinds, row);
       this.#item = item;
       this.#url = (review ? row?.links.find((link) => link.kind === 'pr' && frameUrl(link.url))?.url : undefined) ?? this.#links[0]?.url ?? '';
       const kept = item === null ? undefined : this.#kept.get(item);
       if (kept !== undefined) this.#apply(kept);
     } else {
-      for (const link of frameLinks(row)) if (!this.#links.some((one) => one.url === link.url)) this.#links.push(link);
+      for (const link of frameLinks(this.deps.linkKinds, row)) if (!this.#links.some((one) => one.url === link.url)) this.#links.push(link);
     }
     this.#sync();
   }
@@ -275,7 +277,7 @@ export class IframeBrowser {
    * do not open (`follow`); the kept selection holds only while its tab is open.
    */
   #apply(set: LinkSet): void {
-    for (const one of set.open) if (frameUrl(one.url) && !this.#links.some((link) => link.url === one.url)) this.#links.push(frameLink(one.url, one.name));
+    for (const one of set.open) if (frameUrl(one.url) && !this.#links.some((link) => link.url === one.url)) this.#links.push(frameLink(this.deps.linkKinds, one.url, one.name));
     this.#closed = new Set(set.closed);
     for (const one of set.open) this.#closed.delete(one.url);
     if (this.tabs.some((link) => link.url === set.selected)) this.#url = set.selected;
@@ -360,7 +362,7 @@ export class IframeBrowser {
   /** Opens a link in its tab, adding one named `name` (`frameLink`) for a link the work item has none for; false without the extension. */
   open(url: string, item: number | null = this.#item, name = ''): boolean {
     if (!this.#available || !frameUrl(url)) return false;
-    if (!this.#links.some((link) => link.url === url)) this.#links.push(frameLink(url, name));
+    if (!this.#links.some((link) => link.url === url)) this.#links.push(frameLink(this.deps.linkKinds, url, name));
     this.#closed.delete(url);
     this.#sync();
     this.#url = url;
@@ -401,7 +403,7 @@ export class IframeBrowser {
     }
     if (this.#pending?.item === this.#item) {
       const url = this.#pending!.url;
-      if (!this.#links.some((link) => link.url === url)) this.#links.push(frameLink(url, ''));
+      if (!this.#links.some((link) => link.url === url)) this.#links.push(frameLink(this.deps.linkKinds, url, ''));
       this.#url = url;
     }
     this.#pending = null;

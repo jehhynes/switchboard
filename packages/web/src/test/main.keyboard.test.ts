@@ -4,6 +4,7 @@ import { startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { PAGE_ASSETS } from '@switchboard/web';
 import { serverAnswer } from './pageFixtures.js';
+import { LINK_KINDS } from './linkKinds.js';
 
 const css = PAGE_ASSETS['page.css']!.body;
 
@@ -33,6 +34,7 @@ const key = (target: HTMLElement, name: string, patch: KeyboardEventInit = {}): 
 const flush = async (): Promise<void> => { await new Promise((resolve) => setImmediate(resolve)); };
 const start = (groups: PageGroup[]): Source => {
   const page = startPage(root, {
+    linkKinds: LINK_KINDS,
     frame: drawAtOnce, now: () => 10_000,
     EventSource: Source as unknown as typeof EventSource,
     fetch: (async (url: string, init?: { body?: string }) => {

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { HistoryEvent, Session, Store as StoreType, WorkItemStatus } from '@switchboard/core';
 import { afterAll, describe, expect, it } from 'vitest';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 // The recorded times and their words are in the zone the fixture was recorded in, whatever the machine's. The zone is set before the modules
 // load, because their time formatters take it when they are created.
@@ -112,7 +113,7 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
   const held = [{ session: 's1', label: 'gh 7', workItemId: 1, key: 'gh 7', nativeSessionId: session.nativeSessionId, cwd: 'D:/git/app', state: session.state, idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false }];
   const snapshot = buildSnapshot(store, { ...inputs(), held }, BUILT_IN_PROVIDERS);
   const item = snapshot.workItems[0]!;
-  const list = listView(snapshot, T0, 'C:/w');
+  const list = listView(snapshot, T0, 'C:/w', LINK_KINDS);
   const main = mainControl(item);
   const history = store.ticketHistory(1)!;
 

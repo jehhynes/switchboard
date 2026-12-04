@@ -3,6 +3,7 @@
  * the searched range past them.
  */
 import type { Link, ProviderDeclarations, Store, Ticket, WorkItem } from '@switchboard/core';
+import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { listRow, searchText } from './listView.js';
 import type { ListRow } from './listView.js';
 import { doneSince } from './rows.js';
@@ -36,8 +37,11 @@ export function monthBand(doneAt: number): string {
 export class DoneSearch {
   #texts: { snapshot: Snapshot; since: number; until: number; entries: Array<{ id: number; text: string }> } | null = null;
 
-  /** `providers` show each found work item's sessions. */
-  constructor(private readonly providers: ProviderDeclarations) {}
+  /** `providers` show each found work item's sessions, and `linkKinds` name its links. */
+  constructor(
+    private readonly providers: ProviderDeclarations,
+    private readonly linkKinds: LinkKinds,
+  ) {}
 
   search(store: Store, snapshot: Snapshot, inputs: SnapshotInputs, text: string, since: number, windows: string): DoneSearchResult {
     const words = searchWords(text);
@@ -63,7 +67,7 @@ export class DoneSearch {
     const items = matched.slice(0, SEARCH_LIMIT).flatMap((id) => store.work.workItem(id) ?? []);
 
     return {
-      rows: items.map((item: WorkItem) => listRow(snapshot, view(item), 'done', inputs.now, windows, null, monthBand(item.doneAt ?? item.createdAt))),
+      rows: items.map((item: WorkItem) => listRow(snapshot, view(item), 'done', inputs.now, windows, null, monthBand(item.doneAt ?? item.createdAt), this.linkKinds)),
       more: matched.length > SEARCH_LIMIT,
     };
   }
@@ -88,7 +92,7 @@ export class DoneSearch {
         worktree: entry.branch === null ? null : ({ branch: entry.branch } as WorkItemView['worktree']),
       };
 
-      return { id: entry.id, text: searchText(shown, 'done', snapshot).toLocaleLowerCase() };
+      return { id: entry.id, text: searchText(shown, 'done', snapshot, this.linkKinds).toLocaleLowerCase() };
     });
 
     this.#texts = { snapshot, since, until, entries };

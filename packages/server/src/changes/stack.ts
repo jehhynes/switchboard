@@ -2,6 +2,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { CodeHost, Link, PullStack, StackPull, StackQuery, StackResult } from '@switchboard/core';
 import { isPullRequest, linkKey } from '@switchboard/core/linkKinds';
+import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { BASE_REFS, etagOf } from './changes.js';
 import type { RouteReply } from '../routes/http.js';
 import { nodeGit } from '../git/command.js';
@@ -92,14 +93,17 @@ export interface PageStackDeps {
 
 const out = (result: { stdout: Buffer }) => result.stdout.toString('utf8');
 
-/** The canonical URL of the pull request a work item's ticket links to (PRD R52): the newest a session reported, else the newest its text mentions. */
-export function pullLinkOf(store: { workItem(id: number): { ticketId: number } | null; linksFor(ticketId: number): Link[] }, workItemId: number): string | null {
+/**
+ * The canonical URL of the pull request a work item's ticket links to (PRD R52), as `kinds` tell one: the newest a session reported, else the
+ * newest its text mentions.
+ */
+export function pullLinkOf(kinds: LinkKinds, store: { workItem(id: number): { ticketId: number } | null; linksFor(ticketId: number): Link[] }, workItemId: number): string | null {
   const ticketId = store.workItem(workItemId)?.ticketId;
   const pulls = (ticketId === undefined ? [] : store.linksFor(ticketId))
-    .filter((link) => isPullRequest(link.target))
+    .filter((link) => isPullRequest(kinds, link.target))
     .sort((a, b) => Number(a.mentioned) - Number(b.mentioned) || b.reportedAt - a.reportedAt);
 
-  return pulls[0] === undefined ? null : linkKey(pulls[0].target);
+  return pulls[0] === undefined ? null : linkKey(kinds, pulls[0].target);
 }
 
 interface ReflogEntry {

@@ -6,6 +6,7 @@ import { html } from './html.js';
 import { COMMENT_SETTLE_MS, loadMermaid, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
+import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -42,7 +43,7 @@ describe('the page in use', () => {
     });
     const mermaid = vi.fn(loadDiagrams);
     const opened: string[] = [];
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed });
 
     return { page, source: FakeSource.last!, mermaid, opened };
   };
@@ -1288,7 +1289,7 @@ describe('the page in use', () => {
     localStorage.setItem('switchboard.expandReplies', '0');
     localStorage.setItem('switchboard.messageDetails', '1');
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
-    const paired = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false });
+    const paired = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false });
 
     hello(FakeSource.last!, { items, settings: { briefReplies: false, messageTimes: false } });
     expect(shownText()).toContain('Whole reply.');

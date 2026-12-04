@@ -7,6 +7,7 @@ import { parseTabSets } from '../../shell/route.js';
 import { Store } from '../../shell/store.js';
 import type { TabKind } from '../tabs.js';
 import { listRow } from '../../test/pageFixtures.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: null, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
 const issue = 'https://github.com/o/r/issues/1';
@@ -31,6 +32,7 @@ describe('the link tabs (linksFeature.ts)', () => {
     const now = { row: listRow(1, { url: issue }) as PageRow | null, enabled: true };
     const inputs: LinksInputs = {
       store: new Store(),
+      linkKinds: LINK_KINDS,
       layers: noLayers,
       panes: [],
       signal: page.signal,

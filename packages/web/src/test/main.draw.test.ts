@@ -6,6 +6,7 @@ import type { MessageView, ReplyView } from '@switchboard/protocol';
 import { drawAtOnce } from './drawAtOnce.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, serverAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
+import { LINK_KINDS } from './linkKinds.js';
 
 describe('drawing the page', () => {
   let root: HTMLElement;
@@ -23,7 +24,7 @@ describe('drawing the page', () => {
 
   const start = () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
 
     return { page, source: FakeSource.last! };
   };
@@ -120,7 +121,7 @@ describe('drawing the page', () => {
     onTestFinished(() => void vi.unstubAllGlobals());
     const frames: Array<() => void> = [];
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: (run) => void frames.push(run), now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: (run) => void frames.push(run), now: () => 10_000 });
     const source = FakeSource.last!;
     const drawn = (): number => {
       const ran = frames.length;
@@ -149,7 +150,7 @@ describe('drawing the page', () => {
   it('keeps only the current scope\'s artifact documents when work items switch with an artifact open', async () => {
     const set = vi.spyOn(Map.prototype, 'set');
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => (url.startsWith('/v1/conversation/artifact/') ? `# Plan of ${url.split('/').pop()}` : '') }) as unknown as Response);
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
     const groups = [listGroup('progress', [1, 2, 3].map((w) => listRow(w)))];
     const scopeOf = (w: number, gen: number) => ({ ...scope, title: `Item ${w}`, scopeGen: gen, workItemId: w, sessionId: `s${w}`, workItem: { ...scope.workItem!, workItemId: w, sessionId: `s${w}` } });
     let gen = 3;
@@ -178,7 +179,7 @@ describe('drawing the page', () => {
   it('keeps the newest artifact documents up to the cap when many open in one scope', async () => {
     const set = vi.spyOn(Map.prototype, 'set');
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => (url.startsWith('/v1/conversation/artifact/') ? `# ${url.split('/').pop()}` : '') }) as unknown as Response);
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
     const count = ARTIFACT_DOCS_KEPT + 3;
     const artifacts = Array.from({ length: count }, (_, i) => artifact(`chat/doc-${i}.md`, 'markdown', 'md'));
 

@@ -3,6 +3,7 @@
 //
 // - Imports: no source file imports an implementation package except files of a composition root (apps/server, the tsc build's
 //   snapshot worker script, and the page's and the extension's entry files that list link kinds) and tests, which assemble their subject. The inventory lists today's other importers; the list can only shrink.
+//   The page's and the extension's entry files may import only an implementation's browser-safe links entry (`@switchboard/github/links`).
 // - Known names: per workspace, the comparisons of shared code with an implementation's name or flag and the union types
 //   that name one. A workspace's count must not rise. Implementation packages and composition roots are not shared code.
 //
@@ -20,6 +21,8 @@ export const IMPLEMENTATIONS = ['@switchboard/claude', '@switchboard/codex', '@s
 /** Composition roots: a workspace's dir, or one entry file of a workspace that is otherwise shared code. */
 export const COMPOSITION_ROOTS = ['apps/server', 'packages/server/src/read-model/snapshotWorkerMain.ts', 'packages/web/src/entry.ts', 'extensions/chrome/src/entry.ts'];
 const isRoot = (path) => COMPOSITION_ROOTS.some((root) => path === root || path.startsWith(`${root}/`));
+/** The browser's composition roots, which bundle no implementation code but its links entry. */
+export const LINKS_ONLY_ROOTS = ['packages/web/src/entry.ts', 'extensions/chrome/src/entry.ts'];
 const NAMES = new Set(['claude', 'codex', 'github', 'zoho', 'adhoc', 'schedule', 'app-server']);
 const FLAGS = new Set(['codeMode', 'withoutCodeMode', 'execution']);
 
@@ -95,12 +98,16 @@ export function scan(file, constants = new Set()) {
   const isName = (node) => isLiteralName(node) || (ts.isIdentifier(node) && constants.has(node.text)) || (ts.isPropertyAccessExpression(node) && constants.has(node.name.text));
   const isNameType = (node) => (ts.isLiteralTypeNode(node) && isLiteralName(node.literal)) || (ts.isTypeQueryNode(node) && constants.has(ts.isIdentifier(node.exprName) ? node.exprName.text : node.exprName.right.text));
   const imports = new Set();
+  const specifiers = new Set();
   const places = [];
   const place = (node, what) => places.push({ line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1, what, text: node.getText(file).replace(/\s+/g, ' ').slice(0, 80) });
   const imported = (specifier) => {
     if (specifier && (ts.isStringLiteral(specifier) || ts.isNoSubstitutionTemplateLiteral(specifier))) {
       const pkg = IMPLEMENTATIONS.find((p) => specifier.text === p || specifier.text.startsWith(`${p}/`));
-      if (pkg) imports.add(pkg);
+      if (pkg) {
+        imports.add(pkg);
+        specifiers.add(specifier.text);
+      }
     }
   };
 
@@ -121,14 +128,18 @@ export function scan(file, constants = new Set()) {
   };
 
   visit(file);
-  return { imports: [...imports], places };
+  return { imports: [...imports], specifiers: [...specifiers], places };
 }
 
-/** The current inventory under `root`: `imports`, file to packages, and `counts` and `places`, per shared workspace dir. */
+/**
+ * The current inventory under `root`: `imports`, file to packages, and `counts` and `places`, per shared workspace dir; and `linksOnly`, each
+ * import by a browser's composition root of more than an implementation's links entry, which never passes.
+ */
 export function takeInventory(root) {
   const imports = {};
   const counts = {};
   const places = {};
+  const linksOnly = [];
 
   const workspaces = loadWorkspaces(root).map((w) => ({ ...w, files: sourceFiles(root, w.dir).map((path) => parse(path, readFileSync(join(root, path), 'utf8'))) }));
   const constants = new Set(workspaces.flatMap((w) => w.files.flatMap(nameConstants)));
@@ -143,6 +154,11 @@ export function takeInventory(root) {
       const outside = isRoot(path) ? [] : found.imports.filter((p) => p !== w.name);
 
       if (outside.length > 0) imports[path] = outside.sort();
+      if (LINKS_ONLY_ROOTS.includes(path)) {
+        for (const specifier of found.specifiers.filter((one) => !IMPLEMENTATIONS.some((pkg) => one === `${pkg}/links`)).sort()) {
+          linksOnly.push(`${path} imports ${specifier}; the page's and the extension's entry files may import only an implementation's links entry, such as @switchboard/github/links`);
+        }
+      }
       if (shared && !isRoot(path)) {
         counts[w.dir] += found.places.length;
         places[w.dir].push(...found.places.map((p) => ({ path, ...p })));
@@ -150,7 +166,7 @@ export function takeInventory(root) {
     }
   }
 
-  return { imports, counts, places };
+  return { imports, counts, places, linksOnly };
 }
 
 export function readInventory(root) {
@@ -166,6 +182,8 @@ function importPairs(imports) {
 export function compare(recorded, current) {
   const [before, after] = [importPairs(recorded.imports), importPairs(current.imports)];
   const added = [...after].filter((p) => !before.has(p)).sort().map((p) => `${p}; only a composition root (${COMPOSITION_ROOTS.join(', ')}) may import an implementation package`);
+
+  added.push(...[...(current.linksOnly ?? [])].sort());
   const removed = [...before].filter((p) => !after.has(p)).sort().map((p) => `${p} no longer`);
 
   for (const dir of [...new Set([...Object.keys(recorded.counts), ...Object.keys(current.counts)])].sort()) {

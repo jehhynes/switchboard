@@ -1,6 +1,6 @@
-import type { CodeHost, LogLevel, PullRequestStatus, PullRequestsResult, Registry, Store, WorkItemStatus } from '@switchboard/core';
-import { isPullRequest, linkKey, linkKinds } from '@switchboard/core/linkKinds';
-import type { LinkKind } from '@switchboard/core/linkKinds';
+import type { CodeHost, LogLevel, PullRequestStatus, PullRequestsResult, Store, WorkItemStatus } from '@switchboard/core';
+import { isPullRequest, linkKey } from '@switchboard/core/linkKinds';
+import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
 
@@ -27,8 +27,8 @@ const OPEN_STATUSES = Object.keys(OPEN) as WorkItemStatus[];
 export interface PullRequestStatusDeps {
   /** The registered code hosts; each pull request is read from the first that recognises it. */
   codeHosts: readonly CodeHost[];
-  /** The link kinds that tell a pull request and its canonical key; those the composition root registered when omitted. */
-  linkKinds?: Registry<LinkKind>;
+  /** The link kinds that tell a pull request and its canonical key. */
+  linkKinds: LinkKinds;
   store: { work: Pick<Store['work'], 'workItemsWithStatus' | 'linksFor'> };
   /** The server's running operations; every read runs under it. */
   activity: Activity;
@@ -118,13 +118,13 @@ export class PullRequestStatuses {
   /** Reads each code host's pull requests, skipping one last read as merged or closed; a failed read keeps what was read before. */
   private async readAll(): Promise<void> {
     const work = this.deps.store.work;
-    const kinds = this.deps.linkKinds ?? linkKinds;
+    const kinds = this.deps.linkKinds;
     const tickets = new Set(OPEN_STATUSES.flatMap((status) => work.workItemsWithStatus(status)).map((item) => item.ticketId));
     const keys = new Set(
       [...tickets]
         .flatMap((ticketId) => work.linksFor(ticketId).map((link) => link.target))
-        .filter((url) => isPullRequest(url, kinds))
-        .map((url) => linkKey(url, kinds))
+        .filter((url) => isPullRequest(kinds, url))
+        .map((url) => linkKey(kinds, url))
         .filter((key) => !['merged', 'closed'].includes(this.statuses.get(key)?.state ?? '')),
     );
     const byHost = new Map<CodeHost, string[]>();
@@ -150,7 +150,7 @@ export class PullRequestStatuses {
       }
 
       for (const [url, status] of Object.entries(result.statuses)) {
-        this.statuses.set(linkKey(url, kinds), status);
+        this.statuses.set(linkKey(kinds, url), status);
       }
 
       this.deps.changed();

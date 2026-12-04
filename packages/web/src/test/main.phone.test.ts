@@ -6,6 +6,7 @@ import { BACKOFF_MS, JITTER } from '../connection/connection.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { message, reply, session, scope, listRow, listGroup, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
+import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -29,7 +30,7 @@ describe('the page', () => {
 
       return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
 
     return { page, source: FakeSource.last! };
   };
@@ -51,7 +52,7 @@ describe('the page', () => {
 
     window.innerWidth = 375;
 
-    const paired = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, build: 'b1', reload });
+    const paired = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, build: 'b1', reload });
     const phone = FakeSource.last!;
     const hello = (key: string) => FakeSource.last!.emit('hello', { key, groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
 
@@ -340,7 +341,7 @@ it('steps back through history once for Back, select and Back in quick successio
       return { status: refused ? 404 : 200, ok: true, json: async () => (refused ? { error: 'That work item is gone.' } : serverAnswer(url, init)), text: async () => '' } as unknown as Response;
     });
     let refuse = false;
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
     const source = FakeSource.last!;
     const groups = [listGroup('progress', [listRow(1), listRow(2)])];
 
@@ -456,7 +457,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     history.replaceState(null, '', '#');
 
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: url.endsWith('/select') ? 404 : 200, ok: !url.endsWith('/select'), json: async () => (url.endsWith('/select') ? { error: 'That work item is gone.' } : serverAnswer(url, init)), text: async () => '' }) as unknown as Response);
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
 
     FakeSource.last!.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
@@ -500,7 +501,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
 
       return { status: refused ? 404 : 200, ok: !refused, json: async () => (refused ? { error: 'That work item is gone.' } : serverAnswer(url, init)), text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
     const source = FakeSource.last!;
     const groups = [listGroup('progress', [listRow(1), listRow(2)])];
     const composer = root.querySelector<HTMLElement>('#composer')!;
@@ -688,7 +689,7 @@ it('shows the context meter as one ring in the composer, its numbers in the tool
 
       return { status: reply.status, ok: reply.status === 200, json: async () => reply.body, text: async () => JSON.stringify(reply.body) } as unknown as Response;
     });
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
     const source = FakeSource.last!;
 
     source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session({ context: { used: 20_000, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' } })], items: [], more: false, state: null, artifacts: [] });

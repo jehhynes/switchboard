@@ -10,6 +10,7 @@ import { html } from '../../test/html.js';
 import { frameLink } from '../iframeBrowser.js';
 import { changesTab, newChanges } from '../../changes/changes.js';
 import { PAGE_ASSETS } from '@switchboard/web';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 const artifact = (index: number): ArtifactView => ({ path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown', updatedAt: 1_000 + index });
 const eight = [0, 1, 2, 3, 4, 5, 6, 7].map(artifact);
@@ -84,7 +85,7 @@ describe('the artifact tabs', () => {
   });
 
   it('names a More menu link row as a link only for screen readers', () => {
-    const links = [frameLink('https://example.com/spec', 'Spec')];
+    const links = [frameLink(LINK_KINDS, 'https://example.com/spec', 'Spec')];
     const menu = parse(html(drawSideSwitch('history', state, false, { history: true, openArtifactPath: null, fit: room(0), menu: true, now: 2_000, links }))).querySelector('.tab-menu')!;
     const linkRow = menu.querySelector('[data-action="iframe-open"]')!;
 

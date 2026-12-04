@@ -17,6 +17,7 @@ import type { SessionView } from '@switchboard/protocol';
 import { PAGE_ASSETS } from '../../../dist/index.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
   static all: FakeSource[] = [];
@@ -1020,7 +1021,7 @@ describe('the Console tab', () => {
 
     document.body.replaceChildren(root);
 
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadConsole });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadConsole });
     const source = FakeSource.all[0]!;
 
     source.emit('hello', { type: 'hello', key: 'pk', groups: [], scope, sessions: [session()], items: [], more: false, status: null, artifacts: [] });
@@ -1069,7 +1070,7 @@ describe('the Console tab', () => {
     window.innerWidth = 900;
     document.body.replaceChildren(root);
 
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadConsole });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadConsole });
 
     try {
       FakeSource.all[0]!.emit('hello', { type: 'hello', key: 'pk', groups: [], scope, sessions: [session()], items: [], more: false, status: null, artifacts: [] });
@@ -1111,7 +1112,7 @@ describe('the Console tab', () => {
 
     document.body.replaceChildren(root);
 
-    const page = startPage(root, { fetch: vi.fn() as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadConsole });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: vi.fn() as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadConsole });
 
     FakeSource.all[0]!.emit('hello', { type: 'hello', key: 'pk', groups: [], scope, sessions: [session({ provider: 'codex' })], items: [], more: false, status: null, artifacts: [] });
     root.querySelector<HTMLElement>('[data-tab="console"]')!.click();

@@ -12,7 +12,6 @@ export default defineConfig({
     env: testTemp(),
     ...ciTimeouts,
     include: ['src/**/test/**/*.test.ts'],
-    setupFiles: ['src/test/setup.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

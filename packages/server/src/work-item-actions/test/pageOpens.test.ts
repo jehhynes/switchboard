@@ -4,10 +4,11 @@ import type { ListView } from '../../read-model/listView.js';
 import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/viewFixtures.js';
 import { pageOpens, pageReportOf, pageCommandOf, rowOpenUrl, tabUrl } from '../pageOpens.js';
 import { listRowOf } from '../../read-model/pageList.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 describe('page opens', () => {
   const WINDOWS = 'C:/sb/windows';
-  const rowOf = (one: ReturnType<typeof item>) => listRowOf(listView(snapshot([one]), NOW, WINDOWS), one.id)!;
+  const rowOf = (one: ReturnType<typeof item>) => listRowOf(listView(snapshot([one]), NOW, WINDOWS, LINK_KINDS), one.id)!;
 
 
   it("offers Open in VS Code for a row with a window, then the row's Open report with its draft, never History, Open changes or Open in terminal", () => {

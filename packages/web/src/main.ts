@@ -1,6 +1,7 @@
 import { applyEvent, OPEN_IN_VSCODE, EMPTY, pageTitle, rowLink, selectedRow, tabUrl, withEarlier } from './shell/pageState.js';
 import { commandQuery, mentionOf, mentionQuery, sentTexts } from './conversation/composerInput.js';
 import { snoozeChoices } from '@switchboard/core/snooze';
+import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { PageState } from './shell/pageState.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from '@switchboard/conversation/menuPlace';
 import { escape, renderMarkdown, webLink } from './markdown/markdown.js';
@@ -158,6 +159,8 @@ const NEW_DRAFTS = 'switchboard.newDrafts';
 
 export interface PageDeps {
   fetch: typeof fetch;
+  /** The link kinds that name the link tabs, which the page's entry file lists. */
+  linkKinds: LinkKinds;
   EventSource: new (url: string) => EventSource;
   now(): number;
   /** Loads Mermaid's script on first use; resolves false when the server has none. */
@@ -584,6 +587,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // The link tabs (linksFeature.ts): the work item's and a pool ticket's, the extension's bridge, and the website frame under the page's layers.
   const links = features.add(linksFeature({
     store,
+    linkKinds: deps.linkKinds,
     layers,
     panes: [detailBody, panel],
     signal: listening.signal,

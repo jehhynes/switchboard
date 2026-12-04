@@ -4,10 +4,11 @@ import type { ListView } from '../../read-model/listView.js';
 import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/viewFixtures.js';
 import { pageActions, pageActionEvent } from '../pageActions.js';
 import { listRowOf } from '../../read-model/pageList.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 describe('pageActions', () => {
   const WINDOWS = 'C:/sb/windows';
-  const rowOf = (one: ReturnType<typeof item>) => listRowOf(listView(snapshot([one]), NOW, WINDOWS), one.id)!;
+  const rowOf = (one: ReturnType<typeof item>) => listRowOf(listView(snapshot([one]), NOW, WINDOWS, LINK_KINDS), one.id)!;
 
   it("offers the row's Start, Approve, Retry, state controls and Delete in menu order, its main control, and asks before Stop session and Delete", () => {
     const unstarted = rowOf(item(1, { status: 'unstarted' }));
@@ -59,7 +60,7 @@ describe('pageActions', () => {
     expect(pageActions(done).map((one) => [one.label, one.group, one.icon])).toEqual([['Reopen', 'state', 'issue-reopened'], ['Add comment…', 'notes', 'comment'], ['Delete', 'asking', 'trash']]);
     expect(pageActionEvent(done, { id: 'reopen' }, { until: null, comment: null })).toEqual({ event: { type: 'reopen', workItemId: 1 } });
 
-    const review = listView(snapshot([item(1, { status: 'awaiting-approval', readyAt: NOW - 3 }), item(2, { status: 'awaiting-approval', readyAt: NOW - 2, orderAt: NOW }), item(3, { status: 'awaiting-approval', readyAt: NOW - 1 })]), NOW, WINDOWS);
+    const review = listView(snapshot([item(1, { status: 'awaiting-approval', readyAt: NOW - 3 }), item(2, { status: 'awaiting-approval', readyAt: NOW - 2, orderAt: NOW }), item(3, { status: 'awaiting-approval', readyAt: NOW - 1 })]), NOW, WINDOWS, LINK_KINDS);
     const ids = review.groups.find((group) => group.key === 'review')!.rows.map((row) => Number(row.key.slice('item:'.length)));
     const middle = listRowOf(review, ids[1]!)!;
     const moves = pageActions(middle).filter((one) => one.group === 'order');

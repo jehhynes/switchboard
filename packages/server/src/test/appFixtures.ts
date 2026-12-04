@@ -17,6 +17,7 @@ import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticke
 import { appServerRunner, tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { RuntimeDeps } from '../runtime.js';
+import { LINK_KINDS } from './linkKinds.js';
 
 /** The server's answer to a declared route's body, as its router passes the body on once the caller's access and page key check out. */
 /** By default the caller is this computer's page that holds the body's `pageKey`. */
@@ -80,7 +81,7 @@ export function writeSettings(settings: unknown): void {
 
 export async function start(log: (line: string) => void = () => {}) {
   // A settings file the server cannot use leaves the default installHooks on, so the Codex hooks' trust exchange is stubbed too.
-  const app = await createServerApp({ home: temp.home, log, deps: { exec: noCli, runners: { codex: fakeCodex().codex! } } });
+  const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log, deps: { exec: noCli, runners: { codex: fakeCodex().codex! } } });
   closers.push(() => app.close());
 
   return app;

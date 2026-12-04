@@ -6,6 +6,7 @@ import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -157,7 +158,7 @@ describe('the Changes file view', () => {
 
       return { status: 200, ok: true, headers: new Headers(), json: async () => serverAnswer(url, init) } as unknown as Response;
     });
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module, filePollMs, loadMermaid });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module, filePollMs, loadMermaid });
     const source = FakeSource.last!;
 
     pages.push(page);

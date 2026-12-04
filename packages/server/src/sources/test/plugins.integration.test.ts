@@ -8,6 +8,7 @@ import type { PageListGroup } from '../../read-model/pageList.js';
 import { closers, fakeCodex, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
 import { until } from '../../test/helpers.js';
 import { PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 it('loads acme alone and drives source polling, pool triage, rows and Settings with refusals', async () => {
   const dir = join(temp.home, 'plugins');
@@ -45,6 +46,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
   writeSettings(settings);
   const contexts: string[] = [];
   const app = await createServerApp({
+    linkKinds: LINK_KINDS,
     home: temp.home, sourcePlugins: [], log: () => {},
     deps: {
       runners: { codex: fakeCodex().codex! }, codeHosts: [],

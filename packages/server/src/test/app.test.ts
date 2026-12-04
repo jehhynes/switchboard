@@ -21,6 +21,7 @@ import type { RuntimeDeps } from '../runtime.js';
 import { routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
+import { LINK_KINDS } from './linkKinds.js';
 
 /** The needs-you alerts the server shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
@@ -235,7 +236,7 @@ describe('session provider metadata', () => {
     // Executable, as Linux requires of a CLI.
     writeFileSync(claude, '', { mode: 0o755 });
     writeSettings({ sessions: { provider: 'codex', installHooks: false, claudePath: claude, codexPath: join(temp.home, 'missing', 'codex.exe') } });
-    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
     expect(await routeOf(app, PROVIDER_LIST.path)({})).toMatchObject({ status: 200, body: { defaultProvider: 'codex', providers: [{ id: 'claude', label: 'Claude', icon: expect.stringMatching(/^M/) }], installed: ['claude'], models: { claude: '' }, modelChoices: { claude: expect.arrayContaining([{ id: 'opus', label: 'opus' }]) } } });
     const before = readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8');
@@ -245,7 +246,7 @@ describe('session provider metadata', () => {
 
   it('says which providers it looked for when it finds none', async () => {
     writeSettings({ sessions: { installHooks: false, claudePath: join(temp.home, 'missing', 'claude.exe'), codexPath: join(temp.home, 'missing', 'codex.exe') } });
-    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
     expect(await routeOf(app, PROVIDER_LIST.path)({})).toEqual({ status: 200, body: { defaultProvider: 'claude', providers: [], installed: [], models: {}, modelChoices: {}, error: 'Neither Claude nor Codex is installed.' } });
@@ -327,7 +328,7 @@ describe('createServerApp', () => {
     const status = JSON.stringify({ BackendState: 'Running', Self: { DNSName: 'pc.tail1.ts.net.', UserID: 7 }, User: { '7': { LoginName: 'Alex@Example.com' } } });
     const lines: string[] = [];
     const exec = async (file: string, args: string[]) => (file === 'tailscale' ? { code: 0, stdout: status, stderr: '', missing: false, timedOut: false } : noCli(file, args, { timeoutMs: 0 }));
-    const app = await createServerApp({ home: temp.home, log: (line) => lines.push(line), deps: { exec } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: (line) => lines.push(line), deps: { exec } });
 
     await until(() => (app.page!.remote!().hosts.length === 2 ? true : null));
     expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net', 'extra.example.net'], logins: ['a@example.com', 'alex@example.com'] });
@@ -339,7 +340,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false }, web: { remoteHosts: ['extra.example.net'] } });
 
     const unset: string[] = [];
-    const plain = await createServerApp({ home: temp.home, log: (line) => unset.push(line), deps: { exec: noCli } });
+    const plain = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: (line) => unset.push(line), deps: { exec: noCli } });
 
     closers.push(() => plain.close());
     expect(plain.page!.remote!()).toEqual({ hosts: ['extra.example.net'], logins: [] });
@@ -353,7 +354,7 @@ describe('createServerApp', () => {
     const lines: string[] = [];
     let asked = 0;
     const exec = async (file: string, args: string[]) => (file === 'tailscale' ? (asked++, { code: 0, stdout: status, stderr: '', missing: false, timedOut: false }) : noCli(file, args, { timeoutMs: 0 }));
-    const app = await createServerApp({ home: temp.home, log: (line) => lines.push(line), deps: { exec } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: (line) => lines.push(line), deps: { exec } });
     let changed = 0;
 
     closers.push(() => app.close());
@@ -397,7 +398,7 @@ describe('createServerApp', () => {
 
   it('retires native pane commands even with an old setting', async () => {
     writeSettings({ sessions: { installHooks: false }, web: { chromePane: true } });
-    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
     for (const command of ['pane-pair', 'pane-open', 'pane-rect']) expect(app.routes.find((one) => one.route.path === `/v1/conversation/${command}`)).toBeUndefined();
   });
@@ -443,7 +444,7 @@ describe('createServerApp', () => {
 
       return noCli(file, args, { timeoutMs: 0 });
     };
-    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: roster } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: roster } });
     closers.push(() => app.close());
 
     expect(await routeOf(app, '/register')({ nativeSessionId: native })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, title}.', code: 'invalid-input' } });
@@ -470,7 +471,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
     const url = 'https://github.com/o/r/issues/7';
     const source = { name: 'github', poll: async () => ({ tickets: [] }), keyOfBranch: () => null, context: async () => ({ context: '' }), assignmentAt: async () => ({ ticket: { sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url, open: true }, assignmentKey: 'I:A', assigned: false }) };
-    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source }) } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source }) } });
     closers.push(() => app.close());
     await toggleSource(app, { name: 'github', enabled: true });
     app.runtime.send({ type: 'register', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
@@ -499,7 +500,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
     let polls = 0;
     const makeSource = () => ({ source: { name: 'github', poll: async () => (polls++, { tickets: [] }), keyOfBranch: () => null, context: async () => ({ context: '' }) } });
-    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli, makeSource } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource } });
     closers.push(() => app.close());
 
     const page = app.page!.opened(false);
@@ -517,7 +518,7 @@ describe('createServerApp', () => {
   it('turns a source on and off in the store, leaving settings.json alone, and refuses an unknown source', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' }, adhoc: { repoRoot: 'D:/scratch' } } });
     const text = readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8');
-    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     const states = () => (app.runtime.snapshot() as { sourceStates: unknown }).sourceStates;
     const enabled = async () => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { enabled: Record<string, boolean> }).enabled;
 

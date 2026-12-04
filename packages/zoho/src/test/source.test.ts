@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ticket } from '@switchboard/core';
-import { linkKinds, linksIn } from '@switchboard/core/linkKinds';
-import { githubIssue, githubPullRequest } from '@switchboard/github/links';
+import { linkKindRegistry, linksIn } from '@switchboard/core/linkKinds';
+import { githubLinkKinds } from '@switchboard/github/links';
 import { describe, expect, it, vi } from 'vitest';
 import { parseZohoConfig } from '../config.js';
 import type { ZohoConfig } from '../config.js';
@@ -10,9 +10,8 @@ import type { DeskGet, DeskResult } from '../desk.js';
 import { TEAMS_TTL_MS, ZohoSource } from '../source.js';
 import { stripHtml } from '../text.js';
 
-// GitHub's link kinds, registered as the server's composition root registers them, so the server's link finder knows GitHub's links.
-linkKinds.add('github-pull-request', githubPullRequest);
-linkKinds.add('github-issue', githubIssue);
+// The link finder the server gives a source, with GitHub's link kinds as the server's composition root lists them.
+const findLinks = (texts: readonly string[]) => linksIn(linkKindRegistry(githubLinkKinds), texts);
 
 const fixture = (name: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', `${name}.json`), 'utf8'));
 
@@ -388,7 +387,7 @@ describe('ZohoSource.context', () => {
 
   it('formats the subject, fields, tier and owner history, and the conversation oldest first, clipping each text', async () => {
     const detail = fixture('ticket') as { id: string; ticketNumber: string; status: string };
-    const result = await new ZohoSource(CONFIG, desk(), Date.now, 'zoho', linksIn).context(ticket(detail.id));
+    const result = await new ZohoSource(CONFIG, desk(), Date.now, 'zoho', findLinks).context(ticket(detail.id));
     const text = (result as { context: string }).context;
     const lines = text.split('\n');
 
@@ -412,7 +411,7 @@ describe('ZohoSource.context', () => {
       [`/tickets/${detail.id}/conversations?limit=100`]: { json: fixture('links-conversations') },
       ...Object.fromEntries(threads.map((thread) => [`/tickets/${detail.id}/threads/${thread.id}`, { json: thread }])),
     });
-    const result = (await new ZohoSource(CONFIG, get, Date.now, 'zoho', linksIn).context(ticket(detail.id))) as { context: string; links: unknown };
+    const result = (await new ZohoSource(CONFIG, get, Date.now, 'zoho', findLinks).context(ticket(detail.id))) as { context: string; links: unknown };
 
     // The issue appears three times: as an href, as link text, and with a comment anchor. The help page, a file and a project are not links.
     expect(result.links).toEqual([

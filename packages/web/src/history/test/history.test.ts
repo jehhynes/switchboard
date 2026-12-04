@@ -6,6 +6,7 @@ import { html } from '../../test/html.js';
 import type { HistoryCategory, HistoryEntry, HistoryView, PageGroup, PageRow, StateView } from '@switchboard/protocol';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { resizeTo, serverAnswer } from '../../test/pageFixtures.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -324,7 +325,7 @@ describe("the page's History tab in use", () => {
 
       return { status: answer.status, ok: answer.status === 200, json: async () => answer.body, text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => T0, openUrl: (url) => opened.push(url), ...deps });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => T0, openUrl: (url) => opened.push(url), ...deps });
 
     return { page, source: FakeSource.last! };
   };
@@ -358,7 +359,7 @@ describe("the page's History tab in use", () => {
         ? new Promise<Response>((resolve) => releases.push((body) => resolve({ status: 200, ok: true, json: async () => body } as unknown as Response)))
         : Promise.resolve({ status: 200, ok: true, json: async () => serverAnswer(url, init) } as unknown as Response),
     );
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => T0 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => T0 });
     const source = FakeSource.last!;
 
     vi.useFakeTimers();

@@ -11,6 +11,7 @@ import { SESSION_ENDED, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTING
 import { reportTools } from '@switchboard/core';
 import type { FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
 import { linksIn } from '@switchboard/core/linkKinds';
+import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { Activity } from './activity.js';
 import { findBash } from './sources/bash.js';
 import { boardTicketsOf } from './read-model/boardTickets.js';
@@ -90,12 +91,12 @@ const OPERATOR_EVENTS = new Set(['adhoc', 'run-schedule', 'start', 'approve', 'm
 
 const BASH = findBash(process.platform, process.env);
 
-/** Builds a source with the plugin its kind names, from the plugins in force. */
-function sourceMaker(plugins: PluginRegistry) {
+/** Builds a source with the plugin its kind names, from the plugins in force; it finds links in its text by `linkKinds`. */
+function sourceMaker(plugins: PluginRegistry, linkKinds: LinkKinds) {
   return (name: string, settings: SourceSettings) => {
     const plugin = plugins.current.get(settings.kind);
 
-    return plugin === undefined ? { error: noKind(settings.kind, plugins.current) } : plugin.create(name, settings, { bash: BASH, findLinks: linksIn });
+    return plugin === undefined ? { error: noKind(settings.kind, plugins.current) } : plugin.create(name, settings, { bash: BASH, findLinks: (texts) => linksIn(linkKinds, texts) });
   };
 }
 
@@ -156,6 +157,8 @@ export interface AppOptions {
   home: string;
   /** Source kinds registered before loading the modules in settings; the built-ins when omitted. */
   sourcePlugins?: readonly SourcePlugin[];
+  /** The link kinds, in the order a URL is tried, which the composition root lists. */
+  linkKinds: LinkKinds;
   /** The folder holding settings.json; the Switchboard folder when left out. */
   configDir?: string;
   log(line: string, level?: LogLevel): void;
@@ -196,7 +199,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     store,
     exec: spawnExec,
     git: nodeGit,
-    makeSource: sourceMaker(plugins),
+    makeSource: sourceMaker(plugins, options.linkKinds),
+    linkKinds: options.linkKinds,
     // The code hosts, in the order a link or remote is offered to them; GitHub reads with its sources' gh (PRD R92, R128).
     codeHosts: [githubCodeHost(() => config.settings.sources)],
     kindInfo: (kind) => {
@@ -390,13 +394,13 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) },
     windows,
   });
-  const doneSearch = new DoneSearch(runtime.providers.all());
+  const doneSearch = new DoneSearch(runtime.providers.all(), deps.linkKinds);
   const builder = new SnapshotBuilder({
     inputs: () => runtime.snapshotInputs(),
     inThread: (inputs) => {
       const snapshot = buildSnapshot(store, inputs, runtime.providers.all());
 
-      return { snapshot, list: listView(snapshot, inputs.now, windows) };
+      return { snapshot, list: listView(snapshot, inputs.now, windows, deps.linkKinds) };
     },
     onBuilt: (built) => published(built),
     worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(switchboardFolder, 'switchboard.db'), windows } },
@@ -488,7 +492,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     isPage: (key) => scopes.isPage(key),
     scope: (key) => scopes.scope(key),
     codeHosts: deps.codeHosts ?? [],
-    pullLink: (workItemId) => pullLinkOf(store.work, workItemId),
+    pullLink: (workItemId) => pullLinkOf(deps.linkKinds, store.work, workItemId),
     workItemAt: (path) => store.work.workItemAtWorktree(path),
   });
   const pageTree = new PageTree({ isPage: (key) => scopes.isPage(key), scope: (key) => scopes.scope(key), folders: (scope) => explorerFolders(explorer, scope) });

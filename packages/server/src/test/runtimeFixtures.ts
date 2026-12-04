@@ -27,6 +27,7 @@ import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { appServerRunner, PROVIDERS } from './helpers.js';
 import { declaredAnswers } from '../conversation/test/sessionRouteCalls.js';
+import { LINK_KINDS } from './linkKinds.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12);
 
@@ -407,6 +408,7 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
       holder: { connect: async () => holder, lockHeld: async () => true },
       makeArtifactsDir: () => {},
       activity,
+      linkKinds: LINK_KINDS,
       ...extra,
     },
     cfg,

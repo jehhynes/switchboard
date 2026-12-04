@@ -67,6 +67,25 @@ describe('checkNames', () => {
     expect(checkNames(root)).toEqual([]);
   });
 
+  it("fails when the page's or the extension's entry file imports more than an implementation's links entry, and --update refuses it", () => {
+    write('package.json', JSON.stringify({ workspaces: [...Object.keys(WORKSPACES), 'extensions/chrome'] }));
+    write('extensions/chrome/package.json', JSON.stringify({ name: '@switchboard/chrome' }));
+    write('packages/web/src/entry.ts', "import { githubLinkKinds } from '@switchboard/github/links';\n");
+    write('extensions/chrome/src/entry.ts', "import { githubLinkKinds } from '@switchboard/github/links';\n");
+    record();
+    expect(checkNames(root)).toEqual([]);
+
+    write('packages/web/src/entry.ts', "import { githubLinkKinds } from '@switchboard/github/links';\nimport { GithubCodeHost } from '@switchboard/github';\n");
+    write('extensions/chrome/src/entry.ts', "export const load = () => import('@switchboard/zoho/source');\n");
+
+    const refused = [
+      "extensions/chrome/src/entry.ts imports @switchboard/zoho/source; the page's and the extension's entry files may import only an implementation's links entry, such as @switchboard/github/links",
+      "packages/web/src/entry.ts imports @switchboard/github; the page's and the extension's entry files may import only an implementation's links entry, such as @switchboard/github/links",
+    ];
+    expect(checkNames(root)).toEqual(refused);
+    expect(updateNames(root)).toEqual(refused);
+  });
+
   it('fails on a raised count, naming the package', () => {
     write('packages/web/src/b.ts', "export const b = (source: string) => source === 'zoho';\n");
 

@@ -6,7 +6,7 @@ import type { Mark } from '@switchboard/core/group';
 import { snoozeChoices, wakeText } from '@switchboard/core/snooze';
 import type { SnoozeChoice } from '@switchboard/core/snooze';
 import type { RowActionId } from '@switchboard/core/rowRoutes';
-import { linkKey, linkView, type LinkView } from '@switchboard/core/linkKinds';
+import { linkKey, linkView, type LinkKinds, type LinkView } from '@switchboard/core/linkKinds';
 import { heldTexts } from '../sessions/held.js';
 import type { HeldSession } from '../sessions/held.js';
 import { noticesOf } from './notices.js';
@@ -217,8 +217,8 @@ export interface ListView {
   held?: HeldRow[];
 }
 
-/** The rows by group and in list order, as texts the list draws without rules of its own (PRD R27, R71). */
-export function listView(snapshot: Snapshot, now: number, windows: string): ListView {
+/** The rows by group and in list order, as texts the list draws without rules of its own (PRD R27, R71); links are named by `linkKinds`. */
+export function listView(snapshot: Snapshot, now: number, windows: string, linkKinds: LinkKinds): ListView {
   const groups = listGroups(snapshot);
   const keys: RowGroup[] = [
     'review',
@@ -231,7 +231,7 @@ export function listView(snapshot: Snapshot, now: number, windows: string): List
   const order = groups.review.map((entry) => (entry as WorkItemView).id);
   // Done is sorted newest first, so each band's rows are consecutive.
   const row = (group: RowGroup) => (entry: WorkItemView | PoolView) =>
-    listRow(snapshot, entry, group, now, windows, group === 'review' ? order : null, group === 'done' && 'status' in entry ? doneBand(entry.doneAt ?? entry.createdAt, now) : null);
+    listRow(snapshot, entry, group, now, windows, group === 'review' ? order : null, group === 'done' && 'status' in entry ? doneBand(entry.doneAt ?? entry.createdAt, now) : null, linkKinds);
 
   return {
     ...noticesOf(snapshot),
@@ -246,16 +246,16 @@ export function listView(snapshot: Snapshot, now: number, windows: string): List
 }
 
 /** What the search box matches in a row: the title, key, linked pull requests and issues, playbook, group and branch (PRD R63). */
-export function searchText(entry: Pick<WorkItemView, 'ticket' | 'links' | 'status' | 'playbook' | 'parentId' | 'taskPrompt' | 'moved' | 'worktree'> | PoolView, group: RowGroup, snapshot: Pick<Snapshot, 'namespaces' | 'repoKeys'>): string {
-  return [entry.ticket.title, searchDescription(entry as WorkItemView | PoolView, group, snapshot.namespaces, snapshot.repoKeys), 'status' in entry ? (entry.worktree?.branch ?? '') : ''].filter((part) => part !== '').join(' · ');
+export function searchText(entry: Pick<WorkItemView, 'ticket' | 'links' | 'status' | 'playbook' | 'parentId' | 'taskPrompt' | 'moved' | 'worktree'> | PoolView, group: RowGroup, snapshot: Pick<Snapshot, 'namespaces' | 'repoKeys'>, linkKinds: LinkKinds): string {
+  return [entry.ticket.title, searchDescription(entry as WorkItemView | PoolView, group, snapshot.namespaces, linkKinds, snapshot.repoKeys), 'status' in entry ? (entry.worktree?.branch ?? '') : ''].filter((part) => part !== '').join(' · ');
 }
 
 /** A row of `group` as the list draws it; `order` is Ready for review's IDs in list order when the row is in that group. */
-export function listRow(snapshot: Snapshot, entry: WorkItemView | PoolView, group: RowGroup, now: number, windows: string, order: number[] | null, band: string | null): ListRow {
+export function listRow(snapshot: Snapshot, entry: WorkItemView | PoolView, group: RowGroup, now: number, windows: string, order: number[] | null, band: string | null, linkKinds: LinkKinds): ListRow {
   const kind = snapshot.sourceStates.find((source) => source.name === entry.ticket.source)?.kind;
   const shown = 'status' in entry ? itemRow(entry, now, snapshot.namespaces, windows, order, snapshot.repoKeys) : poolRow(entry, now, snapshot.namespaces);
 
-  return { ...shown, ticket: shownKey(entry.ticket, snapshot.repoKeys), ticketNumber: shownNumber(entry.ticket, snapshot.repoKeys), sourceKind: kind ?? entry.ticket.source, search: searchText(entry, group, snapshot), links: linksOf(entry, snapshot.repoKeys, snapshot.pullRequests), returned: entry.returned, comment: 'status' in entry ? commentOf(entry) : null, band };
+  return { ...shown, ticket: shownKey(entry.ticket, snapshot.repoKeys), ticketNumber: shownNumber(entry.ticket, snapshot.repoKeys), sourceKind: kind ?? entry.ticket.source, search: searchText(entry, group, snapshot, linkKinds), links: linksOf(entry, linkKinds, snapshot.repoKeys, snapshot.pullRequests), returned: entry.returned, comment: 'status' in entry ? commentOf(entry) : null, band };
 }
 
 function heldRow(snapshot: Snapshot, one: HeldSession, now: number, windows: string): HeldRow {
@@ -387,13 +387,13 @@ function poolRow(entry: PoolView, now: number, namespaces: Record<string, string
  * The ticket's links in the order reported, mentioned ones last, each once by its link kind's canonical key, named by its pull request or issue
  * number when it has one (PRD R52, R61).
  */
-function linksOf(entry: WorkItemView | PoolView, keys: RepoKeys | undefined, pullRequests: Snapshot['pullRequests'] = {}): ListRow['links'] {
-  const seen = new Set<string>([linkKey(entry.ticket.url)]);
+function linksOf(entry: WorkItemView | PoolView, kinds: LinkKinds, keys: RepoKeys | undefined, pullRequests: Snapshot['pullRequests'] = {}): ListRow['links'] {
+  const seen = new Set<string>([linkKey(kinds, entry.ticket.url)]);
   const ordered = [...entry.links.filter((link) => !link.mentioned), ...entry.links.filter((link) => link.mentioned)];
 
   return ordered.flatMap((link): ListRow['links'] => {
     const { mentioned } = link;
-    const key = linkKey(link.target);
+    const key = linkKey(kinds, link.target);
 
     if (seen.has(key)) {
       return [];
@@ -401,7 +401,7 @@ function linksOf(entry: WorkItemView | PoolView, keys: RepoKeys | undefined, pul
 
     seen.add(key);
 
-    const view = linkView(link.target, linkContext(entry.ticket, keys, link.label));
+    const view = linkView(kinds, link.target, linkContext(entry.ticket, keys, link.label));
     const pr = view.kind === 'pr' ? pullRequests[key] : undefined;
 
     return [{ label: view.rowLabel, url: link.target, kind: view.kind, badge: view.badge, glyph: view.glyph, color: view.color, mentioned, ...(pr === undefined ? {} : { pr }) }];

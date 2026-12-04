@@ -8,6 +8,7 @@ import { startPage } from '../../main.js';
 import { html } from '../../test/html.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 const MAP = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../seti/file-icons.json'), 'utf8')) as FileIconMap;
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -188,7 +189,7 @@ describe('the page', () => {
     // History open, so the strip has a tab to switch to that keeps every artifact out of the chosen one.
     history.replaceState(null, '', '#w=1&t=history');
 
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
 
     FakeSource.last!.emit('hello', { key: 'pk', groups: [], scope, sessions: [session], items: [], more: false, status: null, artifacts, unread: 0 });
     await flush();

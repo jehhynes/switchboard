@@ -8,6 +8,7 @@ import { buildSnapshot } from '../snapshot.js';
 import { SnapshotBuilder } from '../snapshotBuilder.js';
 import type { Built } from '../snapshotBuilder.js';
 import { inputs, storeWithItem, T0, until } from './snapshotFixtures.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 const WORKER = resolve(import.meta.dirname, '../../../dist/read-model/snapshotWorkerMain.js');
 
@@ -46,7 +47,7 @@ describe('SnapshotBuilder', () => {
     builder.schedule();
     await until(() => built.length === 1);
     expect(built[0]!.snapshot).toEqual(JSON.parse(JSON.stringify(buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS))));
-    expect(built[0]!.list).toEqual(JSON.parse(JSON.stringify(listView(buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS), T0, 'C:/w'))));
+    expect(built[0]!.list).toEqual(JSON.parse(JSON.stringify(listView(buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS), T0, 'C:/w', LINK_KINDS))));
     // What the worker read, as the store holds it.
     expect(built[0]!.snapshot.workItems.map((item) => [item.id, item.ticket.title, item.status])).toEqual([[1, 'Built in a worker', 'running']]);
     expect(built[0]!.list.groups.flatMap((group) => group.rows).map((row) => [row.key, row.title])).toEqual([['item:1', 'Built in a worker']]);
@@ -62,7 +63,7 @@ describe('SnapshotBuilder', () => {
     const logs: string[] = [];
     const builder = new SnapshotBuilder({
       inputs,
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS) }),
       onBuilt: () => undefined,
       worker: { script: WORKER, data: { kind: 'snapshot', db: join(dir, 'absent', 'x.db'), windows: 'C:/w' } },
       now: Date.now,

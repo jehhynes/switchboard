@@ -4,6 +4,7 @@ import { LINK_ANSWER_MS, loadMermaid, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { showToast } from '../shell/toast.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, PROVIDERS, serverAnswer } from './pageFixtures.js';
+import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -41,7 +42,7 @@ describe('the page in use', () => {
     });
     const mermaid = vi.fn(loadDiagrams);
     const opened: string[] = [];
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed });
 
     return { page, source: FakeSource.last!, mermaid, opened };
   };
@@ -158,7 +159,7 @@ describe('the page in use', () => {
   it("opens a link in the device's own browser from an installed page on another device, which the server would open on the computer", async () => {
     const opened: string[] = [];
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => (posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) }), { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, openUrl: (url) => opened.push(url), standalone: () => true, local: false });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, openUrl: (url) => opened.push(url), standalone: () => true, local: false });
     const links = [{ label: 'PR #5', url: 'https://github.com/o/r/pull/5', kind: 'pr' as const, badge: '5', glyph: '\u{ea64}', color: null, mentioned: false }];
 
     hello(FakeSource.last!, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', links })])] });
@@ -175,7 +176,7 @@ describe('the page in use', () => {
 
     // Left to the browser, the link opens in a new tab without an opener or referrer.
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
-    const own = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, standalone: () => true, local: false });
+    const own = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, standalone: () => true, local: false });
 
     hello(FakeSource.last!, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', links })])] });
     click('button.actions');
@@ -191,7 +192,7 @@ describe('the page in use', () => {
     let installedExtension = true;
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => (posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) }), { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
     const toExtension = async (_id: string, message: Record<string, unknown>) => (sent.push(message), installedExtension ? (message['type'] === 'links' ? { links: true } : { opened: true }) : null);
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, openUrl: (url) => opened.push(url), standalone: () => true, local: false, toExtension });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, openUrl: (url) => opened.push(url), standalone: () => true, local: false, toExtension });
     const links = [{ label: 'PR #5', url: 'https://github.com/o/r/pull/5', kind: 'pr' as const, badge: '5', glyph: '\u{ea64}', color: null, mentioned: false }];
 
     await flush();
@@ -231,7 +232,7 @@ describe('the page in use', () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => (posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) }), { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
     // The extension answers the probe but never an open.
     const toExtension = (_id: string, message: Record<string, unknown>) => (sent.push(message), message['type'] === 'links' ? Promise.resolve({ links: true }) : new Promise<unknown>(() => {}));
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, openUrl: (url) => opened.push(url), standalone: () => false, local: false, toExtension });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, openUrl: (url) => opened.push(url), standalone: () => false, local: false, toExtension });
     const links = [{ label: 'PR #5', url: 'https://github.com/o/r/pull/5', kind: 'pr' as const, badge: '5', glyph: '\u{ea64}', color: null, mentioned: false }];
     const turn = async () => {
       for (let i = 0; i < 5; i++) await Promise.resolve();
@@ -430,7 +431,7 @@ describe('the page in use', () => {
 
     let refuse = false;
     const answer = (url: string) => (refuse && url.endsWith('/select') ? 409 : 200);
-    const open = () => startPage(root, { fetch: (async (url: string, init?: { body?: string }) => (posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) }), { status: answer(url), ok: answer(url) === 200, json: async () => (answer(url) === 200 ? serverAnswer(url, init) : { error: 'That work item is gone.' }), text: async () => '' })) as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, standalone: () => true, toExtension: async () => ({ ok: true }) });
+    const open = () => startPage(root, { linkKinds: LINK_KINDS, fetch: (async (url: string, init?: { body?: string }) => (posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) }), { status: answer(url), ok: answer(url) === 200, json: async () => (answer(url) === 200 ? serverAnswer(url, init) : { error: 'That work item is gone.' }), text: async () => '' })) as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, standalone: () => true, toExtension: async () => ({ ok: true }) });
     let page = open();
     let source = FakeSource.last!;
     const shown = () => root.querySelector<HTMLElement>('#head [role="tab"][aria-selected="true"]')?.dataset['tab'];
@@ -499,6 +500,7 @@ describe('the page in use', () => {
     window.innerWidth = 1920;
     const sent: Record<string, unknown>[] = [];
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); return { status: 200, ok: true, json: async () => serverAnswer(url, init) }; }) as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000,
       toExtension: async (_id, message) => { sent.push(message); return { ok: true }; },
@@ -527,6 +529,7 @@ describe('the page in use', () => {
     const sent: Record<string, unknown>[] = [];
     let refuse = false;
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); const denied = refuse && url.endsWith('/select'); return { status: denied ? 409 : 200, ok: !denied, json: async () => denied ? { error: 'That work item is gone.' } : serverAnswer(url, init) }; }) as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000,
       toExtension: async (_id, message) => { sent.push(message); return { ok: true }; },
@@ -559,6 +562,7 @@ describe('the page in use', () => {
     let hold = false;
     let resolve!: (value: unknown) => void;
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); return { status: 200, ok: true, json: async () => serverAnswer(url, init) }; }) as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, openUrl: opened,
       toExtension: async (_id, message) => { sent.push(message); return hold && message['type'] === 'iframe-enable' ? new Promise((done) => { resolve = done; }) : { ok: true }; },
@@ -582,6 +586,7 @@ describe('the page in use', () => {
   it('uses the local default browser for Ctrl or Meta pill clicks without selecting or calling the extension, and shows refusals', async () => {
     const sent = vi.fn(async () => ({ ok: true }));
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); return { status: 409, ok: false, json: async () => ({ error: 'The work item no longer links to this.' }) }; }) as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: true, standalone: () => false, toExtension: sent,
     });
@@ -601,6 +606,7 @@ describe('the page in use', () => {
   it('opens a Ctrl-clicked pill on the remote device without asking the server or the extension', async () => {
     const opened = vi.fn(), sent = vi.fn(async () => ({ ok: true }));
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); return { status: 200, ok: true, json: async () => serverAnswer(url, init) }; }) as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, openUrl: opened, toExtension: sent,
     });
@@ -618,6 +624,7 @@ describe('the page in use', () => {
     const sent: Record<string, unknown>[] = [];
     // An iPhone's browser, say: no extension answers, and none can be installed.
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); return { status: 200, ok: true, json: async () => serverAnswer(url, init) }; }) as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false, openUrl: opened,
       extensionInstallable: () => false, toExtension: async (_id, message) => { sent.push(message); return null; },
@@ -642,6 +649,7 @@ describe('the page in use', () => {
     window.innerWidth = 1920;
     const opened = vi.fn();
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false, openUrl: opened,
       extensionInstallable: () => true, toExtension: async () => null,
@@ -680,6 +688,7 @@ describe('the page in use', () => {
   it('shows link tabs when the extension answers where its availability could not be determined', async () => {
     window.innerWidth = 1920;
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false,
       extensionInstallable: () => false, toExtension: async () => ({ ok: true }),
@@ -693,6 +702,7 @@ describe('the page in use', () => {
   it('opens a work item without a session on Browser and one with a session on Chat where the column folds', async () => {
     window.innerWidth = 1000;
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false,
       extensionInstallable: () => true, toExtension: async () => ({ ok: true }),
@@ -725,6 +735,7 @@ describe('the page in use', () => {
     window.innerWidth = 1000;
     history.replaceState(null, '', '#w=1');
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false,
       extensionInstallable: () => true, toExtension: async () => ({ ok: true }),
@@ -752,6 +763,7 @@ describe('the page in use', () => {
       }
 
       const page = startPage(root, {
+        linkKinds: LINK_KINDS,
         fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
         EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false,
         extensionInstallable: () => true, toExtension: async () => ({ ok: true }),
@@ -779,6 +791,7 @@ describe('the page in use', () => {
       localStorage.clear();
       localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'history', tab: 'conversation', artifact: null, changes: false, changesFile: null, files: [], file: null, history: true } }));
       const page = startPage(root, {
+        linkKinds: LINK_KINDS,
         fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
         EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false,
         extensionInstallable: () => true, toExtension: async () => ({ ok: true }),
@@ -810,6 +823,7 @@ describe('the page in use', () => {
     onTestFinished(() => { vi.restoreAllMocks(); });
     window.innerWidth = 1920;
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); return { status: 200, ok: true, json: async () => (url.endsWith('/pool-action') ? { done: true } : serverAnswer(url, init)) }; }) as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, toExtension: async () => ({ ok: true }),
     });
@@ -886,6 +900,7 @@ describe('the page in use', () => {
   it('opens a pool ticket\'s menu when its row is clicked outside the host', async () => {
     window.innerWidth = 1920;
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false,
       extensionInstallable: () => true, toExtension: async () => ({ ok: true }),
@@ -906,6 +921,7 @@ describe('the page in use', () => {
     const sent: unknown[] = [];
     let resolve!: (reply: unknown) => void;
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); return { status: 200, ok: true, json: async () => serverAnswer(url, init) } as Response; }) as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false, extensionInstallable: () => true,
       toExtension: async (_id, message) => { sent.push(message); return message['type'] === 'iframe-check' ? new Promise((done) => { resolve = done; }) : { ok: true }; },
@@ -941,6 +957,7 @@ describe('the page in use', () => {
     window.innerWidth = 1920;
     const focusPosts: Array<{ url: string; body: Record<string, unknown> }> = [];
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => { focusPosts.push({ url, body: init?.body === undefined ? {} : JSON.parse(init.body) }); return { status: 200, ok: true, json: async () => serverAnswer(url, init) }; }) as unknown as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000,
       toExtension: async () => ({ ok: true }),
@@ -975,6 +992,7 @@ describe('the page in use', () => {
     window.innerWidth = 1920;
     const sent: Array<Record<string, unknown>> = [];
     const page = startPage(root, {
+      linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body === undefined ? {} : JSON.parse(init.body) }); return { status: 200, ok: true, json: async () => serverAnswer(url, init) }; }) as unknown as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000,
       toExtension: async (_id, message) => { sent.push(message); return { ok: true }; },

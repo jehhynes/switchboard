@@ -1,6 +1,7 @@
 import type { LogLevel } from '@switchboard/core';
 import { RepeatedLog } from '@switchboard/core';
 import type { CodeHost, SourceIcon } from '@switchboard/core';
+import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, statSync, watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
@@ -86,6 +87,8 @@ export interface RuntimeDeps {
   makeSource(name: string, settings: SourceSettings): { source: Source } | { error: string } | null;
   /** The registered code hosts, which read the status of linked pull requests (PRD R92) and branches' stacks (PRD R128); none by default. */
   codeHosts?: readonly CodeHost[];
+  /** The link kinds the composition root lists, which tell a linked pull request and its canonical key. */
+  linkKinds: LinkKinds;
   /** The source kind's plugin label; undefined for a kind with no plugin. */
   kindInfo?(kind: string): { label: string; icon?: SourceIcon } | undefined;
   now(): number;
@@ -381,7 +384,7 @@ export class Runtime {
       now: deps.now,
       log: deps.log,
     });
-    this.pullRequests = new PullRequestStatuses({ codeHosts: deps.codeHosts ?? [], store: deps.store, activity: deps.activity, changed: () => this.changed(), now: deps.now, log: deps.log });
+    this.pullRequests = new PullRequestStatuses({ codeHosts: deps.codeHosts ?? [], linkKinds: deps.linkKinds, store: deps.store, activity: deps.activity, changed: () => this.changed(), now: deps.now, log: deps.log });
     this.sources = new SourcesService({
       config: () => this.config,
       store: deps.store,

@@ -5,6 +5,7 @@ import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/vie
 import { pageList, pageHeader, listRowOf, poolRowOf } from '../pageList.js';
 import { pageOpens } from '../../work-item-actions/pageOpens.js';
 import { pageActionEvent } from '../../work-item-actions/pageActions.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 describe('pageList', () => {
   const WINDOWS = 'C:/sb/windows';
@@ -14,7 +15,7 @@ describe('pageList', () => {
     const byFolder = item(4, { ticket: { ...item(4).ticket, title: 'Folder chat' } });
     const byWindow = item(5, { ticket: { ...item(5).ticket, title: 'Aside' } });
     const view = snapshot([own, byFolder, byWindow]);
-    const projection = listView(view, NOW, WINDOWS);
+    const projection = listView(view, NOW, WINDOWS, LINK_KINDS);
     const list = pageList(projection, view);
     const ownRow = projection.groups.flatMap((group) => group.rows).find((row) => row.key === 'item:1')!;
 
@@ -32,7 +33,7 @@ describe('pageList', () => {
     expect(pageOpens(ownRow).map((one) => one.label)).toEqual(['Open in VS Code']);
     // The list view's row offers Open in terminal for a session it can attach to or resume; the page leaves it out, as its Console tab shows that terminal.
     const codeMode = item(7, { status: 'running', sessions: [session({ id: 's7', workItemId: 7, codeMode: true, state: 'running' })] });
-    const list7 = listView(snapshot([codeMode]), NOW, WINDOWS);
+    const list7 = listView(snapshot([codeMode]), NOW, WINDOWS, LINK_KINDS);
     const listRow7 = listRowOf(list7, 7)!;
     const page7 = pageList(list7, snapshot([codeMode])).flatMap((group) => group.rows).find((row) => row.workItemId === 7)!;
 
@@ -61,7 +62,7 @@ describe('pageHeader', () => {
     const notices = [{ id: 'settings', class: 'action' as const, text: 'Settings: settings.json is not valid JSON.', at: 5, dismissible: false }];
     const view = snapshot([]);
     const broken = { ...view, errors: { ...view.errors, settings: 'settings.json is not valid JSON.' } };
-    const projection = listView(broken, NOW, 'C:/sb/windows');
+    const projection = listView(broken, NOW, 'C:/sb/windows', LINK_KINDS);
 
     expect(pageHeader(projection, notices)).toEqual({ notices, sources: projection.sources, repoRoots: projection.repoRoots, schedules: projection.schedules, providers: projection.providers });
     // The list view's own notices reach the page only through `Notices`, which stamps and filters them.
@@ -76,7 +77,7 @@ describe('pageList pool rows', () => {
     const picked = { ticket, triage: triage({ ticketId: 9, workItemId: null, playbook: 'dev:build' }), focus: null, links: [], returned: 0, playbookChoices: ['dev:build', 'dev:fix'] };
     const failed = { ...picked, ticket: { ...ticket, id: 10 }, triage: triage({ ticketId: 10, workItemId: null, playbook: null, error: 'Triage failed' } as never) };
     const view = snapshot([], { pool: [picked, failed] } as never);
-    const projection = listView(view, NOW, 'C:/sb/windows');
+    const projection = listView(view, NOW, 'C:/sb/windows', LINK_KINDS);
     const rows = pageList(projection, view).flatMap((group) => group.rows);
     const nine = rows.find((row) => row.ticketId === 9)!;
 

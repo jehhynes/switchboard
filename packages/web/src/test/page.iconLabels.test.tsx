@@ -11,6 +11,7 @@ import type { TabFit } from '../tabs/tabs.js';
 import { frameLink } from '../tabs/iframeBrowser.js';
 import type { ComponentChild } from 'preact';
 import type { ArtifactView, SessionView } from '@switchboard/protocol';
+import { LINK_KINDS } from './linkKinds.js';
 
 const css = PAGE_ASSETS['page.css']!.body;
 /** Room for `n` tabs of 100 px beside a 50 px More. */
@@ -76,11 +77,11 @@ describe('the tab strips', () => {
 
   it('shows a link tab\'s icon for what it opens before the label naming the item', () => {
     const links = [
-      frameLink('https://github.com/o/r/issues/21602', 'gh 21602', { kind: 'github', ticket: 'gh 21602' }),
-      frameLink('https://github.com/o/r/pull/22234', 'PR #22234'),
-      frameLink('https://desk.zoho.com/agent/ticket/4521', 'zoho 4521', { kind: 'zoho', ticket: 'zoho 4521' }),
-      frameLink('https://forum.example.com/t/9', 'plug 9', { kind: 'plug', ticket: 'plug 9' }),
-      frameLink('https://example.com/', 'Docs'),
+      frameLink(LINK_KINDS, 'https://github.com/o/r/issues/21602', 'gh 21602', { kind: 'github', ticket: 'gh 21602' }),
+      frameLink(LINK_KINDS, 'https://github.com/o/r/pull/22234', 'PR #22234'),
+      frameLink(LINK_KINDS, 'https://desk.zoho.com/agent/ticket/4521', 'zoho 4521', { kind: 'zoho', ticket: 'zoho 4521' }),
+      frameLink(LINK_KINDS, 'https://forum.example.com/t/9', 'plug 9', { kind: 'plug', ticket: 'plug 9' }),
+      frameLink(LINK_KINDS, 'https://example.com/', 'Docs'),
     ];
 
     for (const strip of [
@@ -181,7 +182,7 @@ describe('the tab strips', () => {
   });
 
   it('counts link tabs as the strip\'s own children', () => {
-    const strip = draw(drawTabs('browser', state, true, { openArtifactPath: null, menu: false, now: 0, links: [frameLink('https://github.com/o/r/issues/1', 'Ticket'), frameLink('https://github.com/o/r/pull/2', 'PR #2')], link: 'https://github.com/o/r/pull/2' }));
+    const strip = draw(drawTabs('browser', state, true, { openArtifactPath: null, menu: false, now: 0, links: [frameLink(LINK_KINDS, 'https://github.com/o/r/issues/1', 'Ticket'), frameLink(LINK_KINDS, 'https://github.com/o/r/pull/2', 'PR #2')], link: 'https://github.com/o/r/pull/2' }));
 
     expect([...strip.querySelectorAll(':scope .tabs > .link-tab')].map((tab) => tab.textContent)).toEqual(['#1', '#2']);
   });

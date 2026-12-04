@@ -2,12 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { IframeBrowser, canInstallExtension, colorAlpha, frameCover, frameLink, frameUrl, frameLinks } from '../iframeBrowser.js';
 import { FRAME_HOLES_MAX } from '@switchboard/core/embedding';
 import type { PageRow } from '@switchboard/protocol';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 const row = (id = 1): PageRow => ({ workItemId: id, ticket: `gh ${id}`, sourceKind: 'github', url: `https://github.com/o/r/issues/${id}`, links: [{ label: 'PR', url: 'https://github.com/o/r/pull/3', kind: 'pr' }, { label: 'Duplicate', url: `https://github.com/o/r/issues/${id}` }, { label: 'Other', url: 'https://example.com/' }] }) as PageRow;
 async function rig(answer: unknown = { ok: true }) {
   const send = vi.fn(async (_message: Record<string, unknown>) => answer);
   const external = vi.fn();
   const extension = vi.fn();
-  const browser = new IframeBrowser({ send, changed: vi.fn(), external, extension });
+  const browser = new IframeBrowser({ linkKinds: LINK_KINDS, send, changed: vi.fn(), external, extension });
   const host = document.createElement('div');
   document.body.append(host);
   browser.configure(true);
@@ -18,22 +19,22 @@ describe('embedded browser tabs', () => {
   it('rejects unsafe sites and deduplicates row links', () => {
     for (const url of ['https://github.com/o/r', 'https://desk.zoho.com/agent/ticket/1', 'https://forum.example.com/t/2', 'http://localhost:5000/']) expect(frameUrl(url)).toBe(true);
     for (const url of ['bad', 'javascript:alert(1)', 'https://u:p@github.com/', 'file:///secret', 'data:text/html,no', 'http://localhost:47615/', 'http://127.0.0.1:47615/', `${location.origin}/page/`, `https://github.com/${'x'.repeat(2048)}`]) expect(frameUrl(url)).toBe(false);
-    expect(frameLinks(null)).toEqual([]);
-    expect(frameLinks(row()).map((link) => [link.label, link.name, link.icon])).toEqual([['#1', 'gh 1', { glyph: '\u{ea84}', color: { dark: '#f0f6fc', light: '#1f2328' } }], ['#3', 'PR', { glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' } }], ['Other', 'Other', null]]);
+    expect(frameLinks(LINK_KINDS, null)).toEqual([]);
+    expect(frameLinks(LINK_KINDS, row()).map((link) => [link.label, link.name, link.icon])).toEqual([['#1', 'gh 1', { glyph: '\u{ea84}', color: { dark: '#f0f6fc', light: '#1f2328' } }], ['#3', 'PR', { glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' } }], ['Other', 'Other', null]]);
   });
   it('names a link tab by its item: #n for GitHub, the ticket number for another source, else its own name or host', () => {
-    expect(frameLink('https://github.com/o/r/pull/22234/files', 'Fix')).toEqual({ url: 'https://github.com/o/r/pull/22234/files', label: '#22234', name: 'Fix', icon: { glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' } } });
-    expect(frameLink('https://github.com/o/r/issues/21602#issuecomment-1', 'Bug')).toMatchObject({ label: '#21602', icon: { glyph: '\u{ea84}', color: { dark: '#f0f6fc', light: '#1f2328' } } });
+    expect(frameLink(LINK_KINDS, 'https://github.com/o/r/pull/22234/files', 'Fix')).toEqual({ url: 'https://github.com/o/r/pull/22234/files', label: '#22234', name: 'Fix', icon: { glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' } } });
+    expect(frameLink(LINK_KINDS, 'https://github.com/o/r/issues/21602#issuecomment-1', 'Bug')).toMatchObject({ label: '#21602', icon: { glyph: '\u{ea84}', color: { dark: '#f0f6fc', light: '#1f2328' } } });
     // A host's case or its default port does not hide the kind.
-    for (const url of ['https://GITHUB.COM/o/r/pull/63', 'https://github.com:443/o/r/pull/63']) expect(frameLink(url, 'Fix')).toMatchObject({ url, label: '#63', icon: { glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' } } });
-    for (const url of ['https://github.com/o/r', 'https://github.com/o/r/issues', 'https://gitlab.com/o/r/issues/1', 'https://github.com/o/r/issues/1x']) expect(frameLink(url, 'Page')).toMatchObject({ label: 'Page', icon: null });
+    for (const url of ['https://GITHUB.COM/o/r/pull/63', 'https://github.com:443/o/r/pull/63']) expect(frameLink(LINK_KINDS, url, 'Fix')).toMatchObject({ url, label: '#63', icon: { glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' } } });
+    for (const url of ['https://github.com/o/r', 'https://github.com/o/r/issues', 'https://gitlab.com/o/r/issues/1', 'https://github.com/o/r/issues/1x']) expect(frameLink(LINK_KINDS, url, 'Page')).toMatchObject({ label: 'Page', icon: null });
     // A GitHub link is #n whatever named it, a ticket of its source too.
-    expect(frameLink('https://github.com/o/r/issues/5', 'gh 5', { kind: 'github', ticket: 'gh 5' })).toEqual({ url: 'https://github.com/o/r/issues/5', label: '#5', name: 'gh 5', icon: { glyph: '\u{ea84}', color: { dark: '#f0f6fc', light: '#1f2328' } } });
-    expect(frameLink('https://desk.zoho.com/agent/ticket/4521', 'zoho 4521', { kind: 'zoho', ticket: 'zoho 4521' })).toEqual({ url: 'https://desk.zoho.com/agent/ticket/4521', label: '4521', name: 'zoho 4521', icon: { source: 'zoho' } });
-    expect(frameLink('https://example.com/a', 'Docs')).toMatchObject({ label: 'Docs', icon: null });
+    expect(frameLink(LINK_KINDS, 'https://github.com/o/r/issues/5', 'gh 5', { kind: 'github', ticket: 'gh 5' })).toEqual({ url: 'https://github.com/o/r/issues/5', label: '#5', name: 'gh 5', icon: { glyph: '\u{ea84}', color: { dark: '#f0f6fc', light: '#1f2328' } } });
+    expect(frameLink(LINK_KINDS, 'https://desk.zoho.com/agent/ticket/4521', 'zoho 4521', { kind: 'zoho', ticket: 'zoho 4521' })).toEqual({ url: 'https://desk.zoho.com/agent/ticket/4521', label: '4521', name: 'zoho 4521', icon: { source: 'zoho' } });
+    expect(frameLink(LINK_KINDS, 'https://example.com/a', 'Docs')).toMatchObject({ label: 'Docs', icon: null });
     // A link without a name of its own, or named by its URL, as a bare link in the conversation is, takes its host.
-    expect(frameLink('https://example.com/a', ' ')).toMatchObject({ label: 'example.com', name: 'example.com' });
-    expect(frameLink('https://example.com/a', 'https://example.com/a')).toMatchObject({ label: 'example.com' });
+    expect(frameLink(LINK_KINDS, 'https://example.com/a', ' ')).toMatchObject({ label: 'example.com', name: 'example.com' });
+    expect(frameLink(LINK_KINDS, 'https://example.com/a', 'https://example.com/a')).toMatchObject({ label: 'example.com' });
   });
   it('launches the selected work item from an ordinary page without creating signed-out frames', async () => {
     const r = await rig();
@@ -144,7 +145,7 @@ describe('embedded browser tabs', () => {
   });
   it('ignores enable answers after disable and offers recovery for missing extensions', async () => {
     let resolve!: (value: unknown) => void;
-    const browser = new IframeBrowser({ send: (message) => message['type'] === 'iframe-check' ? new Promise((done) => { resolve = done; }) : Promise.resolve(null), changed: vi.fn(), external: vi.fn(), extension: vi.fn() });
+    const browser = new IframeBrowser({ linkKinds: LINK_KINDS, send: (message) => message['type'] === 'iframe-check' ? new Promise((done) => { resolve = done; }) : Promise.resolve(null), changed: vi.fn(), external: vi.fn(), extension: vi.fn() });
     browser.configure(true); browser.configure(false); resolve({ ok: true });
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); expect(browser.ready).toBe(false);
     const r = await rig(null); r.browser.follow(row());

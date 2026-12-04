@@ -6,6 +6,7 @@ import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { buildSnapshot } from '../snapshot.js';
 import type { SnapshotInputs } from '../snapshot.js';
 import { PROVIDERS } from '../../test/helpers.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 const T0 = new Date(2026, 10, 20, 12).getTime();
 const DAY = 86_400_000;
@@ -69,7 +70,7 @@ describe('DoneSearch (PRD R63)', () => {
     ticket('104', 'Quote expiry open', null);
     ticket('105', 'Quote expiry snoozed', start - 2 * DAY, { snoozed: true });
     const snapshot = buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS);
-    const search = new DoneSearch(BUILT_IN_PROVIDERS);
+    const search = new DoneSearch(BUILT_IN_PROVIDERS, LINK_KINDS);
 
     const all = search.search(store, snapshot, inputs(), 'quote EXPIRY', 0, 'C:/w');
 
@@ -90,7 +91,7 @@ describe('DoneSearch (PRD R63)', () => {
     store.work.linkWorktree({ ticketId: id, path: 'D:/wt/18941', branch: '18941-inbox-badge', linkedBy: 'report' } as never);
     ticket('200', 'Other work', old);
     const snapshot = buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS);
-    const titles = (text: string) => new DoneSearch(BUILT_IN_PROVIDERS).search(store, snapshot, inputs(), text, 0, 'C:/w').rows.map((row) => row.title);
+    const titles = (text: string) => new DoneSearch(BUILT_IN_PROVIDERS, LINK_KINDS).search(store, snapshot, inputs(), text, 0, 'C:/w').rows.map((row) => row.title);
 
     expect(titles('gh 18941')).toEqual(['Inbox badge']);
     expect(titles('pr #19002')).toEqual(['Inbox badge']);
@@ -103,7 +104,7 @@ describe('DoneSearch (PRD R63)', () => {
       ticket(String(1000 + index), `Bulk ${index}`, doneSince(T0) - DAY - index);
     }
 
-    const found = new DoneSearch(BUILT_IN_PROVIDERS).search(store, buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS), inputs(), 'bulk', 0, 'C:/w');
+    const found = new DoneSearch(BUILT_IN_PROVIDERS, LINK_KINDS).search(store, buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS), inputs(), 'bulk', 0, 'C:/w');
 
     expect(found.rows).toHaveLength(SEARCH_LIMIT);
     expect(found.rows[0]!.title).toBe('Bulk 0');
@@ -114,7 +115,7 @@ describe('DoneSearch (PRD R63)', () => {
     const old = doneSince(T0) - DAY;
 
     ticket('1', 'Alpha work', old);
-    const search = new DoneSearch(BUILT_IN_PROVIDERS);
+    const search = new DoneSearch(BUILT_IN_PROVIDERS, LINK_KINDS);
     const first = buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS);
 
     expect(search.search(store, first, inputs(), 'work', 0, 'C:/w').rows).toHaveLength(1);

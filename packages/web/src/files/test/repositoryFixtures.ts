@@ -11,6 +11,7 @@ import { fullTime } from '@switchboard/conversation/messageMeta';
 import { setUseCommitterDate, usesCommitterDate } from '../../changes/commitDate.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 export class FakeSource {
   static last: FakeSource | null = null;
@@ -224,7 +225,7 @@ export function repositoryFixtures() {
 
       return json(serverAnswer(url, init));
     });
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module });
     const source = FakeSource.last!;
 
     pages.push(page);

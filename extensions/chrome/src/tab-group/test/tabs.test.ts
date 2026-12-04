@@ -1,12 +1,11 @@
-import { linkKinds, webLink } from '@switchboard/core/linkKinds';
-import { githubIssue, githubPullRequest } from '@switchboard/github/links';
+import { linkKindRegistry, webLink } from '@switchboard/core/linkKinds';
+import { githubLinkKinds } from '@switchboard/github/links';
 import { describe, expect, it } from 'vitest';
 import { answerLink, linkOpener, linkRequest, MAX_LINK, openLink, placedKinds, tabKind } from '../tabs.js';
 import type { Tab, Tabs } from '../tabs.js';
 
-// GitHub's link kinds, registered as the extension's background script registers them.
-linkKinds.add('github-pull-request', githubPullRequest);
-linkKinds.add('github-issue', githubIssue);
+// GitHub's link kinds, as the extension's entry file lists them.
+const LINK_KINDS = linkKindRegistry(githubLinkKinds);
 
 describe('placedKinds', () => {
   function memory() {
@@ -58,32 +57,33 @@ describe('placedKinds', () => {
 
 describe('tabKind', () => {
   it('puts GitHub issues and pull requests of any repository in their own kinds', () => {
-    expect(tabKind('https://github.com/o/r/issues/1')).toBe('github-issue');
-    expect(tabKind('https://GitHub.com/other/repo/issues/2#issuecomment-3')).toBe('github-issue');
-    expect(tabKind('https://github.com/o/r/pull/7')).toBe('github-pull-request');
-    expect(tabKind('https://github.com/o/r/pull/7/files')).toBe('github-pull-request');
+    expect(tabKind(LINK_KINDS, 'https://github.com/o/r/issues/1')).toBe('github-issue');
+    expect(tabKind(LINK_KINDS, 'https://GitHub.com/other/repo/issues/2#issuecomment-3')).toBe('github-issue');
+    expect(tabKind(LINK_KINDS, 'https://github.com/o/r/pull/7')).toBe('github-pull-request');
+    expect(tabKind(LINK_KINDS, 'https://github.com/o/r/pull/7/files')).toBe('github-pull-request');
   });
 
   it('gives other GitHub pages and other sites their host and first path segment', () => {
-    expect(tabKind('https://github.com/o/r/issues')).toBe('github.com/o');
-    expect(tabKind('https://github.com/o/r/pulls')).toBe('github.com/o');
-    expect(tabKind('http://github.com/o/r/issues/1')).toBe('github.com/o');
-    expect(tabKind('https://desk.zoho.com/support/acme/ShowHomePage.do#Cases/dv/1')).toBe('desk.zoho.com/support');
-    expect(tabKind('https://forum.example.com/t/forum/topic')).toBe('forum.example.com/t');
-    expect(tabKind('https://www.example.com/')).toBe('www.example.com/');
+    expect(tabKind(LINK_KINDS, 'https://github.com/o/r/issues')).toBe('github.com/o');
+    expect(tabKind(LINK_KINDS, 'https://github.com/o/r/pulls')).toBe('github.com/o');
+    expect(tabKind(LINK_KINDS, 'http://github.com/o/r/issues/1')).toBe('github.com/o');
+    expect(tabKind(LINK_KINDS, 'https://desk.zoho.com/support/acme/ShowHomePage.do#Cases/dv/1')).toBe('desk.zoho.com/support');
+    expect(tabKind(LINK_KINDS, 'https://forum.example.com/t/forum/topic')).toBe('forum.example.com/t');
+    expect(tabKind(LINK_KINDS, 'https://www.example.com/')).toBe('www.example.com/');
   });
 
-  it('puts a page of any registered link kind in that kind', () => {
-    linkKinds.add('acme-ticket', { match: (url) => (url.startsWith('https://tickets.example.com/t/') ? { key: url, name: url } : null), view: webLink.view });
+  it('puts a page of any link kind given in that kind, with GitHub absent', () => {
+    const acme = linkKindRegistry([{ id: 'acme-ticket', kind: { match: (url) => (url.startsWith('https://tickets.example.com/t/') ? { key: url, name: url } : null), view: webLink.view } }]);
 
-    expect(tabKind('https://Tickets.example.com/t/1')).toBe('acme-ticket');
-    expect(tabKind('https://tickets.example.com/home')).toBe('tickets.example.com/home');
+    expect(tabKind(acme, 'https://Tickets.example.com/t/1')).toBe('acme-ticket');
+    expect(tabKind(acme, 'https://tickets.example.com/home')).toBe('tickets.example.com/home');
+    expect(tabKind(acme, 'https://github.com/o/r/pull/7')).toBe('github.com/o');
   });
 
   it('returns null for a URL that is not http(s)', () => {
-    expect(tabKind('chrome://newtab/')).toBeNull();
-    expect(tabKind('not a url')).toBeNull();
-    expect(tabKind('')).toBeNull();
+    expect(tabKind(LINK_KINDS, 'chrome://newtab/')).toBeNull();
+    expect(tabKind(LINK_KINDS, 'not a url')).toBeNull();
+    expect(tabKind(LINK_KINDS, '')).toBeNull();
   });
 });
 
@@ -136,7 +136,7 @@ describe('openLink', () => {
   it("loads the link in the group's tab of the same kind and brings it to the front", async () => {
     const chrome = fakeChrome({ 5: [{ id: 1, url: 'https://github.com/o/r/pull/1' }, { id: 2, url: 'https://github.com/o/r/pull/2', group: 70 }, { id: 3, url: 'https://github.com/o/r/issues/3', group: 70 }] }, 5);
 
-    expect(await openLink(chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('loaded');
+    expect(await openLink(LINK_KINDS, chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('loaded');
     expect(chrome.calls).toEqual(['group 5', 'load 2 https://github.com/o/r/pull/9', 'remember 2 github-pull-request', 'show 2 5']);
     expect(chrome.windows[5]!.map((tab) => tab.id)).toEqual([1, 2, 3]);
   });
@@ -144,28 +144,28 @@ describe('openLink', () => {
   it('only brings the tab to the front when it already shows the link', async () => {
     const chrome = fakeChrome({ 5: [{ id: 2, url: 'https://github.com/o/r/pull/9', group: 70 }] }, 5);
 
-    expect(await openLink(chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('shown');
+    expect(await openLink(LINK_KINDS, chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('shown');
     expect(chrome.calls).toEqual(['group 5', 'remember 2 github-pull-request', 'show 2 5']);
   });
 
   it('reuses the tab opened for the same kind after its site redirected it to another address', async () => {
     const chrome = fakeChrome({ 5: [{ id: 2, url: 'https://desk.zoho.com/support/login.sas?serviceurl=%2Fagent%2Fo%2Ft%2F1', group: 70, kind: 'desk.zoho.com/agent' }, { id: 3, url: 'https://desk.zoho.com/agent/o/t/5', group: 70, kind: 'desk.zoho.com/support' }] }, 5);
 
-    expect(await openLink(chrome.tabs, 'https://desk.zoho.com/agent/o/t/9')).toBe('loaded');
+    expect(await openLink(LINK_KINDS, chrome.tabs, 'https://desk.zoho.com/agent/o/t/9')).toBe('loaded');
     expect(chrome.calls).toEqual(['group 5', 'load 2 https://desk.zoho.com/agent/o/t/9', 'remember 2 desk.zoho.com/agent', 'show 2 5']);
   });
 
   it('adds a new tab to the group when it has none of the kind, leaving a tab of that kind outside the group alone', async () => {
     const chrome = fakeChrome({ 5: [{ id: 1, url: 'https://github.com/o/r/pull/1' }, { id: 3, url: 'https://github.com/o/r/issues/3', group: 70 }] }, 5);
 
-    expect(await openLink(chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('opened');
+    expect(await openLink(LINK_KINDS, chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('opened');
     expect(chrome.calls).toEqual(['group 5', 'create 5 https://github.com/o/r/pull/9', 'join 100 5 70', 'remember 100 github-pull-request', 'show 100 5']);
   });
 
   it('starts a group in the focused window when no window has one', async () => {
     const chrome = fakeChrome({ 5: [{ id: 1, url: 'https://github.com/o/r/pull/1' }] }, 5);
 
-    expect(await openLink(chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('opened');
+    expect(await openLink(LINK_KINDS, chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('opened');
     expect(chrome.calls).toEqual(['group 5', 'create 5 https://github.com/o/r/pull/9', 'join 100 5 null', 'remember 100 github-pull-request', 'show 100 5']);
     expect(chrome.windows[5]![1]!.group).toBe(70);
   });
@@ -173,21 +173,21 @@ describe('openLink', () => {
   it("uses another window's group when the focused window has none", async () => {
     const chrome = fakeChrome({ 5: [{ id: 1, url: 'https://x.test/' }], 6: [{ id: 2, url: 'https://github.com/o/r/pull/2', group: 70 }] }, 5);
 
-    expect(await openLink(chrome.tabs, 'https://github.com/o/r/issues/4')).toBe('opened');
+    expect(await openLink(LINK_KINDS, chrome.tabs, 'https://github.com/o/r/issues/4')).toBe('opened');
     expect(chrome.calls).toEqual(['group 5', 'create 6 https://github.com/o/r/issues/4', 'join 100 6 70', 'remember 100 github-issue', 'show 100 6']);
   });
 
   it('opens a new window with a new group when the browser has no normal window', async () => {
     const chrome = fakeChrome({}, null);
 
-    expect(await openLink(chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('opened');
+    expect(await openLink(LINK_KINDS, chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('opened');
     expect(chrome.calls).toEqual(['group null', 'create null https://github.com/o/r/pull/9', 'join 100 9 null', 'remember 100 github-pull-request', 'show 100 9']);
   });
 
   it('refuses a link that is not http(s) before touching a tab', async () => {
     const chrome = fakeChrome({ 5: [] }, 5);
 
-    await expect(openLink(chrome.tabs, 'file:///C:/x.txt')).rejects.toThrow('Not an http or https link');
+    await expect(openLink(LINK_KINDS, chrome.tabs, 'file:///C:/x.txt')).rejects.toThrow('Not an http or https link');
     expect(chrome.calls).toEqual([]);
   });
 });
@@ -195,7 +195,7 @@ describe('openLink', () => {
 describe('linkOpener', () => {
   it('opens a second link after the first, so it reuses the tab the first made', async () => {
     const chrome = fakeChrome({ 5: [] }, 5);
-    const open = linkOpener(chrome.tabs);
+    const open = linkOpener(LINK_KINDS, chrome.tabs);
 
     expect(await Promise.all([open('https://github.com/o/r/pull/7'), open('https://github.com/o/r/pull/8')])).toEqual(['opened', 'loaded']);
     expect(chrome.windows[5]!.map((tab) => [tab.id, tab.url])).toEqual([[100, 'https://github.com/o/r/pull/8']]);
@@ -208,7 +208,7 @@ describe('linkOpener', () => {
 
     chrome.tabs.group = async (windowId) => (fail ? ((fail = false), Promise.reject(new Error('No window with id: 5.'))) : group(windowId));
 
-    const open = linkOpener(chrome.tabs);
+    const open = linkOpener(LINK_KINDS, chrome.tabs);
     const failed = open('https://github.com/o/r/pull/9');
     const next = open('https://github.com/o/r/pull/9');
 
@@ -230,7 +230,7 @@ describe('linkOpener', () => {
       return create(windowId, url);
     };
 
-    const open = linkOpener(chrome.tabs, () => clock);
+    const open = linkOpener(LINK_KINDS, chrome.tabs, () => clock);
     const first = open('https://github.com/o/r/pull/7', 2_500);
     const late = open('https://example.com/a', 2_500);
     const after = open('https://example.com/b');

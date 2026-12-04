@@ -1,5 +1,6 @@
 import type { FlowEvent, Playbook, Settings, Ticket, TicketHistory } from '@switchboard/core';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 // The recorded times and their words are in the zone the fixture was recorded in, whatever the machine's. The zone is set before the modules
 // load, because their time formatters take it when they are created.
@@ -139,7 +140,7 @@ describe("built-in sources' tickets", () => {
       { ...inputs(), settings: run.settings, playbooks: [...playbooks()], enabled: ['github'], sources: ['github'], kinds: { github: { label: 'GitHub' } }, now: run.now },
       BUILT_IN_PROVIDERS,
     );
-    const list = listView(snapshot, run.now, WINDOWS);
+    const list = listView(snapshot, run.now, WINDOWS, LINK_KINDS);
     const tickets: Ticket[] = [];
 
     for (let id = 1; run.store.work.ticket(id) !== null; id++) {

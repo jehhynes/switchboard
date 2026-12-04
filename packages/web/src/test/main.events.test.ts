@@ -5,6 +5,7 @@ import { startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { artifact, FakeSource, listGroup, listRow, message, scope, session, serverAnswer } from './pageFixtures.js';
 import { UNDECLARED } from '../../scripts/browser-process.mjs';
+import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page stream events', () => {
   it('decodes a declared event without the frame fields, refuses a malformed one by the field that failed, and knows no undeclared event', () => {
@@ -48,7 +49,7 @@ describe('the page stream events', () => {
 
     const start = () => {
       const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
-      const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+      const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
 
       return { page, source: FakeSource.last! };
     };

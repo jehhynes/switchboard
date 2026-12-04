@@ -1,12 +1,6 @@
 import { TransformStream } from 'node:stream/web';
-import { linkKinds } from '@switchboard/core/linkKinds';
-import { githubIssue, githubPullRequest } from '@switchboard/github/links';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { UNDECLARED } from '../../scripts/browser-process.mjs';
-
-// GitHub's link kinds, registered as the page's entry file (src/entry.ts) registers them.
-linkKinds.add('github-pull-request', githubPullRequest);
-linkKinds.add('github-issue', githubIssue);
 
 globalThis.TransformStream ??= TransformStream as typeof globalThis.TransformStream;
 

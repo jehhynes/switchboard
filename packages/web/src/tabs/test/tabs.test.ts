@@ -17,12 +17,13 @@ import { newView } from '../../shell/pageUiState.js';
 import { mount } from '../../shell/island.js';
 import { frameLink } from '../iframeBrowser.js';
 import type { ArtifactView } from '@switchboard/protocol';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 const artifact = (n: number): ArtifactView => ({ path: `chat/a${n}.md`, owner: 'o', kind: 'notes', title: `A ${n}`, ext: 'md', type: 'markdown', updatedAt: n });
 // Opened first, read: its tab is named by the file's path. Opened second, still loading: by the target its link named.
 const read: LocalTab = { id: 7, target: 'src/b.ts', line: 3, entry: { state: 'ok', data: { path: 'D:/w/src/b.ts', name: 'b.ts', kind: 'text' } as never, version: 'v', etag: null } };
 const loading: LocalTab = { id: 4, target: 'docs/a.md', line: null, entry: { state: 'loading' } };
-const links = [frameLink('https://github.com/o/r/issues/1', 'Issue 1'), frameLink('https://github.com/o/r/pull/2', 'PR #2')];
+const links = [frameLink(LINK_KINDS, 'https://github.com/o/r/issues/1', 'Issue 1'), frameLink(LINK_KINDS, 'https://github.com/o/r/pull/2', 'PR #2')];
 
 /** Every tab applying: Changes, Files, History open, two links, three artifacts out of order, two file tabs and Console. */
 const full: StripInputs = {

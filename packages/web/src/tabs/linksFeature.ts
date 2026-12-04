@@ -4,6 +4,7 @@
 // hooks (`PageFeature`) and what it returns.
 import type { PageRow, ScopeView } from '@switchboard/protocol';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
+import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { PageFeature } from '../shell/feature.js';
 import type { PageLayers } from '../shell/layers.js';
 import type { TabSetPart } from '../shell/route.js';
@@ -49,6 +50,8 @@ export function hostSelection(store: Store) {
 /** What the link tabs read from the page and ask of it. */
 export interface LinksInputs {
   store: Store;
+  /** The link kinds that name the link tabs. */
+  linkKinds: LinkKinds;
   /** The page's layers, which the website frame lies over. */
   layers: PageLayers;
   /** The panes the website frame's slot lies in, whose size moves it. */
@@ -225,7 +228,7 @@ export function linksFeature(inputs: LinksInputs): Links {
   /** The work item links were last opened in from the conversation or kept tabs, whose Browser tab shows even when its row has no links. */
   let linkItem: number | null = null;
   const workItemId = (): number | null => inputs.scope()?.workItemId ?? null;
-  const itemLinks = (): boolean => frameLinks(inputs.row()).length > 0 || (linkItem !== null && linkItem === inputs.scope()?.workItemId);
+  const itemLinks = (): boolean => frameLinks(inputs.linkKinds, inputs.row()).length > 0 || (linkItem !== null && linkItem === inputs.scope()?.workItemId);
   /** Whether the Browser tab shows: embedded tabs enabled for this page, and links of the open work item to show; the operator's History or Browser choice stays. */
   const showBrowser = (): boolean => browserTab() && itemLinks();
   /**
@@ -236,7 +239,7 @@ export function linksFeature(inputs: LinksInputs): Links {
   let poolKey: string | null = null;
   let poolOver: number | null = null;
   /** Whether a click on a pool ticket's row shows its ticket: where the extension's host shows this page's link tabs, for a ticket with a web link. */
-  const poolOpens = (row: PageRow): boolean => row.workItemId === null && row.ticketId !== null && !inputs.phone() && browserTab() && iframe.hosted && iframe.available && frameLinks(row).length > 0;
+  const poolOpens = (row: PageRow): boolean => row.workItemId === null && row.ticketId !== null && !inputs.phone() && browserTab() && iframe.hosted && iframe.available && frameLinks(inputs.linkKinds, row).length > 0;
   const poolRow = (): PageRow | null => {
     if (poolKey === null) {
       return null;
@@ -245,7 +248,7 @@ export function linksFeature(inputs: LinksInputs): Links {
     const row = inputs.rowByKey(poolKey);
 
     // Not `browserTab`, which a host's wait for a tab's site rules can turn off for a moment.
-    if (row === null || row.workItemId !== null || frameLinks(row).length === 0 || !inputs.enabled() || !iframe.hosted || inputs.opening() || workItemId() !== poolOver) {
+    if (row === null || row.workItemId !== null || frameLinks(inputs.linkKinds, row).length === 0 || !inputs.enabled() || !iframe.hosted || inputs.opening() || workItemId() !== poolOver) {
       poolKey = null;
       return null;
     }
@@ -267,7 +270,7 @@ export function linksFeature(inputs: LinksInputs): Links {
     poolKey = key;
     poolOver = workItemId();
     iframe.follow(row);
-    iframe.open(url ?? (iframe.selected !== '' ? iframe.selected : frameLinks(row)[0]!.url));
+    iframe.open(url ?? (iframe.selected !== '' ? iframe.selected : frameLinks(inputs.linkKinds, row)[0]!.url));
     inputs.draw();
     return true;
   };
@@ -339,6 +342,7 @@ export function linksFeature(inputs: LinksInputs): Links {
     else { inputs.choose(kind); inputs.draw(); }
   };
   const iframe = new IframeBrowser({
+    linkKinds: inputs.linkKinds,
     send: (message) => toExtension(IFRAME_EXTENSION_ID, message),
     changed: (becameReady) => { embedReady = iframe.ready; if (becameReady) inputs.ready(); applyHostSelection(); inputs.draw(); },
     external: (url) => { if (frameUrl(url)) inputs.openNewTab(url); },

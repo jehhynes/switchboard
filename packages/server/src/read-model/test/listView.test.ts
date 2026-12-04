@@ -9,11 +9,12 @@ import { CONTROL_GLYPHS } from '../rows.js';
 import type { HeldSession } from '../../sessions/held.js';
 import type { Snapshot, WorkItemView } from '../../runtime.js';
 import { approvalOf, item, NOW, pool, session, snapshot, triage, workState } from '../../test/viewFixtures.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.switchboard\\windows';
 const worktree = { id: 1, ticketId: 7, path: 'D:/git/widgets/.worktrees/107-fix', branch: '107-fix', linkedBy: 'report' as const };
-const row = (entry: WorkItemView): ListRow => listView(snapshot([entry]), NOW, W).groups.flatMap((group) => group.rows)[0]!;
+const row = (entry: WorkItemView): ListRow => listView(snapshot([entry]), NOW, W, LINK_KINDS).groups.flatMap((group) => group.rows)[0]!;
 
 describe('listView', () => {
   it('marks an idle promptless standalone session Idle with no turn, then gives a running turn to the agent', () => {
@@ -47,7 +48,7 @@ describe('listView', () => {
   });
 
   it('offers the snooze choices with their wake times', () => {
-    expect(listView(snapshot([]), NOW, W).snooze.map((choice) => [choice.label, choice.description, choice.until])).toEqual([
+    expect(listView(snapshot([]), NOW, W, LINK_KINDS).snooze.map((choice) => [choice.label, choice.description, choice.until])).toEqual([
       ['Tomorrow', 'Sun, Oct 4, 6:00 AM', Date.UTC(2026, 9, 4, 6)],
       ['In 2 days', 'Mon, Oct 5, 6:00 AM', Date.UTC(2026, 9, 5, 6)],
       ['In 3 days', 'Tue, Oct 6, 6:00 AM', Date.UTC(2026, 9, 6, 6)],
@@ -58,12 +59,12 @@ describe('listView', () => {
   });
 
   it("leaves out the held sessions and their note when the holder holds none (PRD R94)", () => {
-    expect('held' in listView(snapshot([]), NOW, W)).toBe(false);
-    expect('heldNote' in listView(snapshot([]), NOW, W)).toBe(false);
+    expect('held' in listView(snapshot([]), NOW, W, LINK_KINDS)).toBe(false);
+    expect('heldNote' in listView(snapshot([]), NOW, W, LINK_KINDS)).toBe(false);
   });
 
   it('lists the groups in order, with Snoozed before Done and only when it has rows', () => {
-    const view = listView(snapshot([item(1, { status: 'blocked' }), item(2), item(3, { status: 'unstarted' })], { pool: [pool(4)] }), NOW, W);
+    const view = listView(snapshot([item(1, { status: 'blocked' }), item(2), item(3, { status: 'unstarted' })], { pool: [pool(4)] }), NOW, W, LINK_KINDS);
 
     expect(view.groups.map((group) => [group.key, group.title, group.empty, group.rows.map((entry) => entry.key)])).toEqual([
       ['review', 'Ready for review', 'Nothing to review. Finished work appears here for you to check.', []],
@@ -73,7 +74,7 @@ describe('listView', () => {
       ['done', 'Done', null, []],
     ]);
     // Blocked on you is left out when empty, as Snoozed is.
-    expect(listView(snapshot([item(5, { ticket: { ...item(5).ticket, snoozed: true } })]), NOW, W).groups.map((group) => [group.key, group.rows.map((entry) => entry.key)])).toEqual([
+    expect(listView(snapshot([item(5, { ticket: { ...item(5).ticket, snoozed: true } })]), NOW, W, LINK_KINDS).groups.map((group) => [group.key, group.rows.map((entry) => entry.key)])).toEqual([
       ['review', []],
       ['progress', []],
       ['unstarted', []],
@@ -94,6 +95,7 @@ describe('listView', () => {
       ]),
       NOW,
       W,
+      LINK_KINDS,
     );
     const shown = view.groups.map((group) => [group.key, group.rows.map((entry) => [entry.key, entry.turn, entry.dim, entry.movable, entry.stripe])]);
 
@@ -123,7 +125,7 @@ describe('listView', () => {
   });
 
   it('lists configuration errors, then what an unconfigured Switchboard folder lacks, as notices that cannot be dismissed', () => {
-    expect(listView(snapshot([], { sources: [], errors: { settings: 'bad JSON', playbooks: [], hooks: null, sources: {} } }), NOW, W).notices).toEqual([
+    expect(listView(snapshot([], { sources: [], errors: { settings: 'bad JSON', playbooks: [], hooks: null, sources: {} } }), NOW, W, LINK_KINDS).notices).toEqual([
       { id: 'settings', class: 'action', text: 'Settings: bad JSON', dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },
       { id: 'setup:sources', class: 'action', text: 'No source is on. Turn one on in the list header.', dismiss: null },
     ]);
@@ -178,7 +180,7 @@ describe('listView', () => {
 
     expect(card).toMatchObject({ mark: { kind: 'question', title: 'Answer a question' }, stripe: 'warning', details: [{ text: 'Answer a question', title: null, tone: null }] });
     expect(card.main).toBeNull();
-    expect(listView(snapshot([item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, codeMode: true })] })]), NOW, W).groups.find((group) => group.rows.length > 0)?.key).toBe('blocked');
+    expect(listView(snapshot([item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, codeMode: true })] })]), NOW, W, LINK_KINDS).groups.find((group) => group.rows.length > 0)?.key).toBe('blocked');
   });
 
   it('says why an unstarted work item waits when nothing is newer than the earlier work item (PRD R80)', () => {
@@ -206,7 +208,7 @@ describe('listView', () => {
     const { blockers: _omitted, ...older } = item(1).ticket;
     expect(row(item(1, { status: 'unstarted', ticket: older })).details).toEqual([]);
 
-    const pooled = listView(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, blockers: one } })] }), NOW, W).groups.flatMap((group) => group.rows);
+    const pooled = listView(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, blockers: one } })] }), NOW, W, LINK_KINDS).groups.flatMap((group) => group.rows);
     expect(pooled.map((entry) => entry.details)).toEqual([[{ text: 'Blocker: #12', title: 'Open issues that block this one:\n#12 Migrate the schema\nA start waits until it closes.', tone: 'warning' }]]);
   });
 
@@ -290,7 +292,7 @@ describe('listView', () => {
     expect(snoozed(null, long).details[0]!.text).toMatch(/^Waiting for the 4\.2 release\. Then .*…$/);
     expect(snoozed(null, long).details[0]!.text.length).toBeLessThanOrEqual(81);
 
-    const view = listView(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, snoozed: true, snoozedUntil: null, snoozeComment: 'Customer is away' } })] }), NOW, W);
+    const view = listView(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, snoozed: true, snoozedUntil: null, snoozeComment: 'Customer is away' } })] }), NOW, W, LINK_KINDS);
     expect(view.groups.find((group) => group.key === 'snoozed')!.rows[0]).toMatchObject({ details: [{ text: 'Customer is away', title: 'Customer is away', tone: null }], comment: null });
   });
 
@@ -307,13 +309,13 @@ describe('listView', () => {
   it('keeps a work item that failed at triage in Unstarted with its Failed mark, its error and Retry, but no stripe or turn (PRD R27, R34)', () => {
     const failed = item(7, { status: 'failed', error: 'Timed out.', playbook: null, triage: triage({ playbook: null, error: 'Timed out.' }) });
 
-    expect(listView(snapshot([failed]), NOW, W).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['unstarted']);
+    expect(listView(snapshot([failed]), NOW, W, LINK_KINDS).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['unstarted']);
     expect(row(failed)).toMatchObject({ mark: { kind: 'failed', glyph: '\u{ea87}' }, stripe: null, turn: null, main: 'Retry', mainGlyph: '\u{eb37}' });
     expect(row(failed).details).toEqual([{ text: 'Timed out.', title: null, tone: 'warning' }]);
     expect(row(failed).controls[0]).toEqual({ id: 'retry', label: 'Retry', glyph: '\u{eb37}', action: { type: 'retry', workItemId: 7 } });
 
     const started = item(7, { status: 'failed', error: 'Workspace not trusted', triage: triage() });
-    expect(listView(snapshot([started]), NOW, W).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['blocked']);
+    expect(listView(snapshot([started]), NOW, W, LINK_KINDS).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['blocked']);
     expect(row(started)).toMatchObject({ mark: { kind: 'failed' }, stripe: 'error', turn: 'operator', main: 'Retry' });
   });
 
@@ -334,7 +336,7 @@ describe('listView', () => {
   it('opens the focus of a row with no window, keeping the ticket URL for Open ticket (PRD R71, R79)', () => {
     const focus = 'https://github.com/o/r/issues/107#issuecomment-5';
     const unstarted = row(item(7, { status: 'unstarted', focus }));
-    const pooled = listView(snapshot([], { pool: [pool(4, { focus: 'https://github.com/o/r/issues/104#issuecomment-6' }), pool(5, { focus: null })] }), NOW, W).groups.flatMap((group) => group.rows);
+    const pooled = listView(snapshot([], { pool: [pool(4, { focus: 'https://github.com/o/r/issues/104#issuecomment-6' }), pool(5, { focus: null })] }), NOW, W, LINK_KINDS).groups.flatMap((group) => group.rows);
 
     expect([unstarted.open, unstarted.url]).toEqual([{ type: 'url', url: focus }, 'https://github.com/o/r/issues/107']);
     expect(pooled.map((entry) => [entry.open, entry.url])).toEqual([
@@ -379,7 +381,7 @@ describe('listView', () => {
   });
 
   it('lists the sources and repo roots for the header', () => {
-    const view = listView(snapshot([], { sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }, { name: 'zoho', kind: 'zoho', label: 'zoho', enabled: false }] }), NOW, W);
+    const view = listView(snapshot([], { sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }, { name: 'zoho', kind: 'zoho', label: 'zoho', enabled: false }] }), NOW, W, LINK_KINDS);
 
     expect(view.sources).toEqual([
       { kind: 'github', label: 'github', enabled: true, title: 'github: on\nClick to turn it off.', sources: [{ name: 'github', enabled: true }] },
@@ -397,7 +399,7 @@ describe('listView', () => {
       { id: 3, ticketId: 8, label: 'Issue', target: 'https://github.com/acme/widgets-dashboard/issues/7', reportedAt: NOW, mentioned: false },
     ];
     const keys = { defaultRepositories: { github: 'acme/widgets' }, prefixes: { 'acme/widgets-dashboard': 'dash' } };
-    const shown = (repoKeys?: typeof keys) => listView(snapshot([dashboard], repoKeys === undefined ? {} : { repoKeys }), NOW, W).groups.flatMap((group) => group.rows)[0]!;
+    const shown = (repoKeys?: typeof keys) => listView(snapshot([dashboard], repoKeys === undefined ? {} : { repoKeys }), NOW, W, LINK_KINDS).groups.flatMap((group) => group.rows)[0]!;
 
     expect(shown(keys)).toMatchObject({ ticket: 'dash 63', links: [{ label: 'gh 5', badge: '5' }, { label: 'alice/tools#6', badge: 'alice/tools#6' }, { label: 'dash 7', badge: 'dash 7' }] });
     // An issue in another GitHub source's default repository shows its number after GitHub's mark, that source's label read with it; a prefix that reads as a source's label stays.
@@ -440,7 +442,7 @@ describe('listView', () => {
     dashboard.ticket = { ...dashboard.ticket, source: 'widgets-dashboard' };
     const removed = item(9);
     removed.ticket = { ...removed.ticket, source: 'forum' };
-    const view = listView(snapshot([dashboard, removed], { sourceStates: [{ name: 'widgets-dashboard', kind: 'github', label: 'github', enabled: true }] }), NOW, W);
+    const view = listView(snapshot([dashboard, removed], { sourceStates: [{ name: 'widgets-dashboard', kind: 'github', label: 'github', enabled: true }] }), NOW, W, LINK_KINDS);
     const rows = view.groups.flatMap((group) => group.rows);
 
     expect(rows.map((row) => [row.ticket, row.source, row.sourceKind])).toEqual([
@@ -450,7 +452,7 @@ describe('listView', () => {
   });
 
   it('gives a pool row its ticket, its triage state and its pool controls, and no window', () => {
-    const view = listView(snapshot([], { pool: [pool(4, { triage: triage({ playbook: null, endedAt: null }) }), pool(5, { triage: triage({ playbook: null, error: 'timed out' }) })] }), NOW, W);
+    const view = listView(snapshot([], { pool: [pool(4, { triage: triage({ playbook: null, endedAt: null }) }), pool(5, { triage: triage({ playbook: null, error: 'timed out' }) })] }), NOW, W, LINK_KINDS);
     const [triaging, failed] = view.groups.find((group) => group.key === 'unstarted')!.rows;
 
     expect(triaging).toMatchObject({ key: 'ticket:4', playbook: 'dev:triage', mark: { kind: 'triaging', glyph: '\u{eb19}', title: 'Triaging' }, window: null, open: { type: 'url', url: 'https://github.com/o/r/issues/104' }, time: null });
@@ -542,6 +544,7 @@ describe('listView', () => {
       ),
       NOW,
       W,
+      LINK_KINDS,
     );
 
     // The fixture was recorded on Windows; elsewhere the workspace file is joined to the windows folder with '/'.
@@ -553,7 +556,7 @@ describe('listView', () => {
 
 describe('listView of Code Mode sessions (PRD R95)', () => {
   const held = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ codeMode: true, ...patch });
-  const shown = (entry: WorkItemView, patch: Partial<Snapshot> = {}): ListRow => listView(snapshot([entry], patch), NOW, W).groups.flatMap((group) => group.rows)[0]!;
+  const shown = (entry: WorkItemView, patch: Partial<Snapshot> = {}): ListRow => listView(snapshot([entry], patch), NOW, W, LINK_KINDS).groups.flatMap((group) => group.rows)[0]!;
   const base = windowOf(item(7, { sessions: [session()] }), W)!.name;
   const attach = { provider: 'claude', sessionId: 's1', cwd: 'D:/git/widgets', args: ['attach', 's1'], name: `${base}-s1`, title: `Issue <7> · sb:${base}-s1`, handoff: null, active: false, codeMode: true };
   const open = { type: 'session', sessionId: 's1', cwd: 'D:/git/widgets', provider: 'claude' };
@@ -595,7 +598,7 @@ describe('listView held sessions (PRD R94)', () => {
 
   it('lists each held session with its columns, its work item by key and title, and the attach terminal of a session the store has', () => {
     expect(owner.ticket.title).not.toBe('');
-    const view = listView(snapshot([owner], { held: [entry()] }), NOW, W);
+    const view = listView(snapshot([owner], { held: [entry()] }), NOW, W, LINK_KINDS);
 
     expect(view.held).toEqual([
       {
@@ -617,8 +620,8 @@ describe('listView held sessions (PRD R94)', () => {
 
   it('gives an orphan no terminal and counts orphans in a notice with Review, whose ID changes with the set of orphans', () => {
     const orphan = entry({ session: 'o1', workItemId: null, key: 'gh 9', nativeSessionId: null, state: 'live', memoryBytes: null, exitedAt: NOW, orphan: true });
-    const view = listView(snapshot([owner], { held: [orphan, entry()] }), NOW, W);
-    const notice = (held: HeldSession[]) => listView(snapshot([], { held }), NOW, W).notices.find((one) => one.id.startsWith('orphans:'));
+    const view = listView(snapshot([owner], { held: [orphan, entry()] }), NOW, W, LINK_KINDS);
+    const notice = (held: HeldSession[]) => listView(snapshot([], { held }), NOW, W, LINK_KINDS).notices.find((one) => one.id.startsWith('orphans:'));
 
     expect(view.held?.[0]).toMatchObject({ session: 'o1', item: 'No work item', nativeSessionId: '-', idle: '-', memory: '-', orphan: true, exited: true, terminal: null });
     expect(notice([orphan, entry()])).toMatchObject({ class: 'action', text: '1 held session without a work item.', dismiss: 'kept', action: { kind: 'held', label: 'Review' } });
@@ -630,8 +633,8 @@ describe('listView held sessions (PRD R94)', () => {
 
   it("keeps an older held session's terminal name after a newer session starts in another folder", () => {
     const setup = session({ codeMode: true, state: 'idle', releasing: true });
-    const before = listView(snapshot([item(7, { sessions: [setup] })], { held: [entry()] }), NOW, W).held?.[0]?.terminal?.name;
-    const after = listView(snapshot([item(7, { worktree, sessions: [setup, session({ id: 's2', codeMode: true, cwd: worktree.path })] })], { held: [entry()] }), NOW, W).held?.[0]?.terminal?.name;
+    const before = listView(snapshot([item(7, { sessions: [setup] })], { held: [entry()] }), NOW, W, LINK_KINDS).held?.[0]?.terminal?.name;
+    const after = listView(snapshot([item(7, { worktree, sessions: [setup, session({ id: 's2', codeMode: true, cwd: worktree.path })] })], { held: [entry()] }), NOW, W, LINK_KINDS).held?.[0]?.terminal?.name;
 
     expect(after).toBe(before);
     expect(after).toBe(`${base}-s1`);
@@ -640,12 +643,12 @@ describe('listView held sessions (PRD R94)', () => {
   it("gives a Codex app-server session's terminal no attach command, which takes only Code Mode sessions", () => {
     const codex = item(7, { sessions: [session({ provider: 'codex', execution: 'app-server', nativeSessionId: 'thread-1', state: 'idle' })] });
 
-    expect(listView(snapshot([codex], { held: [entry({ nativeSessionId: 'thread-1' })] }), NOW, W).held?.[0]).toMatchObject({ session: 's1', orphan: false, terminal: null });
+    expect(listView(snapshot([codex], { held: [entry({ nativeSessionId: 'thread-1' })] }), NOW, W, LINK_KINDS).held?.[0]).toMatchObject({ session: 's1', orphan: false, terminal: null });
   });
 });
 
 describe('listView Open in terminal (PRD R28)', () => {
-  const shown = (entry: WorkItemView): ListRow => listView(snapshot([entry]), NOW, W).groups.flatMap((group) => group.rows)[0]!;
+  const shown = (entry: WorkItemView): ListRow => listView(snapshot([entry]), NOW, W, LINK_KINDS).groups.flatMap((group) => group.rows)[0]!;
   // An ended Claude session resumes in the holder, so the session the terminal app resumes is a Codex exec run.
   const ended = item(7, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended' })] });
   const base = windowOf(item(7, { sessions: [session()] }), W)!.name;
@@ -689,6 +692,6 @@ describe('a row waiting on a usage limit (architecture.md § Rate limits)', () =
 
     expect(limited).toMatchObject({ mark: { kind: 'limited', glyph: '\u{f700}', title: 'Usage limit' }, stripe: null, turn: 'agent' });
     expect(limited.details[0]?.text).toMatch(/^Usage limit · resumes \d{1,2}:\d{2} [AP]M$/);
-    expect(listView(snapshot([item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 300_000 } })] })]), NOW, W).groups.find((group) => group.rows.length > 0)?.key).toBe('progress');
+    expect(listView(snapshot([item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 300_000 } })] })]), NOW, W, LINK_KINDS).groups.find((group) => group.rows.length > 0)?.key).toBe('progress');
   });
 });

@@ -4,6 +4,7 @@ import { Store } from '@switchboard/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../app.js';
 import { noCli, temp, writeSettings } from './appFixtures.js';
+import { LINK_KINDS } from './linkKinds.js';
 
 const WORKER = resolve(import.meta.dirname, '../../dist/read-model/snapshotWorkerMain.js');
 
@@ -26,7 +27,7 @@ describe('stopping the server', () => {
       close.call(this);
     });
 
-    const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli }, snapshotWorker: WORKER });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli }, snapshotWorker: WORKER });
 
     // A change asks the worker for a build, which is still running when the stop begins.
     app.runtime.send({ type: 'adhoc', prompt: 'Build it', repoRoot: 'D:/scratch', start: false });

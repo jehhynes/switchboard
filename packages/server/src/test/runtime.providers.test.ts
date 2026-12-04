@@ -27,6 +27,7 @@ import { T0, home, playbook, claudeRunner, writeMarker, PLAYBOOKS, config, ok, f
 import { PROVIDERS } from './helpers.js';
 import { CodexConversationAdapter } from '../conversation/codexConversation.js';
 import { ServerRestart } from '../lifecycle/restart.js';
+import { LINK_KINDS } from './linkKinds.js';
 
 describe('focus (PRD R79)', () => {
   const ISSUE = 'https://github.com/o/r/issues/7';
@@ -796,7 +797,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     // The work item waits on the operator's answer: it stays running, its row is Blocked on you with the Answer a question mark, and the card's question is open.
     const waiting = () => {
       expect(h.store.work.workItem(h.item)?.status).toBe('running');
-      const blocked = listView(h.runtime.snapshot(), T0, 'W').groups.find((group) => group.key === 'blocked');
+      const blocked = listView(h.runtime.snapshot(), T0, 'W', LINK_KINDS).groups.find((group) => group.key === 'blocked');
       expect(blocked?.rows.find((row) => row.key === `item:${h.item}`)).toMatchObject({ mark: { kind: 'question', title: 'Answer a question' }, turn: 'operator' });
       expect(questionCardOpen(h.store, 's1', questionsSince(h.store.pageState, T0))).toBe(true);
     };

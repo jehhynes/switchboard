@@ -1,4 +1,4 @@
-import type { LinkKind } from '@switchboard/core/linkKinds';
+import type { LinkKind, LinkKindEntry } from '@switchboard/core/linkKinds';
 
 // Browser-safe: the page and the extension bundle this entry, so it imports only types.
 
@@ -23,8 +23,8 @@ function githubItem(url: string, path: 'issues' | 'pull'): { repo: string; numbe
   return { repo, number: match[4]!, key: `https://github.com/${repo}/${path}/${match[4]!}` };
 }
 
-/** A GitHub pull request, registered as `github-pull-request`. */
-export const githubPullRequest: LinkKind = {
+/** A GitHub pull request. */
+const githubPullRequest: LinkKind = {
   match(url) {
     const item = githubItem(url, 'pull');
 
@@ -37,8 +37,8 @@ export const githubPullRequest: LinkKind = {
   },
 };
 
-/** A GitHub issue, registered as `github-issue`. */
-export const githubIssue: LinkKind = {
+/** A GitHub issue. */
+const githubIssue: LinkKind = {
   match(url) {
     const item = githubItem(url, 'issues');
 
@@ -52,3 +52,9 @@ export const githubIssue: LinkKind = {
     return { kind: 'issue', rowLabel: key, badge: defaultRepository ? number : key, glyph: GITHUB_GLYPH, tabLabel: `#${number}`, color: GITHUB_COLOR };
   },
 };
+
+/** GitHub's link kinds, in the order a URL is tried: pull request, then issue. The IDs are kept for each tab of the extension's tab group. */
+export const githubLinkKinds: readonly LinkKindEntry[] = [
+  { id: 'github-pull-request', kind: githubPullRequest },
+  { id: 'github-issue', kind: githubIssue },
+];

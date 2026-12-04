@@ -3,8 +3,10 @@ import type { Tabs } from './tabs.js';
 import type { ServerRoutes } from '../bridge/server.js';
 import type { MessageHandler } from '../bridge/messages.js';
 import type { IframeSender } from '../embedding/iframe.js';
+import type { LinkKinds } from '@switchboard/core/linkKinds';
 
-export function tabGroupHandler(routes: Promise<ServerRoutes>): MessageHandler<IframeSender> {
+/** Opens the page's links in the Switchboard tab group, one tab per kind of `linkKinds` or site. */
+export function tabGroupHandler(routes: Promise<ServerRoutes>, linkKinds: LinkKinds): MessageHandler<IframeSender> {
   const kinds = placedKinds(chrome.storage.session);
   const tabs: Tabs = {
     window: () => chrome.windows.getLastFocused({ windowTypes: ['normal'] }).then((window) => window.id ?? null, () => null),
@@ -47,7 +49,7 @@ export function tabGroupHandler(routes: Promise<ServerRoutes>): MessageHandler<I
       await chrome.windows.update(windowId, { focused: true });
     },
   };
-  const open = linkOpener(tabs);
+  const open = linkOpener(linkKinds, tabs);
 
   // The page wakes the service worker, which Chrome stops while no socket keeps it busy, hands it the pairing token, and has its links opened in
   // the tab group.
