@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import { onPath } from '@switchboard/core';
-import type { Exec, ModelChoice, ProviderDeclaration, ProviderKind, Session, SessionLaunch, SessionOps, StopTarget } from '@switchboard/core';
+import { observeRunners, onPath } from '@switchboard/core';
+import type { Exec, ModelChoice, ProviderDeclaration, ProviderKind, RepeatedLog, Session, SessionLaunch, SessionOps, SessionRunner, StopTarget } from '@switchboard/core';
 import type { AppServer } from './app-server/appServer.js';
 import { ThreadResume } from './app-server/threadResume.js';
 import type { ThreadResumePorts } from './app-server/threadResume.js';
@@ -95,12 +95,19 @@ export function codexSession(session: Session, threads: Pick<ThreadResume, 'resu
 /** Codex as the server knows it before running it. */
 export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView };
 
+/** The runners whose reads observe Codex sessions: app-server threads, and `codex exec` runs an earlier server started. */
+export interface CodexReadPorts {
+  thread: Pick<SessionRunner, 'observe'>;
+  exec: Pick<SessionRunner, 'observe'>;
+  repeated: Pick<RepeatedLog, 'warn' | 'recovered'>;
+}
+
 /**
  * Codex as a provider. `server` is the server's app-server, `codexHome` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs
- * need, `threads` the ports resuming its sessions' threads uses, `stops` those stopping and releasing its sessions use, and `consoles` its
- * sessions' Console terminals. The model list is asked once per server start; a failed or slow answer is asked again next time (PRD R122).
+ * need, `threads` the ports resuming its sessions' threads uses, `stops` those stopping and releasing its sessions use, `reads` its runners
+ * whose reads observe its sessions, with the warning of a read that keeps failing, and `consoles` its sessions' Console terminals. The model list is asked once per server start; a failed or slow answer is asked again next time (PRD R122).
  */
-export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles'>; consoles: CodexConsoles }): ProviderKind {
+export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles'>; reads: CodexReadPorts; consoles: CodexConsoles }): ProviderKind {
   const threads = new ThreadResume(deps.threads);
   const stops = new CodexStop({ ...deps.stops, consoles: deps.consoles });
   let listed: Promise<ModelChoice[]> | null = null;
@@ -122,6 +129,14 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
     stopTarget: codexStopTarget,
     stop: (action, settle) => stops.stop(action, settle),
     wake: () => stops.wake(),
+    observe: (sessions) =>
+      observeRunners(
+        [
+          { name: 'Codex', runner: deps.reads.exec, sessions: sessions.filter((session) => session.execution !== 'app-server') },
+          { name: 'Codex app-server', runner: deps.reads.thread, sessions: sessions.filter((session) => session.execution === 'app-server') },
+        ],
+        deps.reads.repeated,
+      ),
     available: (settings) => onPath(settings.sessions.codexPath),
     models: async (settings) => ({ configured: settings.sessions.codex.model, choices: withConfigured(await listModels(), settings.sessions.codex.model) }),
     classify: (input, settings) => classifyCodex({ ...input, codexPath: settings.sessions.codexPath, env: deps.env, configPath: join(deps.codexHome, 'config.toml') }, deps.exec),

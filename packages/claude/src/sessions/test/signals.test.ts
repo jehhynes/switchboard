@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { FlowEvent, MarkerReading, Session } from '@switchboard/core';
+import type { FlowEvent, MarkerReading, ObservedSession, Session, SessionRunner } from '@switchboard/core';
 import { MESSAGES } from '@switchboard/core';
 import { ClaudeSignals, LIMIT_READ_MS } from '../signals.js';
 import type { ClaudeSignalPorts } from '../signals.js';
@@ -27,19 +27,26 @@ afterEach(() => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
 
-/** Claude's signals over the given sessions, with the held and background runners' markers by native ID, and a projects folder of its own. */
-function signals(sessions: Session[], markers: { held?: Record<string, MarkerReading>; background?: Record<string, MarkerReading> } = {}) {
+/**
+ * Claude's signals over the given sessions, with the held and background runners' markers by native ID and their reads, which list every session
+ * asked as running unless a test gives its own, and a projects folder of its own.
+ */
+function signals(sessions: Session[], markers: { held?: Record<string, MarkerReading>; background?: Record<string, MarkerReading> } = {}, reads: { held?: SessionRunner['observe']; background?: SessionRunner['observe'] } = {}) {
   const projects = mkdtempSync(join(tmpdir(), 'switchboard-signals-'));
   const sent: FlowEvent[] = [];
   const logs: string[] = [];
   const gone: Array<() => void> = [];
   let now = NOW;
   let screen: () => Promise<{ keyAt?: number | null } | null> = async () => null;
+  const warnings: string[] = [];
+  const running: SessionRunner['observe'] = async (asked) => ({ sessions: asked.map((one): ObservedSession => ({ sessionId: one.id, state: 'running', detail: null })) });
   const ports: ClaudeSignalPorts = {
     started: () => sessions.filter((one) => one.state !== 'starting'),
     active: () => sessions.filter((one) => one.state !== 'ended'),
-    held: { markers: (asked) => new Map(Object.entries(markers.held ?? {}).filter(([id]) => asked.some((one) => one.nativeSessionId === id))) },
-    background: { markers: () => new Map(Object.entries(markers.background ?? {})) },
+    session: (id) => sessions.find((one) => one.id === id) ?? null,
+    held: { markers: (asked) => new Map(Object.entries(markers.held ?? {}).filter(([id]) => asked.some((one) => one.nativeSessionId === id))), observe: vi.fn(reads.held ?? running) },
+    background: { markers: () => new Map(Object.entries(markers.background ?? {})), observe: vi.fn(reads.background ?? running) },
+    repeated: { warn: (_key, line) => warnings.push(line), recovered: () => {} },
     projects,
     readRoster: vi.fn(async () => {}),
     onHolderGone: (listener) => gone.push(listener),
@@ -56,6 +63,7 @@ function signals(sessions: Session[], markers: { held?: Record<string, MarkerRea
     ports,
     sent,
     logs,
+    warnings,
     holderGone: () => gone.forEach((listener) => listener()),
     at: (time: number) => (now = time),
     screen: (answer: typeof screen) => (screen = answer),
@@ -139,18 +147,52 @@ describe("Claude's signals (PRD R93, R94)", () => {
     expect(s.logs).toEqual(['session s1 ended: the terminal holder stopped', 'session s2 ended: the terminal holder stopped']);
   });
 
-  it("reads when the operator last typed in a held session's terminal, and cannot tell when the holder has no screen or its read fails", async () => {
-    const s = signals([session()]);
+  it("reads held sessions from the holder's list and the others from Claude's roster, and skips the holder read when every held session has ended", async () => {
+    const held = session();
+    const background = session({ id: 's2', nativeSessionId: 'native-2', codeMode: false });
+    const s = signals([held, background]);
+
+    expect(await s.signals.observe([held, background])).toEqual({
+      sessions: [{ sessionId: 's2', state: 'running', detail: null }, { sessionId: 's1', state: 'running', detail: null }],
+      forks: [], lost: [], idle: [], idleSince: {}, unobserved: [], typedAt: {},
+    });
+    expect(s.ports.held.observe).toHaveBeenCalledWith([held]);
+    expect(s.ports.background.observe).toHaveBeenCalledWith([background]);
+
+    const ended = session({ state: 'ended', released: true });
+
+    expect(await s.signals.observe([ended])).toMatchObject({ sessions: [], unobserved: ['s1'] });
+    expect(s.ports.held.observe).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives a turn end the read finds first the limit its transcript shows, and none to a turn end the store already has, as a marker's would be", async () => {
+    const running = session();
+    const s = signals([running], {}, { held: async (asked) => ({ sessions: asked.map((one): ObservedSession => ({ sessionId: one.id, state: 'failed', detail: 'rate_limit' })) }) });
+
+    s.transcript(running, [prompt, usage]);
+    expect((await s.signals.observe([running])).sessions).toEqual([{ sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ kind: 'usage', resetsAt: RESET, exact: true }) }]);
+
+    const settled = signals([session({ state: 'failed', stateDetail: 'rate_limit' })], {}, { held: async (asked) => ({ sessions: asked.map((one): ObservedSession => ({ sessionId: one.id, state: 'failed', detail: 'rate_limit' })) }) });
+
+    settled.transcript(running, [prompt, usage]);
+    expect((await settled.signals.observe([session()])).sessions).toEqual([{ sessionId: 's1', state: 'failed', detail: 'rate_limit' }]);
+  });
+
+  it("gives when the operator last typed in the terminal of a held session that waits on its usage limit, and leaves it out when the holder cannot tell", async () => {
+    const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: RESET, exact: true, cli: false, message: null, since: NOW - 60_000, at: NOW - 60_000, launchId: 'launch-1', attempts: 0, nextAt: RESET };
+    const limited = session({ state: 'failed', stateDetail: 'rate_limit', rateLimit: limit });
+    const s = signals([limited, session({ id: 's2', state: 'idle' })]);
+    const typed = async () => (await s.signals.observe([limited, session({ id: 's2', state: 'idle' })])).typedAt;
 
     s.screen(async () => ({ keyAt: NOW - 5 }));
-    expect(await s.signals.typedAt(session())).toBe(NOW - 5);
+    expect(await typed()).toEqual({ s1: NOW - 5 });
     s.screen(async () => ({ keyAt: null }));
-    expect(await s.signals.typedAt(session())).toBeNull();
+    expect(await typed()).toEqual({ s1: null });
     s.screen(async () => null);
-    expect(await s.signals.typedAt(session())).toBeUndefined();
+    expect(await typed()).toEqual({});
     s.screen(async () => ({}));
-    expect(await s.signals.typedAt(session())).toBeUndefined();
+    expect(await typed()).toEqual({});
     s.screen(async () => Promise.reject(new Error('The holder did not answer.')));
-    expect(await s.signals.typedAt(session())).toBeUndefined();
+    expect(await typed()).toEqual({});
   });
 });

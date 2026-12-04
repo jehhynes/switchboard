@@ -1,9 +1,9 @@
 import type { ClassifyInput, ClassifyResult } from './classifier.js';
 import type { Field } from '../settings/field.js';
-import type { LimitReading, Session } from '../model.js';
+import type { Session } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { Settings } from '../settings/settings.js';
-import type { StopAction, StopFailure } from './runner.js';
+import type { Observations, StopAction, StopFailure } from './runner.js';
 
 /** A provider as the web page draws it: its ID, its name, and its mark as SVG path data in a 24 by 24 box, drawn in the text colour. */
 export interface ProviderDescriptor {
@@ -183,15 +183,15 @@ export interface ProviderKind extends ProviderDeclaration {
   stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void>;
   /** Its own work on the server's minute timer, such as releasing sessions idle past the limit (PRD R107). */
   wake?(): void;
-  /** Reads its fast signals of its sessions' state without starting a process, such as hook markers, and reports what changed (PRD R93). */
-  readSignals?(): void;
-  /** The usage or rate limit the session's ended turn shows beyond what its observation read, or null (architecture.md § Rate limits). */
-  limit?(session: Session): LimitReading | null;
   /**
-   * When the operator last typed in the session's own terminal, which the server's typing never sets: null for never, undefined when it cannot
-   * tell. The server leaves a session the operator typed in since its limit to them (architecture.md § Rate limits).
+   * Reads the given started sessions of its own, from the server's roster timer and for a session whose usage limit's next attempt is due; a
+   * failed read leaves its sessions as they are (PRD R93, R94, R95). A turn end carries the limit it ended at (architecture.md § Rate limits).
    */
-  typedAt?(session: Session): Promise<number | null | undefined>;
+  observe(sessions: Session[]): Promise<Observations>;
+  /** Starts its own timers and watches, such as of hook markers, with the server's. */
+  open?(): void;
+  /** Stops what `open` started; a read in progress then changes nothing. */
+  close?(): void;
   /** Whether the server finds its CLI. */
   available(settings: Settings): Promise<boolean>;
   /** Its configured model, '' for its CLI's default, and the New session form's choices (PRD R122). */

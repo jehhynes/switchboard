@@ -2,6 +2,7 @@ import type { FlowAction, StopReason } from '../transitions/flow.js';
 import type { IdentityChange, LiveState, ObservedSession } from '../transitions/observation.js';
 import type { Session } from '../model.js';
 import type { PermissionMode } from '../settings/settings.js';
+import type { RepeatedLog } from '../log.js';
 
 /** `newer` and `older`: a fork of the session's family created after or before its current copy, or a retired copy (PRD R78). */
 export type CopyRelation = 'newer' | 'older' | 'unrelated';
@@ -92,4 +93,62 @@ export interface SessionRunner {
   reconcile(sessions: Session[]): Promise<Reconciled[]>;
   /** Installs Switchboard's hooks for the provider, and has the provider trust them when it must; returns the error to show, or null. */
   installHooks(): Promise<string | null>;
+}
+
+/** What one read of a provider's started sessions found; a session the read looked at and lists nowhere has ended. */
+export interface Observations {
+  sessions: ObservedSession[];
+  /** Live copies under new native IDs that may replace a session (PRD R78). */
+  forks: IdentityChange[];
+  /** Sessions whose terminal holder is gone, which end with that cause rather than through the read (PRD R94). */
+  lost: string[];
+  /** Held sessions past the idle limit, and when each live held session's idle time started (PRD R95). */
+  idle: string[];
+  idleSince: Record<string, number>;
+  /** Sessions the read could not decide, as when it failed; they stay as they are. */
+  unobserved: string[];
+  /**
+   * When the operator last typed in the own terminal of each listed session that waits on its usage limit, which the server's own typing never
+   * sets: null for never. Absent when the provider's sessions have no terminal of their own; a session whose terminal could not be read is left out.
+   */
+  typedAt?: Record<string, number | null>;
+}
+
+/**
+ * A provider's observation from its runners' reads, each over its own sessions, named as the server log names them. A failed read leaves its
+ * sessions as they are and is warned of once until it succeeds again; a read that finds the terminal holder gone ends its live sessions.
+ */
+export async function observeRunners(reads: ReadonlyArray<{ name: string; runner: Pick<SessionRunner, 'observe'>; sessions: Session[] }>, repeated: Pick<RepeatedLog, 'warn' | 'recovered'>): Promise<Observations> {
+  const all: Observations = { sessions: [], forks: [], lost: [], idle: [], idleSince: {}, unobserved: [] };
+
+  for (const { name, runner, sessions } of reads) {
+    if (sessions.length === 0) {
+      continue;
+    }
+
+    const read = await runner.observe(sessions);
+
+    if ('error' in read) {
+      repeated.warn(`roster-${name}`, `sessions: could not list running ${name} sessions: ${read.error.replace(/\.$/, '')}; trying again`);
+      all.unobserved.push(...sessions.map((session) => session.id));
+      continue;
+    }
+
+    repeated.recovered(`roster-${name}`, `sessions: ${name} sessions can be listed again`);
+
+    // Interrupted work ends with the cause, not through the read's end path (PRD R94).
+    if (read.gone === true) {
+      all.lost.push(...sessions.filter((session) => session.state !== 'ended').map((session) => session.id));
+      all.unobserved.push(...sessions.map((session) => session.id));
+      continue;
+    }
+
+    all.sessions.push(...read.sessions);
+    all.forks.push(...(read.forks ?? []));
+    all.idle.push(...(read.idle ?? []));
+    Object.assign(all.idleSince, read.idleSince ?? {});
+    all.unobserved.push(...(read.unobserved ?? []));
+  }
+
+  return all;
 }

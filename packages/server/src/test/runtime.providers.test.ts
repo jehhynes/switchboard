@@ -18,12 +18,12 @@ import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { BUILT_IN_PROVIDERS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { BUILT_IN_PROVIDERS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, questionsSince, QUESTIONS_SINCE } from '../conversation/questions.js';
-import { T0, home, playbook, claudeRunner, writeMarker, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner } from './runtimeFixtures.js';
+import { T0, home, playbook, claudeRunner, writeMarker, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner, readMarkersOf } from './runtimeFixtures.js';
 import { PROVIDERS } from './helpers.js';
 import { CodexConversationAdapter } from '../conversation/codexConversation.js';
 import { ServerRestart } from '../lifecycle/restart.js';
@@ -203,7 +203,7 @@ describe('forks (PRD R78)', () => {
   it("reads the roster when an unknown copy's marker changes in a session's project directory", async () => {
     const { runtime, state } = await released();
     const reads = async () => {
-      runtime.readMarkers();
+      readMarkersOf(runtime);
       await new Promise((done) => setImmediate(done));
       return state.reads;
     };
@@ -338,7 +338,7 @@ describe('registered sessions (PRD R81)', () => {
 
     // Its hook's marker in the Switchboard folder gives its state.
     writeMarker({ nativeSessionId: NATIVE }, { event: 'Stop', at: 1, backgroundTasks: 0 });
-    runtime.readMarkers();
+    readMarkersOf(runtime);
     expect(store.sessions.session('s1')?.state).toBe('idle');
   });
 
@@ -456,7 +456,7 @@ describe('ticket reports (PRD R83)', () => {
     expect(await runtime.ticket('s1', 'https://github.com/o/r/issues/9', null, NATIVE)).toEqual({ refused: 'offline' });
     // Its hook's marker in the Switchboard folder gives its state.
     writeMarker({ nativeSessionId: NATIVE }, { event: 'Stop', at: 1, backgroundTasks: 0 });
-    runtime.readMarkers();
+    readMarkersOf(runtime);
     expect(store.sessions.session('s1')?.state).toBe('idle');
   });
 
@@ -481,7 +481,7 @@ describe('ticket reports (PRD R83)', () => {
     expect(await runtime.ticket('s1', URL, 'dev:develop', NATIVE)).toEqual(result);
     // Its hook's marker in the Switchboard folder gives its state.
     writeMarker({ nativeSessionId: NATIVE }, { event: 'Stop', at: 1, backgroundTasks: 0 });
-    runtime.readMarkers();
+    readMarkersOf(runtime);
     expect(store.sessions.session('s1')?.state).toBe('idle');
 
     // Once the work is done, the issue's return to scope makes a work item of its own, which was not moved.
@@ -1095,7 +1095,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     const t = await heldWith([prompt, usage]);
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
-    t.runtime.readMarkers();
+    readMarkersOf(t.runtime);
     expect(t.store.sessions.session(t.id)).toMatchObject({ state: 'failed', rateLimit: { kind: 'usage', resetsAt: RESET, exact: true, cli: false } });
     expect(t.store.work.workItem(1)?.status).toBe('running');
     t.runtime.stop();
@@ -1105,13 +1105,13 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     const t = await heldWith([prompt, grace]);
 
     t.observe({ state: 'idle', detail: null });
-    t.runtime.readMarkers();
+    readMarkersOf(t.runtime);
     expect(t.store.sessions.session(t.id)?.rateLimit).toMatchObject({ resetsAt: null, cli: false });
     expect(t.store.work.workItem(1)?.status).toBe('running');
 
     t.append(wait);
     t.at(T0 + 5_000);
-    t.runtime.readMarkers();
+    readMarkersOf(t.runtime);
     expect(t.store.sessions.session(t.id)?.rateLimit).toMatchObject({ cli: true });
     expect(t.store.sessions.session(t.id)?.rateLimit?.resetsAt).not.toBeNull();
 
@@ -1119,7 +1119,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 
     t.append(usage);
     t.at(T0 + 121_000);
-    t.runtime.readMarkers();
+    readMarkersOf(t.runtime);
     expect(t.store.sessions.session(t.id)?.rateLimit).toEqual(before);
     t.runtime.stop();
   });
@@ -1128,7 +1128,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     const t = await heldWith([prompt, usage, wait]);
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
-    t.runtime.readMarkers();
+    readMarkersOf(t.runtime);
     expect(t.store.sessions.session(t.id)?.rateLimit?.nextAt).toBe(RESET + CLI_MARGIN_MS);
 
     t.at(RESET + CLI_MARGIN_MS - 1);
@@ -1150,7 +1150,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     const t = await heldWith([prompt, usage], { keyAt: T0 + 60_000 });
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
-    t.runtime.readMarkers();
+    readMarkersOf(t.runtime);
     t.at(RESET + 3_600_000);
     await t.runtime.continueLimited();
     expect(t.typed).toEqual([]);
@@ -1183,11 +1183,46 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     context.runtime.stop();
   });
 
+  it("reads a Codex thread due to continue after its limit only once the roster's read of it has answered, so an older answer never overwrites a newer one", async () => {
+    let now = T0;
+    let open = 0;
+    let most = 0;
+    const answers: Array<() => void> = [];
+    const codexAppServer = runner({
+      observe: async (sessions) => {
+        open += 1;
+        most = Math.max(most, open);
+        await new Promise<void>((answer) => answers.push(answer));
+        open -= 1;
+        return { sessions: sessions.map((session) => ({ sessionId: session.id, state: 'failed' as const, detail: 'rate_limit' })) };
+      },
+    });
+    const context = setup(config({ provider: 'codex' }), () => now, { codexAppServer });
+
+    context.runtime.send({ type: 'adhoc', prompt: 'one', repoRoot: 'D:/git/widgets', start: true });
+    await context.activity.settled();
+    context.runtime.send({ type: 'state-observed', sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: null, resetsAt: T0 + 60_000, exact: true, cli: false, message: null } });
+    now = T0 + 3_600_000;
+
+    const roster = context.runtime.readRoster();
+    const continued = context.runtime.continueLimited();
+
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(answers).toHaveLength(1);
+    answers.shift()!();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers.shift()!();
+    await Promise.all([roster, continued]);
+    expect(most).toBe(1);
+    context.runtime.stop();
+  });
+
   it("passes a guard that refuses the typing once the session's limit or work item changed while it was queued", async () => {
     const t = await heldWith([prompt, usage, wait]);
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
-    t.runtime.readMarkers();
+    readMarkersOf(t.runtime);
     t.at(RESET + CLI_MARGIN_MS);
     await t.runtime.continueLimited();
 
@@ -1204,7 +1239,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     const t = await heldWith([prompt, usage]);
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
-    t.runtime.readMarkers();
+    readMarkersOf(t.runtime);
     t.store.work.updateWorkItem(1, { status: 'blocked' });
     t.at(RESET + 3_600_000);
     await t.runtime.continueLimited();
@@ -1235,7 +1270,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 
     t.store.sessions.updateSession(t.id, { state: 'idle', stateAt: T0 - 10 * 60_000, rateLimit: null });
     t.observe({ state: 'idle', detail: null });
-    t.runtime.readMarkers();
+    readMarkersOf(t.runtime);
     expect(t.store.sessions.session(t.id)?.rateLimit).toMatchObject({ kind: 'usage' });
     t.runtime.stop();
   });
@@ -1244,7 +1279,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     const t = await heldWith([prompt, usage]);
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
-    t.runtime.readMarkers();
+    readMarkersOf(t.runtime);
     t.store.sessions.updateSession(t.id, { launchId: 'another' });
     t.at(RESET + 3_600_000);
     await t.runtime.continueLimited();

@@ -3,15 +3,14 @@ import { RepeatedLog } from '@switchboard/core';
 import type { CodeHost, SourceIcon } from '@switchboard/core';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, statSync, watch } from 'node:fs';
-import type { FSWatcher } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
-import { CLAUDE, claudeProvider, ExternalSessionRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, pruneMarkers, readRoster } from '@switchboard/claude';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { CLAUDE, claudeProvider, ExternalSessionRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, readRoster } from '@switchboard/claude';
 import type { ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, ResumeLaunch } from '@switchboard/claude';
 import { CODEX, codexProvider, RetiredExecRunner, AppServer, AppServerRunner } from '@switchboard/codex';
 import type { CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
-import type { FlowAction, FlowEvent, FlowResult, HandledWork, IdentityChange, ObservedSession, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, StopAction, StopFailure, Store, Ticket, Triage, Worktree, Reconciled } from '@switchboard/core';
+import type { FlowAction, FlowEvent, FlowResult, HandledWork, IdentityChange, ObservedSession, Observations, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, StopAction, StopFailure, Store, Ticket, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { keptFields } from '@switchboard/core';
 import type { AttachResult, ProviderDeclarations, ProviderKind, Registry, ReportReaders, ReportTool, SessionOps } from '@switchboard/core';
 import { activeSession, artifactsDir, awaitsRecheck, MESSAGES, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, SESSION_ENDED, sessionName, sessionViewOf, sessionContract, switchboardFolderOf, triageModel } from '@switchboard/core';
@@ -40,15 +39,8 @@ export { POLL_FAILURES_SHOWN, REPORT_CHECK_MS } from './sources/service.js';
 export { PULL_REQUESTS_FOCUS_MS } from './code-host/pullRequests.js';
 
 export const ROSTER_MS = 30_000;
-export const MARKER_MS = 5_000;
-/** How long a marker change waits for the hook's other writes before the server reads the markers. */
-export const MARKER_SETTLE_MS = 50;
-/** How long the server waits to watch the activity folder again after the watch failed or the folder was removed. */
-export const MARKER_WATCH_RETRY_MS = 1_000;
 /** How often a tick ends snoozes whose wake time has passed (PRD R49). */
 export const WAKE_MS = 60_000;
-/** How often the server deletes the activity markers of sessions it does not know, besides at start. */
-export const MARKER_PRUNE_MS = 24 * 60 * 60 * 1000;
 /** When the source is read again after a done report it lists as assigned; GitHub issue search lags an unassignment by seconds (mechanics M34). */
 export const RECHECK_MS = 30_000;
 /** How long `<sessions.nodePath> --version` may take. */
@@ -68,8 +60,6 @@ export const BUILT_IN_PROVIDERS: ProviderDeclarations = [
 const PROVIDERS = ['claude', 'codex'] as const;
 type BuiltInProvider = (typeof PROVIDERS)[number];
 const RUNNER_KEYS: readonly RunnerKey[] = [...PROVIDERS, 'codeMode', 'codexAppServer'];
-/** Each runner's sessions as the server log names them. */
-const RUNNER_NAMES: Record<RunnerKey, string> = { claude: 'Claude', codex: 'Codex', codeMode: 'Code Mode', codexAppServer: 'Codex app-server' };
 
 function runnerKey(session: { provider: Provider; codeMode?: boolean; execution?: 'app-server' | null }): RunnerKey {
   return session.execution === 'app-server' ? 'codexAppServer' : session.codeMode === true ? 'codeMode' : (session.provider as BuiltInProvider);
@@ -107,7 +97,7 @@ export interface RuntimeDeps {
   log(line: string, level?: LogLevel): void;
   /** The Code Mode idle limit, shorter than the default for tests and live acceptance (`--code-mode-idle-ms`). */
   codeModeIdleMs?: number;
-  /** How often the marker prune runs after start; `MARKER_PRUNE_MS` by default, shorter in tests. */
+  /** How often Claude's marker prune runs after start; its default otherwise, shorter in tests. */
   markerPruneMs?: number;
   /** Stubs for the holder link's connection, lock check and start, for tests. */
   holder?: Partial<Pick<HolderLinkDeps, 'connect' | 'lockHeld' | 'launch' | 'killTree'>>;
@@ -155,7 +145,7 @@ export class Runtime {
   private listeners = new Set<() => void>();
   /** Reads the conversation of sessions whose turn may be ending, so the flow sees a question card written just before the turn ended. */
   private conversation: ConversationReader = { read: () => {}, catchUp: () => null };
-  /** The roster, marker, wake and marker prune timers. */
+  /** The roster and wake timers. */
   private timers: NodeJS.Timeout[] = [];
   /** Set by `stop`, so a pending recheck does not read a source after the store closes. */
   private stopped = false;
@@ -165,10 +155,6 @@ export class Runtime {
   private readonly repeated = new RepeatedLog((line, level) => this.deps.log(line, level), () => this.deps.now());
   /** Triage model mismatches already logged since this server started. */
   private readonly triageModelWarned = new Set<string>();
-  private markerWatcher: FSWatcher | null = null;
-  private markerRead: NodeJS.Timeout | null = null;
-  private markerWatchRetry: NodeJS.Timeout | null = null;
-  private markerWatchFailed = false;
   /** The roster read in flight; reads run one at a time, so an older result never overwrites a newer one. */
   private rosterRead: Promise<void> | null = null;
   /** A read was asked for while one ran, so it runs again once that read finishes. */
@@ -190,6 +176,8 @@ export class Runtime {
   private readonly guarded = new Map<string, number[]>();
   /** Continues sessions after their usage limit (architecture.md § Rate limits). */
   private readonly limits: LimitContinue;
+  /** Each provider's read in progress, which its next read waits for. */
+  private readonly observing = new Map<string, Promise<void>>();
   /** What a lookup that finds no terminal holder tells, as the providers holding sessions in it asked. */
   private readonly holderGone = new Set<() => void>();
 
@@ -347,6 +335,8 @@ export class Runtime {
     const signals: ClaudeSignalPorts = {
       started: () => deps.store.sessions.startedSessions(),
       active: () => deps.store.sessions.activeSessions(),
+      session: (id) => deps.store.sessions.session(id),
+      repeated: this.repeated,
       held: this.runners.codeMode,
       background: this.runners.claude,
       projects: join(dirname(deps.claudeSettings), 'projects'),
@@ -358,8 +348,8 @@ export class Runtime {
       log: deps.log,
     };
 
-    this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops, signals }));
-    this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, consoles: this.codexTerminals }));
+    this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops, signals, markers: { switchboardFolder: this.switchboardFolder, nativeSessionIds: () => deps.store.sessions.nativeSessionIds(), ...(deps.markerPruneMs === undefined ? {} : { pruneMs: deps.markerPruneMs }), log: deps.log } }));
+    this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, reads: { thread: this.runners.codexAppServer, exec: this.runners.codex, repeated: this.repeated }, consoles: this.codexTerminals }));
     this.held = new HeldSessions({
       holder: this.holder,
       switchboardFolder: this.switchboardFolder,
@@ -378,7 +368,7 @@ export class Runtime {
       sessions: deps.store.sessions,
       work: deps.store.work,
       canType: (session) => this.sessionOps(session).resume !== undefined,
-      typedAt: (session) => this.providers.get(session.provider)?.typedAt?.(session),
+      observe: async (session) => (await this.observe(session.provider, [session])) ?? {},
       type: (sessionId, text, guard) => (this.conversation.continueAfterLimit === undefined ? 'Nothing can type into the session.' : this.conversation.continueAfterLimit(sessionId, text, guard)),
       send: (event) => this.send(event),
       now: deps.now,
@@ -695,13 +685,16 @@ export class Runtime {
   }
 
   start(): void {
-    this.timers.push(setInterval(() => void this.readRoster(), ROSTER_MS), setInterval(() => this.readMarkers(), MARKER_MS), setInterval(() => this.wake(), WAKE_MS), setInterval(() => this.pruneMarkers(), this.deps.markerPruneMs ?? MARKER_PRUNE_MS));
-    this.pruneMarkers();
-    this.watchMarkers();
+    this.timers.push(setInterval(() => void this.readRoster(), ROSTER_MS), setInterval(() => this.wake(), WAKE_MS));
+
+    for (const [, provider] of this.providers.all()) {
+      provider.open?.();
+    }
+
     this.sources.start();
   }
 
-  /** Stops the timers and the marker watch, and has running operations end without acting on what they read. */
+  /** Stops the timers and the providers' own, and has running operations end without acting on what they read. */
   stop(): void {
     this.stopped = true;
     this.sources.stop();
@@ -711,85 +704,15 @@ export class Runtime {
       clearInterval(timer);
     }
 
-    this.markerWatcher?.close();
-    this.markerWatcher = null;
-    clearTimeout(this.markerRead ?? undefined);
-    this.markerRead = null;
-    clearTimeout(this.markerWatchRetry ?? undefined);
-    this.markerWatchRetry = null;
+    for (const [, provider] of this.providers.all()) {
+      provider.close?.();
+    }
   }
 
   /** Closes the connections to the terminal holder and the Codex app server, once no operation uses them. */
   close(): void {
     this.holder.close();
     this.appServer.close();
-  }
-
-  /** Deletes week-old activity markers of sessions the store does not hold, so the folder the marker reads list stays small (mechanics M165). */
-  pruneMarkers(): void {
-    const known = this.deps.store.sessions.nativeSessionIds();
-    // File times come from the wall clock, so the injected clock does not apply.
-    const { removed, failed } = pruneMarkers(this.switchboardFolder, (id) => known.has(id), Date.now());
-
-    if (removed > 0 || failed > 0) {
-      this.deps.log(`removed ${removed} activity markers a week old of sessions the store does not hold${failed > 0 ? `; ${failed} could not be removed` : ''}`);
-    }
-  }
-
-  /** Reads the markers soon after a hook writes one; the `MARKER_MS` timer stays as a fallback. */
-  private watchMarkers(): void {
-    const dir = join(this.switchboardFolder, 'activity');
-    const rearm = (reason: string) => {
-      this.markerWatcher?.close();
-      this.markerWatcher = null;
-
-      if (!this.markerWatchFailed) {
-        this.deps.log(`marker watch stopped: ${reason}`, 'warn');
-        this.markerWatchFailed = true;
-      }
-
-      // `stop` clears the timers; a watcher that fails after it is not re-armed.
-      if (this.timers.length > 0 && this.markerWatchRetry === null) {
-        this.markerWatchRetry = setTimeout(() => {
-          this.markerWatchRetry = null;
-          this.watchMarkers();
-        }, MARKER_WATCH_RETRY_MS);
-      }
-    };
-
-    // Windows keeps firing on a removed folder without an error, and a watch does not follow a folder made again at the same path.
-    // Linux names the folder itself in the event for its removal, and may give a folder made again at once the same inode.
-    const folderId = () => statSync(dir, { bigint: true, throwIfNoEntry: false })?.ino ?? null;
-
-    try {
-      mkdirSync(dir, { recursive: true });
-      const id = folderId();
-      const watcher = watch(dir, (_event, name) => {
-        if (watcher !== this.markerWatcher) {
-          return;
-        }
-
-        try {
-          if (name === basename(dir) || folderId() !== id) {
-            rearm('the activity folder was removed or replaced');
-            return;
-          }
-        } catch (error) {
-          rearm((error as Error).message);
-          return;
-        }
-
-        this.markerRead ??= setTimeout(() => {
-          this.markerRead = null;
-          this.readMarkers();
-        }, MARKER_SETTLE_MS);
-      });
-      watcher.on('error', (error) => watcher === this.markerWatcher && rearm(error.message));
-      this.markerWatcher = watcher;
-      this.markerWatchFailed = false;
-    } catch (error) {
-      rearm((error as Error).message);
-    }
   }
 
   /** True while any session may be running, so the server stays up for its reports (PRD R43). */
@@ -955,35 +878,26 @@ export class Runtime {
     const launches = new Map(sessions.map((session) => [session.id, session.launchId ?? null]));
     const endedBefore = new Set(sessions.filter((session) => session.state === 'ended').map((session) => session.id));
 
-    for (const key of RUNNER_KEYS) {
-      const own = sessions.filter((session) => runnerKey(session) === key);
+    // Read together, so no provider's read, such as Claude's with the limit it attaches to a turn end, waits for another's to start.
+    const reads = await Promise.all(
+      this.providers
+        .all()
+        .map(([id]) => sessions.filter((session) => session.provider === id))
+        .filter((own) => own.length > 0)
+        .map(async (own) => ({ own, read: await this.observe(own[0]!.provider, own) })),
+    );
 
-      // Only a resume through the holder revives an ended Code Mode session, so ended ones need no holder read.
-      if (own.length === 0 || (key === 'codeMode' && own.every((session) => session.state === 'ended'))) {
+    for (const { own, read } of reads) {
+      if (read === null) {
         continue;
       }
 
-      const roster = await this.runners[key].observe(own);
-
-      // A failed read changes none of the provider's sessions.
-      if ('error' in roster) {
-        this.repeated.warn(`roster-${key}`, `sessions: could not list running ${RUNNER_NAMES[key]} sessions: ${roster.error.replace(/\.$/, '')}; trying again`);
-        continue;
-      }
-
-      this.repeated.recovered(`roster-${key}`, `sessions: ${RUNNER_NAMES[key]} sessions can be listed again`);
-
-      // Interrupted work ends with the cause, not through the roster's end path (PRD R94).
-      if (roster.gone === true) {
-        lost.push(...own.filter((session) => session.state !== 'ended').map((session) => session.id));
-        continue;
-      }
-
-      idle.push(...(roster.idle ?? []));
-      Object.assign(idleSince, roster.idleSince ?? {});
-      observed.push(...roster.sessions);
-      forks.push(...(roster.forks ?? []));
-      checked.push(...own.filter((session) => !(roster.unobserved ?? []).includes(session.id)).map((session) => session.id));
+      lost.push(...read.lost);
+      idle.push(...read.idle);
+      Object.assign(idleSince, read.idleSince);
+      observed.push(...read.sessions);
+      forks.push(...read.forks);
+      checked.push(...own.filter((session) => !read.unobserved.includes(session.id)).map((session) => session.id));
     }
 
     const stale = new Set(sessions.filter((session) => marks(this.deps.store.sessions.session(session.id)) !== asked.get(session.id)).map((session) => session.id));
@@ -1013,7 +927,7 @@ export class Runtime {
     if (fresh.length > 0) {
       const filteredForks = forks.filter((fork) => !stale.has(fork.sessionId));
 
-      this.send({ type: 'roster', sessions: observed.filter((entry) => !stale.has(entry.sessionId)).map((entry) => this.withLimit(entry)), checked: fresh, ...(filteredForks.length > 0 ? { identities: filteredForks } : {}) });
+      this.send({ type: 'roster', sessions: observed.filter((entry) => !stale.has(entry.sessionId)), checked: fresh, ...(filteredForks.length > 0 ? { identities: filteredForks } : {}) });
     }
 
     for (const sessionId of lost.filter((id) => !stale.has(id))) {
@@ -1038,6 +952,29 @@ export class Runtime {
     }
   }
 
+  /**
+   * The provider's read of the given sessions, after its reads already asked, so two never overlap and an older answer never overwrites a newer
+   * one's state, such as Codex's cached turn state; null for a provider not registered.
+   */
+  private observe(provider: string, sessions: Session[]): Promise<Observations | null> {
+    const kind = this.providers.get(provider);
+
+    if (kind === undefined) {
+      return Promise.resolve(null);
+    }
+
+    const before = this.observing.get(provider);
+    const read = before === undefined ? kind.observe(sessions) : before.then(() => kind.observe(sessions));
+    const done = read.then(
+      () => {},
+      () => {},
+    );
+
+    this.observing.set(provider, done);
+    void done.then(() => this.observing.get(provider) === done && this.observing.delete(provider));
+    return read;
+  }
+
   /** Links a worktree a setup session created without reporting it, before its end decides the setup (PRD R25). */
   private async findSetupWorktrees(): Promise<void> {
     const store = this.deps.store;
@@ -1051,30 +988,6 @@ export class Runtime {
     for (const name of names) {
       await this.sources.findWorktrees(name);
     }
-  }
-
-  /** Has each provider read its fast signals of its sessions' state, such as hook markers, and send what changed. */
-  readMarkers(): void {
-    for (const [, provider] of this.providers.all()) {
-      provider.readSignals?.();
-    }
-  }
-
-  /**
-   * A roster entry that ends a session's turn, with the limit its provider reads beyond the roster, so a turn end the roster decides first is
-   * settled with it as a marker's would be (architecture.md § Rate limits).
-   */
-  private withLimit(entry: ObservedSession): ObservedSession {
-    const session = this.deps.store.sessions.session(entry.sessionId);
-    const ends = entry.state === 'idle' || (entry.state === 'failed' && entry.detail === 'rate_limit');
-
-    if (entry.limit !== undefined || !ends || session === null || (session.state === entry.state && session.stateDetail === entry.detail)) {
-      return entry;
-    }
-
-    const limit = this.providers.get(session.provider)?.limit?.(session) ?? null;
-
-    return limit === null ? entry : { ...entry, limit };
   }
 
   /** Continues the sessions whose usage limit's next attempt is due (architecture.md § Rate limits). */

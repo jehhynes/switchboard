@@ -15,7 +15,10 @@ function session(patch: Partial<Session> = {}): Session {
   };
 }
 
-/** The continue over stored sessions of one running work item, with a provider whose terminal answers `typedAt`, and the server able to type into `typable`. */
+/**
+ * The continue over stored sessions of one running work item, with a provider whose read gives the time `typedAt` answers for its terminal, or
+ * none when it cannot tell, and the server able to type into `typable`; without `typedAt` its sessions have no terminal of their own.
+ */
 function continuing(sessions: Session[], options: { typedAt?: () => Promise<number | null | undefined>; typable?: (session: Session) => boolean; refused?: string | null } = {}) {
   const stored = new Map(sessions.map((one) => [one.id, one]));
   const item = { id: 1, ticketId: 1, status: 'running' } as WorkItem;
@@ -27,7 +30,11 @@ function continuing(sessions: Session[], options: { typedAt?: () => Promise<numb
     sessions: { activeSessions: () => [...stored.values()], session: (id) => stored.get(id) ?? null, sessionsFor: () => [...stored.values()] },
     work: { workItem: (id) => (id === item.id ? item : null), ticket: (id) => (id === ticket.id ? ticket : null) },
     canType: options.typable ?? (() => true),
-    typedAt: () => options.typedAt?.(),
+    observe: async (one) => {
+      if (options.typedAt === undefined) return {};
+      const at = await options.typedAt();
+      return { typedAt: at === undefined ? {} : { [one.id]: at } };
+    },
     type: (sessionId, text, guard) => (typed.push({ sessionId, text, guard }), options.refused ?? null),
     send: (event) => sent.push(event),
     now: () => NOW,

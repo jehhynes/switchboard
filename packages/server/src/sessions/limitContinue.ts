@@ -1,5 +1,5 @@
 import { CONTINUE_TEXT, givesUp, waitsOnLimit } from '@switchboard/core';
-import type { FlowEvent, Session, SessionLimit, Store } from '@switchboard/core';
+import type { FlowEvent, Observations, Session, SessionLimit, Store } from '@switchboard/core';
 
 /** The ports continuing sessions after their usage limit use. */
 export interface LimitContinuePorts {
@@ -7,11 +7,8 @@ export interface LimitContinuePorts {
   work: Pick<Store['work'], 'workItem' | 'ticket'>;
   /** Whether the server can type into the session, as into one it holds; never into one in the operator's own window. */
   canType(session: Session): boolean;
-  /**
-   * When the operator last typed in the session's own terminal, from its provider: null for never, undefined when it cannot tell; none for a provider
-   * whose sessions have no terminal of their own.
-   */
-  typedAt(session: Session): Promise<number | null | undefined> | undefined;
+  /** Its provider's read of the session, which says when the operator last typed in its own terminal (`Observations.typedAt`). */
+  observe(session: Session): Promise<Pick<Observations, 'typedAt'>>;
   /** Types the text into the session as the server's own message; why not when it cannot. */
   type(sessionId: string, text: string, guard: () => string | null): string | null;
   send(event: Extract<FlowEvent, { type: 'limit-attempt' | 'limit-skipped' }>): void;
@@ -47,11 +44,12 @@ export class LimitContinue {
       this.#continuing.add(session.id);
 
       try {
-        const typed = this.ports.typedAt(session);
+        const { typedAt: typed } = await this.ports.observe(session);
 
         if (typed !== undefined) {
-          const typedAt = await typed;
+          const typedAt = typed[session.id];
 
+          // The provider could not read the session's terminal; the next tick asks again.
           if (typedAt === undefined) {
             continue;
           }

@@ -5,7 +5,7 @@ import { delimiter, join } from 'node:path';
 import { CODE_MODE_ON, ExternalSessionRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
 import { describeGithub, GithubSource, parseGithubConfig } from '@switchboard/github';
-import type { Exec, ExecResult } from '@switchboard/claude';
+import type { ClaudeProvider, Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, reportTools, sessionViewOf, Store } from '@switchboard/core';
 import { HolderError, PROTOCOL, recordPath } from '@switchboard/holder';
 import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
@@ -18,7 +18,7 @@ import type { Git } from '../git/command.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, BUILT_IN_PROVIDERS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, BUILT_IN_PROVIDERS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { Activity } from '../activity.js';
 import { attachSession } from '../sessions/sessionOps.js';
@@ -358,6 +358,11 @@ export class FakeHolder implements HolderConnection {
 }
 
 /** A null `codex` leaves the runtime to build its own Codex runner. */
+/** Has the runtime's Claude provider read the hook markers, as its timer and watch do. */
+export function readMarkersOf(runtime: Runtime): void {
+  (runtime.providers.get('claude') as ClaudeProvider).readMarkers();
+}
+
 export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['runners'], codex: FakeCodex | null = new FakeCodex(), named: Record<string, FakeSource> = {}, extra: Partial<RuntimeDeps> = {}) {
   let slept = 0;
   const clock = () => now() + slept;

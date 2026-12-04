@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
-import { MESSAGES, QUESTION_CARD } from '@switchboard/core';
-import type { FlowEvent, LimitReading, MarkerReading, Session, SessionRunner } from '@switchboard/core';
+import { MESSAGES, observeRunners, QUESTION_CARD, waitsOnLimit } from '@switchboard/core';
+import type { FlowEvent, LimitReading, MarkerReading, ObservedSession, Observations, RepeatedLog, Session, SessionRunner } from '@switchboard/core';
 import { markerPass } from '../hooks/install.js';
 import { readTranscriptLimit } from '../usage/limit.js';
 import { findTranscript } from './transcript.js';
@@ -8,14 +8,17 @@ import { findTranscript } from './transcript.js';
 /** How long after a turn end each marker read still reads the transcript for a limit written after the turn's Stop (mechanics M100). */
 export const LIMIT_READ_MS = 120_000;
 
-/** The ports reading Claude sessions' hook markers, transcript limits and the holder's loss use. */
+/** The ports reading Claude sessions' state, hook markers, transcript limits and the holder's loss use. */
 export interface ClaudeSignalPorts {
-  /** The started sessions, and those of them still active, of every provider. */
+  /** The started sessions, and those of them still active, of every provider, and one session as stored now. */
   started(): Session[];
   active(): Session[];
-  /** The Code Mode runner's and the background runner's markers. */
-  held: Pick<SessionRunner, 'markers'>;
-  background: Pick<SessionRunner, 'markers'>;
+  session(id: string): Session | null;
+  /** The Code Mode runner's and the background runner's reads and markers. */
+  held: Pick<SessionRunner, 'markers' | 'observe'>;
+  background: Pick<SessionRunner, 'markers' | 'observe'>;
+  /** Warns once of a read that keeps failing, and says when it works again. */
+  repeated: Pick<RepeatedLog, 'warn' | 'recovered'>;
   /** Claude's projects folder, which holds the transcripts. */
   projects: string;
   /** Reads every session's state again; only it can decide a session whose process may have ended, moved or forked. */
@@ -30,8 +33,8 @@ export interface ClaudeSignalPorts {
 }
 
 /**
- * Turns Claude's own signals into flow events: hook markers into states (PRD R93), the transcript's limit line into the limit a turn ended at
- * (architecture.md § Rate limits), and a gone terminal holder into the end of the sessions it held (PRD R94).
+ * Reads Claude's sessions and turns its own signals into flow events: hook markers into states (PRD R93), the transcript's limit line into the
+ * limit a turn ended at (architecture.md § Rate limits), and a gone terminal holder into the end of the sessions it held (PRD R94).
  */
 export class ClaudeSignals {
   /** The marker time last checked per ended session, so each marker an ended session writes reads the roster once. */
@@ -114,13 +117,54 @@ export class ClaudeSignals {
     }
   }
 
-  /** The limit the session's transcript shows its current turn ended at, or null (mechanics M100). */
-  limit(session: Session): LimitReading | null {
-    return this.#transcriptLimit(session, true);
+  /**
+   * Reads the given Claude sessions: held ones from the terminal holder's list, the others from Claude's roster. A turn end the read finds
+   * carries the limit its transcript shows, as a marker's does, and a held session that waits on its usage limit carries when a terminal
+   * attached to it last typed a key.
+   */
+  async observe(sessions: Session[]): Promise<Observations> {
+    const held = sessions.filter((session) => session.codeMode === true);
+    // Only a resume through the holder revives an ended held session, so ended ones need no holder read.
+    const holderRead = held.some((session) => session.state !== 'ended');
+    const read = await observeRunners(
+      [
+        { name: 'Claude', runner: this.ports.background, sessions: sessions.filter((session) => session.codeMode !== true) },
+        { name: 'Code Mode', runner: this.ports.held, sessions: holderRead ? held : [] },
+      ],
+      this.ports.repeated,
+    );
+    const typedAt: Record<string, number | null> = {};
+
+    for (const session of held.filter(waitsOnLimit)) {
+      const at = await this.#typedAt(session);
+
+      if (at !== undefined) {
+        typedAt[session.id] = at;
+      }
+    }
+
+    return { ...read, sessions: read.sessions.map((entry) => this.#withLimit(entry)), unobserved: [...read.unobserved, ...(holderRead ? [] : held.map((session) => session.id))], typedAt };
+  }
+
+  /**
+   * A read's entry that ends a session's turn, with the limit its transcript shows, so a turn end the read decides first is settled with it as a
+   * marker's would be (architecture.md § Rate limits).
+   */
+  #withLimit(entry: ObservedSession): ObservedSession {
+    const session = this.ports.session(entry.sessionId);
+    const ends = entry.state === 'idle' || (entry.state === 'failed' && entry.detail === 'rate_limit');
+
+    if (entry.limit !== undefined || !ends || session === null || (session.state === entry.state && session.stateDetail === entry.detail)) {
+      return entry;
+    }
+
+    const limit = this.#transcriptLimit(session, true);
+
+    return limit === null ? entry : { ...entry, limit };
   }
 
   /** When a terminal attached to the held session last typed a key: null for never, undefined when the holder cannot tell. */
-  async typedAt(session: Session): Promise<number | null | undefined> {
+  async #typedAt(session: Session): Promise<number | null | undefined> {
     try {
       const screen = await this.ports.screen(session.id);
 

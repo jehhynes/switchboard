@@ -6,6 +6,8 @@ import { ClaudeStop, HELD } from './sessions/heldStop.js';
 import type { ClaudeStopPorts } from './sessions/heldStop.js';
 import { ClaudeSignals } from './sessions/signals.js';
 import type { ClaudeSignalPorts } from './sessions/signals.js';
+import { MarkerWatch } from './hooks/markerWatch.js';
+import type { MarkerWatchPorts } from './hooks/markerWatch.js';
 import { classify } from './triage/classifier.js';
 import { CLAUDE_INSTRUCTIONS } from './sessions/instructions.js';
 import { CLAUDE_SETTINGS, claudeOwnsModel } from './settings.js';
@@ -86,15 +88,22 @@ export function claudeStopTarget(session: Session): StopTarget | null {
 /** Claude Code as the server knows it before running it. */
 export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView };
 
+/** Claude Code as a provider, which also reads its hook markers when asked, as its own timer and watch do. */
+export interface ClaudeProvider extends ProviderKind {
+  readMarkers(): void;
+}
+
 /**
  * Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get, `foreign` whether another
  * registered provider owns a model, `held` the ports that attaching to and resuming its held sessions use, and `stops` those that stopping and
- * releasing its sessions use, and `signals` those reading its markers, transcript limits and the holder's loss use.
+ * releasing its sessions use, `signals` those reading its sessions, markers, transcript limits and the holder's loss use, and `markers` those
+ * watching and pruning its markers use.
  */
-export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign: (model: string) => boolean; held: HeldResumePorts; stops: ClaudeStopPorts; signals: ClaudeSignalPorts }): ProviderKind {
+export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign: (model: string) => boolean; held: HeldResumePorts; stops: ClaudeStopPorts; signals: ClaudeSignalPorts; markers: Omit<MarkerWatchPorts, 'read'> }): ClaudeProvider {
   const held = new HeldResume(deps.held);
   const stops = new ClaudeStop(deps.stops);
   const signals = new ClaudeSignals(deps.signals);
+  const markers = new MarkerWatch({ ...deps.markers, read: () => signals.read() });
 
   return {
     ...CLAUDE,
@@ -102,9 +111,10 @@ export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign
     session: (session) => claudeSession(session, held),
     stopTarget: claudeStopTarget,
     stop: (action, settle) => stops.stop(action, settle),
-    readSignals: () => signals.read(),
-    limit: (session) => signals.limit(session),
-    typedAt: (session) => signals.typedAt(session),
+    observe: (sessions) => signals.observe(sessions),
+    open: () => markers.open(),
+    close: () => markers.close(),
+    readMarkers: () => signals.read(),
     available: (settings) => onPath(settings.sessions.claudePath),
     models: async (settings, playbooks) => ({ configured: settings.sessions.model, choices: claudeModelChoices(settings, playbooks, deps.foreign) }),
     classify: (input, settings) => classify({ ...input, claudePath: settings.sessions.claudePath, settingsPath: deps.settingsPath }, deps.exec),

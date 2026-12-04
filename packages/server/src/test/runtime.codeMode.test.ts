@@ -17,12 +17,12 @@ import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
-import { T0, home, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession, sessionOwner } from './runtimeFixtures.js';
+import { T0, home, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession, sessionOwner, readMarkersOf } from './runtimeFixtures.js';
 import { busyWith } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 
@@ -357,7 +357,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     // The marker keeps reading idle while the card waits; that is no change to send again.
     codeMode.markers = () => new Map([[session.nativeSessionId!, { at: 1, observed: { state: 'idle' as const, detail: null }, recheck: false }]]);
     const sent = vi.spyOn(runtime, 'send');
-    runtime.readMarkers();
+    readMarkersOf(runtime);
     expect(sent).not.toHaveBeenCalled();
     // A session already idle needs no read before the flow decides.
     runtime.send({ type: 'roster', sessions: [{ sessionId: session.id, state: 'idle', detail: null }] });
@@ -465,7 +465,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       handOver: async () => {
         append(JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: new Date(T0).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] } }));
         marker = { at: T0, observed: { state: 'idle', detail: null }, recheck: false };
-        runtime.readMarkers();
+        readMarkersOf(runtime);
         return { error: 'the handover file could not be written' };
       },
       log: (line) => logs.push(line),
@@ -478,7 +478,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     expect(store.sessions.session(session.id)?.state).toBe('running');
 
     append(lines.hooks, lines.duration);
-    runtime.readMarkers();
+    readMarkersOf(runtime);
     await activity.settled();
     expect(store.sessions.session(session.id)?.state).toBe('idle');
     expect(store.work.workItem(session.workItemId)?.status).not.toBe('running');

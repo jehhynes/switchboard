@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFi
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { ExternalSessionRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
+import { ExternalSessionRunner, MARKER_MS, MARKER_WATCH_RETRY_MS, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
@@ -17,12 +17,12 @@ import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
-import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, fakeRunner, FakeCodex, writeMarker, claudeRunner } from './runtimeFixtures.js';
+import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, fakeRunner, FakeCodex, writeMarker, claudeRunner, readMarkersOf } from './runtimeFixtures.js';
 import { appServerRunner, busyWith, until } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { LINK_KINDS } from './linkKinds.js';
@@ -564,7 +564,7 @@ describe('Runtime', () => {
     await activity.settled();
 
     writeMarker(store.sessions.session('s1')!, { event: 'PermissionRequest' });
-    runtime.readMarkers();
+    readMarkersOf(runtime);
     expect(store.sessions.session('s1')?.state).toBe('waiting');
 
     writeMarker(store.sessions.session('s1')!, { event: 'Stop', backgroundTasks: 0 });
@@ -594,10 +594,10 @@ describe('Runtime', () => {
     };
     const { runtime } = setup(config({ installHooks: true }), () => T0, { claude: { ...appServerRunner(), markers: reading(true) }, codeMode: { ...appServerRunner(), markers: reading(false) } });
 
-    runtime.readMarkers();
+    readMarkersOf(runtime);
     expect(seen).toEqual([['a'], ['a']]);
 
-    runtime.readMarkers();
+    readMarkersOf(runtime);
     expect(seen.slice(2).map((keys) => keys.sort())).toEqual([['a', 'b'], ['a', 'b']]);
   });
 
@@ -624,7 +624,8 @@ describe('Runtime', () => {
 
     // Nothing to remove logs nothing.
     const count = logs.length;
-    runtime.pruneMarkers();
+    runtime.start();
+    runtime.stop();
     expect(logs.length).toBe(count);
   });
 
@@ -690,11 +691,14 @@ describe('Runtime', () => {
       mkdirSync(dir);
       writeFileSync(join(dir, 'other.json'), '{}');
       await vi.waitFor(() => expect(logs).toContain('marker watch stopped: the activity folder was removed or replaced'), { timeout: MARKER_MS / 2 });
-      // The retry, MARKER_WATCH_RETRY_MS later, watches the new folder.
-      await vi.waitFor(() => expect([runtime['markerWatchRetry'], runtime['markerWatcher'] !== null]).toEqual([null, true]), { timeout: MARKER_WATCH_RETRY_MS * 4 });
-
-      writeMarker(store.sessions.session('s1')!, { event: 'PermissionRequest' });
-      await vi.waitFor(() => expect(store.sessions.session('s1')?.state).toBe('waiting'), { timeout: MARKER_MS / 2 });
+      // The retry, MARKER_WATCH_RETRY_MS later, watches the new folder: a marker written then is read before the marker timer fires.
+      await vi.waitFor(
+        () => {
+          writeMarker(store.sessions.session('s1')!, { event: 'PermissionRequest' });
+          expect(store.sessions.session('s1')?.state).toBe('waiting');
+        },
+        { timeout: MARKER_WATCH_RETRY_MS * 4, interval: 100 },
+      );
     } finally {
       runtime.stop();
     }
@@ -737,10 +741,10 @@ describe('Runtime', () => {
     // Each marker reads the roster once, so a marker left by a process that is gone reads it once only.
     const reads = () => rosterReads;
     const before = reads();
-    runtime.readMarkers();
+    readMarkersOf(runtime);
     await vi.waitFor(() => expect(reads()).toBe(before + 1));
     await activity.settled();
-    runtime.readMarkers();
+    readMarkersOf(runtime);
     // Nothing to wait for: a window of 20 ms shows no second read.
     await new Promise((resolve) => setTimeout(resolve, 20));
     await activity.settled();
@@ -751,7 +755,7 @@ describe('Runtime', () => {
     now = T0 + 60_000;
     roster = [{ sessionId: native, pid: 200, kind: 'interactive', cwd: 'D:/w', status: 'busy' }];
     writeFileSync(join(dir, `${native}.json`), JSON.stringify({ sessionId: native, event: 'UserPromptSubmit', at: T0 - 1 }));
-    runtime.readMarkers();
+    readMarkersOf(runtime);
     await vi.waitFor(() => expect(store.work.workItem(1)?.status).toBe('running'));
     expect(store.sessions.session('s1')?.state).toBe('running');
   });
@@ -776,7 +780,7 @@ describe('Runtime', () => {
     const read = runtime.readRoster();
     await entered.promise;
     write('UserPromptSubmit', 2);
-    runtime.readMarkers();
+    readMarkersOf(runtime);
     expect(store.sessions.session('s1')?.state).toBe('running');
 
     gate.resolve();
@@ -805,7 +809,7 @@ describe('Runtime', () => {
     runtime.send({ type: 'adhoc', prompt: 'test', repoRoot: 'D:/git/widgets', start: true });
     await activity.settled();
     writeMarker({ nativeSessionId: 'native-1' }, { event: 'Stop', at: 1, backgroundTasks: 0 });
-    runtime.readMarkers();
+    readMarkersOf(runtime);
     await new Promise((done) => setImmediate(done));
 
     expect(reads).toBe(1);
@@ -868,7 +872,7 @@ describe('Runtime', () => {
     runtime.reload(config({ installHooks: false }));
     await activity.settled();
     writeMarker(store.sessions.session('s1')!, { event: 'PermissionRequest' });
-    runtime.readMarkers();
+    readMarkersOf(runtime);
     await runtime.readRoster();
 
     expect(store.sessions.session('s1')?.state).toBe('running');
