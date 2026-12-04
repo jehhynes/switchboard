@@ -160,10 +160,22 @@ if (view === 'drawer') localStorage.setItem('switchboard.listUnpinned', '1'); el
 // Every view starts as a first start: all views share one browser profile, and a start with no work item in its hash (the list's, Settings')
 // would otherwise come back to the work item an earlier view kept, and a conversation to the place an earlier drag left it (route.ts).
 localStorage.removeItem('switchboard.route');
-// Each view's artifacts are new to the page and it keeps no tabs, so the tabs view's changed artifacts are unread and History has no tab,
-// whatever an earlier view showed.
-localStorage.removeItem('switchboard.artifactsSeen');
-localStorage.removeItem('switchboard.tabs');
+// Each document's writes of switchboard.artifactsSeen, the other documents' writes it hears of, and its pagehide, sent to the check with the
+// document's view and start and the time, so a record of an earlier view's found at the shot names its writer (seenLog below).
+{
+  const doc = view + ' ' + Math.round(performance.timeOrigin);
+  const note = (op, value) => navigator.sendBeacon('/check/seen', JSON.stringify({ doc, at: Math.round(performance.timeOrigin + performance.now()), op, value, stack: op === 'set' ? new Error().stack.split('\\n').slice(2, 6).join(' | ') : undefined }));
+  const setItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key, value) { const out = setItem.call(this, key, value); if (key === 'switchboard.artifactsSeen') note('set', value); return out; };
+  addEventListener('storage', (event) => { if (event.key === 'switchboard.artifactsSeen') note('heard', event.newValue); });
+  addEventListener('pagehide', (event) => note('pagehide', event.persisted));
+  note('start', localStorage.getItem('switchboard.artifactsSeen'));
+  // Each view's artifacts are new to the page and it keeps no tabs, so the tabs view's changed artifacts are unread and History has no tab,
+  // whatever an earlier view showed.
+  localStorage.removeItem('switchboard.artifactsSeen');
+  note('cleared', localStorage.getItem('switchboard.artifactsSeen'));
+  localStorage.removeItem('switchboard.tabs');
+}
 // The attachments view's composer holds two attached files, so their chips' remove buttons are measured.
 if (view === 'attachments') localStorage.setItem('switchboard.attachments', JSON.stringify({ 1: [{ name: 'dialer-registration-log.txt', path: 'D:/w/.uploads/a.txt', image: false }, { name: 'screenshot.png', path: 'D:/w/.uploads/b.png', image: true }] })); else localStorage.removeItem('switchboard.attachments');
 sessionStorage.removeItem('switchboard.scroll');
@@ -1581,8 +1593,21 @@ function failures(view, size, m) {
   return out;
 }
 
+/** The pages' notes of switchboard.artifactsSeen (the fake's `note`), in the order they came. */
+const seenLog = [];
+let seenFrom = 0;
+let seenViewStart = 0;
 const httpServer = createServer((request, response) => {
   const path = new URL(request.url, 'http://x').pathname;
+
+  if (path === '/check/seen' && request.method === 'POST') {
+    let body = '';
+    request.on('data', (chunk) => (body += chunk)).on('end', () => {
+      seenLog.push(JSON.parse(body));
+      response.writeHead(204).end();
+    });
+    return;
+  }
   // The diff viewer's modules, which the build writes beside the page's (build.mjs) and the server serves under the page's build.
   const diffFile = /^\/page\/diff\/[^/]+\/([\w./-]+\.(js|json))$/.exec(path);
 
@@ -1610,7 +1635,9 @@ await new Promise((done) => httpServer.listen(0, '127.0.0.1', done));
 
 const base = 'http://127.0.0.1:' + httpServer.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-shell-check-'));
-const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank']);
+// No back-forward cache, so each view's document is unloaded rather than kept when the next one opens: a document of an earlier view that
+// still runs hears the next view's clear of the artifacts seen (the fake) and writes its own record back over it.
+const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', '--disable-features=BackForwardCache', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank']);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 /** A script that scrolls each shown file view that scrolls to its end, answering whether there was one, or with `end` false back to where it was. */
 const scrollFileViews = (end) => `(() => {
@@ -1619,6 +1646,8 @@ const scrollFileViews = (end) => `(() => {
   for (const [view] of window.shotScrolls) view.scrollTop = view.scrollHeight;
   return window.shotScrolls.length > 0;
 })()`;
+/** Each shown file view that scrolls, as `top/height/view` px: its scroll, its content's height and its own, which set its scroll bar's thumb. */
+const FILE_VIEW_SCROLL = `[...document.querySelectorAll('.diff-host.file-view')].filter((view) => view.checkVisibility() && view.scrollHeight > view.clientHeight).map((view) => Math.round(view.scrollTop) + '/' + view.scrollHeight + '/' + view.clientHeight).join(' ')`;
 let failed = 0;
 
 try {
@@ -1717,6 +1746,9 @@ try {
         await send('Emulation.setSafeAreaInsetsOverride', { insets: size.insets });
         const missing = [];
 
+        // The notes since the view before this one started.
+        seenFrom = seenViewStart;
+        seenViewStart = seenLog.length;
         await send('Page.navigate', { url: base + '?view=' + view + (historyCase === null ? '' : '&hcase=' + historyCase) });
         await evaluate('new Promise((done) => { const wait = () => (document.querySelector("#root .header, #root .list-header") ? setTimeout(done, 200) : setTimeout(wait, 50)); wait(); })', `waiting for the header (${scheme} ${size.key} ${view})`);
         // The page's script, which draws the header, runs once each stylesheet index.html links has loaded or failed. The page loads a failed
@@ -1749,10 +1781,14 @@ try {
         // The file viewer counts a wrapped line it has not measured as one row, and a loaded machine can leave lines below the fold unmeasured,
         // which makes the content's estimated height shorter and the scroll bar's thumb longer. A shot scrolls each file view to its end and
         // back, so it draws and measures them first.
+        /** The file views' scroll after the pass below, after the touch targets' sweep and at the shot, while they show. */
+        const fileScroll = [];
+
         if (shots !== null && (await evaluate(scrollFileViews(true)))) {
           await settle(evaluate);
           await evaluate(scrollFileViews(false));
           await settle(evaluate);
+          fileScroll.push('after the pass ' + (await evaluate(FILE_VIEW_SCROLL)));
         }
         const m = await evaluate(measure);
 
@@ -1947,12 +1983,14 @@ try {
         if (view === 'conversation' || view === 'empty') {
           const box = (selector) => evaluate('(() => { const box = document.querySelector(' + JSON.stringify(selector) + ').getBoundingClientRect(); return { x: box.left + box.width / 2, top: box.top, bottom: box.bottom }; })()');
           /**
-           * Drags a finger down from `start`, or just inside the top of `selector`, to just inside its bottom, or 200 px, whichever is shorter.
+           * Drags a finger down from `start`, or just inside the top of `selector`, to just inside its bottom, or 200 px, whichever is shorter,
+           * and answers the drag's points and the conversation's scroll just before it.
            */
           const drag = async (selector, start = null) => {
             const { x, top, bottom } = await box(selector);
             const from = start ?? top + 4;
             const to = Math.min(bottom - 4, from + 200);
+            const panel = await evaluate('document.getElementById("panel").scrollTop');
 
             await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from }] });
             for (let step = 1; step <= 10; step++) {
@@ -1961,6 +1999,7 @@ try {
             }
             await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
             await wait(300);
+            return { x, from, to, panel };
           };
           const state = () => evaluate('JSON.stringify({ panel: document.getElementById("panel").scrollTop, page: document.scrollingElement.scrollTop, header: document.querySelector(".header").getBoundingClientRect().top })');
           const before = JSON.parse(await state());
@@ -1995,10 +2034,12 @@ try {
             await evaluate('(() => { const panel = document.getElementById("panel"); panel.scrollTop = ' + scrolled.panel + '; })()');
             await wait(100);
           }
-          await drag('.header');
+          const points = await drag('.header');
           const dragged = JSON.parse(await state());
 
-          if (dragged.page !== 0 || dragged.header !== before.header || dragged.panel !== scrolled.panel) found.push('a drag on the header moved the page: ' + JSON.stringify(dragged));
+          // The failure says where the drag ran and where the conversation was just before it, to tell a drag that scrolled it from a
+          // conversation still settling.
+          if (dragged.page !== 0 || dragged.header !== before.header || dragged.panel !== scrolled.panel) found.push('a drag on the header moved the page: ' + JSON.stringify(dragged) + ', from ' + JSON.stringify({ ...before, panel: scrolled.panel }) + ', the conversation at ' + points.panel + ' just before the drag from (' + points.x + ', ' + points.from + ') to (' + points.x + ', ' + points.to + ')');
         }
 
         // iOS can leave the page scrolled after the keyboard, its header off the top (mechanics.md M177): with no text field focused the page
@@ -2048,6 +2089,7 @@ try {
               await take();
             }
           }
+          if (fileScroll.length > 0) fileScroll.push('after the sweep ' + (await evaluate(FILE_VIEW_SCROLL)));
           // The diffs view opens the Changes tree over the diffs, where it is not pinned beside them, and measures its rows and search too.
           if (view === 'diffs' && (await evaluate('(() => { const button = document.querySelector("[data-action=tree-flyout]"); button?.click(); return button !== null; })()'))) {
             await wait(400);
@@ -2170,7 +2212,9 @@ try {
         if (shots !== null && view === 'conversation') await evaluate('(() => { const panel = document.getElementById("panel"); panel.scrollTop = panel.scrollHeight; })()');
         if (shots !== null) {
           mkdirSync(shots, { recursive: true });
-          await settle(evaluate);
+          const settled = await settle(evaluate);
+
+          if (fileScroll.length > 0) fileScroll.push('at the shot ' + (await evaluate(FILE_VIEW_SCROLL)) + ' (settled ' + (settled.still ? 'in ' : 'not in ') + settled.ms + ' ms)');
         }
         // The artifacts a work item has when this device first shows it count as shown (architecture.md § Web page, Tabs), so only the tabs
         // view, whose artifacts change after that, may show one unread. Checked before the shot, which would otherwise keep a wrong dot.
@@ -2182,13 +2226,18 @@ try {
             return [...stale.map((one) => 'artifact ' + one), ...dots.map((one) => 'tab ' + one + ' with the unread dot')];
           })()`);
 
-          if (unread.length > 0) found.push('unread, though the work item had it when the page first showed it: ' + unread.join('; '));
+          if (unread.length > 0) {
+            found.push('unread, though the work item had it when the page first showed it: ' + unread.join('; '));
+            // Who wrote the record, since the view before this one started: each note's document, time, operation and value.
+            found.push(...seenLog.slice(seenFrom).map((one) => 'artifactsSeen: ' + JSON.stringify(one)));
+          }
         }
         if (shots !== null) {
           writeFileSync(join(shots, name.replaceAll(' ', '-') + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
         }
         console.log((found.length === 0 ? 'ok   ' : 'FAIL ') + name);
         found.forEach((one) => console.log('     ' + one));
+        if (fileScroll.length > 0) console.log('     file view scroll (top/height/view px): ' + fileScroll.join(', '));
         failed += found.length === 0 ? 0 : 1;
       }
     }

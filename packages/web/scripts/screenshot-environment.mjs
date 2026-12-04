@@ -65,11 +65,12 @@ export async function pinPage(send) {
  * code in, no CSS transition running, no scroll position changed and its fonts loaded, so a shot does not catch a scroll or a fade still
  * settling. Stillness is waited for at most 3 s, but while a shown file view has drawn no code yet, or a diff or file view shows code without
  * its workers' token colours, up to 15 s for its code and then stillness, since a loaded machine can take longer than 3 s to load the viewer
- * and highlight. `evaluate` runs an expression in the page.
+ * and highlight. `evaluate` runs an expression in the page. Answers how long it waited and whether it gave up before the page was still;
+ * nothing unless pinned.
  */
 export async function settle(evaluate) {
-  if (!pinned) return;
-  await evaluate(`new Promise((done) => {
+  if (!pinned) return undefined;
+  return evaluate(`new Promise((done) => {
     let changes = 0;
     const observer = new MutationObserver(() => changes++);
     const watched = new Set();
@@ -112,7 +113,7 @@ export async function settle(evaluate) {
       waited ||= waiting;
       if (moving) still = performance.now();
       const settled = performance.now() - still >= 300 && document.fonts.status === 'loaded';
-      if ((!waiting && settled) || performance.now() - start > (waited ? 15000 : 3000)) { observer.disconnect(); done(); } else setTimeout(check, 50);
+      if ((!waiting && settled) || performance.now() - start > (waited ? 15000 : 3000)) { observer.disconnect(); done({ ms: Math.round(performance.now() - start), still: !waiting && settled }); } else setTimeout(check, 50);
     };
     check();
   })`);
