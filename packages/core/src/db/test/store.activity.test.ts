@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -61,8 +62,8 @@ describe('activity log', () => {
       'approve/operator',
     ]);
     expect(changes(events[0]!)).toEqual(['ticket-added', 'work-item-added', 'triage-added']);
-    // A triage's event keeps its ID, by which Delete finds it; its fact holds what History shows.
-    expect(events[1]).toMatchObject({ workItemId: 1, detail: { triageId: 1 }, fact: { type: 'triaged', playbook: 'dev:question', model: 'claude-sonnet-5' } });
+    // A triage's event logs no detail: its fact holds what History shows.
+    expect(events[1]).toMatchObject({ workItemId: 1, detail: null, fact: { type: 'triaged', playbook: 'dev:question', model: 'claude-sonnet-5' } });
     // The triage context and task prompt are recorded as changed, not by their text.
     expect(JSON.stringify(events[1]!.changes)).not.toContain('"context"');
     expect(events[2]).toMatchObject({ at: T0 + MINUTE, ticketId: 1, workItemId: 1 });
@@ -194,6 +195,48 @@ describe('activity log', () => {
     expect(history(h).events.flatMap(changes)).toEqual(['ticket-added', 'assigned']);
   });
 
+  it('deletes with a bare ticket each event the delete leaves with no ticket, and keeps one with a change on another ticket (PRD R83)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'switchboard-bare-'));
+    const store = Store.open(join(dir, 'bare.db'));
+
+    try {
+      const h = new Harness({ store });
+
+      // The first poll adds both tickets, the second changes only ticket 1, and ticket 1's snooze, with its note, changes ticket 2.
+      h.poll(issue('1', false), issue('2', false));
+      h.poll({ ...issue('1', false), title: 'Renamed' }, issue('2', false));
+      store.transaction(() => {
+        store.beginEvent({ at: T0, type: 'snooze', actor: 'operator', ticketId: 1, workItemId: null, sessionId: null, triageId: null });
+        store.work.updateTicket(2, { title: 'Reported' });
+        store.recordFact({ type: 'snoozed', until: null, comment: 'Waiting on ticket 1' });
+        store.endEvent();
+      });
+
+      const [added, renamed, reported] = history(h).events.map((event) => event.id);
+
+      store.deleteBareTicket(1);
+
+      const raw = new DatabaseSync(join(dir, 'bare.db'), { readOnly: true });
+      const kept = (raw.prepare('SELECT id, ticketId FROM events WHERE id IN (?, ?, ?) ORDER BY id').all(added!, renamed!, reported!) as { id: number; ticketId: number | null }[]).map((row) => ({ ...row }));
+
+      raw.close();
+      // The rename was linked to ticket 1 alone; the snooze stays for ticket 2, naming no ticket, so a ticket that takes ID 1 does not show it,
+      // and without its fact, so ticket 2's History words it by its change, not as a snooze of ticket 2.
+      expect(kept).toEqual([
+        { id: added, ticketId: null },
+        { id: reported, ticketId: null },
+      ]);
+      expect(history(h, 2).events.map((event) => [event.id, changes(event)])).toEqual([
+        [added, ['ticket-added']],
+        [reported, ['title']],
+      ]);
+      expect(history(h, 2).events.at(-1)!.fact).toEqual({ type: 'changed' });
+    } finally {
+      store.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('records when the log began, and reconstructs the facts older rows still hold on migration', () => {
     const dir = mkdtempSync(join(tmpdir(), 'switchboard-activity-'));
 
@@ -273,7 +316,7 @@ describe('activity log', () => {
 const HOUR_LATER = 60 * MINUTE;
 
 describe('History facts', () => {
-  const record = { at: T0, type: 'move', actor: 'operator', ticketId: 1, workItemId: null, sessionId: null, detail: null } as const;
+  const record = { at: T0, type: 'move', actor: 'operator', ticketId: 1, workItemId: null, sessionId: null, triageId: null } as const;
 
   it("stores the fact a transition returns with its event, and the request's fact with its refusal", () => {
     const h = new Harness();

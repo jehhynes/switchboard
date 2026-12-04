@@ -142,7 +142,7 @@ describe('activity since the earlier work item (PRD R80)', () => {
 
       expect(store.work.triage(2)?.context).toBe(`Current time: 2026-10-03 13:00 UTC\n\n${NOTE}\n\nIssue 7 text`);
       expect({ activityAt, status: store.work.workItem(2)?.status }).toEqual({ activityAt, status: 'running' });
-      expect(store.ticketHistory(1)?.events.find((event) => event.type === 'triage-succeeded' && event.workItemId === 2)?.detail).not.toHaveProperty('stale');
+      expect(store.ticketHistory(1)?.events.find((event) => event.type === 'triage-succeeded' && event.workItemId === 2)?.fact).toMatchObject({ type: 'triaged', stale: false });
     }
   });
 });

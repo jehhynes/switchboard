@@ -315,14 +315,6 @@ export function itemProvider(settings: Settings, playbooks: ReadonlyMap<string, 
   return playbook === null ? (item.provider ?? settings.sessions.provider) : ((playbook.kind === 'task' ? playbook.provider : null) ?? settings.sessions.provider);
 }
 
-/**
- * The event's detail: none, its fact holding what History shows, except a triage's ID, by which Delete finds the events of the pool triages a
- * pick attached (PRD R120).
- */
-function detailOf(event: FlowEvent): Record<string, unknown> | null {
-  return 'triageId' in event ? { triageId: event.triageId } : null;
-}
-
 /** The History facts that hold nothing beyond their type, by the type of the event that records them. */
 const PLAIN_FACTS: Partial<Record<FlowEvent['type'], CommandFact | SessionFact>> = {
   retry: { type: 'retried' },
@@ -450,7 +442,7 @@ function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId'
 
 /** The event as the activity log records it (PRD R59). */
 export function eventRecord(store: Store, event: FlowEvent, at: number): EventRecord {
-  return { at, type: event.type, actor: actorOf(event.type), ...subjectOf(store, event), detail: detailOf(event) };
+  return { at, type: event.type, actor: actorOf(event.type), ...subjectOf(store, event), triageId: 'triageId' in event ? event.triageId : null };
 }
 
 /** Logs an event the server refused before the flow saw it, such as a worktree report naming no git worktree. */
@@ -471,7 +463,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
   const flow = new Flow(store, context);
 
   try {
-    store.beginEvent({ at: context.now, type: 'wake', actor: 'server', ticketId: null, workItemId: null, sessionId: null, detail: null });
+    store.beginEvent({ at: context.now, type: 'wake', actor: 'server', ticketId: null, workItemId: null, sessionId: null, triageId: null });
     flow.wake();
 
     if (store.eventLogged()) {

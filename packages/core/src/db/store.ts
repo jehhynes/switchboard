@@ -763,7 +763,9 @@ export const MIGRATIONS = [
   // Rows a work item owns go with it through foreign keys (target-architecture.md § 4.4): its triages, sessions, pastes, comments, external
   // artifacts, page tabs and viewed ticks, and each session's conversation, states, checkpoint, carried questions and dismissals. Each table is
   // rebuilt with its rows, rowids and AUTOINCREMENT counter; a row whose work item or session is already gone, such as a deleted work item's
-  // question dismissals, is not copied. Pool triages, the ticket's links and worktree, handled assignments and History are not owned.
+  // question dismissals, is not copied. Triages, sessions, pastes and comments are copied whole: they already referenced their work item, which
+  // the store enforces with foreign keys on, so none outlived it. Pool triages, the ticket's links and worktree, handled assignments and History
+  // are not owned.
   `CREATE TABLE triagesNew (
     -- Never reused: a late classifier result for a deleted pool triage must not land on a newer one.
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1002,6 +1004,30 @@ export const MIGRATIONS = [
   );
   CREATE INDEX eventChangesByTicket ON eventChanges (ticketId);
   CREATE INDEX eventChangesByWorkItem ON eventChanges (workItemId);`,
+  // An event owns its changes, which are deleted with it. The triage an event or a change names is a column, as its ticket and work item are,
+  // so a delete finds the activity of the pool triages a pick attached without reading the JSON (PRD R120).
+  `ALTER TABLE events ADD COLUMN triageId INTEGER;
+  UPDATE events SET triageId = json_extract(detail, '$.triageId') WHERE json_extract(detail, '$.triageId') IS NOT NULL;
+  -- An event with a fact logged its triage's ID alone as its detail.
+  UPDATE events SET detail = NULL WHERE fact IS NOT NULL AND detail = json_object('triageId', triageId);
+  CREATE TABLE eventChangesNew (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    eventId INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    write INTEGER NOT NULL,
+    ticketId INTEGER NOT NULL,
+    workItemId INTEGER,
+    triageId INTEGER,
+    change TEXT NOT NULL
+  );
+  INSERT INTO eventChangesNew SELECT id, eventId, write, ticketId, workItemId, json_extract(change, '$.triageId'), change FROM eventChanges WHERE eventId IN (SELECT id FROM events);
+  -- The AUTOINCREMENT counter carries over, so an ID a dropped row had is not given again.
+  DELETE FROM sqlite_sequence WHERE name = 'eventChangesNew';
+  INSERT INTO sqlite_sequence (name, seq) SELECT 'eventChangesNew', seq FROM sqlite_sequence WHERE name = 'eventChanges';
+  DROP TABLE eventChanges;
+  ALTER TABLE eventChangesNew RENAME TO eventChanges;
+  CREATE INDEX eventChangesByEvent ON eventChanges (eventId);
+  CREATE INDEX eventChangesByTicket ON eventChanges (ticketId);
+  CREATE INDEX eventChangesByWorkItem ON eventChanges (workItemId);`,
 ];
 
 /** Clips the long texts of an event's detail, fact or change. */
@@ -1025,12 +1051,11 @@ export interface EventRecord {
   /** The flow event's type, or `wake` for snoozes that ended before it. */
   type: string;
   actor: Actor;
-  /** The ticket, work item and session the event names, when it names one. */
+  /** The ticket, work item, session and triage the event names, when it names one. */
   ticketId: number | null;
   workItemId: number | null;
   sessionId: string | null;
-  /** The event's own fields, without prompts, contexts or polled lists. */
-  detail: Record<string, unknown> | null;
+  triageId: number | null;
 }
 
 /**
@@ -1046,8 +1071,10 @@ export interface LoggedChange {
   fields: Record<string, [unknown, unknown]>;
 }
 
-export interface HistoryEvent extends EventRecord {
+export interface HistoryEvent extends Omit<EventRecord, 'triageId'> {
   id: number;
+  /** The fields an earlier server logged for the event, which History words when it has no fact; null on newer events. */
+  detail: Record<string, unknown> | null;
   refused: string | null;
   /** The fact the event's transition recorded; null for an event logged before facts, or by a transition that records none yet. */
   fact: HistoryFact | null;
@@ -1103,8 +1130,8 @@ export class Store {
   readonly operations: OperationQueries;
   /** Each schedule's last check (architecture.md § Store). */
   readonly schedules: ScheduleStateQueries;
-  /** The event whose changes are recorded; its ID is null until it is stored. */
-  #event: (EventRecord & { id: number | null; fact: boolean }) | null = null;
+  /** The event whose changes are recorded; its ID is null until it is stored, and `writes` counts its recorded writes. */
+  #event: (EventRecord & { id: number | null; fact: boolean; writes: number }) | null = null;
 
   private constructor(db: DatabaseSync) {
     this.#db = db;
@@ -1219,7 +1246,7 @@ export class Store {
 
   /** Starts recording changes under `record` (PRD R59). An event is stored on its first recorded change, or at once with `logWithoutChanges`. */
   beginEvent(record: EventRecord, { logWithoutChanges = false }: { logWithoutChanges?: boolean } = {}): void {
-    this.#event = { ...record, id: null, fact: false };
+    this.#event = { ...record, id: null, fact: false, writes: 0 };
 
     if (logWithoutChanges) {
       this.#eventId();
@@ -1273,7 +1300,7 @@ export class Store {
     const event = this.#event!;
 
     if (event.id === null) {
-      event.id = this.#insertRaw('events', { at: event.at, type: event.type, actor: event.actor, ticketId: event.ticketId, workItemId: event.workItemId, sessionId: event.sessionId, detail: loggedDetail(event.detail), fact: loggedDetail(CHANGED) });
+      event.id = this.#insertRaw('events', { at: event.at, type: event.type, actor: event.actor, ticketId: event.ticketId, workItemId: event.workItemId, sessionId: event.sessionId, triageId: event.triageId, fact: loggedDetail(CHANGED) });
       this.#bump(event.ticketId);
     }
 
@@ -1294,11 +1321,34 @@ export class Store {
     }
 
     const eventId = this.#eventId();
-    const write = (this.#db.prepare('SELECT COALESCE(MAX(write), 0) + 1 AS write FROM eventChanges WHERE eventId = ?').get(eventId) as StoredRow)['write'] as number;
+    const write = ++this.#event.writes;
 
     for (const change of changes) {
-      this.#insertRaw('eventChanges', { eventId, write, ticketId: change.ticketId, workItemId: change.workItemId, change: loggedDetail(change) });
+      const triageId = 'triageId' in change ? change.triageId : null;
+
+      this.#insertRaw('eventChanges', { eventId, write, ticketId: change.ticketId, workItemId: change.workItemId, triageId, change: loggedDetail(change) });
       this.#bump(change.ticketId);
+    }
+  }
+
+  /**
+   * Deletes the activity of a deleted ticket or work item: the changes about it, which `subject` names in `events` and `eventChanges` and `old`
+   * in `changes`, then each event the delete leaves with no link, being its own or one that named no ticket and was linked only by those
+   * changes. An event with a change about another ticket or work item stays for that change.
+   */
+  #deleteActivity(subject: string, old: string, params: Record<string, SQLInputValue>): void {
+    const rows = [...this.#db.prepare(`DELETE FROM changes WHERE ${old} RETURNING eventId`).all(params), ...this.#db.prepare(`DELETE FROM eventChanges WHERE ${subject} RETURNING eventId`).all(params)];
+    const linked = JSON.stringify(rows.map((row) => row['eventId']));
+
+    this.#db
+      .prepare(
+        `DELETE FROM events WHERE ((${subject}) OR (ticketId IS NULL AND id IN (SELECT value FROM json_each(:linked)))) AND id NOT IN (SELECT eventId FROM changes) AND NOT EXISTS (SELECT 1 FROM eventChanges WHERE eventId = events.id)`,
+      )
+      .run({ ...params, linked });
+
+    // The current event, if deleted, is stored again on its next change.
+    if (this.#event?.id != null && this.#db.prepare('SELECT 1 FROM events WHERE id = ?').get(this.#event.id) === undefined) {
+      this.#event = { ...this.#event, id: null, fact: false, writes: 0 };
     }
   }
 
@@ -1315,9 +1365,10 @@ export class Store {
    */
   deleteBareTicket(id: number): void {
     this.work.deleteBareTicket(id);
-    this.#db.prepare('DELETE FROM changes WHERE ticketId = ?').run(id);
-    this.#db.prepare('DELETE FROM eventChanges WHERE ticketId = ?').run(id);
-    this.#db.prepare('DELETE FROM events WHERE ticketId = ?').run(id);
+    this.#deleteActivity('ticketId = :id', 'ticketId = :id', { id });
+    // An event kept for another ticket's change no longer names this one, whose ID a new ticket can take, and its fact, which words what it did
+    // to this one, gives way to `CHANGED`, so the other ticket's History words it by its change there.
+    this.#db.prepare('UPDATE events SET ticketId = NULL, fact = ? WHERE ticketId = ?').run(loggedDetail(CHANGED), id);
     this.#db.prepare('DELETE FROM historyRevisions WHERE ticketId = ?').run(id);
   }
 
@@ -1328,22 +1379,10 @@ export class Store {
     const triageIds = JSON.stringify(this.work.triagesFor(id).map((triage) => triage.id));
 
     // A pick attaches pool triages logged before the work item existed, so their activity is found by triage too.
-    this.#db
-      .prepare("DELETE FROM changes WHERE workItemId = :id OR (entity = 'triage' AND CAST(entityId AS INTEGER) IN (SELECT value FROM json_each(:triageIds)))")
-      .run({ id, triageIds });
-    this.#db
-      .prepare("DELETE FROM eventChanges WHERE workItemId = :id OR json_extract(change, '$.triageId') IN (SELECT value FROM json_each(:triageIds))")
-      .run({ id, triageIds });
-    this.#db
-      .prepare(
-        'DELETE FROM events WHERE (workItemId = :id OR json_extract(detail, \'$.triageId\') IN (SELECT value FROM json_each(:triageIds))) AND id NOT IN (SELECT eventId FROM changes) AND id NOT IN (SELECT eventId FROM eventChanges)',
-      )
-      .run({ id, triageIds });
-
-    if (this.#event?.id != null && this.#db.prepare('SELECT 1 FROM events WHERE id = ?').get(this.#event.id) === undefined) {
-      this.#event.id = null;
-      this.#event.fact = false;
-    }
+    const subject = 'workItemId = :id OR triageId IN (SELECT value FROM json_each(:triageIds))';
+    // `changes`, which earlier servers logged, names a triage by entity.
+    const old = "workItemId = :id OR (entity = 'triage' AND CAST(entityId AS INTEGER) IN (SELECT value FROM json_each(:triageIds)))";
+    this.#deleteActivity(subject, old, { id, triageIds });
 
     // Foreign keys delete the rows the work item owns: its sessions and their conversations, and its page state (target-architecture.md § 4.4).
     this.work.deleteWorkItem(id);

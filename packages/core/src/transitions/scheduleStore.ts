@@ -73,7 +73,7 @@ export const SCHEDULE_COMMANDS: SourceCommands<RunScheduleEvent, ScheduleStore, 
 };
 
 function scheduleEvent(now: number, ticketId: number | null): EventRecord {
-  return { at: now, type: 'schedule', actor: 'server', ticketId, workItemId: null, sessionId: null, detail: null };
+  return { at: now, type: 'schedule', actor: 'server', ticketId, workItemId: null, sessionId: null, triageId: null };
 }
 
 /**

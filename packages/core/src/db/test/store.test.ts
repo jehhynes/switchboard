@@ -409,6 +409,51 @@ describe('Store', () => {
     store.close();
   });
 
+  it("moves each event's changes under it, indexed by event and deleted with it, and its triage's ID to a column, dropping changes whose event is gone", () => {
+    const path = join(dir, 'owned-changes.db');
+    const migration = MIGRATIONS.findIndex((one) => one.includes('CREATE TABLE eventChangesNew'));
+    const raw = legacyDb(path);
+
+    expect(migration).toBeGreaterThan(0);
+    raw.exec(MIGRATIONS.slice(0, migration).join(';'));
+    raw.exec(`PRAGMA user_version = ${migration}`);
+    raw.exec(`DELETE FROM events;
+      INSERT INTO events (id, at, type, actor, ticketId, detail, fact) VALUES
+        (1, 1, 'triage-succeeded', 'triage', 1, '{"triageId":5}', '{"type":"triaged"}'),
+        (2, 2, 'triage-succeeded', 'triage', 1, '{"triageId":5,"playbook":"dev:question"}', NULL),
+        (3, 3, 'poll', 'source', NULL, NULL, '{"type":"changed"}'),
+        (4, 4, 'triage-failed', 'triage', 1, '{"triageId":6,"error":"Timed out"}', '{"type":"triage-failed","error":"Timed out"}'),
+        (5, 5, 'triage-cancelled', 'triage', 1, '{"triageId":7}', NULL);
+      INSERT INTO eventChanges (id, eventId, write, ticketId, workItemId, change) VALUES
+        (1, 1, 1, 1, NULL, '{"type":"triage-chose","triageId":5}'),
+        (2, 3, 1, 1, NULL, '{"type":"title"}'),
+        (3, 99, 1, 1, NULL, '{"type":"title"}');`);
+    raw.close();
+    Store.open(path).close();
+
+    const check = new DatabaseSync(path);
+
+    // An event with a fact keeps no detail for its triage's ID alone; an earlier event's detail, which History words, stays.
+    expect(check.prepare('SELECT id, triageId, detail FROM events ORDER BY id').all().map((row) => ({ ...row }))).toEqual([
+      { id: 1, triageId: 5, detail: null },
+      { id: 2, triageId: 5, detail: '{"triageId":5,"playbook":"dev:question"}' },
+      { id: 3, triageId: null, detail: null },
+      { id: 4, triageId: 6, detail: '{"triageId":6,"error":"Timed out"}' },
+      { id: 5, triageId: 7, detail: '{"triageId":7}' },
+    ]);
+    expect(check.prepare('SELECT id, eventId, triageId FROM eventChanges ORDER BY id').all().map((row) => ({ ...row }))).toEqual([
+      { id: 1, eventId: 1, triageId: 5 },
+      { id: 2, eventId: 3, triageId: null },
+    ]);
+    expect(Object.values(check.prepare('EXPLAIN QUERY PLAN SELECT write FROM eventChanges WHERE eventId = 3').get()!).join(' ')).toContain('INDEX eventChangesByEvent');
+    expect(() => check.exec("INSERT INTO eventChanges (eventId, write, ticketId, change) VALUES (99, 1, 1, '{}')")).toThrow(/FOREIGN KEY/);
+    // The dropped change's ID is not given again.
+    expect(check.prepare("INSERT INTO eventChanges (eventId, write, ticketId, change) VALUES (1, 2, 1, '{}') RETURNING id").get()).toEqual({ id: 4 });
+    check.exec('PRAGMA foreign_keys = ON; DELETE FROM events WHERE id = 3');
+    expect(check.prepare('SELECT id FROM eventChanges ORDER BY id').all().map((row) => row['id'])).toEqual([1, 4]);
+    check.close();
+  });
+
   it('moves a version 1 database to the current schema, keeping each triage with its ticket, unrated, without its summary and with no focus', () => {
     const path = join(dir, 'v1.db');
     const raw = legacyDb(path);
@@ -700,7 +745,7 @@ describe('Store', () => {
     const store = Store.open(path);
 
     expect(store.sessions.session('s1')).toMatchObject({ codeMode: false, launchId: null });
-    store.beginEvent({ at: 2, type: 'state-observed', actor: 'session', ticketId: 1, workItemId: 1, sessionId: 's1', detail: null });
+    store.beginEvent({ at: 2, type: 'state-observed', actor: 'session', ticketId: 1, workItemId: 1, sessionId: 's1', triageId: null });
     store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle' });
     store.endEvent();
 

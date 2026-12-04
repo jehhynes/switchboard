@@ -102,10 +102,27 @@ export function loggedHistory(history: TicketHistory): TicketHistory {
 }
 
 /**
+ * Returns a database the current schema wrote to the schema before an event owned its changes: each triage's ID in its event's detail, no
+ * `triageId` column, and `eventChanges` with no foreign key or index by event.
+ */
+export function withoutOwnedEventChanges(db: DatabaseSync): void {
+  db.exec(`UPDATE events SET detail = json_object('triageId', triageId) WHERE triageId IS NOT NULL;
+    ALTER TABLE events DROP COLUMN triageId;
+    CREATE TABLE eventChangesBefore (id INTEGER PRIMARY KEY AUTOINCREMENT, eventId INTEGER NOT NULL, write INTEGER NOT NULL, ticketId INTEGER NOT NULL, workItemId INTEGER, change TEXT NOT NULL);
+    INSERT INTO eventChangesBefore SELECT id, eventId, write, ticketId, workItemId, change FROM eventChanges;
+    DROP TABLE eventChanges;
+    ALTER TABLE eventChangesBefore RENAME TO eventChanges;
+    CREATE INDEX eventChangesByTicket ON eventChanges (ticketId);
+    CREATE INDEX eventChangesByWorkItem ON eventChanges (workItemId);`);
+}
+
+/**
  * Returns a database the current schema wrote to the schema before events recorded their changes: each recorded change as the row an earlier
- * server logged for it (`loggedChange`), which migrations before it read, and no `eventChanges` table.
+ * server logged for it (`loggedChange`), which migrations before it read, no `eventChanges` table, and each triage's ID in its event's detail.
  */
 export function withoutRecordedChanges(db: DatabaseSync): void {
+  withoutOwnedEventChanges(db);
+
   const insert = db.prepare('INSERT INTO changes (eventId, ticketId, workItemId, sessionId, entity, entityId, op, fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
 
   for (const { eventId, change } of db.prepare('SELECT eventId, change FROM eventChanges ORDER BY id').all() as { eventId: number; change: string }[]) {

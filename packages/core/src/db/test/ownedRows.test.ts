@@ -101,29 +101,34 @@ function oldDatabase(): string {
   return path;
 }
 
-/** Every table's rows with their rowids, as JSON, keyed by each row's name. */
-function rowsOf(path: string): Record<string, Map<string, string>> {
+/** Every table's rows with their rowids, keyed by each row's name. */
+function rowsOf(path: string): Record<string, Map<string, Record<string, unknown>>> {
   const raw = new DatabaseSync(path, { readOnly: true });
   const tables = (raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[]).map((one) => one.name);
-  const all: Record<string, Map<string, string>> = {};
+  const all: Record<string, Map<string, Record<string, unknown>>> = {};
 
   for (const table of tables) {
     const rowid = (raw.prepare(`SELECT COUNT(*) AS n FROM pragma_table_info('${table}') WHERE pk > 0`).get() as { n: number }).n > 1 || table === 'sqlite_sequence' ? '' : 'rowid AS "(rowid)", ';
     const rows = raw.prepare(`SELECT ${rowid}* FROM ${table}`).all() as Record<string, unknown>[];
 
-    all[table] = new Map(rows.map((row) => [(KEYS[table] ?? ((one) => `${one['id']}`))(row), JSON.stringify(row)]));
+    all[table] = new Map(rows.map((row) => [(KEYS[table] ?? ((one) => `${one['id']}`))(row), row]));
   }
 
   raw.close();
   return all;
 }
 
-/** The names of the rows of each table that are in `from` and not, unchanged, in `to`; tables without any are left out. */
-function missing(from: Record<string, Map<string, string>>, to: Record<string, Map<string, string>>): Record<string, string[]> {
+/**
+ * The names of the rows of each table that are in `from` and not, unchanged, in `to`, comparing the columns both have, since a later migration
+ * may add one; tables without any are left out.
+ */
+function missing(from: Record<string, Map<string, Record<string, unknown>>>, to: Record<string, Map<string, Record<string, unknown>>>): Record<string, string[]> {
   const gone: Record<string, string[]> = {};
+  const same = (one: Record<string, unknown>, other: Record<string, unknown> | undefined) =>
+    other !== undefined && Object.keys(one).every((column) => !(column in other) || JSON.stringify(one[column]) === JSON.stringify(other[column]));
 
   for (const [table, rows] of Object.entries(from)) {
-    const names = [...rows].filter(([name, row]) => to[table]?.get(name) !== row).map(([name]) => name);
+    const names = [...rows].filter(([name, row]) => !same(row, to[table]?.get(name))).map(([name]) => name);
 
     if (names.length > 0) {
       gone[table] = names.sort();
@@ -208,7 +213,7 @@ describe('rows a work item owns', () => {
       workItems: ['1', '3'],
     });
     expect(missing(after, before)).toEqual({ historyRevisions: ['1:5'], workItems: ['3'] });
-    expect(JSON.parse(after['workItems']!.get('3')!)).toMatchObject({ id: 3, parentId: null });
+    expect(after['workItems']!.get('3')).toMatchObject({ id: 3, parentId: null });
   });
 
   it("drops a write for a deleted work item's rows instead of failing on its foreign key", () => {

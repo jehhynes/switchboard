@@ -259,7 +259,7 @@ describe('triage', () => {
     expect(h.store.ticketHistory(1)?.events.find((event) => event.type === 'triage-succeeded')?.fact).toMatchObject({ type: 'triaged', playbook: 'support:defect', stale: true });
 
     expect(only(succeeded(2, false), 'start-session').workItemId).toBe(2);
-    expect(h.store.ticketHistory(2)?.events.find((event) => event.type === 'triage-succeeded')?.detail).not.toHaveProperty('stale');
+    expect(h.store.ticketHistory(2)?.events.find((event) => event.type === 'triage-succeeded')?.fact).toMatchObject({ type: 'triaged', stale: false });
   });
 
   it('finds nothing new only after an earlier work item, when the source reports no later activity (PRD R80)', () => {
