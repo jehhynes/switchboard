@@ -978,7 +978,10 @@
         }
       },
       "settingsError": null,
-      "settingsWarnings": [],
+      "settingsWarnings": [
+        "playbooks.dev:triage-codex-manual.provider is ignored on a triage playbook and can be removed.",
+        "playbooks.dev:triage-codex-manual.permissionMode is ignored on a triage playbook and can be removed."
+      ],
       "playbooks": [
         {
           "name": "dev:claude-manual",
@@ -1162,7 +1165,9 @@
         }
       },
       "settingsError": null,
-      "settingsWarnings": [],
+      "settingsWarnings": [
+        "playbooks.dev:triage-manual.permissionMode is ignored on a triage playbook and can be removed."
+      ],
       "playbooks": [
         {
           "name": "dev:claude-manual",

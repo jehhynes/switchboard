@@ -12,7 +12,7 @@ import { Activity } from './activity.js';
 import { DoneSearch } from './read-model/doneSearch.js';
 import { readModel } from './read-model/readModel.js';
 import { windowsDir } from './access/workspaces.js';
-import { checkErrors, configOf, filePluginPaths, pluginPaths, readSettingsFile, readSettingsText, saveSettings } from './settings/config.js';
+import { checkIssues, configOf, filePluginPaths, pluginPaths, readSettingsFile, readSettingsText, saveSettings } from './settings/config.js';
 import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
 import { STOP_WORK_MS } from './lifecycle/serve.js';
@@ -575,7 +575,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleRoute(SETTINGS_CHECK, async ({ settings }) => {
       const draft = await plugins.resolve(pluginPaths(settings, providers) ?? []);
 
-      return { status: 200, body: { issues: [...checkErrors(settings, providers, runtime.sources.enabled(), store.work.defaultRepositories(), draft), ...settingsWarnings(settings)] } };
+      return { status: 200, body: { issues: [...checkIssues(settings, providers, runtime.sources.enabled(), store.work.defaultRepositories(), draft), ...settingsWarnings(settings)] } };
     }),
     handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read }): Promise<ReplyTo<typeof SETTINGS_SAVE>> => {
       const moved = movedFrom(read);

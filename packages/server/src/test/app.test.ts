@@ -428,6 +428,57 @@ describe('createServerApp', () => {
     expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { sessions: { installHooks: false } } })).toEqual({ status: 200, body: { issues: [] } });
   });
 
+  it('logs an ignored task key, warns in Settings and allows saving', async () => {
+    const triage = { description: 'Triage', kind: 'triage', template: 'Classify.' };
+    const settings = { sessions: { installHooks: false }, playbooks: { 'dev:triage': { ...triage, autoStart: true } } };
+    const path = 'playbooks.dev:triage.autoStart';
+    const message = `${path} is ignored on a triage playbook and can be removed.`;
+    const logs: string[] = [];
+
+    writeSettings(settings);
+    const app = await start((line) => logs.push(line));
+    const check = routeOf(app, '/v1/conversation/page-settings-check');
+
+    expect(logs.filter((line) => line.startsWith('settings: '))).toEqual([`settings: settings.json: ${message}`]);
+    expect(await check({ settings })).toEqual({ status: 200, body: { issues: [{ path, message, scope: 'warning' }] } });
+
+    const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string }; configDir: string };
+    const value = { ...settings, playbooks: { 'dev:triage': { ...triage, autoStart: false } } };
+
+    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: read.settings.version, configDir: read.configDir })).toMatchObject({ status: 200 });
+    expect(JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'))).toEqual(value);
+  });
+
+  it('reports no warning for a triage playbook with only triage keys', async () => {
+    const settings = { sessions: { installHooks: false }, playbooks: { 'dev:triage': { description: 'Triage', kind: 'triage', rates: true, template: 'Classify.' } } };
+    const logs: string[] = [];
+
+    writeSettings(settings);
+    const app = await start((line) => logs.push(line));
+
+    expect(logs.filter((line) => line.startsWith('settings: '))).toEqual([]);
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).toEqual({ status: 200, body: { issues: [] } });
+  });
+
+  it('stops logging the warning when a reload removes an ignored task key', async () => {
+    const triage = { description: 'Triage', kind: 'triage', template: 'Classify.' };
+    const sessions = { installHooks: false };
+    const logs: string[] = [];
+    const frames: string[] = [];
+    const settingsLogs = () => logs.filter((line) => line.startsWith('settings: '));
+
+    writeSettings({ sessions, playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
+    const app = await start((line) => logs.push(line));
+    expect(settingsLogs()).toEqual(['settings: settings.json: playbooks.dev:triage.autoStart is ignored on a triage playbook and can be removed.']);
+    logs.length = 0;
+
+    app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));
+    writeSettings({ sessions, playbooks: { 'dev:triage': triage } });
+    await until(() => (frames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
+
+    expect(settingsLogs()).toEqual([]);
+  });
+
   it('has no route for VS Code windows or the dock, which no longer connect: no claim, open, window command, Claude background session, Open in Switchboard, window History, Expand replies, action, source toggle or poll', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();

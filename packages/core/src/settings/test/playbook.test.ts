@@ -66,7 +66,7 @@ describe('parsePlaybook', () => {
   it('loads a triage playbook that sets keys only a task playbook uses, without them', () => {
     const entry = { description: 'Triage', kind: 'triage', autoStart: true, requiresWorktree: true, provider: 'codex', permissionMode: 'plan', model: 'opus', workdir: 'repoRoot', template: 'Classify.' };
 
-    expect(parsePlaybook('triage:github', entry, PROVIDERS)).toEqual({ playbook: { name: 'triage:github', description: 'Triage', kind: 'triage', rates: false, template: 'Classify.' } });
+    expect(parsePlaybook('triage:github', entry, PROVIDERS)).toEqual({ playbook: { name: 'triage:github', description: 'Triage', kind: 'triage', rates: false, template: 'Classify.' }, warnings: expect.any(Array) });
   });
 
   it('lets no field of one kind be set or read on the other', () => {
@@ -177,7 +177,7 @@ describe('parsePlaybook with registered providers', () => {
     expect(parse({ provider: 'beta', permissionMode: 'bold' })).toEqual({ error: "A Beta playbook's permissionMode must be one of careful." });
     expect(parse({ permissionMode: 'bold' }, 'beta')).toEqual({ error: 'sessions.provider runs this playbook in Beta, whose permissionMode must be one of careful.' });
     expect(parse({ permissionMode: 'bold' })).toMatchObject({ playbook: { provider: null, permissionMode: 'bold' } });
-    expect(parse({ kind: 'triage', provider: 'beta', permissionMode: 'bold' })).toEqual({ playbook: { name: 'dev:x', description: 'x', kind: 'triage', rates: false, template: 'body' } });
+    expect(parse({ kind: 'triage', provider: 'beta', permissionMode: 'bold' })).toEqual({ playbook: { name: 'dev:x', description: 'x', kind: 'triage', rates: false, template: 'body' }, warnings: expect.any(Array) });
     expect(parsePlaybooks({ 'dev:x': { description: 'x', permissionMode: 'bold', template: 'body' } }, STUB_PROVIDERS, 'beta').errors).toHaveLength(1);
   });
 });
@@ -200,7 +200,7 @@ describe('parsePlaybooks', () => {
   });
 
   it('treats a missing playbooks key as none', () => {
-    expect(parsePlaybooks(undefined, PROVIDERS)).toEqual({ playbooks: new Map(), errors: [] });
+    expect(parsePlaybooks(undefined, PROVIDERS)).toEqual({ playbooks: new Map(), errors: [], warnings: [] });
   });
 });
 

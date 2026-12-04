@@ -18,7 +18,7 @@ export interface Config {
   settings: Settings;
   /** Why settings.json was rejected; the previous settings and playbooks stay in force (PRD R42). */
   settingsError: string | null;
-  /** The retired settings the loaded file still holds, which the server logs; none when the file was rejected. */
+  /** The warnings the server logs for the loaded file; none when the file was rejected. */
   settingsWarnings: string[];
   playbooks: Map<string, Playbook>;
   /** The playbooks left out, each invalid on its own. */
@@ -206,6 +206,11 @@ export function checkSettings(value: unknown, providers: ProviderDeclarations, e
   return checkErrors(value, providers, enabled, recorded, plugins).map((issue) => issue.message);
 }
 
+/** The issues that refuse a save. */
+export function checkErrors(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): Issue[] {
+  return checkIssues(value, providers, enabled, recorded, plugins).filter((issue) => issue.scope !== 'warning');
+}
+
 /** Why each plugin the settings name failed to load, which rejects the file. */
 const pluginIssues = (plugins: PluginSet): Issue[] => plugins.errors.map((message) => ({ path: 'plugins', message, scope: 'file' }));
 
@@ -215,7 +220,7 @@ const pluginIssues = (plugins: PluginSet): Issue[] => plugins.errors.map((messag
  * Unknown template variables are included because the server finds them only when rendering fails, and a schedule's playbook because only a run
  * fails on it.
  */
-export function checkErrors(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): Issue[] {
+export function checkIssues(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): Issue[] {
   const parsed = parseSettings(JSON.stringify(value), providers);
 
   if ('errors' in parsed) {
@@ -248,7 +253,7 @@ export function checkErrors(value: unknown, providers: ProviderDeclarations, ena
     errors.push(...playbookIssues(name, entry, providers, parsed.settings.sessions.provider));
   }
 
-  const loaded = parsePlaybooks(playbooks, providers, parsed.settings.sessions.provider).playbooks;
+  const { playbooks: loaded, warnings } = parsePlaybooks(playbooks, providers, parsed.settings.sessions.provider);
 
   // A run of a playbook that is missing or needs a worktree would fail, because a schedule has no source to set one up (PRD R82).
   for (const [name, schedule] of Object.entries(parsed.settings.schedules)) {
@@ -262,7 +267,7 @@ export function checkErrors(value: unknown, providers: ProviderDeclarations, ena
     }
   }
 
-  return errors;
+  return [...errors, ...warnings];
 }
 
 /** A playbook entry's parse error and its unknown template variable, so the operator sees both at once, each at the key it names where it names one. */
@@ -441,7 +446,7 @@ export function configOf(
     return rejected(errors);
   }
 
-  const { playbooks, errors: playbookErrors } = parsePlaybooks((JSON.parse(read.text) as { playbooks?: unknown }).playbooks, providers, parsed.settings.sessions.provider);
+  const { playbooks, errors: playbookErrors, warnings } = parsePlaybooks((JSON.parse(read.text) as { playbooks?: unknown }).playbooks, providers, parsed.settings.sessions.provider);
 
-  return { settings: sources.settings, settingsError: null, settingsWarnings: parsed.warnings.map((issue) => issue.message), playbooks, playbookErrors };
+  return { settings: sources.settings, settingsError: null, settingsWarnings: [...parsed.warnings, ...warnings].map((issue) => issue.message), playbooks, playbookErrors };
 }

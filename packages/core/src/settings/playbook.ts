@@ -2,6 +2,7 @@ import { playbookOptions, reportTools } from '../reports/reports.js';
 import type { ProviderDeclarations } from '../providers/provider.js';
 import type { PermissionMode, Provider } from './settings.js';
 import { builtInSource } from '../sources/builtInSources.js';
+import type { Issue } from './issue.js';
 
 /** The reports a task playbook can offer its session; stage and link are always offered (PRD R23). */
 export const PLAYBOOK_REPORTS: readonly string[] = playbookOptions(reportTools()).map((option) => option.kind);
@@ -57,10 +58,11 @@ export interface PlaybookError {
 }
 
 /** A playbook, or why it is invalid and the key of the entry that is, such as `template`, where one is. */
-export type PlaybookResult = { playbook: Playbook } | { error: string; key?: string };
+export type PlaybookResult = { playbook: Playbook; warnings?: Issue[] } | { error: string; key?: string };
 
 const SEGMENT = /^[a-z0-9][a-z0-9-]*$/;
-const KEYS = ['description', 'kind', 'autoStart', 'requiresWorktree', 'provider', 'permissionMode', 'model', 'workdir', 'reports', 'approvalSends', 'rates', 'returnOf', 'focus', 'template'];
+const TASK_KEYS = ['autoStart', 'requiresWorktree', 'provider', 'permissionMode', 'model', 'workdir', 'reports', 'approvalSends', 'returnOf', 'focus'];
+const KEYS = ['description', 'kind', 'rates', 'template', ...TASK_KEYS];
 
 type Json = Record<string, unknown>;
 
@@ -205,7 +207,13 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
   }
 
   if (kind === 'triage') {
-    return { playbook: { name, description, kind, rates, template } };
+    const warnings = TASK_KEYS.filter((key) => Object.hasOwn(value, key)).map((key): Issue => {
+      const path = `playbooks.${name}.${key}`;
+
+      return { path, message: `${path} is ignored on a triage playbook and can be removed.`, scope: 'warning' };
+    });
+
+    return { playbook: { name, description, kind, rates, template }, ...(warnings.length > 0 ? { warnings } : {}) };
   }
 
   return {
@@ -238,6 +246,7 @@ export function isPlaybookName(name: string): boolean {
 export interface PlaybookSet {
   playbooks: Map<string, Playbook>;
   errors: PlaybookError[];
+  warnings: Issue[];
 }
 
 /**
@@ -247,6 +256,7 @@ export interface PlaybookSet {
 export function parsePlaybooks(value: unknown, providers: ProviderDeclarations, defaultProvider: Provider = providers[0]?.[0] ?? ''): PlaybookSet {
   const playbooks = new Map<string, Playbook>();
   const errors: PlaybookError[] = [];
+  const warnings: Issue[] = [];
 
   // Sorted by name, so the classifier's list does not depend on the order of the keys in the file.
   for (const [name, entry] of Object.entries(isObject(value) ? value : {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
@@ -256,10 +266,11 @@ export function parsePlaybooks(value: unknown, providers: ProviderDeclarations, 
       errors.push({ name, error: result.error });
     } else {
       playbooks.set(name, result.playbook);
+      warnings.push(...(result.warnings ?? []));
     }
   }
 
-  return { playbooks, errors };
+  return { playbooks, errors, warnings };
 }
 
 /** The task playbook loaded as `name`, or null when none is or it is a triage playbook. */

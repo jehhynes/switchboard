@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Ticket } from '../../model.js';
+import { parsePlaybooks } from '../../settings/playbook.js';
 import type { TaskPlaybook, TriagePlaybook } from '../../settings/playbook.js';
+import { STUB_PROVIDERS } from '../../providers/test/providers.js';
 import { handledWork, NO_TASK_PLAYBOOKS, NOTHING_NEW, startTriage, triageCancelled, triageFailed, triageLine, triageSucceeded } from '../triage.js';
 import type { Attempt, EarlierWork, ResultRecords, StartRecords, TriagedItem, TriageFact, TriageSucceededEvent } from '../triage.js';
 
-// The transitions run on records built here: no store, no settings, no harness.
+// The transitions run on records built here without a store.
 
 const NOW = 1_000_000_000;
 
@@ -78,6 +80,30 @@ const TRIAGED: TriageFact = { type: 'triaged', playbook: 'support:case', immedia
 const FAILED_FACT: TriageFact = { type: 'triage-failed', error: 'The classifier timed out.' };
 
 describe('start (PRD R18, R34)', () => {
+  it('runs a triage playbook and warns at the path of each ignored task key', () => {
+    const taskKeys = {
+      autoStart: true, requiresWorktree: false, provider: 'beta', permissionMode: 'bold', model: 'example', workdir: 'repoRoot',
+      reports: [], approvalSends: false, returnOf: [], focus: null,
+    };
+    const { playbooks, errors, warnings } = parsePlaybooks({
+      'support:triage': { description: 'Classify', kind: 'triage', template: 'Choose one of {{playbooks}}.', rates: true, ...taskKeys },
+      'support:case': { description: 'Handle a case', template: 'Investigate.' },
+    }, STUB_PROVIDERS);
+
+    const expected = Object.keys(taskKeys).map((key) => {
+      const path = `playbooks.support:triage.${key}`;
+
+      return { path, message: `${path} is ignored on a triage playbook and can be removed.`, scope: 'warning' };
+    });
+
+    expect(errors).toEqual([]);
+    expect(warnings).toHaveLength(expected.length);
+    expect(warnings).toEqual(expect.arrayContaining(expected));
+    expect(startTriage(start({ playbooks }), NOW)).toMatchObject({
+      action: { type: 'triage', systemPrompt: expect.stringContaining('support:case'), rates: true },
+    });
+  });
+
   it("runs the source's triage playbook with the task playbooks of its namespace as choices", () => {
     const handled = { at: NOW - 500, playbook: 'support:reply' };
     const changes = startTriage(start({ model: 'haiku', handled }), NOW);
