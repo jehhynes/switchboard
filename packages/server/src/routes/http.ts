@@ -10,6 +10,7 @@ import type { Access, ArtifactRoute, ControlRoute, FileRoute, RefusalCode, Strea
 import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
 import type { DeviceView, Pairing } from '@switchboard/core/deviceRoutes';
 import { CONSOLE_STREAM } from '@switchboard/core/sessionInputRoutes';
+import type { Why } from './commandResult.js';
 import { Paused } from '../activity.js';
 import { answerExtension, extensionRoutesByPath } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
@@ -59,9 +60,6 @@ export type Refusal = { status: RefusalStatus; body: RefusalBody; etag?: never; 
 
 /** A route handler's answer: the route's declared response with 200, and for a `GET` its `ETag`, or a refusal. */
 export type RouteReply<O> = { status: 200; body: O; etag?: string; noStore?: true } | Refusal;
-
-/** Why a command was not done: its text, or its text with its refusal's code; null when it was done. */
-export type Why = string | { error: string; code: RefusalCode } | null;
 
 /** A command's answer: done, or 409 with why not. */
 export function doneOr(why: Why): RouteReply<{ done: true }> {

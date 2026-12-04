@@ -4,8 +4,8 @@ import { registry } from '@switchboard/core/registry';
 import type { Registry } from '@switchboard/core/registry';
 import { REFUSAL } from '@switchboard/core/route';
 import type { RowOperatorEvent } from '../read-model/rows.js';
-import type { Why } from '../routes/http.js';
-import type { PoolView, WorkItemView } from '../runtime.js';
+import type { Why } from '../routes/commandResult.js';
+import type { PoolView, WorkItemView } from '../read-model/snapshot.js';
 
 /**
  * The row an action is offered on, as the list shows it now: a work item's, with Ready for review's IDs in list order when it is in that group,

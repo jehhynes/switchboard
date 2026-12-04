@@ -2,10 +2,9 @@ import type { LogLevel } from '@switchboard/core';
 import type { CONSOLE_INPUT, ConsoleInput } from '@switchboard/core/sessionInputRoutes';
 import type { Refusal, ReplyTo } from '../routes/http.js';
 import type { Session, ProviderSessionView } from '@switchboard/core';
-import { refusal } from '../conversation/conversation.js';
 import { SESSION_RELAUNCHED } from '../runtime.js';
 import type { HeldViewHandlers } from './heldSessions.js';
-import { outOfScope } from '../access/pageScopes.js';
+import { outOfScope, refusal } from '../access/pageScopes.js';
 import type { PageScope } from '../access/pageScopes.js';
 
 /** How often open consoles are checked against their page's scope, so one whose page moved on, or whose session was replaced, ends. */

@@ -11,7 +11,7 @@ import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { Activity } from './activity.js';
 import { DoneSearch } from './read-model/doneSearch.js';
 import { readModel } from './read-model/readModel.js';
-import { windowOf, windowsDir } from './access/workspaces.js';
+import { windowsDir } from './access/workspaces.js';
 import { checkErrors, configOf, filePluginPaths, pluginPaths, readSettingsFile, readSettingsText, saveSettings } from './settings/config.js';
 import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
@@ -22,7 +22,7 @@ import type { PageBrowser, ReplyTo, RouteHandler, RouteReply } from './routes/ht
 import { BUILT_IN_PROVIDERS, Runtime } from './runtime.js';
 import type { RuntimeDeps } from './runtime.js';
 import { ConversationService, claudePaths } from './conversation/conversation.js';
-import { RowCommands } from './work-item-actions/rowCommands.js';
+import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { PageConsole } from './sessions/console.js';
 import { attachSession } from './sessions/sessionOps.js';
 import { CodexConversationAdapter } from './conversation/codexConversation.js';
@@ -36,13 +36,11 @@ import { markServerLog, readLog } from './log/serverLog.js';
 import { serverLogRoute } from './log/serverLogRoute.js';
 import { ATTACH, CONTRACT, handledRoute, HOLDER_LIST, HOLDER_OPEN, HOLDER_RESTART_CONTROL, HOLDER_STOP, REGISTER, reportRoute, ticketRoute } from './routes/controlRoutes.js';
 import { labelSessions } from './log/logLabels.js';
-import { actionRowOf, listedRow, pageHeader, pageList } from './read-model/readModel.js';
+import { listedRow, pageHeader, pageList } from './read-model/readModel.js';
 import { PageAccess, type RemoteAccess } from './access/pageAccess.js';
-import { OPEN_IN_VSCODE, pageReportOf, rowOpenUrl } from './work-item-actions/pageOpens.js';
-import { parseAction } from './work-item-actions/operatorEvents.js';
-import { runAction } from './work-item-actions/workActions.js';
-import type { PageActionExtra, WorkActions } from './work-item-actions/workActions.js';
-import { launcher, WorkspaceNotWritten } from './launch.js';
+import { pageReportOf } from './work-item-actions/pageOpens.js';
+import type { WorkActions } from './work-item-actions/workActions.js';
+import { launcher } from './launch.js';
 import type { Launcher } from './launch.js';
 import { pageAsset } from './install/pageAssets.js';
 import { PageChanges } from './changes/changes.js';
@@ -52,7 +50,6 @@ import { PageTree } from './changes/tree.js';
 import { explorerFolders, learnExplorerFolder } from './changes/explorer.js';
 import type { ExplorerDeps } from './changes/explorer.js';
 import { listsWorkItem } from './read-model/rowTarget.js';
-import type { RowTarget } from './read-model/rowTarget.js';
 import { needsMessage, needsReason, newlyNeeding } from './alerts/needs.js';
 import { keptDismissals, Notices } from './read-model/notices.js';
 import type { Notice } from './read-model/notices.js';
@@ -73,7 +70,6 @@ import { newSessionRoutes } from './new-session/newSession.js';
 import { PAGE_FOCUS, PAGE_TRACE, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
-import { REFUSAL } from '@switchboard/core/route';
 import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 import { ANSWER, CONSOLE_INPUT, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
@@ -355,34 +351,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   };
   const sameFolder = (one: string, other: string): boolean => sessionFolderKey(one) === sessionFolderKey(other);
 
-  // The web page's console of a held session (architecture.md § Web page).
-  /**
-   * Open in VS Code from the page (architecture.md § Web page): the launcher writes the row's workspace file and starts VS Code on it, after a check
-   * that the row offers it now; why not, or null. VS Code runs without the Switchboard extension, so the server leaves no command for the window.
-   */
-  const commandInWindow = async (workItemId: number): Promise<string | null> => {
-    const { model, snapshot } = views();
-    const item = listedRow(model, { workItemId }) === null ? undefined : snapshot.workItems.find((one) => one.id === workItemId);
-    const window = item === undefined ? null : windowOf(item, windows);
-
-    if (item === undefined || window?.file == null) {
-      return item === undefined ? 'This work item is no longer in the list.' : 'This work item can no longer do that.';
-    }
-
-    try {
-      await launch.openCode(window);
-    } catch (error) {
-      if (error instanceof WorkspaceNotWritten) {
-        deps.log(`workspace file ${window.file} not written: ${String(error.cause)}`, 'warn');
-        return error.message;
-      }
-
-      return `VS Code did not start: ${(error as Error).message}`;
-    }
-
-    deps.log(`page: ${OPEN_IN_VSCODE} for work item ${workItemId} in ${window.file}`);
-    return null;
-  };
   // The web page's Changes list and diffs, read with git in the page's selected conversation's folder (architecture.md § Web page).
   // The ignored folders the Changes tree's Explore shows, and the file view reads (architecture.md § Web page, Changes).
   const explorer: ExplorerDeps = {
@@ -511,60 +479,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }),
     log: deps.log,
   });
-  /** Runs a work item action on the row listed for `target` as it is now: `gone` when no group lists it, `cannot` for an event the flow does not take. */
-  const runListed = (target: RowTarget, id: string, extra: PageActionExtra, gone: string, cannot: string) => {
-    const { model, snapshot } = views();
-    const row = actionRowOf(model, snapshot, target);
-
-    return row === null ? { error: gone, code: REFUSAL.notOffered } : runAction(options.workActions, row, id, extra, { send: (event) => {
-      const parsed = parseAction(event);
-
-      return parsed === null ? cannot : runtime.send(parsed).refused;
-    } });
-  };
-  // The list rows' commands from the page (architecture.md § Web page).
-  const rowCommands = new RowCommands({
-    pageScopes: scopes,
-    // The page's row actions run the registered work item actions, rechecked against the row as it is now (architecture.md § Web page).
-    rowAction: (workItemId, name, extra) => runListed({ workItemId }, name.id, extra, 'This work item is no longer in the list.', 'This work item can no longer do that.'),
-    // A drag of a Ready for review row on the page, which moves it within Ready for review (PRD R73).
-    rowMove: (workItemId, after) => {
-      const review = views().model.groups.find((group) => group.key === 'review')?.rows ?? [];
-
-      if (!review.some((row) => row.workItemId === workItemId) || (after !== null && !review.some((row) => row.workItemId === after))) {
-        return 'The work item is not in Ready for review.';
-      }
-
-      return runtime.send({ type: 'move', workItemId, after }).refused;
-    },
-    // A pool ticket's actions, which the page runs from its row's menu, rechecked against the row as it is now (architecture.md § Web page).
-    poolAction: (ticketId, name, extra) => runListed({ ticketId }, name.id, extra, 'The ticket is no longer in the pool.', 'The ticket no longer offers this.'),
-    // The page's Open in VS Code, which starts VS Code on the row's workspace file or folder (architecture.md § Web page).
-    rowCommand: (workItemId) => commandInWindow(workItemId),
-    // The installed page's link, opened in the default browser only when its row holds it now (architecture.md § Web page).
-    rowOpen: (listed, url) => {
-      const row = listedRow(views().model, listed);
-      const target = row === null ? null : rowOpenUrl(row, url);
-
-      if (target === null) {
-        return row === null ? 'This work item is no longer in the list.' : 'This work item no longer links to this.';
-      }
-
-      try {
-        launch.openUrl(target);
-        return null;
-      } catch (error) {
-        return `The browser did not open ${url}: ${(error as Error).message}`;
-      }
-    },
-    rowPaste: async (workItemId, label) => {
-      const { model, snapshot } = views();
-      const paste = listedRow(model, { workItemId })?.pastes.includes(label) === true ? snapshot.workItems.find((item) => item.id === workItemId)?.pastes.find((one) => one.label === label) : undefined;
-
-      // Read as the approval draft is: the one file, never in the Switchboard folder (architecture.md § Web page).
-      return paste === undefined ? null : pasteText(paste.file, [switchboardFolder]);
-    },
-  });
   /** A finished build: windows bound to a new work item start from empty, and every stream gets the new views. */
   let announced: Snapshot | null = null;
   const published = (built: Built): void => {
@@ -625,6 +539,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }
   };
   const views = (): Built => (builder.inThread && builder.dirty ? builder.buildNow() : (builder.latest() ?? builder.buildNow()));
+  const rowCommands = listedRowCommands({ pageScopes: scopes, views, workActions: options.workActions, send: (event) => runtime.send(event).refused, launch, windows, readPaste: (file) => pasteText(file, [switchboardFolder]), log: deps.log });
 
   /** The bell's notices: the read model's. */
   function allNotices(built: Built): Notice[] {

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import type { CodeWindow } from '../access/workspaces.js';
+import type { Launcher, WorkspaceNotWritten } from '../launch.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
@@ -271,7 +272,9 @@ describe('createServerApp', () => {
     let fail: string | null = null;
     let late: string | null = null;
     let held: Promise<void> | null = null;
-    const openCode = (window: CodeWindow): void | Promise<void> => {
+    let writeFailure: WorkspaceNotWritten | undefined;
+    const openCode: Launcher['openCode'] = (window) => {
+      if (writeFailure !== undefined) return writeFailure;
       if (fail !== null) throw new Error(fail);
       if (late !== null) return Promise.reject(new Error(late));
       if (held !== null) {
@@ -377,6 +380,9 @@ describe('createServerApp', () => {
       expect(opened.length - before).toBe(1);
     }
     held = null;
+
+    writeFailure = { message: 'The workspace file was not written: access denied', cause: new Error('access denied') };
+    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c7', workItemId: 1 })).toEqual({ status: 409, body: { error: 'The workspace file was not written: access denied' } });
   });
 
   it("runs a row's control by its ID, and refuses one its row does not offer now with not-offered (architecture.md § Web page)", async () => {

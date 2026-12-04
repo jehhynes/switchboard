@@ -25,6 +25,7 @@ import { HeldSessions } from './sessions/heldSessions.js';
 import { LimitContinue } from './sessions/limitContinue.js';
 import { CodexTerminals } from './sessions/codexTerminal.js';
 import { ENDING, SessionLanes } from './sessions/lanes.js';
+import type { ReportBody } from './sessions/report.js';
 import type { HolderLinkDeps } from './sessions/holder.js';
 import { buildSnapshot } from './read-model/snapshot.js';
 import type { Snapshot, SnapshotInputs } from './read-model/snapshot.js';
@@ -109,9 +110,6 @@ export function processAlive(pid: number): boolean {
     return (error as NodeJS.ErrnoException).code === 'EPERM';
   }
 }
-
-/** A report the server takes at `/report`: its session, its kind and the arguments its tool declares. */
-export type ReportBody = { sessionId: string; kind: string } & Record<string, unknown>;
 
 /** Runs the core: turns timers, source reads, CLI results and requests into events, and runs the actions they decide. */
 export class Runtime {

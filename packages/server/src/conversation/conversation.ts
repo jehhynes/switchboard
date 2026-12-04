@@ -3,7 +3,7 @@ import { MAX_MESSAGE_CHARS, plainError, REFUSAL, RepeatedLog, SESSION_ENDED } fr
 import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switchboard/core';
 import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, ProviderSessionView, Store } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, waitsOnLimit } from '@switchboard/core';
-import type { BackgroundCounts, RefusalCode, ViewSettings } from '@switchboard/core';
+import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
 import { ArtifactFolder, ConversationLog, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers } from '@switchboard/conversation';
 import type { UsageWindow } from '@switchboard/conversation';
 import type { CardDraft, CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
@@ -40,7 +40,7 @@ import { writeUpload } from './uploads.js';
 import { CATEGORIES, historyView } from '../read-model/history.js';
 import { providerChoiceError } from '../new-session/newSession.js';
 import type { PageHeader, PageListGroup } from '../read-model/readModel.js';
-import { GONE_ITEM, NOT_IN_SESSION, outOfScope, pageClosed, scopeChanged } from '../access/pageScopes.js';
+import { EARLIER_SESSION, GONE_ITEM, NOT_IN_SESSION, outOfScope, pageClosed, refusal } from '../access/pageScopes.js';
 import type { PageScope, PageScopes } from '../access/pageScopes.js';
 import { ClaudeConversationAdapter } from './claudeConversation.js';
 import { SessionTitles } from './sessionTitles.js';
@@ -2356,27 +2356,6 @@ const UNSENT_KEPT = 100;
 
 /** A slash command as `send` types it unescaped: `/name`, then arguments on the same line. */
 const SLASH_COMMAND = /^\/[\w:.-]+(?: [^\n]*)?$/;
-
-/** Why the page cannot talk to or change an earlier session of its work item, which it shows read-only (architecture.md § Web page). */
-export const EARLIER_SESSION = 'This is an earlier session of the work item, shown read-only.';
-
-/**
- * Why a command is refused: a session outside the window's scope, a scope generation that is no longer the window's, or, unless it only `reads`,
- * a command for an earlier session the page shows.
- */
-export function refusal(page: { known: boolean; scope: PageScope | null }, scopeGen: number, sessionId: string | null, reads = false): { status: 403 | 409; body: { error: string; code?: RefusalCode } } | null {
-  const { scope } = page;
-
-  if (!page.known || scope === null || (sessionId !== null && scope.sessionId !== sessionId)) {
-    return outOfScope(page.known, scope);
-  }
-
-  if (scope.scopeGen !== scopeGen) {
-    return scopeChanged();
-  }
-
-  return sessionId !== null && !reads && scope.earlier === true ? { status: 409, body: { error: EARLIER_SESSION } } : null;
-}
 
 /** An earlier session as a page's dropdown lists it, under the name `#sessionName` gives it. */
 function sessionEntry(session: Session, title: string, shown: ProviderSessionView): SessionEntry {

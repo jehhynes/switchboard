@@ -4,13 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { backgroundDetail, sessionViewOf, Store } from '@switchboard/core';
 import type { Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/claude';
-import { ConversationService, refusal, sessionView } from '../conversation.js';
+import { ConversationService, sessionView } from '../conversation.js';
 import { Activity } from '../../activity.js';
 import type { ConversationServiceDeps } from '../conversation.js';
 import { SessionConversation } from '@switchboard/conversation';
 import type { UsageWindow } from '@switchboard/conversation';
 import { PageScopes } from '../../access/pageScopes.js';
-import type { PageScope } from '../../access/pageScopes.js';
 import type { WorkItemView } from '../../read-model/snapshot.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
@@ -179,18 +178,6 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     expect(mine.frames.filter((frame) => frame.type === 'work-item').at(-1)).toMatchObject({ workItem: { workItemId: standaloneItems, unread: 1 } });
     expect(mine.frames.filter((frame) => frame.type === 'scope')).toEqual([]);
     expect(theirs.frames.filter((frame) => frame.type === 'unread' || frame.type === 'work-item')).toEqual([]);
-  });
-});
-
-describe('refusal', () => {
-  const shown: PageScope = { kind: 'page', key: 'p', folder: null, title: 'T', scopeGen: 2, workItemId: 1, cwd: null, sessionId: 's1' };
-
-  it('says which scope fact failed: a key no page holds, a page with nothing open, another session, or a stale generation', () => {
-    expect(refusal({ known: false, scope: null }, 2, 's1')).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
-    expect(refusal({ known: true, scope: null }, 2, 's1')).toEqual({ status: 403, body: { error: 'This page has no work item open, so that was not done. Open one and try again.', code: 'out-of-scope' } });
-    expect(refusal({ known: true, scope: shown }, 2, 's2')).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(refusal({ known: true, scope: shown }, 1, 's1')).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
-    expect(refusal({ known: true, scope: shown }, 2, 's1')).toBeNull();
   });
 });
 

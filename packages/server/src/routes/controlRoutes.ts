@@ -7,7 +7,7 @@ import type { Schema } from '@switchboard/core/schema';
 import { DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
 import type { DeviceView, Pairing } from '@switchboard/core/deviceRoutes';
 import type { HeldView } from '@switchboard/core/heldRoutes';
-import type { ReportBody } from '../runtime.js';
+import type { ReportBody } from '../sessions/report.js';
 import type { HeldSession } from '../sessions/held.js';
 
 const token = { localOnly: true, control: 'token' } as const;

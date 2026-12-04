@@ -11,16 +11,19 @@ export interface Launcher {
   openUrl(url: string): void;
   /**
    * Opens a work item's window in VS Code, which brings forward the window already on it: writes its workspace file when its text changed, then
-   * starts VS Code on the file, or on the folder of a window without one. Rejects with `WorkspaceNotWritten` when the file cannot be written,
-   * and when VS Code does not start.
+   * starts VS Code on the file, or on the folder of a window without one. Returns a workspace write failure before launch,
+   * and rejects when VS Code does not start.
    */
-  openCode(window: CodeWindow): void | Promise<void>;
+  openCode(window: CodeWindow): void | WorkspaceNotWritten | Promise<void | WorkspaceNotWritten>;
   /** Opens the held session's attach client in the terminal app. */
   openTerminal?(terminal: SessionTerminal): void | Promise<void>;
 }
 
 /** Why Open in VS Code did not start VS Code: its workspace file could not be written. */
-export class WorkspaceNotWritten extends Error {}
+export interface WorkspaceNotWritten {
+  message: string;
+  cause: unknown;
+}
 
 /** How a launcher starts a program: detached, with no shell, so no argument is read by one. */
 export type Start = (file: string, args: string[], env: NodeJS.ProcessEnv) => void;
@@ -115,7 +118,7 @@ export function launcher(run: Start = start, platform: NodeJS.Platform = process
       try {
         writeWorkspaceFile(window, written);
       } catch (error) {
-        throw new WorkspaceNotWritten(`The workspace file was not written: ${(error as Error).message}`, { cause: error });
+        return { message: `The workspace file was not written: ${(error as Error).message}`, cause: error };
       }
 
       const target = window.file ?? window.folders[0]!;

@@ -2,13 +2,13 @@
 // review, Open in VS Code, a link opened in the default browser and Copy's drafted text.
 import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowMove, RowOpen, RowPaste } from '@switchboard/core/rowRoutes';
 import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
-import { outOfScope } from '../access/pageScopes.js';
+import { outOfScope, refusal } from '../access/pageScopes.js';
 import type { PageScopes } from '../access/pageScopes.js';
 import type { PageActionExtra } from './workActions.js';
 import type { RowTarget } from '../read-model/rowTarget.js';
-import { refusal } from '../conversation/conversation.js';
+import type { Why } from '../routes/commandResult.js';
 import { doneOr } from '../routes/http.js';
-import type { ReplyTo, RouteReply, Why } from '../routes/http.js';
+import type { ReplyTo, RouteReply } from '../routes/http.js';
 
 export interface RowCommandsDeps {
   pageScopes: Pick<PageScopes, 'isPage' | 'scope'>;
@@ -16,17 +16,17 @@ export interface RowCommandsDeps {
    * Runs one of the work item actions on a work item, named by its ID, after checking that its list row still offers it: why not, with
    * `not-offered` when it does not, or null (architecture.md § Web page).
    */
-  rowAction?(workItemId: number, name: ControlName, extra: PageActionExtra): Why;
+  rowAction(workItemId: number, name: ControlName, extra: PageActionExtra): Why;
   /** A drafted text of a work item's row that Copy offers, by its label; null when the row offers none by that label. */
-  rowPaste?(workItemId: number, label: string): Promise<string | null>;
+  rowPaste(workItemId: number, label: string): Promise<string | null>;
   /** Runs the page's Open in VS Code for a work item's row, after checking its row offers it now: why not, or null. */
-  rowCommand?(workItemId: number): Promise<string | null>;
+  rowCommand(workItemId: number): Promise<string | null>;
   /** Opens a row's ticket URL or link in the default browser, the row named by its work item or pool ticket, after checking that it holds the URL now: why not, or null. */
-  rowOpen?(target: RowTarget, url: string): string | null;
+  rowOpen(target: RowTarget, url: string): string | null;
   /** Runs one of a pool ticket's row controls, named as `rowAction`'s are, after checking that its list row still offers it: why not, or null. */
-  poolAction?(ticketId: number, name: ControlName, extra: PageActionExtra): Why;
+  poolAction(ticketId: number, name: ControlName, extra: PageActionExtra): Why;
   /** Places a Ready for review work item after `after`, or first when null, as a drag in the list does (PRD R73): why not, or null. */
-  rowMove?(workItemId: number, after: number | null): string | null;
+  rowMove(workItemId: number, after: number | null): string | null;
 }
 
 /** The page's row commands, each refused outside the page's scope and run once per page key and `opId`. */
@@ -71,7 +71,7 @@ export class RowCommands {
       return done;
     }
 
-    const why = this.deps.rowAction === undefined ? 'This server runs no actions from the page.' : this.deps.rowAction(workItemId, nameOf(control), controlExtra(control));
+    const why = this.deps.rowAction(workItemId, nameOf(control), controlExtra(control));
     const answer = doneOr(why);
 
     keepLast(this.#rowActions, `${pageKey} ${opId}`, answer);
@@ -94,7 +94,7 @@ export class RowCommands {
       return done;
     }
 
-    const why = this.deps.poolAction === undefined ? 'This server runs no actions from the page.' : this.deps.poolAction(ticketId, nameOf(control), controlExtra(control));
+    const why = this.deps.poolAction(ticketId, nameOf(control), controlExtra(control));
     const answer = doneOr(why);
 
     keepLast(this.#rowActions, `${pageKey} ${opId}`, answer);
@@ -117,7 +117,7 @@ export class RowCommands {
       return done;
     }
 
-    const why = this.deps.rowMove === undefined ? 'This server runs no actions from the page.' : this.deps.rowMove(workItemId, after);
+    const why = this.deps.rowMove(workItemId, after);
     const answer = doneOr(why);
 
     keepLast(this.#rowActions, `${pageKey} ${opId}`, answer);
@@ -155,7 +155,7 @@ export class RowCommands {
 
     // VS Code is waited for until it starts, so a repeat of the opId meanwhile waits for the same answer instead of starting it again.
     const answering = (async () => {
-      const why = this.deps.rowCommand === undefined ? 'This server opens no VS Code window for the page.' : await this.deps.rowCommand!(workItemId);
+      const why = await this.deps.rowCommand(workItemId);
 
       return doneOr(why);
     })();
@@ -184,7 +184,7 @@ export class RowCommands {
       return done;
     }
 
-    const why = this.deps.rowOpen === undefined ? 'This server opens no links for the page.' : this.deps.rowOpen('workItemId' in open ? { workItemId: open.workItemId } : { ticketId: open.ticketId }, open.url);
+    const why = this.deps.rowOpen('workItemId' in open ? { workItemId: open.workItemId } : { ticketId: open.ticketId }, open.url);
     const answer: RouteReply<{ opened: true }> = why === null ? { status: 200, body: { opened: true } } : { status: 409, body: { error: why } };
 
     keepLast(this.#rowOpens, `${pageKey} ${open.opId}`, answer);
@@ -208,7 +208,7 @@ export class RowCommands {
     let read: { text: string | null } | { error: string };
 
     try {
-      read = { text: (await this.deps.rowPaste?.(workItemId, label)) ?? null };
+      read = { text: await this.deps.rowPaste(workItemId, label) };
     } catch (error) {
       read = { error: `${label} could not be read: ${(error as Error).message}` };
     }

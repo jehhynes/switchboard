@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { browserCommand, codeExecutable, launchEnvironment, launcher, WorkspaceNotWritten } from '../launch.js';
+import { browserCommand, codeExecutable, launchEnvironment, launcher } from '../launch.js';
 import { tempHome } from './helpers.js';
 
 describe('launcher (architecture.md § Web page)', () => {
@@ -106,7 +106,7 @@ describe('launcher (architecture.md § Web page)', () => {
     expect(runs).toHaveLength(3);
   });
 
-  it('rejects with WorkspaceNotWritten and starts nothing when the workspace file cannot be written', async () => {
+  it('returns a workspace write failure and starts nothing when the workspace file cannot be written', async () => {
     const runs: string[][] = [];
     const window = windowIn();
     const windows = join(window.file, '..');
@@ -116,8 +116,7 @@ describe('launcher (architecture.md § Web page)', () => {
     writeFileSync(windows, 'not a folder');
     const opened = launcher((_file, args) => runs.push(args), 'linux', { PATH: '/snap/bin' }, () => true).openCode(window);
 
-    await expect(opened).rejects.toBeInstanceOf(WorkspaceNotWritten);
-    await expect(opened).rejects.toThrow(/^The workspace file was not written: /);
+    await expect(opened).resolves.toMatchObject({ message: expect.stringMatching(/^The workspace file was not written: /), cause: expect.any(Error) });
     expect(runs).toEqual([]);
   });
 

@@ -7,7 +7,7 @@ import type { ConversationMessage, Session as StoredSession } from '@switchboard
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, START_PROMPT } from '@switchboard/claude';
 import { HolderClient } from '@switchboard/holder';
 import { Host } from '@switchboard/holder/host';
-import { ConversationService, refusal, sessionView, typedText } from '../conversation.js';
+import { ConversationService, sessionView, typedText } from '../conversation.js';
 import { Activity } from '../../activity.js';
 import type { ConversationServiceDeps } from '../conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '@switchboard/conversation';
