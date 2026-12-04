@@ -209,9 +209,11 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const mine = open(2);
 
     expect(await sendVia(service, body(mine.key, { text: 'Typed', opId: 'op-typed' }))).toMatchObject({ status: 200 });
-    await vi.waitFor(() => expect(logs.some((line) => /^session s2: message m-\d+ sent, steps: queue \d+ ms, guards/.test(line))).toBe(true));
     // A message sent quickly gets only a short debug line besides its steps (operator decision 2026-11-25).
-    expect(logs.filter((line) => /^session s2: message sent/.test(line)).every((line) => /^session s2: message sent in \d+\.\d s$/.test(line))).toBe(true);
+    await vi.waitFor(() => expect(logs.filter((line) => line.startsWith('session s2: message '))).toEqual([
+      expect.stringMatching(/^session s2: message sent in \d+\.\d s$/),
+      expect.stringMatching(/^session s2: message m-\d+ sent, steps: queue \d+ ms, guards/),
+    ]));
   });
 
   it('types a dictated draft with the voice tag but leaves a command untagged', async () => {

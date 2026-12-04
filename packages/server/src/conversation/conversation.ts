@@ -2157,14 +2157,15 @@ export class ConversationService {
 
     const now = this.deps.now();
     const session = `session ${message.sessionId}`;
+    const delivery = message.delivery === 'sent' ? 'sent' : outcome.delivery;
 
-    if (message.delivery === 'sent') {
+    if (delivery === 'sent') {
       const sent = steps.sent(now);
 
       this.deps.log(`${session}: ${sent.line}`, sent.level);
     }
 
-    this.deps.log(`${session}: message ${id} ${message.delivery === 'sent' ? 'sent' : outcome.delivery}, steps: ${steps.text(now)}`, 'debug');
+    this.deps.log(`${session}: message ${id} ${delivery}, steps: ${steps.text(now)}`, 'debug');
   }
 
   /**
