@@ -4,12 +4,10 @@ import { snoozeChoices } from '@switchboard/core/snooze';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { PageState } from './shell/pageState.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from '@switchboard/conversation/menuPlace';
-import { escape, renderMarkdown, webLink } from './markdown/markdown.js';
-import { artifactShow, artifactUrl } from './files/artifactFiles.js';
+import { webLink } from './markdown/markdown.js';
 import { bandOpen, collapsedGroups, GROUPS_KEY, rowKey } from './list/listState.js';
 import { firstSnoozeDay, inputReady, snoozeDateUntil } from './dialogs/dialogModel.js';
 import { renderMicButton } from '@switchboard/conversation/voiceControls';
-import { markdownBody } from './markdown/markdown.js';
 import { newView } from './shell/pageUiState.js';
 import type { CardDraft } from './conversation/cardDraft.js';
 import type { NewDraft } from './conversation/newDraft.js';
@@ -32,7 +30,6 @@ import { fitFade } from './conversation/replyFade.js';
 import { cardSteps, currentStep, draftAnswers, moveStep, pickLetter, picked, sendLabel, setComment } from '@switchboard/conversation/questions';
 import type { CardDraft as SharedDraft, LedgerCard } from '@switchboard/conversation/questions';
 import { cardKeyAction, isAnswerMessage, questionsWaiting } from '@switchboard/conversation/questionCard';
-import { artifactFileSpec, renderArtifacts } from './files/artifacts.js';
 import { renderEmpty, renderNoWorkItem } from './shell/emptyState.js';
 import { renderDialog } from './dialogs/dialog.js';
 import { toast } from './shell/toast.js';
@@ -87,9 +84,8 @@ import type { ContextDetails, ContextDetailsState, ContextMenuState } from '@swi
 import { askForNotifications, notificationsAllowed, notifyNeeds, playChime } from './list/alerts.js';
 import { ChangesController, diffLayout, quoteText } from './changes/changes.js';
 import { FileViews } from './files/fileView.js';
-import type { FileSpec } from './files/fileView.js';
 import { keepWrap, storedWrap } from './files/wrapPreference.js';
-import { artifactTarget, decodedTarget, fileTabLink, localFileUrl, watchPictures } from './files/localLinks.js';
+import { watchPictures } from './files/localLinks.js';
 import type { DiffModule } from './diff/types.js';
 import { registerFileIconLoader } from './files/fileIcons.js';
 import { Store } from './shell/store.js';
@@ -193,8 +189,6 @@ export interface PageDeps {
 
 /** How long a message's send is tried again on a transient failure, with the same `opId`; one try's deadline is core's `SEND_TRY_MS`. */
 export const SEND_RETRY_MS = 30_000;
-/** How many opened artifacts' drawn HTML the page keeps for its current scope (`artifactDocs`). */
-export const ARTIFACT_DOCS_KEPT = 8;
 
 /**
  * The web page (architecture.md § Web page): the list of work items on the left; the selected one's conversation, History and artifacts tabs and
@@ -321,8 +315,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** Whether the operator has chosen a tab since the opened work item's tabs were chosen on its opening (`opened`). */
   let tabChosen = false;
-  /** The open work item's kept tab as the server keeps it for every device (`page-tabs`), or null before any was chosen. */
-  let savedTab: { workItemId: number; tab: string | null } | null = null;
   /**
    * The tab a work item opens on where the column folds into the conversation's tabs: Chat, or the kind that opens in its place
    * (`TabKind.opensFolded`), Browser for a work item with no session yet while it has links to show (PRD R109).
@@ -335,7 +327,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    * place (`foldedTab`) when the column opens on a kind of its own choosing.
    */
   const openTabs = (): void => {
-    const saved = savedTab?.workItemId === state.scope?.workItemId ? savedTab?.tab : null;
+    const saved = state.tabs?.workItemId === state.scope?.workItemId ? state.tabs?.tab : null;
 
     // A kept artifact's kind shows it again (`reopen`).
     features.chosen();
@@ -360,7 +352,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     const tab = shown.saved === 'clears' ? null : shown.route().t;
 
-    savedTab = { workItemId, tab };
+    // Over the server's until its echo (`tabs`), so the work item's tabs opened meanwhile open on it.
+    if (state.tabs?.workItemId === workItemId) {
+      state = { ...state, tabs: { ...state.tabs, tab } };
+    }
+
     void callRoute(PAGE_TABS, { workItemId, tab });
   };
   /** The kind whose pane the column right of the conversation shows: `sideFallback` in place of a kind with nothing to show (`TabKind.shows`). */
@@ -652,17 +648,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     },
   }));
   const linksKind = links.kind;
-  // The artifact and file tabs (documents.ts): which are open, closed and unread, and their opening and closing; the page draws them.
+  // The artifact and file tabs (documents.ts): which are open, closed and unread, their opening and closing, and their readers, which draw them.
   const documents = features.add(documentsFeature({
     post: (name, body, options) => post(name, body, false, options),
     newOp: () => newOp(),
     storage: device,
     signal: listening.signal,
     requests: timers,
-    key: () => state.key,
-    scope: () => state.scope,
-    artifacts: () => state.artifacts,
-    tabs: () => state.tabs,
+    page: () => state,
     now: () => deps.now(),
     views: fileViews,
     shownPath: (path) => shownPath(path),
@@ -678,44 +671,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     closeTab: (id) => closeDoc(id),
     openFolder: (path) => openFolder(path),
     draw: () => draw(),
-    artifactPane: {
-      draw: (pane, artifact) => {
-        if (artifact === undefined || state.key === null) {
-          drawPane(pane, renderArtifacts(state, deps.now()));
-          drawDiagrams(pane);
-          return;
-        }
-
-        const kept = artifactDocs.get(docKey(artifact.path));
-
-        // A new version replaces the one shown, and a Markdown artifact keeps the reader's place.
-        if ((artifact.type === 'markdown' || artifactShow(artifact) === 'text') && kept?.updatedAt !== artifact.updatedAt) {
-          const open = pane.querySelector<HTMLElement>(':scope > .artifact-view');
-
-          // A document shown anew, as after a reload, comes back to its kept place.
-          void fillArtifact(artifact, open?.dataset['artifact'] === artifact.path ? (open.querySelector<HTMLElement>('.artifact-doc')?.scrollTop ?? 0) : (artifactTop(artifact.path) ?? 0));
-        }
-
-        const doc = artifactDocs.get(docKey(artifact.path));
-
-        fileViews.draw(pane, artifactSpec(state.key, artifact, doc?.updatedAt === artifact.updatedAt ? doc : undefined));
-
-        if (doc?.updatedAt === artifact.updatedAt && doc.html !== undefined && doc.top !== null) {
-          const shown = pane.querySelector<HTMLElement>('.artifact-doc');
-
-          if (shown !== null) {
-            shown.scrollTop = doc.top;
-          }
-
-          doc.top = null;
-        }
-
-        drawDiagrams(pane);
-      },
-      keep: (places, w, pane) => artifactPlace(places, w, pane),
-      code: (artifact) => artifactCode(artifact),
-    },
-    filePane: { place: (pane) => placeFile(pane), leave: (pane) => void filePlaced.delete(pane) },
+    drawPane: (pane, tree) => drawPane(pane, tree),
+    scrollPlaces: () => scrollPlaces(),
+    keepPlaces: (places) => tabStorage.writeJson(SCROLL_KEY, places),
   }));
   // The session's Console (consoleFeature.ts), which ends with the page.
   const consoleKind: TabKind = features.add(consoleFeature({
@@ -1856,91 +1814,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }),
     { signal: listening.signal },
   );
-  /** Each open Markdown artifact's drawn HTML by its path and version (null when it could not be read, undefined while it loads), and where it scrolls to once drawn. */
-  const artifactDocs = new Map<string, { updatedAt: number; html: string | null | undefined; text?: string | null; top: number | null }>();
-  /** An open artifact's key in `artifactDocs`: the page key, the selection's work item and `scopeGen`, and the path, so another work item's artifact of the same path and time is never shown. */
-  const docKey = (path: string): string => `${state.key ?? ''} ${state.scope?.workItemId ?? ''} ${state.scope?.scopeGen ?? ''} ${path}`;
-  /**
-   * Keeps an artifact's entry, dropping those of another page key, work item or scope generation, which no draw shows again, and past
-   * `ARTIFACT_DOCS_KEPT` the oldest, which a draw that shows it again reads anew.
-   */
-  const keepDoc = (kept: string, entry: { updatedAt: number; html: string | null | undefined; top: number | null }): void => {
-    dropOtherDocs();
-    artifactDocs.delete(kept);
-    artifactDocs.set(kept, entry);
-
-    while (artifactDocs.size > ARTIFACT_DOCS_KEPT) {
-      artifactDocs.delete(artifactDocs.keys().next().value!);
-    }
-  };
-  /** Drops the entries of `artifactDocs` that are not the current scope's. */
-  const dropOtherDocs = (): void => {
-    const scope = docKey('');
-
-    for (const key of artifactDocs.keys()) {
-      if (!key.startsWith(scope)) {
-        artifactDocs.delete(key);
-      }
-    }
-  };
-  /**
-   * Draws an open Markdown artifact as claude-collab's viewer does: its text fetched by the page key, without its front matter, whose kind and
-   * title the head shows; its pictures from its folder, or from elsewhere through the local file route (`artifactTarget`); a relative link to
-   * another artifact opening that one in place, to another file in the folder in a new tab, and to a file elsewhere in a file tab; Mermaid included. Only an artifact's latest version is kept (`artifactDocs`), with `top`,
-   * the scroll position to keep when it replaces the version shown, which the next draw restores; an answer for a version replaced since is dropped.
-   */
-  const artifactSpec = (key: string, artifact: ArtifactView, doc: { html: string | null | undefined; text?: string | null } | undefined): FileSpec => artifactFileSpec(key, artifact, doc, state.artifactsDir ?? null, shownPath);
-  /** Whether an open artifact shows as code: text, data and code, or Markdown showing its source. */
-  const artifactCode = (artifact: ArtifactView): boolean => artifactShow(artifact) === 'text' || (artifactShow(artifact) === 'markdown' && fileViews.source(`artifact:${artifact.path}`));
-  const fillArtifact = async (artifact: ArtifactView, top: number): Promise<void> => {
-    if (state.key === null) {
-      return;
-    }
-
-    const key = state.key;
-    const path = artifact.path;
-    const kept = docKey(path);
-    const entry = { updatedAt: artifact.updatedAt, html: undefined as string | null | undefined, text: undefined as string | null | undefined, top };
-
-    keepDoc(kept, entry);
-    const response = await readFetch(artifactUrl(key, path), { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
-    const text = response?.ok === true ? await response.text() : null;
-    /** Where a relative target lies: in the artifact route, or a local file by its absolute path (`artifactTarget`). */
-    const place = (target: string, isLink = false): { name: string } | { path: string } | null => artifactTarget(artifact, state.artifactsDir ?? null, decodedTarget(target), isLink);
-    const base = (src: string): string | null => {
-      const to = place(src.split(/[?#]/)[0]!);
-
-      return to === null ? null : 'name' in to ? artifactUrl(key, to.name) : localFileUrl(key, to.path, true);
-    };
-    const link = (href: string): string | null => {
-      const at = href.indexOf('#');
-      const to = href.startsWith('#') ? null : place(href.slice(0, at === -1 ? undefined : at), true);
-
-      if (to === null) {
-        return null;
-      }
-
-      if ('path' in to) {
-        // `linkTarget` decodes the target and reads a `#` as its fragment, so a decoded name's `%` and `#` go back encoded.
-        return fileTabLink(to.path.replace(/[%#]/g, encodeURIComponent) + (at === -1 ? '' : decodedTarget(href.slice(at))));
-      }
-
-      return state.artifacts.some((one) => one.path === to.name)
-        ? `href="${escape(artifactUrl(key, to.name))}" data-action="artifact" data-path="${escape(to.name)}"`
-        : `href="${escape(artifactUrl(key, to.name))}" target="_blank" rel="noopener noreferrer"`;
-    };
-
-    if (artifactDocs.get(kept) !== entry) {
-      return;
-    }
-
-    entry.text = text;
-    entry.html = text === null ? null : artifactShow(artifact) === 'text' ? '' : renderMarkdown(markdownBody(text), base, link);
-
-    if (documents.artifact() === path) {
-      draw();
-    }
-  };
   /**
    * Opens the Markdown document of the view whose Open in new window was pressed, as drawn, in a window of its own, with the page's styles and
    * without its buttons: a file tab's, an artifact's or the Changes tab's.
@@ -2934,23 +2807,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** A conversation's place's key: by work item and session, so an earlier session shown keeps its own place and lends it to no other. */
   const conversationPlace = (w: number): string => `${w} conversation ${state.session?.id ?? ''}`;
-  /** The kept scroll top of an artifact's document for the work item shown; null for none. */
-  const artifactTop = (path: string): number | null => {
-    const w = state.scope?.workItemId;
-
-    return w == null ? null : (scrollPlaces()[`${w} artifact:${path}`]?.top ?? null);
-  };
-  /** An artifact's place: its document's scroll top in the pane that shows it. */
-  const artifactPlace = (places: Record<string, ScrollPlace>, w: number, pane: HTMLElement): Record<string, ScrollPlace> => {
-    const view = pane.querySelector<HTMLElement>(':scope > .artifact-view');
-    const doc = view?.querySelector<HTMLElement>('.artifact-doc');
-
-    return view?.dataset['artifact'] == null || doc == null ? places : withScroll(places, `${w} artifact:${view.dataset['artifact']}`, { id: null, offset: 0, pinned: false, top: doc.scrollTop });
-  };
   /**
    * Keeps where each pane shown is, by work item and tab, for this tab's life and a reload, as its kind keeps it (`TabPane.keep`): the
-   * conversation by the first item in view and how far below the pane's top it starts, History and an artifact by their scroll tops; and each
-   * file tab's scroll top. A kind whose viewer scrolls itself keeps none; the Changes tab's place is its file in the route.
+   * conversation by the first item in view and how far below the pane's top it starts, History and an artifact by their scroll tops, the file
+   * tabs by each one's scroll top as left, which they keep themselves (filePlaces.ts). A kind whose viewer scrolls itself keeps none; the Changes tab's place is its file in the route.
    */
   const keepScroll = (): void => {
     const w = state.scope?.workItemId;
@@ -2967,69 +2827,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       places = sideTab().pane.keep?.(places, w, detailBody) ?? places;
     }
 
-    for (const [key, top] of fileTops) {
-      places = withScroll(places, key, { id: null, offset: 0, pinned: false, top });
-    }
-
     // Not kept without session storage.
-    if (tabStorage.writeJson(SCROLL_KEY, places)) {
-      fileTops.clear();
-    }
+    tabStorage.writeJson(SCROLL_KEY, places);
   };
-
-  /**
-   * Each file tab's scroll top as the operator left it, by `<work item> file:<target>`, kept with the scroll places; a file in the code view
-   * keeps its line instead. The pane that last brought a file tab back to its place, so a scroll there is that tab's.
-   */
-  const fileTops = new Map<string, number>();
-  const filePlaced = new WeakMap<HTMLElement, { key: string; node: HTMLElement }>();
-  const fileKey = (): string | null => {
-    const w = state.scope?.workItemId;
-    const shown = documents.file();
-
-    return w == null || shown === null ? null : `${w} file:${shown.target}`;
-  };
-  const fileScroller = (pane: HTMLElement): HTMLElement => pane.querySelector<HTMLElement>(':scope > .file-viewer > .file-body > .artifact-doc') ?? pane;
-  /** Brings a file tab drawn anew in a pane, once read, back to where it was left. */
-  const placeFile = (pane: HTMLElement): void => {
-    const key = fileKey();
-    const shown = documents.file();
-
-    if (key === null || shown === null || shown.entry.state === 'loading' || documents.fileCode()) {
-      filePlaced.delete(pane);
-      return;
-    }
-
-    // By its scroller too: a placeholder or a change of layout draws the same file anew.
-    const node = fileScroller(pane);
-    const placed = filePlaced.get(pane);
-
-    if (placed?.key === key && placed.node === node) {
-      return;
-    }
-
-    filePlaced.set(pane, { key, node });
-
-    const top = fileTops.get(key) ?? scrollPlaces()[key]?.top;
-
-    if (top !== undefined) {
-      node.scrollTop = top;
-    }
-  };
-
-  for (const pane of [panel, detailBody]) {
-    pane.addEventListener(
-      'scroll',
-      (event) => {
-        const key = fileKey();
-
-        if (key !== null && !restoringTabs && openingShown() === null && filePlaced.get(pane)?.key === key && event.target === fileScroller(pane)) {
-          fileTops.set(key, fileScroller(pane).scrollTop);
-        }
-      },
-      { capture: true, passive: true, signal: listening.signal },
-    );
-  }
 
   /** Keeps the shown work item's tabs (`TabSet`) once its own are drawn, on this device, the latest `TAB_SETS_KEPT`. */
   const rememberTabs = (): void => {
@@ -5099,11 +4899,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         state = { ...state, scope: before.scope, session: before.session, items: before.items, more: before.more, state: before.state, artifacts: before.artifacts, tabs: before.tabs, unread: before.unread, questions: before.questions };
       }
 
-      // Another scope's artifact documents are never shown again.
-      if (state.scope !== before.scope) {
-        dropOtherDocs();
-      }
-
       // The Changes tab kept through a reconnect reads its list again once the new stream shows the work item, as a new stream reads anew.
       if (type === 'hello' && rebound && wanted() !== null && state.scope?.workItemId === wanted() && !keep) {
         rebound = false;
@@ -5212,15 +5007,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       // A new stream sends the pane's state again.
       if (type === 'hello') {
           }
-
-      // The server's tabs for the work item: in each `hello`, which is the server's whole state, and in `tabs`, from another device or this one's echo.
-      if (data.type === 'hello' && state.scope?.workItemId != null && !keep) {
-        const tabs = data.tabs;
-
-        savedTab = tabs == null ? null : { workItemId: state.scope.workItemId, tab: tabs.tab };
-      } else if (data.type === 'tabs' && data.workItemId === state.scope?.workItemId) {
-        savedTab = { workItemId: data.workItemId, tab: data.tabs.tab };
-      }
 
       const shownItem = state.scope?.workItemId ?? null;
 

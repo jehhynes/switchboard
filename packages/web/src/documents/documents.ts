@@ -1,18 +1,22 @@
 // The documents (architecture.md § Web page, Tabs): the artifact tabs and the file tabs. One owner keeps which are open, each by one identity
 // (`artifact:<path>`, `file:<real path>`), their order, which artifacts are closed on every device and which this device has not shown at their
-// version, and opens, closes and reopens them. Reading and drawing a document stay with its reader (localFiles.tsx, main.ts for artifacts).
+// version, and opens, closes and reopens them. Reading and drawing a document stay with its reader (localFiles.tsx, artifactReader.ts).
 // The page composes it from the inputs below and reaches it through the page feature's hooks (`PageFeature`) and what it returns.
-import type { ArtifactView, ScopeView } from '@switchboard/protocol';
+import type { ComponentChild } from 'preact';
+import type { ArtifactView } from '@switchboard/protocol';
 import { PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
+import { READ_MS, timedFetch } from '../connection/request.js';
 import type { Answer, RequestDeps } from '../connection/request.js';
+import { artifactReader } from '../files/artifactReader.js';
+import { filePlaces } from '../files/filePlaces.js';
 import { fileKind } from '../files/fileTabs.js';
 import { LocalFilesController } from '../files/localFiles.js';
 import type { FileViews } from '../files/fileView.js';
-import type { LocalTab } from '../files/localFiles.js';
 import type { PageFeature } from '../shell/feature.js';
 import type { DeviceStorage } from '../shell/deviceStorage.js';
+import type { PageState } from '../shell/pageState.js';
 import type { ScrollPlace, TabSetPart } from '../shell/route.js';
 import { artifactsKind } from '../tabs/artifactTabs.js';
 import { ARTIFACTS_SEEN, closedArtifacts, openArtifactsSeen, parseArtifactsSeen, unreadArtifacts } from '../files/artifactState.js';
@@ -53,19 +57,15 @@ export interface DocumentsInputs {
   signal: AbortSignal;
   /** How a local file's read reaches the server, within its route's deadline (localFiles.tsx). */
   requests: RequestDeps;
-  /** The page key, null before the stream's hello. */
-  key(): string | null;
-  /** What the page shows: its work item and scope generation, so a file read for an earlier one is dropped; null before it selected one. */
-  scope(): ScopeView | null;
-  /** The open work item's artifacts. */
-  artifacts(): readonly ArtifactView[];
   /**
-   * The artifact tabs the server keeps closed for the work item (`PageState.tabs`), with the `opId` of this page's request a `tabs` event
-   * answers; read before the page puts back the work item's kept tabs, so a `hello`'s closed artifacts apply to them.
+   * The page key, null before the stream's hello; what the page shows, its work item and scope generation, so a file read for an earlier one is
+   * dropped; the work item's artifacts and their folder; and the artifact tabs the server keeps closed for the work item (`PageState.tabs`),
+   * with the `opId` of this page's request a `tabs` event answers, read before the page puts back the work item's kept tabs, so a `hello`'s
+   * closed artifacts apply to them.
    */
-  tabs(): { workItemId: number; closed: readonly Closed[]; opId?: string } | null;
+  page(): Pick<PageState, 'key' | 'scope' | 'artifacts' | 'artifactsDir'> & { tabs: { workItemId: number; closed: readonly Closed[]; opId?: string } | null };
   now(): number;
-  /** The page's file viewer, which draws the file tab shown. */
+  /** The page's file viewer, which draws the document shown. */
   views: FileViews;
   /** A path as a file's head shows it. */
   shownPath(path: string): string;
@@ -86,10 +86,11 @@ export interface DocumentsInputs {
   /** Opens a folder a link named in the Changes tab's explorer. */
   openFolder(path: string): void;
   draw(): void;
-  /** Draws the chosen artifact, or the list of artifacts with none, into a pane, keeps its place, and says whether it shows as code. */
-  artifactPane: { draw(host: HTMLElement, chosen: ArtifactView | undefined): void; keep(places: Record<string, ScrollPlace>, workItemId: number, host: HTMLElement): Record<string, ScrollPlace>; code(artifact: ArtifactView): boolean };
-  /** Brings a file tab drawn anew back to where it was left, and forgets a pane another kind took. */
-  filePane: { place(host: HTMLElement): void; leave(host: HTMLElement): void };
+  /** Draws a tree into a pane through the page's Preact panes. */
+  drawPane(pane: HTMLElement, tree: ComponentChild): void;
+  /** The scroll places this tab kept (route.ts), where a document drawn anew comes back to, and keeps them again; false when refused. */
+  scrollPlaces(): Record<string, ScrollPlace>;
+  keepPlaces(places: Record<string, ScrollPlace>): boolean;
 }
 
 /** The documents as the page registers them (`PageFeature`), with their tab kinds. */
@@ -97,13 +98,8 @@ export interface Documents extends PageFeature {
   readonly artifactsKind: TabKind;
   readonly fileKind: TabKind;
   readonly tabs: TabSetPart;
-  /** The artifact chosen, as kept: its path, even while the work item does not have it. */
-  artifact(): string | null;
   /** Opens a file's tab at `line`, or selects the tab it has; not `chosen` for a restore. */
   openFile(path: string, line?: number | null, chosen?: boolean): void;
-  /** The file tab shown, and whether it shows as code. */
-  file(): LocalTab | null;
-  fileCode(): boolean;
   /** On each draw: the artifact shown counts as shown on this device at its version. */
   follow(shown: string | null): void;
   /** A press on an artifact's row, card, tab or link, its tab's close mark, a local file link, a file tab or the file viewer's tools. */
@@ -122,14 +118,16 @@ export function documents(inputs: DocumentsInputs): Documents {
    */
   const changes = new Map<string, { workItemId: number; change: Closed | null; opId: string | null }>();
   /** The server's tabs as the last event the documents saw left them (`event`). */
-  let serverTabs = inputs.tabs();
+  let serverTabs = inputs.page().tabs;
+  /** What the page showed at the last event the documents saw (`event`). */
+  let shownScope = inputs.page().scope;
   /** The kind whose pane showed at the last draw (`follow`), null under the phone's list. */
   let shownKind: string | null = null;
   /** Whether local storage refused the page's last write of the artifacts shown. */
   let seenUnkept = false;
 
   /** The open work item; null for none. */
-  const currentItem = (): number | null => inputs.scope()?.workItemId ?? null;
+  const currentItem = (): number | null => inputs.page().scope?.workItemId ?? null;
 
   /**
    * Which artifact versions this device has shown (`ArtifactsSeen`), read again when another of its pages keeps a change; null when none are
@@ -178,7 +176,7 @@ export function documents(inputs: DocumentsInputs): Documents {
   /** The artifacts whose tabs are closed for the open work item: the server's, with this page's changes since over them. */
   const closedNow = (): Set<string> => {
     const workItemId = currentItem();
-    const server = inputs.tabs();
+    const server = inputs.page().tabs;
     let closed: readonly Closed[] = server != null && server.workItemId === workItemId ? server.closed : [];
 
     for (const [path, one] of changes) {
@@ -187,18 +185,18 @@ export function documents(inputs: DocumentsInputs): Documents {
       }
     }
 
-    return closedArtifacts(inputs.artifacts(), closed);
+    return closedArtifacts(inputs.page().artifacts, closed);
   };
   /** The artifact whose tab is chosen, while the work item still has it. */
-  const openArtifact = (): string | null => (chosen !== null && inputs.artifacts().some((one) => one.path === chosen) ? chosen : null);
-  const chosenArtifact = (): ArtifactView | undefined => (chosen === null ? undefined : inputs.artifacts().find((one) => one.path === chosen));
+  const openArtifact = (): string | null => (chosen !== null && inputs.page().artifacts.some((one) => one.path === chosen) ? chosen : null);
+  const chosenArtifact = (): ArtifactView | undefined => (chosen === null ? undefined : inputs.page().artifacts.find((one) => one.path === chosen));
   /** Whether an artifact's tab can show: the work item has it and its tab is not closed. */
-  const applies = (path: string): boolean => inputs.artifacts().some((one) => one.path === path) && !closedNow().has(path);
+  const applies = (path: string): boolean => inputs.page().artifacts.some((one) => one.path === path) && !closedNow().has(path);
 
   /** Closes or opens again an artifact's tab for the open work item, in the server, for every device. */
   const setClosed = (path: string, close: boolean): void => {
     const workItemId = currentItem();
-    const artifact = inputs.artifacts().find((one) => one.path === path);
+    const artifact = inputs.page().artifacts.find((one) => one.path === path);
 
     if (workItemId === null || artifact === undefined) {
       return;
@@ -219,9 +217,9 @@ export function documents(inputs: DocumentsInputs): Documents {
   };
   /** Follows the page's work item (`followed` in main.ts): another one closes every file tab; a new session of the same one does not. */
   const followItem = (): void => {
-    const scope = inputs.scope();
+    const { key, scope } = inputs.page();
 
-    files.follow(scope === null || inputs.key() === null ? null : String(scope.workItemId ?? ''));
+    files.follow(scope === null || key === null ? null : String(scope.workItemId ?? ''));
   };
 
   /**
@@ -259,7 +257,7 @@ export function documents(inputs: DocumentsInputs): Documents {
   // Local file links' tabs (architecture.md § Web page); the server decides what a paired device may read (architecture.md § Remote access).
   const files: LocalFilesController = new LocalFilesController({
     requests: inputs.requests,
-    key: () => inputs.key(),
+    key: () => inputs.page().key,
     draw: () => inputs.draw(),
     show: () => {
       inputs.show(file);
@@ -280,19 +278,42 @@ export function documents(inputs: DocumentsInputs): Documents {
     views: inputs.views,
     shownPath: (path) => inputs.shownPath(path),
     inView: () => document.visibilityState === 'visible' && shownKind === file.id,
-    shown: () => `${inputs.key() ?? ''} ${inputs.scope()?.scopeGen ?? ''}`,
+    shown: () => `${inputs.page().key ?? ''} ${inputs.page().scope?.scopeGen ?? ''}`,
+  });
+  // An artifact's reader, which draws the artifact chosen, and the file tabs' places.
+  const reader = artifactReader({
+    page: () => inputs.page(),
+    fetch: timedFetch(inputs.requests, READ_MS),
+    views: inputs.views,
+    shownPath: (path) => inputs.shownPath(path),
+    drawPane: (pane, tree) => inputs.drawPane(pane, tree),
+    scrollPlaces: () => inputs.scrollPlaces(),
+    now: () => inputs.now(),
+    chosen: () => chosen,
+    draw: () => inputs.draw(),
+  });
+  const places = filePlaces({
+    shown: () => {
+      const workItemId = currentItem();
+      const shown = files.shown();
+
+      return workItemId === null || shown === null || shown.entry.state === 'loading' || files.codeShown() ? null : { workItemId, target: shown.target };
+    },
+    scrollPlaces: () => inputs.scrollPlaces(),
+    keepPlaces: (kept) => inputs.keepPlaces(kept),
+    signal: inputs.signal,
   });
 
   const artifacts: TabKind = artifactsKind({
-    artifacts: () => inputs.artifacts(),
+    artifacts: () => inputs.page().artifacts,
     open: () => openArtifact(),
     closed: () => closedNow(),
-    unread: () => unreadArtifacts(inputs.artifacts(), currentItem(), seen),
+    unread: () => unreadArtifacts(inputs.page().artifacts, currentItem(), seen),
     now: () => inputs.now(),
     chosen: () => chosenArtifact(),
-    code: (artifact) => inputs.artifactPane.code(artifact),
-    draw: (host) => inputs.artifactPane.draw(host, chosenArtifact()),
-    keep: (places, w, host) => inputs.artifactPane.keep(places, w, host),
+    code: (artifact) => reader.code(artifact),
+    draw: (host) => reader.draw(host, chosenArtifact()),
+    keep: (kept, w, host) => reader.keep(kept, w, host),
     openTab: (path) => openArtifactTab(path, false),
     gone: () => {
       chosen = null;
@@ -314,8 +335,8 @@ export function documents(inputs: DocumentsInputs): Documents {
   });
   const file: TabKind = fileKind({
     files,
-    place: (host) => inputs.filePane.place(host),
-    leave: (host) => inputs.filePane.leave(host),
+    place: (host) => places.place(host),
+    leave: (host) => places.leave(host),
     // A route's file: the file tabs follow the route's work item first.
     openFile: (path, line) => {
       followItem();
@@ -346,13 +367,10 @@ export function documents(inputs: DocumentsInputs): Documents {
 
         files.view.open = (kept.file === null ? undefined : files.view.tabs[kept.file])?.id ?? files.view.tabs.at(-1)?.id ?? null;
         // An artifact gone since leaves its tab to History or Changes; one closed on every device does once the work item's `hello` has come (`event`).
-        chosen = kept.artifact !== null && inputs.artifacts().some((one) => one.path === kept.artifact) ? kept.artifact : null;
+        chosen = kept.artifact !== null && inputs.page().artifacts.some((one) => one.path === kept.artifact) ? kept.artifact : null;
       },
     },
-    artifact: () => chosen,
     openFile: openFileTab,
-    file: () => files.shown(),
-    fileCode: () => files.codeShown(),
     chosen: () => void (chosen = null),
     // The artifacts a work item has when this device first sees it count as shown, at the versions they have now; only later ones and later
     // versions are new.
@@ -360,15 +378,21 @@ export function documents(inputs: DocumentsInputs): Documents {
       const workItemId = currentItem();
 
       if (workItemId !== null && (readSeen() ?? seen)[String(workItemId)] === undefined) {
-        opened(inputs.artifacts());
+        opened(inputs.page().artifacts);
       }
     },
     event: (type) => {
-      const server = inputs.tabs();
+      const { scope, tabs: server } = inputs.page();
+
+      // Another scope's artifact documents are never shown again.
+      if (scope !== shownScope) {
+        shownScope = scope;
+        reader.drop();
+      }
 
       // The server's tabs for the work item: in each `hello` with one, which is the server's whole state, and in `tabs`, from another device or
-      // this one's echo.
-      if (server !== serverTabs) {
+      // this one's echo. Known by their closed list, since the page writes its own kept tab over the server's until the echo (`saveTab` in main.ts).
+      if (server?.closed !== serverTabs?.closed) {
         serverTabs = server;
 
         for (const [path, one] of changes) {
@@ -408,7 +432,7 @@ export function documents(inputs: DocumentsInputs): Documents {
 
       // Shown only while it shows: not under the phone's list. A new version that comes while it shows is shown too.
       if (path !== null && shown === artifacts.id) {
-        opened(inputs.artifacts().filter((one) => one.path === path));
+        opened(inputs.page().artifacts.filter((one) => one.path === path));
       }
     },
     click: (target, event) => {

@@ -1,5 +1,6 @@
 import { ARTIFACT } from '@switchboard/core/fileRoutes';
 import type { ArtifactView } from '@switchboard/protocol';
+import type { ViewKind } from './fileRenderers.js';
 
 
 /** The URL of an artifact's file for the page key, which the sandboxed frame's own relative files also resolve against. */
@@ -13,21 +14,21 @@ export const TEXT_ARTIFACTS: ReadonlySet<string> = new Set(['txt', 'text', 'log'
 /** An artifact's file extension, lower case, without its dot. */
 const extOf = (artifact: ArtifactView): string => (artifact.ext || artifact.path.slice(artifact.path.lastIndexOf('.') + 1)).toLowerCase().replace(/^\./, '');
 /**
- * How an artifact's tab shows it (architecture.md § Web page): an HTML page or an SVG framed, Markdown drawn, text, data and code preformatted, a
- * PDF in the browser's viewer, pictures, audio and video played; only another kind of file is a download.
+ * The renderer an artifact's tab shows it by (architecture.md § Web page): an HTML page or an SVG framed, Markdown drawn, text, data and code as
+ * code, a PDF in the browser's viewer, pictures, audio and video played; only another kind of file is a download.
  */
-export function artifactShow(artifact: ArtifactView): 'frame' | 'markdown' | 'text' | 'pdf' | 'image' | 'audio' | 'video' | 'download' {
+export function artifactKind(artifact: ArtifactView): ViewKind {
   const ext = extOf(artifact);
 
   if (framed(artifact)) {
-    return 'frame';
+    return artifact.type === 'html' ? 'html' : 'svg';
   }
 
   if (artifact.type !== 'file') {
-    return artifact.type === 'html' ? 'frame' : artifact.type;
+    return artifact.type;
   }
 
-  return ext === 'pdf' ? 'pdf' : TEXT_ARTIFACTS.has(ext) ? 'text' : 'download';
+  return ext === 'pdf' ? 'pdf' : TEXT_ARTIFACTS.has(ext) ? 'code' : 'none';
 }
 
 /** A text artifact as the tab shows it: escaped and preformatted, JSON indented when it parses, cut at `TEXT_ARTIFACT_MAX` characters with a note. */

@@ -1,7 +1,8 @@
 // Drawing cost: what a stream event draws again (architecture.md § Web page, Drawing; mechanics M167).
 import MarkdownIt from 'markdown-it';
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ARTIFACT_DOCS_KEPT, startPage } from '../main.js';
+import { startPage } from '../main.js';
+import { ARTIFACT_DOCS_KEPT } from '../files/artifactReader.js';
 import type { MessageView, ReplyView } from '@switchboard/protocol';
 import { drawAtOnce } from './drawAtOnce.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, serverAnswer } from './pageFixtures.js';

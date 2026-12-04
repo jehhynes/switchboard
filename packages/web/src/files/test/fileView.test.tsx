@@ -35,12 +35,12 @@ describe('the file viewer', () => {
 
   it('names each file kind\'s type, title, path and time in its header', () => {
     const host = document.createElement('div');
-    const named = (kind: Parameters<typeof FileHead>[0]['kind'], html = false) => {
-      mount(host, <FileHead kind={kind} html={html} title="t" path="p" line={null} />);
+    const named = (kind: Parameters<typeof FileHead>[0]['kind']) => {
+      mount(host, <FileHead kind={kind} title="t" path="p" line={null} />);
       return host.querySelector('.artifact-type')!.getAttribute('aria-label');
     };
 
-    expect([named('markdown'), named('code'), named('image'), named('pdf'), named('frame', true), named('frame'), named('audio'), named('video'), named('none'), named(null)]).toEqual(['Markdown document', 'Text or data', 'Picture', 'PDF', 'HTML page', 'Picture', 'Recording', 'Video', 'Other file', 'File']);
+    expect([named('markdown'), named('code'), named('image'), named('pdf'), named('html'), named('svg'), named('audio'), named('video'), named('none'), named(null)]).toEqual(['Markdown document', 'Text or data', 'Picture', 'PDF', 'HTML page', 'Picture', 'Recording', 'Video', 'Other file', 'File']);
 
     mount(host, <FileHead kind="code" title="a.ts" path="src/a.ts" pathTitle="D:/w/src/a.ts" line={12} at=" at HEAD" changed={0} now={5 * 60_000} />);
     expect(host.querySelector('.artifact-title')!.textContent).toBe('a.ts');
@@ -75,7 +75,7 @@ describe('the file viewer', () => {
     expect(deps.drawDiagrams).toHaveBeenCalledTimes(1);
 
     expect(views.click(pane.querySelector('[data-action="viewer-source"]')!)).toBe(true);
-    expect(views.source('file:D:/w/docs/plan.md')).toBe(true);
+    expect(views.code('file:D:/w/docs/plan.md', 'markdown')).toBe(true);
     expect(deps.draw).toHaveBeenCalledTimes(1);
     views.draw(pane, spec());
     await flush();
@@ -90,6 +90,10 @@ describe('the file viewer', () => {
     views.draw(pane, spec());
     expect(pane.querySelector('.file-body[data-mode="markdown"] h1')!.textContent).toBe('Plan');
     expect(pane.querySelector('[data-action="viewer-wrap"]')).toBeNull();
+    // The preview drawn again has its diagrams drawn again; a draw that changes nothing draws none.
+    expect(deps.drawDiagrams).toHaveBeenCalledTimes(2);
+    views.draw(pane, spec());
+    expect(deps.drawDiagrams).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the scroller for a new version of a preview', () => {
@@ -140,7 +144,7 @@ describe('the file viewer', () => {
     expect(pane.querySelector('audio.media')!.getAttribute('src')).toBe('/raw/a.mp3');
     views.draw(pane, spec({ id: 'v', kind: 'video', rawUrl: '/raw/v.mp4', contents: null }));
     expect(pane.querySelector('video.media')!.getAttribute('src')).toBe('/raw/v.mp4');
-    views.draw(pane, spec({ id: 'h', kind: 'frame', html: true, rawUrl: '/art/p.html', contents: null }));
+    views.draw(pane, spec({ id: 'h', kind: 'html', rawUrl: '/art/p.html', contents: null }));
     expect(pane.querySelector('iframe')!.getAttribute('sandbox')).toBe('allow-scripts');
     views.draw(pane, spec({ id: 'n', note: 'Binary file not shown.' }));
     expect(pane.querySelector('.file-body .empty')!.textContent).toBe('Binary file not shown.');

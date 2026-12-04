@@ -9,9 +9,12 @@ import { linkTarget, localFileUrl, localMarkdown } from './localLinks.js';
 import type { LocalFileData } from './localLinks.js';
 import { nextReadVersion } from './readVersion.js';
 import { LOCAL_FILE } from '@switchboard/core/fileRoutes';
+import type { LocalKind } from '@switchboard/core/fileRoutes';
 import { read } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
-import type { FileViews, ViewKind } from './fileView.js';
+import type { FileViews } from './fileView.js';
+import { rendererOf } from './fileRenderers.js';
+import type { ViewKind } from './fileRenderers.js';
 import { filePath } from '../tabs/tabs.js';
 
 type LocalEntry = { state: 'loading' } | { state: 'ok'; data: LocalFileData; version: string; etag: string | null } | { state: 'error'; error: string };
@@ -146,7 +149,7 @@ export class LocalFilesController {
   codeShown(): boolean {
     const tab = this.shown();
 
-    return tab?.entry.state === 'ok' && tab.entry.data.contents !== null && localNote(tab.entry) === null && (tab.entry.data.kind === 'text' || (tab.entry.data.kind === 'markdown' && this.deps.views.source(`file:${filePath(tab)}`)));
+    return tab?.entry.state === 'ok' && tab.entry.data.contents !== null && localNote(tab.entry) === null && this.deps.views.code(`file:${filePath(tab)}`, viewKind(tab.entry.data));
   }
 
   /**
@@ -383,7 +386,7 @@ export class LocalFilesController {
     const data = tab.entry.state === 'ok' ? tab.entry.data : null;
     const path = data?.path ?? tab.target;
     const kind = viewKind(data);
-    const raw = data !== null && (kind === 'image' || kind === 'pdf' || kind === 'audio' || kind === 'video') ? rawUrl(key, data) : undefined;
+    const raw = data !== null && rendererOf(kind).raw === true ? rawUrl(key, data) : undefined;
 
     this.deps.views.draw(pane, {
       id: `file:${filePath(tab)}`,
@@ -408,25 +411,12 @@ export class LocalFilesController {
   }
 }
 
-/** How the viewer shows a file the server read: Markdown, code and text, a picture, a PDF, a recording or a video, else nothing but a note. */
-export function viewKind(data: LocalFileData | null): ViewKind {
-  if (data === null) {
-    return 'code';
-  }
+/** The renderer of each kind of file the server reads: Markdown, code and text, a picture, a PDF, a recording or a video, else none but a note. */
+const LOCAL_RENDERERS: Readonly<Record<LocalKind, ViewKind>> = { markdown: 'markdown', text: 'code', image: 'image', pdf: 'pdf', audio: 'audio', video: 'video', binary: 'none', dir: 'none' };
 
-  switch (data.kind) {
-    case 'markdown':
-      return 'markdown';
-    case 'text':
-      return 'code';
-    case 'image':
-    case 'pdf':
-    case 'audio':
-    case 'video':
-      return data.kind;
-    default:
-      return 'none';
-  }
+/** How the viewer shows a file the server read; code while it is read. */
+export function viewKind(data: LocalFileData | null): ViewKind {
+  return data === null ? 'code' : LOCAL_RENDERERS[data.kind];
 }
 
 /** A picture's or PDF's bytes, with its modification time, so a new version loads again. */

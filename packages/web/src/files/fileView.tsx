@@ -8,7 +8,8 @@ import { fullTime } from '@switchboard/conversation/messageMeta';
 import { mount, unmount } from '../shell/island.js';
 import { timeAgo as ago } from '@switchboard/core/time';
 import { showToast } from '../shell/toast.js';
-import { trusted } from '../markdown/trusted.js';
+import { FILE_RENDERERS, rendererOf } from './fileRenderers.js';
+import type { BodyInput, ViewKind } from './fileRenderers.js';
 import type { DiffModule, FileMount, LineRange } from '../diff/types.js';
 
 /** A file of code or text as the diff viewer's file view draws it. */
@@ -151,48 +152,13 @@ export class CodeDraw {
   }
 }
 
-/** How the viewer shows a file: code and text, Markdown, a picture, a PDF, a page or SVG in a sandboxed frame, a recording, a video, or none. */
-export type ViewKind = 'code' | 'markdown' | 'image' | 'pdf' | 'frame' | 'audio' | 'video' | 'none';
-
-/** A kind's name for the head's icon, and its codicon. */
-export function viewType(kind: ViewKind, html = false): { name: string; icon: string } {
-  switch (kind) {
-    case 'markdown':
-      return { name: 'Markdown document', icon: 'markdown' };
-    case 'frame':
-      return html ? { name: 'HTML page', icon: 'globe' } : { name: 'Picture', icon: 'file-media' };
-    case 'image':
-      return { name: 'Picture', icon: 'file-media' };
-    case 'audio':
-      return { name: 'Recording', icon: 'unmute' };
-    case 'video':
-      return { name: 'Video', icon: 'device-camera-video' };
-    case 'pdf':
-      return { name: 'PDF', icon: 'file-pdf' };
-    case 'code':
-      return { name: 'Text or data', icon: 'file-text' };
-    case 'none':
-      return { name: 'Other file', icon: 'file-binary' };
-  }
+/** A file's body as its renderer draws it (fileRenderers.tsx): Markdown as an artifact's is, a picture, a PDF, a page or an SVG in a frame sandboxed to scripts, a recording or a video. */
+export function FileBody({ kind, ...input }: BodyInput & { kind: BodyKind }): VNode {
+  return FILE_RENDERERS[kind].body(input);
 }
 
-/** A file's body when the page draws it: Markdown as an artifact's is, a picture, a PDF, a page in a frame sandboxed to scripts, a recording or a video; `html` is the Markdown's, already rendered with the caller's links. */
-export function FileBody({ kind, name, html, rawUrl }: { kind: Exclude<ViewKind, 'code' | 'none'>; name: string; html?: string | null | undefined; rawUrl?: string | undefined }): VNode {
-  switch (kind) {
-    case 'image':
-      return <img class="media" alt={name} src={rawUrl} />;
-    case 'pdf':
-      return <iframe class="artifact-frame artifact-pdf" referrerpolicy="no-referrer" src={rawUrl} title={name}></iframe>;
-    case 'frame':
-      return <iframe class="artifact-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" src={rawUrl} title={name}></iframe>;
-    case 'audio':
-      return <audio class="media" controls preload="metadata" src={rawUrl}></audio>;
-    case 'video':
-      return <video class="media" controls preload="metadata" src={rawUrl}></video>;
-    case 'markdown':
-      return <div class="artifact-doc md-doc body">{html === undefined ? <p class="empty">Loading…</p> : html === null ? <p class="empty">This file could not be read.</p> : trusted(html)}</div>;
-  }
-}
+/** The kinds whose renderer draws a body. */
+type BodyKind = { [K in ViewKind]: (typeof FILE_RENDERERS)[K] extends { body: unknown } ? K : never }[ViewKind];
 
 /** Where Open in new window goes: a file's own address in a browser tab, or the page's action that opens a Markdown document as drawn. */
 export type OpenTarget = { href: string } | { action: string };
@@ -200,8 +166,6 @@ export type OpenTarget = { href: string } | { action: string };
 /** What a file's head shows and offers. */
 export interface HeadInput {
   kind: ViewKind | null;
-  /** Whether a `frame` is an HTML page rather than an SVG. */
-  html?: boolean;
   /** An artifact's reported title, or the file's name. */
   title: string;
   /** The path as shown, worktree-relative inside the worktree, else absolute; `pathTitle` the full path for the tooltip and Copy path. */
@@ -237,13 +201,13 @@ function HeadButton({ action, icon, label, pressed, data = {} }: { action: strin
  * Source, Wrap, Copy path and Open in new window. Drawn as the children of the caller's row: an artifact view's head or the Changes tab's bar.
  */
 export function FileHead(input: HeadInput): VNode {
-  const type = input.kind === null ? { name: 'File', icon: 'file' } : viewType(input.kind, input.html);
+  const type = input.kind === null ? { label: 'File', icon: 'file' } : rendererOf(input.kind);
   const full = input.pathTitle ?? input.path;
   const view = (one: { view?: string }): Record<string, string> => (one.view === undefined ? {} : { 'data-view': one.view });
 
   return (
     <>
-      <span class={`codicon codicon-${type.icon} artifact-type`} role="img" aria-label={type.name} title={type.name}></span>
+      <span class={`codicon codicon-${type.icon} artifact-type`} role="img" aria-label={type.label} title={type.label}></span>
       <span class="file-name" title={input.line === null ? full : `${full}:${input.line}`}>
         <span class="artifact-title">{input.title}</span>
         {/* The path cuts its start, right to left; the path itself reads left to right, so `../a` stays `../a`. */}
@@ -295,7 +259,6 @@ export interface FileSpec {
   /** The version shown: a new one draws the body again, code in place. */
   version: string;
   kind: ViewKind;
-  html?: boolean;
   title: string;
   /** The file's path, which names its language and its quotes; `shown`, the path the head shows. */
   path: string;
@@ -338,14 +301,18 @@ export class FileViews {
   #selection: { id: string; path: string; range: LineRange } | null = null;
   /** The text each code view shows now, which a quote reads, so a new version drawn in place is quoted as it is. */
   readonly #texts = new Map<string, string>();
+  /** What each body shows, drawn by the page: its mode, version and whether its Markdown is read. */
+  readonly #drawn = new WeakMap<HTMLElement, string>();
 
   constructor(private readonly deps: FileViewsDeps) {
     this.#code = new CodeDraw({ loadDiff: () => deps.loadDiff() });
   }
 
-  /** Whether a view shows its Markdown's source. */
-  source(id: string): boolean {
-    return this.#source.has(id);
+  /** Whether a view of a kind shows as code: its renderer's, or its text by Source. */
+  code(id: string, kind: ViewKind): boolean {
+    const renderer = rendererOf(kind);
+
+    return renderer.code === true || (renderer.source === true && this.#source.has(id));
   }
 
   draw(pane: HTMLElement, spec: FileSpec): void {
@@ -377,8 +344,9 @@ export class FileViews {
 
     const head = view.querySelector<HTMLElement>(':scope > .artifact-head')!;
     const body = view.querySelector<HTMLElement>(':scope > .file-body')!;
-    const source = spec.kind === 'markdown' && spec.contents !== null && this.#source.has(spec.id);
-    const mode = spec.note != null ? 'note' : spec.kind === 'code' || source ? 'code' : spec.kind;
+    const renderer = rendererOf(spec.kind);
+    const source = renderer.source === true && spec.contents !== null && this.#source.has(spec.id);
+    const mode = spec.note != null ? 'note' : renderer.code === true || source ? 'code' : spec.kind;
     const wrap = this.deps.wrapped(pane);
     const selected = this.#selection?.id === spec.id && mode === 'code';
 
@@ -390,7 +358,6 @@ export class FileViews {
       head,
       <FileHead
         kind={spec.kind}
-        html={spec.html ?? false}
         title={spec.title}
         path={spec.shown}
         pathTitle={spec.path}
@@ -398,7 +365,7 @@ export class FileViews {
         changed={spec.changed}
         now={this.deps.now()}
         quote={selected ? { action: 'viewer-quote', view: spec.id } : null}
-        source={spec.kind === 'markdown' && spec.contents !== null && spec.note == null ? { on: source, action: 'viewer-source', view: spec.id } : null}
+        source={renderer.source === true && spec.contents !== null && spec.note == null ? { on: source, action: 'viewer-source', view: spec.id } : null}
         wrap={mode === 'code' ? { on: wrap, action: 'viewer-wrap' } : null}
         open={source ? null : (spec.open ?? null)}
       />,
@@ -409,6 +376,7 @@ export class FileViews {
         unmount(body);
         body.replaceChildren();
         body.dataset['mode'] = 'code';
+        this.#drawn.delete(body);
       }
 
       const contents = spec.contents ?? '';
@@ -435,13 +403,16 @@ export class FileViews {
       this.#code.drop();
     }
 
-    const drawn = body.dataset['mode'] !== mode || body.dataset['version'] !== spec.version;
+    // A Markdown preview read since the body was drawn, as an artifact's, is drawn anew too.
+    const drawn = `${mode} ${spec.version} ${spec.markdown === undefined}`;
+    const anew = this.#drawn.get(body) !== drawn;
 
+    this.#drawn.set(body, drawn);
     body.dataset['mode'] = mode;
     body.dataset['version'] = spec.version;
-    mount(body, mode === 'note' ? <p class="empty">{spec.note}</p> : mode === 'none' ? <p class="empty">This kind of file cannot be shown here. Open it in a new window.</p> : <FileBody kind={mode as Exclude<ViewKind, 'code' | 'none'>} name={spec.title} html={spec.markdown} rawUrl={spec.rawUrl} />);
+    mount(body, mode === 'note' ? <p class="empty">{spec.note}</p> : renderer.body === undefined ? <p class="empty">This kind of file cannot be shown here. Open it in a new window.</p> : renderer.body({ name: spec.title, html: spec.markdown, rawUrl: spec.rawUrl }));
 
-    if (mode === 'markdown' && drawn) {
+    if (mode !== 'note' && renderer.source === true && anew) {
       this.deps.drawDiagrams(body);
     }
   }

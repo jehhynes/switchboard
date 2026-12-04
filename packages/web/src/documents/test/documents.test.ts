@@ -50,10 +50,13 @@ describe('the documents (documents.ts)', () => {
 
         return new Response(JSON.stringify({ path, name: path.split('/').pop(), kind: 'text', contents: 'x', tooLarge: false, size: 1, entries: null, more: false, modified: null, ...(named === undefined ? {} : { artifact: named.path }) }), { status: 200 });
       } },
-      key: () => 'pk',
-      scope: () => (now.workItemId === null ? null : { kind: 'page', key: 'pk', folder: null, title: 'Work item', scopeGen: 1, workItem: null, workItemId: now.workItemId, cwd: null, sessionId: null }),
-      artifacts: () => now.artifacts,
-      tabs: () => now.tabs,
+      page: () => ({
+        key: 'pk',
+        scope: now.workItemId === null ? null : { kind: 'page', key: 'pk', folder: null, title: 'Work item', scopeGen: 1, workItem: null, workItemId: now.workItemId, cwd: null, sessionId: null },
+        artifacts: now.artifacts,
+        artifactsDir: null,
+        tabs: now.tabs,
+      }),
       now: () => 5_000,
       views: new FileViews({ loadDiff: async () => null, takePane: () => {}, draw: () => {}, drawDiagrams: () => {}, wrapped: () => false, toggleWrap: () => {}, quote: () => {}, now: () => 5_000 }),
       shownPath: (path) => path,
@@ -66,8 +69,9 @@ describe('the documents (documents.ts)', () => {
       closeTab: (id) => void closedTabs.push(id),
       openFolder: () => {},
       draw: () => void now.draws++,
-      artifactPane: { draw: () => {}, keep: (places) => places, code: () => false },
-      filePane: { place: () => {}, leave: () => {} },
+      drawPane: () => {},
+      scrollPlaces: () => ({}),
+      keepPlaces: () => true,
     };
     const feature = documents(inputs);
     /** The artifact tabs the strip shows, by path, with the kind shown under it. */
@@ -88,22 +92,25 @@ describe('the documents (documents.ts)', () => {
       feature.event!(type, null);
     };
 
-    return { feature, page, posts, chosen, closedTabs, now, reads, tabs, server, choose: pressArtifact };
+    /** The artifact chosen, as the work item's kept tabs keep it. */
+    const shownArtifact = (): unknown => feature.tabs.keep()['artifact'];
+
+    return { feature, page, posts, chosen, closedTabs, now, reads, tabs, server, shownArtifact, choose: pressArtifact };
   };
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   it("closes an artifact's tab at its version for every device, and a `tabs` event older than the close does not open it again", async () => {
-    const { feature, posts, now, tabs, server, choose } = build();
+    const { feature, shownArtifact, posts, now, tabs, server, choose } = build();
 
     server('hello', 1, []);
     choose('chat/a.md');
     expect(now.shown).toBe(feature.artifactsKind);
-    expect(feature.artifact()).toBe('chat/a.md');
+    expect(shownArtifact()).toBe('chat/a.md');
     expect(now.saves).toBe(1);
 
     feature.artifactsKind.close!(tabs().find((tab) => tab.subject === 'chat/a.md')!);
     expect(posts).toEqual([{ name: 'page-tabs', body: { workItemId: 1, close: { path: 'chat/a.md', updatedAt: 1_000 }, opId: 'op1' } }]);
-    expect(feature.artifact()).toBeNull();
+    expect(shownArtifact()).toBeNull();
     expect(tabs().map((tab) => tab.subject)).toEqual(['chat/b.md']);
     expect(feature.artifactsKind.more!({ shown: now.shown.id, layout: 'wide' })).toHaveLength(1);
 
@@ -123,7 +130,7 @@ describe('the documents (documents.ts)', () => {
   });
 
   it('opens a closed artifact again only when chosen, posting its reopen, and stops waiting for a refused reopen', async () => {
-    const { feature, posts, now, chosen, reads, tabs, server, choose } = build({ answer: { status: 409, body: { error: 'Not now.' }, failure: null } });
+    const { feature, shownArtifact, posts, now, chosen, reads, tabs, server, choose } = build({ answer: { status: 409, body: { error: 'Not now.' }, failure: null } });
 
     // A restored file tab the server names as a closed artifact gives way to nothing, as no choice of the operator's.
     server('hello', 1, [{ path: 'chat/a.md', updatedAt: 1_000 }]);
@@ -132,20 +139,20 @@ describe('the documents (documents.ts)', () => {
     expect(reads).toEqual(['D:/w/chat/a.md']);
     expect(feature.tabs.keep()['files']).toEqual([]);
     expect(chosen).not.toContain('artifacts');
-    expect(feature.artifact()).toBeNull();
+    expect(shownArtifact()).toBeNull();
     expect(posts).toEqual([]);
 
     choose('chat/a.md');
     expect(chosen.at(-1)).toBe('artifacts');
     expect(posts).toEqual([{ name: 'page-tabs', body: { workItemId: 1, reopen: 'chat/a.md', opId: 'op1' } }]);
-    expect(feature.artifact()).toBe('chat/a.md');
+    expect(shownArtifact()).toBe('chat/a.md');
     expect(now.saves).toBe(1);
 
     // The server refused it: the reopen still shows until the server's next closed tabs, which stand, so the artifact shown gives way.
     await settle();
     expect(tabs().map((tab) => tab.subject)).toEqual(['chat/b.md', 'chat/a.md']);
     server('tabs', 1, [{ path: 'chat/a.md', updatedAt: 1_000 }]);
-    expect(feature.artifact()).toBeNull();
+    expect(shownArtifact()).toBeNull();
     expect(tabs().map((tab) => tab.subject)).toEqual(['chat/b.md']);
   });
 
@@ -182,24 +189,24 @@ describe('the documents (documents.ts)', () => {
   });
 
   it("keeps the file tabs in their order with the one shown, restores them, and restores an artifact while it is there, until a `hello` says it is closed", async () => {
-    const { feature, now, reads } = build();
+    const { feature, shownArtifact, now, reads } = build();
 
     feature.tabs.restore({ artifact: null, files: [{ target: 'D:/w/a.ts', line: 3 }, { target: 'D:/w/b.ts', line: null }], file: 0 }, 1);
     await settle();
     expect(reads).toEqual(['D:/w/a.ts', 'D:/w/b.ts']);
-    expect(feature.file()?.target).toBe('D:/w/a.ts');
+    expect(feature.fileKind.route()).toEqual({ t: 'file', with: { p: 'D:/w/a.ts', l: '3' } });
     expect(feature.tabs.keep()).toEqual({ artifact: null, files: [{ target: 'D:/w/a.ts', line: 3 }, { target: 'D:/w/b.ts', line: null }], file: 0 });
 
     const set = (artifact: string) => ({ artifact, files: [], file: null });
 
     now.tabs = { workItemId: 1, closed: [{ path: 'chat/b.md', updatedAt: 2_000 }] };
     feature.tabs.restore(set('chat/gone.md'), 1);
-    expect(feature.artifact()).toBeNull();
+    expect(shownArtifact()).toBeNull();
     // The closed one gives way once the work item's `hello` has come, after the page put back its kept tabs.
     feature.tabs.restore(set('chat/b.md'), 1);
-    expect(feature.artifact()).toBe('chat/b.md');
+    expect(shownArtifact()).toBe('chat/b.md');
     feature.event!('hello', null);
-    expect(feature.artifact()).toBeNull();
+    expect(shownArtifact()).toBeNull();
     feature.tabs.restore(set('chat/a.md'), 1);
     feature.event!('hello', null);
     expect(feature.tabs.keep()['artifact']).toBe('chat/a.md');
@@ -212,7 +219,7 @@ describe('the documents (documents.ts)', () => {
   });
 
   it("opens an artifact from its link unless asked for a new tab, and closes one by its tab's close mark", () => {
-    const { feature, chosen, closedTabs } = build();
+    const { feature, shownArtifact, chosen, closedTabs } = build();
     const element = (markup: string): HTMLElement => {
       const host = document.createElement('div');
 
@@ -225,12 +232,12 @@ describe('the documents (documents.ts)', () => {
     const newTab = press({ ctrlKey: true });
     expect(feature.click(link, newTab)).toBe(true);
     expect(newTab.defaultPrevented).toBe(false);
-    expect(feature.artifact()).toBeNull();
+    expect(shownArtifact()).toBeNull();
 
     const inPlace = press();
     expect(feature.click(link, inPlace)).toBe(true);
     expect(inPlace.defaultPrevented).toBe(true);
-    expect(feature.artifact()).toBe('chat/b.md');
+    expect(shownArtifact()).toBe('chat/b.md');
     expect(chosen).toEqual(['artifacts']);
 
     expect(feature.click(element('<button data-action="close-artifact" data-path="chat/a.md"></button>'), press())).toBe(true);

@@ -39,19 +39,19 @@ describe('the page model', () => {
     expect(applyEvent(state, { type: 'unread', workItemId: 1, count: 6 }).scope?.workItem).toBeNull();
   });
 
-  it("keeps the artifact tabs the server keeps closed for the selected work item, from its hello and a tabs event for it, with the opId it answers", () => {
+  it("keeps the tabs the server keeps for the selected work item, its kept tab and its closed artifacts, from its hello and a tabs event for it, with the opId it answers", () => {
     const closed = [{ path: 'chat/a.md', updatedAt: 1_000 }];
-    let state = applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [], tabs: { tab: null, closed } });
+    let state = applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [], tabs: { tab: 'console', closed } });
 
-    expect(state.tabs).toEqual({ workItemId: 1, closed });
+    expect(state.tabs).toEqual({ workItemId: 1, tab: 'console', closed });
     state = applyEvent(state, { type: 'tabs', workItemId: 2, tabs: { tab: null, closed: [] } });
-    expect(state.tabs).toEqual({ workItemId: 1, closed });
+    expect(state.tabs).toEqual({ workItemId: 1, tab: 'console', closed });
     state = applyEvent(state, { type: 'tabs', workItemId: 1, tabs: { tab: 'artifact:chat/a.md', closed: [] }, opId: 'op1' });
-    expect(state.tabs).toEqual({ workItemId: 1, closed: [], opId: 'op1' });
+    expect(state.tabs).toEqual({ workItemId: 1, tab: 'artifact:chat/a.md', closed: [], opId: 'op1' });
     state = applyEvent(state, { type: 'tabs', workItemId: 1, tabs: { tab: null, closed } });
-    expect(state.tabs).toEqual({ workItemId: 1, closed });
-    // A hello with no tabs kept has none closed; one with no work item keeps none.
-    expect(applyEvent(state, { type: 'hello', scope, sessions: [], items: [], more: false, state: null, artifacts: [] }).tabs).toEqual({ workItemId: 1, closed: [] });
+    expect(state.tabs).toEqual({ workItemId: 1, tab: null, closed });
+    // A hello with no tabs kept has no tab and none closed; one with no work item keeps none.
+    expect(applyEvent(state, { type: 'hello', scope, sessions: [], items: [], more: false, state: null, artifacts: [] }).tabs).toEqual({ workItemId: 1, tab: null, closed: [] });
     expect(applyEvent(state, { type: 'hello', scope: null, sessions: [], items: [], more: false, state: null, artifacts: [], tabs: { tab: null, closed } }).tabs).toBeNull();
   });
 });

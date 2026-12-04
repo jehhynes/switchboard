@@ -1,14 +1,14 @@
 // An artifact's type, by what the file is and how the page shows it, which the page shows in place of the kind its session gave it.
 import type { VNode } from 'preact';
 import type { ArtifactView } from '@switchboard/protocol';
-import { artifactShow } from './artifactFiles.js';
-import { viewType } from './fileView.js';
+import { artifactKind } from './artifactFiles.js';
+import { rendererOf } from './fileRenderers.js';
 
-/** An artifact's type as the page names it, and its codicon: the file viewer's (`viewType`), by how the page shows it. */
+/** An artifact's type as the page names it, and its codicon: its renderer's (`FileRenderer`). */
 export function artifactType(artifact: ArtifactView): { name: string; icon: string } {
-  const show = artifactShow(artifact);
+  const { label, icon } = rendererOf(artifactKind(artifact));
 
-  return viewType(show === 'text' ? 'code' : show === 'download' ? 'none' : show, artifact.type === 'html');
+  return { name: label, icon };
 }
 
 /** An artifact's type icon: named by its type where `named`, as where nothing else around it names the type, else hidden from screen readers. */
