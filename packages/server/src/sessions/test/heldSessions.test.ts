@@ -1,20 +1,54 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import type { AddressInfo, Server, Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
-import type { Session, SessionOps } from '@switchboard/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HolderClient, HolderError, parseClientMessage, recordPath } from '@switchboard/holder';
+import type { SessionEntry, TerminalOwner } from '@switchboard/holder';
+import { NotWritten } from '@switchboard/conversation';
+import type { Session, SessionOps, Ticket, WorkItem } from '@switchboard/core';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Activity } from '../../activity.js';
 import { HeldSessions } from '../heldSessions.js';
 import type { HeldSessionsDeps } from '../heldSessions.js';
-import type { HolderFound } from '../holder.js';
+import type { HolderConnection, HolderFound, HolderRestart } from '../holder.js';
+import { ENDING, SessionLanes } from '../lanes.js';
 
 const T0 = Date.UTC(2026, 0, 1);
+const TOKEN = 'holder-token';
+const CLAUDE = '9273f594-1111-4222-8333-444455556666';
 const folders: string[] = [];
+const servers: Server[] = [];
+/** The connections to the loopback holders; ended after each test so their servers can close. */
+const sockets = new Set<Socket>();
 
-afterEach(() => {
+afterEach(async () => {
+  for (const socket of sockets) socket.destroy();
+  sockets.clear();
+  await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
+
+const label = (key: string, native: string) => `switchboard · ad-hoc · ${key} ${native}`;
+
+function entry(session: string, exited = false): SessionEntry {
+  return { session, label: 'l', pid: 900, cwd: 'D:/git/widgets', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? T0 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null };
+}
+
+/** A holder connection that lists `entries`; `features` are the ones its welcome names. */
+function connection(entries: SessionEntry[], features?: string[], build = 'b'): HolderConnection {
+  return {
+    welcome: { protocol: 1, build, pid: 4243, ...(features === undefined ? {} : { features }) },
+    compatible: true,
+    spawn: async () => ({ session: 's', pid: 1 }),
+    list: async () => [...entries],
+    kill: async () => 0,
+    screen: async () => ({ head: '', text: '' }),
+    shutdown: async () => {},
+    onClose: () => {},
+    close: () => {},
+  };
+}
 
 /** A provider's session operations written as a class, as a provider registered at run time may write them: `closeConsole` reads `this`. */
 class ConsoleOps implements SessionOps {
@@ -28,50 +62,548 @@ class ConsoleOps implements SessionOps {
   }
 }
 
-function held(session: Session, ops: SessionOps): { held: HeldSessions; tracked: Promise<void>[] } {
-  const folder = mkdtempSync(join(tmpdir(), 'switchboard-held-'));
-  const entry: SessionEntry = { session: session.id, label: 'l', pid: 900, cwd: 'D:/repo', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null };
-  const found: HolderFound = { holder: { list: async () => [entry] } as unknown as Extract<HolderFound, { holder: unknown }>['holder'] };
-  const tracked: Promise<void>[] = [];
+const session = (patch: Partial<Session>): Session => ({ id: 's1', workItemId: 1, state: 'running', released: false, retiredIds: [], nativeSessionId: null, shortId: null, ...patch }) as Session;
 
-  folders.push(folder);
-  writeFileSync(recordPath(folder), '{}');
-
+/**
+ * `HeldSessions` over a store of `sessions`, each of the ad-hoc work item its `workItemId` names, and a holder whose list the test sets. The flow's
+ * stop ends an active session under its lane, as the flow's stop does, and the orphan stop ends the process in the holder.
+ */
+function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
+  const folder = join(mkdtempSync(join(tmpdir(), 'switchboard-held-')), '.switchboard');
+  const entries: SessionEntry[] = [];
+  const stored = new Map(sessions.map((one) => [one.id, one]));
+  const items = new Map<number, WorkItem>(sessions.map((one) => [one.workItemId, { id: one.workItemId, ticketId: one.workItemId, error: null } as WorkItem]));
+  const lanes = new SessionLanes({ activity: new Activity(), now: () => T0 });
+  const logs: string[] = [];
+  const tracked: Array<{ reason: string; done: Promise<void> }> = [];
+  const flowStops: string[] = [];
+  const kills: string[] = [];
+  const ops = new Map<string, SessionOps>();
+  const exit = (id: string) => entries.splice(0, entries.length, ...entries.filter((one) => one.session !== id));
+  const link = {
+    connected: null as HolderConnection | null,
+    found: { holder: connection(entries) } as HolderFound,
+    installed: null as string | null,
+    record: null as { port: number; token: string } | null,
+    restart: async (): Promise<HolderRestart> => ({ error: 'unused' }),
+  };
   const deps: HeldSessionsDeps = {
-    holder: { connected: () => null, installed: () => null, find: async () => found, record: () => null, restart: async () => ({ error: 'unused' }) },
+    holder: { connected: () => link.connected, installed: () => link.installed, find: async () => link.found, record: () => link.record, restart: () => link.restart() },
     switchboardFolder: folder,
     nodePath: () => 'node',
-    store: { sessions: { session: (id) => (id === session.id ? session : null) }, work: { workItem: () => null, ticket: () => null } },
-    lanes: { ending: () => false, afterEnd: async () => {}, end: async (_id, _reason, work) => work(), isResuming: () => false, resumeOf: () => undefined, unreserve: () => {} },
-    ops: () => ops,
-    stop: () => 'The flow stop is not this test.',
-    kill: async () => null,
-    track: (_reason, work) => void tracked.push(work()),
+    store: { sessions: { session: (id) => stored.get(id) ?? null }, work: { workItem: (id) => items.get(id) ?? null, ticket: (id) => (items.has(id) ? ({ source: 'adhoc', sourceKey: String(id) } as Ticket) : null) } },
+    lanes,
+    ops: (one) => ops.get(one.id) ?? {},
+    stop: (one) => {
+      flowStops.push(one.id);
+      void lanes.end(one.id, ENDING, async () => {
+        await new Promise((done) => setImmediate(done));
+        exit(one.id);
+        stored.set(one.id, { ...one, state: 'ended' });
+      });
+      return null;
+    },
+    orphans: {
+      stop: async (target) => {
+        kills.push(target.sessionId);
+        exit(target.sessionId);
+        return null;
+      },
+    },
+    track: (reason, work) => void tracked.push({ reason, done: work() }),
     changed: () => {},
     now: () => T0,
-    log: vi.fn(),
+    log: (line) => logs.push(line),
   };
 
-  return { held: new HeldSessions(deps), tracked };
+  mkdirSync(folder, { recursive: true });
+  folders.push(join(folder, '..'));
+
+  if (options.record ?? true) {
+    writeFileSync(recordPath(folder), '{}');
+  }
+
+  return { held: new HeldSessions(deps), deps, folder, entries, stored, items, lanes, logs, tracked, flowStops, kills, ops, link };
 }
 
-const session = (patch: Partial<Session>): Session => ({ id: 's1', workItemId: 7, state: 'idle', released: false, retiredIds: [], nativeSessionId: 'thread-1', shortId: 'thread-1', ...patch }) as Session;
+describe('held sessions (PRD R94)', () => {
+  it("lists the holder's sessions joined with the store, orphans first, and logs each orphan once", async () => {
+    const h = harness([session({ nativeSessionId: CLAUDE })]);
+
+    h.entries.push({ ...entry('s1'), label: label('adhoc 1', 'old-native'), lastInputAt: T0 + 5, lastOutputAt: T0 + 9, clients: 2, memoryBytes: 300 * 1024 * 1024 }, { ...entry('gone-1'), label: label('gh 7', 'aaaabbbb-0000') });
+    await h.held.read();
+    await h.held.read();
+
+    expect(h.held.sessions()).toEqual([
+      { session: 'gone-1', label: label('gh 7', 'aaaabbbb-0000'), workItemId: null, key: 'gh 7', nativeSessionId: 'aaaabbbb-0000', cwd: 'D:/git/widgets', state: 'live', idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: true },
+      { session: 's1', label: label('adhoc 1', 'old-native'), workItemId: 1, key: 'adhoc 1', nativeSessionId: CLAUDE, cwd: 'D:/git/widgets', state: 'running', idleSince: T0 + 9, memoryBytes: 300 * 1024 * 1024, clients: 2, exitedAt: null, exitCode: null, orphan: false },
+    ]);
+    expect(h.logs.filter((line) => line.startsWith('held session'))).toEqual([`held session gone-1 has no work item: ${label('gh 7', 'aaaabbbb-0000')}`]);
+  });
+
+  it("shows the idle time the roster read measured for a known session, and the holder's own activity for an orphan (PRD R95)", async () => {
+    const h = harness([session({})]);
+
+    h.entries.push({ ...entry('s1'), lastOutputAt: T0 + 9 }, { ...entry('gone-1'), lastOutputAt: T0 + 7 });
+    h.held.idleRead({ s1: T0 + 3 }, new Set());
+    await h.held.read();
+
+    expect(h.held.sessions().map((one) => [one.session, one.idleSince])).toEqual([['gone-1', T0 + 7], ['s1', T0 + 3]]);
+  });
+
+  it('counts an ended session still live as an orphan, but not an older session whose end waits, nor an exited one', async () => {
+    const h = harness([session({ state: 'idle', releasing: true }), session({ id: 's2', workItemId: 2, state: 'ended', released: true })]);
+
+    h.entries.push(entry('s1'), entry('s2'), entry('s3', true));
+
+    expect((await h.held.list()).map((one) => [one.session, one.orphan, one.state])).toEqual([
+      ['s2', true, 'live'],
+      ['s1', false, 'idle'],
+      ['s3', false, 'exited'],
+    ]);
+  });
+
+  it('reads the list with no active session, keeps it when a read fails, and empties it once the holder is gone', async () => {
+    const h = harness();
+    let fail: string | null = null;
+    const holder = connection(h.entries);
+
+    holder.list = async () => (fail === null ? [...h.entries] : Promise.reject(new Error(fail)));
+    h.link.found = { holder };
+    h.entries.push(entry('s9'));
+
+    await h.held.read();
+    expect(h.held.sessions().map((one) => one.session)).toEqual(['s9']);
+
+    fail = 'The terminal holder did not answer.';
+    await h.held.read();
+    await h.held.read();
+    expect(h.held.sessions().map((one) => one.session)).toEqual(['s9']);
+    expect(h.logs.filter((line) => line.startsWith('held session list failed'))).toEqual(['held session list failed: The terminal holder did not answer.']);
+
+    h.link.found = { gone: true };
+    await h.held.read();
+    expect(h.held.sessions()).toEqual([]);
+  });
+
+  it('never connects without a holder record', async () => {
+    const h = harness([], { record: false });
+    let finds = 0;
+
+    h.deps.holder.find = async () => {
+      finds += 1;
+      return { error: 'no holder' };
+    };
+
+    expect(await h.held.list()).toEqual([]);
+    expect(finds).toBe(0);
+  });
+
+  describe('restart (architecture.md § Restarting the holder)', () => {
+    const INSTALLED = 'cccccccccccccccc';
+
+    /** A holder of build `b`, older than the installed `INSTALLED`, holding active sessions s1 and s2. */
+    function older() {
+      const h = harness([session({}), session({ id: 's2', workItemId: 2 })]);
+      const attached: string[] = [];
+
+      h.link.connected = connection(h.entries, ['snapshot', 'write', 'view']);
+      h.link.installed = INSTALLED;
+
+      // An attach reserves the session for the terminal it expects, as Claude's resume does.
+      for (const id of ['s1', 's2']) {
+        h.ops.set(id, {
+          attach: async () => {
+            attached.push(id);
+            h.lanes.reserve(id, 60_000);
+            return id === 's2' ? { refused: 'Claude Code did not start.', status: 409 } : { port: 4100, token: TOKEN, session: id };
+          },
+        });
+      }
+
+      return { ...h, attached };
+    }
+
+    it('stops every live held session, restarts the holder, resumes the active ones and reports the one that did not resume', async () => {
+      const h = older();
+      const order: string[] = [];
+      const flowStop = h.deps.stop;
+      const orphanStop = h.deps.orphans.stop;
+
+      h.entries.push(entry('s1'), entry('s2'), entry('o1'));
+      h.deps.stop = (one) => {
+        order.push(`stop ${one.id}`);
+        return flowStop(one);
+      };
+      h.deps.orphans.stop = (target, reason) => {
+        order.push(`stop ${target.sessionId}`);
+        return orphanStop(target, reason);
+      };
+      h.link.restart = async () => {
+        order.push('restart');
+        return { holder: h.link.connected! };
+      };
+
+      expect(h.held.state()).toEqual({ build: 'b', installed: INSTALLED, older: true, restart: null });
+      expect(h.held.restart()).toBeNull();
+      expect(h.held.restart()).toBe('The terminal holder is already restarting.');
+      expect(h.held.state()?.restart).toEqual({ state: 'running', at: T0 });
+      await Promise.all(h.tracked.map((one) => one.done));
+
+      expect(h.tracked.map((one) => one.reason)).toEqual(['restart']);
+      expect(order).toEqual(['stop o1', 'stop s1', 'stop s2', 'restart']);
+      expect(h.attached).toEqual(['s1', 's2']);
+      // No terminal attaches, so nothing defers the resumed session's end.
+      expect(h.lanes.reserved('s1')).toBe(false);
+      expect(h.held.state()?.restart).toEqual({ state: 'done', at: T0, resumed: 1, failed: [{ session: 's2', key: 'adhoc 2', error: 'Claude Code did not start.' }], error: null });
+      expect(h.logs).toContain('holder restart: session s2 did not resume: Claude Code did not start.');
+    });
+
+    it('resumes the stopped sessions in the old holder when it still holds a session after 3 rounds', async () => {
+      const h = older();
+      let restarts = 0;
+
+      h.stored.delete('s2');
+      h.entries.push(entry('s1'));
+      h.link.restart = async () => {
+        restarts += 1;
+        return { live: ['late-1'] };
+      };
+
+      expect(h.held.restart()).toBeNull();
+      await Promise.all(h.tracked.map((one) => one.done));
+
+      expect(restarts).toBe(3);
+      expect(h.flowStops).toEqual(['s1']);
+      expect(h.attached).toEqual(['s1']);
+      expect(h.held.state()?.restart).toMatchObject({ state: 'done', resumed: 1, failed: [], error: 'The terminal holder still holds 1 live session (late-1), so it was not ended.' });
+    });
+
+    it('refuses with no holder connected, and for a holder of the installed build', () => {
+      const h = older();
+
+      h.link.connected = null;
+      expect(h.held.restart()).toBe('No terminal holder is running.');
+      expect(h.held.state()).toBeNull();
+
+      h.link.connected = connection(h.entries, ['snapshot', 'write', 'view', 'checked-write'], INSTALLED);
+      expect(h.held.state()).toEqual({ build: INSTALLED, installed: INSTALLED, older: false, restart: null });
+      expect(h.held.restart()).toBe('The terminal holder already runs the installed build.');
+      expect(h.tracked).toEqual([]);
+    });
+  });
+
+  it('stops an active held session through the flow by its Switchboard ID, Claude ID, a retired ID or 8 characters of one', async () => {
+    for (const id of ['s1', CLAUDE, 'retired-claude-id', CLAUDE.slice(0, 8)]) {
+      const h = harness([session({ nativeSessionId: CLAUDE, retiredIds: ['retired-claude-id'] })]);
+
+      h.entries.push(entry('s1'));
+
+      expect(await h.held.stop(id)).toEqual({ stopped: 's1' });
+      expect(h.flowStops).toEqual(['s1']);
+      expect(h.kills).toEqual([]);
+    }
+  });
+
+  it('refuses an unknown ID, a prefix of several sessions, an exited session and a failed stop', async () => {
+    const h = harness([session({ nativeSessionId: CLAUDE })]);
+
+    // The flow's stop fails: the session stays running and its work item names why.
+    h.deps.stop = (one) => {
+      void h.lanes.end(one.id, ENDING, async () => {
+        await new Promise((done) => setImmediate(done));
+        h.items.set(one.workItemId, { ...h.items.get(one.workItemId)!, error: 'Stop failed: The process did not exit.' });
+      });
+      return null;
+    };
+    h.deps.orphans.stop = async () => ({ error: 'The process did not exit.' });
+    h.entries.push(entry('s1'), { ...entry('o1'), label: label('gh 7', `${CLAUDE.slice(0, 8)}-other`) }, entry('x1', true));
+
+    expect(await h.held.stop('nope')).toEqual({ refused: 'No held session nope.', status: 404 });
+    expect(await h.held.stop(CLAUDE.slice(0, 8))).toEqual({ refused: `${CLAUDE.slice(0, 8)} matches more than one held session: o1, s1.`, status: 409 });
+    expect(await h.held.stop('x1')).toEqual({ refused: 'Held session x1 has exited.', status: 409 });
+    expect(await h.held.stop('s1')).toEqual({ refused: 'Stop failed: The process did not exit.', status: 409 });
+    expect(await h.held.stop('o1')).toEqual({ refused: 'Stop failed: The process did not exit.', status: 409 });
+  });
+
+  it('ends an orphan in the holder directly and logs it', async () => {
+    const h = harness([session({})]);
+
+    h.entries.push(entry('s1'), { ...entry('o1'), label: label('gh 7', 'n') });
+
+    expect(await h.held.stop('o1')).toEqual({ stopped: 'o1' });
+    expect(h.kills).toEqual(['o1']);
+    expect(h.flowStops).toEqual([]);
+    expect(h.logs).toContain(`stopped orphaned held session o1: ${label('gh 7', 'n')}`);
+    expect(h.held.sessions().map((one) => one.session)).toEqual(['s1']);
+  });
+
+  it.each([
+    ['a new holder', { label: 'display text', owner: { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: 'aaaabbbb-0000', role: 'agent' } as TerminalOwner }],
+    ['an older holder, which lists no owner', { label: label('gh 7', 'aaaabbbb-0000') }],
+    ['owner data with a field of the wrong type', { label: label('gh 7', 'aaaabbbb-0000'), owner: { session: 'o1', workItemId: 7, key: 7, nativeSessionId: 'other', role: 'agent' } as unknown as TerminalOwner }],
+  ])('lists and stops an orphan from %s by its key and agent session ID', async (_name, fields) => {
+    const h = harness([session({ nativeSessionId: CLAUDE })]);
+
+    h.entries.push(entry('s1'), { ...entry('o1'), ...fields });
+
+    expect((await h.held.list()).filter((one) => one.orphan).map((one) => [one.session, one.key, one.nativeSessionId, one.workItemId])).toEqual([['o1', 'gh 7', 'aaaabbbb-0000', null]]);
+    expect(await h.held.stop('aaaabbbb')).toEqual({ stopped: 'o1' });
+    expect(h.kills).toEqual(['o1']);
+    expect(h.flowStops).toEqual([]);
+  });
+
+  it('takes the key and agent session ID from owner data over the label', async () => {
+    const h = harness([session({ nativeSessionId: CLAUDE })]);
+
+    h.entries.push(entry('s1'), { ...entry('o1'), label: ' aaaabbbb-0000', owner: { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: 'ccccdddd-0000', role: 'agent' } });
+
+    expect((await h.held.list()).find((one) => one.session === 'o1')).toMatchObject({ key: 'gh 7', nativeSessionId: 'ccccdddd-0000', orphan: true });
+    expect(await h.held.stop('aaaabbbb')).toEqual({ refused: 'No held session aaaabbbb.', status: 404 });
+  });
+
+  it('waits for a resume in progress, then stops the resumed session through the flow', async () => {
+    const h = harness([session({ state: 'ended', released: true })]);
+    let spawned = (): void => {};
+
+    // The resume spawned the session's process and is still running, so the store still has the session ended.
+    h.entries.push(entry('s1'));
+    void h.lanes.resume('s1', async () => {
+      await new Promise<void>((done) => (spawned = done));
+      h.stored.set('s1', session({}));
+    });
+
+    const resumeOf = h.lanes.resumeOf.bind(h.lanes);
+    const asked = new Promise<void>((done) => {
+      h.lanes.resumeOf = (id) => {
+        done();
+        return resumeOf(id);
+      };
+    });
+    const stop = h.held.stop('s1');
+
+    await asked;
+    await new Promise((done) => setImmediate(done));
+    expect(h.flowStops).toEqual([]);
+    expect(h.kills).toEqual([]);
+    // A session whose resume spawn runs is no orphan, though the store still has it ended.
+    expect(h.held.sessions().map((one) => [one.session, one.orphan])).toEqual([['s1', false]]);
+    spawned();
+
+    expect(await stop).toEqual({ stopped: 's1' });
+    expect(h.flowStops).toEqual(['s1']);
+    expect(h.kills).toEqual([]);
+    expect(h.logs.some((line) => line.startsWith('stopped orphaned held session'))).toBe(false);
+  });
+});
+
+describe("a held session in the page's console (architecture.md § Web page)", () => {
+  const handlers = { onSize: () => undefined, onData: () => undefined, onReplayed: () => undefined, onExit: () => undefined, onClose: () => undefined };
+
+  it('types through the connected holder only when it serves write', async () => {
+    const h = harness([session({})]);
+
+    expect(h.held.cannotType()).toBeNull();
+    h.link.connected = connection(h.entries);
+
+    const cannotType = h.held.cannotType();
+
+    expect(cannotType).toMatch(/^The terminal holder is from an older build and cannot accept messages from Switchboard\. Open the session in a terminal to type there\. To update it, run \S+ "[^"]+\/\.switchboard\/server\.js" holder stop --all, review the sessions listed, then run it again with --yes; those sessions will stop\.$/);
+    expect(h.held.holder()).toMatchObject({ protocol: 1 });
+    await expect(h.held.write('s1', 'x')).rejects.toThrow(new NotWritten(cannotType!));
+  });
+
+  it('shows a held session and resizes it only through a holder that serves view', async () => {
+    const h = harness([session({})]);
+
+    h.link.connected = connection(h.entries);
+    h.link.found = { holder: h.link.connected };
+    h.link.record = { port: 4100, token: TOKEN };
+
+    await expect(h.held.view('s1', handlers)).rejects.toThrow(/^The terminal holder is from an older build and cannot show the session's console here\. Open the session in a terminal\. To update it, run .* holder stop --all/);
+    await expect(h.held.size('s1', 100, 30)).rejects.toBeInstanceOf(NotWritten);
+  });
+
+  it('streams a held session over its own view connection, and resizes and types with a key through the holder', async () => {
+    const h = harness([session({})]);
+    const calls: string[] = [];
+    const fake = createServer((socket) => {
+      let buffer = '';
+
+      sockets.add(socket);
+      socket.on('data', (chunk) => {
+        buffer += chunk.toString('utf8');
+
+        for (let index = buffer.indexOf('\n'); index !== -1; index = buffer.indexOf('\n')) {
+          const message = JSON.parse(buffer.slice(0, index)) as { type: string; token?: string; session?: string };
+
+          buffer = buffer.slice(index + 1);
+          calls.push(message.type === 'hello' ? `hello ${message.token}` : `${message.type} ${message.session}`);
+
+          if (message.type === 'hello') {
+            socket.write(JSON.stringify({ type: 'welcome', protocol: 1, build: 'b', pid: 4243, features: ['snapshot', 'write', 'view'] }) + '\n');
+          } else if (message.type === 'view') {
+            for (const line of [{ type: 'resized', cols: 80, rows: 24 }, { type: 'replay', data: 'screen' }, { type: 'replayed' }, { type: 'output', data: 'more' }, { type: 'exited', exitCode: 0 }]) {
+              socket.write(JSON.stringify(line) + '\n');
+            }
+
+            socket.end();
+          }
+        }
+      });
+    });
+
+    servers.push(fake);
+    await new Promise<void>((done) => fake.listen(0, '127.0.0.1', done));
+
+    const holder: HolderConnection = {
+      ...connection(h.entries, ['snapshot', 'write', 'view']),
+      write: async (id, data, key, ifRev) => {
+        calls.push(`write ${id} ${data} ${String(key)}${ifRev === undefined ? '' : ` if ${ifRev}`}`);
+        return { rev: 1 };
+      },
+      size: async (id, cols, rows) => {
+        calls.push(`size ${id} ${cols}x${rows}`);
+        return { rev: 1 };
+      },
+    };
+
+    h.link.connected = holder;
+    h.link.found = { holder };
+    h.link.record = { port: (fake.address() as AddressInfo).port, token: TOKEN };
+
+    const seen: string[] = [];
+    const closed = new Promise<string | null>((done) => {
+      void h.held.view('s1', {
+        onSize: (cols, rows) => seen.push(`size ${cols}x${rows}`),
+        onData: (data) => seen.push(data),
+        onReplayed: () => seen.push('replayed'),
+        onExit: (exitCode) => seen.push(`exited ${String(exitCode)}`),
+        onClose: done,
+      });
+    });
+
+    expect(await closed).toBeNull();
+    expect(seen).toEqual(['size 80x24', 'screen', 'replayed', 'more', 'exited 0']);
+    await h.held.size('s1', 100, 30);
+    await h.held.write('s1', 'k', true);
+    expect(calls).toEqual([`hello ${TOKEN}`, 'view s1', 'size s1 100x30', 'write s1 k true']);
+
+    // A checked write goes unchecked to a holder from before checked-write, which would drop the check, and checked to one that serves it.
+    await h.held.write('s1', 'p', false, 5);
+    Object.assign(holder.welcome, { features: ['snapshot', 'write', 'view', 'checked-write'] });
+    await h.held.write('s1', 'q', false, 6);
+    expect(calls.slice(-2)).toEqual(['write s1 p undefined', 'write s1 q false if 6']);
+
+    // A write the client never sent delivered nothing; one whose connection closed after it was sent may have.
+    holder.write = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, undefined, true));
+    await expect(h.held.write('s1', 'k')).rejects.toBeInstanceOf(NotWritten);
+    holder.write = () => Promise.reject(new HolderError('The terminal holder closed the connection.'));
+    await expect(h.held.write('s1', 'k')).rejects.not.toBeInstanceOf(NotWritten);
+  });
+});
 
 describe('a Console terminal through its provider (PRD R107)', () => {
   it("ends a session's Console terminal on a holder Stop through the provider's own operations, which may read their object", async () => {
     const ops = new ConsoleOps('s1');
-    const { held: sessions } = held(session({}), ops);
+    const h = harness([session({ state: 'idle' })]);
 
-    expect(await sessions.stop('s1')).toEqual({ stopped: 's1' });
+    h.ops.set('s1', ops);
+    h.entries.push(entry('s1'));
+
+    expect(await h.held.stop('s1')).toEqual({ stopped: 's1' });
     expect(ops.closed).toEqual(['s1']);
+    expect(h.flowStops).toEqual([]);
   });
 
   it("ends again the Console terminal of an ended session that the holder still lists, through the provider's own operations", async () => {
     const ops = new ConsoleOps('s1');
-    const { held: sessions, tracked } = held(session({ state: 'ended' }), ops);
+    const h = harness([session({ state: 'ended' })]);
 
-    await sessions.read();
-    await Promise.all(tracked);
+    h.ops.set('s1', ops);
+    h.entries.push(entry('s1'));
+    await h.held.read();
+    await Promise.all(h.tracked.map((one) => one.done));
+    expect(h.tracked.map((one) => one.reason)).toEqual(['end']);
     expect(ops.closed).toEqual(['s1']);
+  });
+});
+
+/**
+ * A loopback holder that reads requests with the holder's own parser. `older` drops `owner` from a spawn and its list, as a holder from before
+ * the field does, since its parser builds each message from the fields it knows.
+ */
+async function loopbackHolder(older: boolean): Promise<{ port: number; kills: string[] }> {
+  const held = new Map<string, SessionEntry>();
+  const kills: string[] = [];
+  const socketServer = createServer((socket) => {
+    let buffered = '';
+
+    sockets.add(socket);
+
+    socket.on('data', (chunk) => {
+      buffered += chunk.toString('utf8');
+
+      for (let end = buffered.indexOf('\n'); end !== -1; end = buffered.indexOf('\n')) {
+        const line = buffered.slice(0, end);
+        const message = parseClientMessage(line);
+        const reply = (body: object) => socket.write(JSON.stringify(body) + '\n');
+
+        buffered = buffered.slice(end + 1);
+
+        if ('error' in message) {
+          reply({ type: 'error', message: message.error });
+        } else if (message.type === 'hello') {
+          reply({ type: 'welcome', protocol: 1, build: 'b', pid: 4243, features: ['snapshot', 'write', 'view'] });
+        } else if (message.type === 'spawn') {
+          const owner = older ? undefined : message.owner;
+
+          held.set(message.session, { session: message.session, label: message.label, ...(owner === undefined ? {} : { owner }), pid: 900, cwd: message.cwd, startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null });
+          reply({ type: 'spawned', re: message.id, session: message.session, pid: 900 });
+        } else if (message.type === 'list') {
+          reply({ type: 'sessions', re: message.id, sessions: [...held.values()] });
+        } else if (message.type === 'kill') {
+          kills.push(message.session);
+          held.delete(message.session);
+          reply({ type: 'killed', re: message.id, session: message.session, exitCode: 0 });
+        }
+      }
+    });
+  });
+
+  servers.push(socketServer);
+  await new Promise<void>((done) => socketServer.listen(0, '127.0.0.1', done));
+
+  return { port: (socketServer.address() as AddressInfo).port, kills };
+}
+
+describe('orphans across holder and server versions (architecture.md § Visibility of held sessions)', () => {
+  const NATIVE = 'aaaabbbb-0000-4000-8000-000000000000';
+  const OWNER: TerminalOwner = { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: NATIVE, role: 'agent' };
+
+  it.each([
+    ['a new holder, from owner data alone', false, 'display text', OWNER],
+    ['an older holder, which drops owner data, from the label', true, `switchboard · ad-hoc · gh 7 ${NATIVE}`, OWNER],
+    ['a terminal an older server spawned without owner data, from the label', false, `switchboard · ad-hoc · gh 7 ${NATIVE}`, undefined],
+  ])('lists and stops an orphan with %s', async (_name, older, text, owner) => {
+    const loopback = await loopbackHolder(older);
+    const spawner = await HolderClient.connect({ port: loopback.port, token: TOKEN });
+    const client = await HolderClient.connect({ port: loopback.port, token: TOKEN });
+    const h = harness();
+
+    await spawner.spawn({ session: 'o1', label: text, ...(owner === undefined ? {} : { owner }), file: 'claude', args: [], cwd: 'D:/acme', env: {}, cols: 80, rows: 24 });
+    spawner.close();
+    h.link.found = { holder: client };
+    // The orphan stop ends the process in the holder, as Claude's held-session runner does.
+    h.deps.orphans.stop = async (target) => {
+      await client.kill(target.sessionId);
+      return null;
+    };
+
+    expect((await h.held.list()).map((one) => [one.session, one.key, one.nativeSessionId, one.orphan])).toEqual([['o1', 'gh 7', NATIVE, true]]);
+    expect(await h.held.stop(NATIVE.slice(0, 8))).toEqual({ stopped: 'o1' });
+    expect(loopback.kills).toEqual(['o1']);
+    expect(await h.held.list()).toEqual([]);
+    client.close();
   });
 });

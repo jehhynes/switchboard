@@ -1,5 +1,4 @@
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { ATTACH_RESERVATION_MS, ExternalSessionRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
@@ -7,9 +6,8 @@ import type { RosterEntry } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, SESSION_ENDED, Store } from '@switchboard/core';
-import { HolderError, recordPath } from '@switchboard/holder';
-import type { SessionEntry, TerminalOwner } from '@switchboard/holder';
-import { NotWritten } from '@switchboard/conversation';
+import { recordPath } from '@switchboard/holder';
+import type { SessionEntry } from '@switchboard/holder';
 import { markOf } from '@switchboard/core/group';
 import type { ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, PullRequestStatus, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -822,136 +820,11 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       context.runtime.stop();
     });
 
-    it('types through the connected holder only when it serves write', async () => {
-      const context = await attaching(resumer());
-
-      expect(context.runtime.held.cannotType()).toBeNull();
-      await context.runtime.readRoster();
-
-      const cannotType = context.runtime.held.cannotType();
-
-      expect(cannotType).toMatch(/^The terminal holder is from an older build and cannot accept messages from Switchboard\. Open the session in a terminal to type there\. To update it, run \S+ "[^"]+\/\.switchboard\/server\.js" holder stop --all, review the sessions listed, then run it again with --yes; those sessions will stop\.$/);
-      expect(context.runtime.held.holder()).toMatchObject({ protocol: 1 });
-      await expect(context.runtime.held.write('s1', 'x')).rejects.toThrow(new NotWritten(cannotType!));
-      context.runtime.stop();
-    });
-
-    it("shows a held session in the page's console and resizes it only through a holder that serves view", async () => {
-      const context = await attaching(resumer());
-
-      await context.runtime.readRoster();
-
-      const handlers = { onSize: () => undefined, onData: () => undefined, onReplayed: () => undefined, onExit: () => undefined, onClose: () => undefined };
-
-      await expect(context.runtime.held.view('s1', handlers)).rejects.toThrow(/^The terminal holder is from an older build and cannot show the session's console here\. Open the session in a terminal\. To update it, run .* holder stop --all/);
-      await expect(context.runtime.held.size('s1', 100, 30)).rejects.toBeInstanceOf(NotWritten);
-      context.runtime.stop();
-    });
-
-    it("streams a held session to the page's console over its own view connection, and resizes and types with a key through the holder", async () => {
-      const context = await attaching(resumer());
-      const calls: string[] = [];
-      const fake = createNetServer((socket) => {
-        let buffer = '';
-
-        socket.on('data', (chunk) => {
-          buffer += chunk.toString('utf8');
-
-          for (let index = buffer.indexOf('\n'); index !== -1; index = buffer.indexOf('\n')) {
-            const message = JSON.parse(buffer.slice(0, index)) as { type: string; token?: string; session?: string };
-
-            buffer = buffer.slice(index + 1);
-            calls.push(message.type === 'hello' ? `hello ${message.token}` : `${message.type} ${message.session}`);
-
-            if (message.type === 'hello') {
-              socket.write(JSON.stringify({ type: 'welcome', protocol: 1, build: 'b', pid: 4243, features: ['snapshot', 'write', 'view'] }) + '\n');
-            } else if (message.type === 'view') {
-              for (const line of [{ type: 'resized', cols: 80, rows: 24 }, { type: 'replay', data: 'screen' }, { type: 'replayed' }, { type: 'output', data: 'more' }, { type: 'exited', exitCode: 0 }]) {
-                socket.write(JSON.stringify(line) + '\n');
-              }
-
-              socket.end();
-            }
-          }
-        });
-      });
-
-      await new Promise<void>((done) => fake.listen(0, '127.0.0.1', done));
-      writeFileSync(recordPath(join(home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: (fake.address() as { port: number }).port, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
-      context.runtime.stop();
-
-      const connection: HolderConnection = {
-        welcome: { protocol: 1, build: 'b', pid: 4243, features: ['snapshot', 'write', 'view'] },
-        compatible: true,
-        spawn: async () => ({ session: 's', pid: 1 }),
-        list: async () => context.entries,
-        kill: async () => 0,
-        screen: async () => ({ head: '', text: '' }),
-        write: async (session, data, key, ifRev) => {
-          calls.push(`write ${session} ${data} ${String(key)}${ifRev === undefined ? '' : ` if ${ifRev}`}`);
-          return { rev: 1 };
-        },
-        size: async (session, cols, rows) => {
-          calls.push(`size ${session} ${cols}x${rows}`);
-          return { rev: 1 };
-        },
-        shutdown: async () => {},
-        onClose: () => {},
-        close: () => {},
-      };
-      const viewing = setup(config({ installHooks: true }), () => T0, { claude: fakeRunner(), codeMode: resumer() }, new FakeCodex(), {}, { holder: { connect: async () => connection, lockHeld: async () => true } });
-      const seen: string[] = [];
-      const closed = new Promise<string | null>((done) => {
-        void viewing.runtime.held.view('s1', {
-          onSize: (cols, rows) => seen.push(`size ${cols}x${rows}`),
-          onData: (data) => seen.push(data),
-          onReplayed: () => seen.push('replayed'),
-          onExit: (exitCode) => seen.push(`exited ${String(exitCode)}`),
-          onClose: done,
-        });
-      });
-
-      expect(await closed).toBeNull();
-      expect(seen).toEqual(['size 80x24', 'screen', 'replayed', 'more', 'exited 0']);
-      await viewing.runtime.held.size('s1', 100, 30);
-      await viewing.runtime.held.write('s1', 'k', true);
-      expect(calls).toEqual(['hello holder-token', 'view s1', 'size s1 100x30', 'write s1 k true']);
-
-      // A checked write goes unchecked to a holder from before checked-write, which would drop the check, and checked to one that serves it.
-      await viewing.runtime.held.write('s1', 'p', false, 5);
-      Object.assign(connection.welcome, { features: ['snapshot', 'write', 'view', 'checked-write'] });
-      await viewing.runtime.held.write('s1', 'q', false, 6);
-      expect(calls.slice(-2)).toEqual(['write s1 p undefined', 'write s1 q false if 6']);
-
-      // A write the client never sent delivered nothing; one whose connection closed after it was sent may have.
-      connection.write = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, undefined, true));
-      await expect(viewing.runtime.held.write('s1', 'k')).rejects.toBeInstanceOf(NotWritten);
-      connection.write = () => Promise.reject(new HolderError('The terminal holder closed the connection.'));
-      await expect(viewing.runtime.held.write('s1', 'k')).rejects.not.toBeInstanceOf(NotWritten);
-      viewing.runtime.stop();
-      await new Promise((done) => fake.close(done));
-    });
+    // How the runtime wires the held sessions to the roster read, the flow, the Code Mode runner and the snapshot; heldSessions.test.ts covers the rest.
     describe('held sessions (PRD R94)', () => {
-      const CLAUDE = '9273f594-1111-4222-8333-444455556666';
       const label = (key: string, native: string) => `switchboard · ad-hoc · ${key} ${native}`;
 
-      it('lists the holder\'s sessions joined with the store, orphans first, and logs each orphan once', async () => {
-        const context = await attaching(resumer());
-
-        context.store.sessions.updateSession('s1', { nativeSessionId: CLAUDE });
-        context.entries.splice(0, 1, { ...held('s1'), label: label('adhoc 1', 'old-native'), lastInputAt: T0 + 5, lastOutputAt: T0 + 9, clients: 2, memoryBytes: 300 * 1024 * 1024 }, { ...held('gone-1'), label: label('gh 7', 'aaaabbbb-0000') });
-        await context.runtime.readRoster();
-        await context.runtime.readRoster();
-
-        expect(context.runtime.snapshot().held).toEqual([
-          { session: 'gone-1', label: label('gh 7', 'aaaabbbb-0000'), workItemId: null, key: 'gh 7', nativeSessionId: 'aaaabbbb-0000', cwd: 'D:/git/widgets', state: 'live', idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: true },
-          { session: 's1', label: label('adhoc 1', 'old-native'), workItemId: 1, key: 'adhoc 1', nativeSessionId: CLAUDE, cwd: 'D:/git/widgets', state: 'running', idleSince: T0 + 9, memoryBytes: 300 * 1024 * 1024, clients: 2, exitedAt: null, exitCode: null, orphan: false },
-        ]);
-        expect(context.logs.filter((line) => line.startsWith('held session'))).toEqual([`held session gone-1 has no work item: ${label('gh 7', 'aaaabbbb-0000')}`]);
-        context.runtime.stop();
-      });
-
-      it('shows the idle time the roster read measured for a known session, and the holder\'s own activity for an orphan (PRD R95)', async () => {
+      it('shows the idle time the roster read measured for a known session, and the holder\'s own activity for an orphan, and reads the list with no active session left (PRD R95)', async () => {
         const context = await attaching(resumer({ observe: async (sessions) => ({ sessions: sessions.map((one) => ({ sessionId: one.id, state: 'running' as const, detail: null, interactive: false })), idle: [], idleSince: Object.fromEntries(sessions.map((one) => [one.id, T0 + 3])) }) }));
 
         context.entries.splice(0, 1, { ...held('s1'), lastOutputAt: T0 + 9 }, { ...held('gone-1'), lastOutputAt: T0 + 7 });
@@ -959,69 +832,14 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         await context.runtime.readRoster();
 
         expect((context.runtime.snapshot().held ?? []).map((one) => [one.session, one.idleSince])).toEqual([['gone-1', T0 + 7], ['s1', T0 + 3]]);
-        context.runtime.stop();
-      });
 
-      it('counts an ended session still live as an orphan, but not an older session whose end waits, nor an exited one', async () => {
-        const context = await attaching(resumer());
-
-        context.runtime.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
-        await context.activity.settled();
-        context.store.sessions.updateSession('s2', { codeMode: true, state: 'ended', endedAt: T0, released: true });
-        context.store.sessions.updateSession('s1', { state: 'idle', releasing: true });
-        context.entries.splice(0, 1, held('s1'), held('s2'), held('s3', true));
-
-        expect((await context.runtime.held.list()).map((one) => [one.session, one.orphan, one.state])).toEqual([
-          ['s2', true, 'live'],
-          ['s1', false, 'idle'],
-          ['s3', false, 'exited'],
-        ]);
-        context.runtime.stop();
-      });
-
-      it('reads the list with no active Code Mode session, keeps it when a read fails, and empties it once the holder is gone', async () => {
-        const context = await attaching(resumer());
-        const connection = await context.runtime['holder'].find(false);
-        let closed = (): void => {};
-        let fail: string | null = null;
-
-        if (!('holder' in connection)) {
-          throw new Error('no holder');
-        }
-
-        connection.holder.onClose = (listener) => (closed = listener);
-        connection.holder.list = async () => (fail === null ? context.entries : Promise.reject(new Error(fail)));
+        // With no active session left, a roster read still reads the holder's list, so the orphans of a reset store show.
         context.runtime.send({ type: 'delete', workItemId: 1 });
         await context.activity.settled();
-        context.runtime['holder'].close();
-        context.entries.splice(0, 1, held('s9'));
-
+        context.entries.splice(0, context.entries.length, held('s9'));
         await context.runtime.readRoster();
         expect(context.runtime.snapshot().held?.map((one) => one.session)).toEqual(['s9']);
-
-        fail = 'The terminal holder did not answer.';
-        await context.runtime.readRoster();
-        await context.runtime.readRoster();
-        expect(context.runtime.snapshot().held?.map((one) => one.session)).toEqual(['s9']);
-        expect(context.logs.filter((line) => line.startsWith('held session list failed'))).toEqual(['held session list failed: The terminal holder did not answer.']);
-
-        context.runtime['holder']['deps'].connect = async () => Promise.reject(new Error('refused'));
-        context.runtime['holder']['deps'].lockHeld = async () => false;
-        closed();
-        await context.runtime.readRoster();
-        expect(context.runtime.snapshot().held).toBeUndefined();
         context.runtime.stop();
-      });
-
-      it('never connects without a holder record', async () => {
-        const connect = vi.fn(async () => Promise.reject(new Error('no holder')));
-        const { runtime } = setup(config({ installHooks: true }), () => T0, { claude: fakeRunner(), codeMode: resumer() }, new FakeCodex(), {}, { holder: { connect, lockHeld: async () => false } });
-
-        expect(await runtime.held.list()).toEqual([]);
-        await runtime.readRoster();
-        expect(connect).not.toHaveBeenCalled();
-        expect(runtime.snapshot().held).toBeUndefined();
-        runtime.stop();
       });
 
       describe('restart (architecture.md § Restarting the holder)', () => {
@@ -1081,87 +899,6 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
           expect(context.logs).toContain('holder restart: session s2 did not resume: Claude Code did not start.');
           context.runtime.stop();
         });
-
-        it('resumes the stopped sessions in the old holder when it still holds a session after 3 rounds', async () => {
-          install();
-
-          const codeMode = resumer();
-          const context = await attaching(codeMode);
-          let restarts = 0;
-
-          codeMode.stop = async () => {
-            context.entries.splice(0, context.entries.length);
-            return null;
-          };
-          await context.runtime.readRoster();
-
-          const holder = context.runtime['holder'];
-
-          holder.restart = async () => {
-            restarts += 1;
-            return { live: ['late-1'] };
-          };
-
-          expect(context.runtime.held.restart()).toBeNull();
-          await context.activity.settled();
-
-          expect(restarts).toBe(3);
-          expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle' });
-          expect(context.runtime.snapshot().holder?.restart).toMatchObject({ state: 'done', resumed: 1, failed: [], error: 'The terminal holder still holds 1 live session (late-1), so it was not ended.' });
-          context.runtime.stop();
-        });
-
-        it('refuses with no holder connected, and for a holder of the installed build', async () => {
-          const context = await attaching(resumer());
-
-          expect(context.runtime.held.restart()).toBe('No terminal holder is running.');
-          expect(context.runtime.held.state()).toBeNull();
-
-          install();
-          await context.runtime.readRoster();
-
-          const connection = await context.runtime['holder'].find(false);
-
-          if (!('holder' in connection)) {
-            throw new Error('no holder');
-          }
-
-          Object.assign(connection.holder.welcome, { build: INSTALLED, features: ['snapshot', 'write', 'view', 'checked-write'] });
-          expect(context.runtime.held.state()).toEqual({ build: INSTALLED, installed: INSTALLED, older: false, restart: null });
-          expect(context.runtime.held.restart()).toBe('The terminal holder already runs the installed build.');
-          context.runtime.stop();
-        });
-      });
-
-      it('stops an active held session through the flow by its Switchboard ID, Claude ID, a retired ID or 8 characters of one', async () => {
-        for (const id of ['s1', CLAUDE, 'retired-claude-id', CLAUDE.slice(0, 8)]) {
-          const codeMode = resumer();
-          const context = await attaching(codeMode);
-
-          context.store.sessions.updateSession('s1', { nativeSessionId: CLAUDE, retiredIds: ['retired-claude-id'] });
-
-          expect(await context.runtime.held.stop(id)).toEqual({ stopped: 's1' });
-          expect(codeMode.stops).toEqual(['s1']);
-          expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: 'Stopped by you.' });
-          expect(context.store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
-          context.runtime.stop();
-        }
-      });
-
-      it('refuses an unknown ID, a prefix of several sessions, an exited session and a failed stop', async () => {
-        const codeMode = resumer({ stop: async () => ({ error: 'The process did not exit.' }) });
-        const context = await attaching(codeMode);
-
-        context.store.sessions.updateSession('s1', { nativeSessionId: CLAUDE });
-        context.entries.push({ ...held('o1'), label: label('gh 7', `${CLAUDE.slice(0, 8)}-other`) }, held('x1', true));
-
-        expect(await context.runtime.held.stop('nope')).toEqual({ refused: 'No held session nope.', status: 404 });
-        expect(await context.runtime.held.stop(CLAUDE.slice(0, 8))).toEqual({ refused: `${CLAUDE.slice(0, 8)} matches more than one held session: o1, s1.`, status: 409 });
-        expect(await context.runtime.held.stop('x1')).toEqual({ refused: 'Held session x1 has exited.', status: 409 });
-        expect(await context.runtime.held.stop('s1')).toEqual({ refused: 'Stop failed: The process did not exit.', status: 409 });
-        expect(await context.runtime.held.stop('o1')).toEqual({ refused: 'Stop failed: The process did not exit.', status: 409 });
-        expect(context.store.sessions.session('s1')).toMatchObject({ state: 'running' });
-        context.runtime.stop();
       });
 
       it('ends an orphan in the holder directly and logs it', async () => {
@@ -1174,69 +911,6 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         expect(codeMode.stops).toEqual(['o1']);
         expect(context.logs).toContain(`stopped orphaned held session o1: ${label('gh 7', 'n')}`);
         expect(context.store.sessions.session('s1')).toMatchObject({ state: 'running' });
-        context.runtime.stop();
-      });
-
-      it.each([
-        ['a new holder', { label: 'display text', owner: { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: 'aaaabbbb-0000', role: 'agent' } }],
-        ['an older holder, which lists no owner', { label: label('gh 7', 'aaaabbbb-0000') }],
-        ['owner data with a field of the wrong type', { label: label('gh 7', 'aaaabbbb-0000'), owner: { session: 'o1', workItemId: 7, key: 7, nativeSessionId: 'other', role: 'agent' } as unknown as TerminalOwner }],
-      ])('lists and stops an orphan from %s by its key and agent session ID', async (_name, fields) => {
-        const codeMode = resumer();
-        const context = await attaching(codeMode);
-
-        context.entries.push({ ...held('o1'), ...fields });
-
-        expect((await context.runtime.held.list()).filter((one) => one.orphan).map((one) => [one.session, one.key, one.nativeSessionId, one.workItemId])).toEqual([['o1', 'gh 7', 'aaaabbbb-0000', null]]);
-        expect(await context.runtime.held.stop('aaaabbbb')).toEqual({ stopped: 'o1' });
-        expect(codeMode.stops).toEqual(['o1']);
-        expect(context.store.sessions.session('s1')).toMatchObject({ state: 'running' });
-        context.runtime.stop();
-      });
-
-      it('takes the key and agent session ID from owner data over the label', async () => {
-        const context = await attaching(resumer());
-
-        context.entries.push({ ...held('o1'), label: ' aaaabbbb-0000', owner: { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: 'ccccdddd-0000', role: 'agent' } });
-
-        expect((await context.runtime.held.list()).find((one) => one.session === 'o1')).toMatchObject({ key: 'gh 7', nativeSessionId: 'ccccdddd-0000', orphan: true });
-        expect(await context.runtime.held.stop('aaaabbbb')).toEqual({ refused: 'No held session aaaabbbb.', status: 404 });
-        context.runtime.stop();
-      });
-
-      it('waits for a resume in progress, then stops the resumed session through the flow', async () => {
-        let spawn = (): void => {};
-        const codeMode = resumer();
-        const context = await attaching(codeMode);
-        const resumeHeld = codeMode.resumeHeld!;
-
-        endIt(context);
-        codeMode.resumeHeld = async (...args) => {
-          context.entries.splice(0, 1, held('s1'));
-          await new Promise<void>((done) => (spawn = done));
-          return resumeHeld(...args);
-        };
-        codeMode.stop = async (target) => {
-          codeMode.stops.push(target.sessionId);
-          context.entries.splice(0, 1, held('s1', true));
-          return null;
-        };
-
-        const attach = attachTo(context, 's1');
-
-        await vi.waitFor(() => expect(context.runtime['lanes'].isResuming('s1')).toBe(true));
-
-        const stop = context.runtime.held.stop('s1');
-
-        await new Promise((done) => setTimeout(done, 10));
-        expect(codeMode.stops).toEqual([]);
-        spawn();
-
-        expect(await attach).toEqual(HOLDER);
-        expect(await stop).toEqual({ stopped: 's1' });
-        expect(codeMode.stops).toEqual(['s1']);
-        expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: 'Stopped by you.' });
-        expect(context.logs.some((line) => line.startsWith('stopped orphaned held session'))).toBe(false);
         context.runtime.stop();
       });
 

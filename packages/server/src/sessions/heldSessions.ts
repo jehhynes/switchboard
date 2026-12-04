@@ -1,4 +1,4 @@
-import type { LogLevel, Session, SessionOps, StopFailure, Store } from '@switchboard/core';
+import type { LogLevel, Session, SessionOps, SessionRunner, Store } from '@switchboard/core';
 import { existsSync } from 'node:fs';
 import { HolderError, Viewer, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
@@ -41,8 +41,8 @@ export interface HeldSessionsDeps {
   ops(session: Session): SessionOps;
   /** Stops an active session through the flow, as Stop does; why not, or null. */
   stop(session: Session): string | null;
-  /** Ends a held process no active session holds, as for any held session's stop. */
-  kill(sessionId: string, shortId: string | null): Promise<StopFailure | null>;
+  /** Ends the held process of an orphan in the holder, as for any held session's stop. */
+  orphans: Pick<SessionRunner, 'stop'>;
   /** Runs `work` as an operation the restart and stop wait for, as a session's end when `reason` is `end`. */
   track(reason: 'end' | 'restart', work: () => Promise<void>): void;
   /** The held sessions or the holder's state changed, so the web page needs a new snapshot. */
@@ -469,7 +469,7 @@ export class HeldSessions {
     }
 
     // An attach of the session waits for the kill, as for any stop of a held session.
-    const stopping = this.deps.kill(found.session, session?.shortId ?? null);
+    const stopping = this.deps.orphans.stop({ sessionId: found.session, shortId: session?.shortId ?? null }, 'operator');
 
     await this.deps.lanes.end(found.session, ENDING, async () => {
       await stopping;

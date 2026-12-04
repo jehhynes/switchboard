@@ -358,7 +358,7 @@ export class Runtime {
       lanes: this.lanes,
       ops: (session) => this.sessionOps(session),
       stop: (session) => this.send({ type: 'stop', workItemId: session.workItemId, sessionId: session.id }).refused,
-      kill: (sessionId, shortId) => this.runners.codeMode.stop({ sessionId, shortId }, 'operator'),
+      orphans: this.runners.codeMode,
       track: (reason, work) => this.track(reason === 'end' ? ENDING : 'the terminal holder is restarting', work),
       changed: () => this.changed(),
       now: deps.now,
