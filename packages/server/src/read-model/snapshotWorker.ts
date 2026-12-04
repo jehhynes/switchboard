@@ -3,6 +3,7 @@ import type { MessagePort } from 'node:worker_threads';
 import { Store } from '@switchboard/core';
 import type { ProviderDeclarations } from '@switchboard/core';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
+import type { WorkActions } from '../work-item-actions/workActions.js';
 import { listView } from './listView.js';
 import { buildSnapshot } from './snapshot.js';
 import type { SnapshotInputs } from './snapshot.js';
@@ -25,10 +26,10 @@ export interface SnapshotRequest {
 export type SnapshotReply = { id: number; snapshot: string; list: string } | { id: number; error: string };
 
 /**
- * Answers each request on the port with a snapshot built from a read-only store and the inputs it carries, its sessions shown by `providers` and
- * its links named by `linkKinds`.
+ * Answers each request on the port with a snapshot built from a read-only store and the inputs it carries, its sessions shown by `providers`,
+ * its links named by `linkKinds` and its rows offering `actions`.
  */
-export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, data: SnapshotWorkerData, providers: ProviderDeclarations, linkKinds: LinkKinds): void {
+export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, data: SnapshotWorkerData, providers: ProviderDeclarations, linkKinds: LinkKinds, actions: WorkActions): void {
   let store: Store | null = null;
 
   port.on('message', (request: SnapshotRequest) => {
@@ -39,7 +40,7 @@ export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, da
       // One read transaction, so a commit on the main thread between two queries cannot mix two states.
       const snapshot = reader.readTransaction(() => buildSnapshot(reader, request.inputs, providers));
 
-      port.postMessage({ id: request.id, snapshot: JSON.stringify(snapshot), list: JSON.stringify(listView(snapshot, request.inputs.now, data.windows, linkKinds)) } satisfies SnapshotReply);
+      port.postMessage({ id: request.id, snapshot: JSON.stringify(snapshot), list: JSON.stringify(listView(snapshot, request.inputs.now, data.windows, linkKinds, actions)) } satisfies SnapshotReply);
     } catch (error) {
       port.postMessage({ id: request.id, error: error instanceof Error ? error.message : String(error) } satisfies SnapshotReply);
     }
@@ -51,7 +52,7 @@ export function isSnapshotWorker(): boolean {
   return parentPort !== null && (workerData as Partial<SnapshotWorkerData> | null)?.kind === 'snapshot';
 }
 
-/** The snapshot worker's entry, with the providers and link kinds the server registers. */
-export function runSnapshotWorker(providers: ProviderDeclarations, linkKinds: LinkKinds): void {
-  serveSnapshots(parentPort!, workerData as SnapshotWorkerData, providers, linkKinds);
+/** The snapshot worker's entry, with the providers, link kinds and work item actions the server registers. */
+export function runSnapshotWorker(providers: ProviderDeclarations, linkKinds: LinkKinds, actions: WorkActions): void {
+  serveSnapshots(parentPort!, workerData as SnapshotWorkerData, providers, linkKinds, actions);
 }

@@ -1,7 +1,6 @@
-import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, ownPrompt, retries, reviewOrder, triageLabel, turnOf, waitsOnQuestion } from '@switchboard/core/group';
+import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, reviewOrder, triageLabel, turnOf, waitsOnQuestion } from '@switchboard/core/group';
 import type { FlowEvent, TicketBlocker } from '@switchboard/core';
 import { builtInSource, folderKey } from '@switchboard/core/builtInSources';
-import type { RowActionId } from '@switchboard/core/rowRoutes';
 import { waitsOnLimit } from '@switchboard/core/limit';
 import { knownLinkView } from '@switchboard/core/linkKinds';
 import type { LinkContext, LinkKinds } from '@switchboard/core/linkKinds';
@@ -66,162 +65,8 @@ export type RowOperatorEvent =
   | (Omit<Extract<FlowEvent, { type: 'snooze' }>, 'until'> & { until?: number | null })
   | (Omit<Extract<FlowEvent, { type: 'comment' }>, 'text'> & { text?: string });
 
-type ControlMessage =
-  | { type: 'action'; action: RowOperatorEvent }
-  | ({ type: 'copy' | 'changes' | 'terminal' | 'history'; action?: never } & Record<string, unknown>);
-
-export interface Control {
-  /** The ID the page runs the control by, which every control whose message is a flow action has; its label is presentation. */
-  id?: RowActionId;
-  label: string;
-  icon: ControlIcon;
-  /** The message the button posts. */
-  message: ControlMessage;
-  /** A question the page asks before it runs the control, with its detail and the label of the button that goes ahead. */
-  confirm?: { question: string; detail: string; action: string };
-  /**
-   * A text the page asks for before it runs the control, set as the action's `field`, with the label of the button that goes ahead and `text` in
-   * the box at first; with `choice`, the page also offers `values`, `value` selected, and sets a changed choice as the action's `choice.field`.
-   */
-  input?: { question: string; detail: string; field: string; action: string; text?: string; choice?: InputChoice };
-}
-
-export interface InputChoice {
-  field: string;
-  label: string;
-  value: string;
-  values: string[];
-}
-
-/**
- * Start with guidance…: Start, after the page asks for guidance that the task session's prompt ends with (PRD R77), and for the playbook when
- * there is another to choose (PRD R35).
- */
-function guidedStart(message: ControlMessage, playbook: string | null, playbooks: string[]): Control {
-  const choice = playbook !== null && playbooks.length > 1 ? { choice: { field: 'playbook', label: 'Playbook', value: playbook, values: playbooks } } : {};
-  const input = { question: 'Start with guidance', detail: "Switchboard adds your guidance to the end of the session's prompt.", field: 'guidance', action: 'Start', ...choice };
-
-  return { id: 'start-with-guidance', label: 'Start with guidance…', icon: 'comment', message, input };
-}
-
-/** Start with prompt…: Start, after the operator reads and edits the prompt of an ad-hoc or task work item, which later starts keep (PRD R77). */
-function promptedStart(message: ControlMessage, prompt: string): Control {
-  const input = { question: 'Start with prompt', detail: 'The session runs this prompt. Switchboard keeps your changes for later starts.', field: 'prompt', action: 'Start', text: prompt };
-
-  return { id: 'start-with-prompt', label: 'Start with prompt…', icon: 'edit', message, input };
-}
-
-/** Add comment…: a note on the work item, which its row shows in a tooltip on line 2 (PRD R87). */
-function commentControl(item: WorkItemView): Control {
-  const input = { question: 'Add comment', detail: 'Shown on the work item only; it is not sent to the ticket.', field: 'text', action: 'Add' };
-
-  return { id: 'comment', label: 'Add comment…', icon: 'comment', message: { type: 'action', action: { type: 'comment', workItemId: item.id } }, input };
-}
-
-/**
- * The one control a Blocked on you, Ready for review or Unstarted row shows as a button, when one applies; every control is in its right-click
- * menu.
- */
-export function mainControl(item: WorkItemView): Control | null {
-  const group = groupOf(item);
-
-  if (group === 'progress' || group === 'done') {
-    return null;
-  }
-
-  const controls = controlsOf(item);
-
-  // A prompt before the session starts, a permission prompt, or any wait of a Code Mode session is answered by attaching to it (PRD R41, R70, R95).
-  if (isStoppableSession(activeSession(item)) && waitsInTerminal(activeSession(item))) {
-    return controls.find((control) => control.message['type'] === 'terminal') ?? null;
-  }
-
-  // An ad-hoc or task work item's Start opens its prompt first (PRD R77).
-  const wanted = item.status === 'unstarted' ? (ownPrompt(item) === null ? 'start' : 'start-with-prompt') : item.status === 'awaiting-approval' ? 'approve' : retries(item) ? 'retry' : null;
-
-  return controls.find((control) => control.id === wanted) ?? null;
-}
-
-/**
- * The main control's tooltip: Approve names the prompt it runs, so the operator can read the exact command before approving (PRD R27), and a
- * terminal control names a Code Mode session, which the row does not show (PRD R22).
- */
-export function mainTitle(item: WorkItemView, control: Control): string {
-  if (control.id === 'approve' && item.approval !== null) {
-    return `Approve: runs ${item.approval.prompt}`;
-  }
-
-  const latest = item.sessions.at(-1);
-
-  return control.icon === 'terminal' && latest?.view.terminal === 'attach' ? `${control.label}: attaches to the ${latest.view.attachMode === null ? 'session in the terminal holder' : `${latest.view.attachMode} session`}` : control.label;
-}
-
-/** The controls that apply to a work item (PRD R27). */
-export function controlsOf(item: WorkItemView): Control[] {
-  const controls: Control[] = [];
-  const session = activeSession(item);
-  const action = (type: 'start' | 'approve' | 'stop' | 'retry' | 'mark-done' | 'reopen' | 'delete'): ControlMessage => ({ type: 'action', action: { type, workItemId: item.id } });
-
-  if (item.status === 'unstarted') {
-    const prompt = ownPrompt(item);
-
-    controls.push({ id: 'start', label: 'Start', icon: 'play', message: action('start') }, prompt === null ? guidedStart(action('start'), item.playbook, item.playbookChoices) : promptedStart(action('start'), prompt));
-  }
-
-  if (item.status === 'awaiting-approval') {
-    controls.push({ id: 'approve', label: 'Approve', icon: 'check', message: action('approve') });
-  }
-
-  // The page reads each paste through `row-paste` and writes it to the clipboard (PRD R60).
-  if (item.status === 'awaiting-approval' && item.pastes.length > 0) {
-    controls.push({ label: 'Copy', icon: 'copy', message: { type: 'copy', pastes: item.pastes.map(({ label, file }) => ({ label, file })) } });
-  }
-
-  // Processes an ended Code Mode session left can keep it from resuming, so Stop session ends them (PRD R95).
-  if (isStoppableSession(session) || session?.view.stopsWhileActive === true || (session === null && (item.leftovers?.length ?? 0) > 0)) {
-    controls.push({ id: 'stop', label: 'Stop session', icon: 'debug-stop', message: action('stop') });
-  }
-
-  // Retries from the step that failed, or setup that stopped at a usage limit (PRD R34, R111).
-  if (retries(item) && session === null) {
-    controls.push({ id: 'retry', label: 'Retry', icon: 'refresh', message: action('retry') });
-  }
-
-  if (item.status !== 'done') {
-    controls.push({ id: 'mark-done', label: 'Mark done', icon: 'pass', message: action('mark-done') });
-  } else if (item.reopenable) {
-    controls.push({ id: 'reopen', label: 'Reopen', icon: 'issue-reopened', message: action('reopen') });
-  }
-
-  if (item.status !== 'done' || item.ticket.snoozed) {
-    controls.push(...snoozeControls(item.ticket));
-  }
-
-  controls.push(commentControl(item));
-
-  // Runs in the item window, not the server (PRD R57).
-  if (item.worktree !== null) {
-    controls.push({ label: 'Open changes', icon: 'diff-multiple', message: { type: 'changes', path: item.worktree.path, key: shownKey(item.ticket, undefined), title: item.ticket.title } });
-  }
-
-  const terminal = terminalCommand(item);
-
-  if (terminal !== null) {
-    controls.push({ label: 'Open in terminal', icon: 'terminal', message: terminal });
-  }
-
-  // A starting session has no short ID to stop yet, except one the server holds, which it ends once its start returns (PRD R120).
-  const heldStart = session?.state === 'starting' && session.view.held;
-
-  if (session?.state !== 'starting' || heldStart) {
-    controls.push({ id: 'delete', label: 'Delete', icon: 'trash', message: action('delete'), confirm: deleteConfirm(item, heldStart || isStoppableSession(session)) });
-  }
-
-  return [...controls, historyControl(item.ticket)];
-}
-
 /** What Delete asks before it deletes the work item (PRD R120). */
-function deleteConfirm(item: WorkItemView, stops: boolean): NonNullable<Control['confirm']> {
+export function deleteConfirm(item: WorkItemView, stops: boolean): { question: string; detail: string; action: string } {
   const builtIn = builtInSource(item.ticket.source);
   const detail = [
     stops ? 'Its running session is stopped.' : null,
@@ -270,53 +115,9 @@ export function attachTerminal(ticket: { source: string; sourceKey: string; repo
   return { type: 'terminal', provider: session.provider, sessionId: session.id, cwd: session.cwd, name: shownKey(ticket, undefined), shortId: session.shortId, active: false, ...session.view.terminalFields };
 }
 
-/**
- * Move to top, Move up and Move down for a Ready for review row, from its neighbours in `order`, the group's IDs in list order, and
- * Reset position when the operator has moved it (PRD R73).
- */
-export function moveControls(item: WorkItemView, order: number[]): Control[] {
-  const index = order.indexOf(item.id);
-  const move = (after: number | null): ControlMessage => ({ type: 'action', action: { type: 'move', workItemId: item.id, after } });
-  const controls: Control[] = [];
-
-  if (index < 0) {
-    return controls;
-  }
-
-  if (index > 0) {
-    controls.push({ id: 'move-to-top', label: 'Move to top', icon: 'arrow-circle-up', message: move(null) });
-    controls.push({ id: 'move-up', label: 'Move up', icon: 'arrow-up', message: move(index > 1 ? order[index - 2]! : null) });
-  }
-
-  if (index < order.length - 1) {
-    controls.push({ id: 'move-down', label: 'Move down', icon: 'arrow-down', message: move(order[index + 1]!) });
-  }
-
-  if (item.orderAt !== null) {
-    controls.push({ id: 'reset-position', label: 'Reset position', icon: 'discard', message: { type: 'action', action: { type: 'reset-position', workItemId: item.id } } });
-  }
-
-  return controls;
-}
-
-/**
- * A pool row's controls: Start once triage has chosen a playbook, which the pick starts (PRD R48), or Triage again after a failed triage,
- * then Snooze, Unsnooze and History. `main` is the one the row shows as a button.
- */
-export function poolControls(entry: PoolView): { main: Control | null; controls: Control[] } {
-  const { ticket, triage } = entry;
-  const pickMessage: ControlMessage = { type: 'action', action: { type: 'pick', ticketId: ticket.id } };
-  const pick: Control = { id: 'start', label: 'Start', icon: 'play', message: pickMessage };
-  const again: Control = { id: 'triage-again', label: 'Triage again', icon: 'search', message: { type: 'action', action: { type: 'retriage-pool', ticketId: ticket.id } } };
-  const main = triage?.error != null ? again : triage?.playbook != null ? pick : null;
-  const guided = main === pick ? [guidedStart(pickMessage, triage?.playbook ?? null, entry.playbookChoices)] : [];
-
-  return { main, controls: [...(main === null ? [] : [main]), ...guided, ...snoozeControls(ticket), historyControl(ticket)] };
-}
-
 /** Every run the ticket has had, in a read-only document the extension opens (PRD R59). */
-function historyControl(ticket: { id: number; source: string; sourceKey: string }): Control {
-  return { label: 'History', icon: 'history', message: { type: 'history', ticketId: ticket.id, key: ticketKey(ticket) } };
+export function historyCommand(ticket: { id: number; source: string; sourceKey: string }): { type: 'history'; ticketId: number; key: string } {
+  return { type: 'history', ticketId: ticket.id, key: ticketKey(ticket) };
 }
 
 type ShownSession = WorkItemView['sessions'][number];
@@ -333,22 +134,8 @@ export function isStoppableSession(session: ShownSession | null): session is Sho
  * A wait the operator answers by attaching to the session in a terminal: a prompt before it starts (PRD R41), a permission prompt (PRD R70), or
  * any wait of a session the server holds (PRD R95).
  */
-function waitsInTerminal(session: ShownSession | null): boolean {
+export function waitsInTerminal(session: ShownSession | null): boolean {
   return session?.view.waitsOn === 'start-prompt' || session?.view.waitsOn === 'permission' || (session?.view.held === true && session.state === 'waiting');
-}
-
-/**
- * Snooze… for a ticket, and Unsnooze when it is snoozed, so a snoozed ticket can take a new wake time without waking first (PRD R49).
- * Snooze… carries no wake time or comment: the page asks for them before it runs the action.
- */
-function snoozeControls(ticket: { id: number; snoozed: boolean }): Control[] {
-  const controls: Control[] = [{ id: 'snooze', label: 'Snooze…', icon: 'clockface', message: { type: 'action', action: { type: 'snooze', ticketId: ticket.id } } }];
-
-  if (ticket.snoozed) {
-    controls.push({ id: 'unsnooze', label: 'Unsnooze', icon: 'debug-restart', message: { type: 'action', action: { type: 'restore', ticketId: ticket.id } } });
-  }
-
-  return controls;
 }
 
 /** Character caps for the texts sessions report; the contract asks for less, and a longer text is cut here with its whole in the tooltip. */

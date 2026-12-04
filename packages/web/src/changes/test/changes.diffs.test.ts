@@ -1031,7 +1031,7 @@ describe('the Changes list', () => {
     await openList();
     // It stays in the work item's Actions menu only.
     expect(root.querySelector('.changes-menu')).not.toBeNull();
-    expect(root.querySelector('.changes-menu [data-label="Open in VS Code"], .changes-open')).toBeNull();
+    expect(root.querySelector('.changes-menu [data-action="row-command"], .changes-open')).toBeNull();
   });
 
   it('says so when the diff viewer cannot load', async () => {

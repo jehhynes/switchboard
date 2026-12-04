@@ -7,7 +7,7 @@ import { RetiredExecRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createServerApp, parseAction } from '../app.js';
+import { createServerApp } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
@@ -25,6 +25,11 @@ import { LOCAL_FILES_PAIRED_ONLY } from '../files/localFiles.js';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { DONE_SEARCH } from '@switchboard/protocol/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
+import { WORK_ACTIONS } from './workActions.js';
+import { BUILT_IN_ACTIONS } from '../work-item-actions/builtInActions.js';
+import { workAction, workActionRegistry } from '../work-item-actions/workActions.js';
+import type { ActionRow } from '../work-item-actions/workActions.js';
+import { PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';
 
 /** The needs-you alerts the server shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
@@ -37,7 +42,7 @@ beforeEach(() => {
 
 /** A server on the test's home whose own close the test may call first, as a server restart does. */
 async function reopened() {
-  const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
+  const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
   const closeOnce = app.close.bind(app);
   let closing: Promise<void> | null = null;
   const close = (): Promise<void> => (closing ??= Promise.resolve(closeOnce()));
@@ -80,7 +85,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
     const other = join(temp.home, 'other');
     mkdirSync(other, { recursive: true });
-    const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
     closers.push(() => app.close());
     const page = app.page!.opened(false, false, 'sign-in-a');
     const frames: string[] = [];
@@ -204,7 +209,7 @@ describe('createServerApp', () => {
 
   it("starts the page's New session in this work item… as a new session of the work item it shows, keeping the earlier one (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
-    const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
     closers.push(() => app.close());
     const page = app.page!.opened(false, false, 'sign-in-a');
 
@@ -230,7 +235,7 @@ describe('createServerApp', () => {
   it("opens a listed row's link, runs a pool ticket's control and Open in VS Code for the page only as each row offers it now (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const opened: string[] = [];
-    const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: (url) => opened.push(url), openCode: (target) => { opened.push(`code ${target}`); } } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: (url) => opened.push(url), openCode: (target) => { opened.push(`code ${target}`); } } });
 
     closers.push(() => app.close());
     app.runtime.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/scratch', start: false });
@@ -255,7 +260,7 @@ describe('createServerApp', () => {
 
     // Open in VS Code runs on the page's selected work item; an ad-hoc work item with no session has no window to open.
     expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 'o5', workItemId: 1 })).toMatchObject({ status: 200 });
-    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen: 1, opId: 'o6', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen: 1, opId: 'o6', workItemId: 1 })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
     expect(opened).toHaveLength(1);
   });
 
@@ -274,7 +279,7 @@ describe('createServerApp', () => {
       }
       opened.push(target);
     };
-    const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: () => { throw new Error('must not open a URL'); }, openCode } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: () => { throw new Error('must not open a URL'); }, openCode } });
 
     closers.push(() => app.close());
     app.runtime.send({ type: 'adhoc', prompt: 'Fix the $5 badge', repoRoot: 'D:/scratch', start: false });
@@ -304,7 +309,7 @@ describe('createServerApp', () => {
     const selected = await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 });
     const scopeGen = (selected.body as { scopeGen: number }).scopeGen;
 
-    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c1', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 200, body: { done: true } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c1', workItemId: 1 })).toEqual({ status: 200, body: { done: true } });
     expect(opened).toHaveLength(1);
     expect(opened[0]).toMatch(/[\\/]\.switchboard[\\/]windows[\\/][^\\/]+\.code-workspace$/);
 
@@ -317,9 +322,10 @@ describe('createServerApp', () => {
     expect(workspace.settings['extensions.ignoreRecommendations']).toBe(true);
     expect(existsSync(join(temp.home, '.switchboard', 'window-queue.json'))).toBe(false);
 
-    // Open report opens on the page: never VS Code, and the local-file route reads that one draft outside the work item's folders, no other.
-    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c2', workItemId: 1, label: 'Open report' })).toEqual({ status: 409, body: { error: 'Open report shows in a tab here.' } });
-    expect(opened).toHaveLength(1);
+    // The route opens VS Code only, whatever label an earlier page sends with it.
+    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c2', workItemId: 1, label: 'Open report' })).toEqual({ status: 200, body: { done: true } });
+    expect(opened).toHaveLength(2);
+    // Open report opens on the page, where the local-file route reads that one draft outside the work item's folders, no other.
     const local = (path: string) => routeOf(app, LOCAL_FILE.path)({ path }, { key: page, remote: false });
     const outside = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };
 
@@ -350,12 +356,12 @@ describe('createServerApp', () => {
 
     // A VS Code that does not start says why.
     fail = 'Code.exe was not found beside code on PATH.';
-    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c3', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'VS Code did not start: Code.exe was not found beside code on PATH.' } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c3', workItemId: 1 })).toEqual({ status: 409, body: { error: 'VS Code did not start: Code.exe was not found beside code on PATH.' } });
 
     // Nor does one that is found but fails once it has been started, which answers 409 with the reason, not 200.
     fail = null;
     late = 'spawn C:\\VS Code\\Code.exe EACCES';
-    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c4', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'VS Code did not start: spawn C:\\VS Code\\Code.exe EACCES' } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c4', workItemId: 1 })).toEqual({ status: 409, body: { error: 'VS Code did not start: spawn C:\\VS Code\\Code.exe EACCES' } });
 
     // A repeat of an opId while VS Code is still starting waits for the same answer and starts it once, whether it starts or fails.
     late = null;
@@ -363,8 +369,8 @@ describe('createServerApp', () => {
       let settle!: (error: Error | null) => void;
       held = new Promise<void>((resolve, reject) => { settle = (error) => (error === null ? resolve() : reject(error)); });
       const before = opened.length;
-      const first = routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' });
-      const second = routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' });
+      const first = routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId, workItemId: 1 });
+      const second = routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId, workItemId: 1 });
       await until(() => (opened.length > before ? true : null));
       settle(outcome === null ? null : new Error(outcome));
       const answers = await Promise.all([first, second]);
@@ -372,7 +378,7 @@ describe('createServerApp', () => {
       expect(answers[1]).toEqual(answers[0]);
       expect(opened.length - before).toBe(1);
       // Once answered, the opId keeps its answer and starts nothing.
-      expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' })).toEqual(answers[0]);
+      expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId, workItemId: 1 })).toEqual(answers[0]);
       expect(opened.length - before).toBe(1);
     }
     held = null;
@@ -380,7 +386,7 @@ describe('createServerApp', () => {
 
   it("runs a row's control by its ID, and refuses one its row does not offer now with not-offered (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
-    const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
 
@@ -406,7 +412,7 @@ describe('createServerApp', () => {
     expect(status(1)).toBe('done');
     // Done now, it no longer offers Mark done.
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a3', workItemId: 1, id: 'mark-done' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
-    // An ID outside the declared set, and a body that names no control, do not parse.
+    // A value that is not an action ID, and a body that names no action, do not parse.
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'Reopen' })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a5', workItemId: 1 })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
 
@@ -428,9 +434,61 @@ describe('createServerApp', () => {
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a8', workItemId: 2, id: 'reopen' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.', code: 'not-offered' } });
   });
 
+  it('shows an action registered at the composition root in its menu group and runs it on a row that offers it', async () => {
+    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    const ran: Array<{ ticket: string; text: string }> = [];
+    // A plugin's action: offered on an unstarted work item only, it asks for a reason, and adds it as a comment through the flow.
+    const archive = workAction<string>('acme-archive', {
+      offer: (row) => ('item' in row && row.item.status === 'unstarted' ? { label: 'Archive…', icon: 'archive', action: 'acme-archive', group: 'state', main: false, input: { question: 'Archive', detail: 'Why it waits.', field: 'reason', action: 'Archive' } } : null),
+      input: (sent) => ((sent.text ?? '').trim() === '' ? { refused: 'Give a reason.' } : { value: sent.text!.trim() }),
+      run: (text, row: ActionRow, ports) => {
+        ran.push({ ticket: row.ticket, text });
+        return 'item' in row ? ports.send({ type: 'comment', workItemId: row.item.id, text: `Archived: ${text}` }) : 'Not a work item.';
+      },
+    });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: workActionRegistry([...BUILT_IN_ACTIONS, archive]), sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+
+    closers.push(() => app.close());
+    app.runtime.send({ type: 'adhoc', prompt: 'First', repoRoot: 'D:/scratch', start: false });
+    await app.activity.settled();
+
+    const page = app.page!.opened();
+    const listed = async () => ((await routeOf(app, PAGE_LIST.path)({ pageKey: page })).body as { groups: { rows: { workItemId: number | null; ticket: string; actions: { id: string; group: string }[] }[] }[] }).groups.flatMap((group) => group.rows).find((row) => row.workItemId === 1)!;
+
+    // The main action leads; the new one joins the state group after the built-in actions registered before it.
+    expect((await listed()).actions.map((action) => action.id)).toEqual(['start-with-prompt', 'start', 'mark-done', 'snooze', 'acme-archive', 'comment', 'delete']);
+    expect((await listed()).actions.find((action) => action.id === 'acme-archive')).toEqual({
+      id: 'acme-archive',
+      label: 'Archive…',
+      action: 'acme-archive',
+      icon: 'archive',
+      group: 'state',
+      confirm: null,
+      input: { question: 'Archive', detail: 'Why it waits.', action: 'Archive', text: null, choice: null },
+    });
+    expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 })).toMatchObject({ status: 200 });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a1', workItemId: 1, id: 'acme-archive', text: '  ' })).toEqual({ status: 409, body: { error: 'Give a reason.' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a2', workItemId: 1, id: 'acme-archive', text: ' Waits for the vendor. ' })).toEqual({ status: 200, body: { done: true } });
+    await app.activity.settled();
+    // It runs on the row as the list shows it.
+    expect(ran).toEqual([{ ticket: (await listed()).ticket, text: 'Waits for the vendor.' }]);
+
+    const reader = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+
+    expect(reader.work.commentsFor(1).map((comment) => comment.text)).toEqual(['Archived: Waits for the vendor.']);
+    reader.close();
+
+    // Once the work item is done, the row no longer offers it, and the server refuses it.
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a3', workItemId: 1, id: 'mark-done' })).toEqual({ status: 200, body: { done: true } });
+    await app.activity.settled();
+    expect((await listed()).actions.map((action) => action.id)).not.toContain('acme-archive');
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'acme-archive', text: 'Again' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+    expect(ran).toHaveLength(1);
+  });
+
   it("moves a Ready for review row for the page as a drag does, and refuses a row or a place outside Ready for review (PRD R73)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
-    const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
 

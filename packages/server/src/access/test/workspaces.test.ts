@@ -8,11 +8,12 @@ import type { ListRow } from '../../read-model/listView.js';
 import type { WorkItemView } from '../../runtime.js';
 import { item, NOW, session, snapshot } from '../../test/viewFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+import { WORK_ACTIONS } from '../../test/workActions.js';
 
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.switchboard\\windows';
 const worktree = { id: 1, ticketId: 7, path: 'D:/git/widgets/.worktrees/107-fix', branch: '107-fix', linkedBy: 'report' as const };
-const row = (entry: WorkItemView): ListRow => listView(snapshot([entry]), NOW, W, LINK_KINDS).groups.flatMap((group) => group.rows)[0]!;
+const row = (entry: WorkItemView): ListRow => listView(snapshot([entry]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
 
 describe('windowOf', () => {
 

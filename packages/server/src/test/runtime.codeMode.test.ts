@@ -19,7 +19,7 @@ import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
 import { BUILT_IN_PROVIDERS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
-import { controlsOf, doneSince } from '../read-model/rows.js';
+import { doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, claudeCopy, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession, sessionOwner, readMarkersOf } from './runtimeFixtures.js';

@@ -5,9 +5,10 @@ import { activeSession, MARK_GLYPHS, MARK_TITLES, markOf, turnOf } from '@switch
 import type { Mark } from '@switchboard/core/group';
 import { snoozeChoices, wakeText } from '@switchboard/core/snooze';
 import type { SnoozeChoice } from '@switchboard/core/snooze';
-import type { RowActionId } from '@switchboard/core/rowRoutes';
 import { linkKey, linkView, type LinkKinds, type LinkView } from '@switchboard/core/linkKinds';
 import { heldTexts } from '../sessions/held.js';
+import { offersOn } from '../work-item-actions/workActions.js';
+import type { ActionOffer, WorkActions } from '../work-item-actions/workActions.js';
 import type { HeldSession } from '../sessions/held.js';
 import { noticesOf } from './notices.js';
 import { windowOf } from '../access/workspaces.js';
@@ -17,19 +18,15 @@ import {
   age,
   CAPS,
   clip,
-  controlsOf,
   isStoppableSession,
   CONTROL_GLYPHS,
   doneBand,
+  historyCommand,
   GROUP_EMPTY,
   GROUP_TITLES,
   linkContext,
-  mainControl,
-  mainTitle,
-  moveControls,
   listGroups,
   playbookText,
-  poolControls,
   priorityTitle,
   queuedTime,
   rowKeyOf,
@@ -46,7 +43,7 @@ import {
   limitTexts,
   blockerTexts,
 } from './rows.js';
-import type { Control, RepoKeys, RowGroup, RowOperatorEvent } from './rows.js';
+import type { RepoKeys, RowGroup } from './rows.js';
 import type { PoolView, Snapshot, WorkItemView } from '../runtime.js';
 
 /** A piece of a row's third line: its text, its tooltip, and `warning` or `error` to colour it. */
@@ -142,28 +139,14 @@ export interface ListRow {
   /** The terminal app window Open in terminal opens (PRD R28); null when the row offers none. */
   terminal: SessionTerminal | null;
   /**
-   * The server controls in the right-click menu, each with its codicon glyph and the action it runs; Snooze carries no wake time.
-   * A control with `confirm` posts only after the operator confirms, such as Delete (PRD R120); one with `input` posts the text the operator
-   * enters as the action's `field`, such as Start with guidance… (PRD R77), and with `choice`, a changed choice as the action's `choice.field`,
-   * such as Start with guidance…'s playbook (PRD R35).
+   * The work item actions the row offers, in registration order, each with its ID: the menu draws them by their group, the main one as the row's
+   * button. One with `confirm` runs only after the operator confirms, such as Delete (PRD R120); one with `input` asks for its text first, such as
+   * Start with guidance… (PRD R77).
    */
-  controls: {
-    id: RowActionId;
-    label: string;
-    glyph: string;
-    action: RowOperatorEvent;
-    confirm?: { question: string; detail: string; action: string };
-    input?: NonNullable<Control['input']>;
-  }[];
-  /** The label of the control the row shows as a button, or null (PRD R27). */
-  main: string | null;
-  /** The main control's codicon glyph, shown before its label, or null. */
-  mainGlyph: string | null;
-  /** The main control's tooltip, which for Approve names the prompt it runs (PRD R27). */
-  mainTitle: string | null;
+  controls: (ActionOffer & { id: string })[];
   /** The drafted texts Copy offers on an `awaiting-approval` row (PRD R60); empty otherwise. */
   pastes: { label: string; file: string }[];
-  /** The row's controls that open something rather than run a server action, each with its message: Open changes, History, Open report. */
+  /** What the row opens rather than runs on the server, each with its message: Open changes, History, Open report. */
   commands: { label: string; glyph: string; command: Record<string, unknown> }[];
   /** What the search box matches: the title, key, linked pull requests and issues, playbook, group and branch (PRD R63, R71). */
   search: string;
@@ -217,8 +200,11 @@ export interface ListView {
   held?: HeldRow[];
 }
 
-/** The rows by group and in list order, as texts the list draws without rules of its own (PRD R27, R71); links are named by `linkKinds`. */
-export function listView(snapshot: Snapshot, now: number, windows: string, linkKinds: LinkKinds): ListView {
+/**
+ * The rows by group and in list order, as texts the list draws without rules of its own (PRD R27, R71); links are named by `linkKinds`, and each
+ * row offers those of `actions` that apply to it.
+ */
+export function listView(snapshot: Snapshot, now: number, windows: string, linkKinds: LinkKinds, actions: WorkActions): ListView {
   const groups = listGroups(snapshot);
   const keys: RowGroup[] = [
     'review',
@@ -231,7 +217,7 @@ export function listView(snapshot: Snapshot, now: number, windows: string, linkK
   const order = groups.review.map((entry) => (entry as WorkItemView).id);
   // Done is sorted newest first, so each band's rows are consecutive.
   const row = (group: RowGroup) => (entry: WorkItemView | PoolView) =>
-    listRow(snapshot, entry, group, now, windows, group === 'review' ? order : null, group === 'done' && 'status' in entry ? doneBand(entry.doneAt ?? entry.createdAt, now) : null, linkKinds);
+    listRow(snapshot, entry, group, now, windows, group === 'review' ? order : null, group === 'done' && 'status' in entry ? doneBand(entry.doneAt ?? entry.createdAt, now) : null, linkKinds, actions);
 
   return {
     ...noticesOf(snapshot),
@@ -250,12 +236,17 @@ export function searchText(entry: Pick<WorkItemView, 'ticket' | 'links' | 'statu
   return [entry.ticket.title, searchDescription(entry as WorkItemView | PoolView, group, snapshot.namespaces, linkKinds, snapshot.repoKeys), 'status' in entry ? (entry.worktree?.branch ?? '') : ''].filter((part) => part !== '').join(' · ');
 }
 
-/** A row of `group` as the list draws it; `order` is Ready for review's IDs in list order when the row is in that group. */
-export function listRow(snapshot: Snapshot, entry: WorkItemView | PoolView, group: RowGroup, now: number, windows: string, order: number[] | null, band: string | null, linkKinds: LinkKinds): ListRow {
+/**
+ * A row of `group` as the list draws it, with the `actions` it offers; `order` is Ready for review's IDs in list order when the row is in that
+ * group.
+ */
+export function listRow(snapshot: Snapshot, entry: WorkItemView | PoolView, group: RowGroup, now: number, windows: string, order: number[] | null, band: string | null, linkKinds: LinkKinds, actions: WorkActions): ListRow {
   const kind = snapshot.sourceStates.find((source) => source.name === entry.ticket.source)?.kind;
   const shown = 'status' in entry ? itemRow(entry, now, snapshot.namespaces, windows, order, snapshot.repoKeys) : poolRow(entry, now, snapshot.namespaces);
+  const ticket = shownKey(entry.ticket, snapshot.repoKeys);
+  const controls = offersOn(actions, 'status' in entry ? { item: entry, order, ticket } : { pool: entry, ticket });
 
-  return { ...shown, ticket: shownKey(entry.ticket, snapshot.repoKeys), ticketNumber: shownNumber(entry.ticket, snapshot.repoKeys), sourceKind: kind ?? entry.ticket.source, search: searchText(entry, group, snapshot, linkKinds), links: linksOf(entry, linkKinds, snapshot.repoKeys, snapshot.pullRequests), returned: entry.returned, comment: 'status' in entry ? commentOf(entry) : null, band };
+  return { ...shown, ticket, controls, ticketNumber: shownNumber(entry.ticket, snapshot.repoKeys), sourceKind: kind ?? entry.ticket.source, search: searchText(entry, group, snapshot, linkKinds), links: linksOf(entry, linkKinds, snapshot.repoKeys, snapshot.pullRequests), returned: entry.returned, comment: 'status' in entry ? commentOf(entry) : null, band };
 }
 
 function heldRow(snapshot: Snapshot, one: HeldSession, now: number, windows: string): HeldRow {
@@ -300,12 +291,10 @@ export function sourceGroups(states: Snapshot['sourceStates']): SourceGroup[] {
 }
 
 /** A work item's row; `order` is Ready for review's IDs in list order when the row is in that group, for its Move controls. */
-function itemRow(item: WorkItemView, now: number, namespaces: Record<string, string>, windows: string, order: number[] | null, keys: RepoKeys | undefined): Omit<ListRow, 'sourceKind' | 'ticketNumber' | 'search' | 'links' | 'returned' | 'comment' | 'band'> {
+function itemRow(item: WorkItemView, now: number, namespaces: Record<string, string>, windows: string, order: number[] | null, keys: RepoKeys | undefined): Omit<ListRow, 'sourceKind' | 'ticketNumber' | 'search' | 'links' | 'returned' | 'comment' | 'band' | 'controls'> {
   const kind = markOf(item);
-  const controls = order === null ? controlsOf(item) : [...controlsOf(item), ...moveControls(item, order)];
   const turn = item.ticket.snoozed ? null : turnOf(item);
   const report = item.status === 'awaiting-approval' ? (item.approval?.draft ?? null) : null;
-  const main = mainControl(item);
 
   return {
     key: rowKeyOf(item),
@@ -332,13 +321,13 @@ function itemRow(item: WorkItemView, now: number, namespaces: Record<string, str
     window: windowOf(item, windows),
     open: openOf(item, windows),
     terminal: menuTerminal(item, windows),
-    controls: serverControls(controls),
-    main: main?.label ?? null,
-    mainGlyph: main === null ? null : CONTROL_GLYPHS[main.icon],
-    mainTitle: main === null ? null : mainTitle(item, main),
     pastes: item.status === 'awaiting-approval' ? item.pastes.map(({ label, file }) => ({ label, file })) : [],
     // Open in terminal runs in the terminal app, so it is not among these.
-    commands: [...windowCommands(controls.filter((control) => control.message['type'] !== 'terminal')), ...(report === null ? [] : [{ label: 'Open report', glyph: CONTROL_GLYPHS['symbol-file'], command: { type: 'openUrl', url: report } }])],
+    commands: [
+      ...(item.worktree === null ? [] : [{ label: 'Open changes', glyph: CONTROL_GLYPHS['diff-multiple'], command: { type: 'changes', path: item.worktree.path, key: shownKey(item.ticket, undefined), title: item.ticket.title } }]),
+      historyOf(item.ticket),
+      ...(report === null ? [] : [{ label: 'Open report', glyph: CONTROL_GLYPHS['symbol-file'], command: { type: 'openUrl', url: report } }]),
+    ],
   };
 }
 
@@ -347,9 +336,8 @@ function orMarkTitle(kind: Mark | null, details: RowText[]): RowText[] {
   return kind !== null && details.length === 0 ? [{ text: MARK_TITLES[kind], title: null, tone: null }] : details;
 }
 
-function poolRow(entry: PoolView, now: number, namespaces: Record<string, string>): Omit<ListRow, 'sourceKind' | 'ticketNumber' | 'search' | 'links' | 'returned' | 'comment' | 'band'> {
+function poolRow(entry: PoolView, now: number, namespaces: Record<string, string>): Omit<ListRow, 'sourceKind' | 'ticketNumber' | 'search' | 'links' | 'returned' | 'comment' | 'band' | 'controls'> {
   const { ticket, triage } = entry;
-  const { main, controls } = poolControls(entry);
   const triaging = triage !== null && triage.endedAt === null;
 
   return {
@@ -374,12 +362,8 @@ function poolRow(entry: PoolView, now: number, namespaces: Record<string, string
     window: null,
     open: entry.focus === null ? null : { type: 'url', url: entry.focus },
     terminal: null,
-    controls: serverControls(controls),
-    main: main?.label ?? null,
-    mainGlyph: main === null ? null : CONTROL_GLYPHS[main.icon],
-    mainTitle: main?.label ?? null,
     pastes: [],
-    commands: windowCommands(controls),
+    commands: [historyOf(ticket)],
   };
 }
 
@@ -553,33 +537,12 @@ function terminalName(item: WorkItemView, windows: string, suffix: string): { na
   return { name, title: `${item.ticket.title} · sb:${name}` };
 }
 
-/** The controls the server runs; Copy and the controls that open something are in `pastes` and `commands` (PRD R71). */
-function serverControls(controls: Control[]): ListRow['controls'] {
-  return controls.flatMap((control) =>
-    control.message['type'] === 'action' && control.id !== undefined
-      ? [
-          {
-            id: control.id,
-            label: control.label,
-            glyph: CONTROL_GLYPHS[control.icon],
-            action: control.message.action,
-            ...(control.confirm === undefined ? {} : { confirm: control.confirm }),
-            ...(control.input === undefined ? {} : { input: control.input }),
-          },
-        ]
-      : [],
-  );
-}
-
 /** The codicons of a pull request badge (git-pull-request), an issue's (github) and another link's (link). */
 
 /** Each group's glyph: bell, eye, play-circle, inbox, pass and clockface. */
 const GROUP_GLYPHS: Record<RowGroup, string> = { blocked: '\u{eaa2}', review: '\u{ea70}', progress: '\u{eba6}', unstarted: '\u{eb09}', done: '\u{eba4}', snoozed: '\u{ec75}' };
 
-/**
- * The controls that open something for the row (PRD R57, R59). Copy is in the row's pastes; Show in Source Control is left out, because the
- * item window's Source Control view already holds the worktree (PRD R71).
- */
-function windowCommands(controls: Control[]): ListRow['commands'] {
-  return controls.flatMap((control) => (['changes', 'terminal', 'history'].includes(String(control.message['type'])) ? [{ label: control.label, glyph: CONTROL_GLYPHS[control.icon], command: control.message }] : []));
+/** History, which opens every run the ticket has had (PRD R59). */
+function historyOf(ticket: { id: number; source: string; sourceKey: string }): ListRow['commands'][number] {
+  return { label: 'History', glyph: CONTROL_GLYPHS.history, command: historyCommand(ticket) };
 }

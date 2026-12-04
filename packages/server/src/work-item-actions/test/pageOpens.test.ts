@@ -5,10 +5,11 @@ import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/vie
 import { pageOpens, pageReportOf, pageCommandOf, rowOpenUrl, tabUrl } from '../pageOpens.js';
 import { listRowOf } from '../../read-model/pageList.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+import { WORK_ACTIONS } from '../../test/workActions.js';
 
 describe('page opens', () => {
   const WINDOWS = 'C:/sb/windows';
-  const rowOf = (one: ReturnType<typeof item>) => listRowOf(listView(snapshot([one]), NOW, WINDOWS, LINK_KINDS), one.id)!;
+  const rowOf = (one: ReturnType<typeof item>) => listRowOf(listView(snapshot([one]), NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), one.id)!;
 
 
   it("offers Open in VS Code for a row with a window, then the row's Open report with its draft, never History, Open changes or Open in terminal", () => {
@@ -19,18 +20,15 @@ describe('page opens', () => {
     expect(pageReportOf(review)).toBe('D:/git/wt/101/report.md');
     // The list view's row offers History and Open changes; the page shows History itself and its Changes tab replaces Open changes.
     expect(review.commands.map((one) => one.label)).toEqual(expect.arrayContaining(['History', 'Open changes']));
-    expect(pageCommandOf(review, 'Open changes')).toEqual({ refused: 'This work item can no longer do that.' });
-    // Open report opens on the page, never through VS Code.
-    expect(pageCommandOf(review, 'Open report')).toEqual({ refused: 'Open report shows in a tab here.' });
-    expect(pageCommandOf(review, 'Open in VS Code')).toEqual({ destination: review.window!.file });
-    expect(pageCommandOf(review, 'History')).toEqual({ refused: 'This work item can no longer do that.' });
-    expect(pageCommandOf(review, 'Open in terminal')).toEqual({ refused: 'This work item can no longer do that.' });
+    expect(pageCommandOf(review)).toEqual({ destination: review.window!.file });
+    // Open report is found by what it opens, not its words.
+    expect(pageReportOf({ commands: review.commands.map((one) => ({ ...one, label: `${one.label} now` })) })).toBe('D:/git/wt/101/report.md');
 
     // A row with no window opens nothing in VS Code, and still opens its report on the page.
     const windowless = { window: null, commands: review.commands };
 
     expect(pageOpens(windowless)).toEqual([{ label: 'Open report', icon: 'symbol-file', file: 'D:/git/wt/101/report.md' }]);
-    expect(pageCommandOf(windowless, 'Open in VS Code')).toEqual({ refused: 'This work item can no longer do that.' });
+    expect(pageCommandOf(windowless)).toEqual({ refused: 'This work item can no longer do that.' });
     // A row that is not awaiting approval has no report.
     expect(pageReportOf(rowOf(item(1, { worktree, approval: approvalOf(1, { draft: 'D:/git/wt/101/report.md' }) })))).toBeNull();
   });

@@ -5,7 +5,6 @@
  */
 
 import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';
-import type { RowActionId } from '@switchboard/core/rowRoutes';
 import type { BackgroundCounts, Mark } from '@switchboard/core/group';
 import type { ContextView } from '@switchboard/conversation/contextMeter';
 import type { LedgerQuestion } from '@switchboard/conversation/questions';
@@ -348,9 +347,9 @@ export interface ScreenPrompt {
   next: boolean;
 }
 
-/** One of a row's controls on the page (`PageAction` in the server's `page.ts`), run with `row-action` by its ID; its label is presentation. */
+/** One of a row's work item actions on the page (`PageAction` in the server's `pageActions.ts`), run with `row-action` by its ID; its label is presentation. */
 export interface PageAction {
-  id: RowActionId;
+  id: string;
   label: string;
   action: string;
   /** Its codicon's name. */

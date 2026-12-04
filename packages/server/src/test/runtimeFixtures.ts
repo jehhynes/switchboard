@@ -22,7 +22,7 @@ import { PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, 
 import type { RuntimeDeps } from '../runtime.js';
 import { Activity } from '../activity.js';
 import { attachSession } from '../sessions/sessionOps.js';
-import { controlsOf, doneSince } from '../read-model/rows.js';
+import { doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { appServerRunner, PROVIDERS } from './helpers.js';

@@ -19,13 +19,14 @@ import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
 import { PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
-import { controlsOf, doneSince } from '../read-model/rows.js';
+import { doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, fakeRunner, FakeCodex, writeMarker, claudeRunner, readMarkersOf } from './runtimeFixtures.js';
 import { appServerRunner, busyWith, until } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { LINK_KINDS } from './linkKinds.js';
+import { WORK_ACTIONS } from './workActions.js';
 
 describe('handled assignment reports', () => {
   const url = 'https://github.com/acme/widgets/issues/7';
@@ -220,7 +221,7 @@ describe('Runtime', () => {
     await runtime.sources.poll('github');
     await activity.settled();
     expect(asked).toEqual([['https://github.com/acme/widgets/pull/12']]);
-    expect(listView(runtime.snapshot(), now, 'W', LINK_KINDS).groups.flatMap((group) => group.rows).find((row) => row.key === 'item:1')?.links.find((link) => link.kind === 'pr')?.pr).toEqual({ state: 'open', review: 'changes-requested', checks: 'failing' });
+    expect(listView(runtime.snapshot(), now, 'W', LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows).find((row) => row.key === 'item:1')?.links.find((link) => link.kind === 'pr')?.pr).toEqual({ state: 'open', review: 'changes-requested', checks: 'failing' });
 
     // A window in front reads them again, at most every 30 seconds.
     statuses['https://github.com/acme/widgets/pull/12'] = { state: 'merged', review: 'approved', checks: 'passing' };

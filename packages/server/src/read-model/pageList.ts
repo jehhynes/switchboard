@@ -7,6 +7,7 @@ import { pageActions } from '../work-item-actions/pageActions.js';
 import type { PageAction } from '../work-item-actions/pageActions.js';
 import { pageOpens } from '../work-item-actions/pageOpens.js';
 import type { PageOpen } from '../work-item-actions/pageOpens.js';
+import type { ActionRow } from '../work-item-actions/workActions.js';
 
 
 /**
@@ -39,7 +40,7 @@ export interface PageRow {
   dim: boolean;
   /** The server's row controls the page offers for the row, in menu order (architecture.md § Web page). */
   actions: PageAction[];
-  /** The label of the row's main control, shown as its button, when the page offers it; else null. */
+  /** The label of the row's main action, shown as its button; else null. */
   main: string | null;
   /** The labels of the drafted texts Copy offers (PRD R60); the files stay in the server. */
   pastes: string[];
@@ -116,7 +117,7 @@ export function pageRow(row: ListRow, workItemId: number | null, ticketId: numbe
     stripe: row.stripe,
     dim: row.dim,
     actions,
-    main: actions.some((one) => one.label === row.main && one.confirm === null) ? row.main : null,
+    main: actions.find((one) => one.group === 'main')?.label ?? null,
     pastes: row.pastes.map((paste) => paste.label),
     opens: pageOpens(row),
     search: row.search,
@@ -152,9 +153,25 @@ export function pageHeader(list: Pick<ListView, 'sources' | 'repoRoots' | 'sched
   return { notices, sources: list.sources, repoRoots: list.repoRoots, schedules: list.schedules, providers: list.providers };
 }
 
-/** A pool ticket's row in the list view, or null when no group lists it. */
-export function poolRowOf(list: Pick<ListView, 'groups'>, ticketId: number): ListRow | null {
-  return list.groups.flatMap((group) => group.rows).find((row) => row.key === `ticket:${ticketId}`) ?? null;
+/**
+ * The row the list view lists under `key` (`item:<work item ID>` or `ticket:<pool ticket ID>`) as its actions see it, from the snapshot the list
+ * was built from; null when no group lists it.
+ */
+export function actionRowOf(list: Pick<ListView, 'groups'>, snapshot: Pick<Snapshot, 'workItems' | 'pool'>, key: string): ActionRow | null {
+  const group = list.groups.find((one) => one.rows.some((row) => row.key === key));
+  const ticket = group?.rows.find((row) => row.key === key)?.ticket ?? '';
+  const item = snapshot.workItems.find((one) => `item:${one.id}` === key);
+  const pool = snapshot.pool.find((one) => `ticket:${one.ticket.id}` === key);
+
+  if (group === undefined) {
+    return null;
+  }
+
+  if (item !== undefined) {
+    return { item, ticket, order: group.key === 'review' ? group.rows.map((row) => Number(/^item:(\d+)$/.exec(row.key)?.[1])) : null };
+  }
+
+  return pool === undefined ? null : { pool, ticket };
 }
 
 /** A work item's row in the list view, or null when no group lists it. */

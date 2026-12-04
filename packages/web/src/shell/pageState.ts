@@ -73,15 +73,12 @@ const notSent = (item: ItemView): boolean => item.type === 'message' && item.del
 
 const newestFirst = (artifacts: ArtifactView[]): ArtifactView[] => [...artifacts].sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path));
 
-/** The label of the control that starts VS Code on the work item (`OPEN_IN_VSCODE` in the server's page.ts). */
-export const OPEN_IN_VSCODE = 'Open in VS Code';
-
 /**
- * The groups without Open in VS Code, for a paired device's page (PRD R126): VS Code starts on the computer that runs the server, where the
- * operator using the device is not, and a phone or tablet cannot run it.
+ * The groups without Open in VS Code, the open with no file, which the server runs with `row-command`, for a paired device's page (PRD R126):
+ * VS Code starts on the computer that runs the server, where the operator using the device is not, and a phone or tablet cannot run it.
  */
 export function withoutVsCode(groups: PageGroup[]): PageGroup[] {
-  return groups.map((group) => ({ ...group, rows: group.rows.map((row) => (row.opens.some((one) => one.label === OPEN_IN_VSCODE) ? { ...row, opens: row.opens.filter((one) => one.label !== OPEN_IN_VSCODE) } : row)) }));
+  return groups.map((group) => ({ ...group, rows: group.rows.map((row) => (row.opens.some((one) => one.file === undefined) ? { ...row, opens: row.opens.filter((one) => one.file !== undefined) } : row)) }));
 }
 
 /** The state after one event of the stream; `hello` starts the conversation from empty. A paired device's page (`local` false) keeps no Open in VS Code. */

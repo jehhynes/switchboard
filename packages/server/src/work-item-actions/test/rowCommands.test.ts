@@ -33,9 +33,9 @@ describe("the web page's row commands in the window scope rule (architecture.md 
         }
         return label === 'Reply' ? 'Dear Ana' : null;
       },
-      rowCommand: async (workItemId, label) => {
-        commands.push([workItemId, label]);
-        return label === 'Open report' ? null : 'This work item can no longer do that.';
+      rowCommand: async (workItemId) => {
+        commands.push(workItemId);
+        return commands.length > 1 ? 'VS Code did not start: Code.exe was not found beside code on PATH.' : null;
       },
       rowMove: (workItemId, after) => {
         moves.push([workItemId, after]);
@@ -54,7 +54,7 @@ describe("the web page's row commands in the window scope rule (architecture.md 
     const opens: Array<[string, string]> = [];
     const pools: Array<[number, ControlName, unknown]> = [];
     const moves: Array<[number, number | null]> = [];
-    const commands: Array<[number, string]> = [];
+    const commands: number[] = [];
     let duringPaste = () => {};
     const whilePasting = (run: () => void) => void (duringPaste = run);
 
@@ -120,16 +120,16 @@ describe("the web page's row commands in the window scope rule (architecture.md 
     const page = openPage();
     const window = 'forged';
 
-    expect((await rows.rowCommand(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, label: 'Open report' })).status).toBe(403);
+    expect((await rows.rowCommand(page.key, { scopeGen: 0, opId: 'a', workItemId: 3 })).status).toBe(403);
     scopes.select(page.key, 3);
-    expect((await rows.rowCommand(page.key, { scopeGen: 1, opId: 'a', workItemId: 2, label: 'Open report' })).status).toBe(403);
-    expect((await rows.rowCommand(window, { scopeGen: 1, opId: 'a', workItemId: 2, label: 'Open report' })).status).toBe(403);
-    expect((await rows.rowCommand(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, label: 'Open report' })).status).toBe(409);
+    expect((await rows.rowCommand(page.key, { scopeGen: 1, opId: 'a', workItemId: 2 })).status).toBe(403);
+    expect((await rows.rowCommand(window, { scopeGen: 1, opId: 'a', workItemId: 2 })).status).toBe(403);
+    expect((await rows.rowCommand(page.key, { scopeGen: 0, opId: 'a', workItemId: 3 })).status).toBe(409);
     expect(commands).toEqual([]);
-    expect(await rows.rowCommand(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, label: 'Open report' })).toEqual({ status: 200, body: { done: true } });
-    expect(await rows.rowCommand(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, label: 'Open report' })).toEqual({ status: 200, body: { done: true } });
-    expect(await rows.rowCommand(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, label: 'History' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
-    expect(commands).toEqual([[3, 'Open report'], [3, 'History']]);
+    expect(await rows.rowCommand(page.key, { scopeGen: 1, opId: 'a', workItemId: 3 })).toEqual({ status: 200, body: { done: true } });
+    expect(await rows.rowCommand(page.key, { scopeGen: 1, opId: 'a', workItemId: 3 })).toEqual({ status: 200, body: { done: true } });
+    expect(await rows.rowCommand(page.key, { scopeGen: 1, opId: 'b', workItemId: 3 })).toEqual({ status: 409, body: { error: 'VS Code did not start: Code.exe was not found beside code on PATH.' } });
+    expect(commands).toEqual([3, 3]);
   });
 
   it("opens a listed row's link for a page key on any work item, not only the selected one, once per opId, and says why not", () => {

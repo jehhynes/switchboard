@@ -1,4 +1,4 @@
-import { applyEvent, OPEN_IN_VSCODE, EMPTY, pageTitle, rowLink, selectedRow, tabUrl, withEarlier } from './shell/pageState.js';
+import { applyEvent, EMPTY, pageTitle, rowLink, selectedRow, tabUrl, withEarlier } from './shell/pageState.js';
 import { commandQuery, mentionOf, mentionQuery, sentTexts } from './conversation/composerInput.js';
 import { snoozeChoices } from '@switchboard/core/snooze';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
@@ -581,7 +581,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     closeTab: (id, focused) => closeDoc(id, focused),
     openLink: (url, label) => links.openLink(url, label),
     openFile: (path) => documents.openFile(path),
-    openFolder: () => void runCommand(OPEN_IN_VSCODE),
+    openFolder: () => void runCommand(),
     openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
   })).kind;
   // The link tabs (linksFeature.ts): the work item's and a pool ticket's, the extension's bridge, and the website frame under the page's layers.
@@ -4022,7 +4022,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         forRow(button!.dataset['row'] ?? '', () => void copyPaste(button!.dataset['label'] ?? ''));
         break;
       case 'row-command':
-        forRow(button!.dataset['row'] ?? '', () => void runCommand(button!.dataset['label'] ?? ''));
+        forRow(button!.dataset['row'] ?? '', () => void runCommand());
         break;
       case 'open-link':
         event.preventDefault();
@@ -4851,7 +4851,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     draw();
   };
   /** A row's VS Code control on the selected work item: the server opens its window in VS Code, or says why not. */
-  const runCommand = async (label: string): Promise<void> => {
+  const runCommand = async (): Promise<void> => {
     const row = selectedRow(state);
 
     closeMenus();
@@ -4865,10 +4865,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     view.acting = true;
     draw();
 
-    const answer = await callRoute(ROW_COMMAND, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), workItemId: row.workItemId, label });
+    const answer = await callRoute(ROW_COMMAND, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), workItemId: row.workItemId });
 
     view.acting = false;
-    showError('value' in answer ? null : String(answer.failed.body['error'] ?? `${label.replace(/…$/, '')} did not work (status ${answer.failed.status}).`));
+    showError('value' in answer ? null : String(answer.failed.body['error'] ?? `Open in VS Code did not work (status ${answer.failed.status}).`));
     draw();
   };
   /**

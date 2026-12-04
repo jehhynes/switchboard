@@ -187,4 +187,29 @@ describe('the page in use', () => {
     expect(posts).toEqual([]);
     page.close();
   });
+
+  it('draws an action the page does not know in its menu group and sends it by its ID, as it does a built-in one', async () => {
+    const { page, source } = start();
+    const done = { id: 'mark-done', label: 'Mark done', action: 'mark-done', icon: 'pass', group: 'state' as const, confirm: null, input: null };
+    const archive = { id: 'acme-archive', label: 'Archive…', action: 'acme-archive', icon: 'archive', group: 'state' as const, confirm: null, input: { question: 'Archive', detail: 'Why it waits.', action: 'Archive', text: null, choice: null } };
+    const comment = { id: 'comment', label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, confirm: null, input: { question: 'Add comment', detail: 'Kept here.', action: 'Add', text: null, choice: null } };
+
+    answers['/row-action'] = { status: 200, body: { done: true } };
+    hello(source, { groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [done, archive, comment] })])] });
+    click('button.actions');
+    // In its group, in the order the server sent, with its icon.
+    expect([...root.querySelectorAll<HTMLElement>('.actions-menu [data-id]')].map((row) => row.dataset['id'])).toEqual(['mark-done', 'acme-archive', 'comment']);
+    expect(root.querySelector('.actions-menu [data-id="acme-archive"] .codicon-archive')).not.toBeNull();
+    click('.actions-menu [data-id="acme-archive"]');
+    expect(root.querySelector('.dialog-title')!.textContent).toBe('Archive');
+    const input = root.querySelector<HTMLTextAreaElement>('.dialog-input')!;
+
+    input.value = 'Waits for the vendor';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    posts = [];
+    click('.dialog [data-action="dialog-go"]');
+    await flush();
+    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ workItemId: 1, id: 'acme-archive', text: 'Waits for the vendor' });
+    page.close();
+  });
 });

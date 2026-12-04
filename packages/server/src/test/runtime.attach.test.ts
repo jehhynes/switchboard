@@ -17,7 +17,9 @@ import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
 import { PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
-import { controlsOf, doneSince } from '../read-model/rows.js';
+import { doneSince, shownKey } from '../read-model/rows.js';
+import { offersOn, runAction } from '../work-item-actions/workActions.js';
+import { WORK_ACTIONS } from './workActions.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, config, fail, deferred, FakeCodex, setup, fakeRunner, attach as attachTo } from './runtimeFixtures.js';
@@ -613,13 +615,14 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       endIt(context);
       context.store.sessions.updateSession('s1', { lastTree: tree });
       expect(shown().leftovers).toBeUndefined();
-      expect(controlsOf(shown()).map((control) => control.label)).not.toContain('Stop session');
+      const row = () => ({ item: shown(), order: null, ticket: shownKey(shown().ticket, undefined) });
+
+      expect(offersOn(WORK_ACTIONS, row()).map((offer) => offer.label)).not.toContain('Stop session');
 
       await attachTo(context, 's1');
       expect(shown().leftovers).toEqual([100]);
-      expect(controlsOf(shown()).find((control) => control.label === 'Stop session')?.message).toEqual({ type: 'action', action: { type: 'stop', workItemId: 1 } });
-
-      expect(context.runtime.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+      expect(offersOn(WORK_ACTIONS, row()).map((offer) => offer.label)).toContain('Stop session');
+      expect(runAction(WORK_ACTIONS, row(), 'stop', { until: null, comment: null }, { send: (event) => context.runtime.send(event as Parameters<typeof context.runtime.send>[0]).refused })).toBeNull();
       await context.activity.settled();
       expect(context.store.sessions.session('s1')?.lastTree ?? null).toBeNull();
       expect(shown().leftovers).toBeUndefined();

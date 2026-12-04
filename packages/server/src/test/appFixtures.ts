@@ -5,7 +5,7 @@ import type { Exec } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createServerApp, parseAction } from '../app.js';
+import { createServerApp } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
@@ -19,6 +19,7 @@ import { appServerRunner, tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { LINK_KINDS } from './linkKinds.js';
+import { WORK_ACTIONS } from './workActions.js';
 
 /** The server's answer to a declared route's body, as its router passes the body on once the caller's access and page key check out. */
 /** By default the caller is this computer's page that holds the body's `pageKey`. */
@@ -82,7 +83,7 @@ export function writeSettings(settings: unknown): void {
 
 export async function start(log: (line: string) => void = () => {}) {
   // A settings file the server cannot use leaves the default installHooks on, so the Codex hooks' trust exchange is stubbed too.
-  const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log, deps: { exec: noCli, runners: { codex: fakeCodex().codex! } } });
+  const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log, deps: { exec: noCli, runners: { codex: fakeCodex().codex! } } });
   closers.push(() => app.close());
 
   return app;

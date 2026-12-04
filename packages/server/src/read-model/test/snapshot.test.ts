@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { HistoryEvent, Session, Store as StoreType, WorkItemStatus } from '@switchboard/core';
 import { afterAll, describe, expect, it } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+import { WORK_ACTIONS } from '../../test/workActions.js';
 
 // The recorded times and their words are in the zone the fixture was recorded in, whatever the machine's. The zone is set before the modules
 // load, because their time formatters take it when they are created.
@@ -16,7 +17,7 @@ const { PERMISSION_PROMPT: CODEX_APPROVAL } = await import('@switchboard/codex')
 const { sessionView, stateView } = await import('../../conversation/conversation.js');
 const { listView, openOf } = await import('../listView.js');
 const { historyView, sessionOpen } = await import('../history.js');
-const { controlsOf, limitTexts, mainControl, mainTitle, startPromptText, terminalCommand } = await import('../rows.js');
+const { limitTexts, startPromptText, terminalCommand } = await import('../rows.js');
 const { BUILT_IN_PROVIDERS } = await import('../../runtime.js');
 const { buildSnapshot } = await import('../snapshot.js');
 const { inputs, T0 } = await import('./snapshotFixtures.js');
@@ -116,8 +117,7 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
   const held = [{ session: 's1', label: 'gh 7', workItemId: 1, key: 'gh 7', nativeSessionId: session.nativeSessionId, cwd: 'D:/git/app', state: session.state, idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false }];
   const snapshot = buildSnapshot(store, { ...inputs(), held }, BUILT_IN_PROVIDERS);
   const item = snapshot.workItems[0]!;
-  const list = listView(snapshot, T0, 'C:/w', LINK_KINDS);
-  const main = mainControl(item);
+  const list = listView(snapshot, T0, 'C:/w', LINK_KINDS, WORK_ACTIONS);
   const history = store.ticketHistory(1)!;
 
   store.close();
@@ -126,8 +126,6 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
 
   return {
     rows: {
-      controls: controlsOf(item).map(({ label, message, confirm }) => ({ label, message, ...(confirm === undefined ? {} : { confirm }) })),
-      main: main === null ? null : { label: main.label, title: mainTitle(item, main) },
       terminal: terminalCommand(item),
       startPrompt: startPromptText(item),
       limit: limitTexts(item, T0),
@@ -160,7 +158,6 @@ describe('session views', () => {
       const shown = views({ provider: 'acme', ...patch }, patch.state === 'ended' ? 'blocked' : 'running');
 
       expect(shown.rows.terminal).toBeNull();
-      expect(shown.rows.controls.map((control) => control.label)).not.toContain('Open in terminal');
       expect(shown.list.open).toBeNull();
       expect(shown.list.held).toEqual([expect.objectContaining({ terminal: null })]);
       expect(shown.history.open).toBeNull();

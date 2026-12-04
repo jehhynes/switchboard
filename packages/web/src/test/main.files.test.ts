@@ -233,7 +233,7 @@ describe('the page in use', () => {
     // One group: Copy, then what opens in VS Code, History, then the ticket.
     expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Copy Reply', 'Open in VS Code', 'Open report', 'History', 'Open ticket']);
     expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(0);
-    expect(root.querySelector('.actions-menu [data-label="Open in VS Code"] .codicon-vscode')).not.toBeNull();
+    expect(root.querySelector('.actions-menu [data-action="row-command"] .codicon-vscode')).not.toBeNull();
     // Open report reads its draft through local-file into a file tab, never through VS Code.
     click('.actions-menu [data-action="row-report"]');
     await flush();
@@ -244,7 +244,7 @@ describe('the page in use', () => {
 
     answers['/row-command'] = { status: 409, body: { error: 'VS Code did not start: Code.exe was not found beside code on PATH.' } };
     click('button.actions');
-    click('.actions-menu [data-label="Open in VS Code"]');
+    click('.actions-menu [data-action="row-command"]');
     await flush();
     await flush();
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('VS Code did not start: Code.exe was not found beside code on PATH.');

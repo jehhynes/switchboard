@@ -9,6 +9,7 @@ import { SnapshotBuilder } from '../snapshotBuilder.js';
 import type { Built } from '../snapshotBuilder.js';
 import { inputs, storeWithItem, T0, until } from './snapshotFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+import { WORK_ACTIONS } from '../../test/workActions.js';
 
 
 let dir: string;
@@ -47,7 +48,7 @@ describe('SnapshotBuilder', () => {
     let reads = 0;
     const builder = new SnapshotBuilder({
       inputs: () => (reads++, inputs()),
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS) }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => {
         built.push(one);
 
@@ -79,7 +80,7 @@ describe('SnapshotBuilder', () => {
     const logs: string[] = [];
     const builder = new SnapshotBuilder({
       inputs,
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS) }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => built.push(one),
       worker: { script: join(dir, 'missing.js'), data: { kind: 'snapshot', db: join(dir, 'missing.db'), windows: 'C:/w' } },
       now: Date.now,
@@ -105,7 +106,7 @@ describe('SnapshotBuilder', () => {
 
     const builder = new SnapshotBuilder({
       inputs,
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS) }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => built.push(one),
       worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,
@@ -137,7 +138,7 @@ describe('SnapshotBuilder', () => {
 
     const builder = new SnapshotBuilder({
       inputs: () => (reads++, inputs()),
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS) }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => built.push(one),
       worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,
@@ -183,7 +184,7 @@ describe('SnapshotBuilder', () => {
 
     const builder = new SnapshotBuilder({
       inputs: () => (reads++, { ...inputs(), fail } as ReturnType<typeof inputs>),
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS) }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => built.push(one),
       worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,

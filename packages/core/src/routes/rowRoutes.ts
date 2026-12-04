@@ -2,7 +2,8 @@
 // Ready for review, Open in VS Code, a link opened in the default browser and Copy's drafted text. Each refuses 409 with the server's reason.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
-import { absentOr, expecting, integerSchema, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, textUpTo, trueSchema } from './schema.js';
+import type { Schema } from './schema.js';
+import { absentOr, expecting, integerSchema, isObject, nullOr, numberSchema, objectOf, opIdSchema, stringSchema, textUpTo, trueSchema } from './schema.js';
 
 /** The longest text a control's input takes from the page, such as an edited prompt. */
 export const MAX_INPUT_CHARS = 100_000;
@@ -11,14 +12,14 @@ export const MAX_INPUT_CHARS = 100_000;
 const done = objectOf<{ done: true }>({ done: trueSchema });
 
 /**
- * The IDs of the row controls the page runs with `row-action` and `pool-action`, one per control; a control's label and icon are presentation
- * and may change, its ID may not. A pool ticket's Start is `start`, its pick.
+ * A work item action's ID, which the page runs it by with `row-action` and `pool-action`: lowercase letters, digits and hyphens. The server
+ * registers the actions, so the route takes any such ID and the server refuses one the row does not offer. A label and icon are presentation and
+ * may change; an ID may not.
  */
-export const ROW_ACTION_IDS = ['start', 'start-with-guidance', 'start-with-prompt', 'approve', 'stop', 'retry', 'mark-done', 'reopen', 'snooze', 'unsnooze', 'comment', 'move-to-top', 'move-up', 'move-down', 'reset-position', 'delete', 'triage-again'] as const;
-export type RowActionId = (typeof ROW_ACTION_IDS)[number];
+export const actionIdSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(value) ? { value } : { error: 'Expected an action ID.' }) };
 
-/** Which control the page runs, by its ID. */
-export type ControlName = { id: RowActionId };
+/** Which action the page runs, by its ID. */
+export type ControlName = { id: string };
 
 /** Snooze's wake time and comment and the text and choice a control with an input asks for. */
 export type RowControl = {
@@ -45,7 +46,7 @@ export type RowAction = RowControl & ControlName & { scopeGen: number; opId: str
 export const ROW_ACTION: Route<RowAction, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}row-action`,
-  input: expecting('Expected {pageKey, scopeGen, opId, workItemId, id, until?, comment?, text?, choice?}.', objectOf<RowAction>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, id: oneOf(...ROW_ACTION_IDS), ...control })),
+  input: expecting('Expected {pageKey, scopeGen, opId, workItemId, id, until?, comment?, text?, choice?}.', objectOf<RowAction>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, id: actionIdSchema, ...control })),
   response: done,
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
@@ -61,7 +62,7 @@ export type PoolAction = RowControl & ControlName & { opId: string; ticketId: nu
 export const POOL_ACTION: Route<PoolAction, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}pool-action`,
-  input: expecting('Expected {pageKey, opId, ticketId, id, until?, comment?, text?, choice?}.', objectOf<PoolAction>({ opId: opIdSchema, ticketId: integerSchema, id: oneOf(...ROW_ACTION_IDS), ...control })),
+  input: expecting('Expected {pageKey, opId, ticketId, id, until?, comment?, text?, choice?}.', objectOf<PoolAction>({ opId: opIdSchema, ticketId: integerSchema, id: actionIdSchema, ...control })),
   response: done,
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
@@ -82,16 +83,17 @@ export const ROW_MOVE: Route<RowMove, { done: true }> = {
   timeoutMs: COMMAND_MS,
 };
 
-export type RowCommand = { scopeGen: number; opId: string; workItemId: number; label: string };
+export type RowCommand = { scopeGen: number; opId: string; workItemId: number };
 
 /**
  * Open in VS Code on the page's selected work item, which the server starts VS Code for on this computer; refused as `row-action` is. A repeated
- * `opId` answers the first result, waiting for it while VS Code starts.
+ * `opId` answers the first result, waiting for it while VS Code starts. The route names the open, so the body names no control; a `label` an
+ * earlier page sends is ignored.
  */
 export const ROW_COMMAND: Route<RowCommand, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}row-command`,
-  input: expecting('Expected {pageKey, scopeGen, opId, workItemId, label}.', objectOf<RowCommand>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, label: stringSchema })),
+  input: expecting('Expected {pageKey, scopeGen, opId, workItemId}.', objectOf<RowCommand>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema })),
   response: done,
   access: { localOnly: true },
   timeoutMs: COMMAND_MS,
@@ -128,7 +130,10 @@ export const ROW_OPEN: Route<RowOpen, { opened: true }> = {
 
 export type RowPaste = { scopeGen: number; workItemId: number; label: string };
 
-/** The drafted text Copy offers on the page's selected work item, by its label; it only reads. Refused as `row-action` is, also when the page moved during the read. */
+/**
+ * The drafted text Copy offers on the page's selected work item, by the label the session reported it under (`paste --label`), which names one
+ * draft of the work item; it only reads. Refused as `row-action` is, also when the page moved during the read.
+ */
 export const ROW_PASTE: Route<RowPaste, { text: string }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}row-paste`,

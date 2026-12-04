@@ -9,6 +9,7 @@ import { closers, fakeCodex, noCli, routeOf, temp, toggleSource, writeSettings }
 import { until } from '../../test/helpers.js';
 import { PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+import { WORK_ACTIONS } from '../../test/workActions.js';
 
 it('loads acme alone and drives source polling, pool triage, rows and Settings with refusals', async () => {
   const dir = join(temp.home, 'plugins');
@@ -47,6 +48,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
   const contexts: string[] = [];
   const app = await createServerApp({
     linkKinds: LINK_KINDS,
+    workActions: WORK_ACTIONS,
     codeHosts: () => [],
     home: temp.home, sourcePlugins: [], log: () => {},
     deps: {

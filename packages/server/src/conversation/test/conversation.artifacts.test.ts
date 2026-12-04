@@ -32,6 +32,7 @@ import { declared } from '../../routes/test/declared.js';
 import { handleRoute } from '../../routes/http.js';
 import { PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+import { WORK_ACTIONS } from '../../test/workActions.js';
 
 describe('ConversationService artifacts', () => {
   /** World 2 and 3 as in `world`, with their sessions in this test's folder, so their artifact folders are real. */
@@ -318,7 +319,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       hooks: () => true,
       now: () => NOW,
       newId: () => String(++id),
-      pageList: () => pageList(listView(view.view, NOW, WINDOWS, LINK_KINDS), view.view),
+      pageList: () => pageList(listView(view.view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), view.view),
       pageFocused: (key, focused) => focus.push([key, focused]),
       pageHeader: () => header,
       uploads: join(dir, 'uploads'),

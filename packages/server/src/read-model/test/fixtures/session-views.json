@@ -1,85 +1,6 @@
 {
   "claude held running": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": "aaaa1111",
-            "active": false,
-            "codeMode": true
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "claude",
@@ -146,67 +67,6 @@
             "active": false,
             "codeMode": true
           },
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -217,6 +77,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -336,75 +254,6 @@
   },
   "claude held starting": {
     "rows": {
-      "controls": [
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": null,
-            "active": false,
-            "codeMode": true
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "claude",
@@ -471,58 +320,6 @@
             "active": false,
             "codeMode": true
           },
-          "controls": [
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -533,6 +330,51 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -637,88 +479,6 @@
   },
   "claude held start prompt": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": "aaaa1111",
-            "active": false,
-            "codeMode": true
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": {
-        "label": "Open in terminal",
-        "title": "Open in terminal: attaches to the Code Mode session"
-      },
       "terminal": {
         "type": "terminal",
         "provider": "claude",
@@ -795,67 +555,6 @@
             "active": false,
             "codeMode": true
           },
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": "Open in terminal",
-          "mainGlyph": "",
-          "mainTitle": "Open in terminal: attaches to the Code Mode session",
           "pastes": [],
           "commands": [
             {
@@ -866,6 +565,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -990,88 +747,6 @@
   },
   "claude held without Code Mode permission": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": "aaaa1111",
-            "active": false,
-            "codeMode": true
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": {
-        "label": "Open in terminal",
-        "title": "Open in terminal: attaches to the session in the terminal holder"
-      },
       "terminal": {
         "type": "terminal",
         "provider": "claude",
@@ -1148,67 +823,6 @@
             "active": false,
             "codeMode": true
           },
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": "Open in terminal",
-          "mainGlyph": "",
-          "mainTitle": "Open in terminal: attaches to the session in the terminal holder",
           "pastes": [],
           "commands": [
             {
@@ -1219,6 +833,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -1343,88 +1015,6 @@
   },
   "claude held permission": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": "aaaa1111",
-            "active": false,
-            "codeMode": true
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": {
-        "label": "Open in terminal",
-        "title": "Open in terminal: attaches to the Code Mode session"
-      },
       "terminal": {
         "type": "terminal",
         "provider": "claude",
@@ -1501,67 +1091,6 @@
             "active": false,
             "codeMode": true
           },
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": "Open in terminal",
-          "mainGlyph": "",
-          "mainTitle": "Open in terminal: attaches to the Code Mode session",
           "pastes": [],
           "commands": [
             {
@@ -1572,6 +1101,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -1696,88 +1283,6 @@
   },
   "claude held question": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": "aaaa1111",
-            "active": false,
-            "codeMode": true
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": {
-        "label": "Open in terminal",
-        "title": "Open in terminal: attaches to the Code Mode session"
-      },
       "terminal": {
         "type": "terminal",
         "provider": "claude",
@@ -1849,67 +1354,6 @@
             "active": false,
             "codeMode": true
           },
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": "Open in terminal",
-          "mainGlyph": "",
-          "mainTitle": "Open in terminal: attaches to the Code Mode session",
           "pastes": [],
           "commands": [
             {
@@ -1920,6 +1364,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -2044,75 +1546,6 @@
   },
   "claude held released": {
     "rows": {
-      "controls": [
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": "aaaa1111",
-            "active": false,
-            "codeMode": true
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "claude",
@@ -2184,58 +1617,6 @@
             "active": false,
             "codeMode": true
           },
-          "controls": [
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -2246,6 +1627,51 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -2370,85 +1796,6 @@
   },
   "claude held limit": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": "aaaa1111",
-            "active": false,
-            "codeMode": true
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "claude",
@@ -2525,67 +1872,6 @@
             "active": false,
             "codeMode": true
           },
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -2596,6 +1882,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -2726,75 +2070,6 @@
   },
   "claude held ended": {
     "rows": {
-      "controls": [
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": "aaaa1111",
-            "active": false,
-            "codeMode": true
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "claude",
@@ -2866,58 +2141,6 @@
             "active": false,
             "codeMode": true
           },
-          "controls": [
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -2928,6 +2151,51 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -3052,88 +2320,6 @@
   },
   "claude registered held permission": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": "aaaa1111",
-            "active": false,
-            "codeMode": true
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": {
-        "label": "Open in terminal",
-        "title": "Open in terminal: attaches to the session in the terminal holder"
-      },
       "terminal": {
         "type": "terminal",
         "provider": "claude",
@@ -3210,67 +2396,6 @@
             "active": false,
             "codeMode": true
           },
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": "Open in terminal",
-          "mainGlyph": "",
-          "mainTitle": "Open in terminal: attaches to the session in the terminal holder",
           "pastes": [],
           "commands": [
             {
@@ -3281,6 +2406,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -3405,75 +2588,6 @@
   },
   "claude registered held ended without Code Mode": {
     "rows": {
-      "controls": [
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": "aaaa1111",
-            "active": false,
-            "codeMode": true
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "claude",
@@ -3545,58 +2659,6 @@
             "active": false,
             "codeMode": true
           },
-          "controls": [
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -3607,6 +2669,51 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -3731,62 +2838,6 @@
   },
   "claude registered in its window": {
     "rows": {
-      "controls": [
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": null,
       "startPrompt": [],
       "limit": []
@@ -3827,58 +2878,6 @@
             "url": "https://example.com/acme/app/issues/7"
           },
           "terminal": null,
-          "controls": [
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -3889,6 +2888,51 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -3975,75 +3019,6 @@
   },
   "claude registered ended": {
     "rows": {
-      "controls": [
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": "aaaa1111",
-            "active": false,
-            "codeMode": true
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "claude",
@@ -4115,58 +3090,6 @@
             "active": false,
             "codeMode": true
           },
-          "controls": [
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -4177,6 +3100,51 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -4301,72 +3269,6 @@
   },
   "claude background running": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": null,
       "startPrompt": [],
       "limit": []
@@ -4411,67 +3313,6 @@
           },
           "open": null,
           "terminal": null,
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -4482,6 +3323,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -4565,75 +3464,6 @@
   },
   "claude background ended": {
     "rows": {
-      "controls": [
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": "aaaa1111",
-            "active": false,
-            "codeMode": true
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "claude",
@@ -4705,58 +3535,6 @@
             "active": false,
             "codeMode": true
           },
-          "controls": [
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -4767,6 +3545,51 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -4891,75 +3714,6 @@
   },
   "claude background ended at a limit": {
     "rows": {
-      "controls": [
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": "aaaa1111",
-            "active": false,
-            "codeMode": true
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "claude",
@@ -5031,58 +3785,6 @@
             "active": false,
             "codeMode": true
           },
-          "controls": [
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -5093,6 +3795,51 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -5217,85 +3964,6 @@
   },
   "codex thread running": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "codex",
-            "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": null,
-            "active": false,
-            "execution": "app-server"
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "codex",
@@ -5367,67 +4035,6 @@
             "active": false,
             "execution": "app-server"
           },
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -5438,6 +4045,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -5526,85 +4191,6 @@
   },
   "codex thread starting": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "codex",
-            "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": null,
-            "active": false,
-            "execution": "app-server"
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "codex",
@@ -5676,67 +4262,6 @@
             "active": false,
             "execution": "app-server"
           },
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -5747,6 +4272,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -5842,62 +4425,6 @@
   },
   "codex no thread starting": {
     "rows": {
-      "controls": [
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": null,
       "startPrompt": [],
       "limit": []
@@ -5942,58 +4469,6 @@
           },
           "open": null,
           "terminal": null,
-          "controls": [
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -6004,6 +4479,51 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -6087,88 +4607,6 @@
   },
   "codex thread permission": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "codex",
-            "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": null,
-            "active": false,
-            "execution": "app-server"
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": {
-        "label": "Open in terminal",
-        "title": "Open in terminal"
-      },
       "terminal": {
         "type": "terminal",
         "provider": "codex",
@@ -6240,67 +4678,6 @@
             "active": false,
             "execution": "app-server"
           },
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": "Open in terminal",
-          "mainGlyph": "",
-          "mainTitle": "Open in terminal",
           "pastes": [],
           "commands": [
             {
@@ -6311,6 +4688,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -6399,88 +4834,6 @@
   },
   "codex thread question": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "codex",
-            "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": null,
-            "active": false,
-            "execution": "app-server"
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": {
-        "label": "Open in terminal",
-        "title": "Open in terminal"
-      },
       "terminal": {
         "type": "terminal",
         "provider": "codex",
@@ -6552,67 +4905,6 @@
             "active": false,
             "execution": "app-server"
           },
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": "Open in terminal",
-          "mainGlyph": "",
-          "mainTitle": "Open in terminal",
           "pastes": [],
           "commands": [
             {
@@ -6623,6 +4915,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -6711,85 +5061,6 @@
   },
   "codex thread released": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "codex",
-            "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": null,
-            "active": false,
-            "execution": "app-server"
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "codex",
@@ -6861,67 +5132,6 @@
             "active": false,
             "execution": "app-server"
           },
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -6932,6 +5142,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -7041,85 +5309,6 @@
   },
   "codex thread limit": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "codex",
-            "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": null,
-            "active": false,
-            "execution": "app-server"
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "codex",
@@ -7196,67 +5385,6 @@
             "active": false,
             "execution": "app-server"
           },
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -7267,6 +5395,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -7361,75 +5547,6 @@
   },
   "codex thread ended": {
     "rows": {
-      "controls": [
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "codex",
-            "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": null,
-            "active": false,
-            "execution": "app-server"
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "codex",
@@ -7501,58 +5618,6 @@
             "active": false,
             "execution": "app-server"
           },
-          "controls": [
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -7563,6 +5628,51 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -7672,62 +5782,6 @@
   },
   "codex no thread ended": {
     "rows": {
-      "controls": [
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": null,
       "startPrompt": [],
       "limit": []
@@ -7772,58 +5826,6 @@
           },
           "open": null,
           "terminal": null,
-          "controls": [
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -7834,6 +5836,51 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -7917,72 +5964,6 @@
   },
   "codex exec running": {
     "rows": {
-      "controls": [
-        {
-          "label": "Stop session",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "stop",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": null,
       "startPrompt": [],
       "limit": []
@@ -8027,67 +6008,6 @@
           },
           "open": null,
           "terminal": null,
-          "controls": [
-            {
-              "id": "stop",
-              "label": "Stop session",
-              "glyph": "",
-              "action": {
-                "type": "stop",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -8098,6 +6018,64 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "icon": "debug-stop",
+              "group": "work",
+              "confirm": {
+                "question": "Stop the session for gh 7?",
+                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "action": "Stop session"
+              },
+              "action": "stop",
+              "main": false
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",
@@ -8181,74 +6159,6 @@
   },
   "codex exec ended": {
     "rows": {
-      "controls": [
-        {
-          "label": "Mark done",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "mark-done",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Snooze…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "snooze",
-              "ticketId": 1
-            }
-          }
-        },
-        {
-          "label": "Add comment…",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "comment",
-              "workItemId": 1
-            }
-          }
-        },
-        {
-          "label": "Open in terminal",
-          "message": {
-            "type": "terminal",
-            "provider": "codex",
-            "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-            "cwd": "D:/git/app",
-            "name": "gh 7",
-            "shortId": null,
-            "active": false
-          }
-        },
-        {
-          "label": "Delete",
-          "message": {
-            "type": "action",
-            "action": {
-              "type": "delete",
-              "workItemId": 1
-            }
-          },
-          "confirm": {
-            "question": "Delete gh 7?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        },
-        {
-          "label": "History",
-          "message": {
-            "type": "history",
-            "ticketId": 1,
-            "key": "gh 7"
-          }
-        }
-      ],
-      "main": null,
       "terminal": {
         "type": "terminal",
         "provider": "codex",
@@ -8318,58 +6228,6 @@
             "handoff": null,
             "active": false
           },
-          "controls": [
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "glyph": "",
-              "action": {
-                "type": "mark-done",
-                "workItemId": 1
-              }
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "glyph": "",
-              "action": {
-                "type": "snooze",
-                "ticketId": 1
-              }
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "glyph": "",
-              "action": {
-                "type": "comment",
-                "workItemId": 1
-              },
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "field": "text",
-                "action": "Add"
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "glyph": "",
-              "action": {
-                "type": "delete",
-                "workItemId": 1
-              },
-              "confirm": {
-                "question": "Delete gh 7?",
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-                "action": "Delete"
-              }
-            }
-          ],
-          "main": null,
-          "mainGlyph": null,
-          "mainTitle": null,
           "pastes": [],
           "commands": [
             {
@@ -8380,6 +6238,51 @@
                 "ticketId": 1,
                 "key": "gh 7"
               }
+            }
+          ],
+          "controls": [
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "icon": "pass",
+              "group": "state",
+              "action": "mark-done",
+              "main": false
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "icon": "clockface",
+              "group": "state",
+              "action": "snooze",
+              "main": false
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "icon": "comment",
+              "group": "notes",
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              },
+              "action": "comment",
+              "main": false
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "trash",
+              "group": "asking",
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              },
+              "action": "delete",
+              "main": false
             }
           ],
           "ticketNumber": "7",

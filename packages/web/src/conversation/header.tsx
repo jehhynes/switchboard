@@ -75,7 +75,7 @@ export function menuRows(row: PageRow, view: Pick<PageUiState, 'acting' | 'linkM
   const opens = [
     ...copy,
     // Open report opens its draft in a file tab of the page; Open in VS Code asks the server to start VS Code.
-    ...commands.map((one) => item(one.file === undefined ? { 'data-action': 'row-command', 'data-label': one.label } : { 'data-action': 'row-report', 'data-file': one.file, title: one.file }, one.icon, one.label)),
+    ...commands.map((one) => item(one.file === undefined ? { 'data-action': 'row-command' } : { 'data-action': 'row-report', 'data-file': one.file, title: one.file }, one.icon, one.label)),
     // History, which opens the work item's History tab and shows it, in the header's menu and a row's (operator decision 2026-11-27: History is
     // a tab only on request), for every work item, since the tab shows its state without a ticket's History too; a pool ticket has no work item
     // open, so no tab to show it in.

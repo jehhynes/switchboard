@@ -10,6 +10,7 @@ import { PULL_REQUESTS_FOCUS_MS, PullRequestStatuses } from '../pullRequests.js'
 import { busyWith } from '../../test/helpers.js';
 import { config, FakeSource, setup, T0 } from '../../test/runtimeFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+import { WORK_ACTIONS } from '../../test/workActions.js';
 
 // A code host GitHub knows nothing of, with its merge requests a link kind the service is given, so these tests use no GitHub code.
 const MERGE_REQUEST = /^https:\/\/code\.example\.com\/([a-z]+\/[a-z]+)\/merge\/(\d+)(?:\/|$)/i;
@@ -236,7 +237,7 @@ describe('pull request status for any source', () => {
     expect(store.work.ticket(1)?.source).toBe('desk');
     expect(paths).toEqual(['/opt/gh']);
     expect(gh.mock.calls[0]![0]).toContain('repository(owner: "acme", name: "app") { pullRequest(number: 12)');
-    const row = listView(runtime.snapshot(), T0, 'W', LINK_KINDS).groups.flatMap((group) => group.rows).find((one) => one.key === 'item:1');
+    const row = listView(runtime.snapshot(), T0, 'W', LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows).find((one) => one.key === 'item:1');
     expect(row?.links.filter((link) => link.kind === 'pr')).toEqual([expect.objectContaining({ url: 'https://github.com/Acme/App/pull/12/files', mentioned: false, pr: { state: 'open', review: 'approved', checks: 'passing' } })]);
   });
 });

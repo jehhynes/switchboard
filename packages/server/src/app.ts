@@ -1,4 +1,3 @@
-import type { RowOperatorEvent } from './read-model/rows.js';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, watch, writeFileSync } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
@@ -37,10 +36,12 @@ import { markServerLog, readLog } from './log/serverLog.js';
 import { serverLogRoute } from './log/serverLogRoute.js';
 import { ATTACH, CONTRACT, handledRoute, HOLDER_LIST, HOLDER_OPEN, HOLDER_RESTART_CONTROL, HOLDER_STOP, REGISTER, reportRoute, ticketRoute } from './routes/controlRoutes.js';
 import { labelSessions } from './log/logLabels.js';
-import { listRowOf, pageHeader, pageList, pageRow, poolRowOf } from './read-model/pageList.js';
+import { actionRowOf, listRowOf, pageHeader, pageList, pageRow } from './read-model/pageList.js';
 import { PageAccess, type RemoteAccess } from './access/pageAccess.js';
-import { pageActionEvent } from './work-item-actions/pageActions.js';
-import { pageCommandOf, pageReportOf, rowOpenUrl } from './work-item-actions/pageOpens.js';
+import { OPEN_IN_VSCODE, pageCommandOf, pageReportOf, rowOpenUrl } from './work-item-actions/pageOpens.js';
+import { parseAction } from './work-item-actions/operatorEvents.js';
+import { runAction } from './work-item-actions/workActions.js';
+import type { PageActionExtra, WorkActions } from './work-item-actions/workActions.js';
 import { launcher } from './launch.js';
 import type { Launcher } from './launch.js';
 import { pageAsset } from './install/pageAssets.js';
@@ -79,48 +80,8 @@ import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from 
 
 const RELOAD_DEBOUNCE_MS = 300;
 
-/** Operator events a page's row controls may post (PRD R27). */
-const OPERATOR_EVENTS = new Set(['adhoc', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'snooze', 'restore', 'comment', 'move', 'reset-position']);
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** An operator event from a page's row control. The core validates its target and refuses what does not apply; a snooze names its wake time or null. */
-export function parseAction(body: RowOperatorEvent | Extract<FlowEvent, { type: 'adhoc' }> | Extract<FlowEvent, { type: 'run-schedule' }>): FlowEvent | null {
-  if (!isRecord(body) || !OPERATOR_EVENTS.has(String(body['type']))) {
-    return null;
-  }
-
-  if (body['type'] === 'snooze' && ((body['until'] !== null && !Number.isFinite(body['until'])) || (body['comment'] != null && typeof body['comment'] !== 'string'))) {
-    return null;
-  }
-
-  if (body['type'] === 'comment') {
-    const { workItemId, text } = body;
-
-    return Number.isInteger(workItemId) && typeof text === 'string' ? { type: 'comment', workItemId, text } : null;
-  }
-
-  if ((body['type'] === 'start' || body['type'] === 'pick') && ((body['guidance'] != null && typeof body['guidance'] !== 'string') || (body['playbook'] != null && typeof body['playbook'] !== 'string') || ('prompt' in body && body.prompt != null && typeof body.prompt !== 'string'))) {
-    return null;
-  }
-
-  if (body['type'] === 'run-schedule') {
-    return typeof body['name'] === 'string' ? { type: 'run-schedule', name: body['name'] } : null;
-  }
-
-  if (body['type'] === 'move') {
-    const { workItemId, after } = body;
-
-    return Number.isInteger(workItemId) && (after === null || Number.isInteger(after)) ? { type: 'move', workItemId, after } : null;
-  }
-
-  if (body.type === 'snooze') {
-    return body.until === undefined ? null : { ...body, until: body.until };
-  }
-
-  return body;
 }
 
 /** Why New session lists no provider: none of the registered providers' CLIs is found, as "Neither Claude nor Codex is installed.". */
@@ -141,6 +102,8 @@ export interface AppOptions {
   codeHosts(sources: () => Record<string, SourceSettings>): readonly CodeHost[];
   /** The link kinds, in the order a URL is tried, which the composition root lists. */
   linkKinds: LinkKinds;
+  /** The work item actions, in menu order, which the composition root lists. */
+  workActions: WorkActions;
   /** The folder holding settings.json; the Switchboard folder when left out. */
   configDir?: string;
   log(line: string, level?: LogLevel): void;
@@ -360,13 +323,13 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) },
     windows,
   });
-  const doneSearch = new DoneSearch(runtime.providers.all(), deps.linkKinds);
+  const doneSearch = new DoneSearch(runtime.providers.all(), deps.linkKinds, options.workActions);
   const builder = new SnapshotBuilder({
     inputs: () => runtime.snapshotInputs(),
     inThread: (inputs) => {
       const snapshot = buildSnapshot(store, inputs, runtime.providers.all());
 
-      return { snapshot, list: listView(snapshot, inputs.now, windows, deps.linkKinds) };
+      return { snapshot, list: listView(snapshot, inputs.now, windows, deps.linkKinds, options.workActions) };
     },
     onBuilt: (built) => published(built),
     worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(switchboardFolder, 'switchboard.db'), windows } },
@@ -399,9 +362,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
    * Open in VS Code from the page (architecture.md § Web page): writes the row's workspace file and starts VS Code on it, after checking the row offers it now; why not, or null. VS Code runs without the Switchboard extension, so the server
    * leaves no command for the window.
    */
-  const commandInWindow = async (workItemId: number, label: string): Promise<string | null> => {
+  const commandInWindow = async (workItemId: number): Promise<string | null> => {
     const row = listRowOf(views().list, workItemId);
-    const built = row === null ? { refused: 'This work item is no longer in the list.' } : pageCommandOf(row, label);
+    const built = row === null ? { refused: 'This work item is no longer in the list.' } : pageCommandOf(row);
 
     if ('refused' in built) {
       return built.refused;
@@ -425,7 +388,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       return `VS Code did not start: ${(error as Error).message}`;
     }
 
-    deps.log(`page: ${label} for work item ${workItemId} in ${destination}`);
+    deps.log(`page: ${OPEN_IN_VSCODE} for work item ${workItemId} in ${destination}`);
     return null;
   };
   // The web page's Changes list and diffs, read with git in the page's selected conversation's folder (architecture.md § Web page).
@@ -558,22 +521,22 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }),
     log: deps.log,
   });
+  /** Runs a work item action on the row listed under `key` as it is now: `gone` when no group lists it, `cannot` for an event the flow does not take. */
+  const runListed = (key: string, id: string, extra: PageActionExtra, gone: string, cannot: string) => {
+    const { list, snapshot } = views();
+    const row = actionRowOf(list, snapshot, key);
+
+    return row === null ? { error: gone, code: REFUSAL.notOffered } : runAction(options.workActions, row, id, extra, { send: (event) => {
+      const parsed = parseAction(event);
+
+      return parsed === null ? cannot : runtime.send(parsed).refused;
+    } });
+  };
   // The list rows' commands from the page (architecture.md § Web page).
   const rowCommands = new RowCommands({
     pageScopes: scopes,
-    // The page's row actions run the server's own controls, rechecked against the row as it is now (architecture.md § Web page).
-    rowAction: (workItemId, name, extra) => {
-      const row = listRowOf(views().list, workItemId);
-      const built = row === null ? { refused: 'This work item is no longer in the list.', code: REFUSAL.notOffered } : pageActionEvent(row, name, extra);
-
-      if ('refused' in built) {
-        return built.code === undefined ? built.refused : { error: built.refused, code: built.code };
-      }
-
-      const parsed = parseAction(built.event);
-
-      return parsed === null ? 'This work item can no longer do that.' : runtime.send(parsed).refused;
-    },
+    // The page's row actions run the registered work item actions, rechecked against the row as it is now (architecture.md § Web page).
+    rowAction: (workItemId, name, extra) => runListed(`item:${workItemId}`, name.id, extra, 'This work item is no longer in the list.', 'This work item can no longer do that.'),
     // A drag of a Ready for review row on the page, which moves it within Ready for review (PRD R73).
     rowMove: (workItemId, after) => {
       const { list } = views();
@@ -584,21 +547,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
       return runtime.send({ type: 'move', workItemId, after }).refused;
     },
-    // A pool ticket's controls, which the page runs from its row's menu, rechecked against the row as it is now (architecture.md § Web page).
-    poolAction: (ticketId, name, extra) => {
-      const row = poolRowOf(views().list, ticketId);
-      const built = row === null ? { refused: 'The ticket is no longer in the pool.', code: REFUSAL.notOffered } : pageActionEvent(row, name, extra);
-
-      if ('refused' in built) {
-        return built.code === undefined ? built.refused : { error: built.refused, code: built.code };
-      }
-
-      const parsed = parseAction(built.event);
-
-      return parsed === null ? 'The ticket no longer offers this.' : runtime.send(parsed).refused;
-    },
+    // A pool ticket's actions, which the page runs from its row's menu, rechecked against the row as it is now (architecture.md § Web page).
+    poolAction: (ticketId, name, extra) => runListed(`ticket:${ticketId}`, name.id, extra, 'The ticket is no longer in the pool.', 'The ticket no longer offers this.'),
     // The page's Open in VS Code, which starts VS Code on the row's workspace file or folder (architecture.md § Web page).
-    rowCommand: (workItemId, label) => commandInWindow(workItemId, label),
+    rowCommand: (workItemId) => commandInWindow(workItemId),
     // The installed page's link, opened in the default browser only when its row holds it now (architecture.md § Web page).
     rowOpen: (rowKey, url) => {
       const row = views().list.groups.flatMap((group) => group.rows).find((one) => one.key === rowKey) ?? null;

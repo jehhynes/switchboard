@@ -2081,11 +2081,14 @@ describe('the web page routes', () => {
       [ROW_ACTION.path, { scopeGen: 3, opId: 'o1', workItemId: 4, id: 'approve' }, { scopeGen: 3, opId: 'o1', workItemId: 4, id: 'approve' }],
       // A field the declaration does not name, such as an action type, is dropped: a control is named by its ID, which outranks a label.
       [ROW_ACTION.path, { scopeGen: 3, opId: 'o2', workItemId: 4, id: 'snooze', label: 'Approve', until: 5, comment: '  later ', action: 'start' }, { scopeGen: 3, opId: 'o2', workItemId: 4, id: 'snooze', until: 5, comment: '  later ' }],
+      // Any action ID parses, so a registered action reaches the server, which refuses one the row does not offer.
+      [ROW_ACTION.path, { scopeGen: 3, opId: 'o10', workItemId: 4, id: 'acme-archive' }, { scopeGen: 3, opId: 'o10', workItemId: 4, id: 'acme-archive' }],
       [ROW_ACTION.path, { scopeGen: 3, opId: 'o3', workItemId: 4, id: 'comment', text: 'x'.repeat(100_000), choice: null }, { scopeGen: 3, opId: 'o3', workItemId: 4, id: 'comment', text: 'x'.repeat(100_000), choice: null }],
       [POOL_ACTION.path, { opId: 'o4', ticketId: 9, id: 'start-with-guidance', text: 'Use staging', choice: 'dev:fix' }, { opId: 'o4', ticketId: 9, id: 'start-with-guidance', text: 'Use staging', choice: 'dev:fix' }],
       [ROW_MOVE.path, { opId: 'o5', workItemId: 3, after: null }, { opId: 'o5', workItemId: 3, after: null }],
       [ROW_MOVE.path, { opId: 'o6', workItemId: 3, after: 1 }, { opId: 'o6', workItemId: 3, after: 1 }],
-      [ROW_COMMAND.path, { scopeGen: 3, opId: 'o7', workItemId: 4, label: 'Open in VS Code' }, { scopeGen: 3, opId: 'o7', workItemId: 4, label: 'Open in VS Code' }],
+      // The route names Open in VS Code itself, so the label an earlier page sends is dropped.
+      [ROW_COMMAND.path, { scopeGen: 3, opId: 'o7', workItemId: 4, label: 'Open in VS Code' }, { scopeGen: 3, opId: 'o7', workItemId: 4 }],
       [ROW_OPEN.path, { opId: 'o8', workItemId: 4, url: 'https://example.com/a' }, { opId: 'o8', workItemId: 4, url: 'https://example.com/a' }],
       // A pool ticket's row, by its ticket; a work item ID that is not a whole number names no row.
       [ROW_OPEN.path, { opId: 'o9', ticketId: 9, workItemId: 'x', url: 'https://example.com/9' }, { opId: 'o9', ticketId: 9, url: 'https://example.com/9' }],
@@ -2105,7 +2108,7 @@ describe('the web page routes', () => {
     const action = 'Expected {pageKey, scopeGen, opId, workItemId, id, until?, comment?, text?, choice?}.';
     const pool = 'Expected {pageKey, opId, ticketId, id, until?, comment?, text?, choice?}.';
     const move = 'Expected {pageKey, opId, workItemId, after}.';
-    const command = 'Expected {pageKey, scopeGen, opId, workItemId, label}.';
+    const command = 'Expected {pageKey, scopeGen, opId, workItemId}.';
     const paste = 'Expected {pageKey, scopeGen, workItemId, label}.';
     const open = 'Expected {pageKey, opId, workItemId or ticketId, url}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
@@ -2117,9 +2120,9 @@ describe('the web page routes', () => {
       [ROW_PASTE.path, { Cookie: ada }, { scopeGen: 3, workItemId: 4, label: 'Reply' }, 403, { error: gone, code: 'page-closed' }],
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, id: 'snooze', until: 'soon' }, 400, { error: action, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, action: 'start' }, 400, { error: action, code: 'invalid-input' }],
-      // An ID outside the declared set, such as a label, is refused, not read as a label.
+      // A value that is not an action ID, such as a label, is refused, not read as a label.
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, id: 'Approve' }, 400, { error: action, code: 'invalid-input' }],
-      [POOL_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'o1', ticketId: 9, id: 'pick' }, 400, { error: pool, code: 'invalid-input' }],
+      [POOL_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'o1', ticketId: 9, id: 'Start with guidance…' }, 400, { error: pool, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, id: 'comment', text: 5 }, 400, { error: action, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, id: 'comment', text: 'x'.repeat(100_001) }, 400, { error: action, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, id: 'snooze', until: 5, comment: 'x'.repeat(10_001) }, 400, { error: action, code: 'invalid-input' }],
@@ -2133,8 +2136,8 @@ describe('the web page routes', () => {
       [ROW_MOVE.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'o1', workItemId: 3 }, 400, { error: move, code: 'invalid-input' }],
       [ROW_MOVE.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'o1', workItemId: 3, after: 1.5 }, 400, { error: move, code: 'invalid-input' }],
       [ROW_MOVE.path, { Cookie: ada }, { pageKey: 'page-1', opId: '', workItemId: 3, after: null }, 400, { error: move, code: 'invalid-input' }],
-      [ROW_COMMAND.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4 }, 400, { error: command, code: 'invalid-input' }],
-      [ROW_COMMAND.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: '', workItemId: 4, label: 'Open in VS Code' }, 400, { error: command, code: 'invalid-input' }],
+      [ROW_COMMAND.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1' }, 400, { error: command, code: 'invalid-input' }],
+      [ROW_COMMAND.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: '', workItemId: 4 }, 400, { error: command, code: 'invalid-input' }],
       [ROW_OPEN.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'o1', workItemId: 4 }, 400, { error: open, code: 'invalid-input' }],
       [ROW_OPEN.path, { Cookie: ada }, { pageKey: 'page-1', opId: '', workItemId: 4, url: 'https://example.com/' }, 400, { error: open, code: 'invalid-input' }],
       [ROW_OPEN.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'o1', workItemId: 4, ticketId: 9, url: 'https://example.com/' }, 400, { error: open, code: 'invalid-input' }],

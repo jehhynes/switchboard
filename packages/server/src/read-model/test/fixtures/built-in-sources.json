@@ -146,67 +146,6 @@
         "active": false,
         "codeMode": true
       },
-      "controls": [
-        {
-          "id": "stop",
-          "label": "Stop session",
-          "glyph": "",
-          "action": {
-            "type": "stop",
-            "workItemId": 3
-          }
-        },
-        {
-          "id": "mark-done",
-          "label": "Mark done",
-          "glyph": "",
-          "action": {
-            "type": "mark-done",
-            "workItemId": 3
-          }
-        },
-        {
-          "id": "snooze",
-          "label": "Snooze…",
-          "glyph": "",
-          "action": {
-            "type": "snooze",
-            "ticketId": 3
-          }
-        },
-        {
-          "id": "comment",
-          "label": "Add comment…",
-          "glyph": "",
-          "action": {
-            "type": "comment",
-            "workItemId": 3
-          },
-          "input": {
-            "question": "Add comment",
-            "detail": "Shown on the work item only; it is not sent to the ticket.",
-            "field": "text",
-            "action": "Add"
-          }
-        },
-        {
-          "id": "delete",
-          "label": "Delete",
-          "glyph": "",
-          "action": {
-            "type": "delete",
-            "workItemId": 3
-          },
-          "confirm": {
-            "question": "Delete gh 77?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-            "action": "Delete"
-          }
-        }
-      ],
-      "main": null,
-      "mainGlyph": null,
-      "mainTitle": null,
       "pastes": [],
       "commands": [
         {
@@ -217,6 +156,64 @@
             "ticketId": 3,
             "key": "gh 77"
           }
+        }
+      ],
+      "controls": [
+        {
+          "id": "stop",
+          "label": "Stop session",
+          "icon": "debug-stop",
+          "group": "work",
+          "confirm": {
+            "question": "Stop the session for gh 77?",
+            "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+            "action": "Stop session"
+          },
+          "action": "stop",
+          "main": false
+        },
+        {
+          "id": "mark-done",
+          "label": "Mark done",
+          "icon": "pass",
+          "group": "state",
+          "action": "mark-done",
+          "main": false
+        },
+        {
+          "id": "snooze",
+          "label": "Snooze…",
+          "icon": "clockface",
+          "group": "state",
+          "action": "snooze",
+          "main": false
+        },
+        {
+          "id": "comment",
+          "label": "Add comment…",
+          "icon": "comment",
+          "group": "notes",
+          "input": {
+            "question": "Add comment",
+            "detail": "Shown on the work item only; it is not sent to the ticket.",
+            "field": "text",
+            "action": "Add"
+          },
+          "action": "comment",
+          "main": false
+        },
+        {
+          "id": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "group": "asking",
+          "confirm": {
+            "question": "Delete gh 77?",
+            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+            "action": "Delete"
+          },
+          "action": "delete",
+          "main": false
         }
       ],
       "ticketNumber": "77",
@@ -278,58 +275,6 @@
         "active": false,
         "codeMode": true
       },
-      "controls": [
-        {
-          "id": "mark-done",
-          "label": "Mark done",
-          "glyph": "",
-          "action": {
-            "type": "mark-done",
-            "workItemId": 6
-          }
-        },
-        {
-          "id": "snooze",
-          "label": "Snooze…",
-          "glyph": "",
-          "action": {
-            "type": "snooze",
-            "ticketId": 5
-          }
-        },
-        {
-          "id": "comment",
-          "label": "Add comment…",
-          "glyph": "",
-          "action": {
-            "type": "comment",
-            "workItemId": 6
-          },
-          "input": {
-            "question": "Add comment",
-            "detail": "Shown on the work item only; it is not sent to the ticket.",
-            "field": "text",
-            "action": "Add"
-          }
-        },
-        {
-          "id": "delete",
-          "label": "Delete",
-          "glyph": "",
-          "action": {
-            "type": "delete",
-            "workItemId": 6
-          },
-          "confirm": {
-            "question": "Delete schedule review?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
-            "action": "Delete"
-          }
-        }
-      ],
-      "main": null,
-      "mainGlyph": null,
-      "mainTitle": null,
       "pastes": [],
       "commands": [
         {
@@ -340,6 +285,51 @@
             "ticketId": 5,
             "key": "schedule review"
           }
+        }
+      ],
+      "controls": [
+        {
+          "id": "mark-done",
+          "label": "Mark done",
+          "icon": "pass",
+          "group": "state",
+          "action": "mark-done",
+          "main": false
+        },
+        {
+          "id": "snooze",
+          "label": "Snooze…",
+          "icon": "clockface",
+          "group": "state",
+          "action": "snooze",
+          "main": false
+        },
+        {
+          "id": "comment",
+          "label": "Add comment…",
+          "icon": "comment",
+          "group": "notes",
+          "input": {
+            "question": "Add comment",
+            "detail": "Shown on the work item only; it is not sent to the ticket.",
+            "field": "text",
+            "action": "Add"
+          },
+          "action": "comment",
+          "main": false
+        },
+        {
+          "id": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "group": "asking",
+          "confirm": {
+            "question": "Delete schedule review?",
+            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
+            "action": "Delete"
+          },
+          "action": "delete",
+          "main": false
         }
       ],
       "ticketNumber": "review",
@@ -381,58 +371,6 @@
       "window": null,
       "open": null,
       "terminal": null,
-      "controls": [
-        {
-          "id": "mark-done",
-          "label": "Mark done",
-          "glyph": "",
-          "action": {
-            "type": "mark-done",
-            "workItemId": 7
-          }
-        },
-        {
-          "id": "snooze",
-          "label": "Snooze…",
-          "glyph": "",
-          "action": {
-            "type": "snooze",
-            "ticketId": 6
-          }
-        },
-        {
-          "id": "comment",
-          "label": "Add comment…",
-          "glyph": "",
-          "action": {
-            "type": "comment",
-            "workItemId": 7
-          },
-          "input": {
-            "question": "Add comment",
-            "detail": "Shown on the work item only; it is not sent to the ticket.",
-            "field": "text",
-            "action": "Add"
-          }
-        },
-        {
-          "id": "delete",
-          "label": "Delete",
-          "glyph": "",
-          "action": {
-            "type": "delete",
-            "workItemId": 7
-          },
-          "confirm": {
-            "question": "Delete app 3?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
-            "action": "Delete"
-          }
-        }
-      ],
-      "main": null,
-      "mainGlyph": null,
-      "mainTitle": null,
       "pastes": [],
       "commands": [
         {
@@ -443,6 +381,51 @@
             "ticketId": 6,
             "key": "adhoc 3"
           }
+        }
+      ],
+      "controls": [
+        {
+          "id": "mark-done",
+          "label": "Mark done",
+          "icon": "pass",
+          "group": "state",
+          "action": "mark-done",
+          "main": false
+        },
+        {
+          "id": "snooze",
+          "label": "Snooze…",
+          "icon": "clockface",
+          "group": "state",
+          "action": "snooze",
+          "main": false
+        },
+        {
+          "id": "comment",
+          "label": "Add comment…",
+          "icon": "comment",
+          "group": "notes",
+          "input": {
+            "question": "Add comment",
+            "detail": "Shown on the work item only; it is not sent to the ticket.",
+            "field": "text",
+            "action": "Add"
+          },
+          "action": "comment",
+          "main": false
+        },
+        {
+          "id": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "group": "asking",
+          "confirm": {
+            "question": "Delete app 3?",
+            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
+            "action": "Delete"
+          },
+          "action": "delete",
+          "main": false
         }
       ],
       "ticketNumber": null,
@@ -504,58 +487,6 @@
         "active": false,
         "codeMode": true
       },
-      "controls": [
-        {
-          "id": "mark-done",
-          "label": "Mark done",
-          "glyph": "",
-          "action": {
-            "type": "mark-done",
-            "workItemId": 8
-          }
-        },
-        {
-          "id": "snooze",
-          "label": "Snooze…",
-          "glyph": "",
-          "action": {
-            "type": "snooze",
-            "ticketId": 7
-          }
-        },
-        {
-          "id": "comment",
-          "label": "Add comment…",
-          "glyph": "",
-          "action": {
-            "type": "comment",
-            "workItemId": 8
-          },
-          "input": {
-            "question": "Add comment",
-            "detail": "Shown on the work item only; it is not sent to the ticket.",
-            "field": "text",
-            "action": "Add"
-          }
-        },
-        {
-          "id": "delete",
-          "label": "Delete",
-          "glyph": "",
-          "action": {
-            "type": "delete",
-            "workItemId": 8
-          },
-          "confirm": {
-            "question": "Delete scratch 4?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
-            "action": "Delete"
-          }
-        }
-      ],
-      "main": null,
-      "mainGlyph": null,
-      "mainTitle": null,
       "pastes": [],
       "commands": [
         {
@@ -566,6 +497,51 @@
             "ticketId": 7,
             "key": "adhoc 4"
           }
+        }
+      ],
+      "controls": [
+        {
+          "id": "mark-done",
+          "label": "Mark done",
+          "icon": "pass",
+          "group": "state",
+          "action": "mark-done",
+          "main": false
+        },
+        {
+          "id": "snooze",
+          "label": "Snooze…",
+          "icon": "clockface",
+          "group": "state",
+          "action": "snooze",
+          "main": false
+        },
+        {
+          "id": "comment",
+          "label": "Add comment…",
+          "icon": "comment",
+          "group": "notes",
+          "input": {
+            "question": "Add comment",
+            "detail": "Shown on the work item only; it is not sent to the ticket.",
+            "field": "text",
+            "action": "Add"
+          },
+          "action": "comment",
+          "main": false
+        },
+        {
+          "id": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "group": "asking",
+          "confirm": {
+            "question": "Delete scratch 4?",
+            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
+            "action": "Delete"
+          },
+          "action": "delete",
+          "main": false
         }
       ],
       "ticketNumber": null,
@@ -597,83 +573,6 @@
       "window": null,
       "open": null,
       "terminal": null,
-      "controls": [
-        {
-          "id": "start",
-          "label": "Start",
-          "glyph": "",
-          "action": {
-            "type": "start",
-            "workItemId": 2
-          }
-        },
-        {
-          "id": "start-with-prompt",
-          "label": "Start with prompt…",
-          "glyph": "",
-          "action": {
-            "type": "start",
-            "workItemId": 2
-          },
-          "input": {
-            "question": "Start with prompt",
-            "detail": "The session runs this prompt. Switchboard keeps your changes for later starts.",
-            "field": "prompt",
-            "action": "Start",
-            "text": "Fix the flaky test\nIn store.test.ts"
-          }
-        },
-        {
-          "id": "mark-done",
-          "label": "Mark done",
-          "glyph": "",
-          "action": {
-            "type": "mark-done",
-            "workItemId": 2
-          }
-        },
-        {
-          "id": "snooze",
-          "label": "Snooze…",
-          "glyph": "",
-          "action": {
-            "type": "snooze",
-            "ticketId": 2
-          }
-        },
-        {
-          "id": "comment",
-          "label": "Add comment…",
-          "glyph": "",
-          "action": {
-            "type": "comment",
-            "workItemId": 2
-          },
-          "input": {
-            "question": "Add comment",
-            "detail": "Shown on the work item only; it is not sent to the ticket.",
-            "field": "text",
-            "action": "Add"
-          }
-        },
-        {
-          "id": "delete",
-          "label": "Delete",
-          "glyph": "",
-          "action": {
-            "type": "delete",
-            "workItemId": 2
-          },
-          "confirm": {
-            "question": "Delete app 1?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
-            "action": "Delete"
-          }
-        }
-      ],
-      "main": "Start with prompt…",
-      "mainGlyph": "",
-      "mainTitle": "Start with prompt…",
       "pastes": [],
       "commands": [
         {
@@ -684,6 +583,74 @@
             "ticketId": 2,
             "key": "adhoc 1"
           }
+        }
+      ],
+      "controls": [
+        {
+          "id": "start",
+          "label": "Start",
+          "icon": "play",
+          "group": "work",
+          "action": "start",
+          "main": false
+        },
+        {
+          "id": "start-with-prompt",
+          "label": "Start with prompt…",
+          "icon": "edit",
+          "group": "work",
+          "input": {
+            "question": "Start with prompt",
+            "detail": "The session runs this prompt. Switchboard keeps your changes for later starts.",
+            "field": "prompt",
+            "action": "Start",
+            "text": "Fix the flaky test\nIn store.test.ts"
+          },
+          "action": "start",
+          "main": true
+        },
+        {
+          "id": "mark-done",
+          "label": "Mark done",
+          "icon": "pass",
+          "group": "state",
+          "action": "mark-done",
+          "main": false
+        },
+        {
+          "id": "snooze",
+          "label": "Snooze…",
+          "icon": "clockface",
+          "group": "state",
+          "action": "snooze",
+          "main": false
+        },
+        {
+          "id": "comment",
+          "label": "Add comment…",
+          "icon": "comment",
+          "group": "notes",
+          "input": {
+            "question": "Add comment",
+            "detail": "Shown on the work item only; it is not sent to the ticket.",
+            "field": "text",
+            "action": "Add"
+          },
+          "action": "comment",
+          "main": false
+        },
+        {
+          "id": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "group": "asking",
+          "confirm": {
+            "question": "Delete app 1?",
+            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
+            "action": "Delete"
+          },
+          "action": "delete",
+          "main": false
         }
       ],
       "ticketNumber": null,
@@ -730,58 +697,6 @@
       "window": null,
       "open": null,
       "terminal": null,
-      "controls": [
-        {
-          "id": "mark-done",
-          "label": "Mark done",
-          "glyph": "",
-          "action": {
-            "type": "mark-done",
-            "workItemId": 5
-          }
-        },
-        {
-          "id": "snooze",
-          "label": "Snooze…",
-          "glyph": "",
-          "action": {
-            "type": "snooze",
-            "ticketId": 4
-          }
-        },
-        {
-          "id": "comment",
-          "label": "Add comment…",
-          "glyph": "",
-          "action": {
-            "type": "comment",
-            "workItemId": 5
-          },
-          "input": {
-            "question": "Add comment",
-            "detail": "Shown on the work item only; it is not sent to the ticket.",
-            "field": "text",
-            "action": "Add"
-          }
-        },
-        {
-          "id": "delete",
-          "label": "Delete",
-          "glyph": "",
-          "action": {
-            "type": "delete",
-            "workItemId": 5
-          },
-          "confirm": {
-            "question": "Delete schedule cleanup?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
-            "action": "Delete"
-          }
-        }
-      ],
-      "main": null,
-      "mainGlyph": null,
-      "mainTitle": null,
       "pastes": [],
       "commands": [
         {
@@ -792,6 +707,51 @@
             "ticketId": 4,
             "key": "schedule cleanup"
           }
+        }
+      ],
+      "controls": [
+        {
+          "id": "mark-done",
+          "label": "Mark done",
+          "icon": "pass",
+          "group": "state",
+          "action": "mark-done",
+          "main": false
+        },
+        {
+          "id": "snooze",
+          "label": "Snooze…",
+          "icon": "clockface",
+          "group": "state",
+          "action": "snooze",
+          "main": false
+        },
+        {
+          "id": "comment",
+          "label": "Add comment…",
+          "icon": "comment",
+          "group": "notes",
+          "input": {
+            "question": "Add comment",
+            "detail": "Shown on the work item only; it is not sent to the ticket.",
+            "field": "text",
+            "action": "Add"
+          },
+          "action": "comment",
+          "main": false
+        },
+        {
+          "id": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "group": "asking",
+          "confirm": {
+            "question": "Delete schedule cleanup?",
+            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
+            "action": "Delete"
+          },
+          "action": "delete",
+          "main": false
         }
       ],
       "ticketNumber": "cleanup",
@@ -823,83 +783,6 @@
       "window": null,
       "open": null,
       "terminal": null,
-      "controls": [
-        {
-          "id": "start",
-          "label": "Start",
-          "glyph": "",
-          "action": {
-            "type": "start",
-            "workItemId": 9
-          }
-        },
-        {
-          "id": "start-with-prompt",
-          "label": "Start with prompt…",
-          "glyph": "",
-          "action": {
-            "type": "start",
-            "workItemId": 9
-          },
-          "input": {
-            "question": "Start with prompt",
-            "detail": "The session runs this prompt. Switchboard keeps your changes for later starts.",
-            "field": "prompt",
-            "action": "Start",
-            "text": "Tidy the docs"
-          }
-        },
-        {
-          "id": "mark-done",
-          "label": "Mark done",
-          "glyph": "",
-          "action": {
-            "type": "mark-done",
-            "workItemId": 9
-          }
-        },
-        {
-          "id": "snooze",
-          "label": "Snooze…",
-          "glyph": "",
-          "action": {
-            "type": "snooze",
-            "ticketId": 8
-          }
-        },
-        {
-          "id": "comment",
-          "label": "Add comment…",
-          "glyph": "",
-          "action": {
-            "type": "comment",
-            "workItemId": 9
-          },
-          "input": {
-            "question": "Add comment",
-            "detail": "Shown on the work item only; it is not sent to the ticket.",
-            "field": "text",
-            "action": "Add"
-          }
-        },
-        {
-          "id": "delete",
-          "label": "Delete",
-          "glyph": "",
-          "action": {
-            "type": "delete",
-            "workItemId": 9
-          },
-          "confirm": {
-            "question": "Delete scratch 5?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
-            "action": "Delete"
-          }
-        }
-      ],
-      "main": "Start with prompt…",
-      "mainGlyph": "",
-      "mainTitle": "Start with prompt…",
       "pastes": [],
       "commands": [
         {
@@ -910,6 +793,74 @@
             "ticketId": 8,
             "key": "adhoc 5"
           }
+        }
+      ],
+      "controls": [
+        {
+          "id": "start",
+          "label": "Start",
+          "icon": "play",
+          "group": "work",
+          "action": "start",
+          "main": false
+        },
+        {
+          "id": "start-with-prompt",
+          "label": "Start with prompt…",
+          "icon": "edit",
+          "group": "work",
+          "input": {
+            "question": "Start with prompt",
+            "detail": "The session runs this prompt. Switchboard keeps your changes for later starts.",
+            "field": "prompt",
+            "action": "Start",
+            "text": "Tidy the docs"
+          },
+          "action": "start",
+          "main": true
+        },
+        {
+          "id": "mark-done",
+          "label": "Mark done",
+          "icon": "pass",
+          "group": "state",
+          "action": "mark-done",
+          "main": false
+        },
+        {
+          "id": "snooze",
+          "label": "Snooze…",
+          "icon": "clockface",
+          "group": "state",
+          "action": "snooze",
+          "main": false
+        },
+        {
+          "id": "comment",
+          "label": "Add comment…",
+          "icon": "comment",
+          "group": "notes",
+          "input": {
+            "question": "Add comment",
+            "detail": "Shown on the work item only; it is not sent to the ticket.",
+            "field": "text",
+            "action": "Add"
+          },
+          "action": "comment",
+          "main": false
+        },
+        {
+          "id": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "group": "asking",
+          "confirm": {
+            "question": "Delete scratch 5?",
+            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
+            "action": "Delete"
+          },
+          "action": "delete",
+          "main": false
         }
       ],
       "ticketNumber": null,
@@ -951,58 +902,6 @@
       "window": null,
       "open": null,
       "terminal": null,
-      "controls": [
-        {
-          "id": "mark-done",
-          "label": "Mark done",
-          "glyph": "",
-          "action": {
-            "type": "mark-done",
-            "workItemId": 10
-          }
-        },
-        {
-          "id": "snooze",
-          "label": "Snooze…",
-          "glyph": "",
-          "action": {
-            "type": "snooze",
-            "ticketId": 9
-          }
-        },
-        {
-          "id": "comment",
-          "label": "Add comment…",
-          "glyph": "",
-          "action": {
-            "type": "comment",
-            "workItemId": 10
-          },
-          "input": {
-            "question": "Add comment",
-            "detail": "Shown on the work item only; it is not sent to the ticket.",
-            "field": "text",
-            "action": "Add"
-          }
-        },
-        {
-          "id": "delete",
-          "label": "Delete",
-          "glyph": "",
-          "action": {
-            "type": "delete",
-            "workItemId": 10
-          },
-          "confirm": {
-            "question": "Delete app 6?",
-            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
-            "action": "Delete"
-          }
-        }
-      ],
-      "main": null,
-      "mainGlyph": null,
-      "mainTitle": null,
       "pastes": [],
       "commands": [
         {
@@ -1013,6 +912,51 @@
             "ticketId": 9,
             "key": "adhoc 6"
           }
+        }
+      ],
+      "controls": [
+        {
+          "id": "mark-done",
+          "label": "Mark done",
+          "icon": "pass",
+          "group": "state",
+          "action": "mark-done",
+          "main": false
+        },
+        {
+          "id": "snooze",
+          "label": "Snooze…",
+          "icon": "clockface",
+          "group": "state",
+          "action": "snooze",
+          "main": false
+        },
+        {
+          "id": "comment",
+          "label": "Add comment…",
+          "icon": "comment",
+          "group": "notes",
+          "input": {
+            "question": "Add comment",
+            "detail": "Shown on the work item only; it is not sent to the ticket.",
+            "field": "text",
+            "action": "Add"
+          },
+          "action": "comment",
+          "main": false
+        },
+        {
+          "id": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "group": "asking",
+          "confirm": {
+            "question": "Delete app 6?",
+            "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
+            "action": "Delete"
+          },
+          "action": "delete",
+          "main": false
         }
       ],
       "ticketNumber": null,
@@ -1074,49 +1018,6 @@
         "active": false,
         "codeMode": true
       },
-      "controls": [
-        {
-          "id": "stop",
-          "label": "Stop session",
-          "glyph": "",
-          "action": {
-            "type": "stop",
-            "workItemId": 4
-          }
-        },
-        {
-          "id": "comment",
-          "label": "Add comment…",
-          "glyph": "",
-          "action": {
-            "type": "comment",
-            "workItemId": 4
-          },
-          "input": {
-            "question": "Add comment",
-            "detail": "Shown on the work item only; it is not sent to the ticket.",
-            "field": "text",
-            "action": "Add"
-          }
-        },
-        {
-          "id": "delete",
-          "label": "Delete",
-          "glyph": "",
-          "action": {
-            "type": "delete",
-            "workItemId": 4
-          },
-          "confirm": {
-            "question": "Delete schedule cleanup?",
-            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
-            "action": "Delete"
-          }
-        }
-      ],
-      "main": null,
-      "mainGlyph": null,
-      "mainTitle": null,
       "pastes": [],
       "commands": [
         {
@@ -1127,6 +1028,48 @@
             "ticketId": 4,
             "key": "schedule cleanup"
           }
+        }
+      ],
+      "controls": [
+        {
+          "id": "stop",
+          "label": "Stop session",
+          "icon": "debug-stop",
+          "group": "work",
+          "confirm": {
+            "question": "Stop the session for schedule cleanup?",
+            "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+            "action": "Stop session"
+          },
+          "action": "stop",
+          "main": false
+        },
+        {
+          "id": "comment",
+          "label": "Add comment…",
+          "icon": "comment",
+          "group": "notes",
+          "input": {
+            "question": "Add comment",
+            "detail": "Shown on the work item only; it is not sent to the ticket.",
+            "field": "text",
+            "action": "Add"
+          },
+          "action": "comment",
+          "main": false
+        },
+        {
+          "id": "delete",
+          "label": "Delete",
+          "icon": "trash",
+          "group": "asking",
+          "confirm": {
+            "question": "Delete schedule cleanup?",
+            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
+            "action": "Delete"
+          },
+          "action": "delete",
+          "main": false
         }
       ],
       "ticketNumber": "cleanup",

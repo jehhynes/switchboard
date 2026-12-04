@@ -5,14 +5,10 @@ import { groupOf } from '@switchboard/core/group';
 import { SETUP_AT_LIMIT } from '@switchboard/core/limit';
 import {
   clockOf,
-  controlsOf,
   listGroups,
-  moveControls,
   doneBand,
   doneSince,
   doneStamp,
-  mainControl,
-  poolControls,
   priorityTitle,
   queueTime,
   rankOf,
@@ -26,11 +22,14 @@ import {
   waitTexts,
   limitTexts,
   limitTime,
+  terminalCommand,
 } from '../rows.js';
-import type { Control } from '../rows.js';
-import type { ListRow } from '../listView.js';
-import type { WorkItemView } from '../../runtime.js';
+import type { RowOperatorEvent } from '../rows.js';
+import type { PoolView, WorkItemView } from '../../runtime.js';
+import { offersOn, runAction } from '../../work-item-actions/workActions.js';
+import type { ActionRow } from '../../work-item-actions/workActions.js';
 import { item, NOW, pool, session, snapshot, triage } from '../../test/viewFixtures.js';
+import { WORK_ACTIONS } from '../../test/workActions.js';
 
 describe('ad hoc key', () => {
   it('shows the folder name before the stored sequence', () => {
@@ -59,7 +58,21 @@ describe('shownNumber', () => {
   });
 });
 
-const labels = (entry: WorkItemView) => controlsOf(entry).map((control) => control.label);
+/** A work item's row, or a pool ticket's, outside Ready for review unless `order` gives its list order. */
+const rowOf = (entry: WorkItemView | PoolView, order: number[] | null = null): ActionRow => ('status' in entry ? { item: entry, order, ticket: shownKey(entry.ticket, undefined) } : { pool: entry, ticket: shownKey(entry.ticket, undefined) });
+/** The built-in actions the row offers, in menu order within each group. */
+const offers = (entry: WorkItemView | PoolView, order: number[] | null = null) => offersOn(WORK_ACTIONS, rowOf(entry, order));
+const labels = (entry: WorkItemView | PoolView) => offers(entry).map((offer) => offer.label);
+const offered = (entry: WorkItemView | PoolView, id: string) => offers(entry).find((offer) => offer.id === id);
+/** The label of the row's main action, or null. */
+const mainOf = (entry: WorkItemView | PoolView) => offers(entry).find((offer) => offer.main)?.label ?? null;
+/** The event the action sends to the flow on the row, or why not. */
+const sends = (row: ActionRow, id: string, extra: { text?: string; choice?: string } = {}) => {
+  let sent: RowOperatorEvent | null = null;
+  const why = runAction(WORK_ACTIONS, row, id, { until: null, comment: null, ...extra }, { send: (event) => ((sent = event), null) });
+
+  return why ?? sent;
+};
 
 describe('groupOf', () => {
   it('puts done first, then unstarted, triaging and queued work, then ready work, then work blocked on the operator, then the rest', () => {
@@ -76,90 +89,105 @@ describe('groupOf', () => {
   });
 });
 
-describe('controlsOf', () => {
+describe('the built-in work item actions', () => {
   it('shows only the controls that apply, with no session controls and no Change playbook', () => {
-    expect(labels(item(1, { status: 'unstarted' }))).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Add comment…', 'Delete', 'History']);
-    expect(labels(item(1, { status: 'awaiting-approval' }))).toEqual(['Approve', 'Mark done', 'Snooze…', 'Add comment…', 'Delete', 'History']);
-    expect(labels(item(1, { sessions: [session({ codeMode: true })] }))).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Add comment…', 'Open in terminal', 'Delete', 'History']);
-    expect(labels(item(1, { sessions: [session({ state: 'starting', shortId: null })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'History']);
-    expect(labels(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Open in terminal', 'Delete', 'History']);
-    expect(labels(item(1, { status: 'finished', sessions: [session({ state: 'ended' })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Open in terminal', 'Delete', 'History']);
-    expect(labels(item(1, { status: 'failed' }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete', 'History']);
-    expect(labels(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete', 'History']);
+    expect(labels(item(1, { status: 'unstarted' }))).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'awaiting-approval' }))).toEqual(['Approve', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { sessions: [session({ codeMode: true })] }))).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { sessions: [session({ state: 'starting', shortId: null })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…']);
+    expect(labels(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'finished', sessions: [session({ state: 'ended' })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'failed' }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
     // A failed work item whose setup session the operator reopened resumes in that session.
     expect(labels(item(1, { status: 'failed', sessions: [session({ state: 'idle' })] })).includes('Retry')).toBe(false);
-    expect(controlsOf(item(7, { status: 'failed' }))[0]).toMatchObject({ icon: 'refresh', message: { type: 'action', action: { type: 'retry', workItemId: 7 } } });
-    expect(labels(item(1, { status: 'triaging' }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Delete', 'History']);
-    expect(labels(item(1, { status: 'done', sessions: [session({ state: 'ended' })] }))).toEqual(['Reopen', 'Add comment…', 'Open in terminal', 'Delete', 'History']);
-    expect(controlsOf(item(7, { status: 'done' })).find((control) => control.label === 'Reopen')?.message).toEqual({ type: 'action', action: { type: 'reopen', workItemId: 7 } });
-    expect(labels(item(1, { status: 'done', reopenable: false }))).toEqual(['Add comment…', 'Delete', 'History']);
-    expect(labels(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'adhoc' } }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete', 'History']);
-    expect(labels(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'schedule' } }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete', 'History']);
-    expect(labels(item(1, { status: 'blocked', sessions: [session({ released: true })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Open in terminal', 'Delete', 'History']);
-    expect(controlsOf(item(7, { sessions: [session({ codeMode: true })] })).map((control) => control.message)).toEqual([
-      { type: 'action', action: { type: 'stop', workItemId: 7 } },
-      { type: 'action', action: { type: 'mark-done', workItemId: 7 } },
-      { type: 'action', action: { type: 'snooze', ticketId: 7 } },
-      { type: 'action', action: { type: 'comment', workItemId: 7 } },
-      { type: 'terminal', provider: 'claude', sessionId: 's1', cwd: 'D:/git/widgets', name: 'gh 107', shortId: 'aaaa1111', active: false, codeMode: true },
-      { type: 'action', action: { type: 'delete', workItemId: 7 } },
-      { type: 'history', ticketId: 7, key: 'gh 107' },
+    expect(offers(item(7, { status: 'failed' }))[0]).toMatchObject({ id: 'retry', icon: 'refresh', action: 'retry' });
+    expect(sends(rowOf(item(7, { status: 'failed' })), 'retry')).toEqual({ type: 'retry', workItemId: 7 });
+    expect(labels(item(1, { status: 'triaging' }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'done', sessions: [session({ state: 'ended' })] }))).toEqual(['Reopen', 'Add comment…', 'Delete']);
+    expect(sends(rowOf(item(7, { status: 'done' })), 'reopen')).toEqual({ type: 'reopen', workItemId: 7 });
+    expect(labels(item(1, { status: 'done', reopenable: false }))).toEqual(['Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'adhoc' } }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'schedule' } }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'blocked', sessions: [session({ released: true })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    const held = item(7, { sessions: [session({ codeMode: true })] });
+
+    expect(offers(held).map((offer) => [offer.id, sends(rowOf(held), offer.id, { text: 'Note' })])).toEqual([
+      ['stop', { type: 'stop', workItemId: 7 }],
+      ['mark-done', { type: 'mark-done', workItemId: 7 }],
+      ['snooze', { type: 'snooze', ticketId: 7, until: null }],
+      ['comment', { type: 'comment', workItemId: 7, text: 'Note' }],
+      ['delete', { type: 'delete', workItemId: 7 }],
     ]);
+    expect(terminalCommand(held)).toEqual({ type: 'terminal', provider: 'claude', sessionId: 's1', cwd: 'D:/git/widgets', name: 'gh 107', shortId: 'aaaa1111', active: false, codeMode: true });
   });
 
   it('asks for guidance before Start with guidance…, posting the same start action, and keeps Start the main control (PRD R77)', () => {
     const unstarted = item(7, { status: 'unstarted' });
-    const guided = controlsOf(unstarted).find((control) => control.label === 'Start with guidance…')!;
+    const guided = offered(unstarted, 'start-with-guidance');
 
     expect(guided).toEqual({
       id: 'start-with-guidance',
       label: 'Start with guidance…',
       icon: 'comment',
-      message: { type: 'action', action: { type: 'start', workItemId: 7 } },
+      action: 'start',
+      group: 'work',
+      main: false,
       input: { question: 'Start with guidance', detail: "Switchboard adds your guidance to the end of the session's prompt.", field: 'guidance', action: 'Start' },
     });
-    expect(mainControl(unstarted)?.label).toBe('Start');
-    expect(controlsOf(unstarted).filter((control) => control.input !== undefined).map((control) => control.label)).toEqual(['Start with guidance…', 'Add comment…']);
+    expect(sends(rowOf(unstarted), 'start-with-guidance', { text: ' Be brief. ' })).toEqual({ type: 'start', workItemId: 7, guidance: 'Be brief.' });
+    expect(sends(rowOf(unstarted), 'start-with-guidance')).toBe('Type the guidance first.');
+    expect(mainOf(unstarted)).toBe('Start');
+    expect(offers(unstarted).filter((offer) => offer.input !== undefined).map((offer) => offer.label)).toEqual(['Start with guidance…', 'Add comment…']);
   });
 
   it("offers the playbook in Start with guidance… when there is another to choose, triage's selected (PRD R35)", () => {
-    const guided = (entry: WorkItemView) => controlsOf(entry).find((control) => control.label === 'Start with guidance…')!.input;
+    const guided = (entry: WorkItemView) => offered(entry, 'start-with-guidance')!.input;
 
     expect(guided(item(7, { status: 'unstarted', playbookChoices: ['dev:develop', 'dev:other'] }))?.choice).toEqual({ field: 'playbook', label: 'Playbook', value: 'dev:develop', values: ['dev:develop', 'dev:other'] });
     expect(guided(item(7, { status: 'unstarted', playbookChoices: ['dev:develop'] }))).not.toHaveProperty('choice');
-    expect(poolControls(pool(3, { playbookChoices: ['dev:develop', 'dev:other'] })).controls.find((control) => control.label === 'Start with guidance…')!.input?.choice).toMatchObject({ value: 'dev:develop', values: ['dev:develop', 'dev:other'] });
+    const choosing = pool(3, { playbookChoices: ['dev:develop', 'dev:other'] });
+
+    expect(offered(choosing, 'start-with-guidance')!.input?.choice).toMatchObject({ value: 'dev:develop', values: ['dev:develop', 'dev:other'] });
+    expect(sends(rowOf(choosing), 'start-with-guidance', { choice: 'dev:other' })).toEqual({ type: 'pick', ticketId: 3, guidance: '', playbook: 'dev:other' });
+    expect(sends(rowOf(choosing), 'start-with-guidance', { text: 'Go', choice: 'dev:unknown' })).toBe('Choose one of the offered playbooks.');
   });
 
   it('offers Start with prompt… in place of Start with guidance… on an ad-hoc work item, with its prompt in the box, as its main control (PRD R77)', () => {
     const adhoc = item(7, { status: 'unstarted', playbook: null, taskPrompt: 'Write hello.txt' });
 
-    expect(controlsOf(adhoc).find((control) => control.label === 'Start with prompt…')).toEqual({
+    expect(offered(adhoc, 'start-with-prompt')).toEqual({
       id: 'start-with-prompt',
       label: 'Start with prompt…',
       icon: 'edit',
-      message: { type: 'action', action: { type: 'start', workItemId: 7 } },
+      action: 'start',
+      group: 'work',
+      main: true,
       input: { question: 'Start with prompt', detail: 'The session runs this prompt. Switchboard keeps your changes for later starts.', field: 'prompt', action: 'Start', text: 'Write hello.txt' },
     });
     expect(labels(adhoc)).not.toContain('Start with guidance…');
     expect(labels(adhoc)).toContain('Start');
-    expect(mainControl(adhoc)?.label).toBe('Start with prompt…');
+    expect(mainOf(adhoc)).toBe('Start with prompt…');
+    expect(sends(rowOf(adhoc), 'start-with-prompt', { text: 'Write bye.txt' })).toEqual({ type: 'start', workItemId: 7, prompt: 'Write bye.txt' });
     const triaged = item(7, { status: 'unstarted', playbook: 'dev:question', taskPrompt: 'Answer Issue 1.' });
     expect(labels(triaged)).not.toContain('Start with prompt…');
-    expect(mainControl(triaged)?.label).toBe('Start');
+    expect(mainOf(triaged)).toBe('Start');
   });
 
   it('asks for the text before Add comment… and posts it as the comment action (PRD R87)', () => {
-    expect(controlsOf(item(7, { status: 'done' })).find((control) => control.label === 'Add comment…')).toEqual({
+    expect(offered(item(7, { status: 'done' }), 'comment')).toEqual({
       id: 'comment',
       label: 'Add comment…',
       icon: 'comment',
-      message: { type: 'action', action: { type: 'comment', workItemId: 7 } },
+      action: 'comment',
+      group: 'notes',
+      main: false,
       input: { question: 'Add comment', detail: 'Shown on the work item only; it is not sent to the ticket.', field: 'text', action: 'Add' },
     });
   });
 
   it('asks before Delete, naming the session it stops, and offers no Delete while a session starts (PRD R120)', () => {
-    const confirm = (entry: WorkItemView) => controlsOf(entry).find((control) => control.label === 'Delete')?.confirm ?? null;
+    const confirm = (entry: WorkItemView) => offered(entry, 'delete')?.confirm ?? null;
     const kept = "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.";
     const returns = 'The ticket gets a new work item only when it is assigned to you again.';
 
@@ -178,24 +206,26 @@ describe('controlsOf', () => {
     const waiting = item(7, { status: 'running', sessions: [session({ codeMode: true, withoutCodeMode: true, state: 'waiting', stateDetail: START_PROMPT })] });
 
     expect(labels(waiting)).toContain('Stop session');
-    expect(mainControl(waiting)).toMatchObject({ label: 'Open in terminal', message: { type: 'terminal', shortId: 'aaaa1111', active: false } });
+    expect(mainOf(waiting)).toBeNull();
+    expect(terminalCommand(waiting)).toMatchObject({ type: 'terminal', shortId: 'aaaa1111', active: false });
     expect(startPromptText(waiting)).toEqual([{ text: 'Waits for you in its terminal before starting', title: "Claude asks before the session starts, such as to approve the project's MCP servers. Open in terminal to answer it." }]);
     expect(startPromptText(item(7, { sessions: [session({ codeMode: true, state: 'waiting' })] }))).toEqual([]);
-    expect(mainControl(item(7, { sessions: [session({ codeMode: true, state: 'waiting' })] }))?.label).toBe('Open in terminal');
+    expect(mainOf(item(7, { status: 'awaiting-approval', sessions: [session({ codeMode: true, state: 'waiting' })] }))).toBeNull();
   });
 
   it('offers Open in terminal while a held session without Code Mode waits on a permission prompt (PRD R70)', () => {
     const waiting = item(7, { status: 'running', sessions: [session({ codeMode: true, withoutCodeMode: true, state: 'waiting', stateDetail: PERMISSION_PROMPT })] });
 
     expect(labels(waiting)).toContain('Stop session');
-    expect(mainControl(waiting)).toMatchObject({ label: 'Open in terminal', message: { type: 'terminal', shortId: 'aaaa1111', active: false } });
+    expect(mainOf(waiting)).toBeNull();
+    expect(terminalCommand(waiting)).toMatchObject({ type: 'terminal', shortId: 'aaaa1111', active: false });
     expect(startPromptText(waiting)).toEqual([{ text: 'Waits for your permission in its terminal', title: 'Claude asks to approve a tool call. Open in terminal to answer it; stopping the session would drop the prompt.' }]);
     // A registered session shows the prompt in the operator's own window.
     expect(startPromptText(item(7, { sessions: [session({ state: 'waiting', stateDetail: PERMISSION_PROMPT, released: true })] }))).toEqual([]);
   });
 
   it('attaches a terminal to a held session, resumes the latest ended session, shows one the operator resumed, and offers none while a session starts (PRD R28)', () => {
-    const terminal = (entry: WorkItemView) => controlsOf(entry).find((control) => control.label === 'Open in terminal')?.message ?? null;
+    const terminal = terminalCommand;
 
     expect(terminal(item(7, { sessions: [session({ codeMode: true, state: 'waiting' })] }))).toEqual({ type: 'terminal', provider: 'claude', sessionId: 's1', cwd: 'D:/git/widgets', name: 'gh 107', shortId: 'aaaa1111', active: false, codeMode: true });
     // Switchboard no longer attaches to a session in Claude's background service (PRD R93).
@@ -215,15 +245,15 @@ describe('controlsOf', () => {
 
 describe('Codex sessions (PRD R22)', () => {
   const codex = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ provider: 'codex', nativeSessionId: 'thread-1', shortId: 'thread-1', ...patch });
-  const terminal = (entry: WorkItemView) => controlsOf(entry).find((control) => control.label === 'Open in terminal')?.message ?? null;
+  const terminal = terminalCommand;
 
   it('offers no Open in Codex for an exec run waiting on its question, and names Codex in Delete', () => {
     const waiting = item(7, { sessions: [codex({ state: 'waiting', question: { id: 'q1', text: 'Which?' } })] });
 
-    expect(mainControl(item(7, { sessions: [codex({ state: 'waiting' })] }))).toBeNull();
-    expect(mainControl(waiting)).toBeNull();
+    expect(mainOf(item(7, { sessions: [codex({ state: 'waiting' })] }))).toBeNull();
+    expect(mainOf(waiting)).toBeNull();
     expect(labels(waiting)).not.toContain('Open in Codex');
-    expect(controlsOf(item(7, { sessions: [codex({ state: 'ended' })] })).find((control) => control.label === 'Delete')?.confirm?.detail).toContain("its worktree and Codex's session files stay");
+    expect(offered(item(7, { sessions: [codex({ state: 'ended' })] }), 'delete')?.confirm?.detail).toContain("its worktree and Codex's session files stay");
   });
 
   it('offers no terminal while the Codex run is in its background process, which has no attach, and codex resume once it ended', () => {
@@ -239,7 +269,7 @@ describe('Codex sessions (PRD R22)', () => {
 
 describe('Code Mode sessions (PRD R95)', () => {
   const held = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ codeMode: true, ...patch });
-  const terminal = (entry: WorkItemView) => controlsOf(entry).find((control) => control.label === 'Open in terminal')?.message ?? null;
+  const terminal = terminalCommand;
   const attach = { type: 'terminal', provider: 'claude', sessionId: 's1', cwd: 'D:/git/widgets', name: 'gh 107', shortId: 'aaaa1111', active: false, codeMode: true };
 
   it('opens its attach terminal by its Switchboard session ID in every state, starting and ended included', () => {
@@ -253,30 +283,31 @@ describe('Code Mode sessions (PRD R95)', () => {
       const waiting = item(7, { sessions: [held({ state: 'waiting', stateDetail })] });
 
       expect(labels(waiting)).not.toContain('Open in Claude');
-      expect(mainControl(waiting)).toMatchObject({ label: 'Open in terminal', message: attach });
+      expect(mainOf(waiting)).toBeNull();
+      expect(terminalCommand(waiting)).toEqual(attach);
     }
   });
 
   it('offers Delete while it starts, saying that Delete stops it, unlike a starting Claude background session (PRD R120)', () => {
     const starting = item(7, { sessions: [held({ state: 'starting', shortId: null })] });
-    const remove = controlsOf(starting).find((control) => control.label === 'Delete');
+    const remove = offered(starting, 'delete');
 
-    expect(remove?.message).toEqual({ type: 'action', action: { type: 'delete', workItemId: 7 } });
+    expect(sends(rowOf(starting), 'delete')).toEqual({ type: 'delete', workItemId: 7 });
     expect(remove?.confirm?.detail).toMatch(/^Its running session is stopped\. /);
     expect(labels(item(7, { sessions: [session({ state: 'starting', shortId: null })] }))).not.toContain('Delete');
   });
 
   it('offers Stop while held, after its turn too, and no main control while it runs or after its turn', () => {
     expect(labels(item(7, { sessions: [held({ state: 'idle' })] }))).toContain('Stop session');
-    expect(mainControl(item(7, { sessions: [held()] }))).toBeNull();
-    expect(mainControl(item(7, { status: 'blocked', sessions: [held({ state: 'idle' })] }))).toBeNull();
+    expect(mainOf(item(7, { sessions: [held()] }))).toBeNull();
+    expect(mainOf(item(7, { status: 'blocked', sessions: [held({ state: 'idle' })] }))).toBeNull();
   });
 
   it('offers Stop on an ended session only while the resume guard found leftover processes', () => {
     const ended = item(7, { status: 'blocked', sessions: [held({ state: 'ended' })] });
 
     expect(labels(ended)).not.toContain('Stop session');
-    expect(controlsOf({ ...ended, leftovers: [4242] }).find((control) => control.label === 'Stop session')?.message).toEqual({ type: 'action', action: { type: 'stop', workItemId: 7 } });
+    expect(sends(rowOf({ ...ended, leftovers: [4242] }), 'stop')).toEqual({ type: 'stop', workItemId: 7 });
   });
 
   it('names the Code Mode session in the start and permission prompt tooltips', () => {
@@ -285,21 +316,21 @@ describe('Code Mode sessions (PRD R95)', () => {
   });
 });
 
-describe('mainControl', () => {
+describe('the main action', () => {
   it('picks the one primary control of a Blocked on you, Ready for review or Unstarted row', () => {
 
-    expect(mainControl(item(1, { status: 'awaiting-approval' }))?.label).toBe('Approve');
-    expect(mainControl(item(1, { status: 'failed' }))?.label).toBe('Retry');
-    expect(mainControl(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))?.label).toBe('Retry');
+    expect(mainOf(item(1, { status: 'awaiting-approval' }))).toBe('Approve');
+    expect(mainOf(item(1, { status: 'failed' }))).toBe('Retry');
+    expect(mainOf(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toBe('Retry');
     // A ready row keeps the control of what it waits on.
-    expect(mainControl(item(1, { status: 'failed', readyAt: NOW }))?.label).toBe('Retry');
-    expect(mainControl(item(1, { status: 'awaiting-approval', readyAt: NOW, sessions: [session({ codeMode: true, state: 'waiting' })] }))?.label).toBe('Open in terminal');
-    expect(mainControl(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'adhoc' } }))?.label).toBe('Retry');
-    expect(mainControl(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toBeNull();
-    expect(mainControl(item(1, { status: 'unstarted' }))?.label).toBe('Start');
-    expect(mainControl(item(1, { status: 'triaging' }))).toBeNull();
-    expect(mainControl(item(1, { sessions: [session({ state: 'waiting', released: true })] }))).toBeNull();
-    expect(mainControl(item(1))).toBeNull();
+    expect(mainOf(item(1, { status: 'failed', readyAt: NOW }))).toBe('Retry');
+    expect(mainOf(item(1, { status: 'awaiting-approval', readyAt: NOW, sessions: [session({ codeMode: true, state: 'waiting' })] }))).toBeNull();
+    expect(mainOf(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'adhoc' } }))).toBe('Retry');
+    expect(mainOf(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toBeNull();
+    expect(mainOf(item(1, { status: 'unstarted' }))).toBe('Start');
+    expect(mainOf(item(1, { status: 'triaging' }))).toBeNull();
+    expect(mainOf(item(1, { sessions: [session({ state: 'waiting', released: true })] }))).toBeNull();
+    expect(mainOf(item(1))).toBeNull();
   });
 });
 
@@ -385,20 +416,18 @@ describe('rankOf and queueTime', () => {
   });
 });
 
-describe('poolControls', () => {
+describe('the pool actions', () => {
   it('offers Start once triage chose a playbook, Triage again after a failed triage, and neither while it runs', () => {
-    const labels = (entry: ReturnType<typeof pool>) => {
-      const { main, controls } = poolControls(entry);
+    const shown = (entry: ReturnType<typeof pool>) => [mainOf(entry), labels(entry)];
 
-      return [main?.label ?? null, controls.map((control) => control.label)];
-    };
-
-    expect(labels(pool(3))).toEqual(['Start', ['Start', 'Start with guidance…', 'Snooze…', 'History']]);
-    expect(labels(pool(3, { triage: triage({ playbook: null, error: 'timed out' }) }))).toEqual(['Triage again', ['Triage again', 'Snooze…', 'History']]);
-    expect(labels(pool(3, { triage: triage({ playbook: null, endedAt: null }) }))).toEqual([null, ['Snooze…', 'History']]);
-    expect(labels(pool(3, { ticket: { ...pool(3).ticket, snoozed: true } }))).toEqual(['Start', ['Start', 'Start with guidance…', 'Snooze…', 'Unsnooze', 'History']]);
-    expect(poolControls(pool(3)).main?.message).toEqual({ type: 'action', action: { type: 'pick', ticketId: 3 } });
-    expect(poolControls(pool(3)).controls[1]).toMatchObject({ message: { type: 'action', action: { type: 'pick', ticketId: 3 } }, input: { field: 'guidance', action: 'Start' } });
+    expect(shown(pool(3))).toEqual(['Start', ['Start', 'Start with guidance…', 'Snooze…']]);
+    expect(shown(pool(3, { triage: triage({ playbook: null, error: 'timed out' }) }))).toEqual(['Triage again', ['Triage again', 'Snooze…']]);
+    expect(sends(rowOf(pool(3, { triage: triage({ playbook: null, error: 'timed out' }) })), 'triage-again')).toEqual({ type: 'retriage-pool', ticketId: 3 });
+    expect(shown(pool(3, { triage: triage({ playbook: null, endedAt: null }) }))).toEqual([null, ['Snooze…']]);
+    expect(shown(pool(3, { ticket: { ...pool(3).ticket, snoozed: true } }))).toEqual(['Start', ['Start', 'Start with guidance…', 'Snooze…', 'Unsnooze']]);
+    expect(sends(rowOf(pool(3, { ticket: { ...pool(3).ticket, snoozed: true } })), 'unsnooze')).toEqual({ type: 'restore', ticketId: 3 });
+    expect(sends(rowOf(pool(3)), 'start')).toEqual({ type: 'pick', ticketId: 3 });
+    expect(offers(pool(3))[1]).toMatchObject({ id: 'start-with-guidance', action: 'pick', input: { field: 'guidance', action: 'Start' } });
   });
 });
 
@@ -456,10 +485,12 @@ describe('listGroups', () => {
   });
 });
 
-describe('moveControls', () => {
+describe('the Move actions', () => {
   it("offers Move to top, Move up and Move down from the row's neighbours, and Reset position once moved (PRD R73)", () => {
     const moves = (id: number, orderAt: number | null = null) =>
-      moveControls(item(id, { status: 'awaiting-approval', orderAt }), [4, 7, 9]).map((control) => [control.label, control.message['action']]);
+      offers(item(id, { status: 'awaiting-approval', orderAt }), [4, 7, 9])
+        .filter((offer) => offer.group === 'order')
+        .map((offer) => [offer.label, sends(rowOf(item(id, { status: 'awaiting-approval', orderAt }), [4, 7, 9]), offer.id)]);
 
     expect(moves(4)).toEqual([['Move down', { type: 'move', workItemId: 4, after: 7 }]]);
     expect(moves(7)).toEqual([
@@ -585,8 +616,8 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
 
     expect(groupOf(setup)).toBe('blocked');
     expect(stripeOf(setup)).toBe('warning');
-    expect(mainControl(setup)?.label).toBe('Retry');
-    expect(controlsOf(setup).find((control) => control.label === 'Retry')?.message).toEqual({ type: 'action', action: { type: 'retry', workItemId: 1 } });
+    expect(mainOf(setup)).toBe('Retry');
+    expect(sends(rowOf(setup), 'retry')).toEqual({ type: 'retry', workItemId: 1 });
     // Resumed, the setup session goes on, so Retry would start a second one; blocked for another cause, the work item has nothing to retry.
     expect(labels({ ...setup, sessions: [session({ kind: 'setup', state: 'running', rateLimit: limit })] })).not.toContain('Retry');
     expect(labels(item(1, { status: 'blocked', error: 'The session finished its turn without reporting done.', sessions: [session({ state: 'ended' })] }))).not.toContain('Retry');
@@ -609,9 +640,6 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
 
 // Row controls may offer operator events, never events reported by a session.
 const sessionEvent = { type: 'session-started', sessionId: 's1', nativeSessionId: null, shortId: 's1' } as const;
-// @ts-expect-error A control cannot dispatch a session event.
-const invalidControl: Control = { label: 'Start', icon: 'play', message: { type: 'action', action: sessionEvent } };
-// @ts-expect-error A projected row cannot dispatch a session event.
-const invalidRowControl: ListRow['controls'][number] = { id: 'start', label: 'Start', glyph: '', action: sessionEvent };
-void invalidControl;
-void invalidRowControl;
+// @ts-expect-error An action cannot send a session event.
+const invalidEvent: RowOperatorEvent = sessionEvent;
+void invalidEvent;

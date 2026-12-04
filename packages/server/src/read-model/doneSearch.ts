@@ -4,6 +4,7 @@
  */
 import type { Link, ProviderDeclarations, Store, Ticket, WorkItem } from '@switchboard/core';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
+import type { WorkActions } from '../work-item-actions/workActions.js';
 import { listRow, searchText } from './listView.js';
 import type { ListRow } from './listView.js';
 import { doneSince } from './rows.js';
@@ -37,10 +38,11 @@ export function monthBand(doneAt: number): string {
 export class DoneSearch {
   #texts: { snapshot: Snapshot; since: number; until: number; entries: Array<{ id: number; text: string }> } | null = null;
 
-  /** `providers` show each found work item's sessions, and `linkKinds` name its links. */
+  /** `providers` show each found work item's sessions, `linkKinds` name its links, and its rows offer those of `actions` that apply. */
   constructor(
     private readonly providers: ProviderDeclarations,
     private readonly linkKinds: LinkKinds,
+    private readonly actions: WorkActions,
   ) {}
 
   search(store: Store, snapshot: Snapshot, inputs: SnapshotInputs, text: string, since: number, windows: string): DoneSearchResult {
@@ -67,7 +69,7 @@ export class DoneSearch {
     const items = matched.slice(0, SEARCH_LIMIT).flatMap((id) => store.work.workItem(id) ?? []);
 
     return {
-      rows: items.map((item: WorkItem) => listRow(snapshot, view(item), 'done', inputs.now, windows, null, monthBand(item.doneAt ?? item.createdAt), this.linkKinds)),
+      rows: items.map((item: WorkItem) => listRow(snapshot, view(item), 'done', inputs.now, windows, null, monthBand(item.doneAt ?? item.createdAt), this.linkKinds, this.actions)),
       more: matched.length > SEARCH_LIMIT,
     };
   }

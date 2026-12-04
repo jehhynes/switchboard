@@ -4,7 +4,7 @@ import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowMov
 import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import { outOfScope } from '../access/pageScopes.js';
 import type { PageScopes } from '../access/pageScopes.js';
-import type { PageActionExtra } from './pageActions.js';
+import type { PageActionExtra } from './workActions.js';
 import { refusal } from '../conversation/conversation.js';
 import { doneOr } from '../routes/http.js';
 import type { ReplyTo, RouteReply, Why } from '../routes/http.js';
@@ -12,14 +12,14 @@ import type { ReplyTo, RouteReply, Why } from '../routes/http.js';
 export interface RowCommandsDeps {
   pageScopes: Pick<PageScopes, 'isPage' | 'scope'>;
   /**
-   * Runs one of the page's row actions (`PAGE_ACTIONS`) on a work item, named by its ID, after checking that its list
-   * row still offers it: why not, with `not-offered` when it does not, or null (architecture.md § Web page).
+   * Runs one of the work item actions on a work item, named by its ID, after checking that its list row still offers it: why not, with
+   * `not-offered` when it does not, or null (architecture.md § Web page).
    */
   rowAction?(workItemId: number, name: ControlName, extra: PageActionExtra): Why;
   /** A drafted text of a work item's row that Copy offers, by its label; null when the row offers none by that label. */
   rowPaste?(workItemId: number, label: string): Promise<string | null>;
-  /** Runs the page's Open in VS Code for a work item's row by its label, after checking its row offers it now: why not, or null. */
-  rowCommand?(workItemId: number, label: string): Promise<string | null>;
+  /** Runs the page's Open in VS Code for a work item's row, after checking its row offers it now: why not, or null. */
+  rowCommand?(workItemId: number): Promise<string | null>;
   /**
    * Opens a row's ticket URL or link in the default browser, the row named by its list key (`item:<id>` or a pool ticket's `ticket:<id>`), after
    * checking that it holds the URL now: why not, or null.
@@ -130,7 +130,7 @@ export class RowCommands {
    * `row-command` (`ROW_COMMAND`, architecture.md § Web page): Open in VS Code on the page's selected work item, which the server starts VS Code for;
    * refused as `row-action` is. A repeated `opId` answers the first result.
    */
-  async rowCommand(pageKey: string, { scopeGen, opId, workItemId, label }: RowCommand): Promise<ReplyTo<typeof ROW_COMMAND>> {
+  async rowCommand(pageKey: string, { scopeGen, opId, workItemId }: RowCommand): Promise<ReplyTo<typeof ROW_COMMAND>> {
     const scope = this.deps.pageScopes.isPage(pageKey) ? this.deps.pageScopes.scope(pageKey) : null;
 
     if (scope === null || scope.workItemId !== workItemId) {
@@ -157,7 +157,7 @@ export class RowCommands {
 
     // VS Code is waited for until it starts, so a repeat of the opId meanwhile waits for the same answer instead of starting it again.
     const answering = (async () => {
-      const why = this.deps.rowCommand === undefined ? 'This server opens no VS Code window for the page.' : await this.deps.rowCommand!(workItemId, label);
+      const why = this.deps.rowCommand === undefined ? 'This server opens no VS Code window for the page.' : await this.deps.rowCommand!(workItemId);
 
       return doneOr(why);
     })();

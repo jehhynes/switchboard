@@ -861,7 +861,7 @@ describe("the page's History tab in use", () => {
     answers['/row-command'] = { status: 200, body: { done: true } };
     root.querySelector<HTMLElement>('[data-entry="l"] [data-action="history-folder"]')!.click();
     await flush();
-    expect(posts.filter((one) => one.url === '/v1/conversation/row-command').at(-1)?.body).toMatchObject({ workItemId: 1, label: 'Open in VS Code' });
+    expect(posts.filter((one) => one.url === '/v1/conversation/row-command').at(-1)?.body).toEqual({ pageKey: expect.any(String) as string, scopeGen: expect.any(Number) as number, opId: expect.any(String) as string, workItemId: 1 });
     expect(root.querySelector('.toast')).toBeNull();
     page.close();
   });

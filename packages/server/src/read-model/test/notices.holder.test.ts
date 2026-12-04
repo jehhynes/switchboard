@@ -4,6 +4,7 @@ import type { Notice } from '../notices.js';
 import type { HeldSession } from '../../sessions/held.js';
 import { item, NOW, session, snapshot } from '../../test/viewFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+import { WORK_ACTIONS } from '../../test/workActions.js';
 
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.switchboard\\windows';
@@ -15,8 +16,8 @@ describe('listView holder notice (architecture.md § Restarting the holder)', ()
   const confirmOf = (notice: Notice | undefined) => (notice?.action?.kind === 'holder-restart' ? notice.action.confirm : undefined);
 
   it('shows nothing without a holder, or for a holder of the installed build', () => {
-    expect(holderOf(listView(snapshot([]), NOW, W, LINK_KINDS))).toBeUndefined();
-    expect(holderOf(listView(snapshot([], { holder: { ...older, older: false } }), NOW, W, LINK_KINDS))).toBeUndefined();
+    expect(holderOf(listView(snapshot([]), NOW, W, LINK_KINDS, WORK_ACTIONS))).toBeUndefined();
+    expect(holderOf(listView(snapshot([], { holder: { ...older, older: false } }), NOW, W, LINK_KINDS, WORK_ACTIONS))).toBeUndefined();
   });
 
   it('counts the sessions a restart resumes and names the ones it interrupts mid-turn, and the ones it ends', () => {
@@ -26,7 +27,7 @@ describe('listView holder notice (architecture.md § Restarting the holder)', ()
       item(9, { sessions: [session({ id: 's3', workItemId: 9, state: 'waiting' })] }),
       item(10, { sessions: [session({ id: 's4', workItemId: 10, state: 'ended' })] }),
     ];
-    const view = listView(snapshot(items, { holder: older, held: [held('o1', { orphan: true, workItemId: null }), held('s1'), held('s2', { key: 'gh 108' }), held('s3', { key: 'gh 109' }), held('s4'), held('x1', { exitedAt: NOW })] }), NOW, W, LINK_KINDS);
+    const view = listView(snapshot(items, { holder: older, held: [held('o1', { orphan: true, workItemId: null }), held('s1'), held('s2', { key: 'gh 108' }), held('s3', { key: 'gh 109' }), held('s4'), held('x1', { exitedAt: NOW })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     // Dismissed until the next install, since its ID names the installed build.
     expect(holderOf(view)).toEqual({
@@ -47,38 +48,38 @@ describe('listView holder notice (architecture.md § Restarting the holder)', ()
     expect(view.notices.filter((one) => one.id.startsWith('holder-'))).toHaveLength(1);
     expect(view.info).toEqual([]);
 
-    const one = listView(snapshot([items[1]!], { holder: older, held: [held('s2', { key: 'gh 108' })] }), NOW, W, LINK_KINDS);
+    const one = listView(snapshot([items[1]!], { holder: older, held: [held('s2', { key: 'gh 108' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(holderOf(one)?.text).toBe('Switchboard runs held sessions on an older build. Restart to update; the session stops and resumes.');
     expect(confirmOf(holderOf(one))?.detail).toBe('Restarting stops the held session and resumes it on the installed build. This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).');
 
-    const none = listView(snapshot([], { holder: older }), NOW, W, LINK_KINDS);
+    const none = listView(snapshot([], { holder: older }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(holderOf(none)?.text).toBe('Switchboard runs held sessions on an older build. Restart to update.');
     expect(confirmOf(holderOf(none))?.detail).toBe('No held session is running.');
-    expect(confirmOf(holderOf(listView(snapshot([], { holder: older, held: [held('o1', { orphan: true, workItemId: null })] }), NOW, W, LINK_KINDS)))?.detail).toBe('1 held session ends and is not resumed.');
-    expect(holderOf(listView(snapshot([], { holder: { ...older, installed: 'cccccccccccccccc' } }), NOW, W, LINK_KINDS))?.id).toBe('holder-older:cccccccccccccccc');
+    expect(confirmOf(holderOf(listView(snapshot([], { holder: older, held: [held('o1', { orphan: true, workItemId: null })] }), NOW, W, LINK_KINDS, WORK_ACTIONS)))?.detail).toBe('1 held session ends and is not resumed.');
+    expect(holderOf(listView(snapshot([], { holder: { ...older, installed: 'cccccccccccccccc' } }), NOW, W, LINK_KINDS, WORK_ACTIONS))?.id).toBe('holder-older:cccccccccccccccc');
   });
 
   it('offers no restart while one runs, sends a restart that went well once as a toast, and keeps a failed one until dismissed', () => {
-    const running = listView(snapshot([], { holder: { ...older, restart: { state: 'running', at: NOW } } }), NOW, W, LINK_KINDS);
+    const running = listView(snapshot([], { holder: { ...older, restart: { state: 'running', at: NOW } } }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(running.notices).toEqual([{ id: 'holder-restarting', class: 'transient', text: 'Restarting held sessions on the installed build…', dismiss: null }]);
 
     const done = { state: 'done' as const, at: NOW, resumed: 2, failed: [], error: null };
-    const well = listView(snapshot([], { holder: { ...older, older: false, restart: done } }), NOW, W, LINK_KINDS);
+    const well = listView(snapshot([], { holder: { ...older, older: false, restart: done } }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(well.info).toEqual([{ id: `holder-restarted:${NOW}`, text: 'Held sessions restarted and 2 sessions resumed.', at: NOW }]);
     expect(holderOf(well)).toBeUndefined();
-    expect(listView(snapshot([], { holder: { ...older, older: false, restart: { ...done, resumed: 0 } } }), NOW, W, LINK_KINDS).info[0]?.text).toBe('Held sessions restarted.');
+    expect(listView(snapshot([], { holder: { ...older, older: false, restart: { ...done, resumed: 0 } } }), NOW, W, LINK_KINDS, WORK_ACTIONS).info[0]?.text).toBe('Held sessions restarted.');
 
-    const partly = listView(snapshot([], { holder: { ...older, older: false, restart: { ...done, resumed: 1, failed: [{ session: 's2', key: 'gh 108', error: 'Claude Code did not start.' }] } } }), NOW, W, LINK_KINDS);
+    const partly = listView(snapshot([], { holder: { ...older, older: false, restart: { ...done, resumed: 1, failed: [{ session: 's2', key: 'gh 108', error: 'Claude Code did not start.' }] } } }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(partly.info).toEqual([]);
     expect(holderOf(partly)).toEqual({ id: `holder-result:${NOW}`, class: 'action', text: 'Held sessions restarted and 1 session resumed. 1 session did not resume: gh 108: Claude Code did not start.', dismiss: 'memory' });
 
     // A failed restart leaves the old holder, so the notice offers it again beside the result.
-    const failed = listView(snapshot([], { holder: { ...older, restart: { ...done, resumed: 1, error: 'The terminal holder (pid 4) did not exit and could not be ended: Access is denied.' } } }), NOW, W, LINK_KINDS);
+    const failed = listView(snapshot([], { holder: { ...older, restart: { ...done, resumed: 1, error: 'The terminal holder (pid 4) did not exit and could not be ended: Access is denied.' } } }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(failed.notices.find((one) => one.id.startsWith('holder-result:'))?.text).toBe('Held sessions did not restart: The terminal holder (pid 4) did not exit and could not be ended: Access is denied. 1 session resumed.');
     expect(confirmOf(failed.notices.find((one) => one.id.startsWith('holder-older:')))).toBeDefined();

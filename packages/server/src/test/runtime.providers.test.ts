@@ -20,7 +20,7 @@ import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
 import { BUILT_IN_PROVIDERS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
-import { controlsOf, doneSince } from '../read-model/rows.js';
+import { doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, questionsSince, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, playbook, claudeCopy, claudeRunner, writeMarker, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner, readMarkersOf } from './runtimeFixtures.js';
@@ -28,6 +28,7 @@ import { PROVIDERS } from './helpers.js';
 import { CodexConversationAdapter } from '../conversation/codexConversation.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { LINK_KINDS } from './linkKinds.js';
+import { WORK_ACTIONS } from './workActions.js';
 
 describe('focus (PRD R79)', () => {
   const ISSUE = 'https://github.com/o/r/issues/7';
@@ -818,7 +819,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     // The work item waits on the operator's answer: it stays running, its row is Blocked on you with the Answer a question mark, and the card's question is open.
     const waiting = () => {
       expect(h.store.work.workItem(h.item)?.status).toBe('running');
-      const blocked = listView(h.runtime.snapshot(), T0, 'W', LINK_KINDS).groups.find((group) => group.key === 'blocked');
+      const blocked = listView(h.runtime.snapshot(), T0, 'W', LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.key === 'blocked');
       expect(blocked?.rows.find((row) => row.key === `item:${h.item}`)).toMatchObject({ mark: { kind: 'question', title: 'Answer a question' }, turn: 'operator' });
       expect(questionCardOpen(h.store, 's1', questionsSince(h.store.pageState, T0))).toBe(true);
     };

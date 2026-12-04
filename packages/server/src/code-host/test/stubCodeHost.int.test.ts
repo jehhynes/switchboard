@@ -11,6 +11,7 @@ import { isolateGit, makeRepo } from '../../changes/test/gitFixture.js';
 import { listView } from '../../read-model/listView.js';
 import { declared } from '../../routes/test/declared.js';
 import { config, setup, T0 } from '../../test/runtimeFixtures.js';
+import { WORK_ACTIONS } from '../../test/workActions.js';
 
 beforeAll(() => isolateGit());
 
@@ -89,7 +90,7 @@ describe('a code host and link kind Switchboard does not ship, with GitHub absen
     await activity.settled();
 
     expect(acme.reads).toEqual([[mr(2)]]);
-    const row = listView(runtime.snapshot(), T0, 'W', ACME_KINDS).groups.flatMap((group) => group.rows).find((one) => one.key === `item:${item.id}`);
+    const row = listView(runtime.snapshot(), T0, 'W', ACME_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows).find((one) => one.key === `item:${item.id}`);
 
     expect(row?.links.map((link) => [link.label, link.kind, link.pr ?? null])).toEqual([
       ['MR !2', 'pr', OPEN],

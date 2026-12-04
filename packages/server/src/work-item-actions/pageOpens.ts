@@ -9,10 +9,10 @@ export interface PageOpen {
   file?: string;
 }
 
-/** The label of the page's control that opens the row's VS Code window. */
+/** The words of the row's open that starts VS Code on its window. */
 export const OPEN_IN_VSCODE = 'Open in VS Code';
 
-/** The label of the control that opens an awaiting-approval row's draft, which the page opens in a file tab. */
+/** The words of the row's open that shows an awaiting-approval row's draft, which the page opens in a file tab. */
 export const OPEN_REPORT = 'Open report';
 
 /**
@@ -20,7 +20,7 @@ export const OPEN_REPORT = 'Open report';
  * without one. The page shows History itself, and leaves out Open changes and Open in terminal, which its Changes and Console tabs replace.
  */
 export function pageReportOf(row: Pick<ListRow, 'commands'>): string | null {
-  const url = row.commands.find((command) => command.command['type'] === 'openUrl' && command.label === OPEN_REPORT)?.command['url'];
+  const url = row.commands.find((command) => command.command['type'] === 'openUrl')?.command['url'];
 
   return typeof url === 'string' && url !== '' ? url : null;
 }
@@ -38,17 +38,13 @@ export function pageOpens(row: Pick<ListRow, 'window' | 'commands'>): PageOpen[]
 }
 
 /**
- * What `row-command` runs, by its label: Open in VS Code's workspace file or folder, which VS Code opens without the Switchboard extension; why
- * not when the row no longer offers it. Open report opens on the page, not through this.
+ * What `row-command` runs: Open in VS Code's workspace file or folder, which VS Code opens without the Switchboard extension; why not when the row
+ * no longer offers it.
  */
-export function pageCommandOf(row: Pick<ListRow, 'window' | 'commands'>, label: string): { destination: string } | { refused: string } {
+export function pageCommandOf(row: Pick<ListRow, 'window'>): { destination: string } | { refused: string } {
   const destination = destinationOf(row);
 
-  if (destination === null || label !== OPEN_IN_VSCODE) {
-    return { refused: label === OPEN_REPORT && pageReportOf(row) !== null ? 'Open report shows in a tab here.' : 'This work item can no longer do that.' };
-  }
-
-  return { destination };
+  return destination === null ? { refused: 'This work item can no longer do that.' } : { destination };
 }
 
 /** A link as the server opens it for the page: an http or https URL, normalised by the URL parser; null for any other URL. */
