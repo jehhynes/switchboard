@@ -513,6 +513,19 @@ describe('CodeModeRunner.start', () => {
     expect(holder.killed).toEqual(['sb-1']);
   });
 
+  it("keeps a start unconfirmed at once when the holder's connection has closed, rather than looking until the start deadline", async () => {
+    let reads = 0;
+
+    // The client refuses every request on a closed connection without sending it, as when the holder is stopped while a session starts.
+    holder.list = () => {
+      reads += 1;
+      return Promise.reject(new HolderError('The terminal holder closed the connection.', false, undefined, true));
+    };
+
+    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal holder did not confirm the start: The terminal holder closed the connection.' });
+    expect([reads, clock]).toEqual([1, 1_000]);
+  });
+
   it('counts a holder request the client gave up on at its deadline as failed, and ends the process at the start deadline', async () => {
     holder.screen = () => Promise.reject(new HolderError(UNANSWERED));
 
@@ -913,6 +926,14 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
 
     expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'sb-1', pending: 'The session is still starting.' }]);
     expect(holder.killed).toEqual([]);
+  });
+
+  it('keeps a start pending when the holder lists it but its screen read is never sent, as from a holder of another protocol', async () => {
+    holder.entries = [entry('sb-1')];
+    holder.screen = () => Promise.reject(new HolderError('The terminal holder speaks protocol 9, not 1.', false, undefined, true));
+    clock = 5_000;
+
+    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'sb-1', pending: 'The terminal holder speaks protocol 9, not 1.' }]);
   });
 
   it('settles a starting session without Code Mode on its marker alone', async () => {

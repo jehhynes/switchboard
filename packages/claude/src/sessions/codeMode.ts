@@ -580,7 +580,12 @@ export class CodeModeRunner implements SessionRunner {
       if (verdict !== null && 'marked' in verdict) {
         markedAt ??= this.deps.now();
       } else if (verdict !== null && 'unread' in verdict) {
-        // A holder read that failed says nothing about the session; it is tried again until the deadline.
+        // A holder read that failed says nothing about the session; it is tried again until the deadline, unless the connection is closed, when
+        // `start` leaves the start unconfirmed for the next check with the holder.
+        if (verdict.closed === true) {
+          throw new Error(verdict.unread);
+        }
+
         unread = verdict.unread;
       } else if (verdict !== null) {
         return 'error' in verdict ? verdict : { shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, ...(verdict.startPrompt ? { startPrompt: START_PROMPT } : {}) };
@@ -604,7 +609,7 @@ export class CodeModeRunner implements SessionRunner {
     startedAt: number,
     markedAt: number | null,
     codeMode: boolean,
-  ): Promise<{ error: string } | { startPrompt: boolean } | { marked: true } | { unread: string } | null> {
+  ): Promise<{ error: string } | { startPrompt: boolean } | { marked: true } | { unread: string; closed?: true } | null> {
     let screen: { head: string; text: string };
     let entry: SessionEntry | undefined;
 
@@ -618,7 +623,8 @@ export class CodeModeRunner implements SessionRunner {
 
       screen = entry === undefined ? { head: '', text: '' } : await holder.screen(sessionId);
     } catch (error) {
-      return { unread: (error as Error).message };
+      // A request never sent, as on a closed connection, fails again at every look on this connection.
+      return { unread: (error as Error).message, ...(error instanceof HolderError && error.notSent ? { closed: true as const } : {}) };
     }
 
     const evidence = codeMode ? codeModeEvidence(screen.head) : null;
