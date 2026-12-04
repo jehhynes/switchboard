@@ -4,13 +4,13 @@ import { join } from 'node:path';
 import type { HistoryEvent, Session, Store as StoreType, WorkItemStatus } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
-
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { sessionViewOf, Store } from '@switchboard/core';
 import { PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
 import { PERMISSION_PROMPT as CODEX_APPROVAL } from '@switchboard/codex';
 import { sessionView, stateView } from '../../conversation/conversation.js';
 import { listView, openOf } from '../listView.js';
+import { pageList } from '../pageList.js';
 import { historyView, sessionOpen } from '../history.js';
 import { limitTexts, startPromptText, terminalCommand } from '../rows.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
@@ -120,6 +120,7 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
     // The windows' files are joined with the platform's separator; the recording keeps forward slashes so it reads the same on every platform.
     list: forwardSlashes({ rows: list.groups.flatMap((group) => group.rows), held: list.held ?? null, open: openOf(item, 'C:/w') }),
     console: shown.noConsole,
+    page: forwardSlashes({ rows: pageList(list, snapshot).flatMap((group) => group.rows), held: list.held ?? null }),
     conversation: { hooks: sessionView(session, shown, true, true), withoutHooks: sessionView(session, shown, true, false), state: stateView(state, session, shown) },
     history: {
       open: sessionOpen(session, HISTORY_PROVIDERS.view(session)),
@@ -135,9 +136,12 @@ function forwardSlashes<T>(value: T): T {
 
 describe('session views', () => {
   it('read the same for every kind of session', async () => {
-    const recorded = Object.fromEntries(Object.entries(VARIANTS).map(([name, { status, session }]) => [name, views(session, status)]));
+    const shown = Object.entries(VARIANTS).map(([name, { status, session }]) => [name, views(session, status)] as const);
+    const recorded = Object.fromEntries(shown.map(([name, { page: _page, ...rest }]) => [name, rest]));
 
     await expect(`${JSON.stringify(recorded, null, 2)}\n`).toMatchFileSnapshot('./fixtures/session-views.json');
+    // The page's rows and held sessions window of each.
+    await expect(`${JSON.stringify(Object.fromEntries(shown.map(([name, { page }]) => [name, page])), null, 2)}\n`).toMatchFileSnapshot('./fixtures/session-views-page.json');
   });
 
   it("offer nothing the server cannot do for a session of a provider that is not registered, and never a built-in provider's", () => {

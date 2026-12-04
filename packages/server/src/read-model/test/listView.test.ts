@@ -4,6 +4,8 @@ import { MESSAGES, QUESTION_CARD } from '@switchboard/core';
 import { wakeText } from '@switchboard/core/snooze';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listView, sourceGroups } from '../listView.js';
+import { boardTicketsOf } from '../boardTickets.js';
+import { pageHeader, pageList } from '../pageList.js';
 import { windowOf } from '../../access/workspaces.js';
 import type { ListRow } from '../listView.js';
 import { CONTROL_GLYPHS } from '../rows.js';
@@ -502,11 +504,10 @@ describe('listView', () => {
     return session({ ...patch, view: { ...shown.view, held: false, terminal: null, terminalFields: {} } });
   };
 
-  it("matches the recorded listView output the page's rows are built from", () => {
+  it("matches the recorded listView output the page's rows are built from", async () => {
     const fixture = new URL('./fixtures/list-view.json', import.meta.url);
     const recorded = JSON.parse(readFileSync(fixture, 'utf8')) as unknown;
-    const view = listView(
-      snapshot(
+    const shown = snapshot(
         [
           item(7, {
             status: 'finished',
@@ -543,17 +544,18 @@ describe('listView', () => {
           ],
           holder: { build: 'aaaaaaaaaaaaaaaa', installed: 'bbbbbbbbbbbbbbbb', older: true, restart: { state: 'done', at: NOW - 60_000, resumed: 1, failed: [{ session: 's9', key: 'gh 109', error: 'Claude Code did not start.' }], error: null } },
         },
-      ),
-      NOW,
-      W,
-      LINK_KINDS,
-      WORK_ACTIONS,
-    );
+      );
+    const view = listView(shown, NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     // The fixture was recorded on Windows; elsewhere the workspace file is joined to the windows folder with '/'.
     const built = JSON.parse(JSON.stringify(view).replaceAll(`${JSON.stringify(W).slice(1, -1)}/`, `${JSON.stringify(W).slice(1, -1)}\\\\`)) as unknown;
 
     expect(built).toEqual(recorded);
+
+    // The page's form of the same build: its rows, header, notices, held sessions and the extension's board cards.
+    const page = { groups: pageList(view, shown), header: pageHeader(view, []), notices: view.notices, info: view.info, held: view.held ?? null, cards: boardTicketsOf(shown) };
+
+    await expect(`${JSON.stringify(page, null, 2)}\n`).toMatchFileSnapshot('./fixtures/page-list.json');
   });
 });
 
