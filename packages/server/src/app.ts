@@ -16,6 +16,7 @@ import { windowsDir, writeWorkspaceFile } from './access/workspaces.js';
 import { checkErrors, configOf, filePluginPaths, pluginPaths, readSettingsFile, readSettingsText, saveSettings } from './settings/config.js';
 import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
+import { STOP_WORK_MS } from './lifecycle/serve.js';
 import type { ServerApp } from './lifecycle/serve.js';
 import { doneOr, handleArtifact, handleFileRoute, handleRoute, handleUpload } from './routes/http.js';
 import type { PageBrowser, ReplyTo, RouteHandler, RouteReply } from './routes/http.js';
@@ -1013,9 +1014,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     },
   };
 }
-
-/** How long a stopping server waits for its running operations before it stops without them; the next server settles what they left. */
-const STOP_WORK_MS = 30_000;
 
 /** What a session report, registration or ticket report is, as a restart onto a new build names it while it waits. */
 const REPORTING = 'a session report is being handled';

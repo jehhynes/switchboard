@@ -90,6 +90,8 @@ export type ServeResult = { served: Served } | { existing: ServerRecord } | { re
 export const DEFAULT_WAIT_MS = 5000;
 /** How long a stopping server waits for the requests it is answering before it closes the app. */
 export const STOP_REQUESTS_MS = 5000;
+/** How long a stopping server waits for its running operations before it stops without them; the next server settles what they left. */
+export const STOP_WORK_MS = 30_000;
 
 /** Write through a temporary file, so a reader never sees a partial record; only its user may read it, since it holds the server's token. */
 function writeRecord(path: string, record: ServerRecord): void {

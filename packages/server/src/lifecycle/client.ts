@@ -1,8 +1,9 @@
 import type { ServerRecord } from '@switchboard/core';
 import { call } from './http.js';
+import { STOP_REQUESTS_MS, STOP_WORK_MS } from './serve.js';
 
-/** How long `stopServer` waits for a server that agreed to stop to exit: its stop waits up to 5 seconds for requests, then closes. */
-export const STOP_EXIT_MS = 20_000;
+/** How long `stopServer` waits for a server that agreed to stop to exit: its stop's waits for requests and for running work, and 5 s to close. */
+export const STOP_EXIT_MS = STOP_REQUESTS_MS + STOP_WORK_MS + 5000;
 
 export interface StopDeps {
   alive(pid: number): boolean;
