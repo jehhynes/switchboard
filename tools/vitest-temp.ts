@@ -1,6 +1,8 @@
+import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const ROOT_NAME = 'switchboard-tests';
 /** Claude's and Codex's test configuration folders, which every run shares. */
@@ -41,8 +43,22 @@ export function testTemp(given = tmpdir()): Record<string, string> {
 
   const run = mkdtempSync(join(root, `run-${process.pid}-`));
 
-  process.on('exit', () => remove(run));
+  endAfterRun(root);
   return { TEMP: run, TMP: run, TMPDIR: run, ...providerEnvironment(root) };
+}
+
+/**
+ * Starts tools/end-run-processes.mjs, detached, to end the processes still running from this run's folders once this process exits, and
+ * remove the folders. A separate process, because a run interrupted with Ctrl+C under npm on Windows is terminated and runs no exit
+ * handler. One per process and shared folder: vitest bundles each config with its own copy of this module, so the mark is on the process.
+ */
+function endAfterRun(root: string): void {
+  const started = ((process as unknown as { switchboardRunEnds?: string[] }).switchboardRunEnds ??= []);
+
+  if (started.includes(root)) return;
+
+  started.push(root);
+  spawn(process.execPath, [fileURLToPath(new URL('./end-run-processes.mjs', import.meta.url)), String(process.pid), root], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 }
 
 /** Removes each folder in `root` that is not a shared provider configuration folder and not a live run's, once it is older than STALE_MS. */

@@ -9,6 +9,7 @@ import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { serverLogPath, serverRecordPath, parseServerRecord } from '@switchboard/core';
 import type { ServerRecord } from '@switchboard/core';
 import { afterEach, beforeEach } from 'vitest';
+import { endTestProcesses } from '../../../../tools/test-processes.mjs';
 
 export const main = join(import.meta.dirname, '..', '..', 'dist', 'main.js');
 
@@ -52,7 +53,10 @@ export function writeBuildFolder(dist: string, server: string, holderBuild = '01
 export let home: string;
 const children: ChildProcess[] = [];
 
-/** Gives each test a temporary OS home folder, prints its server log when the test fails, and ends the processes it started before removing it. */
+/**
+ * Gives each test a temporary OS home folder, prints its server log when the test fails, and ends the processes it started before removing it,
+ * failing the test when a process from the home outlived the children it started.
+ */
 export function useTestHome(): void {
   beforeEach(() => {
     home = mkdtempSync(join(tmpdir(), 'switchboard-app-'));
@@ -74,7 +78,12 @@ export function useTestHome(): void {
     } catch {
       throw new Error(`Test children still running: ${running.filter((child) => child.exitCode === null && child.signalCode === null).map((child) => child.pid).join(', ')}`);
     } finally {
-      await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+      try {
+        // A server or holder detached from the children above, such as one server.js start launched.
+        await endTestProcesses([home]);
+      } finally {
+        await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+      }
     }
   }, 30_000);
 }

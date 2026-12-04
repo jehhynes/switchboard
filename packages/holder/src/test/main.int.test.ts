@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answers } from '@switchboard/core/answers';
 import { afterEach, describe, expect, it } from 'vitest';
+import { endTestProcesses, processesUnder } from '../../../../tools/test-processes.mjs';
 import { HolderClient } from '../client.js';
 import { SCROLLBACK_LINES } from '../protocol.js';
 import { holderLockAddress, parseHolderRecord, recordPath } from '../record.js';
@@ -43,12 +44,20 @@ async function forceKill(pid: number): Promise<void> {
 }
 
 afterEach(async () => {
+  const used = folders.splice(0);
+  // Before the kills below, which leave the programs of a killed holder without a parent that names its folder.
+  const earlier = processesUnder(used);
+
   for (const pid of pids.splice(0)) {
     await forceKill(pid).catch(() => undefined);
   }
 
-  for (const switchboardFolder of folders.splice(0)) {
-    rmSync(switchboardFolder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  try {
+    await endTestProcesses(used, earlier);
+  } finally {
+    for (const switchboardFolder of used) {
+      rmSync(switchboardFolder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
   }
 });
 

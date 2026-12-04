@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { HolderError, parseHolderRecord, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { endTestProcesses, processesUnder } from '../../../../../tools/test-processes.mjs';
 import { HolderLink } from '../holder.js';
 import type { HolderConnection, HolderLinkDeps } from '../holder.js';
 
@@ -24,6 +25,10 @@ function alive(pid: number): boolean {
 }
 
 afterEach(async () => {
+  const used = folders.splice(0);
+  // Before the kills below, which leave the programs of a killed holder without a parent that names its folder.
+  const earlier = processesUnder(used);
+
   for (const pid of pids.splice(0).filter(alive)) {
     try {
       if (process.platform === 'win32') {
@@ -38,8 +43,12 @@ afterEach(async () => {
     await vi.waitFor(() => expect(alive(pid)).toBe(false), { timeout: 5_000 });
   }
 
-  for (const switchboardFolder of folders.splice(0)) {
-    rmSync(switchboardFolder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  try {
+    await endTestProcesses(used, earlier);
+  } finally {
+    for (const switchboardFolder of used) {
+      rmSync(switchboardFolder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
   }
 });
 

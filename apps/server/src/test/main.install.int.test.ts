@@ -5,13 +5,14 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { parseServerRecord, serverBundlePath, serverLogPath, serverRecordPath, switchboardFolderOf } from '@switchboard/core';
 import { HolderLink, buildOf } from '@switchboard/server';
 import type { HolderConnection } from '@switchboard/server';
 import { PROTOCOL, parseHolderRecord, recordPath } from '@switchboard/holder';
 import { describeBuiltPrograms } from './builtPrograms.js';
 import { withoutRealAgents } from './serverProcess.js';
+import { endTestProcesses } from '../../../../tools/test-processes.mjs';
 
 // apps/server's standalone build, which npm run build writes and npm run install-local installs, copied outside the checkout so no node_modules of
 // the repository can be reached.
@@ -24,6 +25,9 @@ beforeAll(() => {
   copy = join(root, 'install');
   cpSync(BUILD, copy, { recursive: true });
 }, 120_000);
+
+// After each test's own teardown, which ends the servers and holders it started.
+afterEach(() => endTestProcesses([root]));
 
 afterAll(() => {
   // Windows releases a loaded native module's file a moment after its process exits.
