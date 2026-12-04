@@ -1,17 +1,26 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { posix, win32 } from 'node:path';
-import type { SessionTerminal } from './read-model/listView.js';
+import { writeWorkspaceFile } from './access/workspaces.js';
+import type { CodeWindow } from './access/workspaces.js';
+import type { SessionTerminal } from './read-model/readModel.js';
 
 /** What the server starts on this computer for the web page (architecture.md § Web page); each throws when it cannot start. */
 export interface Launcher {
   /** Opens an http or https URL in the default browser. */
   openUrl(url: string): void;
-  /** Opens a workspace file or a folder in VS Code, which brings forward the window already on it; rejects when VS Code does not start. */
-  openCode(target: string): void | Promise<void>;
+  /**
+   * Opens a work item's window in VS Code, which brings forward the window already on it: writes its workspace file when its text changed, then
+   * starts VS Code on the file, or on the folder of a window without one. Rejects with `WorkspaceNotWritten` when the file cannot be written,
+   * and when VS Code does not start.
+   */
+  openCode(window: CodeWindow): void | Promise<void>;
   /** Opens the held session's attach client in the terminal app. */
   openTerminal?(terminal: SessionTerminal): void | Promise<void>;
 }
+
+/** Why Open in VS Code did not start VS Code: its workspace file could not be written. */
+export class WorkspaceNotWritten extends Error {}
 
 /** How a launcher starts a program: detached, with no shell, so no argument is read by one. */
 export type Start = (file: string, args: string[], env: NodeJS.ProcessEnv) => void;
@@ -80,6 +89,9 @@ export function codeExecutable(platform: NodeJS.Platform, env: NodeJS.ProcessEnv
 
 /** The launcher that starts real programs; `run` replaces how in tests. */
 export function launcher(run: Start = start, platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env, exists: (path: string) => boolean = existsSync): Launcher {
+  // What each window's workspace file holds, so it is written only when it changed (PRD R71).
+  const written = new Map<string, string>();
+
   return {
     async openTerminal(terminal) {
       if (platform !== 'win32' && platform !== 'linux') throw new Error('The terminal app is supported on Windows and Linux only.');
@@ -99,7 +111,14 @@ export function launcher(run: Start = start, platform: NodeJS.Platform = process
       if (run === start) await startAndWait(app, command, clean);
       else run(app, command, clean);
     },
-    async openCode(target) {
+    async openCode(window) {
+      try {
+        writeWorkspaceFile(window, written);
+      } catch (error) {
+        throw new WorkspaceNotWritten(`The workspace file was not written: ${(error as Error).message}`, { cause: error });
+      }
+
+      const target = window.file ?? window.folders[0]!;
       const executable = codeExecutable(platform, env, exists);
 
       // A Code.exe that is found but cannot run fails only after spawn returns, so the real launcher waits for it to start.

@@ -16,7 +16,7 @@ export * from './git/command.js';
 export * from './git/worktrees.js';
 export * from './runtime.js';
 export * from './sessions/report.js';
-export * from './read-model/listView.js';
+export * from './read-model/readModel.js';
 export * from './access/workspaces.js';
 export * from './install/holderInstall.js';
 export * from './sessions/holder.js';

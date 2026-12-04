@@ -1,7 +1,23 @@
-import { describe, expect, it } from 'vitest';
-import { browserCommand, codeExecutable, launchEnvironment, launcher } from '../launch.js';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { browserCommand, codeExecutable, launchEnvironment, launcher, WorkspaceNotWritten } from '../launch.js';
+import { tempHome } from './helpers.js';
 
 describe('launcher (architecture.md § Web page)', () => {
+  const homes: Array<{ home: string; remove(): void }> = [];
+  /** A work item's window whose workspace file goes in a new temporary folder. */
+  const windowIn = (folder = '/w') => {
+    const temp = tempHome();
+
+    homes.push(temp);
+    return { name: 'gh-o-r-7-abc', title: 'Fix the $5 badge', folders: [folder], file: join(temp.home, 'windows', 'gh-o-r-7-abc.code-workspace') };
+  };
+
+  afterEach(() => {
+    for (const temp of homes.splice(0)) temp.remove();
+  });
+
   it('opens the terminal app with literal attach arguments and without session markers', async () => {
     const runs: Array<{ file: string; args: string[]; env: NodeJS.ProcessEnv }> = [];
     const run = (file: string, args: string[], env: NodeJS.ProcessEnv) => { runs.push({ file, args, env }); };
@@ -56,14 +72,59 @@ describe('launcher (architecture.md § Web page)', () => {
 
     const runs: Array<{ file: string; args: string[]; env: NodeJS.ProcessEnv }> = [];
 
-    launcher((file, args, env) => runs.push({ file, args, env }), 'linux', { PATH: '/snap/bin', ELECTRON_RUN_AS_NODE: '1' }, has('/snap/bin/code')).openCode('/w/sb.code-workspace');
-    expect(runs).toEqual([{ file: '/snap/bin/code', args: ['/w/sb.code-workspace'], env: { PATH: '/snap/bin' } }]);
+    const window = windowIn();
+
+    void launcher((file, args, env) => runs.push({ file, args, env }), 'linux', { PATH: '/snap/bin', ELECTRON_RUN_AS_NODE: '1' }, has('/snap/bin/code')).openCode(window);
+    expect(runs).toEqual([{ file: '/snap/bin/code', args: [window.file], env: { PATH: '/snap/bin' } }]);
+  });
+
+  it("writes the window's workspace file before it starts VS Code on it, and starts a folder window on its folder", async () => {
+    const window = windowIn('D:/git/wt/7');
+    // What VS Code finds when it starts: its argument and the workspace file's folders and settings then.
+    const runs: Array<{ args: string[]; folders: string[] | null; settings: Record<string, unknown> | null }> = [];
+    const open = launcher(
+      (_file, args) => {
+        const workspace = existsSync(window.file) ? (JSON.parse(readFileSync(window.file, 'utf8')) as { folders: { path: string }[]; settings: Record<string, unknown> }) : null;
+
+        runs.push({ args, folders: workspace?.folders.map((folder) => folder.path) ?? null, settings: workspace?.settings ?? null });
+      },
+      'linux',
+      { PATH: '/snap/bin' },
+      (path) => path === '/snap/bin/code',
+    );
+
+    await open.openCode(window);
+    expect(runs[0]).toMatchObject({ args: [window.file], folders: ['D:/git/wt/7'] });
+    // The title ends with the window name, and a $ of the ticket title is the fullwidth ＄, which VS Code does not read as a variable.
+    expect(String(runs[0]!.settings!['window.title'])).toMatch(/^Fix the ＄5 badge\$\{separator\}.*sb:gh-o-r-7-abc$/);
+    expect(runs[0]!.settings!['extensions.ignoreRecommendations']).toBe(true);
+    // A window with a changed folder is written again before VS Code brings it forward.
+    await open.openCode({ ...window, folders: ['D:/git/wt/7b'] });
+    expect(runs[1]).toMatchObject({ args: [window.file], folders: ['D:/git/wt/7b'] });
+    await open.openCode({ ...window, file: null, folders: ['D:/git/wt/7c'] });
+    expect(runs[2]).toMatchObject({ args: ['D:/git/wt/7c'], folders: ['D:/git/wt/7b'] });
+    expect(runs).toHaveLength(3);
+  });
+
+  it('rejects with WorkspaceNotWritten and starts nothing when the workspace file cannot be written', async () => {
+    const runs: string[][] = [];
+    const window = windowIn();
+    const windows = join(window.file, '..');
+
+    // A file where the windows folder should be stops the write.
+    mkdirSync(join(windows, '..'), { recursive: true });
+    writeFileSync(windows, 'not a folder');
+    const opened = launcher((_file, args) => runs.push(args), 'linux', { PATH: '/snap/bin' }, () => true).openCode(window);
+
+    await expect(opened).rejects.toBeInstanceOf(WorkspaceNotWritten);
+    await expect(opened).rejects.toThrow(/^The workspace file was not written: /);
+    expect(runs).toEqual([]);
   });
 
   it('rejects when the VS Code it found fails after it was started, so Open in VS Code reports it', async () => {
     // A Code.exe that the lookup finds but that cannot run fails only once spawn has returned.
     const env = process.platform === 'win32' ? { PATH: 'C:\\switchboard-missing\\bin' } : { PATH: '/switchboard-missing/bin' };
 
-    await expect(launcher(undefined, process.platform, env, () => true).openCode('/w/sb.code-workspace')).rejects.toThrow(/ENOENT/);
+    await expect(launcher(undefined, process.platform, env, () => true).openCode(windowIn())).rejects.toThrow(/ENOENT/);
   });
 });

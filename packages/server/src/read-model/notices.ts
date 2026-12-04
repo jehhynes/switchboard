@@ -14,7 +14,7 @@ export type NoticeAction =
   | { kind: 'holder-restart'; label: string; confirm: { question: string; detail: string; action: string } };
 
 /**
- * A notice as the list view builds it: `action` asks the operator to act, `transient` is a state that ends by itself. `dismiss` says
+ * A notice as the read model builds it: `action` asks the operator to act, `transient` is a state that ends by itself. `dismiss` says
  * whether × dismisses it, and where the dismissal is kept: `kept` in the store, for a notice whose cause outlives a server restart, `memory` for one
  * that ends with the server, null for an error, which clears only when fixed.
  */

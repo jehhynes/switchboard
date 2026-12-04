@@ -10,6 +10,20 @@ import type { Change, ChangeRecorder } from './changes.js';
 
 export type NewWorktree = Omit<Worktree, 'id'>;
 
+/** What the list's rows read of some work items and tickets (`WorkQueries.listRecords`), each in the order its single-row read gives. */
+export interface ListRecords {
+  tickets: Ticket[];
+  /** Every work item of the tickets, oldest first. */
+  ticketItems: WorkItem[];
+  /** The work items' triages and the tickets' pool triages. */
+  triages: Triage[];
+  worktrees: Worktree[];
+  links: Link[];
+  pastes: Paste[];
+  approvals: Approval[];
+  comments: Comment[];
+}
+
 /** Inserts a row of the given fields; its rowid. */
 export function insertRow<T>(statements: Statements, table: string, columns: Columns<T>, values: Partial<T>): number {
   return statements.insert(table, writeRow(table, columns, values));
@@ -539,6 +553,16 @@ export class WorkQueries {
     return row === undefined ? null : decodeWorkItem(row);
   }
 
+  /** The tickets of `ids` that exist, in one read. */
+  ticketsAmong(ids: readonly number[]): Ticket[] {
+    return this.#statements.among('tickets', 'id', ids, 'id').map(decodeTicket);
+  }
+
+  /** The work items of `ids` that exist, in one read. */
+  workItemsAmong(ids: readonly number[]): WorkItem[] {
+    return this.#statements.among('workItems', 'id', ids, 'id').map(decodeWorkItem);
+  }
+
   /** Oldest first. */
   workItemsForTicket(ticketId: number): WorkItem[] {
     return this.#workItemsForTicket.all(ticketId).map(decodeWorkItem);
@@ -561,6 +585,22 @@ export class WorkQueries {
   /** Work items not done, those done since `doneSince`, and every work item of a snoozed ticket, newest first. */
   workItems(doneSince: number): WorkItem[] {
     return this.#workItems.all(doneSince).map(decodeWorkItem);
+  }
+
+  /** The records of `workItemIds` and `ticketIds` the list's rows show, one read per table (architecture.md § Store). */
+  listRecords(workItemIds: readonly number[], ticketIds: readonly number[]): ListRecords {
+    const among = (table: string, column: string, ids: readonly number[], order = 'id') => this.#statements.among(table, column, ids, order);
+
+    return {
+      tickets: this.ticketsAmong(ticketIds),
+      ticketItems: among('workItems', 'ticketId', ticketIds).map(decodeWorkItem),
+      triages: among('triages', 'ticketId', ticketIds).map(decodeTriage),
+      worktrees: among('worktrees', 'ticketId', ticketIds).map(decodeWorktree),
+      links: among('links', 'ticketId', ticketIds).map(decodeLink),
+      pastes: among('pastes', 'workItemId', workItemIds).map(decodePaste),
+      approvals: among('approvals', 'workItemId', workItemIds, 'workItemId').map(decodeApproval),
+      comments: among('comments', 'workItemId', workItemIds).map(decodeComment),
+    };
   }
 
   /**

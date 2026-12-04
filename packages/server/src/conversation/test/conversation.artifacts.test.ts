@@ -12,16 +12,16 @@ import { Activity } from '../../activity.js';
 import type { ConversationServiceDeps } from '../conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '@switchboard/conversation';
 import type { InputOutcome } from '@switchboard/conversation';
-import { listView } from '../../read-model/listView.js';
+import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
 import { PAGE_GONE, PageScopes } from '../../access/pageScopes.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
-import { pageList } from '../../read-model/pageList.js';
+import { pageList } from '../../read-model/readModel.js';
 import { questionIndex } from '../questions.js';
 import { BUILT_IN_PROVIDERS, questionCardOpen } from '../../runtime.js';
-import type { PageHeader } from '../../read-model/pageList.js';
+import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
@@ -319,7 +319,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       hooks: () => true,
       now: () => NOW,
       newId: () => String(++id),
-      pageList: () => pageList(listView(view.view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), view.view),
+      pageList: () => pageList(readModel(view.view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), view.view),
       pageFocused: (key, focused) => focus.push([key, focused]),
       pageHeader: () => header,
       uploads: join(dir, 'uploads'),
@@ -442,7 +442,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     expect(scopes.isPage(page.key)).toBe(true);
     expect(page.frames[0]).toMatchObject({ type: 'hello', scope: null, key: page.key });
-    // The list is the list view's groups, with its rows of the work items.
+    // The list is the read model's groups, with its rows of the work items.
     const listed = (page.frames[0]!['groups'] as Array<{ key: string; rows: Array<{ workItemId: number; title: string }> }>).flatMap((group) => group.rows);
 
     expect(listed.map((row) => row.workItemId).sort()).toEqual([1, 2, 3]);

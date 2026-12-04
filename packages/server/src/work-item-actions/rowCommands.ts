@@ -5,6 +5,7 @@ import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PAST
 import { outOfScope } from '../access/pageScopes.js';
 import type { PageScopes } from '../access/pageScopes.js';
 import type { PageActionExtra } from './workActions.js';
+import type { RowTarget } from '../read-model/rowTarget.js';
 import { refusal } from '../conversation/conversation.js';
 import { doneOr } from '../routes/http.js';
 import type { ReplyTo, RouteReply, Why } from '../routes/http.js';
@@ -20,11 +21,8 @@ export interface RowCommandsDeps {
   rowPaste?(workItemId: number, label: string): Promise<string | null>;
   /** Runs the page's Open in VS Code for a work item's row, after checking its row offers it now: why not, or null. */
   rowCommand?(workItemId: number): Promise<string | null>;
-  /**
-   * Opens a row's ticket URL or link in the default browser, the row named by its list key (`item:<id>` or a pool ticket's `ticket:<id>`), after
-   * checking that it holds the URL now: why not, or null.
-   */
-  rowOpen?(rowKey: string, url: string): string | null;
+  /** Opens a row's ticket URL or link in the default browser, the row named by its work item or pool ticket, after checking that it holds the URL now: why not, or null. */
+  rowOpen?(target: RowTarget, url: string): string | null;
   /** Runs one of a pool ticket's row controls, named as `rowAction`'s are, after checking that its list row still offers it: why not, or null. */
   poolAction?(ticketId: number, name: ControlName, extra: PageActionExtra): Why;
   /** Places a Ready for review work item after `after`, or first when null, as a drag in the list does (PRD R73): why not, or null. */
@@ -186,7 +184,7 @@ export class RowCommands {
       return done;
     }
 
-    const why = this.deps.rowOpen === undefined ? 'This server opens no links for the page.' : this.deps.rowOpen('workItemId' in open ? `item:${open.workItemId}` : `ticket:${open.ticketId}`, open.url);
+    const why = this.deps.rowOpen === undefined ? 'This server opens no links for the page.' : this.deps.rowOpen('workItemId' in open ? { workItemId: open.workItemId } : { ticketId: open.ticketId }, open.url);
     const answer: RouteReply<{ opened: true }> = why === null ? { status: 200, body: { opened: true } } : { status: 409, body: { error: why } };
 
     keepLast(this.#rowOpens, `${pageKey} ${open.opId}`, answer);

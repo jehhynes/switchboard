@@ -2,11 +2,11 @@
  * The list's search of work done before its Done list (PRD R63): the page filters the rows it has, and asks the server only when the operator widens
  * the searched range past them.
  */
-import type { Link, ProviderDeclarations, Store, Ticket, WorkItem } from '@switchboard/core';
+import type { Link, ProviderDeclarations, Store, Ticket } from '@switchboard/core';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { WorkActions } from '../work-item-actions/workActions.js';
-import { listRow, searchText } from './listView.js';
-import type { ListRow } from './listView.js';
+import { pageRow, searchText } from './readModel.js';
+import type { PageRow } from './readModel.js';
 import { doneSince } from './rows.js';
 import { workItemViews } from './snapshot.js';
 import type { Snapshot, SnapshotInputs, WorkItemView } from './snapshot.js';
@@ -16,7 +16,7 @@ export const SEARCH_LIMIT = 100;
 
 export interface DoneSearchResult {
   /** The matching Done rows, newest first, each in a band named by its month, such as `October 2026`. */
-  rows: ListRow[];
+  rows: PageRow[];
   /** Whether more rows matched than `SEARCH_LIMIT`. */
   more: boolean;
 }
@@ -65,11 +65,11 @@ export class DoneSearch {
       }
     }
 
-    const { view } = workItemViews(store, inputs, this.providers);
-    const items = matched.slice(0, SEARCH_LIMIT).flatMap((id) => store.work.workItem(id) ?? []);
+    const { views } = workItemViews(store, inputs, this.providers, store.work.workItemsAmong(matched.slice(0, SEARCH_LIMIT)));
+    const order = new Map(matched.map((id, index) => [id, index]));
 
     return {
-      rows: items.map((item: WorkItem) => listRow(snapshot, view(item), 'done', inputs.now, windows, null, monthBand(item.doneAt ?? item.createdAt), this.linkKinds, this.actions)),
+      rows: views.sort((a, b) => order.get(a.id)! - order.get(b.id)!).map((item) => pageRow(snapshot, item, 'done', inputs.now, windows, null, monthBand(item.doneAt ?? item.createdAt), this.linkKinds, this.actions)),
       more: matched.length > SEARCH_LIMIT,
     };
   }

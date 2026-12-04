@@ -9,10 +9,9 @@ import { SESSION_ENDED, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTING
 import type { LogLevel, CodeHost, FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { Activity } from './activity.js';
-import { boardTicketsOf } from './read-model/boardTickets.js';
 import { DoneSearch } from './read-model/doneSearch.js';
-import { listView } from './read-model/listView.js';
-import { windowsDir, writeWorkspaceFile } from './access/workspaces.js';
+import { readModel } from './read-model/readModel.js';
+import { windowOf, windowsDir } from './access/workspaces.js';
 import { checkErrors, configOf, filePluginPaths, pluginPaths, readSettingsFile, readSettingsText, saveSettings } from './settings/config.js';
 import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
@@ -37,13 +36,13 @@ import { markServerLog, readLog } from './log/serverLog.js';
 import { serverLogRoute } from './log/serverLogRoute.js';
 import { ATTACH, CONTRACT, handledRoute, HOLDER_LIST, HOLDER_OPEN, HOLDER_RESTART_CONTROL, HOLDER_STOP, REGISTER, reportRoute, ticketRoute } from './routes/controlRoutes.js';
 import { labelSessions } from './log/logLabels.js';
-import { actionRowOf, listRowOf, pageHeader, pageList, pageRow } from './read-model/pageList.js';
+import { actionRowOf, listedRow, pageHeader, pageList } from './read-model/readModel.js';
 import { PageAccess, type RemoteAccess } from './access/pageAccess.js';
-import { OPEN_IN_VSCODE, pageCommandOf, pageReportOf, rowOpenUrl } from './work-item-actions/pageOpens.js';
+import { OPEN_IN_VSCODE, pageReportOf, rowOpenUrl } from './work-item-actions/pageOpens.js';
 import { parseAction } from './work-item-actions/operatorEvents.js';
 import { runAction } from './work-item-actions/workActions.js';
 import type { PageActionExtra, WorkActions } from './work-item-actions/workActions.js';
-import { launcher } from './launch.js';
+import { launcher, WorkspaceNotWritten } from './launch.js';
 import type { Launcher } from './launch.js';
 import { pageAsset } from './install/pageAssets.js';
 import { PageChanges } from './changes/changes.js';
@@ -52,7 +51,8 @@ import { PageStack, pullLinkOf } from './changes/stack.js';
 import { PageTree } from './changes/tree.js';
 import { explorerFolders, learnExplorerFolder } from './changes/explorer.js';
 import type { ExplorerDeps } from './changes/explorer.js';
-import { rowFor } from './read-model/rowTarget.js';
+import { listsWorkItem } from './read-model/rowTarget.js';
+import type { RowTarget } from './read-model/rowTarget.js';
 import { needsMessage, needsReason, newlyNeeding } from './alerts/needs.js';
 import { keptDismissals, Notices } from './read-model/notices.js';
 import type { Notice } from './read-model/notices.js';
@@ -258,8 +258,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   /** Why a write from a Settings window that read another config folder is refused, or null; a body without `configDir` names none. */
   const movedFrom = (read: unknown): string | null =>
     typeof read === 'string' && read !== configDir ? `The config folder is now ${configDir}, not ${read}. Settings reads it again; make your change there.` : null;
-  // What each item window's workspace file holds, so Open in VS Code writes only the files that changed (PRD R71).
-  const written = new Map<string, string>();
   const windows = windowsDir(options.home);
 
   // settings.json, which holds the playbooks, is reloaded when it changes (PRD R42).
@@ -330,7 +328,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     inThread: (inputs) => {
       const snapshot = buildSnapshot(store, inputs, runtime.providers.all());
 
-      return { snapshot, list: listView(snapshot, inputs.now, windows, deps.linkKinds, options.workActions) };
+      return { snapshot, model: readModel(snapshot, inputs.now, windows, deps.linkKinds, options.workActions) };
     },
     onBuilt: (built) => published(built),
     worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(switchboardFolder, 'switchboard.db'), windows } },
@@ -360,36 +358,30 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
   // The web page's console of a held session (architecture.md § Web page).
   /**
-   * Open in VS Code from the page (architecture.md § Web page): writes the row's workspace file and starts VS Code on it, after checking the row offers it now; why not, or null. VS Code runs without the Switchboard extension, so the server
-   * leaves no command for the window.
+   * Open in VS Code from the page (architecture.md § Web page): the launcher writes the row's workspace file and starts VS Code on it, after a check
+   * that the row offers it now; why not, or null. VS Code runs without the Switchboard extension, so the server leaves no command for the window.
    */
   const commandInWindow = async (workItemId: number): Promise<string | null> => {
-    const row = listRowOf(views().list, workItemId);
-    const built = row === null ? { refused: 'This work item is no longer in the list.' } : pageCommandOf(row);
+    const { model, snapshot } = views();
+    const item = listedRow(model, { workItemId }) === null ? undefined : snapshot.workItems.find((one) => one.id === workItemId);
+    const window = item === undefined ? null : windowOf(item, windows);
 
-    if ('refused' in built) {
-      return built.refused;
-    }
-
-    const window = row!.window!;
-    const destination = built.destination;
-
-    if (window.file !== null) {
-      try {
-        writeWorkspaceFile(window, written);
-      } catch (error) {
-        deps.log(`workspace file ${window.file} not written: ${String(error)}`, 'warn');
-        return `The workspace file was not written: ${(error as Error).message}`;
-      }
+    if (item === undefined || window?.file == null) {
+      return item === undefined ? 'This work item is no longer in the list.' : 'This work item can no longer do that.';
     }
 
     try {
-      await launch.openCode(destination);
+      await launch.openCode(window);
     } catch (error) {
+      if (error instanceof WorkspaceNotWritten) {
+        deps.log(`workspace file ${window.file} not written: ${String(error.cause)}`, 'warn');
+        return error.message;
+      }
+
       return `VS Code did not start: ${(error as Error).message}`;
     }
 
-    deps.log(`page: ${OPEN_IN_VSCODE} for work item ${workItemId} in ${destination}`);
+    deps.log(`page: ${OPEN_IN_VSCODE} for work item ${workItemId} in ${window.file}`);
     return null;
   };
   // The web page's Changes list and diffs, read with git in the page's selected conversation's folder (architecture.md § Web page).
@@ -482,12 +474,12 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     pageList: () => {
       const built = views();
 
-      return pageList(built.list, built.snapshot, (item) => conversation.waitingQuestions(item));
+      return pageList(built.model, built.snapshot, (item) => conversation.waitingQuestions(item));
     },
     pageHeader: () => {
       const built = views();
 
-      return pageHeader(built.list, notices.header(allNotices(built)));
+      return pageHeader(built.model, notices.header(allNotices(built)));
     },
     // The page's Resume: the session's provider resumes it without a terminal.
     resumeSession: async (sessionId) => {
@@ -522,10 +514,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }),
     log: deps.log,
   });
-  /** Runs a work item action on the row listed under `key` as it is now: `gone` when no group lists it, `cannot` for an event the flow does not take. */
-  const runListed = (key: string, id: string, extra: PageActionExtra, gone: string, cannot: string) => {
-    const { list, snapshot } = views();
-    const row = actionRowOf(list, snapshot, key);
+  /** Runs a work item action on the row listed for `target` as it is now: `gone` when no group lists it, `cannot` for an event the flow does not take. */
+  const runListed = (target: RowTarget, id: string, extra: PageActionExtra, gone: string, cannot: string) => {
+    const { model, snapshot } = views();
+    const row = actionRowOf(model, snapshot, target);
 
     return row === null ? { error: gone, code: REFUSAL.notOffered } : runAction(options.workActions, row, id, extra, { send: (event) => {
       const parsed = parseAction(event);
@@ -537,24 +529,24 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const rowCommands = new RowCommands({
     pageScopes: scopes,
     // The page's row actions run the registered work item actions, rechecked against the row as it is now (architecture.md § Web page).
-    rowAction: (workItemId, name, extra) => runListed(`item:${workItemId}`, name.id, extra, 'This work item is no longer in the list.', 'This work item can no longer do that.'),
+    rowAction: (workItemId, name, extra) => runListed({ workItemId }, name.id, extra, 'This work item is no longer in the list.', 'This work item can no longer do that.'),
     // A drag of a Ready for review row on the page, which moves it within Ready for review (PRD R73).
     rowMove: (workItemId, after) => {
-      const { list } = views();
+      const review = views().model.groups.find((group) => group.key === 'review')?.rows ?? [];
 
-      if (listRowOf(list, workItemId)?.movable !== true || (after !== null && listRowOf(list, after)?.movable !== true)) {
+      if (!review.some((row) => row.workItemId === workItemId) || (after !== null && !review.some((row) => row.workItemId === after))) {
         return 'The work item is not in Ready for review.';
       }
 
       return runtime.send({ type: 'move', workItemId, after }).refused;
     },
     // A pool ticket's actions, which the page runs from its row's menu, rechecked against the row as it is now (architecture.md § Web page).
-    poolAction: (ticketId, name, extra) => runListed(`ticket:${ticketId}`, name.id, extra, 'The ticket is no longer in the pool.', 'The ticket no longer offers this.'),
+    poolAction: (ticketId, name, extra) => runListed({ ticketId }, name.id, extra, 'The ticket is no longer in the pool.', 'The ticket no longer offers this.'),
     // The page's Open in VS Code, which starts VS Code on the row's workspace file or folder (architecture.md § Web page).
     rowCommand: (workItemId) => commandInWindow(workItemId),
     // The installed page's link, opened in the default browser only when its row holds it now (architecture.md § Web page).
-    rowOpen: (rowKey, url) => {
-      const row = views().list.groups.flatMap((group) => group.rows).find((one) => one.key === rowKey) ?? null;
+    rowOpen: (listed, url) => {
+      const row = listedRow(views().model, listed);
       const target = row === null ? null : rowOpenUrl(row, url);
 
       if (target === null) {
@@ -569,7 +561,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       }
     },
     rowPaste: async (workItemId, label) => {
-      const paste = listRowOf(views().list, workItemId)?.pastes.find((one) => one.label === label);
+      const { model, snapshot } = views();
+      const paste = listedRow(model, { workItemId })?.pastes.includes(label) === true ? snapshot.workItems.find((item) => item.id === workItemId)?.pastes.find((one) => one.label === label) : undefined;
 
       // Read as the approval draft is: the one file, never in the Switchboard folder (architecture.md § Web page).
       return paste === undefined ? null : pasteText(paste.file, [switchboardFolder]);
@@ -584,14 +577,12 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     // A web page or a system notification says when a work item starts needing the operator (PRD R65).
     const newly = newlyNeeding(announced, built.snapshot);
     const needing = newly.flatMap((item) => {
-      const rowKey = rowFor(built.snapshot, { workItemId: item.id });
-
-      return rowKey === null ? [] : [{ rowKey, workItemId: item.id, message: needsMessage(item), title: item.ticket.title, reason: needsReason(item) }];
+      return !listsWorkItem(built.snapshot, item.id) ? [] : [{ workItemId: item.id, message: needsMessage(item), title: item.ticket.title, reason: needsReason(item) }];
     });
 
     announced = built.snapshot;
     notices.observe(allNotices(built));
-    notices.announce(built.list.info);
+    notices.announce(built.model.info);
 
     // One surface, `alerts.surface`, shows each needs-you message: a web page or a system notification.
     if (needing.length > 0) {
@@ -617,7 +608,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
    * asks, so a session that started a turn while the operator read it is never interrupted unnamed. Without one, as from an older client, it runs.
    */
   const restartHolder = (detail: string | undefined): ReplyTo<typeof HOLDER_RESTART> => {
-    const asked = views().list.notices.flatMap((one) => (one.action?.kind === 'holder-restart' ? [one.action.confirm.detail] : []))[0];
+    const asked = views().model.notices.flatMap((one) => (one.action?.kind === 'holder-restart' ? [one.action.confirm.detail] : []))[0];
     const refused = detail !== undefined && detail !== asked ? 'The held sessions changed since you were asked. Press Restart and resume again to see them.' : runtime.held.restart();
 
     return refused === null ? { status: 200, body: { started: true } } : { status: 409, body: { error: refused } };
@@ -625,7 +616,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   /** Opens the held session `id` in the terminal app through its attach client (architecture.md § Opening a session). */
   const openHeld = async (id: string): Promise<RouteReply<{ opening: true }>> => {
     await runtime.held.list();
-    const held = builder.buildNow().list.held?.find((one) => one.session === id);
+    const held = builder.buildNow().model.held?.find((one) => one.session === id);
     if (held === undefined) return { status: 404, body: { error: `No held session ${id}.` } };
     if (held.terminal === null) return { status: 409, body: { error: 'This held session has no terminal to open.' } };
     if (launch.openTerminal === undefined) return { status: 409, body: { error: 'This server cannot open the terminal app.' } };
@@ -638,9 +629,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   };
   const views = (): Built => (builder.inThread && builder.dirty ? builder.buildNow() : (builder.latest() ?? builder.buildNow()));
 
-  /** The bell's notices: the list view's. */
+  /** The bell's notices: the read model's. */
   function allNotices(built: Built): Notice[] {
-    return built.list.notices;
+    return built.model.notices;
   }
 
   runtime.onChange(() => builder.schedule());
@@ -712,13 +703,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }),
     // The list's search further back (PRD R63); a row whose work item is gone meanwhile is left out.
     handleRoute(DONE_SEARCH, async ({ text, since }) => {
-      const found = doneSearch.search(store, views().snapshot, runtime.snapshotInputs(), text, since, windows);
-      const rows = found.rows.flatMap((row) => {
-        const item = store.work.workItem(Number(/^item:(\d+)$/.exec(row.key)?.[1]));
-        return item === null ? [] : [pageRow(row, item.id)];
-      });
-
-      return { status: 200, body: { rows, more: found.more } };
+      return { status: 200, body: doneSearch.search(store, views().snapshot, runtime.snapshotInputs(), text, since, windows) };
     }),
     // The providers a new session can start in, those whose CLI the server finds, and their models (PRD R122): the configured model, then the
     // form's choices. `installed` is for a page from before `providers`.
@@ -754,7 +739,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       now: deps.now,
       newStandalone: (folder, provider, model, prompt, made) => madeAdhoc({ type: 'new-session', repoRoot: folder, provider, model, ...(prompt === null ? {} : { prompt }) }, 'The session was not made.', made),
       newTask: (folder, provider, model, prompt, start, made) => madeAdhoc({ type: 'adhoc', prompt, repoRoot: folder, start, provider, model }, 'The task was not made.', made),
-      schedules: () => views().list.schedules.map((one) => one.name),
+      schedules: () => views().model.schedules.map((one) => one.name),
       runSchedule: (name) => {
         const { refused, made } = runtime.send({ type: 'run-schedule', name });
 
@@ -789,7 +774,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     // Held sessions (PRD R94): listed, one stopped as any Stop does or opened in the terminal app, and Restart and resume of an older holder.
     handleRoute(HELD_LIST, async () => {
       await runtime.held.list();
-      return { status: 200, body: { held: builder.buildNow().list.held ?? [] } };
+      return { status: 200, body: { held: builder.buildNow().model.held ?? [] } };
     }),
     handleRoute(HELD_STOP, async ({ id }) => {
       const result = await runtime.held.stop(id);
@@ -843,7 +828,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       const checkouts = [worktree, worktree === null ? null : await mainCheckout(worktree), root !== null && 'root' in root ? root.root : null];
 
       // Open report's draft, which may lie outside them, opens as that one file (architecture.md § Web page).
-      const row = listRowOf(views().list, scope.workItemId);
+      const row = listedRow(views().model, { workItemId: scope.workItemId });
       const report = row === null ? null : pageReportOf(row);
 
       // A file that is one of the work item's artifacts opens as that artifact's tab on the page.
@@ -896,7 +881,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
     }),
     // server.js holder list, stop and open (PRD R94), and Restart and resume of an older holder (architecture.md § Restarting the holder).
-    handleRoute(HOLDER_LIST, async () => ({ status: 200, body: { sessions: await runtime.held.list(), holder: runtime.held.holder(), installed: runtime.held.installed(), held: builder.buildNow().list.held ?? [] } })),
+    handleRoute(HOLDER_LIST, async () => ({ status: 200, body: { sessions: await runtime.held.list(), holder: runtime.held.holder(), installed: runtime.held.installed(), held: builder.buildNow().model.held ?? [] } })),
     handleRoute(HOLDER_OPEN, async ({ id }) => openHeld(id)),
     handleRoute(HOLDER_STOP, async ({ id }) => {
       const result = await runtime.held.stop(id);
@@ -915,7 +900,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   };
   const extensionRoutes: ExtensionRouteHandler[] = [
     handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls: store.work.snoozedTickets(deps.now()).flatMap((ticket) => (ticket.url === '' ? [] : [ticket.url])) } })),
-    handleExtensionRoute(BOARD_TICKETS, async () => ({ status: 200, body: { cards: boardTicketsOf(views().snapshot) } })),
+    handleExtensionRoute(BOARD_TICKETS, async () => ({ status: 200, body: { cards: views().model.cards } })),
     handleExtensionRoute(SNOOZE, async ({ url, until }) => byUrl(url, (ticketId) => runtime.send({ type: 'snooze', ticketId, until }).refused)),
     handleExtensionRoute(UNSNOOZE, async ({ url }) => byUrl(url, (ticketId) => runtime.send({ type: 'restore', ticketId }).refused)),
     // The extension port also names this computer's page origins, which the extension checks a frame's page against and opens.

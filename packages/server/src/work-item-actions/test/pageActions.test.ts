@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { listView } from '../../read-model/listView.js';
-import type { ListView } from '../../read-model/listView.js';
+import { readModel } from '../../read-model/readModel.js';
+import type { ReadModel } from '../../read-model/readModel.js';
 import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/viewFixtures.js';
-import { pageActions } from '../pageActions.js';
-import { actionRowOf, listRowOf } from '../../read-model/pageList.js';
+import { actionRowOf, listedRow } from '../../read-model/readModel.js';
 import type { RowOperatorEvent } from '../../read-model/rows.js';
 import { BUILT_IN_ACTIONS } from '../builtInActions.js';
 import { runAction, workAction, workActionRegistry } from '../workActions.js';
@@ -13,11 +12,11 @@ import { WORK_ACTIONS } from '../../test/workActions.js';
 
 describe('pageActions', () => {
   const WINDOWS = 'C:/sb/windows';
-  const rowOf = (one: ReturnType<typeof item>) => listRowOf(listView(snapshot([one]), NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), one.id)!;
+  const rowOf = (one: ReturnType<typeof item>) => listedRow(readModel(snapshot([one]), NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), { workItemId: one.id })!;
   /** What the action `id` sends to the flow on work item `workItemId`'s row in `list`: `{ event }`, or why not. */
-  const sends = (view: ReturnType<typeof snapshot>, list: ListView, workItemId: number, id: string, extra: PageActionExtra, actions: WorkActions = WORK_ACTIONS) => {
+  const sends = (view: ReturnType<typeof snapshot>, list: ReadModel, workItemId: number, id: string, extra: PageActionExtra, actions: WorkActions = WORK_ACTIONS) => {
     let sent: RowOperatorEvent | null = null;
-    const why = runAction(actions, actionRowOf(list, view, `item:${workItemId}`)!, id, extra, { send: (event) => ((sent = event), null) });
+    const why = runAction(actions, actionRowOf(list, view, { workItemId })!, id, extra, { send: (event) => ((sent = event), null) });
 
     return why === null ? { event: sent } : typeof why === 'string' ? { refused: why } : { refused: why.error, code: why.code };
   };
@@ -25,23 +24,23 @@ describe('pageActions', () => {
   const sendsOn = (one: ReturnType<typeof item>, id: string, extra: PageActionExtra) => {
     const view = snapshot([one]);
 
-    return sends(view, listView(view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), one.id, id, extra);
+    return sends(view, readModel(view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), one.id, id, extra);
   };
 
   it("offers the row's Start, Approve, Retry, state controls and Delete in menu order, its main control, and asks before Stop session and Delete", () => {
     const unstarted = rowOf(item(1, { status: 'unstarted' }));
 
-    expect(pageActions(unstarted).map((one) => one.label)).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(pageActions(unstarted).find((one) => one.action === 'delete')?.confirm).toEqual(unstarted.controls.find((one) => one.label === 'Delete')!.confirm);
-    expect(pageActions(unstarted).map((one) => one.group)).toEqual(['main', 'work', 'state', 'state', 'notes', 'asking']);
-    expect(pageActions(rowOf(item(2, { status: 'awaiting-approval' })))[0]).toEqual({ id: 'approve', label: 'Approve', action: 'approve', icon: 'check', group: 'main', confirm: null, input: null });
-    expect(pageActions(rowOf(item(3, { status: 'failed' }))).map((one) => one.action)).toContain('retry');
+    expect(unstarted.actions.map((one) => one.label)).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(unstarted.actions.find((one) => one.action === 'delete')?.confirm).toEqual({ question: 'Delete gh 101?', detail: expect.stringContaining('Switchboard deletes the work item') as string, action: 'Delete' });
+    expect(unstarted.actions.map((one) => one.group)).toEqual(['main', 'work', 'state', 'state', 'notes', 'asking']);
+    expect((rowOf(item(2, { status: 'awaiting-approval' }))).actions[0]).toEqual({ id: 'approve', label: 'Approve', action: 'approve', icon: 'check', group: 'main', confirm: null, input: null });
+    expect((rowOf(item(3, { status: 'failed' }))).actions.map((one) => one.action)).toContain('retry');
 
     const running = rowOf(item(4, { status: 'running', sessions: [session({ id: 's4', workItemId: 4, codeMode: true, state: 'running' })] }));
-    const stop = pageActions(running).find((one) => one.action === 'stop');
+    const stop = running.actions.find((one) => one.action === 'stop');
 
     expect(stop?.confirm).toMatchObject({ action: 'Stop session', question: `Stop the session for ${running.ticket}?` });
-    expect(pageActions(running).map((one) => one.action).at(-1)).toBe('delete');
+    expect(running.actions.map((one) => one.action).at(-1)).toBe('delete');
   });
 
   it("builds the action from the row's own offer, adds only Snooze's wake time and comment, and refuses one the row does not offer", () => {
@@ -72,14 +71,14 @@ describe('pageActions', () => {
       ),
     );
     const view = snapshot([workItem]);
-    const list = listView(view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS);
-    const renamed = listView(view, NOW, WINDOWS, LINK_KINDS, reworded);
+    const list = readModel(view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS);
+    const renamed = readModel(view, NOW, WINDOWS, LINK_KINDS, reworded);
     const extra = { until: 5, comment: null, text: 'Use staging' };
 
-    expect(pageActions(listRowOf(renamed, 1)!).map((one) => one.label)).toContain('Start now');
-    expect(pageActions(listRowOf(renamed, 1)!).map((one) => [one.id, one.group])).toEqual(pageActions(listRowOf(list, 1)!).map((one) => [one.id, one.group]));
+    expect((listedRow(renamed, { workItemId: 1 })!).actions.map((one) => one.label)).toContain('Start now');
+    expect((listedRow(renamed, { workItemId: 1 })!).actions.map((one) => [one.id, one.group])).toEqual((listedRow(list, { workItemId: 1 })!).actions.map((one) => [one.id, one.group]));
 
-    for (const { id } of pageActions(listRowOf(list, 1)!)) {
+    for (const { id } of (listedRow(list, { workItemId: 1 })!).actions) {
       const before = sends(view, list, 1, id, extra);
 
       expect(before).toHaveProperty('event');
@@ -90,19 +89,19 @@ describe('pageActions', () => {
   it("offers Reopen with the state controls, and Ready for review's Move and Reset position as the order group, each running the row's own move", () => {
     const done = rowOf(item(1, { status: 'done', doneAt: NOW, reopenable: true }));
 
-    expect(pageActions(done).map((one) => [one.label, one.group, one.icon])).toEqual([['Reopen', 'state', 'issue-reopened'], ['Add comment…', 'notes', 'comment'], ['Delete', 'asking', 'trash']]);
+    expect(done.actions.map((one) => [one.label, one.group, one.icon])).toEqual([['Reopen', 'state', 'issue-reopened'], ['Add comment…', 'notes', 'comment'], ['Delete', 'asking', 'trash']]);
     expect(sendsOn(item(1, { status: 'done', doneAt: NOW, reopenable: true }), 'reopen', { until: null, comment: null })).toEqual({ event: { type: 'reopen', workItemId: 1 } });
 
     const reviewed = snapshot([item(1, { status: 'awaiting-approval', readyAt: NOW - 3 }), item(2, { status: 'awaiting-approval', readyAt: NOW - 2, orderAt: NOW }), item(3, { status: 'awaiting-approval', readyAt: NOW - 1 })]);
-    const review = listView(reviewed, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS);
-    const ids = review.groups.find((group) => group.key === 'review')!.rows.map((row) => Number(row.key.slice('item:'.length)));
-    const middle = listRowOf(review, ids[1]!)!;
-    const moves = pageActions(middle).filter((one) => one.group === 'order');
+    const review = readModel(reviewed, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS);
+    const ids = review.groups.find((group) => group.key === 'review')!.rows.map((row) => row.workItemId!);
+    const middle = listedRow(review, { workItemId: ids[1]! })!;
+    const moves = middle.actions.filter((one) => one.group === 'order');
 
-    expect(moves.map((one) => one.label)).toEqual(['Move to top', 'Move up', 'Move down', ...(middle.controls.some((one) => one.label === 'Reset position') ? ['Reset position'] : [])]);
+    expect(moves.map((one) => one.label)).toEqual(['Move to top', 'Move up', 'Move down', ...(middle.actions.some((one) => one.label === 'Reset position') ? ['Reset position'] : [])]);
     expect(moves.map((one) => one.icon).slice(0, 3)).toEqual(['arrow-circle-up', 'arrow-up', 'arrow-down']);
     // The order group comes after the state controls and before Delete.
-    expect(pageActions(middle).map((one) => one.group).filter((group, index, all) => all.indexOf(group) === index)).toEqual(['main', 'work', 'state', 'notes', 'order', 'asking'].filter((group) => pageActions(middle).some((one) => one.group === group)));
+    expect(middle.actions.map((one) => one.group).filter((group, index, all) => all.indexOf(group) === index)).toEqual(['main', 'work', 'state', 'notes', 'order', 'asking'].filter((group) => middle.actions.some((one) => one.group === group)));
     expect(sends(reviewed, review, ids[1]!, 'move-down', { until: null, comment: null })).toEqual({ event: { type: 'move', workItemId: ids[1], after: ids[2] } });
     expect(sends(reviewed, review, ids[1]!, 'move-to-top', { until: null, comment: null })).toEqual({ event: { type: 'move', workItemId: ids[1], after: null } });
   });
@@ -110,7 +109,7 @@ describe('pageActions', () => {
   it("asks for the control's input text, sets it and a changed choice as the server's own fields, and refuses a blank text or a choice not offered", () => {
     const workItem = item(1, { status: 'unstarted', playbook: 'dev:build', playbookChoices: ['dev:build', 'dev:fix'] });
     const row = rowOf(workItem);
-    const guided = pageActions(row).find((one) => one.label === 'Start with guidance…')!;
+    const guided = row.actions.find((one) => one.label === 'Start with guidance…')!;
 
     // The page gets the question, never the field names.
     expect(guided.input).toEqual({ question: 'Start with guidance', detail: expect.any(String), action: 'Start', text: null, choice: { label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] } });
@@ -124,7 +123,7 @@ describe('pageActions', () => {
     expect(sendsOn(workItem, 'comment', { until: null, comment: null })).toEqual({ refused: 'Type the comment first.' });
 
     const adhocItem = item(2, { status: 'unstarted', playbook: null, taskPrompt: 'Fix the build', ticket: { ...item(2).ticket, source: 'adhoc', sourceKey: '9', url: '' } });
-    const prompted = pageActions(rowOf(adhocItem)).find((one) => one.label === 'Start with prompt…')!;
+    const prompted = (rowOf(adhocItem)).actions.find((one) => one.label === 'Start with prompt…')!;
 
     // An ad-hoc work item's own prompt is in the box, and its Start with prompt… is the row's main action (PRD R77).
     expect(prompted.input?.text).toBe('Fix the build');

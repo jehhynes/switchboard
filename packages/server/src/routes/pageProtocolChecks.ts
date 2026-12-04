@@ -6,10 +6,9 @@
 import type { NativeRequest, ScreenPrompt } from '@switchboard/conversation';
 import type * as Page from '@switchboard/protocol';
 import type { ArtifactView, MessageView, ReplyView, ScopeView, SessionView, StateView, WorkItemEntry } from '../conversation/conversation.js';
-import type { SourceGroup } from '../read-model/listView.js';
+import type { PageHeader, PageListGroup, PageRow, SourceGroup } from '../read-model/readModel.js';
 import type { CATEGORIES, Entry, HistoryView, Section } from '../read-model/history.js';
 import type { PageAction } from '../work-item-actions/pageActions.js';
-import type { PageHeader, PageListGroup, PageRow } from '../read-model/pageList.js';
 import type { InfoNotice, PageNotice } from '../read-model/notices.js';
 import type { ChangeRow, ChangesView, DiffView, FileView } from '../changes/changes.js';
 

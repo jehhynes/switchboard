@@ -152,11 +152,26 @@ describe('SessionQueries', () => {
     });
     expect(sessions.session('s9')).toBeNull();
     expect(sessions.sessionsFor(1).map((one) => one.id)).toEqual(['s1', 's3']);
+    // Many work items' sessions read at once, oldest first, and which of them started one.
+    expect(sessions.sessionsAmong([2, 1, 9]).map((one) => one.id)).toEqual(['s2', 's1', 's3']);
+    expect(sessions.sessionsAmong([])).toEqual([]);
+    expect(sessions.startedAmong([1, 2, 9])).toEqual(new Set([1]));
+    expect(sessions.startedAmong([2])).toEqual(new Set());
     expect(sessions.activeSessions().map((one) => one.id)).toEqual(['s2', 's1']);
     expect(sessions.startedSessions().map((one) => one.id)).toEqual(['s1', 's3']);
     expect(sessions.sessionByNativeId('n3')?.id).toBe('s3');
     expect(sessions.sessionByNativeId('n1')).toBeNull();
     expect(sessions.nativeSessionIds()).toEqual(new Set(['n0', 'n1', 'n2', 'n3']));
+  });
+
+  it("reads many work items' sessions oldest first, those started at the same time in the order stored", () => {
+    const sessions = new SessionQueries(db, recorder());
+
+    sessions.insertSession({ ...NEW_SESSION, id: 'b', startedAt: 10 });
+    sessions.insertSession({ ...NEW_SESSION, id: 'a', workItemId: 2, startedAt: 10 });
+    sessions.insertSession({ ...NEW_SESSION, id: 'c', startedAt: 3 });
+
+    expect(sessions.sessionsAmong([1, 2]).map((one) => one.id)).toEqual(['c', 'b', 'a']);
   });
 
   it("records each session write's changes with the session's work item and ticket, and only while recording", () => {

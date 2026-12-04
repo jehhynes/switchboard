@@ -288,7 +288,7 @@ export interface HistoryView {
   sections: HistorySection[];
 }
 
-/** One header icon: the configured sources of one kind (`SourceGroup` in the server's `listView.ts`). */
+/** One header icon: the configured sources of one kind (`SourceGroup` in the server's `readModel.ts`). */
 export interface SourceGroup {
   kind: string;
   label?: string;

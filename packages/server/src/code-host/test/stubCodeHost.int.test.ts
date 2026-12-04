@@ -1,14 +1,14 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CodeHost, PullRequestStatus, StackQuery, StackResult } from '@switchboard/core';
-import { linkKindRegistry } from '@switchboard/core/linkKinds';
+import { linkKey, linkKindRegistry } from '@switchboard/core/linkKinds';
 import { STACK } from '@switchboard/protocol/changeRoutes';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
 import { PageStack, pullLinkOf } from '../../changes/stack.js';
 import type { StackView } from '../../changes/stack.js';
 import { isolateGit, makeRepo } from '../../changes/test/gitFixture.js';
-import { listView } from '../../read-model/listView.js';
+import { readModel } from '../../read-model/readModel.js';
 import { declared } from '../../routes/test/declared.js';
 import { config, setup, T0 } from '../../test/runtimeFixtures.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
@@ -90,12 +90,13 @@ describe('a code host and link kind Switchboard does not ship, with GitHub absen
     await activity.settled();
 
     expect(acme.reads).toEqual([[mr(2)]]);
-    const row = listView(runtime.snapshot(), T0, 'W', ACME_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows).find((one) => one.key === `item:${item.id}`);
+    const row = readModel(runtime.snapshot(), T0, 'W', ACME_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows).find((one) => one.workItemId === item.id);
 
-    expect(row?.links.map((link) => [link.label, link.kind, link.pr ?? null])).toEqual([
-      ['MR !2', 'pr', OPEN],
-      ['Docs', 'url', null],
+    expect(row?.links.map((link) => [link.label, link.kind])).toEqual([
+      ['MR !2', 'pr'],
+      ['Docs', 'url'],
     ]);
+    expect(runtime.snapshot().pullRequests).toEqual({ [linkKey(ACME_KINDS, mr(2))]: OPEN });
 
     // Stack evidence: the linked merge request's base, from the host, ranks above the reflog's.
     let linked = true;

@@ -4,18 +4,23 @@ import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from './star
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 
-/** What the queue reads: the work queries, the sessions that have not ended, and a work item's sessions. */
+/** What the queue reads: the work queries, the sessions that have not ended, and work items' sessions. */
 export interface QueueStore {
-  sessions: Pick<SessionQueries, 'activeSessions' | 'sessionsFor'>;
-  work: Pick<WorkQueries, 'ticket' | 'workItem' | 'workItemsWithStatus'>;
+  sessions: Pick<SessionQueries, 'activeSessions' | 'sessionsAmong'>;
+  work: Pick<WorkQueries, 'ticket' | 'ticketsAmong' | 'workItemsAmong' | 'workItemsWithStatus'>;
 }
 
-/** Every session that has not ended, with its work item and ticket. */
+/** Every session that has not ended, with its work item and ticket, in one read per table. */
 export function liveSessions(store: QueueStore): LiveSession[] {
-  return store.sessions.activeSessions().map((session) => {
-    const item = store.work.workItem(session.workItemId)!;
+  const active = store.sessions.activeSessions();
+  const items = new Map(store.work.workItemsAmong([...new Set(active.map((session) => session.workItemId))]).map((item) => [item.id, item]));
+  const tickets = new Map(store.work.ticketsAmong([...new Set([...items.values()].map((item) => item.ticketId))]).map((ticket) => [ticket.id, ticket]));
+  const latest = new Map(store.sessions.sessionsAmong([...items.keys()]).map((session) => [session.workItemId, session]));
 
-    return { ...session, item: { ...item, latest: store.sessions.sessionsFor(item.id).at(-1)! }, ticket: store.work.ticket(item.ticketId)! };
+  return active.map((session) => {
+    const item = items.get(session.workItemId)!;
+
+    return { ...session, item: { ...item, latest: latest.get(item.id)! }, ticket: tickets.get(item.ticketId)! };
   });
 }
 

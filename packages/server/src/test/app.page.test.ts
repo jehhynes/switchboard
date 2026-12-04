@@ -9,6 +9,7 @@ import type { SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
+import type { CodeWindow } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
@@ -264,20 +265,20 @@ describe('createServerApp', () => {
     expect(opened).toHaveLength(1);
   });
 
-  it('opens VS Code on the work item for the page with its workspace file written and no command queued, and its report only on the page (architecture.md § Web page)', async () => {
+  it("opens VS Code on the work item's window for the page with no command queued, and its report only on the page (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
-    const opened: string[] = [];
+    const opened: CodeWindow[] = [];
     let fail: string | null = null;
     let late: string | null = null;
     let held: Promise<void> | null = null;
-    const openCode = (target: string): void | Promise<void> => {
+    const openCode = (window: CodeWindow): void | Promise<void> => {
       if (fail !== null) throw new Error(fail);
       if (late !== null) return Promise.reject(new Error(late));
       if (held !== null) {
-        opened.push(target);
+        opened.push(window);
         return held;
       }
-      opened.push(target);
+      opened.push(window);
     };
     const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: () => { throw new Error('must not open a URL'); }, openCode } });
 
@@ -311,15 +312,9 @@ describe('createServerApp', () => {
 
     expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c1', workItemId: 1 })).toEqual({ status: 200, body: { done: true } });
     expect(opened).toHaveLength(1);
-    expect(opened[0]).toMatch(/[\\/]\.switchboard[\\/]windows[\\/][^\\/]+\.code-workspace$/);
-
-    // The server writes the file itself; VS Code runs without any Switchboard extension, so nothing waits for a claim.
-    const workspace = JSON.parse(readFileSync(opened[0]!, 'utf8')) as { folders: { path: string }[]; settings: Record<string, unknown> };
-
-    expect(workspace.folders).toEqual([{ path: worktree }]);
-    // The title ends with the window name, and a $ of the ticket title is the fullwidth ＄, which VS Code does not read as a variable.
-    expect(String(workspace.settings['window.title'])).toMatch(/^Fix the ＄5 badge\$\{separator\}.*sb:[^ ]+$/);
-    expect(workspace.settings['extensions.ignoreRecommendations']).toBe(true);
+    // The launcher writes the window's workspace file in the Switchboard folder and starts VS Code on it; nothing waits for a claim.
+    expect(opened[0]).toMatchObject({ title: 'Fix the $5 badge', folders: [worktree] });
+    expect(opened[0]!.file).toMatch(/[\\/]\.switchboard[\\/]windows[\\/][^\\/]+\.code-workspace$/);
     expect(existsSync(join(temp.home, '.switchboard', 'window-queue.json'))).toBe(false);
 
     // The route opens VS Code only, whatever label an earlier page sends with it.

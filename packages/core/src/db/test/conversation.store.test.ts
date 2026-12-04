@@ -493,6 +493,8 @@ describe('conversation store', () => {
     expect(store.conversations.workItemState(2)?.id).toBe('st-c');
     expect(store.conversations.workItemState(3)).toMatchObject({ id: 'stage-3', at: 5, headline: 'reviewing' });
     expect(store.conversations.workItemState(4)).toBeNull();
+    // The newest state of many work items at once.
+    expect(store.conversations.workItemStatesAmong([4, 3, 2, 1]).map((state) => [state.workItemId, state.id]).sort()).toEqual([[1, 'stage-1'], [2, 'st-c'], [3, 'stage-3']]);
     expect(store.work.workItem(1)).not.toHaveProperty('stage');
     expect(store.conversations.unreadCount('s1')).toBe(0);
     store.close();

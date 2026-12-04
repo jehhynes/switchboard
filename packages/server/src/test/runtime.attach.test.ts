@@ -20,7 +20,7 @@ import type { RuntimeDeps } from '../runtime.js';
 import { doneSince, shownKey } from '../read-model/rows.js';
 import { offersOn, runAction } from '../work-item-actions/workActions.js';
 import { WORK_ACTIONS } from './workActions.js';
-import { listView } from '../read-model/listView.js';
+import { readModel } from '../read-model/readModel.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, config, fail, deferred, FakeCodex, setup, fakeRunner, attach as attachTo } from './runtimeFixtures.js';
 import { busyWith, until } from './helpers.js';

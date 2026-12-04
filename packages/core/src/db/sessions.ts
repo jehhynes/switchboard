@@ -148,6 +148,16 @@ export class SessionQueries {
     return row === undefined ? null : decodeSession(row);
   }
 
+  /** The sessions of `workItemIds`, oldest first, in one read. */
+  sessionsAmong(workItemIds: readonly number[]): Session[] {
+    return this.#statements.among('sessions', 'workItemId', workItemIds, 'startedAt, rowid').map(decodeSession);
+  }
+
+  /** Which of `workItemIds` started a session: one that has a short ID, which a failed launch lacks. */
+  startedAmong(workItemIds: readonly number[]): Set<number> {
+    return new Set(this.#statements.prepared('SELECT DISTINCT workItemId FROM sessions WHERE shortId IS NOT NULL AND workItemId IN (SELECT value FROM json_each(?))').all(JSON.stringify(workItemIds)).map((row) => Number(row['workItemId'])));
+  }
+
   /** Oldest first. */
   sessionsFor(workItemId: number): Session[] {
     return this.#sessionsFor.all(workItemId).map(decodeSession);

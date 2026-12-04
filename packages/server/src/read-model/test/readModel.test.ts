@@ -3,12 +3,11 @@ import { PERMISSION_PROMPT } from '@switchboard/claude';
 import { MESSAGES, QUESTION_CARD } from '@switchboard/core';
 import { wakeText } from '@switchboard/core/snooze';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { listView, sourceGroups } from '../listView.js';
-import { boardTicketsOf } from '../boardTickets.js';
-import { pageHeader, pageList } from '../pageList.js';
-import { windowOf } from '../../access/workspaces.js';
-import type { ListRow } from '../listView.js';
+import { turnOf } from '@switchboard/core/group';
+import { pageHeader, pageList, readModel, sourceGroups } from '../readModel.js';
+import type { PageRow } from '../readModel.js';
 import { CONTROL_GLYPHS } from '../rows.js';
+import { windowOf } from '../../access/workspaces.js';
 import type { HeldSession } from '../../sessions/held.js';
 import type { Snapshot, WorkItemView } from '../../runtime.js';
 import { approvalOf, item, NOW, pool, session, snapshot, triage, workState } from '../../test/viewFixtures.js';
@@ -18,14 +17,17 @@ import { WORK_ACTIONS } from '../../test/workActions.js';
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.switchboard\\windows';
 const worktree = { id: 1, ticketId: 7, path: 'D:/git/widgets/.worktrees/107-fix', branch: '107-fix', linkedBy: 'report' as const };
-const row = (entry: WorkItemView): ListRow => listView(snapshot([entry]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
+const row = (entry: WorkItemView): PageRow => readModel(snapshot([entry]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
+/** A row's work item, or its pool ticket as `ticket <ID>`. */
+const idOf = (entry: PageRow): number | string => entry.workItemId ?? `ticket ${entry.ticketId}`;
 
-describe('listView', () => {
+describe('readModel', () => {
   it('marks an idle promptless standalone session Idle with no turn, then gives a running turn to the agent', () => {
     const standalone = item(7, { status: 'running', interactive: true, sessions: [session({ state: 'idle', promptless: true })] });
 
-    expect(row(standalone)).toMatchObject({ mark: { kind: 'idle', title: 'Idle' }, turn: null });
-    expect(row({ ...standalone, sessions: [session({ state: 'running', promptless: true })] }).turn).toBe('agent');
+    expect(row(standalone)).toMatchObject({ mark: { kind: 'idle', title: 'Idle' }, stripe: null });
+    expect(turnOf(standalone)).toBeNull();
+    expect(turnOf({ ...standalone, sessions: [session({ state: 'running', promptless: true })] })).toBe('agent');
   });
 
   it('names an ad-hoc row by how it was made, and a scheduled row by its playbook (PRD R27, R82)', () => {
@@ -51,44 +53,33 @@ describe('listView', () => {
     }
   });
 
-  it('offers the snooze choices with their wake times', () => {
-    expect(listView(snapshot([]), NOW, W, LINK_KINDS, WORK_ACTIONS).snooze.map((choice) => [choice.label, choice.description, choice.until])).toEqual([
-      ['Tomorrow', 'Sun, Oct 4, 6:00 AM', Date.UTC(2026, 9, 4, 6)],
-      ['In 2 days', 'Mon, Oct 5, 6:00 AM', Date.UTC(2026, 9, 5, 6)],
-      ['In 3 days', 'Tue, Oct 6, 6:00 AM', Date.UTC(2026, 9, 6, 6)],
-      ['In 2 weeks', 'Sat, Oct 17, 6:00 AM', Date.UTC(2026, 9, 17, 6)],
-      ['In 4 weeks', 'Sat, Oct 31, 6:00 AM', Date.UTC(2026, 9, 31, 6)],
-      ['Never', 'Until you unsnooze it', null],
-    ]);
-  });
-
   it("leaves out the held sessions and their note when the holder holds none (PRD R94)", () => {
-    expect('held' in listView(snapshot([]), NOW, W, LINK_KINDS, WORK_ACTIONS)).toBe(false);
-    expect('heldNote' in listView(snapshot([]), NOW, W, LINK_KINDS, WORK_ACTIONS)).toBe(false);
+    expect('held' in readModel(snapshot([]), NOW, W, LINK_KINDS, WORK_ACTIONS)).toBe(false);
+    expect('heldNote' in readModel(snapshot([]), NOW, W, LINK_KINDS, WORK_ACTIONS)).toBe(false);
   });
 
   it('lists the groups in order, with Snoozed before Done and only when it has rows', () => {
-    const view = listView(snapshot([item(1, { status: 'blocked' }), item(2), item(3, { status: 'unstarted' })], { pool: [pool(4)] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
+    const view = readModel(snapshot([item(1, { status: 'blocked' }), item(2), item(3, { status: 'unstarted' })], { pool: [pool(4)] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(view.groups.map((group) => [group.key, group.title, group.empty, group.rows.map((entry) => entry.key)])).toEqual([
+    expect(view.groups.map((group) => [group.key, group.title, group.empty, group.rows.map(idOf)])).toEqual([
       ['review', 'Ready for review', 'Nothing to review. Finished work appears here for you to check.', []],
-      ['blocked', 'Blocked on you', null, ['item:1']],
-      ['progress', 'In progress', 'Nothing in progress. Work appears here while its session runs.', ['item:2']],
-      ['unstarted', 'Unstarted', 'Nothing to start. New work items wait here until their session starts.', ['item:3', 'ticket:4']],
+      ['blocked', 'Blocked on you', null, [1]],
+      ['progress', 'In progress', 'Nothing in progress. Work appears here while its session runs.', [2]],
+      ['unstarted', 'Unstarted', 'Nothing to start. New work items wait here until their session starts.', [3, 'ticket 4']],
       ['done', 'Done', null, []],
     ]);
     // Blocked on you is left out when empty, as Snoozed is.
-    expect(listView(snapshot([item(5, { ticket: { ...item(5).ticket, snoozed: true } })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.map((group) => [group.key, group.rows.map((entry) => entry.key)])).toEqual([
+    expect(readModel(snapshot([item(5, { ticket: { ...item(5).ticket, snoozed: true } })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.map((group) => [group.key, group.rows.map(idOf)])).toEqual([
       ['review', []],
       ['progress', []],
       ['unstarted', []],
-      ['snoozed', ['item:5']],
+      ['snoozed', [5]],
       ['done', []],
     ]);
   });
 
-  it("gives each row its turn, dimming and Move controls (PRD R27, R73)", () => {
-    const view = listView(
+  it("gives each row its stripe, dimming and Move controls (PRD R27, R73)", () => {
+    const view = readModel(
       snapshot([
         item(1, { status: 'awaiting-approval', readyAt: NOW - 3000 }),
         item(2, { status: 'running', readyAt: NOW - 2000, sessions: [session()] }),
@@ -102,35 +93,35 @@ describe('listView', () => {
       LINK_KINDS,
       WORK_ACTIONS,
     );
-    const shown = view.groups.map((group) => [group.key, group.rows.map((entry) => [entry.key, entry.turn, entry.dim, entry.movable, entry.stripe])]);
+    const shown = view.groups.map((group) => [group.key, group.rows.map((entry) => [entry.workItemId, entry.dim, entry.stripe])]);
 
     expect(shown).toEqual([
       [
         'review',
         [
-          ['item:1', 'operator', false, true, 'turn'],
-          ['item:2', 'agent', true, true, null],
-          ['item:3', 'operator', false, true, 'turn'],
+          [1, false, 'turn'],
+          [2, true, null],
+          [3, false, 'turn'],
         ],
       ],
-      ['blocked', [['item:5', 'operator', false, false, 'warning']]],
-      ['progress', [['item:4', 'agent', false, false, null]]],
+      ['blocked', [[5, false, 'warning']]],
+      ['progress', [[4, false, null]]],
       ['unstarted', []],
-      ['snoozed', [['item:6', null, false, false, null]]],
+      ['snoozed', [[6, false, null]]],
       ['done', []],
     ]);
 
     const second = view.groups.find((group) => group.key === 'review')!.rows[1]!;
-    expect(second.controls.filter((control) => control.action === 'move')).toEqual([
-      { id: 'move-to-top', label: 'Move to top', icon: 'arrow-circle-up', action: 'move', group: 'order', main: false },
-      { id: 'move-up', label: 'Move up', icon: 'arrow-up', action: 'move', group: 'order', main: false },
-      { id: 'move-down', label: 'Move down', icon: 'arrow-down', action: 'move', group: 'order', main: false },
+    expect(second.actions.filter((action) => action.action === 'move')).toEqual([
+      { id: 'move-to-top', label: 'Move to top', icon: 'arrow-circle-up', action: 'move', group: 'order', confirm: null, input: null },
+      { id: 'move-up', label: 'Move up', icon: 'arrow-up', action: 'move', group: 'order', confirm: null, input: null },
+      { id: 'move-down', label: 'Move down', icon: 'arrow-down', action: 'move', group: 'order', confirm: null, input: null },
     ]);
-    expect(view.groups.find((group) => group.key === 'progress')!.rows[0]!.controls.some((control) => control.action === 'move')).toBe(false);
+    expect(view.groups.find((group) => group.key === 'progress')!.rows[0]!.actions.some((action) => action.action === 'move')).toBe(false);
   });
 
   it('lists configuration errors, then what an unconfigured Switchboard folder lacks, as notices that cannot be dismissed', () => {
-    expect(listView(snapshot([], { sources: [], errors: { settings: 'bad JSON', playbooks: [], hooks: null, sources: {} } }), NOW, W, LINK_KINDS, WORK_ACTIONS).notices).toEqual([
+    expect(readModel(snapshot([], { sources: [], errors: { settings: 'bad JSON', playbooks: [], hooks: null, sources: {} } }), NOW, W, LINK_KINDS, WORK_ACTIONS).notices).toEqual([
       { id: 'settings', class: 'action', text: 'Settings: bad JSON', dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },
       { id: 'setup:sources', class: 'action', text: 'No source is on. Turn one on in the list header.', dismiss: null },
     ]);
@@ -149,13 +140,13 @@ describe('listView', () => {
     );
 
     expect(waiting).toMatchObject({
-      key: 'item:7',
+      workItemId: 7,
       title: 'Issue <7>',
       priority: 'Immediacy: URGENT   Severity: HIGH',
       time: { text: '25m', title: 'Waiting since 2026-10-03 11:35 UTC' },
       playbook: 'dev:develop',
       ticket: 'gh 107',
-      source: 'github',
+      sourceKind: 'github',
       url: 'https://github.com/o/r/issues/107',
       mark: { kind: 'question', glyph: '\u{eb32}', title: 'Answer a question' },
       stripe: 'warning',
@@ -176,16 +167,15 @@ describe('listView', () => {
       stripe: 'warning',
       details: [{ text: 'Waits for your permission in its terminal', title: 'Claude asks to approve a tool call. Open in terminal to answer it; stopping the session would drop the prompt.', tone: null }],
     });
-    expect(permission.open).toEqual({ type: 'session', sessionId: 's1', cwd: 'D:/git/widgets', provider: 'claude' });
-    expect(permission.controls.filter((control) => control.main)).toEqual([]);
+    expect(permission.main).toBeNull();
   });
 
   it('marks a held turn that ended on an unanswered question card Answer a question in Blocked on you, without the state or a main control (PRD R103)', () => {
     const card = row(item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, codeMode: true })], state: workState('checking refunds', NOW - 60_000) }));
 
     expect(card).toMatchObject({ mark: { kind: 'question', title: 'Answer a question' }, stripe: 'warning', details: [{ text: 'Answer a question', title: null, tone: null }] });
-    expect(card.controls.some((control) => control.main)).toBe(false);
-    expect(listView(snapshot([item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, codeMode: true })] })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)?.key).toBe('blocked');
+    expect(card.main).toBeNull();
+    expect(readModel(snapshot([item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, codeMode: true })] })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)?.key).toBe('blocked');
   });
 
   it('says why an unstarted work item waits when nothing is newer than the earlier work item (PRD R80)', () => {
@@ -213,7 +203,7 @@ describe('listView', () => {
     const { blockers: _omitted, ...older } = item(1).ticket;
     expect(row(item(1, { status: 'unstarted', ticket: older })).details).toEqual([]);
 
-    const pooled = listView(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, blockers: one } })] }), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows);
+    const pooled = readModel(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, blockers: one } })] }), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows);
     expect(pooled.map((entry) => entry.details)).toEqual([[{ text: 'Blocker: #12', title: 'Open issues that block this one:\n#12 Migrate the schema\nA start waits until it closes.', tone: 'warning' }]]);
   });
 
@@ -258,19 +248,19 @@ describe('listView', () => {
     expect(row(item(1, { status: 'unstarted' })).details).toEqual([]);
   });
 
-  it('gives a row only the controls the server runs, with their actions', () => {
-    expect(row(item(7, { status: 'awaiting-approval', worktree, pastes: [{ id: 1, workItemId: 7, label: 'Reply', file: 'D:/r.md', reportedAt: NOW }] })).controls).toEqual([
-      { id: 'approve', label: 'Approve', icon: 'check', action: 'approve', group: 'work', main: true },
-      { id: 'mark-done', label: 'Mark done', icon: 'pass', action: 'mark-done', group: 'state', main: false },
-      { id: 'snooze', label: 'Snooze…', icon: 'clockface', action: 'snooze', group: 'state', main: false },
+  it('gives a row only the actions the server runs, its main action first', () => {
+    expect(row(item(7, { status: 'awaiting-approval', worktree, pastes: [{ id: 1, workItemId: 7, label: 'Reply', file: 'D:/r.md', reportedAt: NOW }] })).actions).toEqual([
+      { id: 'approve', label: 'Approve', icon: 'check', action: 'approve', group: 'main', confirm: null, input: null },
+      { id: 'mark-done', label: 'Mark done', icon: 'pass', action: 'mark-done', group: 'state', confirm: null, input: null },
+      { id: 'snooze', label: 'Snooze…', icon: 'clockface', action: 'snooze', group: 'state', confirm: null, input: null },
       {
         id: 'comment',
         label: 'Add comment…',
         icon: 'comment',
         action: 'comment',
         group: 'notes',
-        main: false,
-        input: { question: 'Add comment', detail: expect.stringContaining('it is not sent to the ticket.') as string, field: 'text', action: 'Add' },
+        confirm: null,
+        input: { question: 'Add comment', detail: expect.stringContaining('it is not sent to the ticket.') as string, action: 'Add', text: null, choice: null },
       },
       {
         id: 'delete',
@@ -278,11 +268,11 @@ describe('listView', () => {
         icon: 'trash',
         action: 'delete',
         group: 'asking',
-        main: false,
         confirm: { question: 'Delete gh 107?', detail: expect.stringContaining('Switchboard deletes the work item') as string, action: 'Delete' },
+        input: null,
       },
     ]);
-    expect(row(item(7, { sessions: [session()] })).controls.map((control) => control.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(row(item(7, { sessions: [session()] })).actions.map((action) => action.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
   });
 
   it("shows a snoozed row's wake time and then its comment on line 3, on one line and cut with the whole text as the tooltip (PRD R49)", () => {
@@ -301,7 +291,7 @@ describe('listView', () => {
     expect(snoozed(null, long).details[0]!.text).toMatch(/^Waiting for the 4\.2 release\. Then .*…$/);
     expect(snoozed(null, long).details[0]!.text.length).toBeLessThanOrEqual(81);
 
-    const view = listView(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, snoozed: true, snoozedUntil: null, snoozeComment: 'Customer is away' } })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
+    const view = readModel(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, snoozed: true, snoozedUntil: null, snoozeComment: 'Customer is away' } })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
     expect(view.groups.find((group) => group.key === 'snoozed')!.rows[0]).toMatchObject({ details: [{ text: 'Customer is away', title: 'Customer is away', tone: null }], comment: null });
   });
 
@@ -315,47 +305,20 @@ describe('listView', () => {
     expect(row(item(7)).comment).toBeNull();
   });
 
-  it('keeps a work item that failed at triage in Unstarted with its Failed mark, its error and Retry, but no stripe or turn (PRD R27, R34)', () => {
+  it('keeps a work item that failed at triage in Unstarted with its Failed mark, its error and Retry, but no stripe (PRD R27, R34)', () => {
     const failed = item(7, { status: 'failed', error: 'Timed out.', playbook: null, triage: triage({ playbook: null, error: 'Timed out.' }) });
 
-    expect(listView(snapshot([failed]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['unstarted']);
-    expect(row(failed)).toMatchObject({ mark: { kind: 'failed', glyph: '\u{ea87}' }, stripe: null, turn: null });
+    expect(readModel(snapshot([failed]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['unstarted']);
+    expect(row(failed)).toMatchObject({ mark: { kind: 'failed', glyph: '\u{ea87}' }, stripe: null });
     expect(row(failed).details).toEqual([{ text: 'Timed out.', title: null, tone: 'warning' }]);
-    expect(row(failed).controls[0]).toEqual({ id: 'retry', label: 'Retry', icon: 'refresh', action: 'retry', group: 'work', main: true });
+    expect(row(failed).actions[0]).toEqual({ id: 'retry', label: 'Retry', icon: 'refresh', action: 'retry', group: 'main', confirm: null, input: null });
 
     const started = item(7, { status: 'failed', error: 'Workspace not trusted', triage: triage() });
-    expect(listView(snapshot([started]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['blocked']);
-    expect(row(started)).toMatchObject({ mark: { kind: 'failed' }, stripe: 'error', turn: 'operator' });
-    expect(row(started).controls.filter((control) => control.main).map((control) => control.id)).toEqual(['retry']);
+    expect(readModel(snapshot([started]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['blocked']);
+    expect(row(started)).toMatchObject({ mark: { kind: 'failed' }, stripe: 'error', main: 'Retry' });
   });
 
-  it('opens the latest session when it is not running, and nothing while it runs', () => {
-    expect(row(item(7, { sessions: [session({ codeMode: true, state: 'waiting' })] })).open).toEqual({ type: 'session', sessionId: 's1', cwd: 'D:/git/widgets', provider: 'claude' });
-    expect(row(item(7, { sessions: [session({ state: 'waiting' })] })).open).toBeNull();
-    // An ended Claude session resumes in the holder, so it opens by its Switchboard session ID (PRD R81, R93).
-    expect(row(item(7, { status: 'blocked', sessions: [session({ state: 'ended' })] })).open).toEqual({ type: 'session', sessionId: 's1', cwd: 'D:/git/widgets', provider: 'claude' });
-    expect(row(item(7, { sessions: [session({ state: 'idle', released: true })] })).open).toEqual({ type: 'session', sessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', provider: 'claude' });
-    expect(row(item(7, { sessions: [session({ provider: 'codex', nativeSessionId: 'thread-1', state: 'ended' })] })).open).toEqual({ type: 'session', sessionId: 'thread-1', cwd: 'D:/git/widgets', provider: 'codex' });
-    expect(row(item(7, { sessions: [session({ state: 'idle', released: true, releasing: true })] })).open).toBeNull();
-    expect(row(item(7, { sessions: [session()] })).open).toBeNull();
-    expect(row(item(7, { worktree })).open).toBeNull();
-    expect(row(item(7, { status: 'unstarted' })).open).toEqual({ type: 'url', url: 'https://github.com/o/r/issues/107' });
-    expect(row(item(7, { status: 'unstarted', ticket: { ...item(7).ticket, source: 'adhoc', url: '' }, focus: null })).open).toBeNull();
-  });
-
-  it('opens the focus of a row with no window, keeping the ticket URL for Open ticket (PRD R71, R79)', () => {
-    const focus = 'https://github.com/o/r/issues/107#issuecomment-5';
-    const unstarted = row(item(7, { status: 'unstarted', focus }));
-    const pooled = listView(snapshot([], { pool: [pool(4, { focus: 'https://github.com/o/r/issues/104#issuecomment-6' }), pool(5, { focus: null })] }), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows);
-
-    expect([unstarted.open, unstarted.url]).toEqual([{ type: 'url', url: focus }, 'https://github.com/o/r/issues/107']);
-    expect(pooled.map((entry) => [entry.open, entry.url])).toEqual([
-      [{ type: 'url', url: 'https://github.com/o/r/issues/104#issuecomment-6' }, 'https://github.com/o/r/issues/104'],
-      [null, 'https://github.com/o/r/issues/105'],
-    ]);
-  });
-
-  it('gives a row its main action, pastes, commands and search text', () => {
+  it('gives a row its main action, pastes, what it opens, its history and search text', () => {
     const waiting = row(
       item(7, {
         worktree,
@@ -365,27 +328,23 @@ describe('listView', () => {
     );
 
     // Its session waits in its terminal, which the operator answers there, so no action is the main one.
-    expect(waiting.controls.some((control) => control.main)).toBe(false);
-    expect(waiting.commands).toEqual([
-      { label: 'Open changes', glyph: '\u{ec23}', command: { type: 'changes', path: 'D:/git/widgets/.worktrees/107-fix', key: 'gh 107', title: 'Issue <7>' } },
-      { label: 'History', glyph: '\u{ea82}', command: { type: 'history', ticketId: 7, key: 'gh 107' } },
-    ]);
+    expect(waiting.main).toBeNull();
+    expect(waiting.opens).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }]);
+    expect(waiting.history).toEqual({ ticketId: 7, key: 'gh 107' });
     expect(waiting.search).toBe('Issue <7> · gh 107 · PR #19002 · dev:develop · Blocked on you · 107-fix');
 
     const approval = row(item(7, { status: 'awaiting-approval', approval: approvalOf(7, { draft: 'D:/drafts/reply.md' }), pastes: [{ id: 1, workItemId: 7, label: 'Reply', file: 'D:/r.md', reportedAt: NOW }] }));
 
-    expect(approval.controls.filter((control) => control.main).map((control) => [control.label, control.icon])).toEqual([['Approve', 'check']]);
-    expect(approval.pastes).toEqual([{ label: 'Reply', file: 'D:/r.md' }]);
-    expect(approval.commands).toEqual([
-      { label: 'History', glyph: '\u{ea82}', command: { type: 'history', ticketId: 7, key: 'gh 107' } },
-      { label: 'Open report', glyph: '\u{ea7b}', command: { type: 'openUrl', url: 'D:/drafts/reply.md' } },
-    ]);
+    expect(approval.main).toBe('Approve');
+    expect(approval.actions.filter((action) => action.group === 'main').map((action) => [action.label, action.icon])).toEqual([['Approve', 'check']]);
+    expect(approval.pastes).toEqual(['Reply']);
+    expect(approval.opens).toContainEqual({ label: 'Open report', icon: 'symbol-file', file: 'D:/drafts/reply.md' });
     expect(row(item(7, { status: 'blocked', pastes: [{ id: 1, workItemId: 7, label: 'Reply', file: 'D:/r.md', reportedAt: NOW }] })).pastes).toEqual([]);
-    expect(row(item(7)).controls.some((control) => control.main)).toBe(false);
+    expect(row(item(7)).main).toBeNull();
   });
 
   it('lists the sources and repo roots for the header', () => {
-    const view = listView(snapshot([], { sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }, { name: 'zoho', kind: 'zoho', label: 'zoho', enabled: false }] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
+    const view = readModel(snapshot([], { sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }, { name: 'zoho', kind: 'zoho', label: 'zoho', enabled: false }] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(view.sources).toEqual([
       { kind: 'github', label: 'github', enabled: true, title: 'github: on\nClick to turn it off.', sources: [{ name: 'github', enabled: true }] },
@@ -394,7 +353,7 @@ describe('listView', () => {
     expect(view.repoRoots).toEqual(['D:/git/widgets', 'D:/git/support']);
   });
 
-  it("shows another repository's key by its short name and links by their repository, and keeps the window name of the stored key (PRD R27)", () => {
+  it("shows another repository's key by its short name and links by their repository (PRD R27)", () => {
     const dashboard = item(8, { worktree });
     dashboard.ticket = { ...dashboard.ticket, sourceKey: 'acme/widgets-dashboard#63', repo: 'acme/widgets-dashboard' };
     dashboard.links = [
@@ -403,7 +362,7 @@ describe('listView', () => {
       { id: 3, ticketId: 8, label: 'Issue', target: 'https://github.com/acme/widgets-dashboard/issues/7', reportedAt: NOW, mentioned: false },
     ];
     const keys = { defaultRepositories: { github: 'acme/widgets' }, prefixes: { 'acme/widgets-dashboard': 'dash' } };
-    const shown = (repoKeys?: typeof keys) => listView(snapshot([dashboard], repoKeys === undefined ? {} : { repoKeys }), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
+    const shown = (repoKeys?: typeof keys) => readModel(snapshot([dashboard], repoKeys === undefined ? {} : { repoKeys }), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
 
     expect(shown(keys)).toMatchObject({ ticket: 'dash 63', links: [{ label: 'gh 5', badge: '5' }, { label: 'alice/tools#6', badge: 'alice/tools#6' }, { label: 'dash 7', badge: 'dash 7' }] });
     // An issue in another GitHub source's default repository shows its number after GitHub's mark, that source's label read with it; a prefix that reads as a source's label stays.
@@ -412,8 +371,6 @@ describe('listView', () => {
     // Without repository keys every issue is named by GitHub's label, which its mark stands for.
     expect(shown().links.map((link) => [link.label, link.badge])).toEqual([['gh 5', '5'], ['gh 6', '6'], ['gh 7', '7']]);
     expect(shown(keys).search).toContain('dash 63 · gh 5 · alice/tools#6 · dash 7');
-    expect(shown(keys).window?.name).toMatch(/^gh-acme-widgets-dashboard-63-/);
-    expect(shown(keys).window?.name).toBe(shown().window?.name);
     expect(shown().ticket).toBe('gh acme/widgets-dashboard#63');
   });
 
@@ -446,27 +403,27 @@ describe('listView', () => {
     dashboard.ticket = { ...dashboard.ticket, source: 'widgets-dashboard' };
     const removed = item(9);
     removed.ticket = { ...removed.ticket, source: 'forum' };
-    const view = listView(snapshot([dashboard, removed], { sourceStates: [{ name: 'widgets-dashboard', kind: 'github', label: 'github', enabled: true }] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
+    const view = readModel(snapshot([dashboard, removed], { sourceStates: [{ name: 'widgets-dashboard', kind: 'github', label: 'github', enabled: true }] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
     const rows = view.groups.flatMap((group) => group.rows);
 
-    expect(rows.map((row) => [row.ticket, row.source, row.sourceKind])).toEqual([
-      ['widgets-dashboard 108', 'widgets-dashboard', 'github'],
-      ['forum 109', 'forum', 'forum'],
+    expect(rows.map((row) => [row.ticket, row.sourceKind])).toEqual([
+      ['widgets-dashboard 108', 'github'],
+      ['forum 109', 'forum'],
     ]);
   });
 
-  it('gives a pool row its ticket, its triage state and its pool controls, and no window', () => {
-    const view = listView(snapshot([], { pool: [pool(4, { triage: triage({ playbook: null, endedAt: null }) }), pool(5, { triage: triage({ playbook: null, error: 'timed out' }) })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
+  it('gives a pool row its ticket, its triage state and its pool actions, and nothing to open in VS Code', () => {
+    const view = readModel(snapshot([], { pool: [pool(4, { triage: triage({ playbook: null, endedAt: null }) }), pool(5, { triage: triage({ playbook: null, error: 'timed out' }) })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
     const [triaging, failed] = view.groups.find((group) => group.key === 'unstarted')!.rows;
 
-    expect(triaging).toMatchObject({ key: 'ticket:4', playbook: 'dev:triage', mark: { kind: 'triaging', glyph: '\u{eb19}', title: 'Triaging' }, window: null, open: { type: 'url', url: 'https://github.com/o/r/issues/104' }, time: null });
-    expect(triaging!.controls).toEqual([{ id: 'snooze', label: 'Snooze…', icon: 'clockface', action: 'snooze', group: 'state', main: false }]);
+    expect(triaging).toMatchObject({ workItemId: null, ticketId: 4, playbook: 'dev:triage', mark: { kind: 'triaging', glyph: '\u{eb19}', title: 'Triaging' }, opens: [], main: null, time: null });
+    expect(triaging!.actions.map((action) => [action.id, action.group])).toEqual([['snooze', 'state']]);
     expect(triaging!.details).toEqual([{ text: 'Triaging', title: null, tone: null }]);
 
-    expect(triaging!.commands).toEqual([{ label: 'History', glyph: '\u{ea82}', command: { type: 'history', ticketId: 4, key: 'gh 104' } }]);
-    expect(failed!.controls.filter((control) => control.main).map((control) => control.id)).toEqual(['triage-again']);
+    expect(triaging!.history).toEqual({ ticketId: 4, key: 'gh 104' });
+    expect(failed!.actions.filter((action) => action.group === 'main').map((action) => action.id)).toEqual(['triage-again']);
     expect(failed!.details).toEqual([{ text: 'timed out', title: null, tone: 'warning' }]);
-    expect(failed!.controls.map((control) => control.action)).toEqual(['retriage-pool', 'snooze']);
+    expect(failed!.actions.map((action) => action.action)).toEqual(['retriage-pool', 'snooze']);
   });
 
   it('names each link once by its pull request or issue number, else its label, leaving out the ticket itself, mentioned links last, and carries Returned', () => {
@@ -504,9 +461,7 @@ describe('listView', () => {
     return session({ ...patch, view: { ...shown.view, held: false, terminal: null, terminalFields: {} } });
   };
 
-  it("matches the recorded listView output the page's rows are built from", async () => {
-    const fixture = new URL('./fixtures/list-view.json', import.meta.url);
-    const recorded = JSON.parse(readFileSync(fixture, 'utf8')) as unknown;
+  it("matches the recorded page rows, header, notices, held sessions and the extension's board cards", async () => {
     const shown = snapshot(
         [
           item(7, {
@@ -545,62 +500,21 @@ describe('listView', () => {
           holder: { build: 'aaaaaaaaaaaaaaaa', installed: 'bbbbbbbbbbbbbbbb', older: true, restart: { state: 'done', at: NOW - 60_000, resumed: 1, failed: [{ session: 's9', key: 'gh 109', error: 'Claude Code did not start.' }], error: null } },
         },
       );
-    const view = listView(shown, NOW, W, LINK_KINDS, WORK_ACTIONS);
-
-    // The fixture was recorded on Windows; elsewhere the workspace file is joined to the windows folder with '/'.
-    const built = JSON.parse(JSON.stringify(view).replaceAll(`${JSON.stringify(W).slice(1, -1)}/`, `${JSON.stringify(W).slice(1, -1)}\\\\`)) as unknown;
-
-    expect(built).toEqual(recorded);
-
-    // The page's form of the same build: its rows, header, notices, held sessions and the extension's board cards.
-    const page = { groups: pageList(view, shown), header: pageHeader(view, []), notices: view.notices, info: view.info, held: view.held ?? null, cards: boardTicketsOf(shown) };
+    const view = readModel(shown, NOW, W, LINK_KINDS, WORK_ACTIONS);
+    const page = { groups: pageList(view, shown), header: pageHeader(view, []), notices: view.notices, info: view.info, held: view.held ?? null, cards: view.cards };
 
     await expect(`${JSON.stringify(page, null, 2)}\n`).toMatchFileSnapshot('./fixtures/page-list.json');
   });
 });
 
-describe('listView of Code Mode sessions (PRD R95)', () => {
-  const held = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ codeMode: true, ...patch });
-  const shown = (entry: WorkItemView, patch: Partial<Snapshot> = {}): ListRow => listView(snapshot([entry], patch), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
-  const base = windowOf(item(7, { sessions: [session()] }), W)!.name;
-  const attach = { provider: 'claude', sessionId: 's1', cwd: 'D:/git/widgets', args: ['attach', 's1'], name: `${base}-s1`, title: `Issue <7> · sb:${base}-s1`, handoff: null, active: false, codeMode: true };
-  const open = { type: 'session', sessionId: 's1', cwd: 'D:/git/widgets', provider: 'claude' };
-
-  it('with always, leaves a turn in progress running and opens the attach terminal in the item window on a wait, after the turn and once ended', () => {
-    expect(shown(item(7, { sessions: [held()] })).open).toBeNull();
-    expect(shown(item(7, { sessions: [held({ state: 'starting', shortId: null })] })).open).toBeNull();
-    expect(shown(item(7, { sessions: [held({ state: 'waiting' })] })).open).toEqual(open);
-    expect(shown(item(7, { sessions: [held({ state: 'waiting', stateDetail: PERMISSION_PROMPT })] })).open).toEqual(open);
-    expect(shown(item(7, { status: 'awaiting-approval', sessions: [held({ state: 'idle', releasing: true })] })).open).toEqual(open);
-    expect(shown(item(7, { status: 'blocked', sessions: [held({ state: 'ended' })] })).open).toEqual(open);
-  });
-
-  it('names the terminal app window by the Switchboard session ID, so a Claude session ID change keeps it', () => {
-    const waiting = shown(item(7, { sessions: [held({ state: 'waiting' })] }));
-    const changed = shown(item(7, { sessions: [held({ state: 'waiting', nativeSessionId: 'dddd4444-native', shortId: 'dddd4444' })] }));
-
-    expect(waiting.terminal).toEqual(attach);
-    expect(changed.terminal?.name).toBe(attach.name);
-  });
-
-  it('opens the attach terminal in the terminal app, not the item window, with no Open in Claude', () => {
-    const row = shown(item(7, { sessions: [held({ state: 'waiting' })] }));
-
-    expect(row.terminal).toEqual(attach);
-    expect(row.commands.map((command) => command.label)).not.toContain('Open in terminal');
-    expect(row.controls.map((control) => control.label)).toContain('Stop session');
-    expect(row.open?.type).not.toBe('question');
-  });
-});
-
-describe('listView held sessions (PRD R94)', () => {
+describe('readModel held sessions (PRD R94)', () => {
   const entry = (patch: Partial<HeldSession> = {}): HeldSession => ({ session: 's1', label: 'dev · gh 107 aaaa1111-native', workItemId: 7, key: 'gh 107', nativeSessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', state: 'idle', idleSince: NOW - 125 * 60_000, memoryBytes: 300 * 1024 * 1024, clients: 1, exitedAt: null, exitCode: null, orphan: false, ...patch });
   const owner = item(7, { sessions: [session({ codeMode: true, state: 'idle' })] });
   const base = windowOf(owner, W)!.name;
 
   it('lists each held session with its columns, its work item by key and title, and the attach terminal of a session the store has', () => {
     expect(owner.ticket.title).not.toBe('');
-    const view = listView(snapshot([owner], { held: [entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
+    const view = readModel(snapshot([owner], { held: [entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(view.held).toEqual([
       {
@@ -622,8 +536,8 @@ describe('listView held sessions (PRD R94)', () => {
 
   it('gives an orphan no terminal and counts orphans in a notice with Review, whose ID changes with the set of orphans', () => {
     const orphan = entry({ session: 'o1', workItemId: null, key: 'gh 9', nativeSessionId: null, state: 'live', memoryBytes: null, exitedAt: NOW, orphan: true });
-    const view = listView(snapshot([owner], { held: [orphan, entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
-    const notice = (held: HeldSession[]) => listView(snapshot([], { held }), NOW, W, LINK_KINDS, WORK_ACTIONS).notices.find((one) => one.id.startsWith('orphans:'));
+    const view = readModel(snapshot([owner], { held: [orphan, entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
+    const notice = (held: HeldSession[]) => readModel(snapshot([], { held }), NOW, W, LINK_KINDS, WORK_ACTIONS).notices.find((one) => one.id.startsWith('orphans:'));
 
     expect(view.held?.[0]).toMatchObject({ session: 'o1', item: 'No work item', nativeSessionId: '-', idle: '-', memory: '-', orphan: true, exited: true, terminal: null });
     expect(notice([orphan, entry()])).toMatchObject({ class: 'action', text: '1 held session without a work item.', dismiss: 'kept', action: { kind: 'held', label: 'Review' } });
@@ -635,8 +549,8 @@ describe('listView held sessions (PRD R94)', () => {
 
   it("keeps an older held session's terminal name after a newer session starts in another folder", () => {
     const setup = session({ codeMode: true, state: 'idle', releasing: true });
-    const before = listView(snapshot([item(7, { sessions: [setup] })], { held: [entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS).held?.[0]?.terminal?.name;
-    const after = listView(snapshot([item(7, { worktree, sessions: [setup, session({ id: 's2', codeMode: true, cwd: worktree.path })] })], { held: [entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS).held?.[0]?.terminal?.name;
+    const before = readModel(snapshot([item(7, { sessions: [setup] })], { held: [entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS).held?.[0]?.terminal?.name;
+    const after = readModel(snapshot([item(7, { worktree, sessions: [setup, session({ id: 's2', codeMode: true, cwd: worktree.path })] })], { held: [entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS).held?.[0]?.terminal?.name;
 
     expect(after).toBe(before);
     expect(after).toBe(`${base}-s1`);
@@ -645,36 +559,7 @@ describe('listView held sessions (PRD R94)', () => {
   it("gives a Codex app-server session's terminal no attach command, which takes only Code Mode sessions", () => {
     const codex = item(7, { sessions: [session({ provider: 'codex', execution: 'app-server', nativeSessionId: 'thread-1', state: 'idle' })] });
 
-    expect(listView(snapshot([codex], { held: [entry({ nativeSessionId: 'thread-1' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS).held?.[0]).toMatchObject({ session: 's1', orphan: false, terminal: null });
-  });
-});
-
-describe('listView Open in terminal (PRD R28)', () => {
-  const shown = (entry: WorkItemView): ListRow => listView(snapshot([entry]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
-  // An ended Claude session resumes in the holder, so the session the terminal app resumes is a Codex exec run.
-  const ended = item(7, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended' })] });
-  const base = windowOf(item(7, { sessions: [session()] }), W)!.name;
-  const terminalLabels = (row: ListRow) => row.commands.filter((command) => command.command['type'] === 'terminal').map((command) => command.label);
-
-  it("opens Open in terminal in the terminal app, never in the item window, and leaves the click and the item window's other commands", () => {
-    const app = shown(ended);
-
-    expect(app.terminal).toEqual({ provider: 'codex', sessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', args: ['resume', 'aaaa1111-native'], name: `${base}-aaaa1111`, title: `Issue <7> · sb:${base}-aaaa1111`, handoff: null, active: false });
-    expect(terminalLabels(app)).toEqual([]);
-    expect(app.commands.map((command) => command.label)).toContain('History');
-    expect(app.open).toEqual({ type: 'session', sessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', provider: 'codex' });
-  });
-
-  it('offers no main action while a prompt before start waits in the terminal, and attaches in the terminal app', () => {
-    const starting = shown(item(7, { sessions: [session({ codeMode: true, state: 'waiting', stateDetail: 'start-prompt' })] }));
-
-    expect(starting.controls.some((control) => control.main)).toBe(false);
-    expect(starting.terminal).toMatchObject({ args: ['attach', 's1'] });
-    expect(terminalLabels(starting)).toEqual([]);
-  });
-
-  it('offers no terminal while the session starts', () => {
-    expect(shown(item(7, { sessions: [session({ state: 'starting', shortId: null })] })).terminal).toBeNull();
+    expect(readModel(snapshot([codex], { held: [entry({ nativeSessionId: 'thread-1' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS).held?.[0]).toMatchObject({ session: 's1', orphan: false, terminal: null });
   });
 });
 
@@ -692,8 +577,8 @@ describe('a row waiting on a usage limit (architecture.md § Rate limits)', () =
     const resetsAt = NOW + 3_600_000;
     const limited = row(item(1, { status: 'running', state: workState('2/5 finding defects', NOW), sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: 'five_hour', resetsAt, exact: true, cli: true, message: 'limit', since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: resetsAt + 180_000 } })] }));
 
-    expect(limited).toMatchObject({ mark: { kind: 'limited', glyph: '\u{f700}', title: 'Usage limit' }, stripe: null, turn: 'agent' });
+    expect(limited).toMatchObject({ mark: { kind: 'limited', glyph: '\u{f700}', title: 'Usage limit' }, stripe: null });
     expect(limited.details[0]?.text).toMatch(/^Usage limit · resumes \d{1,2}:\d{2} [AP]M$/);
-    expect(listView(snapshot([item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 300_000 } })] })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)?.key).toBe('progress');
+    expect(readModel(snapshot([item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 300_000 } })] })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)?.key).toBe('progress');
   });
 });

@@ -1,34 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { listView } from '../../read-model/listView.js';
-import type { ListView } from '../../read-model/listView.js';
-import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/viewFixtures.js';
-import { pageOpens, pageReportOf, pageCommandOf, rowOpenUrl, tabUrl } from '../pageOpens.js';
-import { listRowOf } from '../../read-model/pageList.js';
+import { listedRow, readModel } from '../../read-model/readModel.js';
+import { approvalOf, item, NOW, snapshot } from '../../test/viewFixtures.js';
+import { pageOpens, pageReportOf, rowOpenUrl, tabUrl } from '../pageOpens.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 
 describe('page opens', () => {
   const WINDOWS = 'C:/sb/windows';
-  const rowOf = (one: ReturnType<typeof item>) => listRowOf(listView(snapshot([one]), NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), one.id)!;
-
+  const rowOf = (one: ReturnType<typeof item>) => listedRow(readModel(snapshot([one]), NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), { workItemId: one.id })!;
+  const window = { name: 'gh-o-r-101', folders: ['D:/git/wt/101'], title: 'gh 101', file: 'C:/sb/windows/gh-o-r-101.code-workspace' };
 
   it("offers Open in VS Code for a row with a window, then the row's Open report with its draft, never History, Open changes or Open in terminal", () => {
     const worktree = { id: 1, ticketId: 1, path: 'D:/git/wt/101', branch: '101', linkedBy: 'report' as const };
     const review = rowOf(item(1, { status: 'awaiting-approval', worktree, approval: approvalOf(1, { draft: 'D:/git/wt/101/report.md' }) }));
 
-    expect(pageOpens(review)).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', file: 'D:/git/wt/101/report.md' }]);
+    expect(review.opens).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', file: 'D:/git/wt/101/report.md' }]);
     expect(pageReportOf(review)).toBe('D:/git/wt/101/report.md');
-    // The list view's row offers History and Open changes; the page shows History itself and its Changes tab replaces Open changes.
-    expect(review.commands.map((one) => one.label)).toEqual(expect.arrayContaining(['History', 'Open changes']));
-    expect(pageCommandOf(review)).toEqual({ destination: review.window!.file });
-    // Open report is found by what it opens, not its words.
-    expect(pageReportOf({ commands: review.commands.map((one) => ({ ...one, label: `${one.label} now` })) })).toBe('D:/git/wt/101/report.md');
+    expect(pageOpens(window, 'D:/r.md')).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', file: 'D:/r.md' }]);
 
-    // A row with no window opens nothing in VS Code, and still opens its report on the page.
-    const windowless = { window: null, commands: review.commands };
-
-    expect(pageOpens(windowless)).toEqual([{ label: 'Open report', icon: 'symbol-file', file: 'D:/git/wt/101/report.md' }]);
-    expect(pageCommandOf(windowless)).toEqual({ refused: 'This work item can no longer do that.' });
+    // A row with no window, or a window with no workspace file, opens nothing in VS Code, and still opens its report on the page.
+    expect(pageOpens(null, 'D:/r.md')).toEqual([{ label: 'Open report', icon: 'symbol-file', file: 'D:/r.md' }]);
+    expect(pageOpens({ ...window, file: null }, null)).toEqual([]);
+    expect(pageOpens(window, '')).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }]);
     // A row that is not awaiting approval has no report.
     expect(pageReportOf(rowOf(item(1, { worktree, approval: approvalOf(1, { draft: 'D:/git/wt/101/report.md' }) })))).toBeNull();
   });

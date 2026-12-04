@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { windowOf, windowsDir, workspaceText, writeWorkspaceFile } from '../workspaces.js';
-import { listView } from '../../read-model/listView.js';
-import type { ListRow } from '../../read-model/listView.js';
+import { readModel } from '../../read-model/readModel.js';
+import type { PageRow } from '../../read-model/readModel.js';
 import type { WorkItemView } from '../../runtime.js';
 import { item, NOW, session, snapshot } from '../../test/viewFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -13,7 +13,7 @@ import { WORK_ACTIONS } from '../../test/workActions.js';
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.switchboard\\windows';
 const worktree = { id: 1, ticketId: 7, path: 'D:/git/widgets/.worktrees/107-fix', branch: '107-fix', linkedBy: 'report' as const };
-const row = (entry: WorkItemView): ListRow => listView(snapshot([entry]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
+const row = (entry: WorkItemView): PageRow => readModel(snapshot([entry]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
 
 describe('windowOf', () => {
 
@@ -61,19 +61,15 @@ describe('windowOf', () => {
     expect(after.file).toBe(before.file);
   });
 
-  it('gives a registered session no item window or terminal while it lives in the operator window, and both once it ends (PRD R81)', () => {
+  it('gives a registered session no item window while it lives in the operator window, and one once it ends (PRD R81)', () => {
     const adhoc = { ...item(7).ticket, source: 'adhoc', sourceKey: '3', url: '' };
     const live = item(7, { ticket: adhoc, focus: null, sessions: [session({ released: true, external: true, cwd: 'D:/git/widgets' })] });
     const ended = item(7, { ticket: adhoc, focus: null, status: 'blocked', sessions: [session({ released: true, external: false, state: 'ended', cwd: 'D:/git/widgets' })] });
-    const terminal = (entry: WorkItemView) => row(entry).terminal !== null;
 
     expect(windowOf(live, W)).toBeNull();
-    expect(row(live)).toMatchObject({ window: null, open: null });
-    expect(terminal(live)).toBe(false);
+    expect(row(live).opens).toEqual([]);
     expect(windowOf(ended, W)).toMatchObject({ folders: ['D:/git/widgets'] });
-    // Once ended it resumes in the holder, so it opens by its Switchboard session ID.
-    expect(row(ended).open).toMatchObject({ type: 'session', sessionId: 's1' });
-    expect(terminal(ended)).toBe(true);
+    expect(row(ended).opens).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }]);
   });
 
   it('gives each first folder its own name, so a window never changes its first folder', () => {

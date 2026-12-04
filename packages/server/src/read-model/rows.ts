@@ -77,49 +77,6 @@ export function deleteConfirm(item: WorkItemView, stops: boolean): { question: s
   return { question: `Delete ${shownKey(item.ticket, undefined)}?`, detail: detail.filter((text) => text !== null).join(' '), action: 'Delete' };
 }
 
-/**
- * Open in terminal (PRD R28): the server's attach terminal, which opens in every state and resumes an ended session in the holder; the session's own
- * terminal on its native ID, which the server runs; else its CLI's resume once it has ended (mechanics M31). Null while a registered session lives in
- * the operator's own window (PRD R81).
- */
-export function terminalCommand(item: WorkItemView): (Record<string, unknown> & { type: 'terminal' }) | null {
-  const latest = item.sessions.at(-1) ?? null;
-  const session = activeSession(item);
-  const name = shownKey(item.ticket, undefined);
-
-  if (latest?.view.terminal === 'attach') {
-    return attachTerminal(item.ticket, latest);
-  }
-  if (latest?.view.terminal === 'native' && latest.nativeSessionId !== null) {
-    return { type: 'terminal', provider: latest.provider, sessionId: latest.nativeSessionId, cwd: latest.cwd, name, shortId: null, active: false, ...latest.view.terminalFields };
-  }
-
-  if (isStoppableSession(session)) {
-    return null;
-  }
-
-  // A session whose release stop has not finished may still run, and a registered one runs in the operator's window, which the terminal cannot
-  // find (PRD R81). Only a provider that resumes its sessions in its CLI opens one there.
-  if (latest?.nativeSessionId == null || latest.view.resumeArgs === null || (session !== null && (session.state === 'starting' || !session.released || session.releasing || session.external === true))) {
-    return null;
-  }
-
-  return { type: 'terminal', provider: latest.provider, sessionId: latest.nativeSessionId, cwd: latest.cwd, name, shortId: null, active: session !== null };
-}
-
-/**
- * A Code Mode session's attach terminal (PRD R95), which runs `server.js attach <Switchboard session ID>` and resumes an ended session; the
- * Switchboard session ID, unlike the Claude one, survives `/clear`, `/branch` and `/resume`.
- */
-export function attachTerminal(ticket: { source: string; sourceKey: string; repoRoot?: string }, session: Pick<ShownSession, 'id' | 'provider' | 'cwd' | 'shortId' | 'view'>): Record<string, unknown> & { type: 'terminal' } {
-  return { type: 'terminal', provider: session.provider, sessionId: session.id, cwd: session.cwd, name: shownKey(ticket, undefined), shortId: session.shortId, active: false, ...session.view.terminalFields };
-}
-
-/** Every run the ticket has had, in a read-only document the extension opens (PRD R59). */
-export function historyCommand(ticket: { id: number; source: string; sourceKey: string }): { type: 'history'; ticketId: number; key: string } {
-  return { type: 'history', ticketId: ticket.id, key: ticketKey(ticket) };
-}
-
 type ShownSession = WorkItemView['sessions'][number];
 
 /**
@@ -578,11 +535,6 @@ export const GROUP_EMPTY: Partial<Record<RowGroup, string>> = {
   progress: 'Nothing in progress. Work appears here while its session runs.',
   unstarted: 'Nothing to start. New work items wait here until their session starts.',
 };
-
-/** A row's `data-row` key: `item:<work item ID>` or `ticket:<pool ticket ID>`. */
-export function rowKeyOf(entry: WorkItemView | PoolView): string {
-  return 'status' in entry ? `item:${entry.id}` : `ticket:${entry.ticket.id}`;
-}
 
 /**
  * The rows the list shows, by group, each in list order (PRD R27, R49): Blocked on you oldest wait first, Ready for review by the

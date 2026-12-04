@@ -6,9 +6,7 @@ import { Store, handle, parsePlaybook, parseSettings, reportTools } from '@switc
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } from '@switchboard/claude';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { historyView } from '../history.js';
-import { listView } from '../listView.js';
-import { pageList } from '../pageList.js';
-import { boardTicketsOf } from '../boardTickets.js';
+import { pageList, readModel } from '../readModel.js';
 import { buildSnapshot } from '../snapshot.js';
 import { windowOf } from '../../access/workspaces.js';
 import { inputs } from './snapshotFixtures.js';
@@ -129,7 +127,7 @@ describe("built-in sources' tickets", () => {
       { ...inputs(), settings: run.settings, playbooks: [...playbooks()], enabled: ['github'], sources: ['github'], kinds: { github: { label: 'GitHub' } }, now: run.now },
       BUILT_IN_PROVIDERS,
     );
-    const list = listView(snapshot, run.now, WINDOWS, LINK_KINDS, WORK_ACTIONS);
+    const list = readModel(snapshot, run.now, WINDOWS, LINK_KINDS, WORK_ACTIONS);
     const tickets: Ticket[] = [];
 
     for (let id = 1; run.store.work.ticket(id) !== null; id++) {
@@ -149,7 +147,6 @@ describe("built-in sources' tickets", () => {
       tickets: tickets.map(({ id, source, sourceKey, ref, sourceId, adhocKey, repoRoot }) => ({ id, source, sourceKey, ref, sourceId, adhocKey, repoRoot })),
       repoRoots: snapshot.repoRoots,
       sourceStates: snapshot.sourceStates,
-      rows: forwardSlashes(list.groups.flatMap((group) => group.rows)),
       windows: snapshot.workItems.map((item) => ({ workItemId: item.id, window: windowOf(item, WINDOWS)?.name ?? null })),
       prompts: snapshot.workItems.map((item) => ({ workItemId: item.id, taskPrompt: run.store.work.workItem(item.id)!.taskPrompt })),
       histories,
@@ -157,6 +154,6 @@ describe("built-in sources' tickets", () => {
 
     await expect(`${JSON.stringify(recorded, null, 2)}\n`).toMatchFileSnapshot('./fixtures/built-in-sources.json');
     // The page's rows and the extension's board cards of the same build.
-    await expect(`${JSON.stringify({ groups: pageList(list, snapshot), cards: boardTicketsOf(snapshot) }, null, 2)}\n`).toMatchFileSnapshot('./fixtures/built-in-sources-page.json');
+    await expect(`${JSON.stringify({ groups: pageList(list, snapshot), cards: list.cards }, null, 2)}\n`).toMatchFileSnapshot('./fixtures/built-in-sources-page.json');
   });
 });

@@ -5,7 +5,7 @@ import type { PoolView, Snapshot, WorkItemView } from '../runtime.js';
 import type { HistoryProviders } from '../read-model/history.js';
 import { PROVIDER_LABELS, PROVIDERS } from './helpers.js';
 
-// Fixtures for the row and list views, which build from a panel snapshot.
+// Fixtures for the rows and the read model, which build from a snapshot.
 
 /** History's providers: the built-in ones' views and labels. */
 export const HISTORY_PROVIDERS: HistoryProviders = {

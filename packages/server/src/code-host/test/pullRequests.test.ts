@@ -1,10 +1,10 @@
 import type { CodeHost, Link, LogLevel, PullRequestStatus, WorkItem, WorkItemStatus } from '@switchboard/core';
-import { linkKindRegistry } from '@switchboard/core/linkKinds';
+import { linkKey, linkKindRegistry } from '@switchboard/core/linkKinds';
 import { githubGhPath, GithubCodeHost } from '@switchboard/github';
 import type { Gh } from '@switchboard/github';
 import { describe, expect, it, vi } from 'vitest';
 import { Activity } from '../../activity.js';
-import { listView } from '../../read-model/listView.js';
+import { readModel } from '../../read-model/readModel.js';
 import { STATUS_WORDS } from '../../read-model/history.js';
 import { PULL_REQUESTS_FOCUS_MS, PullRequestStatuses } from '../pullRequests.js';
 import { busyWith } from '../../test/helpers.js';
@@ -237,7 +237,8 @@ describe('pull request status for any source', () => {
     expect(store.work.ticket(1)?.source).toBe('desk');
     expect(paths).toEqual(['/opt/gh']);
     expect(gh.mock.calls[0]![0]).toContain('repository(owner: "acme", name: "app") { pullRequest(number: 12)');
-    const row = listView(runtime.snapshot(), T0, 'W', LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows).find((one) => one.key === 'item:1');
-    expect(row?.links.filter((link) => link.kind === 'pr')).toEqual([expect.objectContaining({ url: 'https://github.com/Acme/App/pull/12/files', mentioned: false, pr: { state: 'open', review: 'approved', checks: 'passing' } })]);
+    const row = readModel(runtime.snapshot(), T0, 'W', LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows).find((one) => one.workItemId === 1);
+    expect(row?.links.filter((link) => link.kind === 'pr')).toEqual([expect.objectContaining({ url: 'https://github.com/Acme/App/pull/12/files', mentioned: false })]);
+    expect(runtime.snapshot().pullRequests?.[linkKey(LINK_KINDS, 'https://github.com/acme/app/pull/12')]).toEqual({ state: 'open', review: 'approved', checks: 'passing' });
   });
 });

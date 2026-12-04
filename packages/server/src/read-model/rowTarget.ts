@@ -1,24 +1,13 @@
-import { listGroups, rowKeyOf } from './rows.js';
-import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
+import { listGroups } from './rows.js';
+import type { Snapshot } from './snapshot.js';
 
 /** A row by its work item, or by its pool ticket. */
 export type RowTarget = { workItemId: number } | { ticketId: number };
 
-function shownEntries(snapshot: Snapshot): Array<WorkItemView | PoolView> {
-  return Object.values(listGroups(snapshot)).flat();
-}
+/** Whether a row shows the work item; one hidden in Snoozed, where a ticket shows as one row, is shown by its ticket's row (PRD R49). */
+export function listsWorkItem(snapshot: Snapshot, workItemId: number): boolean {
+  const shown = Object.values(listGroups(snapshot)).flat();
+  const item = snapshot.workItems.find((candidate) => candidate.id === workItemId);
 
-/** The key of the row that shows the target, or null; a work item hidden in Snoozed, where a ticket shows as one row, finds its ticket's row (PRD R49). */
-export function rowFor(snapshot: Snapshot, target: RowTarget): string | null {
-  const shown = shownEntries(snapshot);
-  const direct = shown.find((entry) => ('workItemId' in target ? 'status' in entry && entry.id === target.workItemId : !('status' in entry) && entry.ticket.id === target.ticketId));
-
-  if (direct !== undefined) {
-    return rowKeyOf(direct);
-  }
-
-  const item = 'workItemId' in target ? snapshot.workItems.find((candidate) => candidate.id === target.workItemId) : undefined;
-  const snoozedRow = item?.ticket.snoozed === true ? shown.find((entry) => entry.ticket.id === item.ticketId) : undefined;
-
-  return snoozedRow === undefined ? null : rowKeyOf(snoozedRow);
+  return shown.some((entry) => ('status' in entry && entry.id === workItemId) || (item?.ticket.snoozed === true && entry.ticket.id === item.ticketId));
 }

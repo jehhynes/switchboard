@@ -9,16 +9,15 @@ import { sessionViewOf, Store } from '@switchboard/core';
 import { PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
 import { PERMISSION_PROMPT as CODEX_APPROVAL } from '@switchboard/codex';
 import { sessionView, stateView } from '../../conversation/conversation.js';
-import { listView, openOf } from '../listView.js';
-import { pageList } from '../pageList.js';
+import { pageList, readModel } from '../readModel.js';
 import { historyView, sessionOpen } from '../history.js';
-import { limitTexts, startPromptText, terminalCommand } from '../rows.js';
+import { limitTexts, startPromptText } from '../rows.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { buildSnapshot } from '../snapshot.js';
 import { inputs, T0 } from './snapshotFixtures.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 
-// Every kind of session each consumer of a session's provider facts draws: rows, the list view, the console, the conversation view and History.
+// Every kind of session each consumer of a session's provider facts draws: rows, the read model, the console, the conversation view and History.
 // Recorded before those consumers asked the provider, so each reads the same after.
 
 const LIMIT = { kind: 'usage' as const, window: '5h', resetsAt: T0 + 3_600_000, exact: true, cli: true, message: null, since: T0, at: T0, launchId: null, attempts: 0, nextAt: T0 + 3_600_000 };
@@ -104,7 +103,7 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
   const held = [{ session: 's1', label: 'gh 7', workItemId: 1, key: 'gh 7', nativeSessionId: session.nativeSessionId, cwd: 'D:/git/app', state: session.state, idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false }];
   const snapshot = buildSnapshot(store, { ...inputs(), held }, BUILT_IN_PROVIDERS);
   const item = snapshot.workItems[0]!;
-  const list = listView(snapshot, T0, 'C:/w', LINK_KINDS, WORK_ACTIONS);
+  const list = readModel(snapshot, T0, 'C:/w', LINK_KINDS, WORK_ACTIONS);
   const history = store.ticketHistory(1)!;
 
   store.close();
@@ -113,13 +112,11 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
 
   return {
     rows: {
-      terminal: terminalCommand(item),
       startPrompt: startPromptText(item),
       limit: limitTexts(item, T0),
     },
-    // The windows' files are joined with the platform's separator; the recording keeps forward slashes so it reads the same on every platform.
-    list: forwardSlashes({ rows: list.groups.flatMap((group) => group.rows), held: list.held ?? null, open: openOf(item, 'C:/w') }),
     console: shown.noConsole,
+    // The windows' files are joined with the platform's separator; the recording keeps forward slashes so it reads the same on every platform.
     page: forwardSlashes({ rows: pageList(list, snapshot).flatMap((group) => group.rows), held: list.held ?? null }),
     conversation: { hooks: sessionView(session, shown, true, true), withoutHooks: sessionView(session, shown, true, false), state: stateView(state, session, shown) },
     history: {
@@ -148,9 +145,7 @@ describe('session views', () => {
     for (const patch of [{ state: 'ended', endedAt: T0, released: true }, { state: 'idle', released: true }, { state: 'waiting', codeMode: true }, { execution: 'app-server', state: 'ended', endedAt: T0 }] as Partial<Session>[]) {
       const shown = views({ provider: 'acme', ...patch }, patch.state === 'ended' ? 'blocked' : 'running');
 
-      expect(shown.rows.terminal).toBeNull();
-      expect(shown.list.open).toBeNull();
-      expect(shown.list.held).toEqual([expect.objectContaining({ terminal: null })]);
+      expect(shown.page.held).toEqual([expect.objectContaining({ terminal: null })]);
       expect(shown.history.open).toBeNull();
       expect(shown.history.entries.flatMap((entry) => entry.links)).toEqual([]);
       expect(shown.console).toBe('Switchboard has no provider acme, so this session has no console here.');

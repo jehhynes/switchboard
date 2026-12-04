@@ -567,6 +567,11 @@ export class ConversationQueries {
     return this.#states('SELECT * FROM states WHERE workItemId = ? ORDER BY seq DESC LIMIT 1', workItemId)[0] ?? null;
   }
 
+  /** The newest state of each of `workItemIds` that has one, in one read. */
+  workItemStatesAmong(workItemIds: readonly number[]): ConversationState[] {
+    return this.#states('SELECT * FROM states WHERE seq IN (SELECT MAX(seq) FROM states WHERE workItemId IN (SELECT value FROM json_each(?)) GROUP BY workItemId)', JSON.stringify(workItemIds));
+  }
+
   /** A work item's kept states, oldest first (architecture.md § States). */
   workItemStates(workItemId: number): ConversationState[] {
     return this.#states('SELECT * FROM states WHERE workItemId = ? ORDER BY seq', workItemId);

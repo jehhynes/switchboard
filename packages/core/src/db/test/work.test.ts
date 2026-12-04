@@ -467,6 +467,49 @@ describe('WorkQueries', () => {
     expect(log.changes).toEqual([]);
   });
 
+  it("reads the list's records of many work items and tickets at once, in ID order, and nothing of the others", () => {
+    const work = new WorkQueries(db, recorder());
+    const tickets = [1, 2, 3].map((n) => work.insertTicket({ ...NEW_TICKET, sourceKey: String(n), ref: `#${n}` }));
+    const items = tickets.flatMap((ticket) => [work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id }), work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id })]);
+    const base = { context: null, playbook: null, model: null, endedAt: null, error: null, immediacy: null, severity: null, focus: null, startedAt: 1 };
+
+    const triages = tickets.map((ticket, index) => [work.insertTriage({ ...base, ticketId: ticket.id, workItemId: null }).id, work.insertTriage({ ...base, ticketId: ticket.id, workItemId: items[index * 2]!.id }).id]);
+
+    for (const ticket of tickets) {
+      work.linkWorktree({ ticketId: ticket.id, path: `D:/acme/app-${ticket.id}`, branch: null, linkedBy: 'report' });
+      work.addLink({ ticketId: ticket.id, label: 'PR', target: `https://example.com/acme/app/pull/${ticket.id}`, reportedAt: 1, mentioned: false });
+      work.addLink({ ticketId: ticket.id, label: 'Issue', target: `https://example.com/acme/app/${ticket.id}0`, reportedAt: 2, mentioned: true });
+    }
+    for (const item of items) {
+      work.setPaste({ workItemId: item.id, label: 'Reply', file: `D:/acme/reply-${item.id}.md`, reportedAt: 1 });
+      work.addComment({ workItemId: item.id, at: 2, text: `Note ${item.id}` });
+      work.setApproval({ workItemId: item.id, prompt: `/publish ${item.id}`, summary: null, draft: null, state: 'none' });
+    }
+
+    // The first and last tickets, and a work item of each, asked for out of order.
+    const [first, , last] = tickets.map((ticket) => ticket.id) as [number, number, number];
+    const [a, b, , , e, f] = items.map((item) => item.id) as [number, number, number, number, number, number];
+    const records = work.listRecords([f, a, 99], [last, first, 98]);
+
+    expect(records.tickets.map((ticket) => [ticket.id, ticket.sourceKey])).toEqual([[first, '1'], [last, '3']]);
+    expect(records.ticketItems.map((item) => [item.id, item.ticketId])).toEqual([[a, first], [b, first], [e, last], [f, last]]);
+    expect(records.triages.map((triage) => [triage.id, triage.ticketId, triage.workItemId])).toEqual([
+      [triages[0]![0], first, null],
+      [triages[0]![1], first, a],
+      [triages[2]![0], last, null],
+      [triages[2]![1], last, e],
+    ]);
+    expect(records.worktrees.map((worktree) => worktree.path)).toEqual([`D:/acme/app-${first}`, `D:/acme/app-${last}`]);
+    expect(records.links.map((link) => [link.ticketId, link.label, link.mentioned])).toEqual([[first, 'PR', false], [first, 'Issue', true], [last, 'PR', false], [last, 'Issue', true]]);
+    expect(records.pastes.map((paste) => paste.file)).toEqual([`D:/acme/reply-${a}.md`, `D:/acme/reply-${f}.md`]);
+    expect(records.approvals.map((approval) => approval.prompt)).toEqual([`/publish ${a}`, `/publish ${f}`]);
+    expect(records.comments.map((comment) => comment.text)).toEqual([`Note ${a}`, `Note ${f}`]);
+    // No IDs read nothing.
+    expect(work.listRecords([], [])).toEqual({ tickets: [], ticketItems: [], triages: [], worktrees: [], links: [], pastes: [], approvals: [], comments: [] });
+    expect(work.ticketsAmong([last, 98]).map((ticket) => ticket.id)).toEqual([last]);
+    expect(work.workItemsAmong([e, 99, b]).map((item) => item.id)).toEqual([b, e]);
+  });
+
   it('deletes a work item with its triages, pastes, comments and approval, leaving its children no parent, and nothing else of the ticket', () => {
     const log = recorder();
     const work = new WorkQueries(db, log);

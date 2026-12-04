@@ -65,7 +65,7 @@ export interface TerminalDescriptor {
 export type WaitKind = 'start-prompt' | 'permission' | 'question';
 
 /**
- * What the server shows and offers for a session that only its provider knows, from the stored session alone: rows, the list view, the console,
+ * What the server shows and offers for a session that only its provider knows, from the stored session alone: rows, the read model, the console,
  * the conversation view and History read it instead of the provider's own fields.
  */
 export interface ProviderSessionView {

@@ -1,5 +1,4 @@
-import type { ListRow } from '../read-model/listView.js';
-
+import type { CodeWindow } from '../access/workspaces.js';
 
 /** What a row opens from the page: Open in VS Code, run with `row-command`, and Open report, which the page opens in a file tab at `file`. */
 export interface PageOpen {
@@ -15,36 +14,18 @@ export const OPEN_IN_VSCODE = 'Open in VS Code';
 /** The words of the row's open that shows an awaiting-approval row's draft, which the page opens in a file tab. */
 export const OPEN_REPORT = 'Open report';
 
-/**
- * The draft the list row's Open report names, which the page opens in a file tab and `local-file` reads for the page's selected work item; null
- * without one. The page shows History itself, and leaves out Open changes and Open in terminal, which its Changes and Console tabs replace.
- */
-export function pageReportOf(row: Pick<ListRow, 'commands'>): string | null {
-  const url = row.commands.find((command) => command.command['type'] === 'openUrl')?.command['url'];
-
-  return typeof url === 'string' && url !== '' ? url : null;
-}
-
-/** The window the page's VS Code controls open: the work item's workspace file; null for none. */
-function destinationOf(row: Pick<ListRow, 'window'>): string | null {
-  return row.window?.file ?? null;
-}
-
-/** What the row opens from the page: Open in VS Code when it has a window, then Open report when the row lists a draft, with or without a window. */
-export function pageOpens(row: Pick<ListRow, 'window' | 'commands'>): PageOpen[] {
-  const report = pageReportOf(row);
-
-  return [...(destinationOf(row) === null ? [] : [{ label: OPEN_IN_VSCODE, icon: 'vscode' }]), ...(report === null ? [] : [{ label: OPEN_REPORT, icon: 'symbol-file', file: report }])];
+/** The draft the row's Open report names, which the page opens in a file tab and `local-file` reads for the page's selected work item; null without one. */
+export function pageReportOf(row: { opens: readonly PageOpen[] }): string | null {
+  return row.opens.find((open) => open.label === OPEN_REPORT)?.file ?? null;
 }
 
 /**
- * What `row-command` runs: Open in VS Code's workspace file or folder, which VS Code opens without the Switchboard extension; why not when the row
- * no longer offers it.
+ * What the row opens from the page: Open in VS Code when it has a window with a workspace file, then Open report when it has a draft, `report`,
+ * with or without a window. The page shows History itself, and leaves out Open changes and Open in terminal, which its Changes and Console tabs
+ * replace.
  */
-export function pageCommandOf(row: Pick<ListRow, 'window'>): { destination: string } | { refused: string } {
-  const destination = destinationOf(row);
-
-  return destination === null ? { refused: 'This work item can no longer do that.' } : { destination };
+export function pageOpens(window: CodeWindow | null, report: string | null): PageOpen[] {
+  return [...(window?.file == null ? [] : [{ label: OPEN_IN_VSCODE, icon: 'vscode' }]), ...(report === null || report === '' ? [] : [{ label: OPEN_REPORT, icon: 'symbol-file', file: report }])];
 }
 
 /** A link as the server opens it for the page: an http or https URL, normalised by the URL parser; null for any other URL. */

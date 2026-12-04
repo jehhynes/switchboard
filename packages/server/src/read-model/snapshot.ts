@@ -1,10 +1,10 @@
 import type { ProviderDeclarations, ProviderDescriptor, ProviderSessionView, SourceIcon } from '@switchboard/core';
 /**
- * The snapshot every window and the list view are built from (architecture.md § Server lifecycle): a pure projection of the store and the runtime's
+ * The snapshot every window and the read model are built from (architecture.md § Server lifecycle): a pure projection of the store and the runtime's
  * inputs, so the server can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
 import type { Approval, Comment, ConversationState, Link, Paste, Playbook, Provider, PullRequestStatus, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
-import { builtInSource, effectiveFocus, defaultRepository, itemProvider, playbookChoices, queuedItem, taskPlaybook, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
+import { builtInSource, effectiveFocus, defaultRepository, itemProvider, playbookChoices, taskPlaybook, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
 import type { HeldSession, HolderState } from '../sessions/held.js';
 import { doneSince } from './rows.js';
 import type { RepoKeys } from './rows.js';
@@ -37,7 +37,7 @@ export interface SnapshotInputs {
   configDir: string;
 }
 
-/** A session as rows and the list view show it, with its provider's view of it. */
+/** A session as rows and the read model show it, with its provider's view of it. */
 export type ShownSession = Session & { view: ProviderSessionView };
 
 export interface WorkItemView extends WorkItem {
@@ -93,7 +93,7 @@ export interface PoolView {
   playbookChoices: string[];
 }
 
-/** Everything a window and the list view show, sent whole on each change. */
+/** Everything a window and the read model show, sent whole on each change. */
 export interface Snapshot {
   workItems: WorkItemView[];
   /** Oldest first by the source's sort time; the list orders it with the unstarted work items (PRD R27). */
@@ -144,20 +144,37 @@ export function repoKeysOf(settings: Settings, stored: Readonly<Record<string, r
 }
 
 
-/** Builds a work item's view as the snapshot shows it, and counts a ticket's returns (PRD R51); the list's search further back builds older Done rows with it. */
-export function workItemViews(store: Store, inputs: SnapshotInputs, providers: ProviderDeclarations): { view: (item: WorkItem) => WorkItemView; returned: (items: WorkItem[], playbook: string | null, ticket: Ticket) => number } {
-const { settings } = inputs;
-const playbooks = new Map(inputs.playbooks);
-const guarded = new Map(inputs.guarded);
-const providerLabels = Object.fromEntries(inputs.providers.map(({ id, label }) => [id, label]));
-const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
-  const pids = latest === undefined ? undefined : guarded.get(latest.id);
+/**
+ * The views of `items` and the pool entries of `pool` as the snapshot shows them, each record they read loaded once for all of them (PRD R27);
+ * the list's search further back builds older Done rows with it too.
+ */
+export function workItemViews(store: Store, inputs: SnapshotInputs, providers: ProviderDeclarations, items: readonly WorkItem[], pool: readonly Ticket[] = []): { views: WorkItemView[]; pool: PoolView[] } {
+  const { settings } = inputs;
+  const playbooks = new Map(inputs.playbooks);
+  const guarded = new Map(inputs.guarded);
+  const providerLabels = Object.fromEntries(inputs.providers.map(({ id, label }) => [id, label]));
+  const parents = new Map(store.work.workItemsAmong(items.flatMap((item) => (item.parentId === null ? [] : [item.parentId]))).map((parent) => [parent.id, parent]));
+  const ids = items.map((item) => item.id);
+  const records = store.work.listRecords(ids, [...new Set([...items.map((item) => item.ticketId), ...[...parents.values()].map((parent) => parent.ticketId), ...pool.map((ticket) => ticket.id)])]);
+  const tickets = new Map(records.tickets.map((ticket) => [ticket.id, ticket]));
+  const ticketItems = groupBy(records.ticketItems, (item) => item.ticketId);
+  const started = store.sessions.startedAmong(records.ticketItems.map((item) => item.id));
+  const sessions = groupBy(store.sessions.sessionsAmong(ids), (session) => session.workItemId);
+  const states = new Map(store.conversations.workItemStatesAmong(ids).map((state) => [state.workItemId, state]));
+  const triages = groupBy(records.triages, (triage) => triage.workItemId);
+  const poolTriages = groupBy(records.triages.filter((triage) => triage.workItemId === null), (triage) => triage.ticketId);
+  const worktrees = new Map(records.worktrees.map((worktree) => [worktree.ticketId, worktree]));
+  const links = groupBy(records.links, (link) => link.ticketId);
+  const pastes = groupBy(records.pastes, (paste) => paste.workItemId);
+  const comments = groupBy(records.comments, (comment) => comment.workItemId);
+  const approvals = new Map(records.approvals.map((approval) => [approval.workItemId, approval]));
+  const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
+    const pids = latest === undefined ? undefined : guarded.get(latest.id);
 
-  return pids === undefined || latest?.codeMode !== true || latest.state !== 'ended' || (latest.lastTree?.length ?? 0) === 0 ? {} : { leftovers: pids };
-};
-  // Returned counts earlier work items with the same playbook, or one it is a return of, that started a session; a failed launch has no shortId.
-  const started = (item: WorkItem) => store.sessions.sessionsFor(item.id).some((session) => session.shortId !== null);
-  const returned = (items: WorkItem[], playbook: string | null, ticket: Ticket) => {
+    return pids === undefined || latest?.codeMode !== true || latest.state !== 'ended' || (latest.lastTree?.length ?? 0) === 0 ? {} : { leftovers: pids };
+  };
+  // Returned counts earlier work items with the same playbook, or one it is a return of, that started a session.
+  const returned = (others: WorkItem[], playbook: string | null, ticket: Ticket) => {
     // A schedule's runs repeat by design, so they are not returns (PRD R82).
     if (playbook === null || builtInSource(ticket.source)?.scheduledRuns === true) {
       return 0;
@@ -165,41 +182,61 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
 
     const counted = new Set([playbook, ...(taskPlaybook(playbooks, playbook)?.returnOf ?? [])]);
 
-    return items.filter((item) => item.playbook !== null && counted.has(item.playbook) && started(item)).length;
+    return others.filter((item) => item.playbook !== null && counted.has(item.playbook) && started.has(item.id)).length;
   };
   const queue = queueRecords(store, settings.sessions.concurrency);
+  const view = (item: WorkItem): WorkItemView => {
+    const ticket = tickets.get(item.ticketId)!;
+    const own = triages.get(item.id) ?? [];
+    const stored = sessions.get(item.id) ?? [];
+    const siblings = ticketItems.get(item.ticketId) ?? [];
+    const provider = stored.at(-1)?.provider ?? itemProvider(settings, playbooks, item);
+    const parent = item.parentId === null ? undefined : parents.get(item.parentId);
+
+    return {
+      ...item,
+      ticket,
+      approval: approvals.get(item.id) ?? null,
+      triage: own.at(-1) ?? null,
+      state: states.get(item.id) ?? null,
+      focus: effectiveFocus(own, ticket.url),
+      sessions: stored.map(({ lastTree: _lastTree, ...session }) => ({ ...session, view: sessionViewOf(providers, session) })),
+      ...leftoversOf(stored.at(-1)),
+      worktree: worktrees.get(item.ticketId) ?? null,
+      links: links.get(item.ticketId) ?? [],
+      pastes: pastes.get(item.id) ?? [],
+      comments: comments.get(item.id) ?? [],
+      returned: returned(siblings.filter((other) => other.id < item.id), item.playbook, ticket),
+      parent: parent === undefined ? null : tickets.get(parent.ticketId)!,
+      moved: ticket.adhocKey !== null && siblings[0]?.id === item.id,
+      approvalSends: taskPlaybook(playbooks, item.playbook)?.approvalSends === true,
+      waits: item.status === 'queued' ? queueWaits(queue, { ...item, ticket, provider: itemProvider(settings, playbooks, item) }, inputs.now) : [],
+      reopenable: reopenRefusal(item, siblings, ticket) === null,
+      playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, playbooks) : [],
+      providerLabels,
+      latestProvider: provider,
+    };
+  };
 
   return {
-    returned,
-    view: (item) => {
-      const ticket = store.work.ticket(item.ticketId)!;
-      const triages = store.work.triagesFor(item.id);
+    views: items.map(view),
+    pool: pool.map((ticket) => {
+      const triagesOf = poolTriages.get(ticket.id) ?? [];
+      const triage = triagesOf.at(-1) ?? null;
 
-      return {
-        ...item,
-        ticket,
-        approval: store.work.approval(item.id),
-        triage: triages.at(-1) ?? null,
-        state: store.conversations.workItemState(item.id),
-        focus: effectiveFocus(triages, ticket.url),
-        sessions: store.sessions.sessionsFor(item.id).map(({ lastTree: _lastTree, ...session }) => ({ ...session, view: sessionViewOf(providers, session) })),
-        ...leftoversOf(store.sessions.sessionsFor(item.id).at(-1)),
-        worktree: store.work.worktreeFor(item.ticketId),
-        links: store.work.linksFor(item.ticketId),
-        pastes: store.work.pastesFor(item.id),
-        comments: store.work.commentsFor(item.id),
-        returned: returned(store.work.workItemsForTicket(item.ticketId).filter((other) => other.id < item.id), item.playbook, ticket),
-        parent: item.parentId === null ? null : store.work.ticket(store.work.workItem(item.parentId)!.ticketId),
-        moved: ticket.adhocKey !== null && store.work.workItemsForTicket(item.ticketId)[0]?.id === item.id,
-        approvalSends: taskPlaybook(playbooks, item.playbook)?.approvalSends === true,
-        waits: item.status === 'queued' ? queueWaits(queue, queuedItem(store, item, itemProvider(settings, playbooks, item)), inputs.now) : [],
-        reopenable: reopenRefusal(item, store.work.workItemsForTicket(item.ticketId), ticket) === null,
-        playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, playbooks) : [],
-        providerLabels,
-        latestProvider: store.sessions.sessionsFor(item.id).at(-1)?.provider ?? itemProvider(settings, playbooks, item),
-      };
-    },
+      return { ticket, triage, focus: effectiveFocus(triagesOf, ticket.url), links: links.get(ticket.id) ?? [], returned: returned(ticketItems.get(ticket.id) ?? [], triage?.playbook ?? null, ticket), playbookChoices: playbookChoices(triage?.playbook ?? null, ticket.source, playbooks) };
+    }),
   };
+}
+
+function groupBy<T, K>(values: readonly T[], key: (value: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>();
+
+  for (const value of values) {
+    groups.set(key(value), [...(groups.get(key(value)) ?? []), value]);
+  }
+
+  return groups;
 }
 
 /** The snapshot of `store` and `inputs`, with each session as its provider among `providers` shows it. */
@@ -208,22 +245,16 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: P
   const playbooks = new Map(inputs.playbooks);
   const enabled = new Set(inputs.enabled);
   const sources = new Set(inputs.sources);
-  const { view, returned } = workItemViews(store, inputs, providers);
+  const items = store.work.workItems(doneSince(inputs.now));
+  // Every work item not done is read, so a pool ticket with one shows as that work item instead.
+  const open = new Set(items.filter((item) => item.status !== 'done').map((item) => item.ticketId));
+  // A disabled source's pool is not read, so its tickets are not shown.
+  const views = workItemViews(store, inputs, providers, items, store.work.poolTickets().filter((ticket) => sources.has(ticket.source) && !open.has(ticket.id)));
   const held = inputs.held;
 
   return {
-    workItems: store.work.workItems(doneSince(inputs.now)).map(view),
-    pool: store.work
-      .poolTickets()
-      .map((ticket) => ({ ticket, items: store.work.workItemsForTicket(ticket.id) }))
-      // A disabled source's pool is not read, so its tickets are not shown.
-      .filter(({ ticket, items }) => sources.has(ticket.source) && items.every((item) => item.status === 'done'))
-      .map(({ ticket, items }) => {
-        const triages = store.work.poolTriages(ticket.id);
-        const triage = triages.at(-1) ?? null;
-
-        return { ticket, triage, focus: effectiveFocus(triages, ticket.url), links: store.work.linksFor(ticket.id), returned: returned(items, triage?.playbook ?? null, ticket), playbookChoices: playbookChoices(triage?.playbook ?? null, ticket.source, playbooks) };
-      }),
+    workItems: views.views,
+    pool: views.pool,
     playbooks: [...playbooks.values()].filter((playbook) => playbook.kind === 'task').map(({ name, description }) => ({ name, description })),
     repoRoots: repoRoots(settings, store.work.reposBySource()),
     schedules: Object.entries(settings.schedules).map(([name, schedule]) => ({ name, playbook: schedule.playbook })),

@@ -4,9 +4,7 @@ import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { parsePlaybooks, parseSettings, Store } from '@switchboard/core';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
-import { listView } from '../listView.js';
-import { pageHeader, pageList, pageRow } from '../pageList.js';
-import { boardTicketsOf } from '../boardTickets.js';
+import { pageHeader, pageList, readModel } from '../readModel.js';
 import { DoneSearch } from '../doneSearch.js';
 import { buildSnapshot } from '../snapshot.js';
 import { inputs } from './snapshotFixtures.js';
@@ -192,16 +190,16 @@ describe('the read model of a stored list', () => {
       now: T0,
     };
     const snapshot = store.readTransaction(() => buildSnapshot(store, read, BUILT_IN_PROVIDERS));
-    const list = listView(snapshot, T0, WINDOWS, LINK_KINDS, WORK_ACTIONS);
+    const model = readModel(snapshot, T0, WINDOWS, LINK_KINDS, WORK_ACTIONS);
     const found = new DoneSearch(BUILT_IN_PROVIDERS, LINK_KINDS, WORK_ACTIONS).search(store, snapshot, read, 'badge', T0 - 60 * DAY, WINDOWS);
     const recorded = {
-      groups: pageList(list, snapshot, (one) => (one.id === 1 ? 2 : 0)),
-      header: pageHeader(list, []),
-      notices: list.notices,
-      info: list.info,
-      held: list.held ?? null,
-      cards: boardTicketsOf(snapshot),
-      search: { rows: found.rows.map((row) => pageRow(row, Number(/^item:(\d+)$/.exec(row.key)?.[1]))), more: found.more },
+      groups: pageList(model, snapshot, (one) => (one.id === 1 ? 2 : 0)),
+      header: pageHeader(model, []),
+      notices: model.notices,
+      info: model.info,
+      held: model.held ?? null,
+      cards: model.cards,
+      search: found,
     };
 
     store.close();

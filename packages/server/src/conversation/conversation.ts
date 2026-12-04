@@ -39,7 +39,7 @@ import { realInsideSync, realPathSync, under } from '@switchboard/core/realPath'
 import { writeUpload } from './uploads.js';
 import { CATEGORIES, historyView } from '../read-model/history.js';
 import { providerChoiceError } from '../new-session/newSession.js';
-import type { PageHeader, PageListGroup } from '../read-model/pageList.js';
+import type { PageHeader, PageListGroup } from '../read-model/readModel.js';
 import { GONE_ITEM, NOT_IN_SESSION, outOfScope, pageClosed, scopeChanged } from '../access/pageScopes.js';
 import type { PageScope, PageScopes } from '../access/pageScopes.js';
 import { ClaudeConversationAdapter } from './claudeConversation.js';
@@ -295,7 +295,7 @@ export interface ConversationServiceDeps {
   resume?(sessionId: string): Promise<string | null>;
   /** The settings the view and the web page read, which a `hello` carries; without it a `hello` carries none. */
   viewSettings?(): ViewSettings;
-  /** The web page's list, in the list view's groups (architecture.md § Web page); without it a page lists nothing. */
+  /** The web page's list, in the read model's groups (architecture.md § Web page); without it a page lists nothing. */
   pageList?(): PageListGroup[];
   /** The web page's list header: the configured sources (architecture.md § Web page). */
   pageHeader?(): PageHeader;
@@ -996,7 +996,7 @@ export class ConversationService {
   /** The list each page was last sent. */
   readonly #listShown = new Map<string, string>();
 
-  /** The web page's list (architecture.md § Web page): the list view's groups and rows, as `pageList` in `page.ts` gives them. */
+  /** The web page's list (architecture.md § Web page): the read model's groups and rows, as `pageList` in `readModel.ts` gives them. */
   pageList(): PageListGroup[] {
     return this.deps.pageList?.() ?? [];
   }

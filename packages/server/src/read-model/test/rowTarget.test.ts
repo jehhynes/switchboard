@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { rowFor } from '../rowTarget.js';
+import { listsWorkItem } from '../rowTarget.js';
 import type { PoolView, WorkItemView } from '../snapshot.js';
 import { item, NOW, snapshot, triage } from '../../test/viewFixtures.js';
 
-describe('rowFor (PRD R49, R65)', () => {
+describe('listsWorkItem (PRD R49, R65)', () => {
   const worktree = { id: 1, ticketId: 1, path: 'D:/git/widgets-wt/101-fix', branch: '101-fix', linkedBy: 'report' as const };
   const zoho = (id: number, patch: Partial<WorkItemView['ticket']> = {}): WorkItemView['ticket'] => ({ ...item(id).ticket, source: 'zoho', sourceKey: `Z${id}`, title: `Case ${id}`, url: '', ...patch });
   const pooled = (id: number, patch: Partial<PoolView> = {}): PoolView => ({ ticket: zoho(id, { pool: true, assigned: false }), triage: triage({ ticketId: id, workItemId: null, playbook: 'support:defect' }), focus: null, links: [], returned: 0, playbookChoices: [], ...patch });
@@ -21,13 +21,11 @@ describe('rowFor (PRD R49, R65)', () => {
     { pool: [pooled(10), pooled(9, { ticket: zoho(9, { pool: true, assigned: false, snoozed: true }), triage: null })] },
   );
 
-  it('finds the row that shows a work item or pool ticket, the snoozed row representing a hidden work item, and null for none', () => {
-    expect(rowFor(data, { workItemId: 4 })).toBe('item:4');
-    expect(rowFor(data, { ticketId: 10 })).toBe('ticket:10');
-    expect(rowFor(data, { workItemId: 5 })).toBe('item:6');
-    expect(rowFor(data, { workItemId: 7 })).toBe('ticket:9');
-    expect(rowFor(data, { workItemId: 99 })).toBeNull();
-    // A ticket that is not in the pool has no pool row, though its work item has one.
-    expect(rowFor(data, { ticketId: 1 })).toBeNull();
+  it('finds a row that shows a work item, the snoozed row representing a hidden one, and none for a work item the list lacks', () => {
+    expect(listsWorkItem(data, 4)).toBe(true);
+    // Ticket 8's done work item is hidden behind its open one's Snoozed row, and ticket 9's behind its pool row.
+    expect(listsWorkItem(data, 5)).toBe(true);
+    expect(listsWorkItem(data, 7)).toBe(true);
+    expect(listsWorkItem(data, 99)).toBe(false);
   });
 });

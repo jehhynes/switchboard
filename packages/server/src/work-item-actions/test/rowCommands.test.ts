@@ -6,6 +6,7 @@ import { PageScopes } from '../../access/pageScopes.js';
 import { declaredMethods } from '../../routes/test/declared.js';
 import { WINDOWS, stored, world } from '../../conversation/test/conversationFixtures.js';
 import { RowCommands } from '../rowCommands.js';
+import type { RowTarget } from '../../read-model/rowTarget.js';
 
 describe("the web page's row commands in the window scope rule (architecture.md § Web page)", () => {
   const stores: Store[] = [];
@@ -45,13 +46,13 @@ describe("the web page's row commands in the window scope rule (architecture.md 
         pools.push([ticketId, name, extra]);
         return 'id' in name && name.id === 'start' ? null : 'The ticket no longer offers this.';
       },
-      rowOpen: (rowKey, url) => {
-        opens.push([rowKey, url]);
+      rowOpen: (target, url) => {
+        opens.push([target, url]);
         return url === 'https://gone.test/' ? 'The work item no longer links to this.' : null;
       },
     }), { rowAction: ROW_ACTION, poolAction: POOL_ACTION, rowMove: ROW_MOVE, rowCommand: ROW_COMMAND, rowOpen: ROW_OPEN, rowPaste: ROW_PASTE });
     const actions: Array<[number, ControlName, { until: number | null; comment: string | null; text?: string | null; choice?: string | null }]> = [];
-    const opens: Array<[string, string]> = [];
+    const opens: Array<[RowTarget, string]> = [];
     const pools: Array<[number, ControlName, unknown]> = [];
     const moves: Array<[number, number | null]> = [];
     const commands: number[] = [];
@@ -145,7 +146,7 @@ describe("the web page's row commands in the window scope rule (architecture.md 
     expect(rows.rowOpen(page.key, { opId: 'b', workItemId: 3, url: 'https://gone.test/' })).toEqual({ status: 409, body: { error: 'The work item no longer links to this.' } });
     // A pool ticket's row, by its ticket.
     expect(rows.rowOpen(page.key, { opId: 'c', ticketId: 9, url: 'https://x.test/9' }).status).toBe(200);
-    expect(opens).toEqual([['item:2', 'https://x.test/'], ['item:3', 'https://gone.test/'], ['ticket:9', 'https://x.test/9']]);
+    expect(opens).toEqual([[{ workItemId: 2 }, 'https://x.test/'], [{ workItemId: 3 }, 'https://gone.test/'], [{ ticketId: 9 }, 'https://x.test/9']]);
   });
 
   it("runs a pool ticket's control for a page key without a selection, once per opId, and says why not", () => {

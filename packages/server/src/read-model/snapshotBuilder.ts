@@ -1,13 +1,13 @@
 import type { LogLevel } from '@switchboard/core';
 import { Worker } from 'node:worker_threads';
-import type { ListView } from './listView.js';
+import type { ReadModel } from './readModel.js';
 import type { Snapshot, SnapshotInputs } from './snapshot.js';
 import type { SnapshotReply, SnapshotRequest, SnapshotWorkerData } from './snapshotWorker.js';
 
-/** A build: the snapshot, the list view built from it, and how long the main thread waited for it. */
+/** A build: the snapshot, the read model built from it, and how long the main thread waited for it. */
 export interface Built {
   snapshot: Snapshot;
-  list: ListView;
+  model: ReadModel;
   ms: number;
 }
 
@@ -15,7 +15,7 @@ export interface SnapshotBuilderOptions {
   /** The runtime's inputs, read when each build starts, so a build reflects every change before it. */
   inputs(): SnapshotInputs;
   /** Builds on the main thread, when there is no worker script or the worker failed. */
-  inThread(inputs: SnapshotInputs): { snapshot: Snapshot; list: ListView };
+  inThread(inputs: SnapshotInputs): { snapshot: Snapshot; model: ReadModel };
   /** Called with each finished build, which a window then gets whole. */
   onBuilt(built: Built): void;
   /** The worker's script and data; null builds on the main thread. */
@@ -173,7 +173,7 @@ export class SnapshotBuilder {
     if ('error' in reply) {
       pending.reject(new Error(reply.error));
     } else {
-      pending.resolve({ snapshot: JSON.parse(reply.snapshot) as Snapshot, list: JSON.parse(reply.list) as ListView });
+      pending.resolve({ snapshot: JSON.parse(reply.snapshot) as Snapshot, model: JSON.parse(reply.model) as ReadModel });
     }
   }
 

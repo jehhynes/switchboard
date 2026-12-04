@@ -4,7 +4,7 @@ import { Store } from '@switchboard/core';
 import type { ProviderDeclarations } from '@switchboard/core';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { WorkActions } from '../work-item-actions/workActions.js';
-import { listView } from './listView.js';
+import { readModel } from './readModel.js';
 import { buildSnapshot } from './snapshot.js';
 import type { SnapshotInputs } from './snapshot.js';
 
@@ -13,7 +13,7 @@ export interface SnapshotWorkerData {
   kind: 'snapshot';
   /** The store's database, which the worker opens read-only. */
   db: string;
-  /** The folder of the item windows' workspace files, which the list view names. */
+  /** The folder of the item windows' workspace files, which the read model names. */
   windows: string;
 }
 
@@ -22,8 +22,8 @@ export interface SnapshotRequest {
   inputs: SnapshotInputs;
 }
 
-/** The snapshot and the list view (`listView`) as JSON, which the main thread parses once, or why the build failed. */
-export type SnapshotReply = { id: number; snapshot: string; list: string } | { id: number; error: string };
+/** The snapshot and its read model (`readModel`) as JSON, which the main thread parses once, or why the build failed. */
+export type SnapshotReply = { id: number; snapshot: string; model: string } | { id: number; error: string };
 
 /**
  * Answers each request on the port with a snapshot built from a read-only store and the inputs it carries, its sessions shown by `providers`,
@@ -40,7 +40,7 @@ export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, da
       // One read transaction, so a commit on the main thread between two queries cannot mix two states.
       const snapshot = reader.readTransaction(() => buildSnapshot(reader, request.inputs, providers));
 
-      port.postMessage({ id: request.id, snapshot: JSON.stringify(snapshot), list: JSON.stringify(listView(snapshot, request.inputs.now, data.windows, linkKinds, actions)) } satisfies SnapshotReply);
+      port.postMessage({ id: request.id, snapshot: JSON.stringify(snapshot), model: JSON.stringify(readModel(snapshot, request.inputs.now, data.windows, linkKinds, actions)) } satisfies SnapshotReply);
     } catch (error) {
       port.postMessage({ id: request.id, error: error instanceof Error ? error.message : String(error) } satisfies SnapshotReply);
     }

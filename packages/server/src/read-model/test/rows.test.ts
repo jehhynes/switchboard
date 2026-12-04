@@ -22,7 +22,6 @@ import {
   waitTexts,
   limitTexts,
   limitTime,
-  terminalCommand,
 } from '../rows.js';
 import type { RowOperatorEvent } from '../rows.js';
 import type { PoolView, WorkItemView } from '../../runtime.js';
@@ -119,7 +118,6 @@ describe('the built-in work item actions', () => {
       ['comment', { type: 'comment', workItemId: 7, text: 'Note' }],
       ['delete', { type: 'delete', workItemId: 7 }],
     ]);
-    expect(terminalCommand(held)).toEqual({ type: 'terminal', provider: 'claude', sessionId: 's1', cwd: 'D:/git/widgets', name: 'gh 107', shortId: 'aaaa1111', active: false, codeMode: true });
   });
 
   it('asks for guidance before Start with guidance…, posting the same start action, and keeps Start the main control (PRD R77)', () => {
@@ -202,50 +200,38 @@ describe('the built-in work item actions', () => {
     expect(confirm(item(7, { sessions: [session({ state: 'ended', provider: 'gemini' })] }))?.detail).toContain("its worktree and gemini's session files stay.");
   });
 
-  it('offers Open in terminal while a held session without Code Mode waits on a prompt before it starts (PRD R41)', () => {
+  it('offers Stop session and says to answer in the terminal while a held session without Code Mode waits on a prompt before it starts (PRD R41)', () => {
     const waiting = item(7, { status: 'running', sessions: [session({ codeMode: true, withoutCodeMode: true, state: 'waiting', stateDetail: START_PROMPT })] });
 
     expect(labels(waiting)).toContain('Stop session');
     expect(mainOf(waiting)).toBeNull();
-    expect(terminalCommand(waiting)).toMatchObject({ type: 'terminal', shortId: 'aaaa1111', active: false });
     expect(startPromptText(waiting)).toEqual([{ text: 'Waits for you in its terminal before starting', title: "Claude asks before the session starts, such as to approve the project's MCP servers. Open in terminal to answer it." }]);
     expect(startPromptText(item(7, { sessions: [session({ codeMode: true, state: 'waiting' })] }))).toEqual([]);
     expect(mainOf(item(7, { status: 'awaiting-approval', sessions: [session({ codeMode: true, state: 'waiting' })] }))).toBeNull();
   });
 
-  it('offers Open in terminal while a held session without Code Mode waits on a permission prompt (PRD R70)', () => {
+  it('offers Stop session and says to answer in the terminal while a held session without Code Mode waits on a permission prompt (PRD R70)', () => {
     const waiting = item(7, { status: 'running', sessions: [session({ codeMode: true, withoutCodeMode: true, state: 'waiting', stateDetail: PERMISSION_PROMPT })] });
 
     expect(labels(waiting)).toContain('Stop session');
     expect(mainOf(waiting)).toBeNull();
-    expect(terminalCommand(waiting)).toMatchObject({ type: 'terminal', shortId: 'aaaa1111', active: false });
     expect(startPromptText(waiting)).toEqual([{ text: 'Waits for your permission in its terminal', title: 'Claude asks to approve a tool call. Open in terminal to answer it; stopping the session would drop the prompt.' }]);
     // A registered session shows the prompt in the operator's own window.
     expect(startPromptText(item(7, { sessions: [session({ state: 'waiting', stateDetail: PERMISSION_PROMPT, released: true })] }))).toEqual([]);
   });
 
-  it('attaches a terminal to a held session, resumes the latest ended session, shows one the operator resumed, and offers none while a session starts (PRD R28)', () => {
-    const terminal = terminalCommand;
+  it('offers Stop session until a release stop finishes, Retry on a failed work item and Reopen on a done one (PRD R28)', () => {
 
-    expect(terminal(item(7, { sessions: [session({ codeMode: true, state: 'waiting' })] }))).toEqual({ type: 'terminal', provider: 'claude', sessionId: 's1', cwd: 'D:/git/widgets', name: 'gh 107', shortId: 'aaaa1111', active: false, codeMode: true });
     // Switchboard no longer attaches to a session in Claude's background service (PRD R93).
-    expect(terminal(item(7, { sessions: [session({ state: 'waiting' })] }))).toBeNull();
     // An ended Claude session resumes in the holder, so a Codex exec run's is the CLI's own resume.
-    expect(terminal(item(7, { sessions: [session({ id: 's0', provider: 'codex', nativeSessionId: 'old-native', state: 'ended' }), session({ provider: 'codex', state: 'ended', cwd: 'D:/wt' })] }))).toEqual({ type: 'terminal', provider: 'codex', sessionId: 'aaaa1111-native', cwd: 'D:/wt', name: 'gh 107', shortId: null, active: false });
     // Released and not ended: the roster lists it as interactive, as for a terminal or a VS Code tab.
-    expect(terminal(item(7, { sessions: [session({ state: 'idle', released: true })] }))).toEqual({ type: 'terminal', provider: 'claude', sessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', name: 'gh 107', shortId: null, active: true });
-    expect(terminal(item(7, { sessions: [session({ state: 'starting', shortId: null })] }))).toBeNull();
     // Its release stop has not finished, so its background process may still hold it.
-    expect(terminal(item(7, { sessions: [session({ state: 'idle', released: true, releasing: true, provider: 'codex' })] }))).toBeNull();
     expect(labels(item(7, { sessions: [session({ state: 'idle', released: true, releasing: true })] }))).toContain('Stop session');
-    expect(terminal(item(7, { sessions: [session({ state: 'ended', nativeSessionId: null })] }))).toBeNull();
-    expect(terminal(item(7))).toBeNull();
   });
 });
 
 describe('Codex sessions (PRD R22)', () => {
   const codex = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ provider: 'codex', nativeSessionId: 'thread-1', shortId: 'thread-1', ...patch });
-  const terminal = terminalCommand;
 
   it('offers no Open in Codex for an exec run waiting on its question, and names Codex in Delete', () => {
     const waiting = item(7, { sessions: [codex({ state: 'waiting', question: { id: 'q1', text: 'Which?' } })] });
@@ -256,12 +242,6 @@ describe('Codex sessions (PRD R22)', () => {
     expect(offered(item(7, { sessions: [codex({ state: 'ended' })] }), 'delete')?.confirm?.detail).toContain("its worktree and Codex's session files stay");
   });
 
-  it('offers no terminal while the Codex run is in its background process, which has no attach, and codex resume once it ended', () => {
-    expect(terminal(item(7, { sessions: [codex()] }))).toBeNull();
-    expect(terminal(item(7, { sessions: [codex({ state: 'ended' })] }))).toEqual({ type: 'terminal', provider: 'codex', sessionId: 'thread-1', cwd: 'D:/git/widgets', name: 'gh 107', shortId: null, active: false });
-    expect(terminal(item(7, { sessions: [codex({ state: 'idle', released: true })] }))).toMatchObject({ provider: 'codex', active: true });
-  });
-
   it("shows no terminal prompt, and none of Claude's words, while an app-server thread waits on an approval, which the page's card answers", () => {
     expect(startPromptText(item(7, { status: 'running', sessions: [codex({ execution: 'app-server', state: 'waiting', stateDetail: CODEX_APPROVAL })] }))).toEqual([]);
   });
@@ -269,22 +249,13 @@ describe('Codex sessions (PRD R22)', () => {
 
 describe('Code Mode sessions (PRD R95)', () => {
   const held = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ codeMode: true, ...patch });
-  const terminal = terminalCommand;
-  const attach = { type: 'terminal', provider: 'claude', sessionId: 's1', cwd: 'D:/git/widgets', name: 'gh 107', shortId: 'aaaa1111', active: false, codeMode: true };
 
-  it('opens its attach terminal by its Switchboard session ID in every state, starting and ended included', () => {
-    for (const patch of [{ state: 'starting' as const, shortId: null }, {}, { state: 'waiting' as const }, { state: 'idle' as const, releasing: true }, { state: 'ended' as const }]) {
-      expect(terminal(item(7, { status: 'blocked', sessions: [held(patch)] }))).toEqual({ ...attach, shortId: patch.shortId === undefined ? 'aaaa1111' : null });
-    }
-  });
-
-  it('offers Open in terminal, not Open in Claude, on a question, a permission prompt and a start prompt', () => {
+  it('offers no Open in Claude and no main control on a question, a permission prompt and a start prompt', () => {
     for (const stateDetail of [null, PERMISSION_PROMPT, START_PROMPT]) {
       const waiting = item(7, { sessions: [held({ state: 'waiting', stateDetail })] });
 
       expect(labels(waiting)).not.toContain('Open in Claude');
       expect(mainOf(waiting)).toBeNull();
-      expect(terminalCommand(waiting)).toEqual(attach);
     }
   });
 

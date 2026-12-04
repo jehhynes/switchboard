@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import type { PolledTicket } from '@switchboard/core';
 import { createServerApp } from '../../app.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
-import type { PageListGroup } from '../../read-model/pageList.js';
+import type { PageListGroup } from '../../read-model/readModel.js';
 import { closers, fakeCodex, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
 import { until } from '../../test/helpers.js';
 import { PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';

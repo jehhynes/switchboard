@@ -132,6 +132,11 @@ export class Statements {
     return statement;
   }
 
+  /** The rows of `table` whose `column` holds one of `ids`, by `order`, read at once for many work items or tickets. */
+  among(table: string, column: string, ids: readonly (number | string)[], order: string): StoredRow[] {
+    return ids.length === 0 ? [] : (this.prepared(`SELECT * FROM ${table} WHERE ${column} IN (SELECT value FROM json_each(?)) ORDER BY ${order}`).all(JSON.stringify(ids)) as StoredRow[]);
+  }
+
   /** Inserts a row of the stored values, from `writeRow`; its rowid. */
   insert(table: string, params: Record<string, SQLInputValue>): number {
     const keys = Object.keys(params);

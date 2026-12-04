@@ -77,7 +77,7 @@ describe('DoneSearch (PRD R63)', () => {
 
     expect(all.rows.map((row) => row.title)).toEqual(['Quote expiry banner', 'Quote expiry rounding']);
     expect(all.rows.map((row) => row.band)).toEqual([monthBand(start - DAY), monthBand(start - 60 * DAY)]);
-    expect(all.rows[0]).toMatchObject({ key: expect.stringMatching(/^item:\d+$/), ticket: 'gh 102', search: expect.stringContaining('Done') });
+    expect(all.rows[0]).toMatchObject({ workItemId: expect.any(Number) as number, ticket: 'gh 102', search: expect.stringContaining('Done') });
     expect(all.more).toBe(false);
     expect(search.search(store, snapshot, inputs(), 'quote', start - 30 * DAY, 'C:/w').rows.map((row) => row.title)).toEqual(['Quote expiry banner']);
     expect(search.search(store, snapshot, inputs(), 'quote', start, 'C:/w').rows).toEqual([]);

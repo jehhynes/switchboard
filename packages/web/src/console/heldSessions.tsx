@@ -6,7 +6,7 @@ import type { Post } from '../connection/call.js';
 export type HeldSessionsDialog = { kind: 'held'; rows: HeldRow[] | null; busy: boolean; refreshing: boolean; listError: string | null; error: string | null; result: string | null; stopping: HeldRow | null };
 
 
-/** A session in the server's list view (PRD R94). */
+/** A session in the server's read model (PRD R94). */
 /** A row of Held sessions, as the server lists it. */
 export type HeldRow = HeldView;
 
