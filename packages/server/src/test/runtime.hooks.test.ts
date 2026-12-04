@@ -28,7 +28,7 @@ describe('Runtime', () => {
   it('stops a session and reports a failed stop', async () => {
     const { store, holder, source, runtime, activity } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
 
     holder.endFails = 'Access is denied.';
@@ -46,7 +46,7 @@ describe('Runtime', () => {
   it('logs a failed stop of a deleted work item, which has no row to show it (PRD R120)', async () => {
     const { store, holder, source, runtime, activity, logs } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
     const [session] = store.sessions.sessionsFor(1);
 
@@ -127,7 +127,7 @@ describe('Runtime', () => {
   it('runs the Claude Code CLI that sessions.claudePath names, read again after a reload', async () => {
     const { cli, source, runtime, activity } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
 
     await runtime.readRoster();
@@ -136,7 +136,7 @@ describe('Runtime', () => {
     await runtime.readRoster();
 
     source.result = { tickets: [issue('8'), issue('9')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
 
     const triages = cli.calls.filter((call) => call.includes('--json-schema')).map((call) => call[0]);

@@ -57,7 +57,7 @@ describe('a report tool added by registration alone (target-architecture.md § 5
     const tools = withAcme();
     const { store, source, runtime, activity } = setup(undefined, undefined, undefined, undefined, undefined, { reports: tools });
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
 
     expect(store.sessions.session('s1')?.reports).toContain('acme');

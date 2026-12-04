@@ -39,6 +39,7 @@ function setup(cfg: Config = config(), named: Record<string, FakeSource> = {}) {
     activity,
     send: (event) => events.push(event),
     polled: () => polls++,
+    enabledChanged: () => {},
     sleep: (ms) => (ms === REPORT_CHECK_MS ? late.promise : Promise.resolve()),
     log: (line, level) => {
       logs.push(line);
@@ -219,7 +220,8 @@ describe('SourcesService', () => {
   it('leaves out an issue another source stores, logging it once (PRD R44)', async () => {
     const cfg = config();
     cfg.settings.sources['personal'] = { ...cfg.settings.sources['github']! };
-    const { store, source, service, events, logs } = setup(cfg, { personal: new FakeSource() });
+    const personal = new FakeSource();
+    const { store, source, service, events, logs } = setup(cfg, { personal });
     store.work.insertTicket(ticket('personal', '7'));
     source.result = { tickets: [issue('7'), issue('8')] };
 
@@ -229,8 +231,9 @@ describe('SourcesService', () => {
 
     expect(events).toMatchObject([{ type: 'poll', tickets: [issue('8')] }, { type: 'poll', tickets: [issue('8')] }]);
     expect(logs).toEqual(['github: u/7 belongs to personal, so github leaves it out.']);
-    expect(service.byOwner('u/7')).toMatchObject({ owner: 'personal', refusal: null });
-    expect(service.byOwner('u/7').sources.map(([name]) => name)).toEqual(['personal', 'github']);
+    personal.ticketAt = async () => ({ error: 'The owner is unavailable.' });
+    source.ticketAt = async () => { throw new Error('must read the owner first'); };
+    expect(await service.ticketAt('u/7')).toEqual({ error: 'The owner is unavailable.' });
   });
 
   it('drops a read that finishes after its source is turned off', async () => {

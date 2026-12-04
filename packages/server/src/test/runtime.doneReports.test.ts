@@ -28,7 +28,7 @@ describe('Runtime', () => {
   it('leaves a done report open while a fresh read lists the ticket as assigned, and blocks it when the recheck still does, without telling the session (PRD R10)', async () => {
     const { store, source, runtime, activity, recheck } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
 
     expect(await runtime.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
@@ -44,7 +44,7 @@ describe('Runtime', () => {
   it('finishes a done report once the recheck lists the ticket unassigned, or fails to read (mechanics M34)', async () => {
     const { store, source, runtime, activity, recheck } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
 
     await runtime.report({ sessionId: 's1', kind: 'done' });
@@ -56,7 +56,7 @@ describe('Runtime', () => {
 
     const failed = setup();
     failed.source.result = { tickets: [issue('8')] };
-    await failed.runtime.pollSource('github');
+    await failed.runtime.sources.poll('github');
     await failed.activity.settled();
     await failed.runtime.report({ sessionId: 's1', kind: 'done' });
     failed.source.result = { error: 'GitHub is down.' };
@@ -67,7 +67,7 @@ describe('Runtime', () => {
   it('rechecks at startup a done report the server stopped before checking again', async () => {
     const { store, source, runtime, activity, recheck } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
     store.sessions.updateSession('s1', { outcome: 'done' });
     store.sessions.startDoneCheck('s1');
@@ -82,7 +82,7 @@ describe('Runtime', () => {
   it('schedules one recheck for a done report that startup finds again', async () => {
     const { store, source, runtime, activity, recheck } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
     await runtime.report({ sessionId: 's1', kind: 'done' });
     expect(store.sessions.doneCheck('s1')).not.toBeNull();
@@ -99,7 +99,7 @@ describe('Runtime', () => {
     let now = T0;
     const { store, source, runtime, activity, recheck } = setup(config(), () => now);
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
 
     await runtime.report({ sessionId: 's1', kind: 'done' });
@@ -115,7 +115,7 @@ describe('Runtime', () => {
   it('accepts a done report when the second read outlasts REPORT_CHECK_MS', async () => {
     const { store, source, runtime, activity, recheck, late, logs } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
     await runtime.report({ sessionId: 's1', kind: 'done' });
 
@@ -130,14 +130,14 @@ describe('Runtime', () => {
   it('queues the recheck behind a read in flight, and skips it after the server stops', async () => {
     const { store, source, runtime, activity, recheck } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
     await runtime.report({ sessionId: 's1', kind: 'done' });
 
     // A scheduled read still lists the ticket and is in flight when the recheck fires.
     const slow = deferred();
     source.gate = slow.promise;
-    const scheduled = runtime.pollSource('github');
+    const scheduled = runtime.sources.poll('github');
     await vi.waitFor(() => expect(source.polls).toBe(3));
     source.result = { tickets: [] };
     recheck.resolve();
@@ -148,7 +148,7 @@ describe('Runtime', () => {
 
     const stopped = setup();
     stopped.source.result = { tickets: [issue('8')] };
-    await stopped.runtime.pollSource('github');
+    await stopped.runtime.sources.poll('github');
     await stopped.activity.settled();
     await stopped.runtime.report({ sessionId: 's1', kind: 'done' });
     stopped.runtime.stop();
@@ -159,12 +159,12 @@ describe('Runtime', () => {
     // Stopped while the recheck waits behind a read in flight.
     const queued = setup();
     queued.source.result = { tickets: [issue('8')] };
-    await queued.runtime.pollSource('github');
+    await queued.runtime.sources.poll('github');
     await queued.activity.settled();
     await queued.runtime.report({ sessionId: 's1', kind: 'done' });
     const held = deferred();
     queued.source.gate = held.promise;
-    const inFlight = queued.runtime.pollSource('github');
+    const inFlight = queued.runtime.sources.poll('github');
     await vi.waitFor(() => expect(queued.source.polls).toBe(3));
     queued.recheck.resolve();
     await new Promise((done) => setTimeout(done, 0));
@@ -178,7 +178,7 @@ describe('Runtime', () => {
   it('does not read the source again after a done report the read accepts', async () => {
     const { source, runtime, activity, recheck } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
 
     source.result = { tickets: [] };
@@ -192,7 +192,7 @@ describe('Runtime', () => {
   it('finishes on a done report when a fresh read lists the ticket outside the assigned state', async () => {
     const { store, source, runtime, activity } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
 
     source.result = { tickets: [{ ...issue('8'), assigned: false }] };
@@ -204,7 +204,7 @@ describe('Runtime', () => {
   it('accepts a done report when the source read fails', async () => {
     const { store, source, runtime, activity } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
 
     source.result = { error: 'GitHub is down.' };
@@ -212,18 +212,18 @@ describe('Runtime', () => {
     expect(store.work.workItem(1)?.status).toBe('done');
     // One failed read is not yet shown (POLL_FAILURES_SHOWN); the next poll that fails shows it.
     expect(runtime.snapshot().errors.sources).toEqual({});
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     expect(runtime.snapshot().errors.sources).toEqual({ github: 'GitHub is down.' });
   });
   it('accepts a done report unchecked when the source read outlasts the check, and applies reads in order', async () => {
     const { store, source, runtime, activity, logs, late } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
 
     const slow = deferred();
     source.gate = slow.promise;
-    const scheduled = runtime.pollSource('github');
+    const scheduled = runtime.sources.poll('github');
     await vi.waitFor(() => expect(source.polls).toBe(2));
     source.result = { tickets: [] };
     const report = runtime.report({ sessionId: 's1', kind: 'done' });

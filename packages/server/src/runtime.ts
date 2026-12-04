@@ -11,7 +11,7 @@ import type { ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, ResumeLaunch 
 import { CODEX, codexProvider, RetiredExecRunner, AppServer, AppServerRunner } from '@switchboard/codex';
 import type { CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
-import type { FlowAction, FlowEvent, FlowResult, HandledWork, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, StopAction, StopFailure, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
+import type { FlowAction, FlowEvent, FlowResult, HandledWork, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, StopAction, StopFailure, Store, Ticket, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { keptFields } from '@switchboard/core';
 import type { AttachResult, ProviderDeclarations, ProviderKind, Registry, ReportReaders, ReportTool, SessionOps } from '@switchboard/core';
 import { activeSession, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, SESSION_ENDED, sessionName, sessionContract, switchboardFolderOf, triageModel } from '@switchboard/core';
@@ -393,6 +393,7 @@ export class Runtime {
       activity: deps.activity,
       send: (event) => this.send(event),
       polled: () => this.pullRequests.read(),
+      enabledChanged: () => this.wake(),
       sleep: deps.sleep,
       log: deps.log,
     });
@@ -573,27 +574,6 @@ export class Runtime {
     }
 
     this.track('a session is being continued after its usage limit', () => this.continueLimited());
-  }
-
-  /** The sources the operator turned on in the list's header (PRD R3). */
-  enabledSources(): Set<string> {
-    return this.deps.store.enabledSources();
-  }
-
-  /** Turns a configured source on or off and starts or stops its polls; returns why it could not, or null. */
-  setSourceEnabled(name: string, enabled: boolean): string | null {
-    const refused = this.sources.setEnabled(name, enabled);
-
-    if (refused === null) {
-      this.wake();
-    }
-
-    return refused;
-  }
-
-  /** Polls every source that is on now and restarts its poll interval, for More Actions' Refresh sources; returns why it could not, or null. */
-  pollNow(): string | null {
-    return this.sources.pollNow();
   }
 
   /** Startup reconciliation (PRD R43): retry abandoned triage and identify interrupted starts. */
@@ -815,16 +795,6 @@ export class Runtime {
   /** True while any session may be running, so the server stays up for its reports (PRD R43). */
   hasActiveSessions(): boolean {
     return this.deps.store.sessions.activeSessions().length > 0;
-  }
-
-  /** Polls the source unless a read of it is in flight. */
-  async pollSource(name: string): Promise<void> {
-    await this.sources.poll(name);
-  }
-
-  /** A page came to the front: the pull requests are read again, at most every `PULL_REQUESTS_FOCUS_MS` (PRD R92). */
-  refreshPullRequests(): void {
-    this.pullRequests.refresh();
   }
 
   /**
@@ -1263,36 +1233,13 @@ export class Runtime {
       return refuse(`Unknown session ${sessionId}.`);
     }
 
-    let found: { source: string; reader: Source; lookup: TicketLookup } | null = null;
+    const found = await this.sources.ticketAt(url);
 
-    const { sources, refusal } = this.sources.byOwner(url);
-
-    if (refusal !== null) {
-      return refuse(refusal);
+    if ('error' in found) {
+      return refuse(found.error);
     }
 
-    for (const [name, source] of sources) {
-      const lookup = source.ticketAt === undefined ? null : await Promise.race([source.ticketAt(url).catch((error: unknown) => ({ error: String(error) })), this.deps.sleep(REPORT_CHECK_MS).then(() => ({ error: `${name} did not answer within ${REPORT_CHECK_MS / 1000} seconds.` }))]);
-
-      if (lookup !== null) {
-        found = { source: name, reader: source, lookup };
-        break;
-      }
-    }
-
-    if (found === null) {
-      return refuse(`No enabled source has ${url} on its board.`);
-    }
-
-    if ('error' in found.lookup) {
-      return refuse(found.lookup.error);
-    }
-
-    const ticket = found.lookup.ticket;
-
-    if (!ticket.open) {
-      return refuse(`${ticket.ref} is closed.`);
-    }
+    const ticket = found.ticket;
 
     const later = retired();
 
@@ -1321,25 +1268,15 @@ export class Runtime {
       this.refuseReport(sessionId, { kind: 'handled', url, releaseKey }, refused);
       return { refused };
     };
-    const { sources, owner, refusal } = this.sources.byOwner(url);
-    if (refusal !== null) return refuse(refusal);
-    for (const [name, source] of sources) {
-      const result = await this.sources.operation(name, async () => {
-        // The owning source reads its ticket on any board, so a registered issue that left the board can still be released.
-        const lookup = await this.sources.assignmentRead(source, url, name === owner);
-        if (lookup === null) return null;
-        if ('error' in lookup) return refuse(lookup.error);
-        if (this.stopped || this.sources.source(name) !== source) return refuse(`The ${name} source changed during the lookup. Retry the report.`);
-        const retired = nativeSessionId === null ? null : this.retiredCopy(sessionId, nativeSessionId);
-        if (retired !== null) return refuse(retired);
-        if (releaseKey === null && (!lookup.ticket.open || lookup.assignmentKey === null)) return refuse('Registration requires an open ticket assigned to the operator.');
-        const key = releaseKey ?? lookup.assignmentKey!;
-        const { refused } = this.send({ type: 'handled', sessionId, source: name, ...lookup.ticket, url: lookup.ticket.url, key, release: releaseKey !== null, assigned: lookup.assigned });
-        return refused === null ? { assignmentKey: releaseKey === null ? key : null } : { refused };
-      });
-      if (result !== null) return result;
-    }
-    return refuse(`No enabled source has ${url} on its board.`);
+    const result = await this.sources.withAssignment(url, (name, lookup) => {
+      const retired = nativeSessionId === null ? null : this.retiredCopy(sessionId, nativeSessionId);
+      if (retired !== null) return refuse(retired);
+      if (releaseKey === null && (!lookup.ticket.open || lookup.assignmentKey === null)) return refuse('Registration requires an open ticket assigned to the operator.');
+      const key = releaseKey ?? lookup.assignmentKey!;
+      const { refused } = this.send({ type: 'handled', sessionId, source: name, ...lookup.ticket, url: lookup.ticket.url, key, release: releaseKey !== null, assigned: lookup.assigned });
+      return refused === null ? { assignmentKey: releaseKey === null ? key : null } : { refused };
+    });
+    return 'error' in result ? refuse(result.error) : result.value;
   }
 
   /** The reads the report tools' checks use. */
@@ -1452,7 +1389,7 @@ export class Runtime {
       playbooks: [...playbooks],
       settingsError,
       playbookErrors: playbookErrors.map(({ name, error }) => ({ name, error })),
-      enabled: [...this.enabledSources()],
+      enabled: [...this.sources.enabled()],
       ...this.sources.view(),
       pullRequests: this.pullRequests.view(),
       held: this.held.sessions(),

@@ -222,14 +222,14 @@ describe('pull request status for any source', () => {
     const codeHost = new GithubCodeHost((repo) => githubGhPath(cfg.settings.sources, repo), (path) => (paths.push(path), gh));
     const { store, source, runtime, activity } = setup(cfg, () => T0, undefined, undefined, { desk }, { codeHosts: [codeHost] });
 
-    expect(runtime.setSourceEnabled('github', false)).toBeNull();
+    expect(runtime.sources.setEnabled('github', false)).toBeNull();
     desk.result = { tickets: [{ sourceKey: '9', ref: '#9', repo: '', sourceId: null, title: 'Case 9', url: 'https://desk.example.com/case/9', assigned: true, pool: false, sortAt: null, enteredAt: null }] };
-    await runtime.pollSource('desk');
+    await runtime.sources.poll('desk');
     await activity.settled();
     // The case names the pull request in two spellings; it shows once, with its status.
     store.work.addLink({ ticketId: 1, label: 'Fix', target: 'https://github.com/Acme/App/pull/12/files', reportedAt: T0, mentioned: false });
     store.work.addLink({ ticketId: 1, label: 'Pull request #12', target: 'https://github.com/acme/app/pull/12', reportedAt: T0, mentioned: true });
-    await runtime.pollSource('desk');
+    await runtime.sources.poll('desk');
     await activity.settled();
 
     expect(source.polls).toBe(0);

@@ -542,7 +542,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       if (focused) {
         pageTargets.focused(key);
         // A page coming to the front reads the pull requests again (PRD R92).
-        runtime.refreshPullRequests();
+        runtime.pullRequests.refresh();
       }
     },
     stateAdded: () => builder.schedule(),
@@ -713,13 +713,13 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         sourceLabels: Object.fromEntries(plugins.current.all().map((plugin) => [plugin.kind, plugin.label])),
         sourceFields: Object.fromEntries(plugins.current.all().flatMap((plugin) => (plugin.fields === undefined ? [] : [[plugin.kind, plugin.fields]]))),
         inUse: openPlaybooks(runtime),
-        enabled: Object.fromEntries(Object.keys(config.settings.sources).map((name) => [name, runtime.enabledSources().has(name)])),
+        enabled: Object.fromEntries(Object.keys(config.settings.sources).map((name) => [name, runtime.sources.enabled().has(name)])),
       },
     })),
     handleRoute(SETTINGS_CHECK, async ({ settings }) => {
       const draft = await plugins.resolve(pluginPaths(settings, providers) ?? []);
 
-      return { status: 200, body: { issues: [...checkErrors(settings, providers, runtime.enabledSources(), store.work.defaultRepositories(), draft), ...settingsWarnings(settings)] } };
+      return { status: 200, body: { issues: [...checkErrors(settings, providers, runtime.sources.enabled(), store.work.defaultRepositories(), draft), ...settingsWarnings(settings)] } };
     }),
     handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read }): Promise<ReplyTo<typeof SETTINGS_SAVE>> => {
       const moved = movedFrom(read);
@@ -729,7 +729,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       }
 
       const draft = await plugins.resolve(pluginPaths(value, providers) ?? []);
-      const result = saveSettings(configDir, value, version, providers, runtime.enabledSources(), store.work.defaultRepositories(), draft);
+      const result = saveSettings(configDir, value, version, providers, runtime.sources.enabled(), store.work.defaultRepositories(), draft);
 
       if (result.version === null) {
         return { status: 409, body: { errors: result.errors } };
@@ -739,7 +739,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }),
     // The list header's commands (architecture.md § Web page, List header).
     handleRoute(SOURCE_SET, async ({ name, enabled }) => {
-      const why = runtime.setSourceEnabled(name, enabled);
+      const why = runtime.sources.setEnabled(name, enabled);
 
       if (why === null) {
         configChanged();
@@ -747,7 +747,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
       return doneOr(why);
     }),
-    handleRoute(SOURCES_POLL, async () => doneOr(runtime.pollNow())),
+    handleRoute(SOURCES_POLL, async () => doneOr(runtime.sources.pollNow())),
     handleRoute(NOTICE_DISMISS, async (input) => {
       const why = notices.dismiss(allNotices(views()), 'id' in input ? input.id : null);
 

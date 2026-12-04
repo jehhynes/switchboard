@@ -509,7 +509,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const { source, runtime, activity, store } = setup();
 
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
     store.sessions.updateSession('s1', { codeMode: false, launchId: null });
 

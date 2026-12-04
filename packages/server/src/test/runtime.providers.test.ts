@@ -54,7 +54,7 @@ describe('focus (PRD R79)', () => {
     };
     cli.classifyResult = fail('API Error: 529');
 
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
 
     const schema = JSON.parse(cli.calls.find((call) => call[1] === '-p')![5]!);
@@ -76,7 +76,7 @@ describe('focus (PRD R79)', () => {
     source.context = async () => ({ context: 'Issue 7 [ticket]\n### alice, 2026-10-01 [c1]\nPlease fix.', anchors: [{ id: 'ticket', url: ISSUE, page: 'ticket' }, { id: 'c1', url: COMMENT, page: 'ticket' }] });
     cli.classifyResult = focused('c1');
 
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
     expect(runtime.snapshot().workItems[0]).toMatchObject({ status: 'unstarted', playbook: 'dev:develop', playbookChoices: ['dev:develop', 'dev:other'] });
 
@@ -89,7 +89,7 @@ describe('focus (PRD R79)', () => {
     source.result = { tickets: [{ ...issue('7'), url: ISSUE }] };
     cli.classifyResult = focused('c1');
 
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
 
     expect(JSON.parse(cli.calls.find((call) => call[1] === '-p')![5]!).properties).not.toHaveProperty('focus');
@@ -110,16 +110,16 @@ describe('activity since the earlier work item (PRD R80)', () => {
     env.source.context = async () => ({ context: 'Issue 7 text', ...(activityAt === undefined ? {} : { activityAt }) });
     env.cli.classifyResult = ok(JSON.stringify({ subtype: 'success', structured_output: { playbook: 'dev:question' } }));
 
-    await env.runtime.pollSource('github');
+    await env.runtime.sources.poll('github');
     await env.activity.settled();
     env.runtime.send({ type: 'mark-done', workItemId: 1 });
     env.source.result = { tickets: [] };
-    await env.runtime.pollSource('github');
+    await env.runtime.sources.poll('github');
 
     now = T0 + 60 * 60_000;
     env.cli.classifyResult = ok(JSON.stringify({ subtype: 'success', structured_output: { playbook: 'dev:develop' } }));
     env.source.result = { tickets: [issue('7')] };
-    await env.runtime.pollSource('github');
+    await env.runtime.sources.poll('github');
     await env.activity.settled();
 
     return env;
@@ -264,7 +264,7 @@ describe('forks (PRD R78)', () => {
     const fake = forking();
     const { runtime, activity, store, source } = setup(config(), () => T0, { claude: fake.runner, codeMode: fake.runner });
     source.result = { tickets: [issue('8')] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
     store.sessions.updateSession('s1', { codeMode: false, launchId: null });
     await runtime.readRoster();
@@ -447,11 +447,11 @@ describe('ticket reports (PRD R83)', () => {
     expect(await runtime.ticket('s1', 'https://github.com/o/r/issues/9', null, NATIVE)).toEqual({ refused: 'No enabled source has https://github.com/o/r/issues/9 on its board.' });
 
     // The owner of a stored issue answers for it; while it is off, no other source may store the issue again.
-    expect(runtime.setSourceEnabled('personal', false)).toBeNull();
+    expect(runtime.sources.setEnabled('personal', false)).toBeNull();
     source.ticketAt = async () => found();
     expect(await runtime.ticket('s1', URL.toUpperCase().replace('HTTPS://GITHUB.COM', 'https://github.com'), null, NATIVE)).toEqual({ refused: `${URL.toUpperCase().replace('HTTPS://GITHUB.COM', 'https://github.com')} belongs to personal, which is off. Turn it on in the header.` });
     expect(await runtime.handled('s1', URL, null, NATIVE)).toEqual({ refused: `${URL} belongs to personal, which is off. Turn it on in the header.` });
-    expect(runtime.setSourceEnabled('personal', true)).toBeNull();
+    expect(runtime.sources.setEnabled('personal', true)).toBeNull();
     source.ticketAt = async () => ({ error: 'offline' });
     expect(await runtime.ticket('s1', 'https://github.com/o/r/issues/9', null, NATIVE)).toEqual({ refused: 'offline' });
     // Its hook's marker in the Switchboard folder gives its state.
@@ -488,7 +488,7 @@ describe('ticket reports (PRD R83)', () => {
     runtime.send({ type: 'mark-done', workItemId: 1 });
     expect(runtime.snapshot().workItems.map((item) => [item.id, item.reopenable])).toEqual([[1, true]]);
     source.result = { tickets: [{ ...issue('115'), url: URL }] };
-    await runtime.pollSource('github');
+    await runtime.sources.poll('github');
     await activity.settled();
     // Only the ticket's latest work item, once done, can be reopened (PRD R86).
     expect(runtime.snapshot().workItems.map((item) => [item.id, item.moved, item.reopenable])).toEqual([
@@ -529,7 +529,7 @@ describe('ticket reports (PRD R83)', () => {
     store.sessions.updateSession('s1', { nativeSessionId: NATIVE, shortId: '9273f594' });
     // The operator turns the source off while the lookup runs.
     source.ticketAt = async () => {
-      runtime.setSourceEnabled('github', false);
+      runtime.sources.setEnabled('github', false);
       return found();
     };
     expect(await refused()).toBe('The github source changed during the lookup. Send the report again.');
