@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
 import { join, resolve } from 'node:path';
 import { switchboardFolderOf } from '@switchboard/core';
 import { holdServerLock, releaseServerLock } from '@switchboard/server';
@@ -31,6 +32,23 @@ describe('server entry point', () => {
     expect(record()).toBeNull();
   });
 
+  it('reports the server stopped on --stop only once its process has exited, after the request it was still answering', async () => {
+    const first = start('--idle-ms=60000');
+    const found = await recorded();
+    // A request whose body never arrives in full: the stopping server waits up to 5 seconds for it before it exits.
+    const pending = request({ host: '127.0.0.1', port: found.port, method: 'POST', path: '/report', headers: { Authorization: `Bearer ${found.token}`, 'Content-Type': 'application/json', 'Content-Length': '100' } });
+
+    pending.on('error', () => undefined);
+    await new Promise((resolve) => pending.once('socket', (socket) => socket.once('connect', resolve)));
+    pending.write('{');
+
+    const stop = start('--stop').exited;
+    const exitedFirst = await Promise.race([first.exited.then(() => 'server'), stop.then(() => '--stop')]);
+
+    expect(exitedFirst).toBe('server');
+    expect((await stop).stdout).toBe('Stopped the server.\n');
+    pending.destroy();
+  });
   it('creates the --config folder, and records it', async () => {
     const configDir = join(home, 'repo', 'switchboard');
     const first = start('--idle-ms=60000', `--config=${configDir}`);

@@ -6,7 +6,7 @@ import { linkKindRegistry } from '@switchboard/core/linkKinds';
 import { githubLinkKinds } from '@switchboard/github/links';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { ATTACH_TIMEOUT_MS, BUILT_IN_PROVIDERS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, handledBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, registerTitle, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody } from '@switchboard/server';
+import { ATTACH_TIMEOUT_MS, BUILT_IN_PROVIDERS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, handledBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, registerTitle, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody } from '@switchboard/server';
 
 declare const __SWITCHBOARD_VERSION__: string | undefined;
 
@@ -696,9 +696,14 @@ async function main(argv: readonly string[]): Promise<number> {
 
   if (flag(argv, 'stop') !== null) {
     const running = await findServer(home);
-    const stopped = running !== null && (await stopServer(running));
+    const stopped = running === null ? 'refused' : await stopServer(running);
 
-    process.stdout.write(stopped ? 'Stopped the server.\n' : 'No server is running for this Switchboard folder.\n');
+    if (stopped === 'running') {
+      process.stderr.write(`The server (pid ${running!.pid}) agreed to stop but was still running ${STOP_EXIT_MS / 1000} seconds later.\n`);
+      return 1;
+    }
+
+    process.stdout.write(stopped === 'stopped' ? 'Stopped the server.\n' : 'No server is running for this Switchboard folder.\n');
 
     return 0;
   }
