@@ -440,7 +440,7 @@ describe('CodeModeRunner.start', () => {
   });
 
   it('starts a session without Code Mode on its launch\'s first marker, with neither Code Mode nor the direct API, and ignores a Code Mode line (mechanics M148)', async () => {
-    const regular: StartAction = { ...ACTION, withoutCodeMode: true };
+    const regular: StartAction = { ...ACTION, fields: { codeMode: true, withoutCodeMode: true } };
 
     holder.screens.set('sb-1', { head: 'Claude Code v2.1.330\r\n', text: '' });
     onSleep = (now) => {

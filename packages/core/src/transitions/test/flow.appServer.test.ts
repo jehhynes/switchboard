@@ -23,7 +23,7 @@ describe('Codex app-server sessions', () => {
   it('keeps an idle task available for follow-ups and releases it when its work item is done', () => {
     const h = new Harness({settings:settings({sessions:{provider:'codex',installHooks:false}})});
     const action = start(h);
-    expect(action).toMatchObject({provider:'codex',execution:'app-server'});
+    expect(action).toMatchObject({provider:'codex',fields:{execution:'app-server'}});
     expect(h.store.sessions.session('s1')).toMatchObject({execution:'app-server',launchId:'uuid-1',codeMode:false});
     expect(h.act({type:'state-observed',sessionId:'s1',state:'idle',detail:null})).toEqual([]);
     expect(h.store.sessions.session('s1')).toMatchObject({state:'idle',released:false});
@@ -46,7 +46,7 @@ describe('Codex app-server sessions', () => {
   it('starts standalone Codex sessions without Code Mode or hooks, and counts slots only during a turn', () => {
     const h = new Harness({settings:settings({sessions:{provider:'codex',codeMode:false,installHooks:false}})});
     const action = h.act({type:'new-session',repoRoot:'D:/folder'})[0] as Extract<FlowAction,{type:'start-session'}>;
-    expect(action).toMatchObject({provider:'codex',execution:'app-server',prompt:''});
+    expect(action).toMatchObject({provider:'codex',fields:{execution:'app-server'},prompt:''});
     expect(action.contract).not.toContain(' report done ');
     h.act({type:'session-started',sessionId:'s1',nativeSessionId:'thread-1',shortId:'thread-1'});
     expect(usedSlots(liveSessions(h.store))).toBe(0);

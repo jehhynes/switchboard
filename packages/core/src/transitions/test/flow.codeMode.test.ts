@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { itemProvider, launchOptions, MESSAGES } from '../flow.js';
-import { resumesHeld } from '../../list/group.js';
+import { itemProvider, MESSAGES } from '../flow.js';
+import { launchOptions } from '../sessionStart.js';
+import { resumesHeld } from '../../../../claude/src/view.js';
+import { LEGACY_ENDED } from '../../../../claude/src/provider.js';
+import { LEGACY_CODEX_ENDED } from '../../../../codex/src/provider.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
 import { providerSettings, STUB_PROVIDERS } from '../../providers/test/providers.js';
 
@@ -48,7 +51,7 @@ describe('sessions.codeMode (PRD R93)', () => {
     const h = new Harness();
     const start = adhoc(h);
 
-    expect(start).toMatchObject({ provider: 'claude', codeMode: true, withoutCodeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
+    expect(start).toMatchObject({ provider: 'claude', fields: { codeMode: true, withoutCodeMode: true }, nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
     expect(h.store.sessions.session(start.sessionId)).toMatchObject({ codeMode: true, withoutCodeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2', state: 'starting' });
   });
 
@@ -56,7 +59,7 @@ describe('sessions.codeMode (PRD R93)', () => {
     const h = new Harness({ settings: settings({ sessions: { codeMode: true } }) });
     const start = adhoc(h);
 
-    expect(start).toMatchObject({ provider: 'claude', codeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
+    expect(start).toMatchObject({ provider: 'claude', fields: { codeMode: true }, nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
     expect(h.store.sessions.session(start.sessionId)).toMatchObject({ codeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2', shortId: null, state: 'starting' });
   });
 
@@ -65,7 +68,7 @@ describe('sessions.codeMode (PRD R93)', () => {
     const [triage] = h.poll(issue('15619'));
     const setup = only(h.triaged(triage, 'dev:develop'), 'start-session');
 
-    expect(setup).toMatchObject({ kind: 'setup', codeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
+    expect(setup).toMatchObject({ kind: 'setup', fields: { codeMode: true }, nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
   });
 
   it('drops the IDs of a start that failed, so the session cannot be resumed', () => {
@@ -83,7 +86,7 @@ describe('sessions.codeMode (PRD R93)', () => {
     const start = adhoc(h);
 
     expect(start.provider).toBe('codex');
-    expect(start.codeMode).toBeUndefined();
+    expect(start.fields).toEqual({ execution: 'app-server' });
     expect(h.store.sessions.session(start.sessionId)).toMatchObject({ codeMode: false, execution: 'app-server', nativeSessionId: null, launchId: 'uuid-1' });
   });
 
@@ -94,7 +97,7 @@ describe('sessions.codeMode (PRD R93)', () => {
     h.settings = settings({ sessions: { codeMode: false, concurrency: 2 } });
     const second = adhoc(h, 'Second');
 
-    expect(second).toMatchObject({ codeMode: true, withoutCodeMode: true });
+    expect(second).toMatchObject({ fields: { codeMode: true, withoutCodeMode: true } });
     expect(h.store.sessions.session(first)).toMatchObject({ codeMode: true, withoutCodeMode: false, launchId: 'uuid-2' });
     expect(h.store.sessions.session(second.sessionId)).toMatchObject({ codeMode: true, withoutCodeMode: true });
   });
@@ -546,16 +549,16 @@ describe('sessions an earlier server ran in the background (PRD R93)', () => {
     const id = task(h);
 
     // Its background process may still run, so it is stopped.
-    expect(h.act({ type: 'end-legacy' })).toEqual([{ type: 'stop-session', sessionId: id, provider: 'claude', shortId: 'abc12345', reason: 'operator' }]);
-    expect(h.store.sessions.session(id)).toMatchObject({ state: 'ended', released: true, releasing: false, outcome: 'stopped', outcomeDetail: MESSAGES.legacyEnded });
+    expect(h.endLegacy()).toEqual([{ type: 'stop-session', sessionId: id, provider: 'claude', shortId: 'abc12345', reason: 'operator' }]);
+    expect(h.store.sessions.session(id)).toMatchObject({ state: 'ended', released: true, releasing: false, outcome: 'stopped', outcomeDetail: LEGACY_ENDED });
     h.act({ type: 'stop-succeeded', sessionId: id, reason: 'operator', shortId: 'abc12345' });
-    expect(h.store.sessions.session(id)).toMatchObject({ outcome: 'stopped', outcomeDetail: MESSAGES.legacyEnded });
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.legacyEnded });
+    expect(h.store.sessions.session(id)).toMatchObject({ outcome: 'stopped', outcomeDetail: LEGACY_ENDED });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: LEGACY_ENDED });
     expect(resumesHeld(h.store.sessions.session(id)!)).toBe(true);
 
     // A second startup finds nothing more to end.
-    expect(h.act({ type: 'end-legacy' })).toEqual([]);
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.legacyEnded });
+    expect(h.endLegacy()).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: LEGACY_ENDED });
   });
 
   it('keeps an approval waiting, fails a start in flight, and leaves a session whose turn had ended with its work item as it was', () => {
@@ -576,11 +579,11 @@ describe('sessions an earlier server ran in the background (PRD R93)', () => {
     h.report(idle, { kind: 'approval', prompt: '/publish 9', summary: 'Post it', report: null });
     h.act({ type: 'state-observed', sessionId: idle, state: 'idle', detail: null });
 
-    h.act({ type: 'end-legacy' });
-    expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', error: MESSAGES.legacyEnded });
+    h.endLegacy();
+    expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', error: LEGACY_ENDED });
     expect(h.approval(1)).toMatchObject({ prompt: '/publish 7' });
-    expect(h.store.sessions.session(starting)).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: MESSAGES.legacyEnded });
-    expect(h.item(2)).toMatchObject({ status: 'failed', error: MESSAGES.legacyEnded });
+    expect(h.store.sessions.session(starting)).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: LEGACY_ENDED });
+    expect(h.item(2)).toMatchObject({ status: 'failed', error: LEGACY_ENDED });
     expect(h.store.sessions.session(idle)).toMatchObject({ state: 'ended', outcome: null });
     expect(h.item(3)).toMatchObject({ status: 'awaiting-approval', error: null });
   });
@@ -593,7 +596,7 @@ describe('sessions an earlier server ran in the background (PRD R93)', () => {
     h.report(setup, { kind: 'worktree', path: 'D:/git/widgets-wt/15619', branch: '15619-fix' });
     h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null });
     h.store.sessions.updateSession(setup, { released: false, releasing: true });
-    const actions = h.act({ type: 'end-legacy' });
+    const actions = h.endLegacy();
 
     expect(actions.map((action) => action.type)).toEqual(['stop-session', 'start-session']);
     expect(h.item(1).status).toBe('running');
@@ -604,7 +607,7 @@ describe('sessions an earlier server ran in the background (PRD R93)', () => {
 
     failed.act({ type: 'state-observed', sessionId: lone, state: 'idle', detail: null });
     failed.store.sessions.updateSession(lone, { released: false, releasing: true });
-    failed.act({ type: 'end-legacy' });
+    failed.endLegacy();
     expect(failed.item(1)).toMatchObject({ status: 'failed', error: MESSAGES.setupWithoutWorktree });
   });
 
@@ -616,9 +619,9 @@ describe('sessions an earlier server ran in the background (PRD R93)', () => {
     const run = h.started(h.act({ type: 'start', workItemId: 1 })[0], 'thread-1');
 
     h.store.sessions.updateSession(run, { execution: null });
-    h.act({ type: 'end-legacy' });
-    expect(h.store.sessions.session(run)).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: MESSAGES.legacyCodexEnded });
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.legacyCodexEnded });
+    h.endLegacy();
+    expect(h.store.sessions.session(run)).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: LEGACY_CODEX_ENDED });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: LEGACY_CODEX_ENDED });
   });
 
   it('leaves held sessions, Codex sessions and a registered session in the operator\'s window alone', () => {
@@ -636,8 +639,8 @@ describe('sessions an earlier server ran in the background (PRD R93)', () => {
     codex.triaged(triage, 'dev:question');
     const thread = codex.started(codex.act({ type: 'start', workItemId: 1 })[0], 'thread-1');
 
-    h.act({ type: 'end-legacy' });
-    codex.act({ type: 'end-legacy' });
+    h.endLegacy();
+    codex.endLegacy();
     expect(h.store.sessions.session(id)).toMatchObject({ state: 'running' });
     expect(h.store.sessions.sessionByNativeId('operator-native')).toMatchObject({ state: 'running', external: true });
     expect(h.store.sessions.session(again)).toMatchObject({ state: 'running', outcome: null });

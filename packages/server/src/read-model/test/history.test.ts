@@ -33,7 +33,7 @@ class Run {
   #sessions = 0;
 
   send(event: FlowEvent): void {
-    this.store.transaction(() => handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
+    this.store.transaction(() => handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
   }
 
   history(): TicketHistory {
@@ -106,7 +106,7 @@ describe('History model', () => {
   it('says when a schedule came due and when its open run kept it from making another (PRD R82)', () => {
     const store = Store.open(':memory:');
     const settings: Settings = { ...SETTINGS, schedules: { cleanup: { playbook: 'dev:question', repoRoot: 'D:/git/widgets', every: 'day', day: null, at: 10 * 60 } } };
-    const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', prepare: () => claudeLaunch(settings, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
+    const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', prepare: () => claudeLaunch(settings, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
 
     tick(T0);
     tick(T0 + 61 * MINUTE);
@@ -124,7 +124,7 @@ describe('History model', () => {
     const cleanup = { playbook: 'dev:question', repoRoot: 'D:/git/widgets', every: 'day' as const, day: null, at: 10 * 60 };
     const tick = (now: number, schedules: Settings['schedules']) => {
       const settings: Settings = { ...SETTINGS, schedules };
-      store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', prepare: () => claudeLaunch(settings, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
+      store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', prepare: () => claudeLaunch(settings, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
     };
 
     tick(T0, { cleanup });

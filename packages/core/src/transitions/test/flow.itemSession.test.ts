@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { NEEDS_HOOKS } from '../flow.js';
+import { NEEDS_HOOKS } from '../../../../claude/src/provider.js';
 import { Harness, issue, settings } from './flowHarness.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
@@ -33,7 +33,7 @@ describe("New session in this work item… in a work item (architecture.md § We
     const before = h.item(1);
     const start = only(h.act({ type: 'item-session', workItemId: 1, prompt: '  Why did the build fail?  ' }), 'start-session');
 
-    expect(start).toMatchObject({ workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets-wt/15619', name: 'switchboard · dev:develop · github 15619', codeMode: true });
+    expect(start).toMatchObject({ workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets-wt/15619', name: 'switchboard · dev:develop · github 15619', fields: { codeMode: true } });
     expect(start.prompt).toContain('Why did the build fail?');
     expect(start.prompt).not.toContain('/sb-plan');
     expect(h.store.sessions.sessionsFor(1).map((one) => one.id)).toEqual([setup, task, start.sessionId]);
@@ -53,13 +53,13 @@ describe("New session in this work item… in a work item (architecture.md § We
 
     expect(stop).toMatchObject({ type: 'stop-session', sessionId: 's1', provider: 'codex' });
 
-    expect(same).toMatchObject({ provider: 'codex', execution: 'app-server', cwd: 'D:/scratch', name: '' });
+    expect(same).toMatchObject({ provider: 'codex', fields: { execution: 'app-server' }, cwd: 'D:/scratch', name: '' });
     expect(same.prompt).toContain('Start over');
     h.store.sessions.updateSession(same.sessionId, { state: 'idle' });
 
     const other = h.act({ type: 'item-session', workItemId: 1, prompt: 'Now in Claude', provider: 'claude' }).find((action) => action.type === 'start-session') as Extract<FlowAction, { type: 'start-session' }>;
 
-    expect(other).toMatchObject({ provider: 'claude', codeMode: true, cwd: 'D:/scratch' });
+    expect(other).toMatchObject({ provider: 'claude', fields: { codeMode: true }, cwd: 'D:/scratch' });
     expect(h.store.sessions.sessionsFor(1).map((one) => one.provider)).toEqual(['codex', 'codex', 'claude']);
     // The conversation stays a conversation: no done report, as its first session.
     expect(h.store.sessions.session(other.sessionId)!.reports).not.toContain('done');

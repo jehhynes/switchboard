@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ClaudeReportPorts } from '../reports.js';
 import type { MarkerReading, Session, SessionRunner, StopAction, StopFailure } from '@switchboard/core';
 import { claudeProvider, claudeStopTarget } from '../../provider.js';
+import type { ClaudeRunnerPorts } from '../../provider.js';
 import type { HeldResumePorts } from '../heldResume.js';
 import { INPUT_SETTLE_MS } from '../heldStop.js';
 import type { ClaudeStopPorts } from '../heldStop.js';
@@ -58,7 +59,7 @@ function claude(stored: Session | null, activity: Activity = { clients: 0, lastI
     now: () => NOW,
     log: (line) => logs.push(line),
   };
-  const provider = claudeProvider({ exec: vi.fn(), settingsPath: '', foreign: () => false, held: {} as HeldResumePorts, stops, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts, markers: {} as Omit<MarkerWatchPorts, 'read'>, reports: {} as ClaudeReportPorts });
+  const provider = claudeProvider({ exec: vi.fn(), settingsPath: '', foreign: () => false, held: {} as HeldResumePorts, stops, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts, markers: {} as Omit<MarkerWatchPorts, 'read'>, reports: {} as ClaudeReportPorts, runners: { held, background, nodePath: () => 'node' } as unknown as ClaudeRunnerPorts });
   const stop = (action: StopAction) => provider.stop(action, async (failure) => void settled.push(failure));
 
   return { provider, stop, sessions, ends, settled, logs, reserved, typing, markers, held, background };

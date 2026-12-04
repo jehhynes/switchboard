@@ -25,7 +25,7 @@ export interface SnapshotInputs {
   /** The pids the resume guard last found per session (PRD R95). */
   guarded: Array<[string, number[]]>;
   nodeError: string | null;
-  hookErrors: Record<Provider, string | null>;
+  hookErrors: Record<string, string | null>;
   sourceErrors: Record<string, string>;
   /** Each source kind's plugin label. */
   kinds: Record<string, { label: string; icon?: SourceIcon }>;
@@ -167,7 +167,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
   const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
     const pids = latest === undefined ? undefined : guarded.get(latest.id);
 
-    return pids === undefined || latest?.codeMode !== true || latest.state !== 'ended' || (latest.lastTree?.length ?? 0) === 0 ? {} : { leftovers: pids };
+    return pids === undefined || latest?.state !== 'ended' || (latest.lastTree?.length ?? 0) === 0 ? {} : { leftovers: pids };
   };
   // Returned counts earlier work items with the same playbook, or one it is a return of, that started a session.
   const returned = (others: WorkItem[], playbook: string | null, ticket: Ticket) => {

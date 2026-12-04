@@ -3,7 +3,7 @@ import type { FlowEvent, Playbook, Settings, TicketHistory } from '@switchboard/
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_SETTINGS, MESSAGES, Store, handle, parsePlaybook, reportTools } from '@switchboard/core';
-import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
+import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeLegacy, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { historyView } from '../history.js';
 import type { HistoryView } from '../history.js';
@@ -48,9 +48,20 @@ class Run {
 
   send(event: FlowEvent): void {
     this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
     );
     this.now += MINUTE;
+  }
+
+  /** The server's start: Claude ends the active sessions it no longer runs. */
+  endLegacy(): void {
+    const sessions = this.store.sessions.activeSessions().flatMap((session) => {
+      const end = claudeLegacy(session);
+
+      return end === null ? [] : [{ sessionId: session.id, ...end }];
+    });
+
+    this.send({ type: 'end-legacy', sessions });
   }
 
   views(): unknown[] {
@@ -395,7 +406,7 @@ function observationRun(): Run {
   run.send({ type: 'resumed', sessionId: 's3', launchId: 'launch-2' });
   run.send({ type: 'session-ended', sessionId: 's3', cause: MESSAGES.holderStopped });
   run.send({ type: 'poll-failed', source: 'github', error: 'Bad credentials' });
-  run.send({ type: 'end-legacy' });
+  run.endLegacy();
 
   return run;
 }
@@ -484,7 +495,7 @@ describe('History of recorded runs', () => {
     run.send({ type: 'item-session', workItemId: 1, prompt: 'And the inbox?' });
     run.send({ type: 'item-session', workItemId: 1, prompt: 'Again?' });
     run.store.sessions.updateSession('s2', { codeMode: false });
-    run.send({ type: 'end-legacy' });
+    run.endLegacy();
     // A resume's launch, and a release asked or cancelled, change nothing History shows, so they store no event.
     run.send({ type: 'resuming', sessionId: 's2', launchId: 'launch-2' });
     run.send({ type: 'idle-release', sessionId: 's1' });

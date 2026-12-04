@@ -480,7 +480,7 @@ export class CodeModeRunner implements SessionRunner {
 
     const nativeSessionId = action.nativeSessionId ?? this.newId();
     const launchId = action.launchId ?? this.newId();
-    const codeMode = action.withoutCodeMode !== true;
+    const codeMode = action.fields?.withoutCodeMode !== true;
     const args = codeModeStartArgs(action, nativeSessionId, codeMode);
     const owner = this.owner(action.sessionId, action.workItemId, nativeSessionId);
     const spawned = await this.spawn(owner, `${action.name} ${nativeSessionId}`, args, action.cwd, launchId, artifactsDir(action.cwd, action.workItemId), codeMode);

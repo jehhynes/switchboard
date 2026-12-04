@@ -168,8 +168,7 @@ describe('triage', () => {
       name: 'switchboard · dev:question · github 1',
       permissionMode: 'plan',
       model: 'opus',
-      codeMode: true,
-      withoutCodeMode: true,
+      fields: { codeMode: true, withoutCodeMode: true },
       nativeSessionId: 'uuid-1',
       launchId: 'uuid-2',
     });

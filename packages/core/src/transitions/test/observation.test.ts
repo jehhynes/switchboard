@@ -42,10 +42,10 @@ describe('a held session whose process is gone (PRD R94)', () => {
     ]);
   });
 
-  it('fails a starting session’s start, keeps a finished turn’s work item, and leaves a session the server does not hold to its roster', () => {
+  it('leaves a starting session to its start’s failure, keeps a finished turn’s work item, and leaves a session the server does not hold to its roster', () => {
     const event = { type: 'session-ended', sessionId: 's1', cause: CAUSE } as const;
 
-    expect(sessionEnded({ session: session({ state: 'starting' }), holding: KEPT, item: item(), approval: null }, event, NOW)).toEqual([{ type: 'start-failed', sessionId: 's1', cause: CAUSE }]);
+    expect(sessionEnded({ session: session({ state: 'starting' }), holding: KEPT, item: item(), approval: null }, event, NOW)).toEqual([]);
     expect(sessionEnded({ session: session({ state: 'idle' }), holding: KEPT, item: item(), approval: null }, event, NOW)).toEqual([
       { type: 'session', sessionId: 's1', patch: { state: 'ended', stateAt: NOW, stateDetail: null, endedAt: NOW, released: true, releasing: false, question: null } },
     ]);

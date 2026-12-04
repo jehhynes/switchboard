@@ -1,0 +1,209 @@
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { registry } from '@switchboard/core';
+import type { FlowEvent, ProviderKind, Reconciled, Session, StartAction, StartResult, StopFailure } from '@switchboard/core';
+import { SessionStarts } from '../sessionStarts.js';
+
+const session = (id: string, patch: Partial<Session> = {}): Session => ({ id, workItemId: 1, provider: 'acme', state: 'starting', shortId: null, ...patch }) as Session;
+const action = (patch: Partial<StartAction> = {}): StartAction =>
+  ({ type: 'start-session', sessionId: 's1', workItemId: 1, kind: 'task', provider: 'acme', cwd: 'D:/scratch', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, ...patch }) as StartAction;
+
+/** A provider whose start, reconcile and legacy ends a test sets; its stop records each target and settles it. */
+function provider(patch: Partial<ProviderKind> = {}) {
+  const stops: unknown[] = [];
+  const kind = {
+    start: vi.fn(async (): Promise<StartResult> => ({ shortId: 'short-1', nativeSessionId: 'native-1' })),
+    reconcile: vi.fn(async (): Promise<Reconciled[]> => []),
+    stopTarget: (stored: Session) => ({ sessionId: stored.id, provider: stored.provider, shortId: stored.shortId }),
+    stop: async (target: unknown, settle: (failure: StopFailure | null) => Promise<void>) => {
+      stops.push(target);
+      await settle(null);
+    },
+    ...patch,
+  };
+
+  return { kind, stops };
+}
+
+/** SessionStarts over stored sessions and the providers given, recording what it sends, logs and writes. */
+function starts(stored: Session[], providers: Record<string, ReturnType<typeof provider>['kind']>) {
+  const sessions = new Map(stored.map((one) => [one.id, one]));
+  const sent: FlowEvent[] = [];
+  const logs: string[] = [];
+  const errors: Array<[number, unknown]> = [];
+  const state = { stopped: false };
+  const registered = registry<ProviderKind>();
+
+  for (const [id, kind] of Object.entries(providers)) registered.add(id, kind as unknown as ProviderKind);
+
+  const subject = new SessionStarts({
+    providers: registered,
+    sessions: { session: (id) => sessions.get(id) ?? null, activeSessions: () => [...sessions.values()].filter((one) => one.state !== 'ended') },
+    work: { updateWorkItem: (id, patch) => void errors.push([id, patch]) },
+    send: (event) => void sent.push(event),
+    stopped: () => state.stopped,
+    changed: () => {},
+    log: (line) => void logs.push(line),
+  });
+
+  return { subject, sessions, sent, logs, errors, state };
+}
+
+describe('SessionStarts.start (PRD R22, R41, R120)', () => {
+  it('sends what the provider started, with its launch and the prompt it waits on', async () => {
+    const acme = provider({ start: vi.fn(async () => ({ shortId: 'short-1', nativeSessionId: 'native-1', launchId: 'launch-1', startPrompt: 'Trust this folder?' })) });
+    const { subject, sent } = starts([session('s1')], { acme: acme.kind });
+
+    await subject.start(action());
+
+    expect(acme.kind.start).toHaveBeenCalledWith(action());
+    expect(sent).toEqual([{ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'short-1', startPrompt: 'Trust this folder?', launchId: 'launch-1' }]);
+  });
+
+  it('fails a start without the clone its folder names, one in a provider not registered, and one whose provider throws or refuses', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'switchboard-starts-'));
+    const throwing = provider({ start: vi.fn(() => Promise.reject(new Error('The holder record is unreadable.'))) });
+    const refusing = provider({ start: vi.fn(async () => ({ error: 'No such model.' })) });
+    const { subject, sent } = starts([session('s1'), session('s2', { provider: 'refusing' })], { acme: throwing.kind, refusing: refusing.kind });
+
+    try {
+      await subject.start(action({ cwd: root, clone: 'acme/widgets' }));
+      mkdirSync(join(root, '.git'));
+      await subject.start(action({ cwd: root, clone: 'acme/widgets', provider: 'gone' }));
+      await subject.start(action());
+      await subject.start(action({ sessionId: 's2', provider: 'refusing' }));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+
+    expect(sent).toEqual([
+      { type: 'session-start-failed', sessionId: 's1', message: `No clone of acme/widgets at ${root}.` },
+      { type: 'session-start-failed', sessionId: 's1', message: 'The session could not start: gone is not a provider.' },
+      { type: 'session-start-failed', sessionId: 's1', message: 'The session could not start: The holder record is unreadable.' },
+      { type: 'session-start-failed', sessionId: 's2', message: 'No such model.' },
+    ]);
+    expect(throwing.kind.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts nothing for a session Delete removed first, and ends one Delete removed during its start by the target read before it', async () => {
+    let finish: (result: StartResult) => void = () => {};
+    const acme = provider({ start: vi.fn(() => new Promise<StartResult>((done) => (finish = done))) });
+    const { subject, sessions, sent, logs } = starts([session('s1', { shortId: 'early' })], { acme: acme.kind });
+
+    await subject.start(action({ sessionId: 'gone' }));
+    expect(logs).toEqual(['session gone was not started: its work item was deleted first']);
+    expect(acme.kind.start).not.toHaveBeenCalled();
+
+    const started = subject.start(action());
+    sessions.delete('s1');
+    finish({ shortId: 'short-1', nativeSessionId: 'native-1' });
+    await started;
+
+    expect(acme.stops).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'acme', shortId: 'short-1', reason: 'operator' }]);
+    expect(logs.at(-1)).toBe('session s1 started after its work item was deleted; ended it');
+    expect(sent).toEqual([]);
+  });
+
+  it('keeps a start its provider could not confirm starting, with why on its work item, and asks the provider again at the next retry (PRD R43)', async () => {
+    const acme = provider({
+      start: vi.fn(async () => ({ shortId: 'short-1', nativeSessionId: 'native-1', pending: 'The holder did not confirm the start.' })),
+      reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, started: { shortId: 'short-1', nativeSessionId: 'native-1' } }))),
+    });
+    const { subject, sent, errors } = starts([session('s1')], { acme: acme.kind });
+
+    expect(subject.retry()).toBeNull();
+    await subject.start(action());
+
+    expect(sent).toEqual([]);
+    expect(errors).toEqual([[1, { error: 'The holder did not confirm the start.' }]]);
+    expect(subject.unsettled('s1')).toBe(true);
+
+    await subject.retry();
+    expect(acme.kind.reconcile).toHaveBeenCalledWith([session('s1')]);
+    expect(sent).toEqual([{ type: 'session-started', sessionId: 's1', shortId: 'short-1', nativeSessionId: 'native-1' }]);
+    expect(subject.unsettled('s1')).toBe(false);
+    expect(subject.retry()).toBeNull();
+  });
+});
+
+describe('SessionStarts at the server start (PRD R43, R93, R107)', () => {
+  it('ends the sessions each provider no longer runs, then settles through each provider only the starts the stopped server left', async () => {
+    const stored = [session('s1', { state: 'running' }), session('s2'), session('s3', { provider: 'other' })];
+    const started: { into: Map<string, Session> | null } = { into: null };
+    const legacy = provider({
+      legacy: (one: Session) => {
+        // The legacy end frees a slot, and the session started in it is this server's own.
+        started.into?.set('s4', session('s4', { provider: 'other' }));
+        return one.id === 's1' ? { cause: 'No longer run.', stop: true } : null;
+      },
+    });
+    const other = provider({ reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, failed: 'The server stopped while the session was starting.' }))) });
+    const { subject, sessions, sent } = starts(stored, { acme: legacy.kind, other: other.kind });
+    started.into = sessions;
+
+    await subject.startup();
+
+    expect(sent).toEqual([
+      { type: 'end-legacy', sessions: [{ sessionId: 's1', cause: 'No longer run.', stop: true }] },
+      { type: 'session-start-failed', sessionId: 's3', message: 'The server stopped while the session was starting.' },
+    ]);
+    expect(legacy.kind.reconcile).toHaveBeenCalledWith([stored[1]]);
+    expect(other.kind.reconcile).toHaveBeenCalledWith([stored[2]]);
+  });
+
+  it('ends a session of a provider not registered unless it is the operator\'s, and runs the flow even with nothing to end, so waiting work starts', async () => {
+    const stored = [session('s1', { provider: 'gone', state: 'running' }), session('s2', { provider: 'gone', external: true }), session('s3', { provider: 'gone', registered: true })];
+    const { subject, sent } = starts(stored, { acme: provider().kind });
+
+    await subject.startup();
+    expect(sent).toEqual([{ type: 'end-legacy', sessions: [{ sessionId: 's1', cause: 'gone is not a provider, so Switchboard ended this session.', stop: false }] }]);
+
+    const empty = starts([session('s1', { state: 'running' })], { acme: provider().kind });
+
+    await empty.subject.startup();
+    expect(empty.sent).toEqual([{ type: 'end-legacy', sessions: [] }]);
+  });
+
+  it("applies each provider's answer as it comes, neither waiting for a slower provider nor lost when another fails", async () => {
+    let answer: (results: Reconciled[]) => void = () => {};
+    const slow = provider({ reconcile: vi.fn(() => new Promise<Reconciled[]>((done) => (answer = done))) });
+    const quick = provider({ reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, failed: 'Gone.' }))) });
+    const failing = provider({ reconcile: vi.fn(() => Promise.reject(new Error('The daemon is not answering.'))) });
+    const stored = [session('s1'), session('s2', { provider: 'quick' }), session('s3', { provider: 'failing' })];
+    const { subject, sent } = starts(stored, { acme: slow.kind, quick: quick.kind, failing: failing.kind });
+
+    const settled = subject.reconcile(stored);
+    await expect(settled).rejects.toThrow('The daemon is not answering.');
+    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's2', message: 'Gone.' }]);
+
+    answer([{ sessionId: 's1', failed: 'Lost.' }]);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(sent).toEqual([
+      { type: 'session-start-failed', sessionId: 's2', message: 'Gone.' },
+      { type: 'session-start-failed', sessionId: 's1', message: 'Lost.' },
+    ]);
+  });
+
+  it('shows a start it cannot settle yet once per reason, drops a result for a session no longer starting, and sends nothing once the server stopped', async () => {
+    const answers: Reconciled[][] = [
+      [{ sessionId: 's1', pending: 'The holder is not answering.', attention: true }, { sessionId: 's2', started: { shortId: 'short-2', nativeSessionId: 'native-2' } }],
+      [{ sessionId: 's1', pending: 'The holder is not answering.' }],
+      [{ sessionId: 's1', failed: 'Gone.' }],
+    ];
+    const acme = provider({ reconcile: vi.fn(async () => answers.shift()!) });
+    const { subject, sessions, sent, logs, state } = starts([session('s1'), session('s2', { state: 'ended' })], { acme: acme.kind });
+
+    await subject.reconcile([...sessions.values()]);
+    await subject.retry();
+
+    expect(sent).toEqual([{ type: 'session-start-pending', sessionId: 's1', message: 'The holder is not answering.' }]);
+    expect(logs).toEqual(['session s1 left starting by the server that stopped is not settled yet: The holder is not answering.']);
+
+    state.stopped = true;
+    await subject.retry();
+    expect(sent).toHaveLength(1);
+    expect(subject.unsettled('s1')).toBe(true);
+  });
+});

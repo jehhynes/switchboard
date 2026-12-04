@@ -76,7 +76,7 @@ describe('standalone interactive sessions', () => {
 
   it('holds Claude without Code Mode while it is off, and refuses it without hooks before creating an item', () => {
     const h = new Harness();
-    expect(h.act({ type: 'new-session', repoRoot: 'D:/git/switchboard', provider: 'claude' })).toMatchObject([{ type: 'start-session', codeMode: true, withoutCodeMode: true }]);
+    expect(h.act({ type: 'new-session', repoRoot: 'D:/git/switchboard', provider: 'claude' })).toMatchObject([{ type: 'start-session', fields: { codeMode: true, withoutCodeMode: true } }]);
     const hooks = new Harness({ settings: settings({ sessions: { codeMode: true, installHooks: false } }) });
     expect(hooks.send({ type: 'new-session', repoRoot: 'D:/git/switchboard', provider: 'claude' }).refused).toContain('Install hooks');
     expect(hooks.store.work.workItemsWithStatus('running')).toHaveLength(0);

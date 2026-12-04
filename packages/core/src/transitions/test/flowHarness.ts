@@ -103,8 +103,19 @@ export class Harness {
 
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (provider) => this.prepare(provider), stopTarget: (session) => BUILT_IN_SESSIONS[session.provider]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(PROVIDERS, session), providerSettings, instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (provider) => this.prepare(provider), providerRefusal: (provider) => (BUILT_IN_SESSIONS[provider] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (provider) => BUILT_IN_SESSIONS[provider]?.interactiveRefusal?.(this.settings.sessions.installHooks) ?? null, stopTarget: (session) => BUILT_IN_SESSIONS[session.provider]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(PROVIDERS, session), providerSettings, instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id) }),
     );
+  }
+
+  /** The server's start: ends the active sessions the built-in providers no longer run, as the server asks them; none sends nothing. */
+  endLegacy(): FlowAction[] {
+    const sessions = this.store.sessions.activeSessions().flatMap((session) => {
+      const end = BUILT_IN_SESSIONS[session.provider]?.legacy?.(session) ?? null;
+
+      return end === null ? [] : [{ sessionId: session.id, ...end }];
+    });
+
+    return sessions.length === 0 ? [] : this.act({ type: 'end-legacy', sessions });
   }
 
   /** Sends an event that must not be refused, returning its actions. */

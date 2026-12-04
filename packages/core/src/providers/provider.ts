@@ -1,9 +1,9 @@
 import type { ClassifyInput, ClassifyResult } from './classifier.js';
 import type { Field } from '../settings/field.js';
-import type { Session } from '../model.js';
+import type { ProviderFields, Session } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { Settings } from '../settings/settings.js';
-import type { Observations, StopAction, StopFailure } from './runner.js';
+import type { Observations, Reconciled, StartAction, StartResult, StopAction, StopFailure } from './runner.js';
 
 /** A provider as the web page draws it: its ID, its name, and its mark as SVG path data in a 24 by 24 box, drawn in the text colour. */
 export interface ProviderDescriptor {
@@ -20,14 +20,12 @@ export interface ModelChoice {
 
 /**
  * What a provider chooses for a new session before it starts: stored with the session and sent with its start, so a server restarted during the
- * start finds it (PRD R93). Only the provider's own runner reads it.
+ * start finds it (PRD R93). `fields` is the provider's own record of how it runs the session, which only the provider reads.
  */
 export interface SessionLaunch {
   nativeSessionId?: string;
   launchId?: string;
-  codeMode?: true;
-  withoutCodeMode?: true;
-  execution?: 'app-server';
+  fields?: ProviderFields;
 }
 
 /** What a provider's sessions are told about asking the operator and the conversation view (PRD R23, R70, R103). */
@@ -176,8 +174,6 @@ export interface SessionOps {
   resume?(): Promise<string | null>;
   /** A client outside Switchboard resumed the ended session, as Open in terminal does, so Switchboard follows it (PRD R107). */
   resumedElsewhere?(): void;
-  /** A roster read found the ended session running under its launch, as after a stopped server resumed it, so Switchboard holds it again (PRD R95). */
-  revive?(): void;
   /** Starts the terminal the Console shows for the session when the holder holds no live one; rejects with why not (PRD R107). */
   openConsole?(): Promise<void>;
   /** Ends the session's Console terminal, if the holder holds one, without ending the session. */
@@ -187,6 +183,12 @@ export interface SessionOps {
    * to take it. Every caller may report for a session without it.
    */
   authorizeReport?(environment: Readonly<Record<string, string>>): string | null;
+}
+
+/** Why a session an earlier server ran ends at the server's start, and whether its process is stopped (`ProviderKind.legacy`). */
+export interface LegacyEnd {
+  cause: string;
+  stop: boolean;
 }
 
 /** A live session a provider found to register (PRD R81). */
@@ -243,6 +245,26 @@ export interface ProviderKind extends ProviderDeclaration {
   classify(input: ClassifyInput, settings: Settings): Promise<ClassifyResult>;
   /** Its choices for a new session, with `newUuid` for the IDs it picks; no side effect. */
   prepare(settings: Settings, newUuid: () => string): SessionLaunch;
+  /**
+   * Starts a session with what `prepare` chose and resolves once it runs. A start that may have run without confirmation resolves `pending` and never
+   * an error, so it is not retried while it may run; the server fails a start that throws (PRD R41, R93).
+   */
+  start(action: StartAction): Promise<StartResult>;
+  /**
+   * Settles its sessions a server that stopped left in flight, without sending a prompt again (PRD R43): a `starting` one, and an ended one a read
+   * found running again under its stored launch, which it holds again before it first awaits, since the roster read that found it does not wait
+   * (PRD R95). It answers for the starting ones only.
+   */
+  reconcile(sessions: Session[]): Promise<Reconciled[]>;
+  /** Installs Switchboard's hooks for it, and has its CLI trust them where it must; the error to show, or null. None when it has no hooks. */
+  installHooks?(): Promise<string | null>;
+  /** Why an interactive session cannot start in it now, such as while Install hooks is off (`installHooks`); null when it can. */
+  interactiveRefusal?(installHooks: boolean): string | null;
+  /**
+   * At the server's start: why an active session an earlier server ran in a way this one no longer runs ends now, since nothing observes it, and
+   * whether its process is stopped; null for a session it still runs (PRD R93, R107).
+   */
+  legacy?(session: Session): LegacyEnd | null;
   instructions: ProviderInstructions;
   /**
    * What its session-start hook gives the session again after a compaction or a resume (PRD R23): for `session`, the session of it that

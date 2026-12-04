@@ -431,7 +431,7 @@ export function fakeRunner(overrides: Partial<SessionRunner> = {}): SessionRunne
   return {
     start: async (action) => {
       starts.push(action.sessionId);
-      return { shortId: `${action.sessionId}-short`, nativeSessionId: `${action.sessionId}-native`, ...(action.codeMode === true ? { launchId: `${action.sessionId}-launch` } : {}) };
+      return { shortId: `${action.sessionId}-short`, nativeSessionId: `${action.sessionId}-native`, ...(action.fields?.codeMode === true ? { launchId: `${action.sessionId}-launch` } : {}) };
     },
     observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) }),
     markers: () => new Map(),

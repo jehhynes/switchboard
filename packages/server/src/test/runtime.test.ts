@@ -2,9 +2,9 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFi
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { ExternalSessionRunner, MARKER_MS, MARKER_WATCH_RETRY_MS, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
+import { ExternalSessionRunner, LEGACY_ENDED, MARKER_MS, MARKER_WATCH_RETRY_MS, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
-import { RetiredExecRunner } from '@switchboard/codex';
+import { LEGACY_CODEX_ENDED, RetiredExecRunner } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
@@ -401,6 +401,66 @@ describe('Runtime', () => {
 
     expect(reconciled).toEqual([['s1']]);
     expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed' });
+  });
+
+  it("settles at startup the starts a stopped server left, Claude's and Codex's, each through the runner that started it (PRD R43)", async () => {
+    const reconciled: Record<string, string[]> = {};
+    const settles = (runner: string): SessionRunner['reconcile'] => async (sessions) => {
+      reconciled[runner] = sessions.map((session) => session.id);
+      return sessions.map((session) => ({ sessionId: session.id, started: { shortId: `${session.id}-confirmed`, nativeSessionId: `${session.id}-native` } }));
+    };
+    const codeMode = fakeRunner({ reconcile: settles('codeMode') });
+    const codexAppServer = fakeRunner({ reconcile: settles('codexAppServer') });
+    const { store, runtime, activity } = setup(config(), () => T0, { codeMode, codexAppServer });
+
+    runtime.send({ type: 'adhoc', prompt: 'Claude work', repoRoot: 'D:/git/widgets', start: true, provider: 'claude' });
+    runtime.send({ type: 'adhoc', prompt: 'Codex work', repoRoot: 'D:/git/widgets', start: true, provider: 'codex' });
+    await activity.settled();
+    // The server stopped before either start returned: the Claude session keeps the IDs stored before its spawn, and the Codex one the thread ID and
+    // short ID its runner stores together once the daemon creates the thread.
+    store.sessions.updateSession('s1', { state: 'starting', shortId: null });
+    store.sessions.updateSession('s2', { state: 'starting', nativeSessionId: 's2-thread', shortId: 's2-thread' });
+    const before = { claude: store.sessions.session('s1')!, codex: store.sessions.session('s2')! };
+
+    await runtime.startup();
+
+    expect(reconciled).toEqual({ codeMode: ['s1'], codexAppServer: ['s2'] });
+    expect(store.sessions.session('s1')).toMatchObject({ provider: 'claude', state: 'running', shortId: 's1-confirmed', nativeSessionId: 's1-native', launchId: before.claude.launchId, codeMode: true });
+    expect(store.sessions.session('s2')).toMatchObject({ provider: 'codex', state: 'running', shortId: 's2-confirmed', nativeSessionId: 's2-native', launchId: before.codex.launchId, execution: 'app-server' });
+    expect(before.claude.launchId).not.toBeNull();
+    expect(before.codex.launchId).not.toBeNull();
+    // Settling sends no prompt again: each start ran once.
+    expect([codeMode.starts, codexAppServer.starts]).toEqual([['s1'], ['s2']]);
+    runtime.stop();
+  });
+
+  it('ends at startup the active sessions an earlier server ran in Claude background sessions or codex exec, stopping a Claude one that still runs (PRD R93, R107)', async () => {
+    // The runners list only what still runs, as Claude's roster and the codex exec runs do.
+    const running: SessionRunner['observe'] = async (sessions) => ({ sessions: sessions.filter((session) => session.state !== 'ended').map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) });
+    const claude = fakeRunner({ observe: running });
+    const codex = fakeRunner({ observe: running });
+    const { store, runtime, activity } = setup(config(), () => T0, { claude, codex });
+
+    runtime.send({ type: 'adhoc', prompt: 'Claude work', repoRoot: 'D:/git/widgets', start: true, provider: 'claude' });
+    runtime.send({ type: 'adhoc', prompt: 'Codex work', repoRoot: 'D:/git/widgets', start: true, provider: 'codex' });
+    runtime.send({ type: 'adhoc', prompt: 'Held work', repoRoot: 'D:/git/widgets', start: true, provider: 'claude' });
+    await activity.settled();
+    // A database an earlier server left: a session it ran with claude --bg and one with codex exec, beside a held one.
+    store.sessions.updateSession('s1', { codeMode: false, launchId: null });
+    store.sessions.updateSession('s2', { execution: null });
+
+    await runtime.startup();
+    await activity.settled();
+
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: LEGACY_ENDED });
+    expect(store.sessions.session('s2')).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: LEGACY_CODEX_ENDED });
+    expect(store.sessions.session('s3')?.state).not.toBe('ended');
+    expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: LEGACY_ENDED });
+    expect(store.work.workItem(2)).toMatchObject({ status: 'blocked', error: LEGACY_CODEX_ENDED });
+    // Only the Claude one may still run and change files; a codex exec run ends with its turn.
+    expect(claude.stops).toEqual(['s1']);
+    expect(codex.stops).toEqual([]);
+    runtime.stop();
   });
 
   it('fails a triage whose context read throws, so it does not stay running and block a restart', async () => {

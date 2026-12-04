@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PolledTicket } from '../../sources/source.js';
 import { MESSAGES } from '../flow.js';
-import { resumesHeld } from '../../list/group.js';
+import { resumesHeld } from '../../../../claude/src/view.js';
 import { Harness, defaultRepositoryIdentity, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
 import { CONTRACT, FINISHING_REPORTS, only } from './flowFixtures.js';
 
@@ -268,8 +268,7 @@ describe('ad-hoc', () => {
       name: 'switchboard · ad-hoc · adhoc 1',
       permissionMode: 'auto',
       model: null,
-      codeMode: true,
-      withoutCodeMode: true,
+      fields: { codeMode: true, withoutCodeMode: true },
       nativeSessionId: 'uuid-1',
       launchId: 'uuid-2',
     });
@@ -441,8 +440,7 @@ describe('task reports (PRD R68)', () => {
       name: 'switchboard · ad-hoc · adhoc 1',
       permissionMode: 'auto',
       model: null,
-      codeMode: true,
-      withoutCodeMode: true,
+      fields: { codeMode: true, withoutCodeMode: true },
       nativeSessionId: expect.any(String) as unknown as string,
       launchId: expect.any(String) as unknown as string,
     });
@@ -519,8 +517,6 @@ describe('registered sessions (PRD R81)', () => {
 
     h.act({ type: 'roster', sessions: [] });
     expect(resumesHeld(h.store.sessions.session('s1')!)).toBe(true);
-    h.act({ type: 'resuming', sessionId: 's1', launchId: 'l1' });
-    expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: false, launchId: null });
 
     h.act({ type: 'resuming', sessionId: 's1', launchId: 'l2', launch: { codeMode: true, withoutCodeMode: true } });
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', codeMode: true, withoutCodeMode: true, launchId: 'l2' });
@@ -530,7 +526,7 @@ describe('registered sessions (PRD R81)', () => {
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, endedAt: null, launchId: 'l2' });
   });
 
-  it('becomes a Code Mode held session when it ran in Code Mode, a Claude background session from an earlier server adopts too, and a Codex session never does', () => {
+  it('becomes a Code Mode held session when it ran in Code Mode, and a Claude background session from an earlier server adopts too', () => {
     const h = new Harness();
     register(h);
     h.act({ type: 'roster', sessions: [] });
@@ -541,10 +537,6 @@ describe('registered sessions (PRD R81)', () => {
     h.store.sessions.updateSession('s1', { registered: false, codeMode: false });
     h.act({ type: 'resuming', sessionId: 's1', launchId: 'l2', launch: { codeMode: true, withoutCodeMode: true } });
     expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: true, withoutCodeMode: true, launchId: 'l2' });
-
-    h.store.sessions.updateSession('s1', { codeMode: false, provider: 'codex' });
-    h.act({ type: 'resuming', sessionId: 's1', launchId: 'l3', launch: { codeMode: true, withoutCodeMode: false } });
-    expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: false, launchId: 'l2' });
   });
 
   it('refuses Stop, because the session runs in the operator window', () => {

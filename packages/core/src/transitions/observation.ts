@@ -1,5 +1,5 @@
 import { awaitsRecheck, QUESTION_CARD, waitsOnCard } from '../list/group.js';
-import type { Approval, DoneCheck, LimitReading, Session, SessionState, WorkItem } from '../model.js';
+import type { Approval, DoneCheck, LimitReading, ProviderFields, Session, SessionState, WorkItem } from '../model.js';
 import type { ProviderSessionView } from '../providers/provider.js';
 import { returnsToApproval } from './approval.js';
 import type { StatusPatch } from './domain.js';
@@ -60,9 +60,9 @@ export type ObservationEvent =
   | { type: 'idle-release'; sessionId: string }
   /**
    * A resume of this ended session is about to start under this launch, stored first so a server restart during the spawn can recognize it (PRD R95).
-   * `launch`: the fields of its own record the provider writes to an ended session it never held as its resume starts (PRD R81).
+   * `launch`: the provider's fields an ended session it never held takes as its resume starts, so its later resumes keep them (PRD R81).
    */
-  | { type: 'resuming'; sessionId: string; launchId: string; launch?: Partial<Omit<Session, 'id'>> }
+  | { type: 'resuming'; sessionId: string; launchId: string; launch?: ProviderFields }
   /** The ended session runs again under this launch, resumed by the server or found live under its stored launch (PRD R95, R107). */
   | { type: 'resumed'; sessionId: string; launchId: string };
 
@@ -95,7 +95,9 @@ export type WorkStep =
   /** A run that ended without a report (PRD R23). */
   | { type: 'end-run'; session: Session }
   /** A setup session's end with its worktree: the task follows (PRD R25). */
-  | { type: 'finish-setup'; session: Session };
+  | { type: 'finish-setup'; session: Session }
+  /** Fields of the work item other than its status, such as the warning a start shows. */
+  | { type: 'patch'; patch: Partial<Omit<WorkItem, 'id'>> };
 
 /** What a session observation writes, in order. */
 export type SessionStep =
@@ -106,7 +108,8 @@ export type SessionStep =
   | { type: 'end-done-check'; sessionId: string }
   /** The session's process is gone: decide setup, or settle a task that never reported. */
   | { type: 'ended'; session: Session }
-  | { type: 'start-failed'; sessionId: string; cause: string }
+  /** The operator's stop of a session whose process may still run. */
+  | { type: 'stop'; session: Session }
   | { type: 'work'; item: WorkItem; step: WorkStep };
 
 /** What a session observation writes, and what it changed for History. */
@@ -117,9 +120,9 @@ export interface SessionChanges {
 
 const NONE: SessionChanges = { steps: [], observations: [] };
 
-const status = (item: WorkItem, patch: StatusPatch, approval?: 'pending'): SessionStep => ({ type: 'work', item, step: { type: 'status', patch, ...(approval === undefined ? {} : { approval }) } });
-const block = (item: WorkItem, cause: string): SessionStep => status(item, { status: 'blocked', error: cause });
-const restoreApproval = (item: WorkItem, cause: string | null): SessionStep => status(item, { status: 'awaiting-approval', error: cause });
+export const status = (item: WorkItem, patch: StatusPatch, approval?: 'pending'): SessionStep => ({ type: 'work', item, step: { type: 'status', patch, ...(approval === undefined ? {} : { approval }) } });
+export const block = (item: WorkItem, cause: string): SessionStep => status(item, { status: 'blocked', error: cause });
+export const restoreApproval = (item: WorkItem, cause: string | null): SessionStep => status(item, { status: 'awaiting-approval', error: cause });
 
 /** A session observed in a state, with the records its turn's end or start decides. */
 export interface StateRecords {
@@ -350,12 +353,8 @@ export interface EndRecords {
  * session the server does not hold ends only through a read of its provider's sessions.
  */
 export function sessionEnded({ session, holding, item, approval }: EndRecords, event: Extract<ObservationEvent, { type: 'session-ended' }>, now: number): SessionStep[] {
-  if (session === null || !holding.held || session.state === 'ended') {
+  if (session === null || !holding.held || session.state === 'ended' || session.state === 'starting') {
     return [];
-  }
-
-  if (session.state === 'starting') {
-    return [{ type: 'start-failed', sessionId: session.id, cause: event.cause }];
   }
 
   const turnEnded = TURN_ENDED.includes(session.state);
@@ -397,19 +396,17 @@ export function idleRelease(session: Session | null, holding: SessionHolding, in
 }
 
 /**
- * A resume of the ended session is about to start: an ended session its provider never held takes the provider's launch record, so its later resumes
- * keep it (PRD R81, mechanics M68), and a held one stores the launch first.
+ * A resume of the ended session is about to start: it stores the launch first, and one its provider never held takes the provider's fields, so its
+ * later resumes keep them (PRD R81, R95, mechanics M68).
  */
-export function sessionResuming(session: Session | null, adopts: boolean, event: Extract<ObservationEvent, { type: 'resuming' }>): SessionStep[] {
-  if (session === null) {
+export function sessionResuming(session: Session | null, event: Extract<ObservationEvent, { type: 'resuming' }>): SessionStep[] {
+  if (session === null || session.state !== 'ended') {
     return [];
   }
 
-  const adopted = adopts && event.launch !== undefined ? event.launch : {};
-  const after = { ...session, ...adopted };
-  const steps: SessionStep[] = Object.keys(adopted).length > 0 ? [{ type: 'session', sessionId: session.id, patch: adopted }] : [];
+  const adopted: SessionStep[] = event.launch === undefined ? [] : [{ type: 'session', sessionId: session.id, patch: event.launch }];
 
-  return after.codeMode === true && after.state === 'ended' ? [...steps, { type: 'session', sessionId: session.id, patch: { launchId: event.launchId } }] : steps;
+  return [...adopted, { type: 'session', sessionId: session.id, patch: { launchId: event.launchId } }];
 }
 
 /** A resume holds the ended session again under a new launch (PRD R95, R107); its outcome and its work item's status stand until a new turn. */

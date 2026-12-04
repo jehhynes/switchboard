@@ -2,14 +2,13 @@ import type { LogLevel } from '@switchboard/core';
 import { RepeatedLog } from '@switchboard/core';
 import type { SourceIcon } from '@switchboard/core';
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { CLAUDE, claudeProvider, ExternalSessionRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, readRoster } from '@switchboard/claude';
+import { CLAUDE, claudeProvider, CODE_MODE_IDLE_MS } from '@switchboard/claude';
 import type { ClaudeReportPorts, ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, ResumeLaunch } from '@switchboard/claude';
-import { CODEX, codexProvider, RetiredExecRunner, AppServer, AppServerRunner } from '@switchboard/codex';
+import { CODEX, codexProvider, AppServer, AppServerRunner } from '@switchboard/codex';
 import type { CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
-import type { FlowAction, FlowEvent, FlowResult, HandledWork, IdentityChange, ObservedSession, Observations, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, StopAction, StopFailure, Store, Ticket, Triage, Worktree, Reconciled } from '@switchboard/core';
+import type { FlowAction, FlowEvent, FlowResult, HandledWork, IdentityChange, ObservedSession, Observations, PermissionMode, Session, SessionRunner, SessionState, Source, SourceSettings, StopAction, StopFailure, Store, Ticket, Triage, Worktree } from '@switchboard/core';
 import { keptFields } from '@switchboard/core';
 import type { AttachResult, ProviderDeclarations, ProviderKind, Registry, ReportReaders, ReportTool, Restored, SessionOps } from '@switchboard/core';
 import { activeSession, artifactsDir, awaitsRecheck, MESSAGES, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, SESSION_ENDED, sessionName, sessionViewOf, sessionContract, switchboardFolderOf, triageModel } from '@switchboard/core';
@@ -26,6 +25,7 @@ import { LimitContinue } from './sessions/limitContinue.js';
 import { CodexTerminals } from './sessions/codexTerminal.js';
 import { ENDING, SessionLanes } from './sessions/lanes.js';
 import type { ReportBody } from './sessions/report.js';
+import { SessionStarts } from './sessions/sessionStarts.js';
 import type { HolderLinkDeps } from './sessions/holder.js';
 import { buildSnapshot } from './read-model/snapshot.js';
 import type { Snapshot, SnapshotInputs } from './read-model/snapshot.js';
@@ -47,21 +47,11 @@ const NODE_CHECK_TIMEOUT_MS = 10_000;
 export const SESSION_RELAUNCHED = 'The session restarted while you typed. Send the message again.';
 /** What each flow action is doing, as a restart onto a new build names it while it waits (architecture.md § Server lifecycle). */
 const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': ENDING };
-/** A runner per agent, and the Code Mode runner for Claude sessions held in the terminal holder (PRD R93). */
-export type RunnerKey = BuiltInProvider | 'codeMode' | 'codexAppServer';
 /** The built-in providers' declarations, which settings.json is checked against; the runtime registers each by its ID (PRD R22). */
 export const BUILT_IN_PROVIDERS: ProviderDeclarations = [
   ['claude', CLAUDE],
   ['codex', CODEX],
 ];
-/** The providers with a runner and hooks here, until the runners and hooks move behind the provider registry. */
-const PROVIDERS = ['claude', 'codex'] as const;
-type BuiltInProvider = (typeof PROVIDERS)[number];
-const RUNNER_KEYS: readonly RunnerKey[] = [...PROVIDERS, 'codeMode', 'codexAppServer'];
-
-function runnerKey(session: { provider: Provider; codeMode?: boolean; execution?: 'app-server' | null }): RunnerKey {
-  return session.execution === 'app-server' ? 'codexAppServer' : session.codeMode === true ? 'codeMode' : (session.provider as BuiltInProvider);
-}
 
 export interface RuntimeDeps {
   /** The operator's home directory; the Switchboard folder is `<home>/.switchboard`. */
@@ -84,8 +74,8 @@ export interface RuntimeDeps {
   claudeSettings: string;
   /** Codex's home (`CODEX_HOME` or `~/.codex`) and the variables Codex runs need; defaults for tests that run no Codex session. */
   codex?: { codexHome: string; env: Record<string, string> };
-  /** Fake runners for tests; each runner is built from the fields above otherwise. */
-  runners?: Partial<Record<RunnerKey, SessionRunner>>;
+  /** Fake runners for tests: Claude's background and held (Code Mode) runners, Codex's exec and app-server ones; each is built from the fields above otherwise. */
+  runners?: { claude?: SessionRunner; codeMode?: SessionRunner; codex?: SessionRunner; codexAppServer?: SessionRunner };
   /** Whether a process runs; a stub for tests. */
   alive?(pid: number): boolean;
   log(line: string, level?: LogLevel): void;
@@ -123,14 +113,14 @@ export class Runtime {
   /** The sources the operator turned on, their polls and their reads. */
   readonly sources: SourcesService;
   private config: Config;
-  /** Each runner's hook error from its last install. */
-  private hookErrors: Record<BuiltInProvider, string | null> = { claude: null, codex: null };
+  /** Each provider's hook error from its last install, by its ID. */
+  private hookErrors: Record<string, string | null> = {};
   /** Why `sessions.nodePath` cannot run, which the hooks and session reports need; shown with the hook errors. */
   private nodeError: string | null = null;
   /** Counts Node.js checks, so only the latest one sets `nodeError`. */
   private nodeChecks = 0;
-  /** Each runner's latest install; installs of one runner run in turn, so an older result never replaces a newer one. */
-  private hookInstalls: Record<BuiltInProvider, Promise<void>> = { claude: Promise.resolve(), codex: Promise.resolve() };
+  /** Each provider's latest hook install; installs of one provider run in turn, so an older result never replaces a newer one. */
+  private readonly hookInstalls = new Map<string, Promise<void>>();
   private listeners = new Set<() => void>();
   /** Reads the conversation of sessions whose turn may be ending, so the flow sees a question card written just before the turn ended. */
   private conversation: ConversationReader = { read: () => {}, catchUp: () => null };
@@ -148,11 +138,8 @@ export class Runtime {
   private rosterRead: Promise<void> | null = null;
   /** A read was asked for while one ran, so it runs again once that read finishes. */
   private rosterAgain = false;
-  /** Sessions a stopped server left starting that a runner could not settle yet. */
-  private unreconciled = new Set<string>();
-  private reconcileMessages = new Map<string, string>();
-  /** One runner per agent, chosen by each session's provider (PRD R22), and one for Code Mode sessions (PRD R93). */
-  private readonly runners: Record<RunnerKey, SessionRunner>;
+  /** Session starts, and the starts a stopped server left. */
+  private readonly starts: SessionStarts;
   /** The terminal holder of this Switchboard folder, connected on first use (PRD R94). */
   private readonly holder: HolderLink;
   /** Each session's end and resume that run now, and the attach and input reservations that defer a held session's end (PRD R95). */
@@ -228,47 +215,17 @@ export class Runtime {
       log: deps.log,
     });
 
-    this.runners = {
-      claude:
-        deps.runners?.claude ??
-        new ExternalSessionRunner({ claudePath, nodePath, exec: deps.exec, now: deps.now, switchboardFolder: this.switchboardFolder, claudeSettings: deps.claudeSettings, hooks }),
-      codex:
-        deps.runners?.codex ??
-        new RetiredExecRunner({ codexPath, nodePath, switchboardFolder: this.switchboardFolder, codexHome: codex.codexHome, env: codex.env }),
-      codexAppServer: deps.runners?.codexAppServer ?? this.codexAppServer,
-      codeMode:
-        deps.runners?.codeMode ??
-        new CodeModeRunner({
-          claudePath,
-          switchboardFolder: this.switchboardFolder,
-          hooks,
-          holder: (start) => this.holder.find(start),
-          workItemKey: (id) => this.workItemKey(id),
-          transcriptExists: (cwd, nativeSessionId) => findTranscript(join(dirname(deps.claudeSettings), 'projects'), cwd, nativeSessionId) !== null,
-          now: deps.now,
-          sleep: deps.sleep,
-          ...(deps.codeModeIdleMs === undefined ? {} : { idleMs: deps.codeModeIdleMs }),
-          ...(deps.makeArtifactsDir === undefined ? {} : { makeArtifactsDir: deps.makeArtifactsDir }),
-          // Confirms a held process's new session ID after /clear, /branch or /resume (mechanics M67).
-          roster: async () => {
-            const roster = await readRoster(claudePath(), deps.exec);
-
-            return 'error' in roster ? roster : roster.entries.map((entry) => ({ sessionId: entry.sessionId, ...(entry.pid === undefined ? {} : { pid: entry.pid }) }));
-          },
-        }),
-    };
+    const thread = deps.runners?.codexAppServer ?? this.codexAppServer;
 
     const latest = (session: Session) => deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id === session.id;
     const resuming = <T>(work: () => Promise<T>) => deps.activity.run('a session is being attached or resumed', work);
-    const held: HeldResumePorts = {
+    const held: Omit<HeldResumePorts, 'runner' | 'live'> = {
       holder: (start) => this.holder.find(start),
       holderRecord: () => this.holder.record(),
       session: (id) => deps.store.sessions.session(id),
       latest,
       launch: (session) => this.resumeLaunch(session),
       lanes: this.lanes,
-      runner: this.runners.codeMode,
-      live: (nativeSessionId) => this.runners.claude.live?.(nativeSessionId) ?? Promise.resolve({ error: 'The Claude runner cannot read the roster.' }),
       projects: join(dirname(deps.claudeSettings), 'projects'),
       hooks,
       readRoster: () => this.readRoster(),
@@ -298,21 +255,17 @@ export class Runtime {
 
     const idleMs = deps.codeModeIdleMs ?? CODE_MODE_IDLE_MS;
     const ends = { ending: (id: string) => this.lanes.ending(id), endOf: (id: string) => this.lanes.endOf(id), end: (id: string, work: () => Promise<void>) => this.lanes.end(id, ENDING, work) };
-    const claudeStops: ClaudeStopPorts = {
+    const claudeStops: Omit<ClaudeStopPorts, 'held' | 'background'> = {
       session: (id) => deps.store.sessions.session(id),
       lanes: { ...ends, reserved: (id) => this.lanes.reserved(id), isTyping: (id) => this.lanes.isTyping(id) },
-      held: this.runners.codeMode,
-      background: this.runners.claude,
       idleMs,
       now: deps.now,
       log: deps.log,
     };
-    const codexStops: Omit<CodexStopPorts, 'consoles'> = {
+    const codexStops: Omit<CodexStopPorts, 'consoles' | 'thread' | 'exec'> = {
       session: (id) => deps.store.sessions.session(id),
       activeSessions: () => deps.store.sessions.activeSessions(),
       lanes: ends,
-      thread: this.runners.codexAppServer,
-      exec: this.runners.codex,
       typedAt: (id) => this.held.live(id)?.lastInputAt,
       readHolder: () => this.held.read(),
       send: (event) => this.send(event),
@@ -321,13 +274,11 @@ export class Runtime {
       now: deps.now,
     };
 
-    const signals: ClaudeSignalPorts = {
+    const signals: Omit<ClaudeSignalPorts, 'held' | 'background'> = {
       started: () => deps.store.sessions.startedSessions(),
       active: () => deps.store.sessions.activeSessions(),
       session: (id) => deps.store.sessions.session(id),
       repeated: this.repeated,
-      held: this.runners.codeMode,
-      background: this.runners.claude,
       projects: join(dirname(deps.claudeSettings), 'projects'),
       readRoster: () => this.readRoster(),
       onHolderGone: (listener) => this.holderGone.add(listener),
@@ -338,10 +289,14 @@ export class Runtime {
     };
 
     const instructions = { contract: (session: Session) => this.sessionContract(session), rules: (session: Session) => this.rules(session) };
-    const reports: ClaudeReportPorts = { ...instructions, sessions: deps.store.sessions, background: this.runners.claude, held: this.runners.codeMode, readRoster: () => this.readRoster(), workItemKey: (id) => this.workItemKey(id) };
+    const reports: Omit<ClaudeReportPorts, 'held' | 'background'> = { ...instructions, sessions: deps.store.sessions, readRoster: () => this.readRoster(), workItemKey: (id) => this.workItemKey(id) };
 
-    this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops, signals, markers: { switchboardFolder: this.switchboardFolder, nativeSessionIds: () => deps.store.sessions.nativeSessionIds(), ...(deps.markerPruneMs === undefined ? {} : { pruneMs: deps.markerPruneMs }), log: deps.log }, reports }));
-    this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, reads: { thread: this.runners.codexAppServer, exec: this.runners.codex, repeated: this.repeated }, consoles: this.codexTerminals, instructions }));
+    const runners = { claudePath, nodePath, switchboardFolder: this.switchboardFolder, hooks, holder: (start: boolean) => this.holder.find(start), workItemKey: (id: number) => this.workItemKey(id), now: deps.now, sleep: deps.sleep, ...(deps.codeModeIdleMs === undefined ? {} : { idleMs: deps.codeModeIdleMs }), ...(deps.makeArtifactsDir === undefined ? {} : { makeArtifactsDir: deps.makeArtifactsDir }) };
+    const claude = claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops, signals, markers: { switchboardFolder: this.switchboardFolder, nativeSessionIds: () => deps.store.sessions.nativeSessionIds(), ...(deps.markerPruneMs === undefined ? {} : { pruneMs: deps.markerPruneMs }), log: deps.log }, reports, runners: { ...runners, held: deps.runners?.codeMode, background: deps.runners?.claude } });
+
+    this.providers.add('claude', claude);
+    this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, reads: { repeated: this.repeated }, consoles: this.codexTerminals, instructions, runners: { thread, codexPath, nodePath, switchboardFolder: this.switchboardFolder, exec: deps.runners?.codex } }));
+    this.starts = new SessionStarts({ providers: this.providers, sessions: deps.store.sessions, work: deps.store.work, send: (event) => this.send(event), stopped: () => this.stopped, changed: () => this.changed(), log: deps.log });
     this.held = new HeldSessions({
       holder: this.holder,
       switchboardFolder: this.switchboardFolder,
@@ -350,7 +305,7 @@ export class Runtime {
       lanes: this.lanes,
       ops: (session) => this.sessionOps(session),
       stop: (session) => this.send({ type: 'stop', workItemId: session.workItemId, sessionId: session.id }).refused,
-      orphans: this.runners.codeMode,
+      orphans: claude.orphans,
       track: (reason, work) => this.track(reason === 'end' ? ENDING : 'the terminal holder is restarting', work),
       changed: () => this.changed(),
       now: deps.now,
@@ -493,7 +448,7 @@ export class Runtime {
     }
 
     const result = this.deps.store.transaction(() => {
-      const handled = handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, stopTarget: (session) => this.providers.get(session.provider)?.stopTarget(session) ?? null, view: (session) => sessionViewOf(this.providers.all(), session), providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) });
+      const handled = handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, providerRefusal: (provider) => this.providerRefusal(provider), interactiveRefusal: (provider) => this.providers.get(provider)?.interactiveRefusal?.(settings.sessions.installHooks) ?? null, stopTarget: (session) => this.providers.get(session.provider)?.stopTarget(session) ?? null, view: (session) => sessionViewOf(this.providers.all(), session), providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) });
 
       if (handled.refused === null) {
         done?.(handled);
@@ -519,22 +474,27 @@ export class Runtime {
     return result;
   }
 
+  /** Why the operator's choice of `provider` is refused: one that is not registered. */
+  private providerRefusal(provider: string): string | null {
+    return this.providers.get(provider) !== undefined ? null : `Choose ${this.providers.all().map(([, kind]) => kind.label).join(' or ')}.`;
+  }
+
   reload(config: Config): void {
     const before = this.config.settings.sessions;
     const after = config.settings.sessions;
 
     this.config = config;
 
-    // Hook commands name the Node.js, and Codex's trust needs its CLI; each change, and turning hooks on or off, applies without a server restart.
-    if (after.nodePath !== before.nodePath || after.claudePath !== before.claudePath || after.codexPath !== before.codexPath) {
+    // Hook commands name the Node.js, and a provider's trust may need its CLI; each change, and turning hooks on or off, applies without a server restart.
+    const paths = after.nodePath !== before.nodePath || after.claudePath !== before.claudePath || after.codexPath !== before.codexPath;
+
+    if (paths) {
       this.track('Node.js is being checked', () => this.checkNode());
     }
 
     if (after.installHooks) {
-      const providers = !before.installHooks || after.nodePath !== before.nodePath ? PROVIDERS : after.codexPath !== before.codexPath ? (['codex'] as const) : [];
-
-      if (providers.length > 0) {
-        this.track('hooks are being installed', () => this.installHooks(providers));
+      if (!before.installHooks || paths) {
+        this.track('hooks are being installed', () => this.installHooks());
       }
     } else if (before.installHooks) {
       // The hooks stay installed but their markers are no longer read, so an install error no longer applies.
@@ -561,16 +521,14 @@ export class Runtime {
     await this.checkNode();
 
     if (this.config.settings.sessions.installHooks) {
-      await this.installHooks(PROVIDERS);
+      await this.installHooks();
     }
 
-    for (const triage of this.deps.store.work.runningTriages()) {
-      this.send({ type: 'triage-cancelled', triageId: triage.id });
-    }
+    // Each read before any startup event schedules work, so neither takes this server's own triage or start for one a stopped server left.
+    const abandoned = this.deps.store.work.runningTriages();
 
-    this.send({ type: 'end-legacy' });
-
-    await this.reconcile(this.deps.store.sessions.activeSessions().filter((entry) => entry.state === 'starting'));
+    await this.starts.startup();
+    for (const triage of abandoned) this.send({ type: 'triage-cancelled', triageId: triage.id });
 
     await this.readRoster();
 
@@ -609,69 +567,38 @@ export class Runtime {
     this.changed();
   }
 
-  /** Clears each runner's hook error after any install in flight, so that install cannot bring its error back. */
+  /** Clears each provider's hook error after any install in flight, so that install cannot bring its error back. */
   private async clearHookErrors(): Promise<void> {
     await Promise.all(
-      PROVIDERS.map((provider) => {
-        const clear = this.hookInstalls[provider].then(() => {
-          this.hookErrors[provider] = null;
+      this.providers.all().map(([provider]) => {
+        const clear = (this.hookInstalls.get(provider) ?? Promise.resolve()).then(() => {
+          delete this.hookErrors[provider];
           this.changed();
         });
 
-        this.hookInstalls[provider] = clear;
+        this.hookInstalls.set(provider, clear);
         return clear;
       }),
     );
   }
 
-  private async installHooks(providers: readonly BuiltInProvider[]): Promise<void> {
+  /** Installs each provider's hooks that has them. */
+  private async installHooks(): Promise<void> {
     await Promise.all(
-      providers.map((provider) => {
-        const install = this.hookInstalls[provider].then(async () => {
-          this.hookErrors[provider] = await this.runners[provider].installHooks();
+      this.providers.all().map(([provider, kind]) => {
+        if (kind.installHooks === undefined) {
+          return Promise.resolve();
+        }
+
+        const install = (this.hookInstalls.get(provider) ?? Promise.resolve()).then(async () => {
+          this.hookErrors[provider] = await kind.installHooks!();
           this.changed();
         });
 
-        this.hookInstalls[provider] = install.catch(() => {});
+        this.hookInstalls.set(provider, install.catch(() => {}));
         return install;
       }),
     );
-  }
-
-  /** Settles sessions a stopped server left starting; one the runner cannot tell about yet is asked about again at the next roster read. */
-  private async reconcile(starting: Session[]): Promise<Reconciled[]> {
-    const results: Reconciled[] = [];
-    for (const key of RUNNER_KEYS) {
-      const own = starting.filter((session) => runnerKey(session) === key);
-
-      for (const result of own.length === 0 ? [] : await this.runners[key].reconcile(own)) {
-        if (this.stopped) return results;
-        if (this.deps.store.sessions.session(result.sessionId)?.state !== 'starting') {
-          this.unreconciled.delete(result.sessionId);
-          this.reconcileMessages.delete(result.sessionId);
-          continue;
-        }
-        results.push(result);
-        if ('pending' in result) {
-          this.unreconciled.add(result.sessionId);
-          if (result.attention === true) this.send({ type: 'session-start-pending', sessionId: result.sessionId, message: result.pending });
-          if (this.reconcileMessages.get(result.sessionId) !== result.pending) {
-            this.deps.log(`session ${result.sessionId} left starting by the server that stopped is not settled yet: ${result.pending}`, 'warn');
-            this.reconcileMessages.set(result.sessionId, result.pending);
-          }
-          continue;
-        }
-
-        this.unreconciled.delete(result.sessionId);
-        this.reconcileMessages.delete(result.sessionId);
-        this.send(
-          'failed' in result
-            ? { type: 'session-start-failed', sessionId: result.sessionId, message: result.failed }
-            : { type: 'session-started', sessionId: result.sessionId, ...result.started },
-        );
-      }
-    }
-    return results;
   }
 
   start(): void {
@@ -830,16 +757,10 @@ export class Runtime {
   }
 
   private async readSessions(): Promise<void> {
-    for (const id of this.unreconciled) {
-      if (this.deps.store.sessions.session(id)?.state !== 'starting') {
-        this.unreconciled.delete(id);
-        this.reconcileMessages.delete(id);
-      }
-    }
-    if (this.unreconciled.size > 0) {
-      await this.reconcile(this.deps.store.sessions.activeSessions().filter((session) => session.state === 'starting' && this.unreconciled.has(session.id)));
-    }
+    // Awaited only when a start is unsettled, so a read with none reaches the runners in the same tick.
+    const retried = this.starts.retry();
 
+    if (retried !== null) await retried;
     if (this.stopped) return;
 
     // A session being resumed has no launch the read could tell its new process by, so the read leaves it to the next one (PRD R95).
@@ -906,12 +827,11 @@ export class Runtime {
 
     const fresh = checked.filter((id) => !stale.has(id));
 
-    // Only a session already ended when the read began can be one a stopped server resumed.
-    for (const entry of observed.filter((one) => !stale.has(one.sessionId) && endedBefore.has(one.sessionId))) {
-      const session = this.deps.store.sessions.session(entry.sessionId);
+    // Only a session already ended when the read began can be one a stopped server resumed; its provider holds it again (PRD R95).
+    const revived = observed.filter((one) => !stale.has(one.sessionId) && endedBefore.has(one.sessionId)).flatMap((entry) => this.deps.store.sessions.session(entry.sessionId) ?? []);
 
-      if (session !== null) this.sessionOps(session).revive?.();
-    }
+    // Not awaited, so no report, Stop or resume lands between the checks above and the sends below; a provider holds such a session again as asked.
+    if (revived.length > 0) void this.starts.reconcile(revived).catch((error: unknown) => this.deps.log(`holding sessions found running again failed: ${String(error)}`, 'warn'));
 
     if (fresh.length > 0) {
       const filteredForks = forks.filter((fork) => !stale.has(fork.sessionId));
@@ -1146,8 +1066,8 @@ export class Runtime {
     }
 
     const recovering = this.deps.store.sessions.session(body.sessionId);
-    if (recovering?.state === 'starting' && this.unreconciled.has(recovering.id)) {
-      await this.reconcile([recovering]);
+    if (recovering?.state === 'starting' && this.starts.unsettled(recovering.id)) {
+      await this.starts.reconcile([recovering]);
       if (this.deps.store.sessions.session(recovering.id)?.state === 'starting') {
         const refused = 'The session start is still unconfirmed; retry the report after it is identified.';
         const { sessionId, ...fields } = body;
@@ -1374,58 +1294,8 @@ export class Runtime {
         );
         return;
       }
-      case 'start-session': {
-        // Switchboard never clones: a folder a pattern names must already hold the repository's clone.
-        if (action.clone !== undefined && !existsSync(join(action.cwd, '.git'))) {
-          this.send({ type: 'session-start-failed', sessionId: action.sessionId, message: `No clone of ${action.clone} at ${action.cwd}.` });
-          return;
-        }
-
-        // A work item stored with a provider no longer registered, as by another build, fails its start by name rather than in another provider.
-        if (this.providers.get(action.provider) === undefined) {
-          this.send({ type: 'session-start-failed', sessionId: action.sessionId, message: `The session could not start: ${action.provider} is not a provider.` });
-          return;
-        }
-
-        const runner = this.runners[runnerKey(action)];
-        // A start that may have run resolves `pending` (SessionRunner.start), so a throw fails the start.
-        let result: StartResult;
-
-        try {
-          result = await runner.start(action);
-        } catch (error) {
-          result = { error: `The session could not start: ${messageOf(error)}` };
-        }
-
-        if (!('error' in result) && result.pending !== undefined && this.deps.store.sessions.session(action.sessionId) !== null) {
-          this.unreconciled.add(action.sessionId);
-          this.deps.store.work.updateWorkItem(action.workItemId, { error: result.pending });
-          this.changed();
-          return;
-        }
-
-        // Delete during a start removes the row while the session starts, so it is ended here (PRD R120, R95).
-        if (!('error' in result) && this.deps.store.sessions.session(action.sessionId) === null) {
-          const failure = await runner.stop({ sessionId: action.sessionId, shortId: result.shortId }, 'operator');
-
-          this.deps.log(`session ${action.sessionId} started after its work item was deleted; ${failure === null ? 'ended it' : `ending it failed, so it may still be running: ${failure.error}`}`, 'warn');
-          return;
-        }
-
-        this.send(
-          'error' in result
-            ? { type: 'session-start-failed', sessionId: action.sessionId, message: result.error }
-            : {
-                type: 'session-started',
-                sessionId: action.sessionId,
-                nativeSessionId: result.nativeSessionId,
-                shortId: result.shortId,
-                ...(result.startPrompt === undefined ? {} : { startPrompt: result.startPrompt }),
-                ...(result.launchId === undefined ? {} : { launchId: result.launchId }),
-              },
-        );
-        return;
-      }
+      case 'start-session':
+        return this.starts.start(action);
       case 'stop-session': {
         const provider = this.providers.get(action.provider);
 

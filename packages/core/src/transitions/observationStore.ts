@@ -1,17 +1,18 @@
-import { resumesHeld } from '../list/group.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 import type { ApprovalState, LimitReading, Session, WorkItem } from '../model.js';
 import type { StatusPatch } from './domain.js';
 import { adoptIdentity, holdingOf, idleRelease, LIMIT_GAVE_UP, LIMIT_SKIPPED, limitAttempted, limitFound, listedSession, observeState, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from './observation.js';
 import type { FlowView, ObservationEvent, ObservedSession, SessionChanges, SessionHolding, SessionStep, StateRecords } from './observation.js';
+import { legacyEnded, sessionStarted, startFailed, startPending } from './sessionStart.js';
+import type { StartEvent } from './sessionStart.js';
 import type { ObservedFact, SessionObservation } from './sessionHistory.js';
 import { givesUp, waitsOnLimit } from './limit.js';
 
 /** What the session observation transitions read and write. */
 export interface ObservationStore {
   sessions: Pick<SessionQueries, 'session' | 'sessionsFor' | 'activeSessions' | 'updateSession' | 'doneCheck' | 'endDoneCheck'>;
-  work: Pick<WorkQueries, 'workItem' | 'approval' | 'worktreeFor'>;
+  work: Pick<WorkQueries, 'workItem' | 'updateWorkItem' | 'approval' | 'worktreeFor'>;
 }
 
 /** What the loads read besides the store. */
@@ -34,7 +35,8 @@ export interface SessionWrites {
   endHeld(session: Session): void;
   release(session: Session): void;
   ended(session: Session): void;
-  startFailed(sessionId: string, cause: string): void;
+  /** The operator's stop of the session's process (PRD R40). */
+  stop(session: Session): void;
 }
 
 /** The session's work item when the session is its latest and it is not done (PRD R45). */
@@ -78,8 +80,8 @@ function write(store: ObservationStore, writes: SessionWrites, steps: readonly S
       case 'ended':
         writes.ended(step.session);
         break;
-      case 'start-failed':
-        writes.startFailed(step.sessionId, step.cause);
+      case 'stop':
+        writes.stop(step.session);
         break;
       case 'work':
         switch (step.step.type) {
@@ -94,6 +96,9 @@ function write(store: ObservationStore, writes: SessionWrites, steps: readonly S
             break;
           case 'finish-setup':
             writes.finishSetup(step.item, step.step.session);
+            break;
+          case 'patch':
+            store.work.updateWorkItem(step.item.id, step.step.patch);
             break;
         }
     }
@@ -186,19 +191,60 @@ export function applyObservation(store: ObservationStore, context: ObservationCo
       write(store, writes, session !== null && waitsOnLimit(session) ? stopWaiting(session, latest(store, session), LIMIT_SKIPPED) : []);
       break;
     case 'session-ended': {
-      const item = session === null || session.state === 'starting' ? null : latest(store, session);
+      const item = session === null ? null : latest(store, session);
+      const holding = session === null ? null : holdingOf(context.view, session);
 
-      write(store, writes, session === null ? [] : sessionEnded({ session, holding: holdingOf(context.view, session), item, approval: item === null ? null : store.work.approval(item.id) }, event, now));
+      // A held session's start that its process's end interrupted failed.
+      if (session !== null && holding!.held && session.state === 'starting') {
+        write(store, writes, startFailed(session, item, event.cause, now));
+        break;
+      }
+
+      write(store, writes, session === null ? [] : sessionEnded({ session, holding: holding!, item, approval: item === null ? null : store.work.approval(item.id) }, event, now));
       break;
     }
     case 'idle-release':
       write(store, writes, session === null ? [] : idleRelease(session, holdingOf(context.view, session), context.installHooks));
       break;
     case 'resuming':
-      write(store, writes, sessionResuming(session, session !== null && resumesHeld(session), event));
+      write(store, writes, sessionResuming(session, event));
       break;
     case 'resumed':
       write(store, writes, session === null ? [] : sessionResumed(session, holdingOf(context.view, session), event, now));
+      break;
+  }
+
+  return { fact: null };
+}
+
+/** Applies a session's start as its provider reported it, or the end of sessions an earlier server ran; refuses one for a session the store does not hold. */
+export function applyStart(store: ObservationStore, context: ObservationContext, writes: SessionWrites, event: StartEvent, now: number): { refused: string } | { fact: null } {
+  if (event.type === 'end-legacy') {
+    for (const end of event.sessions) {
+      const session = store.sessions.session(end.sessionId);
+      const item = session === null ? null : latest(store, session);
+
+      write(store, writes, session === null ? [] : legacyEnded(session, item, item === null ? null : store.work.approval(item.id), end, now));
+    }
+
+    return { fact: null };
+  }
+
+  const session = store.sessions.session(event.sessionId);
+
+  if (session === null) {
+    return { refused: `Unknown session ${event.sessionId}.` };
+  }
+
+  switch (event.type) {
+    case 'session-started':
+      write(store, writes, sessionStarted(session, holdingOf(context.view, session), store.work.workItem(session.workItemId)!, event, now));
+      break;
+    case 'session-start-pending':
+      write(store, writes, startPending(session, latest(store, session), event.message));
+      break;
+    case 'session-start-failed':
+      write(store, writes, startFailed(session, latest(store, session), event.message, now));
       break;
   }
 

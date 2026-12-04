@@ -269,6 +269,12 @@ export interface Session {
 }
 
 /**
+ * The fields of a session only its provider reads and writes: how it runs the session (PRD R93, R107). The flow stores them as the provider gives
+ * them, at the start and when a resume adopts a session, and never tests them.
+ */
+export type ProviderFields = Pick<Session, 'codeMode' | 'withoutCodeMode' | 'execution'>;
+
+/**
  * What a runner read about a limit a turn stopped at (mechanics M100): `usage` is a usage limit with a reset time, `throttle` a temporary refusal.
  * `resetsAt` is epoch milliseconds, or null when nothing gave it; `exact` says it came from a field, not from text cut to the minute. `cli`:
  * Claude Code waits for the reset in the session's own process and continues by itself.

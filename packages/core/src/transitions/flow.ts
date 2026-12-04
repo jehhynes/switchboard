@@ -2,7 +2,7 @@ import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
 import { playbookRefusal } from '../settings/playbook.js';
 import type { AssignmentEvent } from './assignment.js';
 import { applyArrival, applyPick, applyPoll, applyRetriagePool } from './assignmentStore.js';
-import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt, waitsOnCard } from '../list/group.js';
+import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt } from '../list/group.js';
 import { nextStart } from './starts.js';
 import { startRecords } from './startsStore.js';
 import { SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
@@ -22,7 +22,9 @@ import type { HistoryFact, RecordFact } from './facts.js';
 import type { SessionFact } from './sessionHistory.js';
 import { holdingOf, LIMIT_GAVE_UP, LIMIT_SKIPPED, SETUP_WITHOUT_WORKTREE, TURN_AT_LIMIT, TURN_ENDED } from './observation.js';
 import type { FlowView, ObservationEvent, SessionHolding } from './observation.js';
-import { applyLimitsDue, applyObservation } from './observationStore.js';
+import { isStartEvent, launchOptions, sessionReports, templateValues } from './sessionStart.js';
+import type { StartEvent } from './sessionStart.js';
+import { applyLimitsDue, applyObservation, applyStart } from './observationStore.js';
 import type { SessionWrites } from './observationStore.js';
 import { applyApprove } from './approvalStore.js';
 import type { OperatorActionEvent } from './operatorActions.js';
@@ -41,13 +43,9 @@ import type { AdhocEvent } from './adhoc.js';
 import { applyMove, applyNewSession, applyRegister } from './adhocStore.js';
 import type { Actor, EventRecord, Store } from '../db/store.js';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from '../settings/template.js';
-import type { TemplateVariable } from '../settings/template.js';
 import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from './triage.js';
 import type { TriageAction, TriagedStatus, TriageEvent } from './triage.js';
 import { applyTriageEnd, applyTriageStart } from './triageStore.js';
-
-/** Why a Claude start is refused while hooks are off: a held session's state comes only from its hook markers (PRD R93). */
-export const NEEDS_HOOKS = 'Claude sessions need Install hooks turned on in Settings › Advanced.';
 
 export const MESSAGES = {
   stopped: 'Stopped by you.',
@@ -64,8 +62,6 @@ export const MESSAGES = {
   doneStillAssigned: 'The session reported done, but the ticket is still assigned to you.',
   nothingNew: NOTHING_NEW,
   holderStopped: 'The terminal holder stopped.',
-  legacyEnded: 'Switchboard no longer runs Claude background sessions (claude --bg), so it ended this one. Open it in a terminal to resume it in the terminal holder.',
-  legacyCodexEnded: 'Switchboard no longer runs codex exec, so it ended this Codex session. Open it in a terminal to resume it with codex resume.',
 } as const;
 
 /**
@@ -94,10 +90,7 @@ export type FlowEvent =
   | HandledEvent
   | { type: 'poll-failed'; source: string; error: string }
   | TriageEvent
-  /** `launchId`: the launch of a Code Mode session's process (PRD R93). */
-  | { type: 'session-started'; sessionId: string; nativeSessionId: string | null; shortId: string; startPrompt?: string; launchId?: string }
-  | { type: 'session-start-failed'; sessionId: string; message: string }
-  | { type: 'session-start-pending'; sessionId: string; message: string }
+  | StartEvent
   | ObservationEvent
   | { type: 'release-cancelled'; sessionId: string }
   /** A report tool's input, by its kind (reports.ts). */
@@ -130,11 +123,6 @@ export type FlowEvent =
   | { type: 'stop'; workItemId: number; sessionId?: string }
   /** `guidance` is added to the task session's prompt (PRD R77); `playbook` replaces triage's choice (PRD R35); `prompt` replaces an ad-hoc one (PRD R77). */
   | { type: 'start'; workItemId: number; guidance?: string | null; playbook?: string | null; prompt?: string | null }
-  /**
-   * The server started: Claude sessions an earlier server ran in Claude's background service, and Codex sessions it ran as `codex exec`, end, since nothing
-   * observes them now (PRD R93, R107).
-   */
-  | { type: 'end-legacy' }
   | OperatorActionEvent
   | { type: 'tick' };
 
@@ -176,6 +164,10 @@ export interface FlowContext {
   newSessionId(): string;
   /** The choices of `provider` for a new session of it, such as IDs a restarted server finds it by (ProviderKind.prepare); none for an unknown one. */
   prepare(provider: Provider): SessionLaunch;
+  /** Why the operator's choice of `provider` is refused, such as one that is not registered; null when it is not. */
+  providerRefusal(provider: Provider): string | null;
+  /** Why an interactive session cannot start in `provider` now (ProviderKind.interactiveRefusal); null when it can. */
+  interactiveRefusal(provider: Provider): string | null;
   /** The settings `provider` declares, which give a new session's permission mode and model; none for an unknown one. */
   providerSettings(provider: Provider): ProviderSettings | undefined;
   /** What sessions of `provider` are told about asking the operator; none for an unknown one. */
@@ -197,31 +189,6 @@ export interface FlowResult {
 }
 
 class Refusal extends Error {}
-
-/**
- * The reports a session's prompt offers (PRD R23). A playbook's task session gets stage, link and the playbook's own; a setup or approved
- * session finishes with done, and an ad-hoc prompt has no playbook to narrow them.
- */
-function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, approved: boolean, playbook: TaskPlaybook | null, questionReport: boolean): string[] {
-  const offered = (report: string, offer: ReportTool['offer']): boolean => {
-    switch (offer) {
-      case 'always':
-        return true;
-      case 'provider':
-        return questionReport;
-      case 'skill':
-        return false;
-      case 'playbook':
-        // An ad-hoc work item has no playbook to change.
-        return kind !== 'task' || approved ? SETUP_REPORTS.has(report) : playbook === null ? report !== 'playbook' : playbook.reports.includes(report);
-    }
-  };
-
-  return tools.all().filter(([report, entry]) => offered(report, entry.offer)).map(([report]) => report);
-}
-
-/** The reports a playbook could list that a setup or approved session gets (PRD R23). */
-const SETUP_REPORTS: ReadonlySet<string> = new Set(['worktree', 'done']);
 
 /** Why a task session's turn or process ended without the done or approval report its prompt offered. */
 function endedMessage(session: Session, turn: boolean): string {
@@ -283,24 +250,6 @@ function actorOf(type: FlowEvent['type']): Actor {
 /** A stop result for a copy that a fork retired after the stop was sent. */
 function retiredStop(session: Session, shortId: string | null | undefined): boolean {
   return shortId !== undefined && shortId !== session.shortId;
-}
-
-/**
- * The permission mode and model a session of this kind starts with: a task session's playbook's, else its provider's settings, as `provider`
- * declares their keys under `sessions`; empty for a provider that is not registered.
- */
-export function launchOptions(settings: Settings, playbook: Playbook | null, kind: SessionKind, provider: ProviderSettings | undefined): { permissionMode: PermissionMode; model: string | null } {
-  const own = kind === 'task' && playbook?.kind === 'task' ? playbook : null;
-  const setting = (key: string | undefined): string => {
-    const value = key?.split('.').reduce<unknown>((node, part) => (typeof node === 'object' && node !== null ? (node as Record<string, unknown>)[part] : undefined), settings.sessions);
-
-    return typeof value === 'string' ? value : '';
-  };
-
-  return {
-    permissionMode: own?.permissionMode ?? setting(provider?.launch.permissionMode),
-    model: own?.model ?? (setting(provider?.launch.model) || null),
-  };
 }
 
 /** The name a session starts with, which a Code Mode session's holder label also carries. */
@@ -570,7 +519,7 @@ class Flow {
     endHeld: (session) => this.endHeld(session),
     release: (session) => this.release(session),
     ended: (session) => this.ended(session),
-    startFailed: (sessionId, cause) => this.sessionStartFailed(sessionId, cause),
+    stop: (session) => this.actions.push(this.stopOf(session, 'operator')),
   };
 
   constructor(
@@ -584,7 +533,7 @@ class Flow {
 
   apply(event: FlowEvent): void {
     const command = sourceCommand(event);
-    if (command !== null) return this.applied(command.apply(this.store, event, { now: this.now, schedules: this.context.settings.schedules, playbooks: this.context.playbooks, providerRefusal: (provider) => this.providerRefusal(provider) }));
+    if (command !== null) return this.applied(command.apply(this.store, event, { now: this.now, schedules: this.context.settings.schedules, playbooks: this.context.playbooks, providerRefusal: (provider) => (provider === undefined ? null : this.context.providerRefusal(provider)) }));
     switch (event.type) {
       case 'poll':
         return applyPoll(this.store, event, this.now, (workItemId) => this.done(this.storedItem(workItemId), 'unassigned', null));
@@ -599,18 +548,9 @@ class Flow {
       case 'triage-cancelled':
         return applyTriageEnd(this.store, { playbooks: this.context.playbooks, sources: this.context.settings.sources }, event, this.now, this.triaged);
       case 'session-started':
-        return this.sessionStarted(event.sessionId, event.nativeSessionId, event.shortId, event.startPrompt, event.launchId);
-      case 'session-start-pending': {
-        const session = this.session(event.sessionId);
-        if (session.state === 'starting') {
-          this.store.sessions.updateSession(session.id, { stateDetail: event.message });
-          const item = this.latest(session);
-          if (item !== null) this.store.work.updateWorkItem(item.id, { warning: event.message });
-        }
-        return;
-      }
+      case 'session-start-pending':
       case 'session-start-failed':
-        return this.sessionStartFailed(event.sessionId, event.message);
+      case 'end-legacy':
       case 'roster':
       case 'state-observed':
       case 'limit-found':
@@ -674,8 +614,6 @@ class Flow {
         for (const target of deleted.stops) this.actions.push({ type: 'stop-session', ...target, reason: 'operator' });
         return;
       }
-      case 'end-legacy':
-        return this.endLegacy();
       case 'pick':
       case 'retriage-pool': {
         const refused = event.type === 'pick' ? applyPick(this.store, event, this.now, this.context.playbooks) : applyRetriagePool(this.store, event);
@@ -778,17 +716,9 @@ class Flow {
     if (sessionId !== null) this.made = { workItemId: item.id, sessionId };
   }
 
-  /** Why an interactive session cannot start in `provider`, else `sessions.provider`, or null. */
+  /** Why an interactive session cannot start in the operator's choice of `provider`, else in `sessions.provider`, or null. */
   private interactiveRefusal(provider?: Provider): string | null {
-    const sessions = this.context.settings.sessions;
-    const chosen = provider ?? sessions.provider;
-
-    return this.providerRefusal(provider) ?? (chosen !== 'codex' && !sessions.installHooks ? NEEDS_HOOKS : null);
-  }
-
-  /** Why the operator's provider choice is refused, or null. */
-  private providerRefusal(provider: Provider | undefined): string | null {
-    return provider !== undefined && provider !== 'claude' && provider !== 'codex' ? 'Choose Claude or Codex.' : null;
+    return (provider === undefined ? null : this.context.providerRefusal(provider)) ?? this.context.interactiveRefusal(provider ?? this.context.settings.sessions.provider);
   }
 
   /** Keeps an interactive work item's label current with the provider, preferring a manually chosen provider name. */
@@ -851,54 +781,10 @@ class Flow {
     return session;
   }
 
-  /** `startPrompt`: the state detail of a session waiting on a prompt before it starts, in its provider's words (PRD R41). */
-  private sessionStarted(sessionId: string, nativeSessionId: string | null, shortId: string, startPrompt: string | undefined, launchId: string | undefined): void {
-    const session = this.session(sessionId);
-
-    if (session.state === 'starting') {
-      // A session started with no prompt waits for the operator's first message (mechanics M87).
-      const state = startPrompt !== undefined ? { state: 'waiting' as const, stateDetail: startPrompt } : { state: session.promptless === true ? ('idle' as const) : ('running' as const), stateDetail: null };
-
-      this.store.sessions.updateSession(sessionId, { nativeSessionId, shortId, ...state, stateAt: this.now, ...(launchId === undefined ? {} : { launchId }) });
-      const item = this.store.work.workItem(session.workItemId)!;
-      if (session.stateDetail !== null && item.warning === session.stateDetail) this.store.work.updateWorkItem(item.id, { warning: null });
-      if ((this.holding(session).held && item.error !== null) || (session.stateDetail !== null && item.error === `Stop failed: ${session.stateDetail}`)) this.store.work.updateWorkItem(item.id, { error: null });
-
-      // The started task session's prompt holds the guidance (PRD R77).
-      if (session.kind === 'task' && item.guidance !== null) {
-        this.store.work.updateWorkItem(item.id, { guidance: null });
-      }
-    }
-  }
-
-  /** PRD R41: Claude's own message says how to trust an untrusted directory. */
-  private sessionStartFailed(sessionId: string, message: string): void {
-    const session = this.session(sessionId);
-
-    // A Code Mode start that failed has no session to resume, so its preallocated IDs go (PRD R93); Retry starts a new session.
-    const unused = session.codeMode === true ? { nativeSessionId: null, launchId: null } : {};
-
-    this.store.sessions.updateSession(sessionId, { state: 'ended', stateDetail: null, stateAt: this.now, endedAt: this.now, outcome: 'failed', outcomeDetail: message, released: true, ...unused });
-
-    const item = this.latest(session);
-
-    if (item === null) {
-      return;
-    }
-
-    if (item.unassignedAt !== null) {
-      this.done(item, 'unassigned', null);
-      return;
-    }
-
-    if (session.stateDetail !== null && item.warning === session.stateDetail) this.store.work.updateWorkItem(item.id, { warning: null });
-    this.fail(item, message);
-  }
-
-  /** A session observation, with the History fact of what it changed. */
-  private observation(event: ObservationEvent): void {
+  /** A session observation or start, with the History fact of what it changed. */
+  private observation(event: ObservationEvent | StartEvent): void {
     const context = { view: this.context.view, questionCard: (sessionId: string) => this.context.questionCard?.(sessionId) === true, installHooks: this.context.settings.sessions.installHooks };
-    const result = applyObservation(this.store, context, this.writes, event, this.now);
+    const result = isStartEvent(event) ? applyStart(this.store, context, this.writes, event, this.now) : applyObservation(this.store, context, this.writes, event, this.now);
 
     if ('refused' in result) {
       throw new Refusal(result.refused);
@@ -1049,7 +935,7 @@ class Flow {
     if (sessionId !== null && sessionId !== session?.id) {
       const older = this.store.sessions.session(sessionId);
 
-      if (older === null || older.workItemId !== item.id || older.codeMode !== true || older.state === 'ended') {
+      if (older === null || older.workItemId !== item.id || !this.holding(older).keptBetweenTurns || older.state === 'ended') {
         throw new Refusal(`Session ${sessionId} is not a running held session of the work item.`);
       }
 
@@ -1060,8 +946,8 @@ class Flow {
     if (session === null) {
       const last = this.store.sessions.sessionsFor(item.id).at(-1);
 
-      // Processes an ended Code Mode session's last run left can block its resume, so Stop ends them (PRD R95).
-      if (last?.codeMode === true && (last.lastTree?.length ?? 0) > 0) {
+      // Processes an ended held session's last run left can block its resume, so Stop ends them (PRD R95).
+      if (last !== undefined && (last.lastTree?.length ?? 0) > 0) {
         this.actions.push({ ...this.stopOf(last, 'operator'), leftovers: true });
         return;
       }
@@ -1128,7 +1014,7 @@ class Flow {
     const session = this.session(sessionId);
 
     // A late failure of a second end of a held session that has ended says nothing about it.
-    if (session.codeMode === true && session.state === 'ended' && !leftovers) {
+    if (this.holding(session).keptBetweenTurns && session.state === 'ended' && !leftovers) {
       return;
     }
     const item = retiredStop(session, shortId) ? null : this.latest(session);
@@ -1140,67 +1026,6 @@ class Flow {
     // A held session whose end failed is still held, so a later turn end or the idle limit can end it.
     if (this.holding(session).held && reason === 'release') {
       this.store.sessions.updateSession(sessionId, { releasing: false });
-    }
-  }
-
-  /**
-   * The server started (PRD R93, R107): a Claude session that ran in Claude's background service under an earlier server, or a Codex session it ran as
-   * `codex exec`, is ended, since nothing observes or releases it now. Its work item waits on the operator with why, as when the holder stops;
-   * opening a Claude one resumes it in the terminal holder. A registered session in the operator's own window is still followed through Claude's
-   * roster (PRD R81).
-   */
-  private endLegacy(): void {
-    for (const session of this.store.sessions.activeSessions()) {
-      // A registered session is the operator's, followed through Claude's roster, also once resumed in their window after it ended (PRD R81).
-      if (this.holding(session).held || session.external || session.registered === true) {
-        continue;
-      }
-
-      const cause = session.provider === 'codex' ? MESSAGES.legacyCodexEnded : MESSAGES.legacyEnded;
-
-      if (session.state === 'starting') {
-        this.sessionStartFailed(session.id, cause);
-        continue;
-      }
-
-      const turnEnded = TURN_ENDED.includes(session.state);
-      const card = waitsOnCard(session);
-
-      this.store.sessions.updateSession(session.id, {
-        state: 'ended',
-        stateAt: this.now,
-        stateDetail: null,
-        endedAt: this.now,
-        released: true,
-        releasing: false,
-        question: null,
-        ...(turnEnded || session.outcome !== null ? {} : { outcome: 'stopped' as const, outcomeDetail: cause }),
-      });
-
-      // Its background process may still run and change files, so it is stopped with `claude stop`; a Codex exec run ends with its turn.
-      if (session.provider === 'claude' && session.shortId !== null && (!session.released || session.releasing)) {
-        this.actions.push(this.stopOf(session, 'operator'));
-      }
-
-      // A setup session whose turn had ended waited for its release to settle setup, so its end settles it now.
-      if (session.outcome === 'done' || card || (turnEnded && session.kind === 'setup')) {
-        this.ended({ ...session, state: 'ended' });
-        continue;
-      }
-
-      const item = turnEnded ? null : this.latest(session);
-
-      if (item === null || this.interactive(item)) {
-        continue;
-      }
-
-      if (item.unassignedAt !== null) {
-        this.done(item, 'unassigned', null);
-      } else if (this.returnsToApproval(item)) {
-        this.restoreApproval(item, cause);
-      } else if (item.status === 'running' || item.status === 'setup') {
-        this.block(item, cause);
-      }
     }
   }
 
@@ -1488,7 +1313,7 @@ class Flow {
     }
 
     const id = this.context.newSessionId();
-    const values = this.values(ticket, item);
+    const values = templateValues(ticket, repoOf(this.context.settings, ticket), this.store.work.triagesFor(item.id).filter((entry) => entry.playbook !== null).at(-1)?.context ?? '', this.context.report);
     let prompt: string;
 
     if (fresh !== null) {
@@ -1567,9 +1392,7 @@ class Flow {
       reports,
       retiredIds: [],
       external: false,
-      codeMode: launch.codeMode === true,
-      ...(launch.withoutCodeMode === true ? { withoutCodeMode: true } : {}),
-      ...(launch.execution === undefined ? {} : { execution: launch.execution }),
+      ...launch.fields,
       launchId: launch.launchId ?? null,
       promptless: interactive && prompt === '',
     });
@@ -1595,21 +1418,5 @@ class Flow {
     return id;
   }
 
-  private values(ticket: Ticket, item: WorkItem): Record<Exclude<TemplateVariable, 'session.id'>, string> {
-    const triage = this.store.work.triagesFor(item.id).filter((entry) => entry.playbook !== null).at(-1);
-    const repo = repoOf(this.context.settings, ticket);
-
-    return {
-      'ticket.source': ticket.source,
-      'ticket.sourceKey': ticket.sourceKey,
-      'ticket.ref': ticket.ref,
-      'ticket.repo': repo,
-      'ticket.number': ticket.number,
-      'ticket.title': ticket.title,
-      'ticket.url': ticket.url,
-      'ticket.context': triage?.context ?? '',
-      report: this.context.report,
-    };
-  }
 
 }

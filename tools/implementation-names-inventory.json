@@ -21,10 +21,10 @@
     "extensions/chrome": 0,
     "extensions/firefox": 0,
     "packages/conversation": 1,
-    "packages/core": 16,
+    "packages/core": 1,
     "packages/holder": 0,
     "packages/protocol": 0,
-    "packages/server": 19,
+    "packages/server": 13,
     "packages/web": 5
   }
 }

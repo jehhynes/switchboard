@@ -1,5 +1,4 @@
 import { CLAUDE_TERMINAL } from './sessions/terminal.js';
-import { resumesHeld } from '@switchboard/core';
 import type { Session, ProviderSessionView, WaitKind } from '@switchboard/core';
 
 /** The state detail of a `waiting` session that waits on a prompt before it starts, such as approving the project's MCP servers (PRD R41). */
@@ -7,6 +6,14 @@ export const START_PROMPT = 'start-prompt';
 
 /** The state detail of a `waiting` session that waits on a permission prompt for a tool call, not on a question (PRD R70). */
 export const PERMISSION_PROMPT = 'permission-prompt';
+
+/**
+ * An ended Claude session that is not held yet: a registered one (PRD R81), or one an earlier server ran in Claude's background service (PRD R93).
+ * Opening it resumes it in the terminal holder, where it becomes a held session (PRD R95).
+ */
+export function resumesHeld(session: Pick<Session, 'codeMode' | 'state' | 'nativeSessionId'>): boolean {
+  return session.codeMode !== true && session.state === 'ended' && session.nativeSessionId !== null;
+}
 
 /**
  * A Claude session as the server shows it. A held session lives in the terminal holder, and so does an ended one that was never held once it

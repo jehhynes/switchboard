@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { CLAUDE_INSTRUCTIONS, ExternalSessionRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
-import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CODEX_SETTINGS, RetiredExecRunner } from '@switchboard/codex';
+import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, RetiredExecRunner } from '@switchboard/codex';
 import type { Json } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
-import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, sessionViewOf, Store } from '@switchboard/core';
+import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, MESSAGES, parsePlaybook, QUESTION_CARD, sessionViewOf, Store } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
@@ -573,8 +573,8 @@ describe('ticket reports (PRD R83)', () => {
 
 
 describe('Codex app-server resume (PRD R107)', () => {
-  async function stopped() {
-    const h = setup(config({ provider: 'codex' }));
+  async function stopped(cfg = config({ provider: 'codex' })) {
+    const h = setup(cfg);
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     const started = h.store.sessions.session('s1')!;
@@ -602,17 +602,21 @@ describe('Codex app-server resume (PRD R107)', () => {
   });
 
   it('resumes an ended thread once with the start options, and holds it again under a new launch', async () => {
-    const h = await stopped();
-    const configure = vi.spyOn(h.runtime.codexAppServer, 'configure').mockResolvedValue();
+    const h = await stopped(config({ provider: 'codex', codex: { permissionMode: 'plan', model: 'gpt-test' } }));
+    const resumes: Json[] = [];
+    vi.spyOn(h.runtime.appServer, 'request').mockImplementation(async (method, params = {}) => {
+      if (method === 'thread/resume') resumes.push(params);
+      return {};
+    });
     expect(await Promise.all([resume(h, 's1'), resume(h, 's1')])).toEqual([null, null]);
-    expect(configure).toHaveBeenCalledTimes(1);
+    // The thread resumes in its folder with the plan mode's read-only sandbox and the configured model (mechanics M95).
+    expect(resumes).toEqual([expect.objectContaining({ threadId: h.started.nativeSessionId, excludeTurns: true, cwd: 'D:/repo', approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'read-only', model: 'gpt-test' })]);
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, endedAt: null });
     expect(h.store.sessions.session('s1')!.launchId).not.toBe(h.started.launchId);
     expect(h.logs).toContain('session s1 resumed in the Codex daemon');
-    expect(h.runtime.codexAppServer.deps.resumeOptions?.(h.store.sessions.session('s1')!)).toEqual(launchOptions(config({ provider: 'codex' }).settings, null, 'task', CODEX_SETTINGS));
     // A live session is not resumed again.
     expect(await resume(h, 's1')).toBeNull();
-    expect(configure).toHaveBeenCalledTimes(1);
+    expect(resumes).toHaveLength(1);
     h.runtime.stop(); h.store.close();
   });
 
@@ -1063,7 +1067,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     return {
       start: async (action) => {
         starts.push(action.sessionId);
-        return { shortId: `${action.sessionId}-short`, nativeSessionId: `${action.sessionId}-native`, ...(action.codeMode === true ? { launchId: `${action.sessionId}-launch` } : {}) };
+        return { shortId: `${action.sessionId}-short`, nativeSessionId: `${action.sessionId}-native`, ...(action.fields?.codeMode === true ? { launchId: `${action.sessionId}-launch` } : {}) };
       },
       observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: session.state === 'starting' ? ('running' as const) : (session.state as 'running'), detail: session.stateDetail })) }),
       markers: () => new Map(),
