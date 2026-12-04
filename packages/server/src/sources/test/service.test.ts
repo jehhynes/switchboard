@@ -29,7 +29,6 @@ function setup(cfg: Config = config(), named: Record<string, FakeSource> = {}) {
   const events: SourceEvent[] = [];
   const logs: string[] = [];
   const levels: (LogLevel | undefined)[] = [];
-  let polls = 0;
   const late = deferred();
   const service = new SourcesService({
     config: () => ({ settings: { sources: cfg.settings.sources }, settingsError: cfg.settingsError }),
@@ -38,7 +37,6 @@ function setup(cfg: Config = config(), named: Record<string, FakeSource> = {}) {
     git: cli.git,
     activity,
     send: (event) => events.push(event),
-    polled: () => polls++,
     enabledChanged: () => {},
     sleep: (ms) => (ms === REPORT_CHECK_MS ? late.promise : Promise.resolve()),
     log: (line, level) => {
@@ -47,7 +45,7 @@ function setup(cfg: Config = config(), named: Record<string, FakeSource> = {}) {
     },
   });
 
-  return { store, source, cli, activity, service, events, logs, levels, late, polls: () => polls };
+  return { store, source, cli, activity, service, events, logs, levels, late };
 }
 
 function ticket(source: string, sourceKey: string, patch: Partial<NewTicket> = {}): NewTicket {
@@ -79,7 +77,7 @@ describe('SourcesService', () => {
   });
 
   it('shows a source error from the second failed poll in a row, and a good poll clears the count', async () => {
-    const { source, service, events, logs, polls } = setup();
+    const { source, service, events, logs } = setup();
 
     source.result = { error: 'GitHub is down.' };
     await service.poll('github');
@@ -100,8 +98,6 @@ describe('SourcesService', () => {
     source.result = { tickets: [] };
     await service.poll('github');
     expect(service.view().sourceErrors).toEqual({});
-    // Only the polls that applied their tickets say so.
-    expect(polls()).toBe(2);
   });
 
   it('records a poll that throws as a failed poll with the error\'s message, and ends its read', async () => {

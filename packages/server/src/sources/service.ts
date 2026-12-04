@@ -30,8 +30,6 @@ export interface SourcesDeps {
   activity: Activity;
   /** Applies a poll, a failed poll or a found worktree to the flow. */
   send(event: SourceEvent): void;
-  /** A poll applied its tickets, so the links of open work items may have changed. */
-  polled(): void;
   /** A source toggle succeeded; reconsider queued work and publish the new state. */
   enabledChanged(): void;
   sleep(ms: number): Promise<void>;
@@ -393,7 +391,6 @@ export class SourcesService {
     delete this.failures[name];
     this.deps.send({ type: 'poll', source: name, tickets, assignments });
     await this.linkWorktrees(name, source);
-    this.deps.polled();
 
     return tickets;
   }

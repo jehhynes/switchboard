@@ -72,7 +72,7 @@ export function knownLinkView(kinds: LinkKinds, url: string, context: LinkContex
   return kindOf(kinds, url)?.view(url, context) ?? null;
 }
 
-/** A link's canonical key, which identifies it (dedup, pull request status): its kind's, else the URL as given. */
+/** A link's canonical key for deduplication and tab identity: its kind's key, else the URL as given. */
 export function linkKey(kinds: LinkKinds, url: string): string {
   return kindOf(kinds, url)?.match(url)?.key ?? url;
 }

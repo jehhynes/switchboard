@@ -34,7 +34,6 @@ const inputs = (now = T0): SnapshotInputs => ({
   nodeError: null,
   hookErrors: { claude: null, codex: null },
   sourceErrors: {},
-  pullRequests: {},
   kinds: {},
   providers: PROVIDERS,
   now,

@@ -129,6 +129,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const read = readSettingsText(configDir);
   await plugins.use(filePluginPaths(read, providers) ?? []);
   let config = configOf(read, providers, undefined, store.work.defaultRepositories(), plugins.current);
+  const codeHosts = options.codeHosts(() => config.settings.sources);
   const deps: RuntimeDeps = {
     home: options.home,
     configDir,
@@ -136,9 +137,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     exec: spawnExec,
     git: nodeGit,
     makeSource: (name, settings) => plugins.makeSource(name, settings, options.linkKinds),
-    codeHosts: options.codeHosts(() => config.settings.sources),
     kindInfo: (kind) => plugins.kindInfo(kind),
-    linkKinds: options.linkKinds,
     now: Date.now,
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     newSessionId: () => randomUUID().slice(0, 8),
@@ -322,13 +321,13 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) },
     windows,
   });
-  const doneSearch = new DoneSearch(runtime.providers.all(), deps.linkKinds, options.workActions);
+  const doneSearch = new DoneSearch(runtime.providers.all(), options.linkKinds, options.workActions);
   const builder = new SnapshotBuilder({
     inputs: () => runtime.snapshotInputs(),
     inThread: (inputs) => {
       const snapshot = buildSnapshot(store, inputs, runtime.providers.all());
 
-      return { snapshot, model: readModel(snapshot, inputs.now, windows, deps.linkKinds, options.workActions) };
+      return { snapshot, model: readModel(snapshot, inputs.now, windows, options.linkKinds, options.workActions) };
     },
     onBuilt: (built) => published(built),
     worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(switchboardFolder, 'switchboard.db'), windows } },
@@ -413,8 +412,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const pageStack = new PageStack({
     isPage: (key) => scopes.isPage(key),
     scope: (key) => scopes.scope(key),
-    codeHosts: deps.codeHosts ?? [],
-    pullLink: (workItemId) => pullLinkOf(deps.linkKinds, store.work, workItemId),
+    codeHosts,
+    pullLink: (workItemId) => pullLinkOf(options.linkKinds, store.work, workItemId),
     workItemAt: (path) => store.work.workItemAtWorktree(path),
   });
   const pageTree = new PageTree({ isPage: (key) => scopes.isPage(key), scope: (key) => scopes.scope(key), folders: (scope) => explorerFolders(explorer, scope) });
@@ -497,8 +496,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
       if (focused) {
         pageTargets.focused(key);
-        // A page coming to the front reads the pull requests again (PRD R92).
-        runtime.pullRequests.refresh();
       }
     },
     stateAdded: () => builder.schedule(),

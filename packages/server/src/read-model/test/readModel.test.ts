@@ -428,14 +428,15 @@ describe('readModel', () => {
 
   it('names each link once by its pull request or issue number, else its label, leaving out the ticket itself, mentioned links last, and carries Returned', () => {
     const link = (id: number, label: string, target: string, mentioned = false) => ({ id, ticketId: 7, label, target, reportedAt: NOW, mentioned });
+    const reportedPull = 'https://github.com/O/R/pull/12/files';
     const shown = row(
       item(7, {
         links: [
           link(0, 'Issue #20087', 'https://github.com/o/r/issues/20087', true),
-          link(1, 'Pull request', 'https://github.com/o/r/pull/19002'),
-          link(2, 'Issue', 'https://github.com/o/r/issues/18941'),
-          link(3, 'Design doc', 'https://example.test/doc'),
-          link(4, 'Again', 'https://github.com/o/r/pull/19002'),
+          link(1, 'Again', 'https://github.com/o/r/pull/12', true),
+          link(2, 'Pull request', reportedPull),
+          link(3, 'Issue', 'https://github.com/o/r/issues/18941'),
+          link(4, 'Design doc', 'https://example.test/doc'),
           link(5, 'Itself', 'https://github.com/o/r/issues/107'),
         ],
         returned: 3,
@@ -443,7 +444,7 @@ describe('readModel', () => {
     );
 
     expect(shown.links).toEqual([
-      { label: 'PR #19002', url: 'https://github.com/o/r/pull/19002', kind: 'pr', badge: '19002', glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false },
+      { label: 'PR #12', url: reportedPull, kind: 'pr', badge: '12', glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false },
       { label: 'gh 18941', url: 'https://github.com/o/r/issues/18941', kind: 'issue', badge: '18941', glyph: '\u{ea84}', color: { dark: '#f0f6fc', light: '#1f2328' }, mentioned: false },
       { label: 'Design doc', url: 'https://example.test/doc', kind: 'url', badge: 'Design doc', glyph: '\u{eb15}', color: null, mentioned: false },
       { label: 'gh 20087', url: 'https://github.com/o/r/issues/20087', kind: 'issue', badge: '20087', glyph: '\u{ea84}', color: { dark: '#f0f6fc', light: '#1f2328' }, mentioned: true },

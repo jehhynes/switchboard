@@ -3,7 +3,7 @@ import type { ProviderDeclarations, ProviderDescriptor, ProviderSessionView, Sou
  * The snapshot every window and the read model are built from (architecture.md § Server lifecycle): a pure projection of the store and the runtime's
  * inputs, so the server can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
-import type { Approval, Comment, ConversationState, Link, Paste, Playbook, Provider, PullRequestStatus, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
+import type { Approval, Comment, ConversationState, Link, Paste, Playbook, Provider, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
 import { builtInSource, effectiveFocus, defaultRepository, itemProvider, playbookChoices, taskPlaybook, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
 import type { HeldSession, HolderState } from '../sessions/held.js';
 import { doneSince } from './rows.js';
@@ -27,8 +27,6 @@ export interface SnapshotInputs {
   nodeError: string | null;
   hookErrors: Record<Provider, string | null>;
   sourceErrors: Record<string, string>;
-  /** The pull requests of open work items, by their link's canonical key, as their code hosts last read them (PRD R92). */
-  pullRequests: Record<string, PullRequestStatus>;
   /** Each source kind's plugin label. */
   kinds: Record<string, { label: string; icon?: SourceIcon }>;
   /** The registered providers, in display order. */
@@ -116,8 +114,6 @@ export interface Snapshot {
   errors: { settings: string | null; playbooks: string[]; hooks: string | null; sources: Record<string, string> };
   /** How rows shorten other repositories' keys (PRD R27); absent from an older server's. */
   repoKeys?: RepoKeys;
-  /** The pull requests of open work items, by their link's canonical key, as their code hosts last read them (PRD R92); absent from an older server. */
-  pullRequests?: Record<string, PullRequestStatus>;
   /** The terminal holder's sessions joined with the store, orphans first (PRD R94); absent when it holds none. */
   held?: HeldSession[];
   /** The terminal holder's build against the installed one, and its last restart (architecture.md § Restarting the holder); absent with no holder connected and no restart. */
@@ -270,7 +266,6 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: P
       sources: { ...inputs.sourceErrors },
     },
     repoKeys: repoKeysOf(settings, store.work.reposBySource()),
-    pullRequests: { ...inputs.pullRequests },
     ...(held.length > 0 ? { held } : {}),
     ...(inputs.holder === null ? {} : { holder: inputs.holder }),
   };

@@ -11,21 +11,19 @@ import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
-import type { CodeHost, ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, PullRequestStatus, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
+import type { ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { doneSince } from '../read-model/rows.js';
-import { linkKey } from '@switchboard/core/linkKinds';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, fakeRunner, FakeCodex, writeMarker, claudeRunner, readMarkersOf } from './runtimeFixtures.js';
 import { appServerRunner, busyWith, until } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
-import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 
 describe('handled assignment reports', () => {
@@ -198,59 +196,6 @@ describe('Runtime', () => {
     }
   });
 
-
-  it('reads the pull requests of open work items in each poll and again when a window comes to the front, and shows them on their links (PRD R92)', async () => {
-    let now = T0;
-    let read: CodeHost['pullRequests'] = async () => ({ statuses: {} });
-    const host: CodeHost = { label: 'Acme', repositoryOf: (url) => (url.startsWith('https://github.com/') ? 'acme/app' : null), pullRequests: (urls) => read(urls), stack: async () => ({ state: 'absent' }) };
-    const { store, source, runtime, activity } = setup(config(), () => now, undefined, undefined, {}, { codeHosts: [host] });
-    const asked: string[][] = [];
-    const statuses: Record<string, PullRequestStatus> = { 'https://github.com/acme/widgets/pull/12': { state: 'open', review: 'changes-requested', checks: 'failing' } };
-
-    read = async (urls) => {
-      asked.push([...urls]);
-      return { statuses };
-    };
-    source.result = { tickets: [issue('7')] };
-    await runtime.sources.poll('github');
-    await activity.settled();
-    // No pull request linked yet: nothing to read.
-    expect(asked).toEqual([]);
-    store.work.addLink({ ticketId: 1, label: 'PR', target: 'https://github.com/acme/widgets/pull/12', reportedAt: T0, mentioned: false });
-    store.work.addLink({ ticketId: 1, label: 'Issue', target: 'https://github.com/acme/widgets/issues/3', reportedAt: T0, mentioned: false });
-    await runtime.sources.poll('github');
-    await activity.settled();
-    expect(asked).toEqual([['https://github.com/acme/widgets/pull/12']]);
-    expect(runtime.snapshot().pullRequests?.[linkKey(LINK_KINDS, 'https://github.com/acme/widgets/pull/12')]).toEqual({ state: 'open', review: 'changes-requested', checks: 'failing' });
-
-    // A window in front reads them again, at most every 30 seconds.
-    statuses['https://github.com/acme/widgets/pull/12'] = { state: 'merged', review: 'approved', checks: 'passing' };
-    runtime.pullRequests.refresh();
-    await activity.settled();
-    runtime.pullRequests.refresh();
-    await activity.settled();
-    expect(asked).toHaveLength(2);
-    expect(runtime.snapshot().pullRequests?.['https://github.com/acme/widgets/pull/12']?.state).toBe('merged');
-    // A merged pull request is not read again.
-    now += PULL_REQUESTS_FOCUS_MS;
-    runtime.pullRequests.refresh();
-    await activity.settled();
-    expect(asked).toHaveLength(2);
-    // A ticket that left the poll keeps its open work item's pull request read.
-    store.work.addLink({ ticketId: 1, label: 'PR 3', target: 'https://github.com/acme/widgets/pull/14', reportedAt: T0, mentioned: false });
-    source.result = { tickets: [] };
-    await runtime.sources.poll('github');
-    await activity.settled();
-    expect(store.work.workItem(1)?.status).not.toBe('done');
-    expect(asked.at(-1)).toEqual(['https://github.com/acme/widgets/pull/14']);
-    source.result = { tickets: [issue('7')] };
-    // A failed read keeps what was read.
-    store.work.addLink({ ticketId: 1, label: 'PR 2', target: 'https://github.com/acme/widgets/pull/13', reportedAt: T0, mentioned: false });
-    read = async () => ({ error: 'GitHub did not answer within 30 seconds.' });
-    await runtime.sources.poll('github');
-    await activity.settled();
-    expect(runtime.snapshot().pullRequests?.['https://github.com/acme/widgets/pull/12']?.state).toBe('merged');
-  });
 
   it("lists worktrees in the default repository's resolved root and offers no pattern as a repo root (PRD R6, R25)", async () => {
     const cfg = config();

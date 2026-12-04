@@ -1,16 +1,3 @@
-/**
- * A pull request at a glance (PRD R92): `open`, `draft`, `merged` or `closed`; its review decision, `pending` while a review it needs is
- * outstanding, null when none is asked; and its latest commit's checks, null when it has none.
- */
-export interface PullRequestStatus {
-  state: 'open' | 'draft' | 'merged' | 'closed';
-  review: 'approved' | 'changes-requested' | 'pending' | null;
-  checks: 'passing' | 'failing' | 'running' | null;
-}
-
-/** The pull requests a code host read, by URL, or why the read failed. */
-export type PullRequestsResult = { statuses: Record<string, PullRequestStatus> } | { error: string };
-
 export type PullState = 'open' | 'merged' | 'closed' | 'queued';
 
 export interface StackPull {
@@ -49,14 +36,12 @@ export type StackResult =
 /** Where a branch's pull request is read: a work item's linked pull request, or the open one of `branch` in `repository` whose head is in `headRepository`. */
 export type StackQuery = { pullRequest: string } | { repository: string; headRepository: string; branch: string };
 
-/** A service that hosts repositories and their pull requests (PRD R92, R128). It reads and never writes. */
+/** A service that hosts repositories and their pull requests (PRD R128). It reads and never writes. */
 export interface CodeHost {
   /** Display name for stack read notices. */
   readonly label: string;
   /** The repository (`owner/name`) a remote URL, or a URL of one of its issues or pull requests, names on this host; null for another host's. */
   repositoryOf(url: string): string | null;
-  /** Reads the pull requests at `urls`; one that is not this host's pull request, or that it cannot find, is left out. */
-  pullRequests(urls: readonly string[]): Promise<PullRequestsResult>;
   /** Reads a branch's pull request and its stack; `signal` stops the read, which then answers `unavailable`. */
   stack(query: StackQuery, signal?: AbortSignal): Promise<StackResult>;
 }

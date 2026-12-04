@@ -11,14 +11,14 @@ import { HolderError, PROTOCOL, recordPath } from '@switchboard/holder';
 import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
-import type { AttachResult, ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, PullRequestStatus, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
+import type { AttachResult, ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { Git } from '../git/command.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, BUILT_IN_PROVIDERS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, BUILT_IN_PROVIDERS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { Activity } from '../activity.js';
 import { attachSession } from '../sessions/sessionOps.js';
@@ -27,7 +27,6 @@ import { readModel } from '../read-model/readModel.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { appServerRunner, PROVIDERS } from './helpers.js';
 import { declaredAnswers } from '../conversation/test/sessionRouteCalls.js';
-import { LINK_KINDS } from './linkKinds.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12);
 /** The variables of a shell in the Claude copy `nativeSessionId`, which the report and register commands send (mechanics M63). */
@@ -415,7 +414,6 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
       holder: { connect: async () => holder, lockHeld: async () => true },
       makeArtifactsDir: () => {},
       activity,
-      linkKinds: LINK_KINDS,
       ...extra,
     },
     cfg,

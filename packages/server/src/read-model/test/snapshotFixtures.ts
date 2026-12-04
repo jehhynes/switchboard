@@ -17,7 +17,6 @@ export const inputs = (): SnapshotInputs => ({
   nodeError: null,
   hookErrors: { claude: null, codex: null },
   sourceErrors: {},
-  pullRequests: {},
   kinds: {},
   providers: PROVIDERS,
   now: T0,

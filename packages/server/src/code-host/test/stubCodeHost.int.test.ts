@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { CodeHost, PullRequestStatus, StackQuery, StackResult } from '@switchboard/core';
-import { linkKey, linkKindRegistry } from '@switchboard/core/linkKinds';
+import type { CodeHost, StackQuery, StackResult } from '@switchboard/core';
+import { linkKindRegistry } from '@switchboard/core/linkKinds';
 import { STACK } from '@switchboard/protocol/changeRoutes';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
@@ -38,31 +38,28 @@ const ACME_KINDS = linkKindRegistry([
   },
 ]);
 const mr = (number: number, path = '') => `https://code.example.com/acme/app/merge/${number}${path}`;
-const OPEN: PullRequestStatus = { state: 'open', review: 'approved', checks: 'passing' };
 
-/** The Acme host: it recognises its remotes and merge requests, answers each status read with `OPEN`, and each stack read with `answer.stack`. */
+/** The Acme host: it recognises its remotes and merge requests and answers each stack read with `answer.stack`. */
 function acmeHost() {
-  const reads: string[][] = [];
   const queries: StackQuery[] = [];
   const answer: { stack: StackResult } = { stack: { state: 'absent' } };
   const codeHost: CodeHost = {
     label: 'Acme',
     repositoryOf: (url) => (MERGE_REQUEST.exec(url) ?? REMOTE.exec(url))?.[1]?.toLowerCase() ?? null,
-    pullRequests: async (urls) => (reads.push([...urls]), { statuses: Object.fromEntries(urls.map((url) => [url, OPEN])) }),
     stack: async (query) => (queries.push(query), answer.stack),
   };
 
-  return { codeHost, answer, reads, queries };
+  return { codeHost, answer, queries };
 }
 
 describe('a code host and link kind Switchboard does not ship, with GitHub absent and every source off', gitTimeout, () => {
-  it("shows a linked merge request's status on its row and takes the branch's stack from the host before the reflog", async () => {
+  it("shows a linked merge request on its row and takes the branch's stack from the host before the reflog", async () => {
     const acme = acmeHost();
     const cfg = config();
 
     cfg.settings.sources = {};
 
-    const { store, runtime, activity } = setup(cfg, () => T0, undefined, undefined, {}, { codeHosts: [acme.codeHost], linkKinds: ACME_KINDS });
+    const { store, runtime } = setup(cfg);
     // s2 was branched from s0, so the reflog names s0 as its base; the host says its merge request goes into s1.
     const repo = makeRepo({ 'a.txt': 'a\n' });
     const commit = (name: string) => {
@@ -85,18 +82,12 @@ describe('a code host and link kind Switchboard does not ship, with GitHub absen
     store.work.addLink({ ticketId: ticket.id, label: 'Fix', target: mr(2, '/diffs'), reportedAt: T0, mentioned: false });
     store.work.addLink({ ticketId: ticket.id, label: 'Docs', target: 'https://example.com/docs', reportedAt: T0, mentioned: false });
 
-    // Pull request status: the link kind tells the merge request and its canonical key, the host that recognises it reads it.
-    runtime.pullRequests.read();
-    await activity.settled();
-
-    expect(acme.reads).toEqual([[mr(2)]]);
     const row = readModel(runtime.snapshot(), T0, 'W', ACME_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows).find((one) => one.workItemId === item.id);
 
     expect(row?.links.map((link) => [link.label, link.kind])).toEqual([
       ['MR !2', 'pr'],
       ['Docs', 'url'],
     ]);
-    expect(runtime.snapshot().pullRequests).toEqual({ [linkKey(ACME_KINDS, mr(2))]: OPEN });
 
     // Stack evidence: the linked merge request's base, from the host, ranks above the reflog's.
     let linked = true;

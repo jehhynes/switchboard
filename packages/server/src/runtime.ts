@@ -1,7 +1,6 @@
 import type { LogLevel } from '@switchboard/core';
 import { RepeatedLog } from '@switchboard/core';
-import type { CodeHost, SourceIcon } from '@switchboard/core';
-import type { LinkKinds } from '@switchboard/core/linkKinds';
+import type { SourceIcon } from '@switchboard/core';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -30,13 +29,11 @@ import type { HolderLinkDeps } from './sessions/holder.js';
 import { buildSnapshot } from './read-model/snapshot.js';
 import type { Snapshot, SnapshotInputs } from './read-model/snapshot.js';
 import { REPORT_CHECK_MS, SourcesService } from './sources/service.js';
-import { PullRequestStatuses } from './code-host/pullRequests.js';
 
 export { buildSnapshot, repoKeysOf } from './read-model/snapshot.js';
 export type { PoolView, Snapshot, SnapshotInputs, WorkItemView } from './read-model/snapshot.js';
 
 export { POLL_FAILURES_SHOWN, REPORT_CHECK_MS } from './sources/service.js';
-export { PULL_REQUESTS_FOCUS_MS } from './code-host/pullRequests.js';
 
 export const ROSTER_MS = 30_000;
 /** How often a tick ends snoozes whose wake time has passed (PRD R49). */
@@ -75,10 +72,6 @@ export interface RuntimeDeps {
   git: Git;
   /** Builds a polling source from its settings, or says why it cannot. Null for a source Switchboard does not know. */
   makeSource(name: string, settings: SourceSettings): { source: Source } | { error: string } | null;
-  /** The registered code hosts, which read the status of linked pull requests (PRD R92) and branches' stacks (PRD R128); none by default. */
-  codeHosts?: readonly CodeHost[];
-  /** The link kinds the composition root lists, which tell a linked pull request and its canonical key. */
-  linkKinds: LinkKinds;
   /** The source kind's plugin label; undefined for a kind with no plugin. */
   kindInfo?(kind: string): { label: string; icon?: SourceIcon } | undefined;
   now(): number;
@@ -131,8 +124,6 @@ export class Runtime {
   readonly codexTerminals: CodexTerminals;
   /** The sources the operator turned on, their polls and their reads. */
   readonly sources: SourcesService;
-  /** The status of open work items' linked pull requests. */
-  readonly pullRequests: PullRequestStatuses;
   private config: Config;
   /** Each runner's hook error from its last install. */
   private hookErrors: Record<BuiltInProvider, string | null> = { claude: null, codex: null };
@@ -377,7 +368,6 @@ export class Runtime {
       now: deps.now,
       log: deps.log,
     });
-    this.pullRequests = new PullRequestStatuses({ codeHosts: deps.codeHosts ?? [], linkKinds: deps.linkKinds, store: deps.store, activity: deps.activity, changed: () => this.changed(), now: deps.now, log: deps.log });
     this.sources = new SourcesService({
       config: () => this.config,
       store: deps.store,
@@ -385,7 +375,6 @@ export class Runtime {
       git: deps.git,
       activity: deps.activity,
       send: (event) => this.send(event),
-      polled: () => this.pullRequests.read(),
       enabledChanged: () => this.wake(),
       sleep: deps.sleep,
       log: deps.log,
@@ -701,7 +690,6 @@ export class Runtime {
   stop(): void {
     this.stopped = true;
     this.sources.stop();
-    this.pullRequests.stop();
 
     for (const timer of this.timers.splice(0)) {
       clearInterval(timer);
@@ -1244,7 +1232,6 @@ export class Runtime {
       playbookErrors: playbookErrors.map(({ name, error }) => ({ name, error })),
       enabled: [...this.sources.enabled()],
       ...this.sources.view(),
-      pullRequests: this.pullRequests.view(),
       held: this.held.sessions(),
       holder: this.held.state(),
       guarded: [...this.guarded],

@@ -1,9 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
 import type { ChangesList } from '@switchboard/protocol';
+import type { CodeHost, StackPull } from '@switchboard/core';
 import { SELECT } from '@switchboard/core/selectionRoutes';
+import { createServerApp } from '../app.js';
 import { isolateGit, makeRepo, removeRepos } from '../changes/test/gitFixture.js';
-import { routeOf, start } from './appFixtures.js';
+import { closers, noCli, routeOf, start, temp, writeSettings } from './appFixtures.js';
+import { LINK_KINDS } from './linkKinds.js';
+import { WORK_ACTIONS } from './workActions.js';
 
 beforeAll(() => isolateGit());
 afterAll(() => removeRepos());
@@ -68,5 +72,44 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
       expect(await tick({ pageKey: page, scopeGen, opId: 't5', path: 'src/a.ts', hash, viewed: false, ...malformed })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, path, hash, viewed[, from, to]}.', code: 'invalid-input' } });
     }
     expect(await tick({ pageKey: other, scopeGen: 0, opId: 't4', path: 'src/a.ts', hash, viewed: false })).toEqual(notShown);
+  });
+
+  it("shows the selected work item's linked pull request stack from the registered code host", async () => {
+    const repo = makeRepo({ 'a.txt': 'a\n' });
+    repo.git('branch', 'foundation');
+    repo.git('commit', '-qm', 'work', '--allow-empty');
+    const base: StackPull = {
+      number: 11, state: 'open', url: 'https://github.com/acme/app/pull/11', head: 'foundation',
+      headSha: repo.git('rev-parse', 'foundation').trim(), base: 'main', headRepo: 'acme/app', branchDeleted: false,
+    };
+    const pull: StackPull = {
+      ...base, number: 12, url: 'https://github.com/acme/app/pull/12', head: 'work',
+      headSha: repo.git('rev-parse', 'HEAD').trim(), base: 'foundation',
+    };
+    const host: CodeHost = {
+      label: 'Acme',
+      repositoryOf: (url) => url === pull.url ? 'acme/app' : null,
+      async stack(query) {
+        if (!('pullRequest' in query) || query.pullRequest !== pull.url) {
+          return { state: 'absent' };
+        }
+
+        return { state: 'found', pr: pull, stack: { number: 1, trunk: 'main', members: [{ ...base, position: 1 }, { ...pull, position: 2 }], complete: true } };
+      },
+    };
+
+    writeSettings({ sessions: { installHooks: false } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, sourcePlugins: [], codeHosts: () => [host], linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, deps: { exec: noCli } });
+    closers.push(() => app.close());
+    app.runtime.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: repo.root, title: 'Prepare fix' });
+    const item = app.runtime.snapshot().workItems[0]!;
+    expect(await routeOf(app, '/report')({ sessionId: item.sessions[0]!.id, kind: 'link', label: 'PR', target: pull.url })).toMatchObject({ status: 200 });
+    const page = app.page!.opened();
+    expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: item.id })).toMatchObject({ status: 200 });
+
+    expect(await routeOf(app, STACK.path)({}, { key: page, remote: false })).toMatchObject({
+      status: 200,
+      body: { links: expect.arrayContaining([expect.objectContaining({ name: 'foundation', relation: 'below', pr: { number: 11, state: 'open', url: base.url } })]) },
+    });
   });
 });

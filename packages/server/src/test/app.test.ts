@@ -5,6 +5,7 @@ import type { Exec } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
 import type { Issue, SessionRunner } from '@switchboard/core';
+import { GithubCodeHost } from '@switchboard/github';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Paused } from '../activity.js';
 import { claudeUsageOnce, createServerApp, noneInstalled } from '../app.js';
@@ -522,6 +523,26 @@ describe('createServerApp', () => {
 
     expect(await routeOf(app, SOURCES_POLL.path)({ pageKey: page })).toEqual({ status: 200, body: { done: true } });
     expect(polls).toBe(2);
+  });
+
+  it('polls an enabled source without asking the code host about a linked pull request', async () => {
+    writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
+    const poll = vi.fn(async () => ({ tickets: [] }));
+    const makeSource = () => ({ source: { name: 'github', poll, keyOfBranch: () => null, context: async () => ({ context: '' }) } });
+    const gh = vi.fn(async () => ({ error: 'Unexpected code host request' }));
+    const codeHosts = () => [new GithubCodeHost(() => 'gh', () => gh)];
+    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource } });
+    closers.push(() => app.close());
+
+    app.runtime.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
+    const sessionId = app.runtime.snapshot().workItems[0]!.sessions[0]!.id;
+    expect(await routeOf(app, '/report')({ sessionId, kind: 'link', label: 'PR', target: 'https://github.com/acme/app/pull/12' })).toMatchObject({ status: 200 });
+
+    expect(await toggleSource(app, { name: 'github', enabled: true })).toEqual({ status: 200, body: { done: true } });
+    await app.activity.settled();
+
+    expect(poll).toHaveBeenCalledOnce();
+    expect(gh).not.toHaveBeenCalled();
   });
 
   it('turns a source on and off in the store, leaving settings.json alone, and refuses an unknown source', async () => {

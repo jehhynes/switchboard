@@ -246,7 +246,7 @@ interface Source {
 }
 ```
 
-This is today's interface with three changes: `keyOfBranch` is optional, so Zoho no longer stubs it; `pullRequests` moves to the code host (§7); and the optional `describe` gives shared code, from the source's options, what it took by knowing GitHub — the default repository, the repository labels, and the board claim. The settings check validates the identity, rejects two sources with the same claim, and stores the identity on each loaded source's settings, where core reads it ([config.ts](../packages/server/src/settings/config.ts), [repo.ts](../packages/core/src/git/repo.ts)); no code tests `kind === 'github'` for it.
+`keyOfBranch` is optional. The optional `describe` gives shared code the default repository, repository labels and board claim from the source's options. The settings check validates the identity, rejects two sources with the same claim, and stores the identity on each loaded source's settings, where core reads it ([config.ts](../packages/server/src/settings/config.ts), [repo.ts](../packages/core/src/git/repo.ts)); no code tests `kind === 'github'` for it.
 
 Adapters parse what they read. A poll or a confirming read whose response lacks the fields that decide scope is an error, not an empty result: today an empty JSON object from Zoho's search and from its confirming read counts as a ticket leaving ([zoho source.ts:165](../packages/zoho/src/source.ts#L165)), which breaks R88.
 
@@ -261,13 +261,12 @@ The sources service is one folder in the server: it builds sources from settings
 ```ts
 interface CodeHost {
   repositoryOf(url: string): string | null;                       // repository of this host's remote, issue or PR URL (R128)
-  pullRequests(urls: readonly string[]): Promise<PullRequestsResult>;   // state, review, checks on link pills
   stack(query: StackQuery, signal?: AbortSignal): Promise<StackResult>; // native stack and PR base (R128)
 }
 type StackQuery = { pullRequest: string } | { repository: string; headRepository: string; branch: string };
 ```
 
-A work item's code host is the first registered host that recognises one of its repository's remotes or its link. PR status for a Zoho case's linked pull request then works with every GitHub board off, and two boards no longer each read the same pull requests. The stack planner ranks evidence — the host's stack, the pull request's base, the clone's reflog, the remote default — and labels each with text the evidence carries, replacing `'github-stack' | 'pr-base' | 'reflog'` in the wire type ([protocol index.ts:457](../packages/protocol/src/index.ts#L457)).
+A work item's code host is the first registered host that recognises one of its repository's remotes or its link. The stack planner ranks evidence — the host's stack, the pull request's base, the clone's reflog, the remote default — and labels each with text the evidence carries, replacing `'github-stack' | 'pr-base' | 'reflog'` in the wire type ([protocol index.ts:457](../packages/protocol/src/index.ts#L457)).
 
 The GitHub module's source kind and code host share its `gh` transport and the `ghPath` its sources configure, so settings.json does not change.
 
@@ -288,9 +287,9 @@ interface LinkView {
 }
 ```
 
-A field another feature needs, such as the tab group kind (R123), the code host that reads its status or whether Ready for review selects it first (R125), joins `LinkView` when that feature moves ([linkKinds.ts](../packages/core/src/links/linkKinds.ts)).
+A field another feature needs, such as the tab group kind (R123) or whether Ready for review selects it first (R125), joins `LinkView` when that feature moves ([linkKinds.ts](../packages/core/src/links/linkKinds.ts)).
 
-A ticket's own tab and pill use its source's icon and key from the row, not a link kind. Link kinds are browser-safe and used by all three runtimes: the server (links found in Zoho text, R61; reported links, R52; routing status reads; row pills and search, R27, R63), the page (pills, link tabs, the Open link menu) and the extension (the tab group). They replace four GitHub URL parsers.
+A ticket's own tab and pill use its source's icon and key from the row, not a link kind. Link kinds are browser-safe and used by all three runtimes: the server (links found in Zoho text, R61; reported links, R52; row pills and search, R27, R63), the page (pills, link tabs, the Open link menu) and the extension (the tab group). They replace four GitHub URL parsers.
 
 ## 8. Providers and sessions
 
@@ -621,7 +620,7 @@ The embedding wire format — URL rules, hole shapes, limits — has one definit
 
 - **A provider:** one module implementing `ProviderKind`; one line in the composition root. New session, Settings, playbooks, triage, rows, History and the conversation use it through its descriptor and `SessionOps`.
 - **A source:** one module exporting a `SourceKind`, in the repository or named in `plugins`. Its settings page, toggle, rows and triage follow.
-- **A code host:** one module implementing `CodeHost` and its link kinds. Its links are recognised everywhere, and PR status and stacks work for any source.
+- **A code host:** one module implementing `CodeHost` and its link kinds. Its links are recognised everywhere, and stack lookup works for any source.
 - **A tab:** a `TabKind` in the page; its routes declared in `shared` and handled in the server with the selected-work-item policy; a cascading table if it stores rows.
 - **A work item action:** a `WorkAction` in the server. The menu, its form and its refusal follow.
 - **A report tool:** a `ReportTool`. The CLI, contract text, playbook editor checkbox and History line follow.

@@ -586,7 +586,6 @@ describe('PageStack from a code host GitHub does not know', gitTimeout, () => {
     const host: CodeHost = {
       label: 'Acme',
       repositoryOf: (url) => /^https:\/\/code\.example\.com\/([a-z]+\/[a-z]+?)(?:\.git|\/merge\/\d+)?$/.exec(url)?.[1] ?? null,
-      pullRequests: async () => ({ statuses: {} }),
       stack: async (query) => (queries.push(query), answer),
     };
 
