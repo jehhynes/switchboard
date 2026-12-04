@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { FlowEvent } from '../flow.js';
 import type { ScheduleSettings } from '../../settings/settings.js';
 import { Harness, issue, MINUTE, playbooks, settings } from './flowHarness.js';
@@ -15,19 +15,6 @@ const OPS = {
 const WEEKLY: ScheduleSettings = { playbook: 'ops:cleanup', repoRoot: 'D:/git/widgets', every: 'week', day: 'fri', at: 12 * 60 };
 const BY_HAND: ScheduleSettings = { playbook: 'ops:review', repoRoot: 'D:/git/research', every: null, day: null, at: null };
 const BROKEN: ScheduleSettings = { playbook: 'ops:missing', repoRoot: 'D:/git/widgets', every: null, day: null, at: null };
-
-// Local times, because schedules run at their time where the operator is, in the zone the fixture was recorded in, whatever the machine's.
-// Thursday 15 October 2026.
-const zone = process.env['TZ'];
-process.env['TZ'] = 'America/New_York';
-
-afterAll(() => {
-  if (zone === undefined) {
-    delete process.env['TZ'];
-  } else {
-    process.env['TZ'] = zone;
-  }
-});
 
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute).getTime();
 

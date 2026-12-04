@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import { lowPriority } from '../../tools/low-priority.mjs';
 import { sourceResolution } from '../../tools/vitest-source.js';
-import { testTemp } from '../../tools/vitest-temp.js';
+import { TEST_TIME_ZONE, testTemp } from '../../tools/vitest-temp.js';
 import { ciTimeouts } from '../../tools/vitest-timeouts.js';
 
 lowPriority();
@@ -10,7 +10,7 @@ lowPriority();
 export default defineConfig({
   ...sourceResolution,
   test: {
-    env: testTemp(),
+    env: { ...testTemp(), TZ: TEST_TIME_ZONE },
     ...ciTimeouts,
     environment: 'jsdom',
     // A fresh context per file in a kept worker: jsdom costs far less to set up there than in a new process.

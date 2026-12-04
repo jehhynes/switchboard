@@ -4,6 +4,9 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Recorded fixtures use America/New_York local times.
+export const TEST_TIME_ZONE = 'America/New_York';
+
 const ROOT_NAME = 'switchboard-tests';
 /** Claude's and Codex's test configuration folders, which every run shares. */
 const PROVIDER_FOLDERS = ['claude-config', 'codex-config'];

@@ -2,34 +2,21 @@ import { copyFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { HistoryEvent, Session, Store as StoreType, WorkItemStatus } from '@switchboard/core';
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
-// The recorded times and their words are in the zone the fixture was recorded in, whatever the machine's. The zone is set before the modules
-// load, because their time formatters take it when they are created.
-const zone = process.env['TZ'];
-process.env['TZ'] = 'America/New_York';
-
-const { WORK_ACTIONS } = await import('../../test/workActions.js');
-const { sessionViewOf, Store } = await import('@switchboard/core');
-const { PERMISSION_PROMPT, START_PROMPT } = await import('@switchboard/claude');
-const { PERMISSION_PROMPT: CODEX_APPROVAL } = await import('@switchboard/codex');
-const { sessionView, stateView } = await import('../../conversation/conversation.js');
-const { listView, openOf } = await import('../listView.js');
-const { historyView, sessionOpen } = await import('../history.js');
-const { limitTexts, startPromptText, terminalCommand } = await import('../rows.js');
-const { BUILT_IN_PROVIDERS } = await import('../../runtime.js');
-const { buildSnapshot } = await import('../snapshot.js');
-const { inputs, T0 } = await import('./snapshotFixtures.js');
-const { HISTORY_PROVIDERS } = await import('../../test/viewFixtures.js');
-
-afterAll(() => {
-  if (zone === undefined) {
-    delete process.env['TZ'];
-  } else {
-    process.env['TZ'] = zone;
-  }
-});
+import { WORK_ACTIONS } from '../../test/workActions.js';
+import { sessionViewOf, Store } from '@switchboard/core';
+import { PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
+import { PERMISSION_PROMPT as CODEX_APPROVAL } from '@switchboard/codex';
+import { sessionView, stateView } from '../../conversation/conversation.js';
+import { listView, openOf } from '../listView.js';
+import { historyView, sessionOpen } from '../history.js';
+import { limitTexts, startPromptText, terminalCommand } from '../rows.js';
+import { BUILT_IN_PROVIDERS } from '../../runtime.js';
+import { buildSnapshot } from '../snapshot.js';
+import { inputs, T0 } from './snapshotFixtures.js';
+import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 
 // Every kind of session each consumer of a session's provider facts draws: rows, the list view, the console, the conversation view and History.
 // Recorded before those consumers asked the provider, so each reads the same after.

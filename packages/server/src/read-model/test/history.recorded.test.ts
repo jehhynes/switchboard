@@ -1,24 +1,11 @@
 import type { FlowEvent, HistoryEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The recorded times and their words are in the zone the fixture was recorded in, whatever the machine's. The zone is set before the modules
-// load, because their time formatters take it when they are created.
-const zone = process.env['TZ'];
-process.env['TZ'] = 'America/New_York';
-
-const { DEFAULT_SETTINGS, MESSAGES, Store, handle, parsePlaybook, reportTools } = await import('@switchboard/core');
-const { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } = await import('@switchboard/claude');
-const { BUILT_IN_PROVIDERS } = await import('../../runtime.js');
-const { historyView } = await import('../history.js');
-const { HISTORY_PROVIDERS } = await import('../../test/viewFixtures.js');
-
-afterAll(() => {
-  if (zone === undefined) {
-    delete process.env['TZ'];
-  } else {
-    process.env['TZ'] = zone;
-  }
-});
+import { DEFAULT_SETTINGS, MESSAGES, Store, handle, parsePlaybook, reportTools } from '@switchboard/core';
+import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
+import { BUILT_IN_PROVIDERS } from '../../runtime.js';
+import { historyView } from '../history.js';
+import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;

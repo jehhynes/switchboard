@@ -1,30 +1,17 @@
 import type { FlowEvent, Playbook, Settings, Ticket, TicketHistory } from '@switchboard/core';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
-// The recorded times and their words are in the zone the fixture was recorded in, whatever the machine's. The zone is set before the modules
-// load, because their time formatters take it when they are created.
-const zone = process.env['TZ'];
-process.env['TZ'] = 'America/New_York';
-
-const { WORK_ACTIONS } = await import('../../test/workActions.js');
-const { Store, handle, parsePlaybook, parseSettings, reportTools } = await import('@switchboard/core');
-const { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } = await import('@switchboard/claude');
-const { BUILT_IN_PROVIDERS } = await import('../../runtime.js');
-const { historyView } = await import('../history.js');
-const { listView } = await import('../listView.js');
-const { buildSnapshot } = await import('../snapshot.js');
-const { windowOf } = await import('../../access/workspaces.js');
-const { inputs } = await import('./snapshotFixtures.js');
-const { HISTORY_PROVIDERS } = await import('../../test/viewFixtures.js');
-
-afterAll(() => {
-  if (zone === undefined) {
-    delete process.env['TZ'];
-  } else {
-    process.env['TZ'] = zone;
-  }
-});
+import { WORK_ACTIONS } from '../../test/workActions.js';
+import { Store, handle, parsePlaybook, parseSettings, reportTools } from '@switchboard/core';
+import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } from '@switchboard/claude';
+import { BUILT_IN_PROVIDERS } from '../../runtime.js';
+import { historyView } from '../history.js';
+import { listView } from '../listView.js';
+import { buildSnapshot } from '../snapshot.js';
+import { windowOf } from '../../access/workspaces.js';
+import { inputs } from './snapshotFixtures.js';
+import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 
 // The tickets of Switchboard's built-in sources, prompts (the ad-hoc source) and schedules, as rows, History, VS Code workspace names and
 // rendered prompts show them (PRD R6, R68, R81, R82, R83, R122, R126). Recorded before the built-in sources left `settings.sources`, so each
