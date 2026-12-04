@@ -22,7 +22,7 @@ import type { RuntimeDeps } from '../runtime.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
-import { T0, home, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession, sessionOwner, readMarkersOf } from './runtimeFixtures.js';
+import { T0, home, claudeCopy, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession, sessionOwner, readMarkersOf } from './runtimeFixtures.js';
 import { busyWith } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 
@@ -843,15 +843,15 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       return `${ticket.source} ${ticket.sourceKey}`;
     })();
 
-    expect(await runtime.register('cleared-uuid', 'Mine')).toEqual({ refused: `This session already belongs to work item ${key}.` });
+    expect(await runtime.register(claudeCopy('cleared-uuid'), 'Mine')).toEqual({ refused: `This session already belongs to work item ${key}.` });
     runtime.stop();
   });
 
   it('refuses a report from another Claude session ID than the held session\'s', async () => {
     const { runtime, store } = await twoSessions(fakeRunner());
 
-    expect(await runtime.report({ sessionId: 's2', kind: 'stage', stage: 'testing' } as never, 'other-native-uuid')).toEqual({ refused: 'Session other-na is not the session Switchboard started, so the report was not recorded.' });
-    expect(await runtime.report({ sessionId: 's2', kind: 'stage', stage: 'testing' } as never, 's2-native')).toEqual({ refused: null });
+    expect(await runtime.report({ sessionId: 's2', kind: 'stage', stage: 'testing' } as never, claudeCopy('other-native-uuid'))).toEqual({ refused: 'Session other-na is not the session Switchboard started, so the report was not recorded.' });
+    expect(await runtime.report({ sessionId: 's2', kind: 'stage', stage: 'testing' } as never, claudeCopy('s2-native'))).toEqual({ refused: null });
     expect(store.conversations.workItemState(store.sessions.session('s2')!.workItemId)?.headline).toBe('testing');
     runtime.stop();
   });

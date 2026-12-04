@@ -30,6 +30,8 @@ import { declaredAnswers } from '../conversation/test/sessionRouteCalls.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12);
+/** The variables of a shell in the Claude copy `nativeSessionId`, which the report and register commands send (mechanics M63). */
+export const claudeCopy = (nativeSessionId: string) => ({ CLAUDE_CODE_SESSION_ID: nativeSessionId });
 
 export let home: string;
 

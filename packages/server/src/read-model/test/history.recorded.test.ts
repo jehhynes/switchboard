@@ -249,7 +249,7 @@ function poolRun(): Run {
 function handledRun(): Run {
   const run = new Run();
 
-  run.send({ type: 'register', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/git/app', title: 'Prepare fix' });
+  run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/git/app', title: 'Prepare fix' });
   run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: false });
   run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '78', ref: '#78', repo: '', title: 'Other', url: ticket('78').url, key: 'I:B', release: false, assigned: false });
   run.send({ type: 'poll', source: 'github', tickets: [], assignments: [{ ticketId: 2, expectedKey: 'I:A', key: null }, { ticketId: 3, expectedKey: 'I:B', key: 'I:C' }] });
@@ -337,7 +337,7 @@ function adhocRun(): Run {
   run.send({ type: 'poll', source: 'github', tickets: [{ ...ISSUE, title: 'Inbox badge counts twice' }] });
   run.send({ type: 'poll', source: 'github', tickets: [{ ...ISSUE, title: 'Inbox badge counts twice' }] });
   run.send({ type: 'poll', source: 'github', tickets: [] });
-  run.send({ type: 'register', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/app', title: 'Prepare fix' });
+  run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/app', title: 'Prepare fix' });
   run.send({ type: 'handled', sessionId: 's2', source: 'github', sourceKey: '79', ref: '#79', repo: '', title: 'Other', url: ticket('79').url, key: 'I:A', release: false, assigned: false });
   run.send({ type: 'handled', sessionId: 's2', source: 'github', sourceKey: '79', ref: '#79', repo: '', title: 'Other', url: ticket('79').url, key: 'I:A', release: true, assigned: false });
   run.send({ type: 'adhoc', prompt: 'Tidy the docs', repoRoot: 'D:/git/app' });
@@ -419,7 +419,7 @@ function observationRun(): Run {
 function handledEndRun(): Run {
   const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions, installHooks: true } });
 
-  run.send({ type: 'register', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/git/app', title: 'Prepare fix' });
+  run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/git/app', title: 'Prepare fix' });
   run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: true });
   run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:B', release: true, assigned: true });
   run.send({ type: 'worktree-found', source: 'github', sourceKey: '77', path: 'D:/git/app.worktrees/fix', branch: 'fix' });

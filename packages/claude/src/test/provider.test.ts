@@ -10,6 +10,7 @@ import { HELD } from '../sessions/heldStop.js';
 import type { ClaudeStopPorts } from '../sessions/heldStop.js';
 import type { ClaudeSignalPorts } from '../sessions/signals.js';
 import type { MarkerWatchPorts } from '../hooks/markerWatch.js';
+import type { ClaudeReportPorts } from '../sessions/reports.js';
 
 const settings = (model: string, triage: string, claudePath = 'claude'): Settings => ({ ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, model, claudePath }, triage: { ...DEFAULT_SETTINGS.triage, model: triage } });
 const playbook = (model: string | null, provider: 'claude' | 'codex' | null): Playbook => ({ model, provider }) as Playbook;
@@ -20,6 +21,7 @@ const held = {} as HeldResumePorts;
 const stops = {} as ClaudeStopPorts;
 const signals = { onHolderGone: () => {} } as unknown as ClaudeSignalPorts;
 const markers = {} as Omit<MarkerWatchPorts, 'read'>;
+const reports = {} as ClaudeReportPorts;
 const OUTPUT = readFileSync(join(import.meta.dirname, 'fixtures', 'classifier-output.json'), 'utf8');
 const INPUT: ClassifyInput = { systemPrompt: 'Classify the issue.', choices: [{ name: 'dev:develop', description: 'Build a change', focus: null }], rates: false, focusIds: [], context: 'Issue #1 text', model: null, timeoutSeconds: 180, cwd: 'C:/home/.switchboard' };
 
@@ -35,7 +37,7 @@ describe('model choices (PRD R122)', () => {
 describe('claudeProvider', () => {
   it("names Claude, offers its configured model with the choices, and runs triage with the configured CLI and Claude's settings", async () => {
     const exec = vi.fn<Exec>(async () => ({ code: 0, stdout: OUTPUT, stderr: '', missing: false, timedOut: false }));
-    const provider = claudeProvider({ exec, settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), foreign, held, stops, signals, markers });
+    const provider = claudeProvider({ exec, settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), foreign, held, stops, signals, markers, reports });
 
     expect(provider.label).toBe('Claude');
     expect(provider.icon).toMatch(/^M[0-9.]/);
@@ -47,7 +49,7 @@ describe('claudeProvider', () => {
   it('is available when the configured CLI is found, and not when it is missing', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'switchboard-claude-'));
     const cli = join(dir, 'claude.exe');
-    const provider = claudeProvider({ exec: vi.fn<Exec>(), settingsPath: join(dir, 'settings.json'), foreign, held, stops, signals, markers });
+    const provider = claudeProvider({ exec: vi.fn<Exec>(), settingsPath: join(dir, 'settings.json'), foreign, held, stops, signals, markers, reports });
 
     try {
       writeFileSync(cli, '');
@@ -64,7 +66,7 @@ describe('claudeProvider', () => {
 describe('a new Claude session (PRD R93)', () => {
   it('is held in Code Mode with its Claude session ID and launch chosen first, and held without Code Mode when sessions.codeMode is off', () => {
     const ids = (() => { let next = 0; return () => `uuid-${++next}`; })();
-    const provider = claudeProvider({ exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), foreign, held, stops, signals, markers });
+    const provider = claudeProvider({ exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), foreign, held, stops, signals, markers, reports });
     const codeMode = (on: boolean): Settings => ({ ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, codeMode: on } });
 
     expect(provider.prepare(codeMode(true), ids)).toEqual({ codeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
@@ -104,9 +106,9 @@ describe("a Claude session's operations (PRD R81, R95)", () => {
       log: () => {},
     };
   };
-  const provider = (held: HeldResumePorts) => claudeProvider({ exec: vi.fn<Exec>(), settingsPath: '', foreign, held, stops, signals, markers });
+  const provider = (held: HeldResumePorts) => claudeProvider({ exec: vi.fn<Exec>(), settingsPath: '', foreign, held, stops, signals, markers, reports });
 
-  it('attaches to and resumes a held session or an ended one never held, and offers one in your own window nothing', async () => {
+  it('attaches to and resumes a held session or an ended one never held, and offers one in your own window only the check of its reports', async () => {
     const held = ports([stored({ state: 'idle' })]);
     const claude = provider(held);
     const ops = claude.session(stored({ state: 'idle' }));
@@ -115,8 +117,8 @@ describe("a Claude session's operations (PRD R81, R95)", () => {
     expect(held.reserved).toEqual(['s1']);
     expect(await ops.resume?.()).toBeNull();
     expect(await claude.session(stored({ id: 's2', codeMode: false })).resume?.()).toBe('No session s2.');
-    expect(claude.session(stored({ codeMode: false, state: 'running' }))).toEqual({});
-    expect(claude.session(stored({ codeMode: false, nativeSessionId: null }))).toEqual({});
+    expect(Object.keys(claude.session(stored({ codeMode: false, state: 'running' })))).toEqual(['authorizeReport']);
+    expect(Object.keys(claude.session(stored({ codeMode: false, nativeSessionId: null })))).toEqual(['authorizeReport']);
   });
 
   it('holds a held session again when a roster read finds it running, and never one that was not held', () => {

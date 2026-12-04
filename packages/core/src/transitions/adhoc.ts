@@ -19,8 +19,8 @@ export const NEW_SESSION_TITLE = 'New session';
 export type PromptEvent = { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; provider?: Provider; model?: string | null };
 /** A standalone session (PRD R122), empty or with `prompt` as its first message. */
 export type NewSessionEvent = { type: 'new-session'; repoRoot: string; provider?: Provider; model?: string | null; prompt?: string };
-/** A live Claude session the operator started outside Switchboard, as the roster lists it (PRD R81). */
-export type RegisterEvent = { type: 'register'; nativeSessionId: string; shortId: string; cwd: string; title: string };
+/** A live session the operator started outside Switchboard, as its provider found it (PRD R81). */
+export type RegisterEvent = { type: 'register'; provider: Provider; nativeSessionId: string; shortId: string; cwd: string; title: string };
 /**
  * A ticket report: the session's ad-hoc work item continues as the work item of the source's ticket the server read, with `playbook` when
  * the report names one (PRD R83).
@@ -160,8 +160,7 @@ export interface RegisterRecords {
   key: string;
   /** The ticket of the session Switchboard already has under this native ID, current or retired by a fork, or null. */
   known: Pick<Ticket, 'source' | 'sourceKey'> | null;
-  /** The provider whose session registers, and the reports an ad-hoc task session's contract offers in it. */
-  provider: Provider;
+  /** The reports an ad-hoc task session's contract offers in the provider whose session registers. */
   reports: string[];
 }
 
@@ -177,7 +176,7 @@ export interface RegisterChanges {
  * PRD R81: a live session the operator started outside Switchboard becomes a running ad-hoc work item in its own directory. The session
  * counts as released, because its process is the operator's, and stays external until it ends.
  */
-export function register({ key, known, provider, reports }: RegisterRecords, event: RegisterEvent, now: number): Outcome<RegisterChanges, CommandFact> {
+export function register({ key, known, reports }: RegisterRecords, event: RegisterEvent, now: number): Outcome<RegisterChanges, CommandFact> {
   const title = event.title.trim();
 
   if (title === '') {
@@ -191,7 +190,7 @@ export function register({ key, known, provider, reports }: RegisterRecords, eve
   const insert = adhocInsert(key, { prompt: null, title, repoRoot: event.cwd, parentId: null, status: 'running' }, now);
   const session: RegisteredSession = {
     kind: 'task',
-    provider,
+    provider: event.provider,
     nativeSessionId: event.nativeSessionId,
     shortId: event.shortId,
     cwd: event.cwd,

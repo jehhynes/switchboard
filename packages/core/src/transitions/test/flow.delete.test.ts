@@ -41,7 +41,7 @@ describe('delete (PRD R120)', () => {
 
   it("does not stop a registered session in the operator's window, because it is theirs", () => {
     const h = new Harness();
-    h.act({ type: 'register', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', title: 'Mine' });
+    h.act({ type: 'register', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', title: 'Mine' });
 
     expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([]);
     expect(h.store.work.workItem(1)).toBeNull();

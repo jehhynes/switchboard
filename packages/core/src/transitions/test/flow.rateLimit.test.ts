@@ -239,7 +239,7 @@ describe('a session outside the terminal holder at a limit (display only)', () =
   it("blocks a registered session's work item with the cause, keeping the limit for the row, and stops nothing", () => {
     const h = new Harness();
 
-    h.act({ type: 'register', nativeSessionId: 'native-7', shortId: 'native-7', cwd: 'D:/git/widgets', title: 'Mine' });
+    h.act({ type: 'register', provider: 'claude', nativeSessionId: 'native-7', shortId: 'native-7', cwd: 'D:/git/widgets', title: 'Mine' });
     const id = h.store.sessions.sessionByNativeId('native-7')!.id;
     const actions = h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
 

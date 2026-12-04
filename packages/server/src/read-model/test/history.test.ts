@@ -73,7 +73,7 @@ function texts(entries: Entry[]): string[] {
 describe('History model', () => {
   it('explains handled registration and release without exposing assignment keys', () => {
     const run = new Run();
-    run.send({ type: 'register', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
+    run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
     const event = { type: 'handled' as const, sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:opaque-event-id', release: false, assigned: false };
     run.send(event);
     run.send({ ...event, release: true });
@@ -85,7 +85,7 @@ describe('History model', () => {
   });
   it('says a handled assignment ended with the reporting work item, not what ended that work item (PRD R85)', () => {
     const run = new Run();
-    run.send({ type: 'register', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
+    run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
     run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: false });
     run.send({ type: 'mark-done', workItemId: 1 });
     const entries = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_PROVIDERS).sections.flatMap((section) => section.entries);
@@ -93,7 +93,7 @@ describe('History model', () => {
   });
   it('words only the ticket entry as the release when the ended registration gives an assigned ticket a work item (PRD R85)', () => {
     const run = new Run();
-    run.send({ type: 'register', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
+    run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
     run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: true });
     run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
     run.send({ type: 'mark-done', workItemId: 1 });
@@ -157,7 +157,7 @@ describe('History model', () => {
     expect(section.prompt).toBe('Fix the <badge>\nin the inbox');
     expect(section.entries.at(-1)).toMatchObject({ text: 'You started it with an edited prompt', detail: 'Fix the <badge>\nin the inbox' });
 
-    run.send({ type: 'register', nativeSessionId: 'native-9', shortId: 'feed1234', cwd: 'D:/git/widgets', title: 'My session' });
+    run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native-9', shortId: 'feed1234', cwd: 'D:/git/widgets', title: 'My session' });
     expect(historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS).sections[0]!.prompt).toBeNull();
     expect(historyView(approvedRun().history(), T0, HISTORY_PROVIDERS).sections[0]!.prompt).toBeNull();
   });
@@ -166,7 +166,7 @@ describe('History model', () => {
     const run = new Run();
 
     run.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/git/widgets' });
-    run.send({ type: 'register', nativeSessionId: 'native-9', shortId: 'feed1234', cwd: 'D:/git/widgets', title: 'My session' });
+    run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native-9', shortId: 'feed1234', cwd: 'D:/git/widgets', title: 'My session' });
 
     expect(historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.title).toBe('Ad-hoc prompt');
     expect(historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS).sections[0]!.title).toBe('Registered session');

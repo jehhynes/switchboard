@@ -617,9 +617,9 @@ describe('sessions an earlier server ran in the background (PRD R93)', () => {
     const h = new Harness();
     const id = heldTask(h);
 
-    h.act({ type: 'register', nativeSessionId: 'operator-native', shortId: 'operator', cwd: 'D:/git/widgets', title: 'Mine' });
+    h.act({ type: 'register', provider: 'claude', nativeSessionId: 'operator-native', shortId: 'operator', cwd: 'D:/git/widgets', title: 'Mine' });
     // A registered session that ended and runs again in the operator's window, which no longer counts as external.
-    h.act({ type: 'register', nativeSessionId: 'again-native', shortId: 'again', cwd: 'D:/git/widgets', title: 'Again' });
+    h.act({ type: 'register', provider: 'claude', nativeSessionId: 'again-native', shortId: 'again', cwd: 'D:/git/widgets', title: 'Again' });
     const again = h.store.sessions.sessionByNativeId('again-native')!.id;
     h.store.sessions.updateSession(again, { external: false });
 

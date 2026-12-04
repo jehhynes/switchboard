@@ -14,6 +14,17 @@ const token = { localOnly: true, control: 'token' } as const;
 /** A body the route does not read: any JSON, an empty body included. */
 const anything: Schema<Record<string, never>> = { parse: () => ({ value: {} }) };
 const nonEmpty: Schema<string> = { parse: (value) => (typeof value === 'string' && value !== '' ? { value } : { error: 'Expected text.' }) };
+/** The caller's variables a report or register command sends, which the session's provider tells the calling copy by (PRD R78, R81). */
+export type CallerEnvironment = Readonly<Record<string, string>>;
+const environmentSchema: Schema<CallerEnvironment> = {
+  parse: (value) => (value === undefined ? { value: {} } : isObject(value) && Object.values(value).every((one) => typeof one === 'string') ? { value: value as CallerEnvironment } : { error: 'Expected the variables as text.' }),
+};
+/** The caller's variables in a body; none when it names none or names them wrongly. */
+const environmentOf = (body: unknown): CallerEnvironment => {
+  const parsed = environmentSchema.parse(isObject(body) ? body['environment'] : undefined);
+
+  return 'value' in parsed ? parsed.value : {};
+};
 const identitySchema = objectOf<ServerIdentity>({ server: stringSchema, protocol: numberSchema, version: stringSchema, pid: numberSchema });
 
 /** The server's identity, without the token, so a client can tell a Switchboard server on the recorded port. */
@@ -78,11 +89,14 @@ export const CONTRACT: ControlRoute<{ nativeSessionId: string; source?: 'compact
   access: token,
 };
 
-/** The register command (PRD R81), which no report contract or usage text lists: the work item's key and contract; 409 with the refusal. */
-export const REGISTER: ControlRoute<{ nativeSessionId: string; title: string }, { key: string; contract: string; already: boolean }, 'POST'> = {
+/**
+ * The register command (PRD R81), which no report contract or usage text lists, with the caller's variables: the work item's key and contract; 400
+ * when no provider finds a session in them, 409 with the refusal.
+ */
+export const REGISTER: ControlRoute<{ environment: CallerEnvironment; title: string }, { key: string; contract: string; already: boolean }, 'POST'> = {
   method: 'POST',
   path: '/register',
-  input: expecting('Expected {nativeSessionId, title}.', objectOf<{ nativeSessionId: string; title: string }>({ nativeSessionId: nonEmpty, title: stringSchema })),
+  input: expecting('Expected {environment, title}.', objectOf<{ environment: CallerEnvironment; title: string }>({ environment: environmentSchema, title: stringSchema })),
   response: objectOf<{ key: string; contract: string; already: boolean }>({ key: stringSchema, contract: stringSchema, already: booleanSchema }),
   access: token,
 };
@@ -143,8 +157,8 @@ export function parseReport(body: unknown, tools: Registry<ReportTool> = reportT
   return input === null ? null : { ...input, sessionId: body['sessionId'], kind: String(body['kind']) };
 }
 
-/** A session's report, with the native session ID of the copy that sent it when it names one. */
-export type SessionReport = { report: ReportBody; nativeSessionId: string | null };
+/** A session's report, with the caller's variables. */
+export type SessionReport = { report: ReportBody; environment: CallerEnvironment };
 
 /** A session's report (PRD R23) by the reports `tools` holds; 409 with the flow's refusal. */
 export function reportRoute(tools: Registry<ReportTool>): ControlRoute<SessionReport, { recorded: true }, 'POST'> {
@@ -157,7 +171,7 @@ export function reportRoute(tools: Registry<ReportTool>): ControlRoute<SessionRe
 
         return report === null
           ? { error: 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.' }
-          : { value: { report, nativeSessionId: isObject(body) && typeof body['nativeSessionId'] === 'string' ? body['nativeSessionId'] : null } };
+          : { value: { report, environment: environmentOf(body) } };
       },
     },
     response: objectOf<{ recorded: true }>({ recorded: trueSchema }),
@@ -165,21 +179,21 @@ export function reportRoute(tools: Registry<ReportTool>): ControlRoute<SessionRe
   };
 }
 
-/** A report a skill runs through its own route, such as `/ticket` (PRD R83): its arguments, the session, and the caller's native session ID when it names one. */
-export type SkillReport = Record<string, unknown> & { sessionId: string; nativeSessionId: string | null };
+/** A report a skill runs through its own route, such as `/ticket` (PRD R83): its arguments, the session, and the caller's variables. */
+export type SkillReport = Record<string, unknown> & { sessionId: string; environment: CallerEnvironment };
 
 function skillReport(tools: Registry<ReportTool>, kind: string, expected: string): Schema<SkillReport> {
   return {
     parse: (body) => {
-      const native = isObject(body) ? body['nativeSessionId'] : undefined;
+      const environment = environmentSchema.parse(isObject(body) ? body['environment'] : undefined);
 
-      if (!isObject(body) || typeof body['sessionId'] !== 'string' || !(native === undefined || native === null || typeof native === 'string')) {
+      if (!isObject(body) || typeof body['sessionId'] !== 'string' || 'error' in environment) {
         return { error: expected };
       }
 
       const input = reportInput(tools.get(kind)!, body, process.platform);
 
-      return input === null ? { error: expected } : { value: { ...input, sessionId: body['sessionId'], nativeSessionId: native || null } };
+      return input === null ? { error: expected } : { value: { ...input, sessionId: body['sessionId'], environment: environment.value } };
     },
   };
 }

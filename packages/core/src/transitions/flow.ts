@@ -32,7 +32,9 @@ import type { ProviderInstructions, ProviderSettings, SessionLaunch, StopTarget 
 import type { Registry } from '../registry.js';
 import { keptReport } from '../reports/reports.js';
 import type { ReportTool } from '../reports/reports.js';
-import { applyReport } from '../reports/reportsStore.js';
+import { applySessionReport } from '../reports/reportsStore.js';
+import { applyHandled } from './handledStore.js';
+import type { HandledEvent } from './handledStore.js';
 import { NEW_SESSION_TITLE, summarizeMessage } from './adhoc.js';
 import type { AdhocEvent } from './adhoc.js';
 import { applyMove, applyNewSession, applyPrompt, applyRegister } from './adhocStore.js';
@@ -88,7 +90,7 @@ export type StopReason = 'operator' | 'release';
 
 export type FlowEvent =
   | AssignmentEvent
-  | { type: 'handled'; sessionId: string; source: string; sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; key: string; release: boolean; assigned: boolean }
+  | HandledEvent
   | { type: 'poll-failed'; source: string; error: string }
   | TriageEvent
   /** `launchId`: the launch of a Code Mode session's process (PRD R93). */
@@ -569,7 +571,7 @@ class Flow {
       case 'poll':
         return applyPoll(this.store, event, this.now, (workItemId) => this.done(this.storedItem(workItemId), 'unassigned', null));
       case 'handled':
-        return this.registerHandled(event);
+        return this.refuseWith(applyHandled(this.store, event, this.now));
       case 'poll-failed':
         return;
       case 'tick':
@@ -601,8 +603,10 @@ class Flow {
       case 'resuming':
       case 'resumed':
         return this.observation(event);
-      case 'report':
-        return this.report(event.sessionId, event.report);
+      case 'report': {
+        const done = (workItemId: number) => this.done(this.storedItem(workItemId), 'session', null);
+        return this.refuseWith(applySessionReport(this.store, { settings: this.context.settings, playbooks: this.context.playbooks, newId: () => this.context.newSessionId() }, this.context.reports, this.session(event.sessionId), event.report, this.now, done));
+      }
       case 'done-checked':
         return this.doneChecked(event.sessionId, event.attempt, event.assigned);
       case 'stop-succeeded':
@@ -625,9 +629,8 @@ class Flow {
       case 'conversation-title':
         return this.conversationTitle(event.workItemId, event.text, event.origin);
       case 'register': {
-        // Only Claude sessions register (PRD R81).
-        const reports = sessionReports(this.context.reports, 'task', false, null, this.context.instructions('claude')?.questionReport === true);
-        return this.applied(applyRegister(this.store, event, 'claude', reports, () => this.context.newSessionId(), this.now));
+        const reports = sessionReports(this.context.reports, 'task', false, null, this.context.instructions(event.provider)?.questionReport === true);
+        return this.applied(applyRegister(this.store, event, reports, () => this.context.newSessionId(), this.now));
       }
       case 'ticket': {
         const namespace = (source: string) => this.context.settings.sources[source]?.namespace ?? '';
@@ -719,6 +722,13 @@ class Flow {
 
     if (ticket !== null && this.store.work.worktreeFor(ticket.id) === null) {
       this.store.work.linkWorktree({ ticketId: ticket.id, path, branch, linkedBy: 'convention' });
+    }
+  }
+
+  /** Refuses the event with a transition's refusal, if it has one. */
+  private refuseWith(refused: string | null): void {
+    if (refused !== null) {
+      throw new Refusal(refused);
     }
   }
 
@@ -832,34 +842,6 @@ class Flow {
     }
 
     return session;
-  }
-
-  private registerHandled(event: Extract<FlowEvent, { type: 'handled' }>): void {
-    const session = this.session(event.sessionId);
-    const origin = this.store.work.workItem(session.workItemId)!;
-    if (origin.status === 'done' || this.store.sessions.sessionsFor(origin.id).at(-1)?.id !== session.id) throw new Refusal('Only the current session of an open work item can report a handled assignment.');
-    let ticket = this.store.work.findTicket(event.source, event.sourceKey);
-    if (ticket?.id === origin.ticketId) throw new Refusal('The session already works on this ticket.');
-    if (event.release) {
-      if (ticket === null) throw new Refusal('No handled assignment was registered for this ticket.');
-      if (ticket.handledAssignmentKey == null && this.store.handled.ended(ticket.id, event.key)) return;
-      if (ticket.handledAssignmentKey !== event.key) throw new Refusal('The handled assignment changed; the release was not applied.');
-      this.store.work.updateTicket(ticket.id, { handledAssignmentKey: null, assigned: event.assigned });
-      this.store.noteEvent({ assignmentReason: 'released' });
-      if (event.assigned) applyArrival(this.store, ticket.id, this.now);
-      return;
-    }
-    if (ticket?.handledAssignmentKey === event.key) return;
-    const registered = ticket === null ? null : this.store.handled.registeredBy(ticket.id, session.id);
-    if (registered !== null && registered !== event.key) throw new Refusal('This session registered an earlier assignment; it cannot register the returned work.');
-    if (ticket !== null && (ticket.handledAssignmentKey != null || this.store.handled.ended(ticket.id, event.key))) throw new Refusal('This assignment was already released or another assignment is registered.');
-    const items = ticket === null ? [] : this.store.work.workItemsForTicket(ticket.id).filter((item) => item.status !== 'done');
-    if (items.some((item) => this.store.sessions.sessionsFor(item.id).length > 0)) throw new Refusal('This ticket already has started work; resolve it before registering the assignment.');
-    ticket ??= this.store.work.insertTicket({ source: event.source, sourceKey: event.sourceKey, ref: event.ref, number: event.number ?? '', repo: event.repo, title: event.title, url: event.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
-    for (const item of items) this.store.deleteWorkItem(item.id);
-    this.store.work.updateTicket(ticket.id, { handledAssignmentKey: event.key });
-    this.store.handled.register({ ticketId: ticket.id, key: event.key, at: this.now, sessionId: session.id, workItemId: origin.id, playbook: origin.playbook });
-    this.store.noteEvent({ reportedByWorkItemId: origin.id, reportedByPlaybook: origin.playbook });
   }
 
   /** `startPrompt`: the state detail of a session waiting on a prompt before it starts, in its provider's words (PRD R41). */
@@ -1045,38 +1027,6 @@ class Flow {
       if (this.holding(session).held && TURN_ENDED.includes(session.state)) {
         this.endHeld(session);
       }
-    }
-  }
-
-  private report(sessionId: string, reported: ReportInput): void {
-    const session = this.session(sessionId);
-
-    if (session.state === 'ended' && session.outcome === 'failed' && session.nativeSessionId === null && session.shortId === null) {
-      throw new Refusal('The session failed to start; retry the work item before reporting.');
-    }
-
-    if (!session.reports.includes(reported.kind)) {
-      throw new Refusal(`This session's report contract does not offer the ${reported.kind} report.`);
-    }
-
-    // A report after Open in Claude or Codex comes from the session the operator resumed, so its question no longer waits (PRD R70).
-    if (session.outcome === 'opened') {
-      this.store.sessions.updateSession(sessionId, { outcome: null, outcomeDetail: null });
-    }
-
-    const tool = this.context.reports.get(reported.kind)!;
-
-    // A report a skill runs has its own command and route, and no contract offers it.
-    if (tool.apply === undefined) {
-      throw new Refusal(`The ${reported.kind} report has its own command.`);
-    }
-
-    const { kind: _kind, ...input } = reported;
-    const done = (workItemId: number) => this.done(this.storedItem(workItemId), 'session', null);
-    const refused = applyReport(this.store, { settings: this.context.settings, playbooks: this.context.playbooks, newId: () => this.context.newSessionId() }, reported.kind, tool, session, input, this.now, done);
-
-    if (refused !== null) {
-      throw new Refusal(refused);
     }
   }
 

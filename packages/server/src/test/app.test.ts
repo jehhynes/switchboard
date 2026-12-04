@@ -317,7 +317,7 @@ describe('createServerApp', () => {
     await expect(routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).rejects.toThrow(Paused);
     await expect(routeOf(app, '/handled')({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
     await expect(routeOf(app, '/ticket')({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
-    await expect(routeOf(app, '/register')({ nativeSessionId: 'n', title: 'x' })).rejects.toThrow(Paused);
+    await expect(routeOf(app, '/register')({ environment: { CLAUDE_CODE_SESSION_ID: 'n' }, title: 'x' })).rejects.toThrow(Paused);
     paused.resume();
 
     expect(await routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
@@ -435,7 +435,7 @@ describe('createServerApp', () => {
 
     expect(existsSync(join(temp.home, '.switchboard', 'window-queue.json'))).toBe(false);
   });
-  it('registers a session the Claude roster lists, answering its key and contract, and refuses a bad body (PRD R81)', async () => {
+  it('registers a session the Claude roster lists from the copy the variables name, answering its key and contract, and refuses a bad body or variables naming no Claude copy (PRD R81)', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const native = '9273f594-1111-4222-8333-444455556666';
     const roster: Exec = async (file, args) => {
@@ -448,11 +448,17 @@ describe('createServerApp', () => {
     const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: roster } });
     closers.push(() => app.close());
 
-    expect(await routeOf(app, '/register')({ nativeSessionId: native })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, title}.', code: 'invalid-input' } });
-    expect(await routeOf(app, '/register')({ nativeSessionId: '', title: 'x' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, title}.', code: 'invalid-input' } });
-    expect(await routeOf(app, '/register')({ nativeSessionId: 'not-listed', title: 'x' })).toEqual({ status: 409, body: { error: 'Claude does not list session not-listed as running.' } });
+    const copy = (nativeSessionId: unknown) => ({ CLAUDE_CODE_SESSION_ID: nativeSessionId });
 
-    const registered = await routeOf(app, '/register')({ nativeSessionId: native, title: 'Fix the badge' });
+    expect(await routeOf(app, '/register')({ environment: copy(native) })).toEqual({ status: 400, body: { error: 'Expected {environment, title}.', code: 'invalid-input' } });
+    expect(await routeOf(app, '/register')({ environment: copy(7), title: 'x' })).toEqual({ status: 400, body: { error: 'Expected {environment, title}.', code: 'invalid-input' } });
+    // No Claude copy runs the command: an empty ID is none, as a shell outside Claude Code has.
+    for (const environment of [{}, copy(''), { OTHER_SESSION_ID: native }]) {
+      expect(await routeOf(app, '/register')({ environment, title: 'x' })).toEqual({ status: 400, body: { error: 'Only a Claude session can register, and the command did not run in one.' } });
+    }
+    expect(await routeOf(app, '/register')({ environment: copy('not-listed'), title: 'x' })).toEqual({ status: 409, body: { error: 'Claude does not list session not-listed as running.' } });
+
+    const registered = await routeOf(app, '/register')({ environment: copy(native), title: 'Fix the badge' });
 
     expect(registered).toEqual({ status: 200, body: { key: 'adhoc 1', already: false, contract: expect.stringContaining('Report to Switchboard with these commands:') } });
     expect(await routeOf(app, '/contract')({ nativeSessionId: native })).toEqual({ status: 200, body: { contract: (registered.body as { contract: string }).contract } });
@@ -465,7 +471,7 @@ describe('createServerApp', () => {
 
     const sessionId = app.runtime.snapshot().workItems[0]!.sessions[0]!.id;
 
-    expect(await routeOf(app, '/ticket')({ sessionId, url: 'https://github.com/o/r/issues/1', nativeSessionId: native })).toEqual({ status: 409, body: { error: 'No enabled source has https://github.com/o/r/issues/1 on its board.' } });
+    expect(await routeOf(app, '/ticket')({ sessionId, url: 'https://github.com/o/r/issues/1', environment: copy(native) })).toEqual({ status: 409, body: { error: 'No enabled source has https://github.com/o/r/issues/1 on its board.' } });
   });
 
   it('registers and releases a handled assignment through the HTTP route, refusing bad requests', async () => {
@@ -475,7 +481,7 @@ describe('createServerApp', () => {
     const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source }) } });
     closers.push(() => app.close());
     await toggleSource(app, { name: 'github', enabled: true });
-    app.runtime.send({ type: 'register', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
+    app.runtime.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
     const sessionId = app.runtime.snapshot().workItems[0]!.sessions[0]!.id;
     for (const body of [{}, { sessionId, url: 'file:///x' }, { sessionId, url, releaseKey: '' }, { sessionId, url, releaseKey: 1 }]) {
       expect((await routeOf(app, '/handled')(body)).status).toBe(400);

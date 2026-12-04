@@ -10,6 +10,7 @@ import type { SessionQueries } from '../db/sessions.js';
 import type { Settings } from '../settings/settings.js';
 import type { Store } from '../db/store.js';
 import type { WorkQueries } from '../db/work.js';
+import type { Registry } from '../registry.js';
 
 /** The queries a report transition reads and writes, and History's facts. */
 export interface ReportStore extends FactLog<ReportFact> {
@@ -28,6 +29,36 @@ export interface ReportConfig {
   settings: Settings;
   playbooks: ReadonlyMap<string, Playbook>;
   newId(): string;
+}
+
+/**
+ * Authorizes a session's report by its stored contract (target-architecture.md § 5.4) and applies it with its tool's transition; returns the
+ * refusal, or null. `done` as for `applyReport`.
+ */
+export function applySessionReport(store: ReportStore, config: ReportConfig, tools: Registry<ReportTool>, session: Session, reported: { kind: string } & Record<string, unknown>, now: number, done: (workItemId: number) => void): string | null {
+  if (session.state === 'ended' && session.outcome === 'failed' && session.nativeSessionId === null && session.shortId === null) {
+    return 'The session failed to start; retry the work item before reporting.';
+  }
+
+  if (!session.reports.includes(reported.kind)) {
+    return `This session's report contract does not offer the ${reported.kind} report.`;
+  }
+
+  // A report after Open in Claude or Codex comes from the session the operator resumed, so its question no longer waits (PRD R70).
+  if (session.outcome === 'opened') {
+    store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
+  }
+
+  const tool = tools.get(reported.kind)!;
+
+  // A report a skill runs has its own command and route, and no contract offers it.
+  if (tool.apply === undefined) {
+    return `The ${reported.kind} report has its own command.`;
+  }
+
+  const { kind, ...input } = reported;
+
+  return applyReport(store, config, kind, tool, session, input, now, done);
 }
 
 /**

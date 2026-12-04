@@ -12,6 +12,8 @@ import { classify } from './triage/classifier.js';
 import { CLAUDE_INSTRUCTIONS } from './sessions/instructions.js';
 import { CLAUDE_SETTINGS, claudeOwnsModel } from './settings.js';
 import { scratchpadRoots } from './sessions/scratchpad.js';
+import { ClaudeReports, SESSION_VARIABLE } from './sessions/reports.js';
+import type { ClaudeReportPorts } from './sessions/reports.js';
 import { claudeView } from './view.js';
 
 /** Claude Code's stable model aliases, which follow each new model version (PRD R122). */
@@ -48,16 +50,20 @@ export function claudeLaunch(settings: Settings, newUuid: () => string): Session
 
 /**
  * What the server can do with a Claude session: a held one, or an ended one that was never held, attaches and resumes in the terminal holder
- * (PRD R81, R93, R95), and a held one a roster read finds running again is held again; one in the operator's own window takes nothing.
+ * (PRD R81, R93, R95), and a held one a roster read finds running again is held again; one in the operator's own window takes only reports,
+ * which every session refuses from a copy a fork retired (PRD R78).
  */
-export function claudeSession(session: Session, held: Pick<HeldResume, 'attach' | 'revive'>): SessionOps {
+export function claudeSession(session: Session, held: Pick<HeldResume, 'attach' | 'revive'>, reports: Pick<ClaudeReports, 'authorize'>): SessionOps {
+  const authorizeReport = (environment: Readonly<Record<string, string>>) => reports.authorize(session, environment);
+
   if (session.codeMode !== true && !resumesHeld(session)) {
-    return {};
+    return { authorizeReport };
   }
 
   const attach = () => held.attach(session.id);
 
   return {
+    authorizeReport,
     attach,
     resume: async () => {
       const result = await attach();
@@ -86,7 +92,7 @@ export function claudeStopTarget(session: Session): StopTarget | null {
 }
 
 /** Claude Code as the server knows it before running it. */
-export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView };
+export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView, environment: [SESSION_VARIABLE] };
 
 /** Claude Code as a provider, which also reads its hook markers when asked, as its own timer and watch do. */
 export interface ClaudeProvider extends ProviderKind {
@@ -96,11 +102,12 @@ export interface ClaudeProvider extends ProviderKind {
 /**
  * Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get, `foreign` whether another
  * registered provider owns a model, `held` the ports that attaching to and resuming its held sessions use, and `stops` those that stopping and
- * releasing its sessions use, `signals` those reading its sessions, markers, transcript limits and the holder's loss use, and `markers` those
- * watching and pruning its markers use.
+ * releasing its sessions use, `signals` those reading its sessions, markers, transcript limits and the holder's loss use, `markers` those
+ * watching and pruning its markers use, and `reports` those its report authorization, session-start hook and registration use.
  */
-export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign: (model: string) => boolean; held: HeldResumePorts; stops: ClaudeStopPorts; signals: ClaudeSignalPorts; markers: Omit<MarkerWatchPorts, 'read'> }): ClaudeProvider {
+export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign: (model: string) => boolean; held: HeldResumePorts; stops: ClaudeStopPorts; signals: ClaudeSignalPorts; markers: Omit<MarkerWatchPorts, 'read'>; reports: ClaudeReportPorts }): ClaudeProvider {
   const held = new HeldResume(deps.held);
+  const reports = new ClaudeReports(deps.reports);
   const stops = new ClaudeStop(deps.stops);
   const signals = new ClaudeSignals(deps.signals);
   const markers = new MarkerWatch({ ...deps.markers, read: () => signals.read() });
@@ -108,7 +115,7 @@ export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign
   return {
     ...CLAUDE,
     localRoots: (session) => scratchpadRoots(session),
-    session: (session) => claudeSession(session, held),
+    session: (session) => claudeSession(session, held, reports),
     stopTarget: claudeStopTarget,
     stop: (action, settle) => stops.stop(action, settle),
     observe: (sessions) => signals.observe(sessions),
@@ -120,5 +127,7 @@ export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign
     classify: (input, settings) => classify({ ...input, claudePath: settings.sessions.claudePath, settingsPath: deps.settingsPath }, deps.exec),
     prepare: claudeLaunch,
     instructions: CLAUDE_INSTRUCTIONS,
+    restore: (session, nativeSessionId, source) => reports.restore(session, nativeSessionId, source),
+    register: (environment, add) => reports.register(environment, add),
   };
 }

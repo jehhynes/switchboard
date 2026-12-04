@@ -71,10 +71,10 @@ describe('a standalone session (PRD R122)', () => {
 });
 
 describe('a registered session (PRD R81)', () => {
-  const event = { type: 'register', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/app', title: '  Prepare fix ' } as const;
+  const event = { type: 'register', provider: 'claude', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/app', title: '  Prepare fix ' } as const;
 
   it('makes a running ad-hoc work item in its directory with no prompt, and its released, external session offered the reports', () => {
-    const outcome = register({ key: '4', known: null, provider: 'claude', reports: ['done', 'task'] }, event, NOW);
+    const outcome = register({ key: '4', known: null, reports: ['done', 'task'] }, event, NOW);
 
     expect(outcome).toMatchObject({
       changes: {
@@ -86,8 +86,8 @@ describe('a registered session (PRD R81)', () => {
   });
 
   it('refuses an empty title, then a session Switchboard already has, naming its ticket', () => {
-    expect(register({ key: '4', known: { source: 'adhoc', sourceKey: '2' }, provider: 'claude', reports: [] }, { ...event, title: ' ' }, NOW)).toEqual({ refused: 'The title is empty.' });
-    expect(register({ key: '4', known: { source: 'gh', sourceKey: '12' }, provider: 'claude', reports: [] }, event, NOW)).toEqual({ refused: 'This session is already in Switchboard as gh 12.' });
+    expect(register({ key: '4', known: { source: 'adhoc', sourceKey: '2' }, reports: [] }, { ...event, title: ' ' }, NOW)).toEqual({ refused: 'The title is empty.' });
+    expect(register({ key: '4', known: { source: 'gh', sourceKey: '12' }, reports: [] }, event, NOW)).toEqual({ refused: 'This session is already in Switchboard as gh 12.' });
   });
 });
 

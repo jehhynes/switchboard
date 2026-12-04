@@ -904,8 +904,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     // pauses for a restart; a report the server cannot read is recorded refused for the session it names.
     handleRoute(
       reportRoute(deps.reports),
-      async ({ report, nativeSessionId }) => {
-        const { refused } = await activity.run(REPORTING, () => runtime.report(report, nativeSessionId));
+      async ({ report, environment }) => {
+        const { refused } = await activity.run(REPORTING, () => runtime.report(report, environment));
 
         return refused === null ? { status: 200, body: { recorded: true as const } } : { status: 409, body: { error: refused } };
       },
@@ -929,9 +929,13 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
       return contract === null ? { status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } } : { status: 200, body: { contract } };
     }),
-    handleRoute(REGISTER, async ({ nativeSessionId, title }) => refusedOr(await activity.run(REPORTING, () => runtime.register(nativeSessionId, title)))),
-    handleRoute(ticketRoute(deps.reports), async (report) => refusedOr(await activity.run(REPORTING, () => runtime.ticket(report.sessionId, report['url'] as string, report['playbook'] as string | null, report.nativeSessionId)))),
-    handleRoute(handledRoute(deps.reports), async (report) => refusedOr(await activity.run(REPORTING, () => runtime.handled(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.nativeSessionId)))),
+    handleRoute(REGISTER, async ({ environment, title }) => {
+      const result = await activity.run(REPORTING, () => runtime.register(environment, title));
+
+      return 'invalid' in result ? { status: 400, body: { error: result.invalid } } : refusedOr(result);
+    }),
+    handleRoute(ticketRoute(deps.reports), async (report) => refusedOr(await activity.run(REPORTING, () => runtime.ticket(report.sessionId, report['url'] as string, report['playbook'] as string | null, report.environment)))),
+    handleRoute(handledRoute(deps.reports), async (report) => refusedOr(await activity.run(REPORTING, () => runtime.handled(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.environment)))),
     // The attach client of a Code Mode session (PRD R95).
     handleRoute(ATTACH, async ({ sessionId }) => {
       const result = await attachSession(store.sessions, (session) => runtime.sessionOps(session), sessionId);

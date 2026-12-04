@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { observeRunners, onPath } from '@switchboard/core';
-import type { Exec, ModelChoice, ProviderDeclaration, ProviderKind, RepeatedLog, Session, SessionLaunch, SessionOps, SessionRunner, StopTarget } from '@switchboard/core';
+import type { Exec, ModelChoice, ProviderDeclaration, ProviderKind, RepeatedLog, Restored, Session, SessionLaunch, SessionOps, SessionRunner, StopTarget } from '@switchboard/core';
 import type { AppServer } from './app-server/appServer.js';
 import { ThreadResume } from './app-server/threadResume.js';
 import type { ThreadResumePorts } from './app-server/threadResume.js';
@@ -92,6 +92,26 @@ export function codexSession(session: Session, threads: Pick<ThreadResume, 'resu
     : { resume: () => threads.resume(session.id), resumedElsewhere: () => threads.resumedElsewhere(session.id), openConsole: () => consoles.ensure(session.id), closeConsole: () => consoles.end(session.id) };
 }
 
+/** The session's report contract and its conversation rules. */
+export interface CodexInstructionPorts {
+  contract(session: Session): string;
+  rules(session: Session): string;
+}
+
+/**
+ * What Codex's session-start hook gives a session again (PRD R23): an app-server thread its contract and the conversation rules after a compaction
+ * or a resume; a `codex exec` run, which keeps the prompt it started with, its contract after a compaction only.
+ */
+export function codexRestore(session: Session | null, source: 'compact' | 'resume', ports: CodexInstructionPorts): Restored | null {
+  if (session === null || (source === 'resume' && session.execution !== 'app-server')) {
+    return null;
+  }
+
+  const contract = ports.contract(session);
+
+  return { session, text: session.execution === 'app-server' ? `${contract}\n\n${ports.rules(session)}` : contract };
+}
+
 /** Codex as the server knows it before running it. */
 export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView };
 
@@ -105,9 +125,10 @@ export interface CodexReadPorts {
 /**
  * Codex as a provider. `server` is the server's app-server, `codexHome` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs
  * need, `threads` the ports resuming its sessions' threads uses, `stops` those stopping and releasing its sessions use, `reads` its runners
- * whose reads observe its sessions, with the warning of a read that keeps failing, and `consoles` its sessions' Console terminals. The model list is asked once per server start; a failed or slow answer is asked again next time (PRD R122).
+ * whose reads observe its sessions, with the warning of a read that keeps failing, `consoles` its sessions' Console terminals and `instructions`
+ * the texts its session-start hook gives again. The model list is asked once per server start; a failed or slow answer is asked again next time (PRD R122).
  */
-export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles'>; reads: CodexReadPorts; consoles: CodexConsoles }): ProviderKind {
+export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles'>; reads: CodexReadPorts; consoles: CodexConsoles; instructions: CodexInstructionPorts }): ProviderKind {
   const threads = new ThreadResume(deps.threads);
   const stops = new CodexStop({ ...deps.stops, consoles: deps.consoles });
   let listed: Promise<ModelChoice[]> | null = null;
@@ -142,5 +163,6 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
     classify: (input, settings) => classifyCodex({ ...input, codexPath: settings.sessions.codexPath, env: deps.env, configPath: join(deps.codexHome, 'config.toml') }, deps.exec),
     prepare: (_settings, newUuid) => codexLaunch(newUuid),
     instructions: CODEX_INSTRUCTIONS,
+    restore: (session, _nativeSessionId, source) => codexRestore(session, source, deps.instructions),
   };
 }

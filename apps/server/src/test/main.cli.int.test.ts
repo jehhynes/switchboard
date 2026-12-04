@@ -42,7 +42,7 @@ describe('server entry point', () => {
       expect(registered).toMatchObject({ code: 0, stdout: '{"assignmentKey":"I:A"}\n' });
       const released = await start('report', 'handled', 's1', 'https://github.com/o/r/issues/7', '--release', 'I:A').exited;
       expect(released).toMatchObject({ code: 0, stdout: '{"assignmentKey":null}\n' });
-      expect(bodies[0]).toEqual({ sessionId: 's1', url: 'https://github.com/o/r/issues/7', releaseKey: null, nativeSessionId: 'native' });
+      expect(bodies[0]).toEqual({ sessionId: 's1', url: 'https://github.com/o/r/issues/7', releaseKey: null, environment: { CLAUDE_CODE_SESSION_ID: 'native' } });
       expect(bodies[1]).toMatchObject({ releaseKey: 'I:A' });
     } finally {
       await new Promise<void>((done) => httpServer.close(() => done()));
@@ -126,7 +126,7 @@ describe('server entry point', () => {
     expect(await start('report', 'handled', 's1', 'https://github.com/o/r/issues/7').exited).toMatchObject({ code: 2, stderr: `The Switchboard server (pid ${process.pid}) did not answer.\n` });
   });
 
-  it("sends the reporting Claude copy from CLAUDE_CODE_SESSION_ID, and prints the server's refusal (PRD R78)", async () => {
+  it("sends the variables the providers name, such as the Claude copy's CLAUDE_CODE_SESSION_ID, and no others, and prints the server's refusal (PRD R78)", async () => {
     const bodies: unknown[] = [];
     const httpServer = createServer((req, res) => {
       let text = '';
@@ -148,24 +148,23 @@ describe('server entry point', () => {
     writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     try {
-      const refused = await startWith({ CLAUDE_CODE_SESSION_ID: 'old-copy' }, 'report', 'stage', 's1', 'Planning').exited;
+      const refused = await startWith({ CLAUDE_CODE_SESSION_ID: 'old-copy', SWITCHBOARD_TEST_SECRET: 'kept' }, 'report', 'stage', 's1', 'Planning').exited;
       await startWith({ CLAUDE_CODE_SESSION_ID: undefined }, 'report', 'stage', 's1', 'Planning').exited;
 
       expect(refused).toMatchObject({ code: 3, stderr: 'Refused: Session old was replaced by fork new, so the report was not recorded.\n' });
       expect(bodies).toEqual([
-        { sessionId: 's1', kind: 'stage', stage: 'Planning', nativeSessionId: 'old-copy' },
-        { sessionId: 's1', kind: 'stage', stage: 'Planning' },
+        { sessionId: 's1', kind: 'stage', stage: 'Planning', environment: { CLAUDE_CODE_SESSION_ID: 'old-copy' } },
+        { sessionId: 's1', kind: 'stage', stage: 'Planning', environment: {} },
       ]);
     } finally {
       httpServer.close();
     }
   });
 
-  it('registers the Claude session from CLAUDE_CODE_SESSION_ID and prints its contract, with exit codes for usage, no server and refusal (PRD R81)', async () => {
+  it('registers the session the server finds from the Claude copy in CLAUDE_CODE_SESSION_ID and prints its contract, with exit codes for usage, no server, no session and refusal (PRD R81)', async () => {
     const native = { CLAUDE_CODE_SESSION_ID: '9273f594-1111-4222-8333-444455556666' };
 
     expect(await startWith(native, 'register').exited).toMatchObject({ code: 1, stderr: 'Usage: register --title <text>\n' });
-    expect(await startWith({ CLAUDE_CODE_SESSION_ID: undefined }, 'register', '--title', 'Fix it').exited).toMatchObject({ code: 1, stderr: 'Only a Claude Code session can register: CLAUDE_CODE_SESSION_ID is not set.\n' });
     expect(await startWith(native, 'register', '--title', 'Fix it').exited).toMatchObject({ code: 2, stderr: 'The Switchboard server is not running; run the command again, which answers the contract of a session it registered.\n' });
 
     const bodies: unknown[] = [];
@@ -173,6 +172,7 @@ describe('server entry point', () => {
       { status: 200, body: { key: 'adhoc 4', already: false, contract: 'Report to Switchboard with these commands:\n- node server.js report done s9, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.' } },
       { status: 200, body: { key: 'adhoc 4', already: true, contract: 'Report to Switchboard with these commands:' } },
       { status: 409, body: { error: 'This session is a copy of adhoc 4, which Switchboard continues in its latest copy.' } },
+      { status: 400, body: { error: 'Only a Claude session can register, and the command did not run in one.' } },
     ];
     const httpServer = createServer((req, res) => {
       let text = '';
@@ -201,8 +201,10 @@ describe('server entry point', () => {
       });
       expect(await startWith(native, 'register', '--title=Again').exited).toMatchObject({ code: 0, stdout: 'Already registered as adhoc 4.\n\nReport to Switchboard with these commands:\n' });
       expect(await startWith(native, 'register', '--title', 'Copy').exited).toMatchObject({ code: 3, stderr: 'Refused: This session is a copy of adhoc 4, which Switchboard continues in its latest copy.\n' });
-      expect(bodies.map((entry) => (entry as { body: { title: string } }).body.title)).toEqual(['Fix the badge', 'Again', 'Copy']);
-      expect(bodies[0]).toEqual({ path: '/register', body: { nativeSessionId: native.CLAUDE_CODE_SESSION_ID, title: 'Fix the badge' } });
+      expect(await startWith({ CLAUDE_CODE_SESSION_ID: undefined }, 'register', '--title', 'Fix it').exited).toMatchObject({ code: 1, stderr: 'Refused: Only a Claude session can register, and the command did not run in one.\n' });
+      expect(bodies.map((entry) => (entry as { body: { title: string } }).body.title)).toEqual(['Fix the badge', 'Again', 'Copy', 'Fix it']);
+      expect(bodies[0]).toEqual({ path: '/register', body: { environment: native, title: 'Fix the badge' } });
+      expect(bodies[3]).toEqual({ path: '/register', body: { environment: {}, title: 'Fix it' } });
     } finally {
       httpServer.close();
     }

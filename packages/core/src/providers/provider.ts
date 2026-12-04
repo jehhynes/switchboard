@@ -124,6 +124,11 @@ export interface ProviderDeclaration {
   ownsModel(model: string): boolean;
   /** A session of it as the server shows it; it reads the stored session only. */
   view(session: Session): ProviderSessionView;
+  /**
+   * The variables of its sessions' shells that the report and register commands send to the server, by which it tells the session or copy that
+   * ran the command (PRD R78, R81); none when it tells none.
+   */
+  environment?: readonly string[];
 }
 
 /** The registered providers' declarations, by ID, in registration order; the first is the default `sessions.provider`. */
@@ -177,6 +182,30 @@ export interface SessionOps {
   openConsole?(): Promise<void>;
   /** Ends the session's Console terminal, if the holder holds one, without ending the session. */
   closeConsole?(): Promise<void>;
+  /**
+   * Why a report from the caller whose variables `environment` holds is refused, such as a copy of the session a fork retired (PRD R78); null
+   * to take it. Every caller may report for a session without it.
+   */
+  authorizeReport?(environment: Readonly<Record<string, string>>): string | null;
+}
+
+/** A live session a provider found to register (PRD R81). */
+export interface FoundSession {
+  nativeSessionId: string;
+  shortId: string;
+  cwd: string;
+}
+
+/**
+ * What a provider's `register` answers the caller of the register command (PRD R81): the session Switchboard has for it, `already` when it had it
+ * before this request, which a retry after a lost reply is answered with again, or why not.
+ */
+export type Registration = { session: Session; already: boolean } | { refused: string };
+
+/** The instructions a session gets again from its session-start hook, and the session they are for. */
+export interface Restored {
+  session: Session;
+  text: string;
 }
 
 /** An agent a session can run in (PRD R22). The server registers each by its ID; what knows the agent's CLI stays in its package. */
@@ -215,4 +244,14 @@ export interface ProviderKind extends ProviderDeclaration {
   /** Its choices for a new session, with `newUuid` for the IDs it picks; no side effect. */
   prepare(settings: Settings, newUuid: () => string): SessionLaunch;
   instructions: ProviderInstructions;
+  /**
+   * What its session-start hook gives the session again after a compaction or a resume (PRD R23): for `session`, the session of it that
+   * `nativeSessionId` names, or with null, asked of every provider, for an ID no session has, such as a fork not adopted yet. Null for none.
+   */
+  restore?(session: Session | null, nativeSessionId: string, source: 'compact' | 'resume'): Restored | null;
+  /**
+   * Registers the session that ran the register command, whose variables `environment` holds (PRD R81), with `add`, which refuses or registers
+   * it; the provider calls it in the same turn as its last checks, so no other registration runs between them. Null when no session of it ran it.
+   */
+  register?(environment: Readonly<Record<string, string>>, add: (live: FoundSession) => string | null): Promise<Registration | null>;
 }

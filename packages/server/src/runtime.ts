@@ -6,13 +6,13 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { CLAUDE, claudeProvider, ExternalSessionRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, readRoster } from '@switchboard/claude';
-import type { ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, ResumeLaunch } from '@switchboard/claude';
+import type { ClaudeReportPorts, ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, ResumeLaunch } from '@switchboard/claude';
 import { CODEX, codexProvider, RetiredExecRunner, AppServer, AppServerRunner } from '@switchboard/codex';
 import type { CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, IdentityChange, ObservedSession, Observations, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, StopAction, StopFailure, Store, Ticket, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { keptFields } from '@switchboard/core';
-import type { AttachResult, ProviderDeclarations, ProviderKind, Registry, ReportReaders, ReportTool, SessionOps } from '@switchboard/core';
+import type { AttachResult, ProviderDeclarations, ProviderKind, Registry, ReportReaders, ReportTool, Restored, SessionOps } from '@switchboard/core';
 import { activeSession, artifactsDir, awaitsRecheck, MESSAGES, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, SESSION_ENDED, sessionName, sessionViewOf, sessionContract, switchboardFolderOf, triageModel } from '@switchboard/core';
 import { ignorePaused } from './activity.js';
 import type { Activity } from './activity.js';
@@ -348,8 +348,11 @@ export class Runtime {
       log: deps.log,
     };
 
-    this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops, signals, markers: { switchboardFolder: this.switchboardFolder, nativeSessionIds: () => deps.store.sessions.nativeSessionIds(), ...(deps.markerPruneMs === undefined ? {} : { pruneMs: deps.markerPruneMs }), log: deps.log } }));
-    this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, reads: { thread: this.runners.codexAppServer, exec: this.runners.codex, repeated: this.repeated }, consoles: this.codexTerminals }));
+    const instructions = { contract: (session: Session) => this.sessionContract(session), rules: (session: Session) => this.rules(session) };
+    const reports: ClaudeReportPorts = { ...instructions, sessions: deps.store.sessions, background: this.runners.claude, held: this.runners.codeMode, readRoster: () => this.readRoster(), workItemKey: (id) => this.workItemKey(id) };
+
+    this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops, signals, markers: { switchboardFolder: this.switchboardFolder, nativeSessionIds: () => deps.store.sessions.nativeSessionIds(), ...(deps.markerPruneMs === undefined ? {} : { pruneMs: deps.markerPruneMs }), log: deps.log }, reports }));
+    this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, reads: { thread: this.runners.codexAppServer, exec: this.runners.codex, repeated: this.repeated }, consoles: this.codexTerminals, instructions }));
     this.held = new HeldSessions({
       holder: this.holder,
       switchboardFolder: this.switchboardFolder,
@@ -1007,120 +1010,57 @@ export class Runtime {
     this.changed();
   }
 
-  /**
-   * Why a report from a Claude copy is refused: the copy is one a fork retired (PRD R78). A report from a newer fork not adopted yet is
-   * recorded and starts a roster read; one from an unrelated copy is recorded as before.
-   */
-  private retiredCopy(sessionId: string, nativeSessionId: string): string | null {
+  /** Why the caller whose variables `environment` holds may not report for the session: its provider alone judges (PRD R78). */
+  private callerRefused(sessionId: string, environment: Readonly<Record<string, string>>): string | null {
     const session = this.deps.store.sessions.session(sessionId);
 
-    if (session === null || session.provider !== 'claude' || session.nativeSessionId === null || session.nativeSessionId === nativeSessionId) {
-      return null;
-    }
-
-    // A Code Mode session follows only its own held process's ID changes, which a roster read adopts (PRD R93).
-    if (session.codeMode === true) {
-      void this.readRoster();
-
-      return `Session ${nativeSessionId.slice(0, 8)} is not the session Switchboard started, so the report was not recorded.`;
-    }
-
-    const relation = this.runners.claude.relation?.(nativeSessionId, session) ?? 'unrelated';
-
-    if (relation === 'newer') {
-      void this.readRoster();
-    }
-
-    return relation === 'older' ? `Session ${nativeSessionId.slice(0, 8)} was replaced by fork ${session.shortId ?? session.nativeSessionId.slice(0, 8)}, so the report was not recorded.` : null;
+    return session === null ? null : (this.sessionOps(session).authorizeReport?.(environment) ?? null);
   }
 
-  /** The contract's paragraph on how sessions of `provider` ask the operator; null for one not registered. */
-  private ask(provider: Provider): string | null {
-    return this.providers.get(provider)?.instructions.ask ?? null;
+  /** The session's report contract, closed by its provider's paragraph on how to ask the operator. */
+  private sessionContract(session: Session): string {
+    return sessionContract(session.id, this.reportCommand, session.reports, this.providers.get(session.provider)?.instructions.ask ?? null, this.deps.reports);
+  }
+
+  /** The conversation rules, with the lines of the session's provider. */
+  private rules(session: Session): string {
+    return conversationRules(artifactsDir(session.cwd, session.workItemId), this.providers.get(session.provider)?.instructions.rules);
   }
 
   /**
-   * The report contract of the Switchboard session with this Claude session ID, or of which it is a newer fork not adopted yet (PRD R78),
-   * for the hook that restores it after compaction, or null.
+   * What the session-start hook gives the session with this native ID again after a compaction or a resume, as its provider says; for an ID no
+   * session has, such as a fork not adopted yet, the provider that knows it says (PRD R23, R78). Null for none.
    */
   contract(nativeSessionId: string, source: 'compact' | 'resume' = 'compact'): string | null {
-    const session = this.deps.store.sessions.sessionByNativeId(nativeSessionId) ?? this.runners.claude.forkOf?.(nativeSessionId, this.deps.store.sessions.startedSessions().filter((one) => one.codeMode !== true)) ?? null;
+    const session = this.deps.store.sessions.sessionByNativeId(nativeSessionId);
+    const kinds = session === null ? this.providers.all().map(([, kind]) => kind) : [this.providers.get(session.provider)];
+    const restored = kinds.reduce<Restored | null>((found, kind) => found ?? kind?.restore?.(session, nativeSessionId, source) ?? null, null);
 
-    // A resume keeps the prompt the session started with, contract included; only a Code Mode session gets the current conversation rules.
-    if (session === null || (source === 'resume' && session.codeMode !== true && session.execution !== 'app-server')) {
-      return null;
+    if (restored !== null) {
+      this.deps.log(`session ${restored.session.id}: ${source === 'resume' ? "resumed; the session hook supplied Switchboard's conversation rules" : 'context compacted; the session hook supplied the report instructions again'}`, 'debug');
     }
 
-    const rules = (): string => conversationRules(artifactsDir(session.cwd, session.workItemId), this.providers.get(session.provider)?.instructions.rules);
-
-    if (source === 'resume') {
-      this.deps.log(`session ${session.id}: resumed; the session hook supplied Switchboard's conversation rules`, 'debug');
-
-      return session.execution === 'app-server' ? `${sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports)}\n\n${rules()}` : rules();
-    }
-
-    this.deps.log(`session ${session.id}: context compacted; the session hook supplied the report instructions again`, 'debug');
-
-    const contract = sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports);
-
-    return session.codeMode === true || session.execution === 'app-server' ? `${contract}\n\n${rules()}` : contract;
+    return restored?.text ?? null;
   }
 
   /**
-   * Registers a live Claude session the operator started outside Switchboard as a work item (PRD R81), and answers its work item's key and its
-   * report contract; a session Switchboard has answers them again, so a retry after a lost reply recovers the contract. A copy of a Switchboard
-   * session's family, newer or older, is refused, because a fork continues that session (PRD R78).
+   * Registers the live session that ran the register command, outside Switchboard, as a work item (PRD R81), when a provider finds one in the
+   * caller's variables, and answers its work item's key and its report contract; a session Switchboard has answers them again, so a retry after a
+   * lost reply recovers the contract. `invalid` when no provider finds a session there.
    */
-  async register(nativeSessionId: string, title: string): Promise<{ key: string; contract: string; already: boolean } | { refused: string }> {
-    const keyOf = (session: Session) => {
-      const ticket = this.deps.store.work.ticket(this.deps.store.work.workItem(session.workItemId)!.ticketId)!;
+  async register(environment: Readonly<Record<string, string>>, title: string): Promise<{ key: string; contract: string; already: boolean } | { refused: string } | { invalid: string }> {
+    const answer = (session: Session, already: boolean) => ({ key: this.workItemKey(session.workItemId)!, contract: this.sessionContract(session), already });
+    const registrars = this.providers.all().filter(([, kind]) => kind.register !== undefined);
 
-      return `${ticket.source} ${ticket.sourceKey}`;
-    };
-    const answer = (session: Session, already: boolean) => ({ key: keyOf(session), contract: sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports), already });
-    const known = this.deps.store.sessions.sessionByNativeId(nativeSessionId);
+    for (const [provider, kind] of registrars) {
+      const found = await kind.register!(environment, (live) => this.send({ type: 'register', provider, ...live, title }).refused);
 
-    if (known !== null) {
-      return answer(known, true);
+      if (found !== null) {
+        return 'refused' in found ? found : answer(found.session, found.already);
+      }
     }
 
-    const live = this.runners.claude.live === undefined ? { error: 'The Claude runner cannot register sessions.' } : await this.runners.claude.live(nativeSessionId);
-    // The store is read again after the roster read, because another request can register this session or a related one meanwhile, as a retry
-    // after a lost reply does.
-    const registered = this.deps.store.sessions.sessionByNativeId(nativeSessionId);
-
-    if (registered !== null) {
-      return answer(registered, true);
-    }
-
-    const family = this.deps.store.sessions.startedSessions().find((session) => session.provider === 'claude' && (session.retiredIds.includes(nativeSessionId) || (session.codeMode !== true && (this.runners.claude.relation?.(nativeSessionId, session) ?? 'unrelated') !== 'unrelated')));
-
-    if (family !== undefined) {
-      return { refused: `This session is a copy of ${keyOf(family)}, which Switchboard continues in its latest copy.` };
-    }
-
-    // After /clear, /branch or /resume in a held session's terminal its new ID is followed there, not registered (PRD R81, R93).
-    const held = this.runners.codeMode.heldBy?.(nativeSessionId, this.deps.store.sessions.activeSessions()) ?? null;
-
-    if (held !== null) {
-      return { refused: `This session already belongs to work item ${keyOf(held)}.` };
-    }
-
-    if (live === null) {
-      return { refused: `Claude does not list session ${nativeSessionId} as running.` };
-    }
-
-    if ('error' in live) {
-      return { refused: live.error };
-    }
-
-    const { refused } = this.send({ type: 'register', nativeSessionId, shortId: live.shortId, cwd: live.cwd, title });
-
-    if (refused !== null) {
-      return { refused };
-    }
-
-    return answer(this.deps.store.sessions.sessionByNativeId(nativeSessionId)!, false);
+    return { invalid: `Only a ${registrars.map(([, kind]) => kind.label).join(' or ')} session can register, and the command did not run in one.` };
   }
 
   /**
@@ -1128,14 +1068,14 @@ export class Runtime {
    * work item's key and the session's report contract, again for a retry. A lookup that fails or takes longer than REPORT_CHECK_MS refuses,
    * because the move needs the ticket's title and state.
    */
-  async ticket(sessionId: string, url: string, playbook: string | null, nativeSessionId: string | null = null): Promise<{ key: string; contract: string } | { refused: string }> {
+  async ticket(sessionId: string, url: string, playbook: string | null, environment: Readonly<Record<string, string>> = {}): Promise<{ key: string; contract: string } | { refused: string }> {
     const fields = { kind: 'ticket', url, playbook };
     const refuse = (refused: string) => {
       this.refuseReport(sessionId, fields, refused);
 
       return { refused };
     };
-    const retired = () => (nativeSessionId === null ? null : this.retiredCopy(sessionId, nativeSessionId));
+    const retired = () => this.callerRefused(sessionId, environment);
     const early = retired();
 
     if (early !== null) {
@@ -1173,16 +1113,16 @@ export class Runtime {
 
     const session = this.deps.store.sessions.session(sessionId)!;
 
-    return { key: `${found.source} ${ticket.sourceKey}`, contract: sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports) };
+    return { key: `${found.source} ${ticket.sourceKey}`, contract: this.sessionContract(session) };
   }
 
-  async handled(sessionId: string, url: string, releaseKey: string | null, nativeSessionId: string | null = null): Promise<{ assignmentKey: string | null } | { refused: string }> {
+  async handled(sessionId: string, url: string, releaseKey: string | null, environment: Readonly<Record<string, string>> = {}): Promise<{ assignmentKey: string | null } | { refused: string }> {
     const refuse = (refused: string) => {
       this.refuseReport(sessionId, { kind: 'handled', url, releaseKey }, refused);
       return { refused };
     };
     const result = await this.sources.withAssignment(url, (name, lookup) => {
-      const retired = nativeSessionId === null ? null : this.retiredCopy(sessionId, nativeSessionId);
+      const retired = this.callerRefused(sessionId, environment);
       if (retired !== null) return refuse(retired);
       if (releaseKey === null && (!lookup.ticket.open || lookup.assignmentKey === null)) return refuse('Registration requires an open ticket assigned to the operator.');
       const key = releaseKey ?? lookup.assignmentKey!;
@@ -1198,13 +1138,13 @@ export class Runtime {
   }
 
   /**
-   * A report from the `report` command, from the Claude copy `nativeSessionId` names when the command knows it. A worktree must be one
+   * A report from the `report` command, with the caller's variables its session's provider tells the reporting copy by. A worktree must be one
    * `git worktree list` shows in that path.
    */
-  async report(body: ReportBody, nativeSessionId: string | null = null): Promise<{ refused: string | null }> {
+  async report(body: ReportBody, environment: Readonly<Record<string, string>> = {}): Promise<{ refused: string | null }> {
     // Checked again before the report is applied, because a roster read can continue the session as a fork during the checks.
     const retired = () => {
-      const refused = nativeSessionId === null ? null : this.retiredCopy(body.sessionId, nativeSessionId);
+      const refused = this.callerRefused(body.sessionId, environment);
 
       if (refused !== null) {
         const { sessionId: _sessionId, ...fields } = body;
@@ -1361,7 +1301,7 @@ export class Runtime {
       permissionMode: defaults.permissionMode,
       model: (playbook === null ? item.model : null) ?? defaults.model,
       label: `${sessionName(session.kind, item, ticket)} ${session.nativeSessionId ?? ''}`,
-      contract: sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports),
+      contract: this.sessionContract(session),
       name: item.interactive ? '' : sessionName(session.kind, item, ticket),
     };
   }

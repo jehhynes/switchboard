@@ -8,7 +8,7 @@ const FORK = { nativeSessionId: '9e8d7c6b-0000-4000-8000-000000000002', shortId:
 
 /** A registered session in the operator's own window (PRD R81), the one kind of session Switchboard follows forks of through the roster. */
 function registered(h: Harness): { item: number; session: string } {
-  h.act({ type: 'register', nativeSessionId: ORIGINAL, shortId: ORIGINAL.slice(0, 8), cwd: 'D:/git/widgets', title: 'Fix the dock' });
+  h.act({ type: 'register', provider: 'claude', nativeSessionId: ORIGINAL, shortId: ORIGINAL.slice(0, 8), cwd: 'D:/git/widgets', title: 'Fix the dock' });
 
   const session = h.store.sessions.sessionByNativeId(ORIGINAL)!;
 

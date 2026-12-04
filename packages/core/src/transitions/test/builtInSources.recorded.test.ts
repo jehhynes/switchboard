@@ -53,9 +53,9 @@ function recordedRun(): { h: Harness; results: unknown[] } {
   send({ type: 'new-session', repoRoot: 'D:/scratch', model: 'opus', prompt: 'Explain the inbox badge to me' });
   send({ type: 'new-session', repoRoot: 'D:/scratch', provider: 'codex' });
   // A registered session (PRD R81), refused with no title and again once known.
-  send({ type: 'register', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/widgets', title: ' ' });
-  send({ type: 'register', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/widgets', title: 'Prepare fix' });
-  send({ type: 'register', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/widgets', title: 'Prepare fix' });
+  send({ type: 'register', provider: 'claude', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/widgets', title: ' ' });
+  send({ type: 'register', provider: 'claude', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/widgets', title: 'Prepare fix' });
+  send({ type: 'register', provider: 'claude', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/widgets', title: 'Prepare fix' });
   const registered = h.store.sessions.sessionByNativeId('native-r')!.id;
 
   // Ticket reports (PRD R83): onto a ticket with work, refused; with a playbook of another namespace, refused; onto a bare ticket a poll

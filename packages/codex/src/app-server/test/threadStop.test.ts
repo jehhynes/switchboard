@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FlowEvent, Session, SessionRunner, StopAction, StopFailure } from '@switchboard/core';
 import { codexProvider, codexStopTarget } from '../../provider.js';
-import type { CodexReadPorts } from '../../provider.js';
+import type { CodexInstructionPorts, CodexReadPorts } from '../../provider.js';
 import type { ThreadResumePorts } from '../threadResume.js';
 import type { CodexStopPorts } from '../threadStop.js';
 
@@ -64,7 +64,7 @@ function codex(...stored: Session[]) {
     idleMs: IDLE_MS,
     now: () => clock.now,
   };
-  const provider = codexProvider({ exec: vi.fn(), appServer: { request: vi.fn() as never }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops, reads: {} as CodexReadPorts, consoles });
+  const provider = codexProvider({ exec: vi.fn(), appServer: { request: vi.fn() as never }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops, reads: {} as CodexReadPorts, consoles, instructions: {} as CodexInstructionPorts });
   const stop = (action: StopAction) => provider.stop(action, async (failure) => void (order.push('settled'), settled.push(failure)));
 
   return { provider, stop, sessions, ends, settled, events, tracked, order, listed, fresh, clock, unended, consoles, thread, exec };

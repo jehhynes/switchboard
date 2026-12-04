@@ -25,6 +25,16 @@ const REGISTER_TIMEOUT_MS = 30_000;
 const REPORT_TOOLS = reportTools();
 
 /**
+ * The variables the providers name that this command's environment sets, which the server passes to the reporting session's provider, so it tells
+ * the copy that runs the command (PRD R78, R81).
+ */
+function callerEnvironment(): Record<string, string> {
+  const names = BUILT_IN_PROVIDERS.flatMap(([, provider]) => provider.environment ?? []);
+
+  return Object.fromEntries(names.flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : [])));
+}
+
+/**
  * Posts a session command to the running server, and when the server answers 503 because it is handing over to a new build, which it does before
  * handling the command, posts it again to the server that takes over, until `timeoutMs` has passed (architecture.md § Server lifecycle). Null when no
  * server answers.
@@ -87,8 +97,7 @@ async function ticket(home: string, argv: readonly string[]): Promise<number> {
     return 1;
   }
 
-  const native = process.env['CLAUDE_CODE_SESSION_ID'];
-  const reply = await postCommand(home, '/ticket', native ? { ...body, nativeSessionId: native } : body, REPORT_TIMEOUT_MS);
+  const reply = await postCommand(home, '/ticket', { ...body, environment: callerEnvironment() }, REPORT_TIMEOUT_MS);
 
   if (reply === null) {
     process.stderr.write(`${noServer(home)}; run the command again, which answers the contract of a work item it moved.\n`);
@@ -114,8 +123,7 @@ async function report(home: string, argv: readonly string[]): Promise<number> {
       process.stderr.write(`Usage: ${usageLine('handled', REPORT_TOOLS.get('handled')!)}\n`);
       return 1;
     }
-    const nativeSessionId = process.env['CLAUDE_CODE_SESSION_ID'];
-    const reply = await postCommand(home, '/handled', { ...body, nativeSessionId }, REPORT_TIMEOUT_MS);
+    const reply = await postCommand(home, '/handled', { ...body, environment: callerEnvironment() }, REPORT_TIMEOUT_MS);
     if (reply === null) { process.stderr.write(`${noServer(home)}.\n`); return 2; }
     if (reply.status !== 200) { process.stderr.write(`Refused: ${reply.error ?? reply.status}\n`); return reply.status === 400 ? 1 : 3; }
     process.stdout.write(`${JSON.stringify(reply.body)}\n`);
@@ -132,9 +140,8 @@ async function report(home: string, argv: readonly string[]): Promise<number> {
     return 1;
   }
 
-  // Claude names the reporting copy, so the server can refuse a copy a fork retired (PRD R78).
-  const native = process.env['CLAUDE_CODE_SESSION_ID'];
-  const reply = await postCommand(home, '/report', native ? { ...body, nativeSessionId: native } : body, REPORT_TIMEOUT_MS);
+  // The session's provider tells the reporting copy by its variables, so the server can refuse a copy a fork retired (PRD R78).
+  const reply = await postCommand(home, '/report', { ...body, environment: callerEnvironment() }, REPORT_TIMEOUT_MS);
 
   if (reply === null) {
     process.stderr.write(`${noServer(home)}, so the report was not recorded.\n`);
@@ -151,24 +158,18 @@ async function report(home: string, argv: readonly string[]): Promise<number> {
 }
 
 /**
- * Registers the Claude session that runs the command as a work item and prints its report contract (PRD R81). The usage text of `report` does not
- * name it, so only the skill the operator invokes runs it. Exit codes as for a report.
+ * Registers the session that runs the command, which a provider finds by the command's variables, as a work item and prints its report contract
+ * (PRD R81). The usage text of `report` does not name it, so only the skill the operator invokes runs it. Exit codes as for a report.
  */
 async function register(home: string, argv: readonly string[]): Promise<number> {
   const title = registerTitle(argv);
-  const native = process.env['CLAUDE_CODE_SESSION_ID'];
 
   if (title === null) {
     process.stderr.write('Usage: register --title <text>\n');
     return 1;
   }
 
-  if (!native) {
-    process.stderr.write('Only a Claude Code session can register: CLAUDE_CODE_SESSION_ID is not set.\n');
-    return 1;
-  }
-
-  const reply = await postCommand(home, '/register', { nativeSessionId: native, title }, REGISTER_TIMEOUT_MS);
+  const reply = await postCommand(home, '/register', { environment: callerEnvironment(), title }, REGISTER_TIMEOUT_MS);
 
   if (reply === null) {
     process.stderr.write(`${noServer(home)}; run the command again, which answers the contract of a session it registered.\n`);

@@ -107,7 +107,7 @@ function recordedRun(): Run {
   run.send({ type: 'session-started', sessionId: 's4', nativeSessionId: 'native-4', shortId: 'ddd44444' });
   run.send({ type: 'run-schedule', name: 'review' });
   // A registered session and a standalone one (PRD R81, R122).
-  run.send({ type: 'register', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/app', title: 'Prepare fix' });
+  run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/app', title: 'Prepare fix' });
   run.send({ type: 'new-session', repoRoot: 'D:/scratch', prompt: 'Explain the badge' });
   // Typed prompts that wait for Start, and that wait for a free slot (PRD R6).
   run.send({ type: 'adhoc', prompt: 'Tidy the docs', repoRoot: 'D:/scratch' });

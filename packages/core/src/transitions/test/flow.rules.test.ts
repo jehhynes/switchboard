@@ -482,7 +482,7 @@ describe('task reports (PRD R68)', () => {
 
 describe('registered sessions (PRD R81)', () => {
   const NATIVE = '9273f594-1111-4222-8333-444455556666';
-  const register = (h: Harness, title = ' Fix the badge ') => h.send({ type: 'register', nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets.worktrees/18941', title });
+  const register = (h: Harness, title = ' Fix the badge ') => h.send({ type: 'register', provider: 'claude', nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets.worktrees/18941', title });
 
   it('creates a running ad-hoc work item in the session directory, whose session is released, external and offered the ad-hoc reports', () => {
     const h = new Harness();
@@ -581,7 +581,7 @@ describe('ticket reports (PRD R83)', () => {
   const NATIVE = '9273f594-1111-4222-8333-444455556666';
   const URL = 'https://github.com/acme/widgets/issues/115';
   const AD_HOC_REPORTS = ['stage', 'worktree', 'done', 'approval', 'link', 'paste', 'task'];
-  const register = (h: Harness) => h.send({ type: 'register', nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets.worktrees/115', title: 'Explore snapshots' });
+  const register = (h: Harness) => h.send({ type: 'register', provider: 'claude', nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets.worktrees/115', title: 'Explore snapshots' });
   const move = (h: Harness, playbook: string | null = 'dev:develop', sessionId = 's1') => h.send({ type: 'ticket', sessionId, source: 'github', sourceKey: '115', ref: '#115', repo: '', title: 'Issue 115', url: URL, playbook });
   const harness = () => {
     const h = new Harness();

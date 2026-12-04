@@ -21,3 +21,4 @@ export * from './sessions/signals.js';
 export * from './sessions/scratchpad.js';
 export * from './sessions/terminal.js';
 export * from './hooks/markerWatch.js';
+export * from './sessions/reports.js';

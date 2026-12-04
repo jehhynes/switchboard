@@ -7,7 +7,6 @@ import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 import type { Session, Ticket, WorkItem } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
-import type { Provider } from '../settings/settings.js';
 
 /** What the ad-hoc source's transitions read and write. */
 export interface AdhocStore {
@@ -84,9 +83,9 @@ function ticketOf(store: AdhocStore, workItemId: number): Ticket {
  * A registered session of `provider` (PRD R81): `reports` are the reports an ad-hoc task session's contract offers in it, and `newSessionId`
  * names the session once it is not refused.
  */
-export function applyRegister(store: AdhocStore, event: RegisterEvent, provider: Provider, reports: string[], newSessionId: () => string, now: number): Applied<CommandFact> {
+export function applyRegister(store: AdhocStore, event: RegisterEvent, reports: string[], newSessionId: () => string, now: number): Applied<CommandFact> {
   const known = knownSession(store, event.nativeSessionId);
-  const outcome = register({ key: nextKey(store.work), known: known === null ? null : ticketOf(store, known.workItemId), provider, reports }, event, now);
+  const outcome = register({ key: nextKey(store.work), known: known === null ? null : ticketOf(store, known.workItemId), reports }, event, now);
 
   if ('refused' in outcome) {
     return outcome;
