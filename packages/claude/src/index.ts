@@ -17,5 +17,6 @@ export * from './settings.js';
 export * from './view.js';
 export * from './sessions/heldResume.js';
 export * from './sessions/heldStop.js';
+export * from './sessions/signals.js';
 export * from './sessions/scratchpad.js';
 export * from './sessions/terminal.js';

@@ -5,13 +5,13 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, statSync, watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { CLAUDE, claudeProvider, ExternalSessionRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, markerPass, pruneMarkers, readRoster, readTranscriptLimit } from '@switchboard/claude';
-import type { ClaudeStopPorts, HeldResumePorts, ResumeLaunch } from '@switchboard/claude';
+import { CLAUDE, claudeProvider, ExternalSessionRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, pruneMarkers, readRoster } from '@switchboard/claude';
+import type { ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, ResumeLaunch } from '@switchboard/claude';
 import { CODEX, codexProvider, RetiredExecRunner, AppServer, AppServerRunner } from '@switchboard/codex';
 import type { CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
-import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, StopAction, StopFailure, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
-import { CONTINUE_TEXT, givesUp, keptFields, waitsOnLimit } from '@switchboard/core';
+import type { FlowAction, FlowEvent, FlowResult, HandledWork, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, StopAction, StopFailure, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
+import { keptFields } from '@switchboard/core';
 import type { AttachResult, ProviderDeclarations, ProviderKind, Registry, ReportReaders, ReportTool, SessionOps } from '@switchboard/core';
 import { activeSession, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, SESSION_ENDED, sessionName, sessionContract, switchboardFolderOf, triageModel } from '@switchboard/core';
 import { ignorePaused } from './activity.js';
@@ -23,6 +23,7 @@ import { conversationRules } from '@switchboard/conversation';
 import { questionIndex, questionsSince } from './conversation/questions.js';
 import { HolderLink } from './sessions/holder.js';
 import { HeldSessions } from './sessions/heldSessions.js';
+import { LimitContinue } from './sessions/limitContinue.js';
 import { CodexTerminals } from './sessions/codexTerminal.js';
 import { ENDING, SessionLanes } from './sessions/lanes.js';
 import type { HolderLinkDeps } from './sessions/holder.js';
@@ -51,8 +52,6 @@ export const MARKER_PRUNE_MS = 24 * 60 * 60 * 1000;
 export const RECHECK_MS = 30_000;
 /** How long `<sessions.nodePath> --version` may take. */
 const NODE_CHECK_TIMEOUT_MS = 10_000;
-/** How long after a turn end the server keeps reading the transcript for a limit line written after the turn's marker (mechanics M100). */
-export const LIMIT_READ_MS = 120_000;
 /** Why a message cannot be typed into a session (architecture.md § Typing a message). */
 export const SESSION_RELAUNCHED = 'The session restarted while you typed. Send the message again.';
 /** What each flow action is doing, as a restart onto a new build names it while it waits (architecture.md § Server lifecycle). */
@@ -167,10 +166,6 @@ export class Runtime {
   private markerRead: NodeJS.Timeout | null = null;
   private markerWatchRetry: NodeJS.Timeout | null = null;
   private markerWatchFailed = false;
-  /** The marker time last checked per ended session, so each marker an ended session writes reads the roster once. */
-  private markerSeen = new Map<string, number>();
-  /** The marker time last checked per native ID that is no session's, in a session's project directory: it may be a fork (PRD R78). */
-  private unknownSeen = new Map<string, number>();
   /** The roster read in flight; reads run one at a time, so an older result never overwrites a newer one. */
   private rosterRead: Promise<void> | null = null;
   /** A read was asked for while one ran, so it runs again once that read finishes. */
@@ -190,12 +185,10 @@ export class Runtime {
   private readonly observed = new Map<string, SessionState>();
   /** The leftover pids the resume guard last refused an attach for, per ended Code Mode session, until a resume or a leftover stop succeeds (PRD R95). */
   private readonly guarded = new Map<string, number[]>();
-  /** The transcript size last read for a limit, per session, so an unchanged transcript is not read again (architecture.md § Rate limits). */
-  private readonly limitReads = new Map<string, string>();
-  /** The turn ends read for a limit since the server started, by session, launch and turn end time. */
-  private readonly limitTurns = new Set<string>();
-  /** Sessions the server is continuing after their limit now, so a tick does not continue one twice. */
-  private readonly continuing = new Set<string>();
+  /** Continues sessions after their usage limit (architecture.md § Rate limits). */
+  private readonly limits: LimitContinue;
+  /** What a lookup that finds no terminal holder tells, as the providers holding sessions in it asked. */
+  private readonly holderGone = new Set<() => void>();
 
   constructor(
     private readonly deps: RuntimeDeps,
@@ -204,7 +197,7 @@ export class Runtime {
     this.config = config;
     // Made now, so retention carries unresolved questions from the first item it deletes (`QuestionIndex`).
     questionIndex(deps.store, deps.now);
-    this.holder = new HolderLink({ switchboardFolder: this.switchboardFolder, nodePath: () => this.config.settings.sessions.nodePath, log: (line, level) => deps.log(line, level), now: deps.now, sleep: deps.sleep, gone: () => this.holderGone(), ...deps.holder });
+    this.holder = new HolderLink({ switchboardFolder: this.switchboardFolder, nodePath: () => this.config.settings.sessions.nodePath, log: (line, level) => deps.log(line, level), now: deps.now, sleep: deps.sleep, gone: () => this.holderGone.forEach((listener) => listener()), ...deps.holder });
 
     const hooks = () => this.config.settings.sessions.installHooks;
     const codex = deps.codex ?? { codexHome: join(deps.home, '.codex'), env: {} };
@@ -348,7 +341,21 @@ export class Runtime {
       now: deps.now,
     };
 
-    this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops }));
+    const signals: ClaudeSignalPorts = {
+      started: () => deps.store.sessions.startedSessions(),
+      active: () => deps.store.sessions.activeSessions(),
+      held: this.runners.codeMode,
+      background: this.runners.claude,
+      projects: join(dirname(deps.claudeSettings), 'projects'),
+      readRoster: () => this.readRoster(),
+      onHolderGone: (listener) => this.holderGone.add(listener),
+      screen: (sessionId) => this.held.screen(sessionId, 0),
+      send: (event) => this.send(event),
+      now: deps.now,
+      log: deps.log,
+    };
+
+    this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops, signals }));
     this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, consoles: this.codexTerminals }));
     this.held = new HeldSessions({
       holder: this.holder,
@@ -361,6 +368,16 @@ export class Runtime {
       orphans: this.runners.codeMode,
       track: (reason, work) => this.track(reason === 'end' ? ENDING : 'the terminal holder is restarting', work),
       changed: () => this.changed(),
+      now: deps.now,
+      log: deps.log,
+    });
+    this.limits = new LimitContinue({
+      sessions: deps.store.sessions,
+      work: deps.store.work,
+      canType: (session) => this.sessionOps(session).resume !== undefined,
+      typedAt: (session) => this.providers.get(session.provider)?.typedAt?.(session),
+      type: (sessionId, text, guard) => (this.conversation.continueAfterLimit === undefined ? 'Nothing can type into the session.' : this.conversation.continueAfterLimit(sessionId, text, guard)),
+      send: (event) => this.send(event),
       now: deps.now,
       log: deps.log,
     });
@@ -1063,114 +1080,16 @@ export class Runtime {
     }
   }
 
-  /** Sends a marker event for each live session whose marker shows another state; every runner's markers come from one read of the folder. */
+  /** Has each provider read its fast signals of its sessions' state, such as hook markers, and send what changed. */
   readMarkers(): void {
-    markerPass(() => this.applyMarkers());
-  }
-
-  private applyMarkers(): void {
-    const started = this.deps.store.sessions.startedSessions();
-    const markers = new Map<string, MarkerReading>();
-
-    for (const key of RUNNER_KEYS) {
-      for (const [id, reading] of this.runners[key].markers(started.filter((session) => runnerKey(session) === key))) {
-        markers.set(id, reading);
-      }
-    }
-
-    // A new marker from an ended session can mean the operator resumed it, as in a VS Code tab; only the roster can revive it.
-    const changed = started.filter((session) => {
-      const at = session.state === 'ended' && session.nativeSessionId !== null ? markers.get(session.nativeSessionId)?.at : undefined;
-
-      if (at === undefined || this.markerSeen.get(session.nativeSessionId!) === at) {
-        return false;
-      }
-
-      this.markerSeen.set(session.nativeSessionId!, at);
-
-      return true;
-    });
-
-    const known = new Set(started.flatMap((session) => [...(session.nativeSessionId === null ? [] : [session.nativeSessionId]), ...session.retiredIds]));
-    const projects = new Set(started.filter((session) => session.provider === 'claude').map((session) => projectOf(session.cwd)));
-    // A marker from an unknown copy in a session's project directory may be a fork, which only a roster read can adopt.
-    const forked = [...markers].filter(([id, reading]) => {
-      if (known.has(id) || reading.cwd == null || !projects.has(projectOf(reading.cwd)) || this.unknownSeen.get(id) === reading.at) {
-        return false;
-      }
-
-      this.unknownSeen.set(id, reading.at);
-
-      return true;
-    });
-
-    const active = this.deps.store.sessions.activeSessions();
-    // Only a roster read can decide a session whose process may have ended or moved, such as to an interactive process.
-    const recheck = active.some((session) => session.nativeSessionId !== null && markers.get(session.nativeSessionId)?.recheck === true);
-
-    if (changed.length > 0 || recheck || forked.length > 0) {
-      void this.readRoster();
-    }
-
-    for (const session of active) {
-      const reading = session.nativeSessionId === null ? undefined : markers.get(session.nativeSessionId);
-      // A reading that needs the roster read is left to it, so a provisional state never releases a session.
-      const observed = reading === undefined || reading.recheck ? null : reading.observed;
-
-      // A turn that ended waiting on a question card's answer reads idle from its marker until its next turn (PRD R103).
-      const card = observed?.state === 'idle' && observed.detail === null && session.state === 'idle' && session.stateDetail === QUESTION_CARD;
-
-      if (observed !== null && !card && session.state !== 'starting' && (observed.state !== session.state || observed.detail !== session.stateDetail)) {
-        const limit = observed.state === 'idle' || (observed.state === 'failed' && observed.detail === 'rate_limit') ? this.transcriptLimit(session, true) : null;
-
-        this.send({ type: 'marker', sessionId: session.id, ...observed, ...(limit === null ? {} : { limit }) });
-      } else if (session.state === 'idle' || session.state === 'failed') {
-        // Each turn end is read at least once after a server start, so a limit a stopped server had not read yet is found (architecture.md § Rate limits).
-        const turn = `${session.id} ${session.launchId ?? ''} ${session.stateAt}`;
-
-        if (this.deps.now() - session.stateAt < LIMIT_READ_MS || !this.limitTurns.has(turn)) {
-          this.limitTurns.add(turn);
-          this.limitAfterTurn(session);
-        }
-      }
+    for (const [, provider] of this.providers.all()) {
+      provider.readSignals?.();
     }
   }
 
   /**
-   * The limit a Claude session's transcript shows its current turn ended at, or null (mechanics M100). Unless `always`, an unchanged transcript is
-   * not read again.
-   */
-  private transcriptLimit(session: Session, always: boolean): LimitReading | null {
-    if (session.provider !== 'claude' || session.nativeSessionId === null) {
-      return null;
-    }
-
-    const found = findTranscript(join(dirname(this.deps.claudeSettings), 'projects'), session.cwd, session.nativeSessionId);
-
-    if (found === null) {
-      return null;
-    }
-
-    let key: string;
-
-    try {
-      key = `${found.path} ${statSync(found.path).size}`;
-    } catch {
-      return null;
-    }
-
-    if (!always && this.limitReads.get(session.id) === key) {
-      return null;
-    }
-
-    this.limitReads.set(session.id, key);
-
-    return readTranscriptLimit(found.path, this.deps.now());
-  }
-
-  /**
-   * A roster entry that ends a Claude session's turn, with the limit its transcript shows, so a turn end the roster decides first is settled with
-   * it as a marker's would be (architecture.md § Rate limits).
+   * A roster entry that ends a session's turn, with the limit its provider reads beyond the roster, so a turn end the roster decides first is
+   * settled with it as a marker's would be (architecture.md § Rate limits).
    */
   private withLimit(entry: ObservedSession): ObservedSession {
     const session = this.deps.store.sessions.session(entry.sessionId);
@@ -1180,104 +1099,14 @@ export class Runtime {
       return entry;
     }
 
-    const limit = this.transcriptLimit(session, true);
+    const limit = this.providers.get(session.provider)?.limit?.(session) ?? null;
 
     return limit === null ? entry : { ...entry, limit };
   }
 
-  /** A limit line written after a turn end's marker, such as Claude Code's own wait just after its Stop, or a new reset time (mechanics M100). */
-  private limitAfterTurn(session: Session): void {
-    const reading = this.transcriptLimit(session, false);
-    const known = session.rateLimit;
-
-    if (reading !== null && (known == null || known.cli !== reading.cli || known.resetsAt !== reading.resetsAt || known.kind !== reading.kind)) {
-      this.send({ type: 'limit-found', sessionId: session.id, limit: reading });
-    }
-  }
-
-  /**
-   * Continues each held session or app-server thread whose limit's next attempt is due, by typing Claude Code's own continue text through the
-   * conversation, when it is still its work item's running session under the launch the limit was found in. Input in its terminal since the
-   * limit, other than the server's own typing, leaves it to the operator (architecture.md § Rate limits).
-   */
-  async continueLimited(): Promise<void> {
-    const now = this.deps.now();
-
-    for (const session of this.deps.store.sessions.activeSessions()) {
-      const limit = session.rateLimit;
-
-      if (!waitsOnLimit(session) || limit == null || limit.nextAt > now || givesUp(limit, now) || this.continuing.has(session.id) || (session.codeMode !== true && session.execution !== 'app-server')) {
-        continue;
-      }
-
-      if (this.limitStale(session.id, limit) !== null) {
-        continue;
-      }
-
-      this.continuing.add(session.id);
-
-      try {
-        if (session.codeMode === true) {
-          const keyAt = await this.keyAt(session.id);
-
-          if (keyAt === undefined) {
-            continue;
-          }
-
-          if (keyAt !== null && keyAt > limit.at) {
-            this.deps.log(`session ${session.id} not continued after its usage limit: the operator typed in it`);
-            this.send({ type: 'limit-skipped', sessionId: session.id, reason: 'input' });
-            continue;
-          }
-        }
-
-        // The checks above awaited; a turn may have started, the work item changed or the session ended meanwhile.
-        if (this.limitStale(session.id, limit) !== null) {
-          continue;
-        }
-
-        const guard = () => this.limitStale(session.id, limit);
-        const refused = this.conversation.continueAfterLimit === undefined ? 'Nothing can type into the session.' : this.conversation.continueAfterLimit(session.id, CONTINUE_TEXT, guard);
-
-        this.deps.log(`session ${session.id} continued after its usage limit, attempt ${limit.attempts + 1}${refused === null ? '' : `: ${refused}`}`);
-        this.send({ type: 'limit-attempt', sessionId: session.id, error: refused });
-      } finally {
-        this.continuing.delete(session.id);
-      }
-    }
-  }
-
-  /**
-   * When a terminal attached to the held session last typed a key, which the server's own typing never sets (architecture.md § Typing a message):
-   * null for never, undefined when the holder cannot tell.
-   */
-  private async keyAt(sessionId: string): Promise<number | null | undefined> {
-    try {
-      const screen = await this.held.screen(sessionId, 0);
-
-      return screen === null || screen.keyAt === undefined ? undefined : screen.keyAt;
-    } catch {
-      return undefined;
-    }
-  }
-
-  /**
-   * Why the server no longer continues a session after `limit`, or null while it still should: the session still waits on that limit, under the
-   * launch it was found in, as its work item's latest session, with the work item running and its ticket not snoozed.
-   */
-  private limitStale(sessionId: string, limit: SessionLimit): string | null {
-    const session = this.deps.store.sessions.session(sessionId);
-    const item = session === null ? null : this.deps.store.work.workItem(session.workItemId);
-
-    if (session === null || item === null || !waitsOnLimit(session) || session.rateLimit?.at !== limit.at || session.rateLimit.nextAt !== limit.nextAt || (session.launchId ?? null) !== limit.launchId) {
-      return 'The session no longer waits on that usage limit.';
-    }
-
-    if ((item.status !== 'running' && item.status !== 'setup') || this.deps.store.sessions.sessionsFor(item.id).at(-1)?.id !== session.id || this.deps.store.work.ticket(item.ticketId)?.snoozed === true) {
-      return 'The work item no longer runs that session.';
-    }
-
-    return null;
+  /** Continues the sessions whose usage limit's next attempt is due (architecture.md § Rate limits). */
+  continueLimited(): Promise<void> {
+    return this.limits.run();
   }
 
   /**
@@ -1657,19 +1486,6 @@ export class Runtime {
     return ticket === null ? null : `${ticket.source} ${ticket.sourceKey}`;
   }
 
-  /**
-   * No holder holds the lock, so the sessions the last one held have ended (PRD R94). Found here, before a start replaces it, as well as at a roster
-   * read; a session still starting is settled by its own start check.
-   */
-  private holderGone(): void {
-    for (const session of this.deps.store.sessions.activeSessions()) {
-      if (session.codeMode === true && session.state !== 'starting') {
-        this.deps.log(`session ${session.id} ended: the terminal holder stopped`);
-        this.send({ type: 'holder-lost', sessionId: session.id });
-      }
-    }
-  }
-
   /** The operations the session's provider can run on it now; none for a provider that is not registered. */
   sessionOps(session: Session): SessionOps {
     return this.providers.get(session.provider)?.session(session) ?? {};
@@ -1872,11 +1688,6 @@ export class Runtime {
   }
 }
 
-/** Claude's project directory name for a working directory, ignoring case. */
-function projectOf(cwd: string): string {
-  return cwd.replace(/[^A-Za-z0-9]/g, '-').toLowerCase();
-}
-
 /** What `work` resolves, `failed` of what it throws, or `late` once `ms` pass first; the work itself goes on, and its late result is dropped. */
 function withDeadline<T, L>(work: () => Promise<T>, ms: number, late: L, failed: (error: unknown) => L): Promise<T | L> {
   return new Promise((resolve) => {
@@ -1923,14 +1734,14 @@ export interface ConversationReader {
   continueAfterLimit?(sessionId: string, text: string, guard: () => string | null): string | null;
 }
 
-/** The live held sessions an event may end a turn of: a marker or roster read that finds one idle that was not. */
+/** The live sessions an event may end a turn of: a marker or roster read that finds one idle that was not. */
 function turnEnds(store: Store, event: FlowEvent): string[] {
   const idle = event.type === 'marker' ? (event.state === 'idle' ? [event.sessionId] : []) : event.type === 'roster' ? event.sessions.filter((entry) => entry.state === 'idle').map((entry) => entry.sessionId) : [];
 
   return idle.filter((id) => {
-    const session = store.sessions.session(id);
+    const state = store.sessions.session(id)?.state;
 
-    return session !== null && (session.codeMode === true || session.execution === 'app-server') && session.state !== 'idle' && session.state !== 'starting' && session.state !== 'ended';
+    return state !== undefined && state !== 'idle' && state !== 'starting' && state !== 'ended';
   });
 }
 

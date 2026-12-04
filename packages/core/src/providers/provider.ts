@@ -1,6 +1,6 @@
 import type { ClassifyInput, ClassifyResult } from './classifier.js';
 import type { Field } from '../settings/field.js';
-import type { Session } from '../model.js';
+import type { LimitReading, Session } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { Settings } from '../settings/settings.js';
 import type { StopAction, StopFailure } from './runner.js';
@@ -181,6 +181,15 @@ export interface ProviderKind extends ProviderDeclaration {
   stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void>;
   /** Its own work on the server's minute timer, such as releasing sessions idle past the limit (PRD R107). */
   wake?(): void;
+  /** Reads its fast signals of its sessions' state without starting a process, such as hook markers, and reports what changed (PRD R93). */
+  readSignals?(): void;
+  /** The usage or rate limit the session's ended turn shows beyond what its observation read, or null (architecture.md § Rate limits). */
+  limit?(session: Session): LimitReading | null;
+  /**
+   * When the operator last typed in the session's own terminal, which the server's typing never sets: null for never, undefined when it cannot
+   * tell. The server leaves a session the operator typed in since its limit to them (architecture.md § Rate limits).
+   */
+  typedAt?(session: Session): Promise<number | null | undefined>;
   /** Whether the server finds its CLI. */
   available(settings: Settings): Promise<boolean>;
   /** Its configured model, '' for its CLI's default, and the New session form's choices (PRD R122). */

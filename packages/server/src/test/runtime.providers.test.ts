@@ -1064,7 +1064,8 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     const guards: Array<() => string | null> = [];
 
     // The holder's last key from an attached terminal, which the server's own typing never sets.
-    (context.runtime as unknown as { keyAt: () => Promise<number | null> }).keyAt = async () => typed_.keyAt;
+    Object.assign(context.holder, { welcome: { ...context.holder.welcome, features: ['snapshot'] }, snapshot: async () => ({ data: '', cols: 80, rows: 24, rev: 1, keyAt: typed_.keyAt }) });
+    await context.runtime.held.read();
     context.runtime.setConversationReader({ read: () => {}, catchUp: () => null, continueAfterLimit: (sessionId, text, guard) => (typed.push(`${sessionId}: ${text}`), guards.push(guard), null) });
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();

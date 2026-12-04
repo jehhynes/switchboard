@@ -4,6 +4,7 @@ import { claudeProvider, claudeStopTarget } from '../../provider.js';
 import type { HeldResumePorts } from '../heldResume.js';
 import { INPUT_SETTLE_MS } from '../heldStop.js';
 import type { ClaudeStopPorts } from '../heldStop.js';
+import type { ClaudeSignalPorts } from '../signals.js';
 
 const IDLE_MS = 3_600_000;
 const NOW = 10 * IDLE_MS;
@@ -55,7 +56,7 @@ function claude(stored: Session | null, activity: Activity = { clients: 0, lastI
     now: () => NOW,
     log: (line) => logs.push(line),
   };
-  const provider = claudeProvider({ exec: vi.fn(), settingsPath: '', foreign: () => false, held: {} as HeldResumePorts, stops });
+  const provider = claudeProvider({ exec: vi.fn(), settingsPath: '', foreign: () => false, held: {} as HeldResumePorts, stops, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts });
   const stop = (action: StopAction) => provider.stop(action, async (failure) => void settled.push(failure));
 
   return { provider, stop, sessions, ends, settled, logs, reserved, typing, markers, held, background };

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CLAUDE_INSTRUCTIONS, claudeProvider } from '@switchboard/claude';
-import type { ClaudeStopPorts, HeldResumePorts } from '@switchboard/claude';
+import type { ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts } from '@switchboard/claude';
 import { CODEX_INSTRUCTIONS, codexProvider } from '@switchboard/codex';
 import type { CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
 import { conversationRules } from '@switchboard/conversation';
@@ -12,7 +12,7 @@ const fixture = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../.
 
 const exec: Exec = async () => ({ code: 0, stdout: '', stderr: '', missing: false, timedOut: false });
 const INSTRUCTIONS: Record<string, ProviderInstructions> = {
-  claude: claudeProvider({ exec, settingsPath: '', foreign: () => false, held: {} as HeldResumePorts, stops: {} as ClaudeStopPorts }).instructions,
+  claude: claudeProvider({ exec, settingsPath: '', foreign: () => false, held: {} as HeldResumePorts, stops: {} as ClaudeStopPorts, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts }).instructions,
   codex: codexProvider({ exec, appServer: { request: async () => ({}) }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops: {} as Omit<CodexStopPorts, 'consoles'>, consoles: { ensure: async () => {}, end: async () => {}, unended: () => [] } }).instructions,
 };
 

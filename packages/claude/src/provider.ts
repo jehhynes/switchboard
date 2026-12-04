@@ -4,6 +4,8 @@ import { HeldResume } from './sessions/heldResume.js';
 import type { HeldResumePorts } from './sessions/heldResume.js';
 import { ClaudeStop, HELD } from './sessions/heldStop.js';
 import type { ClaudeStopPorts } from './sessions/heldStop.js';
+import { ClaudeSignals } from './sessions/signals.js';
+import type { ClaudeSignalPorts } from './sessions/signals.js';
 import { classify } from './triage/classifier.js';
 import { CLAUDE_INSTRUCTIONS } from './sessions/instructions.js';
 import { CLAUDE_SETTINGS, claudeOwnsModel } from './settings.js';
@@ -87,11 +89,12 @@ export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settin
 /**
  * Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get, `foreign` whether another
  * registered provider owns a model, `held` the ports that attaching to and resuming its held sessions use, and `stops` those that stopping and
- * releasing its sessions use.
+ * releasing its sessions use, and `signals` those reading its markers, transcript limits and the holder's loss use.
  */
-export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign: (model: string) => boolean; held: HeldResumePorts; stops: ClaudeStopPorts }): ProviderKind {
+export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign: (model: string) => boolean; held: HeldResumePorts; stops: ClaudeStopPorts; signals: ClaudeSignalPorts }): ProviderKind {
   const held = new HeldResume(deps.held);
   const stops = new ClaudeStop(deps.stops);
+  const signals = new ClaudeSignals(deps.signals);
 
   return {
     ...CLAUDE,
@@ -99,6 +102,9 @@ export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign
     session: (session) => claudeSession(session, held),
     stopTarget: claudeStopTarget,
     stop: (action, settle) => stops.stop(action, settle),
+    readSignals: () => signals.read(),
+    limit: (session) => signals.limit(session),
+    typedAt: (session) => signals.typedAt(session),
     available: (settings) => onPath(settings.sessions.claudePath),
     models: async (settings, playbooks) => ({ configured: settings.sessions.model, choices: claudeModelChoices(settings, playbooks, deps.foreign) }),
     classify: (input, settings) => classify({ ...input, claudePath: settings.sessions.claudePath, settingsPath: deps.settingsPath }, deps.exec),
