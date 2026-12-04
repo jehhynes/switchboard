@@ -62,6 +62,7 @@ export function decodePagePref(row: Record<string, unknown>): string {
  * recent folders among them, and the ignored folders Explore learned, in the `pageTabs`, `viewedFiles`, `pagePrefs` and `explorerFolders` tables.
  */
 export class PageStateQueries {
+  readonly #workItem: StatementSync;
   readonly #tabs: StatementSync;
   readonly #saveTabs: StatementSync;
   readonly #viewed: StatementSync;
@@ -71,10 +72,9 @@ export class PageStateQueries {
   readonly #savePref: StatementSync;
   readonly #explorerFolders: StatementSync;
   readonly #addExplorerFolder: StatementSync;
-  readonly #deleteTabs: StatementSync;
-  readonly #deleteViewed: StatementSync;
 
   constructor(db: DatabaseSync) {
+    this.#workItem = db.prepare('SELECT 1 FROM workItems WHERE id = ?');
     this.#tabs = db.prepare('SELECT tab, closed FROM pageTabs WHERE workItemId = ?');
     this.#saveTabs = db.prepare('INSERT INTO pageTabs (workItemId, tab, closed) VALUES (?, ?, ?) ON CONFLICT (workItemId) DO UPDATE SET tab = excluded.tab, closed = excluded.closed');
     this.#viewed = db.prepare('SELECT path, hash FROM viewedFiles WHERE workItemId = ? AND range = ?');
@@ -84,8 +84,6 @@ export class PageStateQueries {
     this.#savePref = db.prepare('INSERT INTO pagePrefs (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value');
     this.#explorerFolders = db.prepare('SELECT path FROM explorerFolders WHERE root = ? ORDER BY path');
     this.#addExplorerFolder = db.prepare('INSERT INTO explorerFolders (root, path, at) VALUES (?, ?, ?) ON CONFLICT (root, path) DO NOTHING');
-    this.#deleteTabs = db.prepare('DELETE FROM pageTabs WHERE workItemId = ?');
-    this.#deleteViewed = db.prepare('DELETE FROM viewedFiles WHERE workItemId = ?');
   }
 
   /** A work item's tabs on the web page, or null before any was chosen. */
@@ -95,8 +93,11 @@ export class PageStateQueries {
     return row === undefined ? null : decodePageTabs(row);
   }
 
+  /** Keeps a work item's tabs; none for a work item no longer stored, whose tabs went with it. */
   setPageTabs(workItemId: number, tabs: PageTabs): void {
-    this.#saveTabs.run(workItemId, tabs.tab, JSON.stringify(tabs.closed));
+    if (this.#workItem.get(workItemId) !== undefined) {
+      this.#saveTabs.run(workItemId, tabs.tab, JSON.stringify(tabs.closed));
+    }
   }
 
   /** A work item's viewed ticks in one range: each ticked file's path and the content hash it was ticked at. The empty range is the changes to disk. */
@@ -104,19 +105,13 @@ export class PageStateQueries {
     return new Map(this.#viewed.all(workItemId, range).map(decodeViewedFile));
   }
 
-  /** Ticks a changed file viewed at a content hash in a range, or clears its tick with null. */
+  /** Ticks a changed file viewed at a content hash in a range, or clears its tick with null; no tick for a work item no longer stored. */
   setViewedFile(workItemId: number, path: string, hash: string | null, at: number, range = ''): void {
     if (hash === null) {
       this.#clearViewed.run(workItemId, range, path);
-    } else {
+    } else if (this.#workItem.get(workItemId) !== undefined) {
       this.#tickViewed.run(workItemId, range, path, hash, at);
     }
-  }
-
-  /** Forgets a deleted work item's tabs and viewed ticks. */
-  deleteWorkItem(workItemId: number): void {
-    this.#deleteTabs.run(workItemId);
-    this.#deleteViewed.run(workItemId);
   }
 
   /** A choice of the web page that holds for every work item, or null when none was made. */

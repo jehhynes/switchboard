@@ -1,5 +1,5 @@
 import { onPath, resumesHeld } from '@switchboard/core';
-import type { Exec, ModelChoice, Playbook, ProviderDeclaration, ProviderKind, Session, SessionLaunch, SessionOps, Settings } from '@switchboard/core';
+import type { Exec, ModelChoice, Playbook, ProviderDeclaration, ProviderKind, Session, SessionLaunch, SessionOps, Settings, StopTarget } from '@switchboard/core';
 import { HeldResume } from './sessions/heldResume.js';
 import type { HeldResumePorts } from './sessions/heldResume.js';
 import { classify } from './triage/classifier.js';
@@ -62,6 +62,23 @@ export function claudeSession(session: Session, held: Pick<HeldResume, 'attach' 
   };
 }
 
+/**
+ * What stops a Claude session once Delete removes it (PRD R120): a held one in the terminal holder in any state, a starting one included; one an
+ * earlier server ran in Claude's background service while it may still run there, once it has a short ID. Nothing stops a session in the
+ * operator's own window (PRD R81).
+ */
+export function claudeStopTarget(session: Session): StopTarget | null {
+  if (session.state === 'ended') {
+    return null;
+  }
+
+  if (session.codeMode === true) {
+    return { sessionId: session.id, provider: session.provider, shortId: session.shortId, codeMode: true };
+  }
+
+  return session.external || session.state === 'starting' || (session.released && !session.releasing) ? null : { sessionId: session.id, provider: session.provider, shortId: session.shortId };
+}
+
 /** Claude Code as the server knows it before running it. */
 export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView };
 
@@ -76,6 +93,7 @@ export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign
     ...CLAUDE,
     localRoots: (session) => scratchpadRoots(session),
     session: (session) => claudeSession(session, held),
+    stopTarget: claudeStopTarget,
     available: (settings) => onPath(settings.sessions.claudePath),
     models: async (settings, playbooks) => ({ configured: settings.sessions.model, choices: claudeModelChoices(settings, playbooks, deps.foreign) }),
     classify: (input, settings) => classify({ ...input, claudePath: settings.sessions.claudePath, settingsPath: deps.settingsPath }, deps.exec),

@@ -4,6 +4,7 @@ import { ConversationQueries, decodeCheckpoint, decodeDismissal, decodeExternalA
 import type { ConversationMessage, ConversationReply } from '../../conversation/conversation.js';
 import type { Session } from '../../model.js';
 import { MIGRATIONS } from '../store.js';
+import { ownersSql } from './owners.js';
 
 const MESSAGE_ROW = {
   seq: 4,
@@ -98,6 +99,7 @@ describe('ConversationQueries', () => {
   beforeEach(() => {
     db = new DatabaseSync(':memory:');
     db.exec(MIGRATIONS.join(';'));
+    db.exec(ownersSql([1, 2], { s1: 1, s2: 2 }));
     sessions = new Map();
     conversations = new ConversationQueries(db, { session: (id) => (sessions.has(id) ? ({ ...sessions.get(id)! } as Session) : null) });
   });
@@ -145,7 +147,9 @@ describe('ConversationQueries', () => {
 
     const other = conversations.conversationRevision('s2');
 
-    conversations.deleteWorkItem(1);
+    // The work item's rows go through foreign keys; the store then advances every revision.
+    db.exec('DELETE FROM workItems WHERE id = 1');
+    conversations.forgetDeleted();
     expect(conversations.conversationRevision('s2')).not.toBe(other);
     expect(conversations.message('m1')).toBeNull();
     expect(conversations.externalArtifacts(1)).toEqual([]);

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Store } from '@switchboard/core';
+import { storeOwners } from './owners.js';
 import { ConversationLog } from '../log.js';
 import type { ConversationChange } from '../conversation.js';
 
 describe('ConversationLog native entries', () => {
   it('confirms a typed message by native client ID, preserving identity across replay and identical texts', () => {
-    const store = Store.open(':memory:'); let id = 0; const changes: ConversationChange[] = [];
+    const store = Store.open(':memory:'); storeOwners(store, [1, 2], { s1: 1, s2: 2 }); let id = 0; const changes: ConversationChange[] = [];
     const deps = { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: (change: ConversationChange) => changes.push(change) };
     const log = new ConversationLog('s1', 1, deps);
     store.conversations.addMessage({id:'client-1',sessionId:'s1',workItemId:1,at:1,origin:'typed',text:'hello',transcriptUuid:null,provisional:true,withdrawn:false,delivery:'uncertain',error:'lost',opId:'op1',pastedAt:null});
@@ -25,7 +26,7 @@ describe('ConversationLog native entries', () => {
   });
 
   it('keeps another session client ID separate and updates an existing reply and status in place', () => {
-    const store = Store.open(':memory:'); let id = 0;
+    const store = Store.open(':memory:'); storeOwners(store, [1, 2], { s1: 1, s2: 2 }); let id = 0;
     const log = new ConversationLog('s1',1,{store:store.conversations,now:()=>1000,newId:()=>String(++id),log:()=>{},onChange:()=>{}});
     store.conversations.addMessage({id:'foreign',sessionId:'s2',workItemId:2,at:1,origin:'typed',text:'secret',transcriptUuid:null,provisional:true,withdrawn:false,delivery:'open',error:null,opId:null,pastedAt:null});
     log.message('native-1','hello',2,'foreign');
@@ -39,7 +40,7 @@ describe('ConversationLog native entries', () => {
   });
 
   it('passes on the artifact tags of a transcript copy once per reply and tag, never those of a screen copy', () => {
-    const store = Store.open(':memory:'); let id = 0; const changes: ConversationChange[] = [];
+    const store = Store.open(':memory:'); storeOwners(store, [1, 2], { s1: 1, s2: 2 }); let id = 0; const changes: ConversationChange[] = [];
     class Screen extends ConversationLog { screen(text: string): string { return this.publish(text, 5, false, 'screen', undefined); } }
     const log = new Screen('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: (change: ConversationChange) => changes.push(change) });
     const tagged = () => changes.filter((change) => change.type === 'artifacts');
@@ -53,6 +54,21 @@ describe('ConversationLog native entries', () => {
       { type: 'artifacts', replyId: expect.any(String), artifacts: [{ path: 'D:/r/other.md', title: 'Other', kind: null }] },
     ]);
     expect(store.conversations.latestReplies('s1', 10).find((reply) => reply.transcriptUuid === 'reply-1')?.opening).toBe('Done.');
+    store.close();
+  });
+
+  it('stores and passes on nothing a read finishes after Delete removed its session', () => {
+    const store = Store.open(':memory:'); storeOwners(store, [1], { s1: 1 }); let id = 0; const changes: ConversationChange[] = [];
+    const log = new ConversationLog('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: (change: ConversationChange) => changes.push(change) });
+
+    store.deleteWorkItem(1);
+    log.message('native-1', 'hello', 2, null);
+    log.reply('reply-1', 'Done.\n[state]\nReady.\n[artifact: D:/r/report.md]', 3);
+    log.note('Settings changed.');
+
+    expect(changes).toEqual([]);
+    expect(store.conversations.conversation('s1', null, 100).items).toEqual([]);
+    expect(store.conversations.workItemStates(1)).toEqual([]);
     store.close();
   });
 });

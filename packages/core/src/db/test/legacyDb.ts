@@ -12,8 +12,65 @@ export function legacyDb(path: string): DatabaseSync {
   return db;
 }
 
-/** Returns a database the current schema wrote to the schema before a source's recorded default repositories had their table's name: `sourceHomes`. */
+/**
+ * The tables whose rows go with their work item or session through foreign keys, and how each referred to it before: `REFERENCES workItems(id)`
+ * with no action, or not at all.
+ */
+const CASCADING: Readonly<Record<string, 'no action' | 'none'>> = {
+  triages: 'no action',
+  sessions: 'no action',
+  pastes: 'no action',
+  comments: 'no action',
+  messages: 'none',
+  replies: 'none',
+  states: 'none',
+  externalArtifacts: 'none',
+  checkpoints: 'none',
+  questionCarry: 'none',
+  questionDismissals: 'none',
+  pageTabs: 'none',
+  viewedFiles: 'none',
+};
+
+/**
+ * Returns a database the current schema wrote to the schema before a work item's and a session's rows went with them through foreign keys:
+ * each such table rebuilt with its earlier references, keeping its rows, rowids, indexes and AUTOINCREMENT counter.
+ */
+export function withoutOwnedCascades(db: DatabaseSync): void {
+  db.exec('PRAGMA foreign_keys = OFF');
+
+  for (const [table, before] of Object.entries(CASCADING)) {
+    const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) as { sql: string };
+    const indexes = (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL").all(table) as { sql: string }[]).map((one) => one.sql);
+    const sequence = db.prepare('SELECT seq FROM sqlite_sequence WHERE name = ?').get(table) as { seq: number } | undefined;
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string; type: string; pk: number }[];
+    const rowidAlias = columns.filter((column) => column.pk > 0).length === 1 && columns.some((column) => column.pk === 1 && column.type === 'INTEGER');
+    const names = [...(rowidAlias ? [] : ['rowid']), ...columns.map((column) => column.name)].join(', ');
+    const older = sql
+      .replace(/^CREATE TABLE "?\w+"?/, `CREATE TABLE ${table}Before`)
+      .replace(before === 'none' ? / REFERENCES \w+\(id\) ON DELETE CASCADE/g : / ON DELETE CASCADE/g, '');
+
+    db.exec(`${older};
+      INSERT INTO ${table}Before (${names}) SELECT ${names} FROM ${table};
+      DROP TABLE ${table};
+      ALTER TABLE ${table}Before RENAME TO ${table};
+      ${indexes.join(';\n')};`);
+
+    if (sequence !== undefined) {
+      db.prepare('DELETE FROM sqlite_sequence WHERE name = ?').run(table);
+      db.prepare('INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)').run(table, sequence.seq);
+    }
+  }
+
+  db.exec('PRAGMA foreign_keys = ON');
+}
+
+/**
+ * Returns a database the current schema wrote to the schema before a source's recorded default repositories had their table's name: `sourceHomes`;
+ * and no owned cascades, which came later.
+ */
 export function withSourceHomes(db: DatabaseSync): void {
+  withoutOwnedCascades(db);
   db.exec('ALTER TABLE sourceDefaultRepositories RENAME TO sourceHomes;');
 }
 

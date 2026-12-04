@@ -760,6 +760,236 @@ export const MIGRATIONS = [
   `DELETE FROM pagePrefs WHERE name = 'openOn';`,
   // A source's recorded home repository is its default repository (PRD R44).
   `ALTER TABLE sourceHomes RENAME TO sourceDefaultRepositories;`,
+  // Rows a work item owns go with it through foreign keys (target-architecture.md § 4.4): its triages, sessions, pastes, comments, external
+  // artifacts, page tabs and viewed ticks, and each session's conversation, states, checkpoint, carried questions and dismissals. Each table is
+  // rebuilt with its rows, rowids and AUTOINCREMENT counter; a row whose work item or session is already gone, such as a deleted work item's
+  // question dismissals, is not copied. Pool triages, the ticket's links and worktree, handled assignments and History are not owned.
+  `CREATE TABLE triagesNew (
+    -- Never reused: a late classifier result for a deleted pool triage must not land on a newer one.
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticketId INTEGER NOT NULL REFERENCES tickets(id),
+    workItemId INTEGER REFERENCES workItems(id) ON DELETE CASCADE,
+    context TEXT,
+    playbook TEXT,
+    model TEXT,
+    startedAt INTEGER NOT NULL,
+    endedAt INTEGER,
+    error TEXT,
+    immediacy TEXT,
+    severity TEXT,
+    focus TEXT
+  );
+  INSERT INTO triagesNew (id, ticketId, workItemId, context, playbook, model, startedAt, endedAt, error, immediacy, severity, focus)
+    SELECT id, ticketId, workItemId, context, playbook, model, startedAt, endedAt, error, immediacy, severity, focus FROM triages ORDER BY id;
+  CREATE TABLE sessionsNew (
+    id TEXT PRIMARY KEY,
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    nativeSessionId TEXT,
+    shortId TEXT,
+    cwd TEXT NOT NULL,
+    state TEXT NOT NULL,
+    stateAt INTEGER NOT NULL,
+    stateDetail TEXT,
+    outcome TEXT,
+    outcomeDetail TEXT,
+    startedAt INTEGER NOT NULL,
+    endedAt INTEGER,
+    released INTEGER NOT NULL,
+    reports TEXT NOT NULL DEFAULT 'stage,worktree,done,approval,link',
+    releasing INTEGER NOT NULL DEFAULT 0,
+    question TEXT,
+    retiredIds TEXT NOT NULL DEFAULT '',
+    external INTEGER NOT NULL DEFAULT 0,
+    codeMode INTEGER NOT NULL DEFAULT 0,
+    launchId TEXT,
+    lastTree TEXT,
+    promptless INTEGER NOT NULL DEFAULT 0,
+    execution TEXT,
+    instructionsHash TEXT,
+    instructionsCompactionId TEXT,
+    rateLimit TEXT,
+    registered INTEGER NOT NULL DEFAULT 0,
+    withoutCodeMode INTEGER NOT NULL DEFAULT 0,
+    turnAt INTEGER
+  );
+  INSERT INTO sessionsNew (rowid, id, workItemId, kind, provider, nativeSessionId, shortId, cwd, state, stateAt, stateDetail, outcome, outcomeDetail, startedAt,
+      endedAt, released, reports, releasing, question, retiredIds, external, codeMode, launchId, lastTree, promptless, execution, instructionsHash,
+      instructionsCompactionId, rateLimit, registered, withoutCodeMode, turnAt)
+    SELECT rowid, id, workItemId, kind, provider, nativeSessionId, shortId, cwd, state, stateAt, stateDetail, outcome, outcomeDetail, startedAt,
+      endedAt, released, reports, releasing, question, retiredIds, external, codeMode, launchId, lastTree, promptless, execution, instructionsHash,
+      instructionsCompactionId, rateLimit, registered, withoutCodeMode, turnAt FROM sessions ORDER BY rowid;
+  CREATE TABLE pastesNew (
+    id INTEGER PRIMARY KEY,
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    file TEXT NOT NULL,
+    reportedAt INTEGER NOT NULL,
+    UNIQUE (workItemId, label)
+  );
+  INSERT INTO pastesNew (id, workItemId, label, file, reportedAt) SELECT id, workItemId, label, file, reportedAt FROM pastes ORDER BY id;
+  CREATE TABLE commentsNew (
+    id INTEGER PRIMARY KEY,
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    at INTEGER NOT NULL,
+    text TEXT NOT NULL
+  );
+  INSERT INTO commentsNew (id, workItemId, at, text) SELECT id, workItemId, at, text FROM comments ORDER BY id;
+  CREATE TABLE messagesNew (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- Shared with replies, so items written at the same time keep the order they were added in.
+    ord INTEGER NOT NULL,
+    id TEXT NOT NULL UNIQUE,
+    sessionId TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    workItemId INTEGER,
+    at INTEGER NOT NULL,
+    origin TEXT NOT NULL,
+    text TEXT NOT NULL,
+    transcriptUuid TEXT,
+    provisional INTEGER NOT NULL DEFAULT 0,
+    withdrawn INTEGER NOT NULL DEFAULT 0,
+    delivery TEXT,
+    error TEXT,
+    opId TEXT,
+    pastedAt INTEGER,
+    launch TEXT,
+    answers TEXT
+  );
+  INSERT INTO messagesNew (seq, ord, id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt, launch, answers)
+    SELECT seq, ord, id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt, launch, answers FROM messages
+    WHERE sessionId IN (SELECT id FROM sessions) ORDER BY seq;
+  CREATE TABLE repliesNew (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    ord INTEGER NOT NULL,
+    id TEXT NOT NULL UNIQUE,
+    sessionId TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    workItemId INTEGER,
+    at INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    answers TEXT,
+    opening TEXT NOT NULL,
+    source TEXT NOT NULL,
+    replaces TEXT,
+    rewrittenBy TEXT,
+    withdrawn INTEGER NOT NULL DEFAULT 0,
+    transcriptUuid TEXT,
+    apiMessageId TEXT,
+    blocks TEXT,
+    seenAt INTEGER,
+    primaryResponse TEXT
+  );
+  INSERT INTO repliesNew (seq, ord, id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid, apiMessageId, blocks,
+      seenAt, primaryResponse)
+    SELECT seq, ord, id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid, apiMessageId, blocks,
+      seenAt, primaryResponse FROM replies
+    WHERE sessionId IN (SELECT id FROM sessions) ORDER BY seq;
+  CREATE TABLE statesNew (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
+    sessionId TEXT REFERENCES sessions(id) ON DELETE CASCADE,
+    workItemId INTEGER REFERENCES workItems(id) ON DELETE CASCADE,
+    replyId TEXT,
+    at INTEGER NOT NULL,
+    headline TEXT NOT NULL,
+    body TEXT,
+    turnEnded INTEGER NOT NULL DEFAULT 0,
+    seenAt INTEGER
+  );
+  INSERT INTO statesNew (seq, id, sessionId, workItemId, replyId, at, headline, body, turnEnded, seenAt)
+    SELECT seq, id, sessionId, workItemId, replyId, at, headline, body, turnEnded, seenAt FROM states
+    WHERE (sessionId IS NULL OR sessionId IN (SELECT id FROM sessions)) AND (workItemId IS NULL OR workItemId IN (SELECT id FROM workItems)) ORDER BY seq;
+  CREATE TABLE externalArtifactsNew (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    title TEXT,
+    kind TEXT,
+    at INTEGER NOT NULL,
+    UNIQUE (workItemId, path)
+  );
+  INSERT INTO externalArtifactsNew (id, workItemId, path, title, kind, at)
+    SELECT id, workItemId, path, title, kind, at FROM externalArtifacts WHERE workItemId IN (SELECT id FROM workItems) ORDER BY id;
+  CREATE TABLE checkpointsNew (
+    sessionId TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    transcript TEXT NOT NULL,
+    offset INTEGER NOT NULL,
+    lastUuid TEXT,
+    lastAt INTEGER
+  );
+  INSERT INTO checkpointsNew (rowid, sessionId, transcript, offset, lastUuid, lastAt)
+    SELECT rowid, sessionId, transcript, offset, lastUuid, lastAt FROM checkpoints WHERE sessionId IN (SELECT id FROM sessions) ORDER BY rowid;
+  CREATE TABLE questionCarryNew (sessionId TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE, records TEXT NOT NULL);
+  INSERT INTO questionCarryNew (rowid, sessionId, records) SELECT rowid, sessionId, records FROM questionCarry WHERE sessionId IN (SELECT id FROM sessions) ORDER BY rowid;
+  CREATE TABLE questionDismissalsNew (
+    sessionId TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    replyId TEXT NOT NULL,
+    slug TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    -- The newest conversation item when the operator dismissed it, after which the dismissal takes its place.
+    afterId TEXT,
+    reportedIn TEXT,
+    PRIMARY KEY (sessionId, replyId, slug)
+  );
+  INSERT INTO questionDismissalsNew (rowid, sessionId, replyId, slug, at, afterId, reportedIn)
+    SELECT rowid, sessionId, replyId, slug, at, afterId, reportedIn FROM questionDismissals WHERE sessionId IN (SELECT id FROM sessions) ORDER BY rowid;
+  CREATE TABLE pageTabsNew (
+    workItemId INTEGER PRIMARY KEY REFERENCES workItems(id) ON DELETE CASCADE,
+    tab TEXT,
+    closed TEXT NOT NULL DEFAULT '[]'
+  );
+  INSERT INTO pageTabsNew (workItemId, tab, closed) SELECT workItemId, tab, closed FROM pageTabs WHERE workItemId IN (SELECT id FROM workItems) ORDER BY workItemId;
+  CREATE TABLE viewedFilesNew (
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    range TEXT NOT NULL DEFAULT '',
+    path TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (workItemId, range, path)
+  );
+  INSERT INTO viewedFilesNew (rowid, workItemId, range, path, hash, at)
+    SELECT rowid, workItemId, range, path, hash, at FROM viewedFiles WHERE workItemId IN (SELECT id FROM workItems) ORDER BY rowid;
+  -- Each AUTOINCREMENT counter carries over, so an ID a deleted row had is not given again.
+  DELETE FROM sqlite_sequence WHERE name IN ('triagesNew', 'messagesNew', 'repliesNew', 'statesNew', 'externalArtifactsNew');
+  INSERT INTO sqlite_sequence (name, seq) SELECT name || 'New', seq FROM sqlite_sequence WHERE name IN ('triages', 'messages', 'replies', 'states', 'externalArtifacts');
+  DROP TABLE triages;
+  DROP TABLE sessions;
+  DROP TABLE pastes;
+  DROP TABLE comments;
+  DROP TABLE messages;
+  DROP TABLE replies;
+  DROP TABLE states;
+  DROP TABLE externalArtifacts;
+  DROP TABLE checkpoints;
+  DROP TABLE questionCarry;
+  DROP TABLE questionDismissals;
+  DROP TABLE pageTabs;
+  DROP TABLE viewedFiles;
+  ALTER TABLE triagesNew RENAME TO triages;
+  ALTER TABLE sessionsNew RENAME TO sessions;
+  ALTER TABLE pastesNew RENAME TO pastes;
+  ALTER TABLE commentsNew RENAME TO comments;
+  ALTER TABLE messagesNew RENAME TO messages;
+  ALTER TABLE repliesNew RENAME TO replies;
+  ALTER TABLE statesNew RENAME TO states;
+  ALTER TABLE externalArtifactsNew RENAME TO externalArtifacts;
+  ALTER TABLE checkpointsNew RENAME TO checkpoints;
+  ALTER TABLE questionCarryNew RENAME TO questionCarry;
+  ALTER TABLE questionDismissalsNew RENAME TO questionDismissals;
+  ALTER TABLE pageTabsNew RENAME TO pageTabs;
+  ALTER TABLE viewedFilesNew RENAME TO viewedFiles;
+  CREATE INDEX triagesByWorkItem ON triages (workItemId);
+  CREATE INDEX triagesByTicket ON triages (ticketId);
+  CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
+  CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);
+  CREATE INDEX commentsByWorkItem ON comments (workItemId);
+  CREATE INDEX messagesBySession ON messages (sessionId, at);
+  CREATE INDEX messagesByOrd ON messages (ord);
+  CREATE INDEX messagesByOpId ON messages (opId);
+  CREATE INDEX repliesBySession ON replies (sessionId, at);
+  CREATE INDEX repliesByOrd ON replies (ord);
+  CREATE INDEX statesBySession ON states (sessionId, seq);
+  CREATE INDEX statesByWorkItem ON states (workItemId, seq);`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */
@@ -1188,10 +1418,9 @@ export class Store {
       this.#event.id = null;
     }
 
-    this.conversations.deleteWorkItem(id);
-    this.#db.prepare('DELETE FROM sessions WHERE workItemId = ?').run(id);
-    this.pageState.deleteWorkItem(id);
+    // Foreign keys delete the rows the work item owns: its sessions and their conversations, and its page state (target-architecture.md § 4.4).
     this.work.deleteWorkItem(id);
+    this.conversations.forgetDeleted();
   }
 
   /** The ticket's history revision, which every write to its log advances, deletions too; `0` for none. */

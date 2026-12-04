@@ -22,7 +22,7 @@ import type { RuntimeDeps } from '../runtime.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
-import { T0, home, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession } from './runtimeFixtures.js';
+import { T0, home, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession, sessionOwner } from './runtimeFixtures.js';
 import { busyWith } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 
@@ -211,6 +211,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
   it('keeps a question open across more replies than one page and an unrelated message, until it is answered or withdrawn (PRD R103)', () => {
     const store = Store.open(':memory:');
+    sessionOwner(store);
     const reply = (id: string, opening: string, at: number, kind: 'reply' | 'aside' = 'reply') => store.conversations.addReply({ id, sessionId: 's1', workItemId: 1, at, kind, answers: null, opening, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: id });
     const message = (id: string, text: string, at: number, answers: Array<{ replyId: string; slug: string; letters: string[]; other: string; via: 'card' | 'typed' | 'voice' }> | null = []) =>
       store.conversations.addMessage({ id, sessionId: 's1', workItemId: 1, at, origin: 'typed', text, transcriptUuid: id, provisional: false, withdrawn: false, delivery: 'sent', error: null, opId: null, pastedAt: null, answers });
@@ -243,6 +244,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   it('keeps an unanswered question past the conversation\'s retention and a restart, until it is answered (PRD R103)', () => {
     const file = join(home, 'carry.db');
     let store = Store.open(file);
+    sessionOwner(store);
     let at = T0;
     const reply = (id: string, opening: string, kind: 'reply' | 'aside' = 'reply') =>
       store.conversations.addReply({ id, sessionId: 's1', workItemId: 1, at: ++at, kind, answers: null, opening, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: id });
@@ -290,6 +292,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
   it('keeps the old rules for a card asked before the cutover: the next message settles it (PRD R103)', () => {
     const store = Store.open(':memory:');
+    sessionOwner(store);
 
     store.conversations.addReply({ id: 'old', sessionId: 's1', workItemId: 1, at: T0, kind: 'reply', answers: null, opening: '1. Which?\n   - A) One\n   - B) Two', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: 'old' });
     expect(questionCardOpen(store, 's1', T0 + 1000)).toBe(true);
@@ -802,6 +805,32 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     expect(store.sessions.session('s9')).toBeNull();
     expect(codeMode.stops).toEqual(['s9', 's9']);
     expect(logs).toContain('session s9 started after its work item was deleted; ended it');
+    runtime.stop();
+  });
+
+  it('ends a Codex app-server thread that finishes starting after Delete removed its work item', async () => {
+    const begun = deferred();
+    const finish = deferred();
+    const codexAppServer = fakeRunner({
+      start: async () => {
+        begun.resolve();
+        await finish.promise;
+        return { shortId: 'thread-1', nativeSessionId: 'thread-1', launchId: 'launch' };
+      },
+    });
+    const { runtime, store, logs } = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
+
+    runtime.send({ type: 'adhoc', prompt: 'Do work', repoRoot: 'D:/git/widgets', start: true });
+    await begun.promise;
+    expect(store.sessions.session('s1')).toMatchObject({ execution: 'app-server', state: 'starting', nativeSessionId: null });
+
+    expect(runtime.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
+    expect(store.sessions.session('s1')).toBeNull();
+    finish.resolve();
+    await vi.waitFor(() => expect(logs).toContain('session s1 started after its work item was deleted; ended it'));
+
+    // Delete's stop, which has no thread to end yet, then the stop once the start returns the thread.
+    expect(codexAppServer.stops).toEqual(['s1', 's1']);
     runtime.stop();
   });
 

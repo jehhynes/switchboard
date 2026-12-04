@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { decodeExplorerFolder, decodePagePref, decodePageTabs, decodeViewedFile, PageStateQueries } from '../pageState.js';
 import { MIGRATIONS, Store } from '../store.js';
+import { ownersSql, storeOwners } from './owners.js';
 
 describe('page-state row decoders', () => {
   it('read tabs, a viewed tick, a learned folder and a choice', () => {
@@ -37,6 +38,7 @@ describe('PageStateQueries', () => {
   beforeEach(() => {
     db = new DatabaseSync(':memory:');
     db.exec(MIGRATIONS.join(';'));
+    db.exec(ownersSql([7, 8]));
   });
 
   afterEach(() => {
@@ -71,7 +73,8 @@ describe('PageStateQueries', () => {
     page.setViewedFile(7, 'src/a.ts', 'c1', 11, 'b..c');
     page.setViewedFile(8, 'src/a.ts', 'h2', 12);
     page.setPagePref('sample', 'browser');
-    page.deleteWorkItem(7);
+    // Foreign keys take the work item's tabs and ticks with it.
+    db.exec('DELETE FROM workItems WHERE id = 7');
 
     expect(page.pageTabs(7)).toBeNull();
     expect(page.viewedFiles(7)).toEqual(new Map());
@@ -124,6 +127,7 @@ describe('Store.pageState', () => {
   it("drops a work item's tabs and viewed ticks when the store deletes the work item", () => {
     const store = Store.open(':memory:');
 
+    storeOwners(store, [7]);
     store.pageState.setPageTabs(7, { tab: 'console', closed: [] });
     store.pageState.setViewedFile(7, 'src/a.ts', 'h1', 10);
     store.deleteWorkItem(7);

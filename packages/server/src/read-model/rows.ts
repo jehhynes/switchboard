@@ -200,8 +200,8 @@ export function controlsOf(item: WorkItemView): Control[] {
     controls.push({ label: 'Open in terminal', icon: 'terminal', message: terminal });
   }
 
-  // A starting session has no short ID to stop yet, except one the server reaches in its terminal, which it ends there (PRD R120).
-  const heldStart = session?.state === 'starting' && session.view.terminal !== null;
+  // A starting session has no short ID to stop yet, except one the server holds, which it ends once its start returns (PRD R120).
+  const heldStart = session?.state === 'starting' && session.view.held;
 
   if (session?.state !== 'starting' || heldStart) {
     controls.push({ id: 'delete', label: 'Delete', icon: 'trash', message: action('delete'), confirm: deleteConfirm(item, heldStart || isStoppableSession(session)) });

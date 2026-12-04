@@ -536,7 +536,10 @@ export class SessionConversation extends ConversationLog {
         return;
       }
 
-      this.deps.store.addMessage({ id, sessionId: this.sessionId, workItemId: this.workItemId, at: entry.at, origin: 'terminal', text: entry.text, transcriptUuid: null, provisional: true, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null });
+      if (!this.deps.store.addMessage({ id, sessionId: this.sessionId, workItemId: this.workItemId, at: entry.at, origin: 'terminal', text: entry.text, transcriptUuid: null, provisional: true, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null })) {
+        return;
+      }
+
       this.deps.onChange({ type: 'message', message: this.deps.store.message(id)! });
       return;
     }
@@ -586,7 +589,10 @@ export class SessionConversation extends ConversationLog {
       }
 
       if (sent === undefined) {
-        this.deps.store.addMessage({ id, sessionId: this.sessionId, workItemId: this.workItemId, at: entry.at, origin: 'terminal', text: entry.text, transcriptUuid: entry.uuid, provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null });
+        // A read that ends after Delete removed the session stores nothing, so it shows nothing.
+        if (!this.deps.store.addMessage({ id, sessionId: this.sessionId, workItemId: this.workItemId, at: entry.at, origin: 'terminal', text: entry.text, transcriptUuid: entry.uuid, provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null })) {
+          return;
+        }
       } else {
         this.deps.store.updateMessage(id, { at: entry.at, transcriptUuid: entry.uuid, provisional: false });
         this.deps.store.placeLast(id);

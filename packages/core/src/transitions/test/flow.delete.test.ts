@@ -57,6 +57,41 @@ describe('delete (PRD R120)', () => {
     expect(h.status(1)).toBe('running');
   });
 
+  it('stops a held session while it starts, by the stop target its provider gives, so the server ends it', () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('1'));
+    h.triaged(triage, 'dev:question');
+    const start = h.act({ type: 'start', workItemId: 1 })[0] as { sessionId: string };
+
+    expect(h.store.sessions.session(start.sessionId)?.state).toBe('starting');
+    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, provider: 'claude', shortId: null, reason: 'operator', codeMode: true }]);
+    expect(h.store.sessions.session(start.sessionId)).toBeNull();
+  });
+
+  it('stops a Codex thread while it starts, before Codex has given its thread ID, so the server ends it once the start returns', () => {
+    const h = new Harness({ settings: settings({ sessions: { provider: 'codex' } }) });
+    const start = h.act({ type: 'adhoc', prompt: 'Do work', repoRoot: 'D:/scratch', start: true })[0] as { sessionId: string };
+
+    expect(h.store.sessions.session(start.sessionId)).toMatchObject({ state: 'starting', nativeSessionId: null });
+    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, provider: 'codex', shortId: null, reason: 'operator', execution: 'app-server' }]);
+    expect(h.store.work.workItem(1)).toBeNull();
+  });
+
+  it('keeps the ticket with its links, its worktree and the record of the delete', () => {
+    const h = new Harness();
+    // An ad-hoc session may send any report.
+    const session = h.started(h.act({ type: 'adhoc', prompt: 'Do work', repoRoot: 'D:/scratch', start: true })[0]);
+    expect(h.report(session, { kind: 'link', label: 'Issue', target: 'https://github.com/o/r/issues/1' }).refused).toBeNull();
+    expect(h.report(session, { kind: 'worktree', path: 'D:/wt/1', branch: '1-fix' }).refused).toBeNull();
+
+    h.act({ type: 'delete', workItemId: 1 });
+
+    expect(h.store.work.ticket(1)).not.toBeNull();
+    expect(h.store.work.linksFor(1).map((link) => link.target)).toEqual(['https://github.com/o/r/issues/1']);
+    expect(h.store.work.worktreeFor(1)).toMatchObject({ path: 'D:/wt/1', branch: '1-fix' });
+    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'delete', refused: null, fact: { type: 'deleted' } });
+  });
+
   it("ends the ticket's snooze when it has no other work item, and keeps it while another remains", () => {
     const h = new Harness();
     running(h);

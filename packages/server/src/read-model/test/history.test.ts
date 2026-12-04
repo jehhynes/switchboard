@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS, MESSAGES, PERMISSION_PROMPT, Store, handle, parsePlaybook, reportTools } from '@switchboard/core';
 import type { FlowEvent, HistoryChange, HistoryEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
-import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch } from '@switchboard/claude';
+import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget } from '@switchboard/claude';
 import { describe, expect, it } from 'vitest';
 import { durationText, historyView, outcomeText, sessionOpen, timeText } from '../history.js';
 import type { Entry } from '../history.js';
@@ -33,7 +33,7 @@ class Run {
   #sessions = 0;
 
   send(event: FlowEvent): void {
-    this.store.transaction(() => handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, newUuid: () => 'uuid', prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
+    this.store.transaction(() => handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, newUuid: () => 'uuid', prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), stopTarget: claudeStopTarget, providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
   }
 
   history(): TicketHistory {
@@ -106,7 +106,7 @@ describe('History model', () => {
   it('says when a schedule came due and when its open run kept it from making another (PRD R82)', () => {
     const store = Store.open(':memory:');
     const settings: Settings = { ...SETTINGS, schedules: { cleanup: { playbook: 'dev:question', repoRoot: 'D:/git/widgets', every: 'day', day: null, at: 10 * 60 } } };
-    const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', newUuid: () => 'uuid', prepare: () => claudeLaunch(settings, () => 'uuid'), providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
+    const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', newUuid: () => 'uuid', prepare: () => claudeLaunch(settings, () => 'uuid'), stopTarget: claudeStopTarget, providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
 
     tick(T0);
     tick(T0 + 61 * MINUTE);
@@ -124,7 +124,7 @@ describe('History model', () => {
     const cleanup = { playbook: 'dev:question', repoRoot: 'D:/git/widgets', every: 'day' as const, day: null, at: 10 * 60 };
     const tick = (now: number, schedules: Settings['schedules']) => {
       const settings: Settings = { ...SETTINGS, schedules };
-      store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', newUuid: () => 'uuid', prepare: () => claudeLaunch(settings, () => 'uuid'), providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
+      store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', newUuid: () => 'uuid', prepare: () => claudeLaunch(settings, () => 'uuid'), stopTarget: claudeStopTarget, providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
     };
 
     tick(T0, { cleanup });

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { onPath } from '@switchboard/core';
-import type { Exec, ModelChoice, ProviderDeclaration, ProviderKind, Session, SessionLaunch, SessionOps } from '@switchboard/core';
+import type { Exec, ModelChoice, ProviderDeclaration, ProviderKind, Session, SessionLaunch, SessionOps, StopTarget } from '@switchboard/core';
 import type { AppServer } from './app-server/appServer.js';
 import { ThreadResume } from './app-server/threadResume.js';
 import type { ThreadResumePorts } from './app-server/threadResume.js';
@@ -47,6 +47,22 @@ export function withConfigured(choices: readonly ModelChoice[], configured: stri
   const model = configured.trim();
 
   return model === '' || choices.some((one) => one.id === model) ? [...choices] : [...choices, { id: model, label: model }];
+}
+
+/**
+ * What stops a Codex session once Delete removes it (PRD R120), until its release has finished: an app-server thread in any state, a starting one
+ * included, which the server ends once its start returns the thread; a `codex exec` run an earlier server started, once it has a short ID.
+ */
+export function codexStopTarget(session: Session): StopTarget | null {
+  if (session.state === 'ended' || (session.released && !session.releasing)) {
+    return null;
+  }
+
+  if (session.execution === 'app-server') {
+    return { sessionId: session.id, provider: session.provider, shortId: session.shortId, execution: 'app-server' };
+  }
+
+  return session.state === 'starting' ? null : { sessionId: session.id, provider: session.provider, shortId: session.shortId };
 }
 
 /** Every Codex session runs as a thread of the server's app-server, under a launch chosen before its start (PRD R107). */
@@ -100,6 +116,7 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
   return {
     ...CODEX,
     session: (session) => codexSession(session, threads, deps.consoles),
+    stopTarget: codexStopTarget,
     orphanConsole: (sessionId) => (deps.consoles.unended(sessionId) ? () => deps.consoles.end(sessionId) : null),
     available: (settings) => onPath(settings.sessions.codexPath),
     models: async (settings) => ({ configured: settings.sessions.codex.model, choices: withConfigured(await listModels(), settings.sessions.codex.model) }),

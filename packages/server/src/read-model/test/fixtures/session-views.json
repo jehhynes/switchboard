@@ -5874,6 +5874,21 @@
           }
         },
         {
+          "label": "Delete",
+          "message": {
+            "type": "action",
+            "action": {
+              "type": "delete",
+              "workItemId": 1
+            }
+          },
+          "confirm": {
+            "question": "Delete gh 7?",
+            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+            "action": "Delete"
+          }
+        },
+        {
           "label": "History",
           "message": {
             "type": "history",
@@ -5959,6 +5974,20 @@
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "field": "text",
                 "action": "Add"
+              }
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "glyph": "",
+              "action": {
+                "type": "delete",
+                "workItemId": 1
+              },
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
               }
             }
           ],

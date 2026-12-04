@@ -22,7 +22,9 @@ import type { SessionFact, SessionObservation } from './sessionHistory.js';
 import { applyApprove } from './approvalStore.js';
 import type { OperatorActionEvent } from './operatorActions.js';
 import { applyOperatorAction } from './operatorActionsStore.js';
-import type { ProviderInstructions, ProviderSettings, SessionLaunch } from '../providers/provider.js';
+import { applyDelete } from './deletionStore.js';
+import type { DeleteEvent } from './deletion.js';
+import type { ProviderInstructions, ProviderSettings, SessionLaunch, StopTarget } from '../providers/provider.js';
 import type { Registry } from '../registry.js';
 import { keptReport } from '../reports/reports.js';
 import type { ReportTool } from '../reports/reports.js';
@@ -166,7 +168,8 @@ export type FlowEvent =
   | { type: 'conversation-title'; workItemId: number; text: string; origin?: 'provider-manual' | 'provider-auto' }
   | RunScheduleEvent
   /** `retry` retries a failed work item from the step that failed (PRD R34). */
-  | { type: 'mark-done' | 'reopen' | 'retry' | 'delete'; workItemId: number }
+  | { type: 'mark-done' | 'reopen' | 'retry'; workItemId: number }
+  | DeleteEvent
   | ApproveEvent
   /** `sessionId` names a held session of the work item to stop, which may be an older one whose end waits for its terminal (PRD R94). */
   | { type: 'stop'; workItemId: number; sessionId?: string }
@@ -202,10 +205,10 @@ export type FlowAction =
       model: string | null;
     } & SessionLaunch)
   /**
-   * The provider travels with the action, because Delete removes the session's row before its stop runs. `leftovers`: ends the processes of an ended
+   * The stop target travels with the action, because Delete removes the session's row before its stop runs. `leftovers`: ends the processes of an ended
    * Code Mode session's last process tree that still run (PRD R95).
    */
-  | { type: 'stop-session'; sessionId: string; provider: Provider; shortId: string | null; reason: StopReason; codeMode?: true; execution?: 'app-server'; leftovers?: true };
+  | ({ type: 'stop-session'; reason: StopReason; leftovers?: true } & StopTarget);
 
 export interface FlowContext {
   now: number;
@@ -224,6 +227,8 @@ export interface FlowContext {
   providerSettings(provider: Provider): ProviderSettings | undefined;
   /** What sessions of `provider` are told about asking the operator; none for an unknown one. */
   instructions(provider: Provider): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined;
+  /** What stops `session` once Delete has removed it, from its provider (ProviderKind.stopTarget); null for none or an unknown provider. */
+  stopTarget(session: Session): StopTarget | null;
   /** Whether the session's conversation holds a question card no message has answered yet (PRD R103); none without it. */
   questionCard?(sessionId: string): boolean;
 }
@@ -453,7 +458,6 @@ const PLAIN_FACTS: Partial<Record<FlowEvent['type'], CommandFact | SessionFact>>
   'mark-done': { type: 'marked-done' },
   reopen: { type: 'reopened' },
   stop: { type: 'stop-asked' },
-  delete: { type: 'deleted' },
   'session-started': { type: 'session-started' },
   'held-resumed': { type: 'held-resumed' },
   'limit-skipped': { type: 'limit-skipped' },
@@ -710,8 +714,12 @@ class Flow {
         return this.retry(this.openItem(event.workItemId));
       case 'stop':
         return this.stop(this.knownItem(event.workItemId), event.sessionId ?? null);
-      case 'delete':
-        return this.delete(this.knownItem(event.workItemId));
+      case 'delete': {
+        const deleted = applyDelete(this.store, this.store, (session) => this.context.stopTarget(session), event);
+        if ('refused' in deleted) throw new Refusal(deleted.refused);
+        for (const target of deleted.stops) this.actions.push({ type: 'stop-session', ...target, reason: 'operator' });
+        return;
+      }
       case 'end-legacy':
         return this.endLegacy();
       case 'pick':
@@ -1520,45 +1528,6 @@ class Flow {
     }
 
     this.actions.push({ type: 'stop-session', sessionId: session.id, provider: session.provider, shortId: session.shortId, reason: 'operator', ...codeModeOf(session) });
-  }
-
-  /**
-   * PRD R120: stops a session running in its background process, then deletes the work item. A starting session has no short ID to stop yet; a
-   * session the operator resumed is theirs, so it keeps running, and its later reports are refused as from an unknown session.
-   */
-  private delete(item: WorkItem): void {
-    const session = this.activeSession(item);
-
-    // A starting Code Mode session is held under its Switchboard session ID, so the holder can end it (PRD R95).
-    if (session?.state === 'starting' && session.codeMode !== true && !(session.execution === 'app-server' && session.nativeSessionId !== null)) {
-      throw new Refusal('The session is starting. Delete the work item once it has started.');
-    }
-
-    // A session whose release stop has not finished may still run in its background process.
-    if (session !== null && session.codeMode !== true && (!session.released || session.releasing)) {
-      this.actions.push({ type: 'stop-session', sessionId: session.id, provider: session.provider, shortId: session.shortId, reason: 'operator', ...codeModeOf(session) });
-    }
-
-    // The holder keeps every Code Mode session of the work item running until it is ended, including older ones whose end waits on a terminal.
-    for (const held of this.store.sessions.sessionsFor(item.id)) {
-      if (held.codeMode === true && held.state !== 'ended') {
-        this.actions.push({ type: 'stop-session', sessionId: held.id, provider: held.provider, shortId: held.shortId, reason: 'operator', codeMode: true });
-      }
-    }
-
-    // Its follow-ups lose their parentId, so their tickets keep the origin, as tickets made before it was stored did not (PRD R27).
-    for (const child of this.store.work.workItemsWithParent(item.id)) {
-      this.store.work.updateTicket(child.ticketId, { sourceId: 'task' });
-    }
-
-    this.store.deleteWorkItem(item.id);
-
-    // A snoozed ticket with no row left would stay hidden on GitHub boards (PRD R56) until it left scope.
-    const ticket = this.store.work.ticket(item.ticketId)!;
-
-    if (ticket.snoozed && !ticket.pool && this.store.work.workItemsForTicket(ticket.id).length === 0) {
-      this.store.work.updateTicket(ticket.id, UNSNOOZED);
-    }
   }
 
   private stopSucceeded(sessionId: string, reason: StopReason, shortId: string | null | undefined, leftovers = false): void {

@@ -238,9 +238,13 @@ export class ConversationQueries {
     return this.#all(sql, ...params).map(decodeState);
   }
 
-  /** Adds a message to a session's conversation, keeping the newest `CONVERSATION_RETENTION` items. */
-  addMessage(message: Omit<ConversationMessage, 'ord'>): void {
+  /** Adds a message to a session's conversation, keeping the newest `CONVERSATION_RETENTION` items; false, storing nothing, for a session no longer stored. */
+  addMessage(message: Omit<ConversationMessage, 'ord'>): boolean {
     const { id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt } = message;
+
+    if (!this.#sessionStored(sessionId)) {
+      return false;
+    }
 
     this.#statements.insert(
       'messages',
@@ -248,6 +252,7 @@ export class ConversationQueries {
     );
     this.#changed(sessionId);
     this.#prune(sessionId);
+    return true;
   }
 
   updateMessage(id: string, patch: Partial<Pick<ConversationMessage, 'at' | 'transcriptUuid' | 'provisional' | 'withdrawn' | 'delivery' | 'error' | 'pastedAt'>>): void {
@@ -259,8 +264,12 @@ export class ConversationQueries {
     }
   }
 
-  /** Records that the operator dismissed a question (PRD R103); a second dismissal of it changes nothing. */
+  /** Records that the operator dismissed a question (PRD R103); a second dismissal of it, or one of a session no longer stored, changes nothing. */
   addDismissal(sessionId: string, replyId: string, slug: string, at: number, afterId: string | null = null): void {
+    if (!this.#sessionStored(sessionId)) {
+      return;
+    }
+
     this.#run('INSERT INTO questionDismissals (sessionId, replyId, slug, at, afterId) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', sessionId, replyId, slug, at, afterId);
     this.#changed(sessionId);
   }
@@ -296,7 +305,7 @@ export class ConversationQueries {
   setQuestionCarry(sessionId: string, records: readonly unknown[]): void {
     if (records.length === 0) {
       this.#run('DELETE FROM questionCarry WHERE sessionId = ?', sessionId);
-    } else {
+    } else if (this.#sessionStored(sessionId)) {
       this.#run('INSERT INTO questionCarry (sessionId, records) VALUES (?, ?) ON CONFLICT (sessionId) DO UPDATE SET records = excluded.records', sessionId, CARRIED.write([...records]));
     }
 
@@ -306,6 +315,11 @@ export class ConversationQueries {
   /** A session's conversation revision: the same value until its messages, replies, dismissals or carried questions change. */
   conversationRevision(sessionId: string): string {
     return `${this.#revisionEpoch}:${this.#revisions.get(sessionId) ?? 0}`;
+  }
+
+  /** Whether the session is stored; a write for one Delete removed is dropped, as its rows went with it. */
+  #sessionStored(sessionId: string): boolean {
+    return this.#get('SELECT 1 FROM sessions WHERE id = ?', sessionId) !== undefined;
   }
 
   #changed(sessionId: string): void {
@@ -385,9 +399,13 @@ export class ConversationQueries {
     return this.#messages("SELECT * FROM messages WHERE delivery IN ('open', 'uncertain') ORDER BY ord");
   }
 
-  /** Adds a reply to a session's conversation, keeping the newest `CONVERSATION_RETENTION` items. */
-  addReply(reply: Omit<ConversationReply, 'ord' | 'seenAt'>): void {
+  /** Adds a reply to a session's conversation, keeping the newest `CONVERSATION_RETENTION` items; false, storing nothing, for a session no longer stored. */
+  addReply(reply: Omit<ConversationReply, 'ord' | 'seenAt'>): boolean {
     const { id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid } = reply;
+
+    if (!this.#sessionStored(sessionId)) {
+      return false;
+    }
 
     this.#statements.insert(
       'replies',
@@ -395,6 +413,7 @@ export class ConversationQueries {
     );
     this.#changed(sessionId);
     this.#prune(sessionId);
+    return true;
   }
 
   updateReply(id: string, patch: Partial<Omit<ConversationReply, 'id' | 'sessionId' | 'workItemId' | 'ord'>>): void {
@@ -481,8 +500,13 @@ export class ConversationQueries {
     return row === undefined ? null : decodeCheckpoint(row);
   }
 
+  /** Keeps a session's transcript checkpoint; none for a session no longer stored. */
   setCheckpoint(checkpoint: TranscriptCheckpoint): void {
     const { sessionId, transcript, offset, lastUuid, lastAt } = checkpoint;
+
+    if (!this.#sessionStored(sessionId)) {
+      return;
+    }
 
     this.#run(
       'INSERT INTO checkpoints (sessionId, transcript, offset, lastUuid, lastAt) VALUES (:sessionId, :transcript, :offset, :lastUuid, :lastAt) ON CONFLICT (sessionId) DO UPDATE SET transcript = excluded.transcript, offset = excluded.offset, lastUuid = excluded.lastUuid, lastAt = excluded.lastAt',
@@ -495,9 +519,10 @@ export class ConversationQueries {
    * Only a body marks a state unread (architecture.md § Unread): a new state whose body is not null and differs from the session's latest body,
    * or an update that changes its body to another one; any other new state is stored seen, and an update keeps its `seenAt`. A state stored
    * while its session is not in a turn, or written more than `TURN_SLACK_MS` before the session's current turn began, is turn-ended: its turn
-   * cannot be established, so it never reads as current. An update keeps `turnEnded`.
+   * cannot be established, so it never reads as current. An update keeps `turnEnded`. A new state of a session or work item no longer stored is
+   * not kept, and the result is false.
    */
-  setState(state: Omit<ConversationState, 'seenAt' | 'turnEnded'>): void {
+  setState(state: Omit<ConversationState, 'seenAt' | 'turnEnded'>): boolean {
     const { id, sessionId, workItemId, replyId, at, headline, body } = state;
     const stored = this.state(id);
 
@@ -505,10 +530,15 @@ export class ConversationQueries {
       const unread = body !== null && body !== stored.body;
 
       this.#statements.update('states', writeRow('states', STATE, { at, headline, body, seenAt: unread ? null : stored.seenAt }), id);
-      return;
+      return true;
     }
 
     const session = sessionId === null ? null : this.#sessions.session(sessionId);
+
+    if ((sessionId !== null && session === null) || (workItemId !== null && this.#get('SELECT 1 FROM workItems WHERE id = ?', workItemId) === undefined)) {
+      return false;
+    }
+
     // The body the operator last had to read: a headline-only state between keeps it.
     const previous = sessionId === null ? undefined : this.#get('SELECT body FROM states WHERE sessionId = ? AND body IS NOT NULL ORDER BY seq DESC LIMIT 1', sessionId);
     const unread = body !== null && body !== (previous === undefined ? null : text.read(previous['body'], 'states', 'body'));
@@ -519,6 +549,8 @@ export class ConversationQueries {
     if (sessionId !== null) {
       this.#run('DELETE FROM states WHERE sessionId = :id AND seq < (SELECT MIN(seq) FROM (SELECT seq FROM states WHERE sessionId = :id ORDER BY seq DESC LIMIT :keep))', { id: sessionId, keep: CONVERSATION_RETENTION });
     }
+
+    return true;
   }
 
   state(id: string): ConversationState | null {
@@ -591,9 +623,13 @@ export class ConversationQueries {
 
   /**
    * Keeps a file an artifact tag named for a work item, by its real path: once, with its first ID and time, and the title and kind of the latest
-   * tag. Whether that changed what was kept.
+   * tag. Whether that changed what was kept; nothing is kept for a work item no longer stored.
    */
   addExternalArtifact(workItemId: number, path: string, title: string | null, kind: string | null, at: number): boolean {
+    if (this.#get('SELECT 1 FROM workItems WHERE id = ?', workItemId) === undefined) {
+      return false;
+    }
+
     const before = this.#get('SELECT title, kind FROM externalArtifacts WHERE workItemId = ? AND path = ?', workItemId, path);
 
     if (before !== undefined && optionalText.read(before['title'], 'externalArtifacts', 'title') === title && optionalText.read(before['kind'], 'externalArtifacts', 'kind') === kind) {
@@ -604,15 +640,9 @@ export class ConversationQueries {
     return true;
   }
 
-  /** Deletes a work item's conversations, states, checkpoints, carried questions and external artifacts; its sessions are still stored. */
-  deleteWorkItem(workItemId: number): void {
-    this.#run('DELETE FROM checkpoints WHERE sessionId IN (SELECT id FROM sessions WHERE workItemId = ?)', workItemId);
-    this.#run('DELETE FROM questionCarry WHERE sessionId IN (SELECT id FROM sessions WHERE workItemId = ?)', workItemId);
-    this.#run('DELETE FROM messages WHERE workItemId = ?', workItemId);
-    this.#run('DELETE FROM replies WHERE workItemId = ?', workItemId);
+  /** Advances every session's revision after a deleted work item took its sessions' conversations with it. */
+  forgetDeleted(): void {
     this.#revisionEpoch++;
-    this.#run('DELETE FROM states WHERE workItemId = ?', workItemId);
-    this.#run('DELETE FROM externalArtifacts WHERE workItemId = ?', workItemId);
   }
 
   #nextOrd(): number {

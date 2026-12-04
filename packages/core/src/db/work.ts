@@ -364,14 +364,7 @@ export class WorkQueries {
       'SELECT (SELECT COUNT(*) FROM workItems WHERE ticketId = :id) + (SELECT COUNT(*) FROM triages WHERE ticketId = :id) + (SELECT COUNT(*) FROM worktrees WHERE ticketId = :id) + (SELECT COUNT(*) FROM links WHERE ticketId = :id) AS n',
     );
     this.#deleteTicket = db.prepare('DELETE FROM tickets WHERE id = ?');
-    this.#deleteWorkItemRows = [
-      db.prepare('DELETE FROM triages WHERE workItemId = ?'),
-      db.prepare('DELETE FROM pastes WHERE workItemId = ?'),
-      db.prepare('DELETE FROM comments WHERE workItemId = ?'),
-      db.prepare('DELETE FROM approvals WHERE workItemId = ?'),
-      db.prepare('UPDATE workItems SET parentId = NULL WHERE parentId = ?'),
-      db.prepare('DELETE FROM workItems WHERE id = ?'),
-    ];
+    this.#deleteWorkItemRows = [db.prepare('UPDATE workItems SET parentId = NULL WHERE parentId = ?'), db.prepare('DELETE FROM workItems WHERE id = ?')];
     this.#approval = db.prepare('SELECT * FROM approvals WHERE workItemId = ?');
     this.#setApproval = db.prepare(
       'INSERT OR REPLACE INTO approvals (workItemId, prompt, summary, draft, state) VALUES (:workItemId, :prompt, :summary, :draft, :state)',
@@ -684,8 +677,8 @@ export class WorkQueries {
   }
 
   /**
-   * Deletes a work item with its triages, pastes and comments, outside the activity log; its children keep no parent. Its sessions must be gone
-   * first.
+   * Deletes a work item, outside the activity log, and through foreign keys every row it owns: its triages, sessions, pastes, comments, approval,
+   * conversations and page state. Its children keep no parent.
    */
   deleteWorkItem(id: number): void {
     for (const statement of this.#deleteWorkItemRows) {

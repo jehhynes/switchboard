@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ownersSql, storeOwners } from './owners.js';
 import { legacyDb } from './legacyDb.js';
 import { MIGRATIONS, Store } from '../store.js';
 import { RECENT_FOLDER_COUNT } from '../pageState.js';
@@ -315,6 +316,7 @@ describe('Store', () => {
     const path = join(dir, 'dictation.db');
     const raw = legacyDb(path);
     raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(ownersSql([1], { s1: 1 }));
     raw.exec(`PRAGMA user_version = ${version};
       INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text, provisional, withdrawn, pieces, partial) VALUES (1, 'm1', 's1', 1, 2, 'voice', 'fix it', 0, 0, '[]', 1);
       INSERT INTO pageSessions (hash, createdAt, usedAt, voice) VALUES ('p', 1, 2, 1);`);
@@ -1030,6 +1032,7 @@ describe('Store', () => {
     const path = join(dir, 'tabs.db');
     const store = Store.open(path);
 
+    storeOwners(store, [7, 8]);
     expect(store.pageState.pageTabs(7)).toBeNull();
     store.pageState.setPageTabs(7, { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
     expect(store.pageState.pageTabs(7)).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
@@ -1059,6 +1062,7 @@ describe('Store', () => {
   it('keeps an external artifact\'s first ID and time with its latest title when named again, and removes it with its work item', () => {
     const store = Store.open(':memory:');
 
+    storeOwners(store, [7, 8]);
     expect(store.conversations.externalArtifacts(7)).toEqual([]);
     expect(store.conversations.addExternalArtifact(7, 'D:\\r\\report.md', null, null, 10)).toBe(true);
     expect(store.conversations.addExternalArtifact(7, 'D:\\r\\plan.md', 'Plan', 'plan', 11)).toBe(true);
@@ -1094,6 +1098,7 @@ describe('Store', () => {
     const raw = legacyDb(path);
 
     raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(ownersSql([7, 8]));
     raw.exec(`PRAGMA user_version = ${version};
       INSERT INTO viewedFiles (workItemId, path, hash, at) VALUES (7, 'src/a.ts', 'h1', 10), (8, 'b.md', 'h2', 11);`);
     raw.close();
@@ -1149,6 +1154,7 @@ describe('Store', () => {
   it("keeps a work item's viewed ticks by path at a content hash, clears one, and drops them with the work item", () => {
     const store = Store.open(join(dir, 'viewed.db'));
 
+    storeOwners(store, [7, 8]);
     expect(store.pageState.viewedFiles(7)).toEqual(new Map());
     store.pageState.setViewedFile(7, 'src/a.ts', 'h1', 10);
     store.pageState.setViewedFile(7, 'src/b.ts', 'h2', 11);

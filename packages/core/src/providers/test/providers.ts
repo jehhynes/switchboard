@@ -6,8 +6,8 @@ import { CLAUDE_SETTINGS, claudeOwnsModel } from '../../../../claude/src/setting
 import { CODEX_SETTINGS, codexOwnsModel } from '../../../../codex/src/settings.js';
 import { claudeView } from '../../../../claude/src/view.js';
 import { codexView } from '../../../../codex/src/view.js';
-import { claudeLaunch } from '../../../../claude/src/provider.js';
-import { codexLaunch } from '../../../../codex/src/provider.js';
+import { claudeLaunch, claudeStopTarget } from '../../../../claude/src/provider.js';
+import { codexLaunch, codexStopTarget } from '../../../../codex/src/provider.js';
 import { CLAUDE_INSTRUCTIONS } from '../../../../claude/src/sessions/instructions.js';
 import { CODEX_INSTRUCTIONS } from '../../../../codex/src/sessions/instructions.js';
 
@@ -17,10 +17,10 @@ export const PROVIDERS: ProviderDeclarations = [
   ['codex', { label: 'Codex', icon: '', settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView }],
 ];
 
-/** What Claude and Codex choose for a new session and tell it, as the server registers them. */
-export const BUILT_IN_SESSIONS: Record<string, Pick<ProviderKind, 'prepare' | 'instructions'>> = {
-  claude: { prepare: claudeLaunch, instructions: CLAUDE_INSTRUCTIONS },
-  codex: { prepare: (_settings, newUuid) => codexLaunch(newUuid), instructions: CODEX_INSTRUCTIONS },
+/** What Claude and Codex choose for a new session, tell it and stop it by, as the server registers them. */
+export const BUILT_IN_SESSIONS: Record<string, Pick<ProviderKind, 'prepare' | 'instructions' | 'stopTarget'>> = {
+  claude: { prepare: claudeLaunch, instructions: CLAUDE_INSTRUCTIONS, stopTarget: claudeStopTarget },
+  codex: { prepare: (_settings, newUuid) => codexLaunch(newUuid), instructions: CODEX_INSTRUCTIONS, stopTarget: codexStopTarget },
 };
 
 /** A provider's settings by ID. */

@@ -473,7 +473,7 @@ export class Runtime {
     }
 
     const result = this.deps.store.transaction(() => {
-      const handled = handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, newUuid: randomUUID, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) });
+      const handled = handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, newUuid: randomUUID, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, stopTarget: (session) => this.providers.get(session.provider)?.stopTarget(session) ?? null, providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) });
 
       if (handled.refused === null) {
         done?.(handled);

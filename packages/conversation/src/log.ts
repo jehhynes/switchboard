@@ -24,7 +24,8 @@ export class ConversationLog {
       this.lastMessage = sent.id;
     } else {
       this.lastMessage = `m-${this.deps.newId()}`;
-      this.deps.store.addMessage({ id: this.lastMessage, sessionId: this.sessionId, workItemId: this.workItemId, at, origin: 'terminal', text, transcriptUuid: nativeId, provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null });
+      // A read that ends after Delete removed the session stores nothing, so it shows nothing.
+      if (!this.deps.store.addMessage({ id: this.lastMessage, sessionId: this.sessionId, workItemId: this.workItemId, at, origin: 'terminal', text, transcriptUuid: nativeId, provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null })) return;
     }
     this.deps.onChange({ type: 'message', message: this.deps.store.message(this.lastMessage)! });
   }
@@ -99,7 +100,10 @@ export class ConversationLog {
       transcriptUuid: this.transcriptUuid,
     };
 
-    this.deps.store.addReply(reply);
+    if (!this.deps.store.addReply(reply)) {
+      return reply.id;
+    }
+
     this.state(reply.id, via, parsed.state, at);
     this.artifacts(reply.id, via, parsed.artifacts);
 
@@ -141,7 +145,10 @@ export class ConversationLog {
       return;
     }
 
-    this.deps.store.setState({ id, sessionId: this.sessionId, workItemId: this.workItemId, replyId, at: stored?.at ?? at, headline: state.headline, body: state.body });
+    if (!this.deps.store.setState({ id, sessionId: this.sessionId, workItemId: this.workItemId, replyId, at: stored?.at ?? at, headline: state.headline, body: state.body })) {
+      return;
+    }
+
     this.deps.onChange({ type: 'state', state: this.deps.store.state(id)! });
   }
 
@@ -182,7 +189,10 @@ export class ConversationLog {
   note(text: string): void {
     const id = `r-${this.deps.newId()}`;
 
-    this.deps.store.addReply({ id, sessionId: this.sessionId, workItemId: this.workItemId, at: this.deps.now(), kind: 'note', answers: null, opening: text, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: null });
+    if (!this.deps.store.addReply({ id, sessionId: this.sessionId, workItemId: this.workItemId, at: this.deps.now(), kind: 'note', answers: null, opening: text, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: null })) {
+      return;
+    }
+
     this.deps.onChange({ type: 'reply', reply: this.deps.store.reply(id)! });
   }
 }

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, NOT_LATEST } from '@switchboard/core';
 import type { ClassifyInput, Exec, Session, Settings } from '@switchboard/core';
-import { CODEX_MODELS_MS, codexLaunch, codexModelChoices, codexProvider, withConfigured } from '../provider.js';
+import { CODEX_MODELS_MS, codexLaunch, codexModelChoices, codexProvider, codexStopTarget, withConfigured } from '../provider.js';
 import type { ThreadResumePorts } from '../app-server/threadResume.js';
 
 const settings = (model: string, codexPath = 'codex'): Settings => ({ ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, codexPath, codex: { ...DEFAULT_SETTINGS.sessions.codex, model } } });
@@ -142,5 +142,25 @@ describe("a Codex session's operations (PRD R107)", () => {
     expect(provider.orphanConsole?.('other')).toBeNull();
     await provider.orphanConsole?.('gone-1')?.();
     expect(terminals.end).toHaveBeenLastCalledWith('gone-1');
+  });
+});
+
+describe('stop target (PRD R120)', () => {
+  const session = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'codex', state: 'running', shortId: 'thread-1', execution: 'app-server', released: false, releasing: false, ...patch }) as Session;
+
+  it('stops an app-server thread, one still starting before Codex gave its thread ID included, and one Switchboard is releasing', () => {
+    expect(codexStopTarget(session({}))).toEqual({ sessionId: 's1', provider: 'codex', shortId: 'thread-1', execution: 'app-server' });
+    expect(codexStopTarget(session({ state: 'starting', shortId: null }))).toEqual({ sessionId: 's1', provider: 'codex', shortId: null, execution: 'app-server' });
+    expect(codexStopTarget(session({ released: true, releasing: true }))).toEqual({ sessionId: 's1', provider: 'codex', shortId: 'thread-1', execution: 'app-server' });
+  });
+
+  it('stops a session from before app-server threads by its short ID once it has started', () => {
+    expect(codexStopTarget(session({ execution: null }))).toEqual({ sessionId: 's1', provider: 'codex', shortId: 'thread-1' });
+    expect(codexStopTarget(session({ execution: null, state: 'starting', shortId: null }))).toBeNull();
+  });
+
+  it('gives no target for an ended or released session', () => {
+    expect(codexStopTarget(session({ state: 'ended' }))).toBeNull();
+    expect(codexStopTarget(session({ released: true }))).toBeNull();
   });
 });

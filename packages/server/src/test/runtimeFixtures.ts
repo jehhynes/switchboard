@@ -40,6 +40,14 @@ afterEach(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
+/** Stores work item 1 of a ticket and its ended session `sessionId`, which a test's conversation rows belong to by foreign key. */
+export function sessionOwner(store: Store, sessionId = 's1'): void {
+  const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', sourceId: null, title: 'Owner', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+  const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: T0 } as never);
+
+  store.sessions.insertSession({ id: sessionId, workItemId: item.id, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/git/widgets', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: true, releasing: false, question: null, reports: [], retiredIds: [], external: false });
+}
+
 export function playbook(name: string, entry: unknown): [string, Playbook] {
   const parsed = parsePlaybook(name, entry, BUILT_IN_PROVIDERS);
 

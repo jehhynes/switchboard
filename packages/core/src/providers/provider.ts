@@ -2,7 +2,7 @@ import type { ClassifyInput, ClassifyResult } from './classifier.js';
 import type { Field } from '../settings/field.js';
 import type { Session } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
-import type { Settings } from '../settings/settings.js';
+import type { Provider, Settings } from '../settings/settings.js';
 
 /** A provider as the web page draws it: its ID, its name, and its mark as SVG path data in a 24 by 24 box, drawn in the text colour. */
 export interface ProviderDescriptor {
@@ -133,6 +133,18 @@ export const NOT_LATEST = 'A newer session of this work item started; this one c
 /** `POST /attach`'s answer: the holder to connect to and the session to attach, or why not, with its HTTP status. */
 export type AttachResult = { port: number; token: string; session: string } | { refused: string; status: 404 | 409 };
 
+/**
+ * What a session's provider needs to stop it once Delete has removed its row (target-architecture.md § 4.4): the session's IDs and how it runs,
+ * which only the provider's own stop reads.
+ */
+export interface StopTarget {
+  sessionId: string;
+  provider: Provider;
+  shortId: string | null;
+  codeMode?: true;
+  execution?: 'app-server';
+}
+
 /** What the server can do with one session through its provider; an operation the session cannot do is left out. */
 export interface SessionOps {
   /** The terminal holder session the attach client joins, resumed first when it has ended (PRD R95). */
@@ -155,6 +167,11 @@ export interface ProviderKind extends ProviderDeclaration {
   session(session: Session): SessionOps;
   /** Extra folders this session may read through local file links; paired devices never use them. */
   localRoots?(session: Session): Promise<readonly string[]>;
+  /**
+   * What stops the session when Delete removes it, read before its row goes, so a session still starting is ended too (PRD R120); null when
+   * nothing of it runs that Switchboard ends, such as a session in the operator's own window.
+   */
+  stopTarget(session: Session): StopTarget | null;
   /** Ends the Console terminal of a session the store no longer holds, when an earlier end of it failed, as before a Delete; null when there is none. */
   orphanConsole?(sessionId: string): (() => Promise<void>) | null;
   /** Whether the server finds its CLI. */

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '@switchboard/core';
 import type { ClassifyInput, Exec, Playbook, Session, Settings } from '@switchboard/core';
-import { CLAUDE_ALIASES, claudeLaunch, claudeModelChoices, claudeProvider } from '../provider.js';
+import { CLAUDE_ALIASES, claudeLaunch, claudeModelChoices, claudeProvider, claudeStopTarget } from '../provider.js';
 import type { HeldResumePorts } from '../sessions/heldResume.js';
 
 const settings = (model: string, triage: string, claudePath = 'claude'): Settings => ({ ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, model, claudePath }, triage: { ...DEFAULT_SETTINGS.triage, model: triage } });
@@ -120,5 +120,27 @@ describe("a Claude session's operations (PRD R81, R95)", () => {
     claude.session(ended).revive?.();
     expect(held.sent).toEqual([{ type: 'held-resumed', sessionId: 's1', launchId: 'launch-1' }]);
     expect(claude.session(stored({ id: 's2', codeMode: false })).revive).toBeUndefined();
+  });
+});
+
+describe('stop target (PRD R120)', () => {
+  const session = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'claude', state: 'running', shortId: 'abc12345', external: false, released: false, releasing: false, ...patch }) as Session;
+
+  it('stops a held session by its short ID, a starting one included, since the holder ends it once its start returns', () => {
+    expect(claudeStopTarget(session({ codeMode: true }))).toEqual({ sessionId: 's1', provider: 'claude', shortId: 'abc12345', codeMode: true });
+    expect(claudeStopTarget(session({ codeMode: true, state: 'starting', shortId: null }))).toEqual({ sessionId: 's1', provider: 'claude', shortId: null, codeMode: true });
+  });
+
+  it('stops a background session by its short ID, and one Switchboard is releasing', () => {
+    expect(claudeStopTarget(session({}))).toEqual({ sessionId: 's1', provider: 'claude', shortId: 'abc12345' });
+    expect(claudeStopTarget(session({ released: true, releasing: true }))).toEqual({ sessionId: 's1', provider: 'claude', shortId: 'abc12345' });
+  });
+
+  it("gives no target for an ended or released session, one in the operator's own window, or a background session still starting", () => {
+    expect(claudeStopTarget(session({ state: 'ended' }))).toBeNull();
+    expect(claudeStopTarget(session({ state: 'ended', codeMode: true }))).toBeNull();
+    expect(claudeStopTarget(session({ released: true }))).toBeNull();
+    expect(claudeStopTarget(session({ external: true }))).toBeNull();
+    expect(claudeStopTarget(session({ state: 'starting', shortId: null }))).toBeNull();
   });
 });
