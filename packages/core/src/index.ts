@@ -1,3 +1,5 @@
+export { nothingNew } from './transitions/triage.js';
+export type { HandledWork, TriageChoice } from './transitions/triage.js';
 export * from './transitions/flow.js';
 export { NEW_SESSION_TITLE, summarizeMessage } from './transitions/adhoc.js';
 export * from './transitions/focus.js';

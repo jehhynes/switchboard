@@ -39,10 +39,6 @@ import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from './triage.js';
 import type { TriageAction, TriagedStatus, TriageEvent } from './triage.js';
 import { applyTriageEnd, applyTriageStart } from './triageStore.js';
 
-// Re-exported for the package index and the flow tests, which import them from here.
-export { nothingNew } from './triage.js';
-export type { HandledWork, TriageChoice } from './triage.js';
-
 /** Why a Claude start is refused while hooks are off: a held session's state comes only from its hook markers (PRD R93). */
 export const NEEDS_HOOKS = 'Claude sessions need Install hooks turned on in Settings › Advanced.';
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { MESSAGES, nothingNew } from '../flow.js';
+import { MESSAGES } from '../flow.js';
+import { nothingNew } from '../triage.js';
 import { failedAtTriage } from '../../list/group.js';
 import { HOUR, Harness, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
 import { CONTRACT, QUESTION_REPORTS, FINISHING_REPORTS, only } from './flowFixtures.js';
