@@ -11,7 +11,7 @@ import {
   TRIAGE_VARIABLES,
 } from '@switchboard/core';
 import type { Issue, Json, JsonObject, Playbook, PlaybookError, Provider, ProviderDeclarations, Result, Settings, SourceIdentity, SourceSettings } from '@switchboard/core';
-import { pluginSet } from '../sources/plugins.js';
+import { noKind, pluginSet } from '../sources/plugins.js';
 import type { PluginSet } from '../sources/plugins.js';
 
 export interface Config {
@@ -171,11 +171,6 @@ export function checkSources(settings: Settings, recorded: Readonly<Record<strin
   }
 
   return { errors, settings: { ...settings, sources } };
-}
-
-/** Why a source has no plugin, with why each plugin the settings name failed to load. */
-export function noKind(kind: string, plugins: PluginSet = pluginSet()): string {
-  return [`Switchboard has no source kind ${kind}.`, ...plugins.errors].join(' ');
 }
 
 /** A hash of a file's text, so a save can refuse to overwrite a change made since it was read. Null for a missing file. */

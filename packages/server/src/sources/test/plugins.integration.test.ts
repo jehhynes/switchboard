@@ -47,6 +47,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
   const contexts: string[] = [];
   const app = await createServerApp({
     linkKinds: LINK_KINDS,
+    codeHosts: () => [],
     home: temp.home, sourcePlugins: [], log: () => {},
     deps: {
       runners: { codex: fakeCodex().codex! }, codeHosts: [],

@@ -1,7 +1,8 @@
+import { BUILT_IN_PLUGINS } from '../../test/sourcePlugins.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BUILT_IN_PLUGINS, PluginRegistry, sourcePlugin } from '../plugins.js';
+import { PluginRegistry, sourcePlugin } from '../plugins.js';
 import { tempHome } from '../../test/helpers.js';
 
 let temp: ReturnType<typeof tempHome>;
@@ -29,7 +30,7 @@ const plugin = (kind: string, extra = '') =>
 
 describe('PluginRegistry', () => {
   it('has the built-in plugins with no plugins setting', async () => {
-    const registry = new PluginRegistry(temp.home);
+    const registry = new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS);
 
     expect((await registry.use([])).all().map((entry) => entry.kind)).toEqual(['github', 'zoho']);
     expect(registry.current.errors).toEqual([]);
@@ -42,7 +43,7 @@ describe('PluginRegistry', () => {
   it('loads a module by absolute path and by ~, and builds a source with it', async () => {
     const path = writePlugin('forum', plugin('forum'));
     writePlugin('desk', plugin('desk'));
-    const registry = new PluginRegistry(temp.home);
+    const registry = new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS);
     const set = await registry.use([path, '~/plugins/desk.mjs']);
 
     expect(set.errors).toEqual([]);
@@ -56,7 +57,7 @@ describe('PluginRegistry', () => {
     const github = writePlugin('github', plugin('github'));
     const first = writePlugin('forum', plugin('forum'));
     const second = writePlugin('forum2', plugin('forum'));
-    const set = await new PluginRegistry(temp.home).use([missing, bad, github, first, second]);
+    const set = await new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS).use([missing, bad, github, first, second]);
 
     expect(set.errors).toEqual([
       expect.stringMatching(new RegExp(`^plugins: ${missing.replaceAll('\\', '\\\\')}: it could not be loaded: `)),
@@ -73,7 +74,7 @@ describe('PluginRegistry', () => {
     const registry = new PluginRegistry(temp.home, async (url) => {
       imported.push(url);
       return { default: { kind: 'forum', label: 'Forum', optionsError: () => null, create: () => ({ error: 'x' }) } };
-    });
+    }, BUILT_IN_PLUGINS);
 
     // An absolute path on this platform, and its file URL.
     const [plugin, url] = process.platform === 'win32' ? ['D:/plugins/forum.mjs', 'file:///D:/plugins/forum.mjs'] : ['/plugins/forum.mjs', 'file:///plugins/forum.mjs'];

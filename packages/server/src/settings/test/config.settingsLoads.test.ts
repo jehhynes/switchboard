@@ -1,3 +1,4 @@
+import { TEST_PLUGINS } from '../../test/sourcePlugins.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -33,8 +34,8 @@ describe('settings.json with the providers declaring their settings', () => {
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'settings.json'), JSON.stringify(entry.value, null, 2));
 
-    const loaded = loadConfig(dir, BUILT_IN_PROVIDERS);
-    const check = checkErrors(entry.value, BUILT_IN_PROVIDERS, new Set()).map((issue) => issue.message);
+    const loaded = loadConfig(dir, BUILT_IN_PROVIDERS, undefined, undefined, TEST_PLUGINS);
+    const check = checkErrors(entry.value, BUILT_IN_PROVIDERS, new Set(), undefined, TEST_PLUGINS).map((issue) => issue.message);
 
     expect(loaded.settings).toEqual(entry.load.settings);
     expect(loaded.settingsWarnings).toEqual(entry.load.settingsWarnings);

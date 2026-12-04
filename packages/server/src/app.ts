@@ -1,29 +1,25 @@
 import type { RowOperatorEvent } from './read-model/rows.js';
-import type { LogLevel } from '@switchboard/core';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, watch, writeFileSync } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
-import { sessionFolderKey, serverBundlePath, isAdhocSource, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
+import { reportTools, sessionFolderKey, serverBundlePath, isAdhocSource, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
 import { SESSION_ENDED, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
-import { reportTools } from '@switchboard/core';
-import type { FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
-import { linksIn } from '@switchboard/core/linkKinds';
+import type { LogLevel, CodeHost, FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { Activity } from './activity.js';
-import { findBash } from './sources/bash.js';
 import { boardTicketsOf } from './read-model/boardTickets.js';
 import { DoneSearch } from './read-model/doneSearch.js';
 import { listView } from './read-model/listView.js';
 import { windowsDir, writeWorkspaceFile } from './access/workspaces.js';
-import { checkErrors, configOf, filePluginPaths, noKind, pluginPaths, readSettingsFile, readSettingsText, saveSettings } from './settings/config.js';
+import { checkErrors, configOf, filePluginPaths, pluginPaths, readSettingsFile, readSettingsText, saveSettings } from './settings/config.js';
 import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
 import type { ServerApp } from './lifecycle/serve.js';
 import { doneOr, handleArtifact, handleFileRoute, handleRoute, handleUpload } from './routes/http.js';
-import type { ReplyTo, RouteHandler, RouteReply } from './routes/http.js';
+import type { PageBrowser, ReplyTo, RouteHandler, RouteReply } from './routes/http.js';
 import { BUILT_IN_PROVIDERS, Runtime } from './runtime.js';
 import type { RuntimeDeps } from './runtime.js';
 import { ConversationService, claudePaths } from './conversation/conversation.js';
@@ -41,9 +37,8 @@ import { markServerLog, readLog } from './log/serverLog.js';
 import { serverLogRoute } from './log/serverLogRoute.js';
 import { ATTACH, CONTRACT, handledRoute, HOLDER_LIST, HOLDER_OPEN, HOLDER_RESTART_CONTROL, HOLDER_STOP, REGISTER, reportRoute, ticketRoute } from './routes/controlRoutes.js';
 import { labelSessions } from './log/logLabels.js';
-import type { RemoteAccess } from './access/pageAccess.js';
 import { listRowOf, pageHeader, pageList, pageRow, poolRowOf } from './read-model/pageList.js';
-import { PageAccess } from './access/pageAccess.js';
+import { PageAccess, type RemoteAccess } from './access/pageAccess.js';
 import { pageActionEvent } from './work-item-actions/pageActions.js';
 import { pageCommandOf, pageReportOf, rowOpenUrl } from './work-item-actions/pageOpens.js';
 import { launcher } from './launch.js';
@@ -55,7 +50,6 @@ import { PageStack, pullLinkOf } from './changes/stack.js';
 import { PageTree } from './changes/tree.js';
 import { explorerFolders, learnExplorerFolder } from './changes/explorer.js';
 import type { ExplorerDeps } from './changes/explorer.js';
-import { githubCodeHost } from '@switchboard/github';
 import { rowFor } from './read-model/rowTarget.js';
 import { needsMessage, needsReason, newlyNeeding } from './alerts/needs.js';
 import { keptDismissals, Notices } from './read-model/notices.js';
@@ -66,7 +60,6 @@ import { localFileRoutes } from './files/localFileRoutes.js';
 import { ARTIFACT } from '@switchboard/core/fileRoutes';
 import { spawnEnvironment } from './lifecycle/processEnvironment.js';
 import { PageTargets } from './alerts/pageTargets.js';
-import type { PageBrowser } from './routes/http.js';
 import { BOARD_TICKETS, IFRAME, SNOOZE, SNOOZED, UNSNOOZE } from '@switchboard/core';
 import { handleExtensionRoute } from './routes/extension.js';
 import type { ExtensionRouteHandler } from './routes/extension.js';
@@ -88,17 +81,6 @@ const RELOAD_DEBOUNCE_MS = 300;
 
 /** Operator events a page's row controls may post (PRD R27). */
 const OPERATOR_EVENTS = new Set(['adhoc', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'snooze', 'restore', 'comment', 'move', 'reset-position']);
-
-const BASH = findBash(process.platform, process.env);
-
-/** Builds a source with the plugin its kind names, from the plugins in force; it finds links in its text by `linkKinds`. */
-function sourceMaker(plugins: PluginRegistry, linkKinds: LinkKinds) {
-  return (name: string, settings: SourceSettings) => {
-    const plugin = plugins.current.get(settings.kind);
-
-    return plugin === undefined ? { error: noKind(settings.kind, plugins.current) } : plugin.create(name, settings, { bash: BASH, findLinks: (texts) => linksIn(linkKinds, texts) });
-  };
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -155,8 +137,8 @@ const UNUSED = /^(\S+) is no longer used and can be removed\.$/;
 
 export interface AppOptions {
   home: string;
-  /** Source kinds registered before loading the modules in settings; the built-ins when omitted. */
-  sourcePlugins?: readonly SourcePlugin[];
+  sourcePlugins: readonly SourcePlugin[];
+  codeHosts(sources: () => Record<string, SourceSettings>): readonly CodeHost[];
   /** The link kinds, in the order a URL is tried, which the composition root lists. */
   linkKinds: LinkKinds;
   /** The folder holding settings.json; the Switchboard folder when left out. */
@@ -164,31 +146,21 @@ export interface AppOptions {
   log(line: string, level?: LogLevel): void;
   /** The Code Mode idle limit (`--code-mode-idle-ms`); 1 hour when left out. */
   codeModeIdleMs?: number;
-  /** Overrides for tests. */
   deps?: Partial<RuntimeDeps>;
-  /**
-   * The script that runs the snapshot worker (architecture.md § Server lifecycle): the server bundle itself, which runs as the worker when started as
-   * one. Without it the snapshot is built on the main thread.
-   */
+  /** Snapshot worker script; without it, the snapshot is built on the main thread. */
   snapshotWorker?: string;
   /** What the server starts for the web page, such as the browser for a link; tests replace it. */
   launch?: Launcher;
 }
-
 /** Opens the store, loads configuration, and runs the core for the server process. */
 export async function createServerApp(options: AppOptions): Promise<ServerApp & { runtime: Runtime; activity: Activity; routes: readonly RouteHandler[] }> {
   const switchboardFolder = switchboardFolderOf(options.home);
   const configDir = options.configDir ?? switchboardFolder;
-
   mkdirSync(configDir, { recursive: true });
-
   const store = Store.open(join(switchboardFolder, 'switchboard.db'));
-  // The server's running operations, which the restart onto a new build waits for (architecture.md § Server lifecycle).
   const activity = new Activity();
-
   markServerLog(switchboardFolder);
   const plugins = new PluginRegistry(options.home, undefined, options.sourcePlugins);
-  // The providers settings.json is checked against: those the runtime registers.
   const providers = BUILT_IN_PROVIDERS;
   const read = readSettingsText(configDir);
   await plugins.use(filePluginPaths(read, providers) ?? []);
@@ -199,15 +171,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     store,
     exec: spawnExec,
     git: nodeGit,
-    makeSource: sourceMaker(plugins, options.linkKinds),
+    makeSource: (name, settings) => plugins.makeSource(name, settings, options.linkKinds),
+    codeHosts: options.codeHosts(() => config.settings.sources),
+    kindInfo: (kind) => plugins.kindInfo(kind),
     linkKinds: options.linkKinds,
-    // The code hosts, in the order a link or remote is offered to them; GitHub reads with its sources' gh (PRD R92, R128).
-    codeHosts: [githubCodeHost(() => config.settings.sources)],
-    kindInfo: (kind) => {
-      const plugin = plugins.current.get(kind);
-
-      return plugin === undefined ? undefined : { label: plugin.label, ...(plugin.icon === undefined ? {} : { icon: plugin.icon }) };
-    },
     now: Date.now,
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     newSessionId: () => randomUUID().slice(0, 8),
@@ -220,7 +187,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...(options.codeModeIdleMs === undefined ? {} : { codeModeIdleMs: options.codeModeIdleMs }),
     ...options.deps,
   };
-
   if (deps.codeModeIdleMs !== undefined) {
     deps.log(`Code Mode idle limit: ${deps.codeModeIdleMs} ms`);
   }

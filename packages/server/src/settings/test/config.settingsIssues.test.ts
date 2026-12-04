@@ -1,3 +1,4 @@
+import { BUILT_IN_PLUGINS } from '../../test/sourcePlugins.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -39,8 +40,8 @@ const FORUM: SourcePlugin = {
 };
 
 const PLUGINS = {
-  forum: () => pluginSet([['D:/plugins/forum.js', { plugin: FORUM }]]),
-  broken: () => pluginSet([['D:/plugins/forum.js', { error: 'it could not be loaded: Cannot find module.' }]]),
+  forum: () => pluginSet([['D:/plugins/forum.js', { plugin: FORUM }]], BUILT_IN_PLUGINS),
+  broken: () => pluginSet([['D:/plugins/forum.js', { error: 'it could not be loaded: Cannot find module.' }]], BUILT_IN_PLUGINS),
 };
 
 let temp: ReturnType<typeof tempHome>;
@@ -56,7 +57,7 @@ afterEach(() => {
 describe('settings.json issues with their paths and scopes', () => {
   it.each(CASES.map((entry) => [entry.name, entry]))('gives %s the recorded values, warnings, disabled sources and issues', (_name, entry) => {
     const dir = join(temp.home, '.switchboard');
-    const plugins = entry.plugins === undefined ? pluginSet() : PLUGINS[entry.plugins]();
+    const plugins = entry.plugins === undefined ? pluginSet(undefined, BUILT_IN_PLUGINS) : PLUGINS[entry.plugins]();
     const recorded = entry.recorded ?? {};
 
     mkdirSync(dir, { recursive: true });

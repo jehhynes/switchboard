@@ -18,10 +18,12 @@ npm workspaces, TypeScript strict and Node ≥ 22.13, following Ground Control's
 | `packages/github`, `packages/zoho` | The built-in GitHub and Zoho Desk sources | core |
 | `packages/protocol` | The wire types of the conversation API and the web page's routes, and the declarations of the page stream's events with their payload schemas ([Conversation API](#conversation-api)) | core; conversation types |
 | `packages/web` | The web page's front end and theme, served by the server ([Web page](#web-page)) | protocol; browser-safe core and conversation modules |
-| `packages/server` | The server: polling, flow execution, the loopback HTTP/SSE server, session reports, supervision of the terminal holder, page scopes, the conversation service and the web page's routes | core, the sources, the runners, conversation, protocol, web and holder |
-| `apps/server` | The server's entry point and its commands, bundled as one file, and the standalone build of everything `server.js install` installs | server, holder; the web page's and the browser extension's builds |
+| `packages/server` | The server: polling, flow execution, the loopback HTTP/SSE server, session reports, supervision of the terminal holder, page scopes, the conversation service and the web page's routes | core, the runners, conversation, protocol, web and holder |
+| `apps/server` | The server's composition root and commands, bundled as one file, and the standalone build of everything `server.js install` installs | server, source and code-host implementations, holder; the web page's and the browser extension's builds |
 | `extensions/chrome` | The [browser extension](#browser-extension) for GitHub project boards, embedded link tabs and the web page's Switchboard tab group | browser-safe core modules, the server's extension port |
 | `extensions/firefox` | The Firefox build of `extensions/chrome`, from the same source | `extensions/chrome` |
+
+The server composition root supplies the source plugins and code hosts. Shared server code has no built-in kinds: it loads additional source plugins from settings and gives each code host a reader of the source settings in force, so a reload applies to later reads.
 
 Inside a package, `src` holds its entry and a few shared files at the root and everything else in folders named for the areas of [target-architecture.md](target-architecture.md), such as core's `transitions/` and `db/`, the server's `read-model/` and the web page's `shell/`. A new file goes in the folder of its area. The smallest packages, `protocol`, `zoho`, `holder`, `apps/server` and `extensions/firefox`, have no folders.
 

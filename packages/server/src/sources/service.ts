@@ -2,7 +2,7 @@ import type { FlowEvent, LogLevel, PolledTicket, Settings, Source, SourceSetting
 import { defaultRepository, repoOf, ticketRoot } from '@switchboard/core';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
-import { noKind } from '../settings/config.js';
+import { noKind } from './plugins.js';
 import { listWorktrees } from '../git/worktrees.js';
 import type { Git } from '../git/command.js';
 import { pollResult } from './poll.js';

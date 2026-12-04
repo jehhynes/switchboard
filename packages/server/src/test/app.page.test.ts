@@ -1,3 +1,4 @@
+import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -36,7 +37,7 @@ beforeEach(() => {
 
 /** A server on the test's home whose own close the test may call first, as a server restart does. */
 async function reopened() {
-  const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
+  const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
   const closeOnce = app.close.bind(app);
   let closing: Promise<void> | null = null;
   const close = (): Promise<void> => (closing ??= Promise.resolve(closeOnce()));
@@ -79,7 +80,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
     const other = join(temp.home, 'other');
     mkdirSync(other, { recursive: true });
-    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
     closers.push(() => app.close());
     const page = app.page!.opened(false, false, 'sign-in-a');
     const frames: string[] = [];
@@ -203,7 +204,7 @@ describe('createServerApp', () => {
 
   it("starts the page's New session in this work item… as a new session of the work item it shows, keeping the earlier one (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
-    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
     closers.push(() => app.close());
     const page = app.page!.opened(false, false, 'sign-in-a');
 
@@ -229,7 +230,7 @@ describe('createServerApp', () => {
   it("opens a listed row's link, runs a pool ticket's control and Open in VS Code for the page only as each row offers it now (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const opened: string[] = [];
-    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: (url) => opened.push(url), openCode: (target) => { opened.push(`code ${target}`); } } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: (url) => opened.push(url), openCode: (target) => { opened.push(`code ${target}`); } } });
 
     closers.push(() => app.close());
     app.runtime.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/scratch', start: false });
@@ -273,7 +274,7 @@ describe('createServerApp', () => {
       }
       opened.push(target);
     };
-    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: () => { throw new Error('must not open a URL'); }, openCode } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: () => { throw new Error('must not open a URL'); }, openCode } });
 
     closers.push(() => app.close());
     app.runtime.send({ type: 'adhoc', prompt: 'Fix the $5 badge', repoRoot: 'D:/scratch', start: false });
@@ -379,7 +380,7 @@ describe('createServerApp', () => {
 
   it("runs a row's control by its ID, and refuses one its row does not offer now with not-offered (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
-    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
 
@@ -429,7 +430,7 @@ describe('createServerApp', () => {
 
   it("moves a Ready for review row for the page as a drag does, and refuses a row or a place outside Ready for review (PRD R73)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
-    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
 

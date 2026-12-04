@@ -2,12 +2,12 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { registry } from '@switchboard/core';
-import type { Result, Schema, SourcePlugin } from '@switchboard/core';
-import { githubPlugin } from '@switchboard/github';
-import { zohoPlugin } from '@switchboard/zoho';
+import type { Result, Schema, SourcePlugin, SourceSettings } from '@switchboard/core';
+import { linksIn } from '@switchboard/core/linkKinds';
+import type { LinkKinds } from '@switchboard/core/linkKinds';
+import { findBash } from './bash.js';
 
-/** The plugins every server has. */
-export const BUILT_IN_PLUGINS: readonly SourcePlugin[] = [githubPlugin, zohoPlugin];
+const BASH = findBash(process.platform, process.env);
 
 const KIND = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -103,7 +103,7 @@ export interface PluginSet {
   errors: string[];
 }
 
-export function pluginSet(loaded: ReadonlyArray<[string, Loaded]> = [], initial: readonly SourcePlugin[] = BUILT_IN_PLUGINS): PluginSet {
+export function pluginSet(loaded: ReadonlyArray<[string, Loaded]> = [], initial: readonly SourcePlugin[] = []): PluginSet {
   const plugins = registry<SourcePlugin>();
   const errors: string[] = [];
   for (const plugin of initial) {
@@ -134,9 +134,22 @@ export class PluginRegistry {
   constructor(
     private readonly home = homedir(),
     private readonly importModule: (url: string) => Promise<unknown> = (url) => import(url),
-    private readonly initial: readonly SourcePlugin[] = BUILT_IN_PLUGINS,
+    private readonly initial: readonly SourcePlugin[] = [],
   ) {
     this.current = pluginSet([], initial);
+  }
+
+  /** Builds a source with its registered kind and the server's source ports. */
+  makeSource(name: string, settings: SourceSettings, linkKinds: LinkKinds) {
+    const plugin = this.current.get(settings.kind);
+
+    return plugin === undefined ? { error: noKind(settings.kind, this.current) } : plugin.create(name, settings, { bash: BASH, findLinks: (texts) => linksIn(linkKinds, texts) });
+  }
+
+  kindInfo(kind: string) {
+    const plugin = this.current.get(kind);
+
+    return plugin === undefined ? undefined : { label: plugin.label, ...(plugin.icon === undefined ? {} : { icon: plugin.icon }) };
   }
 
   /** The set `paths` names, importing each path not imported yet. */
@@ -172,4 +185,9 @@ export class PluginRegistry {
       return { error: `it could not be loaded: ${(error as Error).message}` };
     }
   }
+}
+
+/** Why a source has no plugin, with why each plugin the settings name failed to load. */
+export function noKind(kind: string, plugins: PluginSet = pluginSet()): string {
+  return [`Switchboard has no source kind ${kind}.`, ...plugins.errors].join(' ');
 }

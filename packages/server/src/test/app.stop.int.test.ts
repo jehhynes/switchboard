@@ -1,3 +1,4 @@
+import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { Store } from '@switchboard/core';
@@ -27,7 +28,7 @@ describe('stopping the server', () => {
       close.call(this);
     });
 
-    const app = await createServerApp({ linkKinds: LINK_KINDS, home: temp.home, log: () => {}, deps: { exec: noCli }, snapshotWorker: WORKER });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, snapshotWorker: WORKER });
 
     // A change asks the worker for a build, which is still running when the stop begins.
     app.runtime.send({ type: 'adhoc', prompt: 'Build it', repoRoot: 'D:/scratch', start: false });
