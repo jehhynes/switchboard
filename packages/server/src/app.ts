@@ -1,3 +1,4 @@
+import type { RowOperatorEvent } from './read-model/rows.js';
 import type { LogLevel } from '@switchboard/core';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, watch, writeFileSync } from 'node:fs';
@@ -103,7 +104,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** An operator event from a page's row control. The core validates its target and refuses what does not apply; a snooze names its wake time or null. */
-export function parseAction(body: unknown): FlowEvent | null {
+export function parseAction(body: RowOperatorEvent | Extract<FlowEvent, { type: 'adhoc' }> | Extract<FlowEvent, { type: 'run-schedule' }>): FlowEvent | null {
   if (!isRecord(body) || !OPERATOR_EVENTS.has(String(body['type']))) {
     return null;
   }
@@ -115,10 +116,10 @@ export function parseAction(body: unknown): FlowEvent | null {
   if (body['type'] === 'comment') {
     const { workItemId, text } = body;
 
-    return Number.isInteger(workItemId) && typeof text === 'string' ? { type: 'comment', workItemId: workItemId as number, text } : null;
+    return Number.isInteger(workItemId) && typeof text === 'string' ? { type: 'comment', workItemId, text } : null;
   }
 
-  if ((body['type'] === 'start' || body['type'] === 'pick') && ((body['guidance'] != null && typeof body['guidance'] !== 'string') || (body['playbook'] != null && typeof body['playbook'] !== 'string') || (body['prompt'] != null && typeof body['prompt'] !== 'string'))) {
+  if ((body['type'] === 'start' || body['type'] === 'pick') && ((body['guidance'] != null && typeof body['guidance'] !== 'string') || (body['playbook'] != null && typeof body['playbook'] !== 'string') || ('prompt' in body && body.prompt != null && typeof body.prompt !== 'string'))) {
     return null;
   }
 
@@ -129,10 +130,14 @@ export function parseAction(body: unknown): FlowEvent | null {
   if (body['type'] === 'move') {
     const { workItemId, after } = body;
 
-    return Number.isInteger(workItemId) && (after === null || Number.isInteger(after)) ? { type: 'move', workItemId: workItemId as number, after: after as number | null } : null;
+    return Number.isInteger(workItemId) && (after === null || Number.isInteger(after)) ? { type: 'move', workItemId, after } : null;
   }
 
-  return body as unknown as FlowEvent;
+  if (body.type === 'snooze') {
+    return body.until === undefined ? null : { ...body, until: body.until };
+  }
+
+  return body;
 }
 
 /** Why New session lists no provider: none of the registered providers' CLIs is found, as "Neither Claude nor Codex is installed.". */

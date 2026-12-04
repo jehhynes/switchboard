@@ -25,6 +25,8 @@ import {
   limitTexts,
   limitTime,
 } from '../rows.js';
+import type { Control } from '../rows.js';
+import type { ListRow } from '../listView.js';
 import type { WorkItemView } from '../../runtime.js';
 import { item, NOW, pool, session, snapshot, triage } from '../../test/viewFixtures.js';
 
@@ -598,3 +600,12 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
     expect(waitTexts(item(1, { status: 'queued', waits: [{ kind: 'limit', provider: 'gemini', until: RESET }] }))[0]!.title).toContain('A gemini session stopped at a usage limit, so new gemini sessions wait');
   });
 });
+
+// Row controls may offer operator events, never events reported by a session.
+const sessionEvent = { type: 'session-started', sessionId: 's1', nativeSessionId: null, shortId: 's1' } as const;
+// @ts-expect-error A control cannot dispatch a session event.
+const invalidControl: Control = { label: 'Start', icon: 'play', message: { type: 'action', action: sessionEvent } };
+// @ts-expect-error A projected row cannot dispatch a session event.
+const invalidRowControl: ListRow['controls'][number] = { id: 'start', label: 'Start', glyph: '', action: sessionEvent };
+void invalidControl;
+void invalidRowControl;

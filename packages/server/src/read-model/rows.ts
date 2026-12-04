@@ -1,5 +1,5 @@
 import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, ownPrompt, retries, reviewOrder, triageLabel, turnOf, waitsOnPermission, waitsOnQuestion, waitsToStart } from '@switchboard/core/group';
-import type { TicketBlocker } from '@switchboard/core';
+import type { FlowEvent, TicketBlocker } from '@switchboard/core';
 import { folderKey, isAdhocSource, isScheduleSource } from '@switchboard/core/builtInSources';
 import type { RowActionId } from '@switchboard/core/rowRoutes';
 import { waitsOnLimit } from '@switchboard/core/limit';
@@ -60,13 +60,23 @@ export const CONTROL_GLYPHS = {
 /** A codicon name a control may use; a new one needs its glyph in `CONTROL_GLYPHS`, or the build fails. */
 export type ControlIcon = keyof typeof CONTROL_GLYPHS;
 
+/** Operator events offered by row controls, before the page fills required input. */
+export type RowOperatorEvent =
+  | Extract<FlowEvent, { type: 'start' | 'approve' | 'mark-done' | 'reopen' | 'retry' | 'stop' | 'delete' | 'pick' | 'retriage-pool' | 'restore' | 'move' | 'reset-position' }>
+  | (Omit<Extract<FlowEvent, { type: 'snooze' }>, 'until'> & { until?: number | null })
+  | (Omit<Extract<FlowEvent, { type: 'comment' }>, 'text'> & { text?: string });
+
+type ControlMessage =
+  | { type: 'action'; action: RowOperatorEvent }
+  | ({ type: 'copy' | 'changes' | 'terminal' | 'history'; action?: never } & Record<string, unknown>);
+
 export interface Control {
   /** The ID the page runs the control by, which every control whose message is a flow action has; its label is presentation. */
   id?: RowActionId;
   label: string;
   icon: ControlIcon;
   /** The message the button posts. */
-  message: Record<string, unknown>;
+  message: ControlMessage;
   /** A question the page asks before it runs the control, with its detail and the label of the button that goes ahead. */
   confirm?: { question: string; detail: string; action: string };
   /**
@@ -87,7 +97,7 @@ export interface InputChoice {
  * Start with guidance…: Start, after the page asks for guidance that the task session's prompt ends with (PRD R77), and for the playbook when
  * there is another to choose (PRD R35).
  */
-function guidedStart(message: Record<string, unknown>, playbook: string | null, playbooks: string[]): Control {
+function guidedStart(message: ControlMessage, playbook: string | null, playbooks: string[]): Control {
   const choice = playbook !== null && playbooks.length > 1 ? { choice: { field: 'playbook', label: 'Playbook', value: playbook, values: playbooks } } : {};
   const input = { question: 'Start with guidance', detail: "Switchboard adds your guidance to the end of the session's prompt.", field: 'guidance', action: 'Start', ...choice };
 
@@ -95,7 +105,7 @@ function guidedStart(message: Record<string, unknown>, playbook: string | null, 
 }
 
 /** Start with prompt…: Start, after the operator reads and edits the prompt of an ad-hoc or task work item, which later starts keep (PRD R77). */
-function promptedStart(message: Record<string, unknown>, prompt: string): Control {
+function promptedStart(message: ControlMessage, prompt: string): Control {
   const input = { question: 'Start with prompt', detail: 'The session runs this prompt. Switchboard keeps your changes for later starts.', field: 'prompt', action: 'Start', text: prompt };
 
   return { id: 'start-with-prompt', label: 'Start with prompt…', icon: 'edit', message, input };
@@ -150,7 +160,7 @@ export function mainTitle(item: WorkItemView, control: Control): string {
 export function controlsOf(item: WorkItemView): Control[] {
   const controls: Control[] = [];
   const session = activeSession(item);
-  const action = (type: string) => ({ type: 'action', action: { type, workItemId: item.id } });
+  const action = (type: 'start' | 'approve' | 'stop' | 'retry' | 'mark-done' | 'reopen' | 'delete'): ControlMessage => ({ type: 'action', action: { type, workItemId: item.id } });
 
   if (item.status === 'unstarted') {
     const prompt = ownPrompt(item);
@@ -226,7 +236,7 @@ function deleteConfirm(item: WorkItemView, stops: boolean): NonNullable<Control[
  * terminal on its native ID, which the server runs; else its CLI's resume once it has ended (mechanics M31). Null while a registered session lives in
  * the operator's own window (PRD R81).
  */
-export function terminalCommand(item: WorkItemView): Record<string, unknown> | null {
+export function terminalCommand(item: WorkItemView): (Record<string, unknown> & { type: 'terminal' }) | null {
   const latest = item.sessions.at(-1) ?? null;
   const session = activeSession(item);
   const name = shownKey(item.ticket, undefined);
@@ -255,7 +265,7 @@ export function terminalCommand(item: WorkItemView): Record<string, unknown> | n
  * A Code Mode session's attach terminal (PRD R95), which runs `server.js attach <Switchboard session ID>` and resumes an ended session; the
  * Switchboard session ID, unlike the Claude one, survives `/clear`, `/branch` and `/resume`.
  */
-export function attachTerminal(ticket: { source: string; sourceKey: string; repoRoot?: string }, session: Pick<ShownSession, 'id' | 'provider' | 'cwd' | 'shortId' | 'view'>): Record<string, unknown> {
+export function attachTerminal(ticket: { source: string; sourceKey: string; repoRoot?: string }, session: Pick<ShownSession, 'id' | 'provider' | 'cwd' | 'shortId' | 'view'>): Record<string, unknown> & { type: 'terminal' } {
   return { type: 'terminal', provider: session.provider, sessionId: session.id, cwd: session.cwd, name: shownKey(ticket, undefined), shortId: session.shortId, active: false, ...session.view.terminalFields };
 }
 
@@ -265,7 +275,7 @@ export function attachTerminal(ticket: { source: string; sourceKey: string; repo
  */
 export function moveControls(item: WorkItemView, order: number[]): Control[] {
   const index = order.indexOf(item.id);
-  const move = (after: number | null) => ({ type: 'action', action: { type: 'move', workItemId: item.id, after } });
+  const move = (after: number | null): ControlMessage => ({ type: 'action', action: { type: 'move', workItemId: item.id, after } });
   const controls: Control[] = [];
 
   if (index < 0) {
@@ -294,7 +304,7 @@ export function moveControls(item: WorkItemView, order: number[]): Control[] {
  */
 export function poolControls(entry: PoolView): { main: Control | null; controls: Control[] } {
   const { ticket, triage } = entry;
-  const pickMessage = { type: 'action', action: { type: 'pick', ticketId: ticket.id } };
+  const pickMessage: ControlMessage = { type: 'action', action: { type: 'pick', ticketId: ticket.id } };
   const pick: Control = { id: 'start', label: 'Start', icon: 'play', message: pickMessage };
   const again: Control = { id: 'triage-again', label: 'Triage again', icon: 'search', message: { type: 'action', action: { type: 'retriage-pool', ticketId: ticket.id } } };
   const main = triage?.error != null ? again : triage?.playbook != null ? pick : null;

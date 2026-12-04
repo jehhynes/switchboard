@@ -1,4 +1,5 @@
 import type { ListRow } from '../read-model/listView.js';
+import type { RowOperatorEvent } from '../read-model/rows.js';
 import { CONTROL_GLYPHS } from '../read-model/rows.js';
 import { REFUSAL } from '@switchboard/core/route';
 import type { RefusalCode } from '@switchboard/core/route';
@@ -88,7 +89,7 @@ const NOT_OFFERED = 'This work item can no longer do that.';
  * control names; why not when the row does not offer it now (`not-offered`) or the answer does not do (a text or a changed choice is needed,
  * and a choice must be one offered).
  */
-export function pageActionEvent(row: Pick<ListRow, 'controls' | 'main' | 'ticket'>, name: ControlName, extra: PageActionExtra): { event: Record<string, unknown> } | { refused: string; code?: RefusalCode } {
+export function pageActionEvent(row: Pick<ListRow, 'controls' | 'main' | 'ticket'>, name: ControlName, extra: PageActionExtra): { event: RowOperatorEvent } | { refused: string; code?: RefusalCode } {
   const offered = pageActions(row).find((one) => one.id === name.id);
 
   if (offered === undefined) {
@@ -97,7 +98,7 @@ export function pageActionEvent(row: Pick<ListRow, 'controls' | 'main' | 'ticket
 
   const control = row.controls.find((one) => one.id === offered.id)!;
 
-  if (offered.action === 'snooze') {
+  if (control.action.type === 'snooze') {
     return { event: { ...control.action, until: extra.until, ...(extra.comment === null ? {} : { comment: extra.comment }) } };
   }
 

@@ -26,12 +26,13 @@ describe('pageActions', () => {
   });
 
   it("builds the action from the row's own control, adds only Snooze's wake time and comment, and refuses one the row does not offer", () => {
-    const row = rowOf(item(1, { status: 'unstarted' }));
+    const workItem = item(1, { status: 'unstarted' });
+    const row = rowOf(workItem);
 
     const none = { refused: 'This work item can no longer do that.', code: 'not-offered' };
 
     expect(pageActionEvent(row, { id: 'start' }, { until: 5, comment: 'x', text: 'ignored' })).toEqual({ event: { type: 'start', workItemId: 1 } });
-    expect(pageActionEvent(row, { id: 'snooze' }, { until: 5, comment: 'later' })).toEqual({ event: { type: 'snooze', ticketId: row.controls.find((one) => one.label === 'Snooze…')!.action['ticketId'], until: 5, comment: 'later' } });
+    expect(pageActionEvent(row, { id: 'snooze' }, { until: 5, comment: 'later' })).toEqual({ event: { type: 'snooze', ticketId: workItem.ticket.id, until: 5, comment: 'later' } });
     expect((pageActionEvent(row, { id: 'snooze' }, { until: null, comment: null }) as { event: object }).event).not.toHaveProperty('comment');
     expect(pageActionEvent(row, { id: 'approve' }, { until: null, comment: null })).toEqual(none);
     expect(pageActionEvent(row, { id: 'reopen' }, { until: null, comment: null })).toEqual(none);

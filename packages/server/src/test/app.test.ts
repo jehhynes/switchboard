@@ -6,7 +6,7 @@ import { Store } from '@switchboard/core';
 import type { Issue, SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Paused } from '../activity.js';
-import { claudeUsageOnce, createServerApp, noneInstalled, parseAction } from '../app.js';
+import { claudeUsageOnce, createServerApp, noneInstalled, parseAction as parseOperatorAction } from '../app.js';
 import { parseReport } from '../routes/controlRoutes.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
@@ -30,6 +30,12 @@ vi.mock('../alerts/systemAlerts.js', () => ({ systemNotifier: () => ({ notify: (
 beforeEach(() => {
   systemAlerts.length = 0;
 });
+
+// Exercises the parser's existing runtime refusals with deliberately malformed inputs.
+function parseAction(body: unknown) {
+  // @ts-expect-error Production callers supply typed operator events.
+  return parseOperatorAction(body);
+}
 
 describe('parseReport and reportBody', () => {
   it('parses handled registration and conditional release, refusing missing values', () => {

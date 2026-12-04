@@ -46,7 +46,7 @@ import {
   limitTexts,
   blockerTexts,
 } from './rows.js';
-import type { Control, RepoKeys, RowGroup } from './rows.js';
+import type { Control, RepoKeys, RowGroup, RowOperatorEvent } from './rows.js';
 import type { PoolView, Snapshot, WorkItemView } from '../runtime.js';
 
 /** A piece of a row's third line: its text, its tooltip, and `warning` or `error` to colour it. */
@@ -151,7 +151,7 @@ export interface ListRow {
     id: RowActionId;
     label: string;
     glyph: string;
-    action: Record<string, unknown>;
+    action: RowOperatorEvent;
     confirm?: { question: string; detail: string; action: string };
     input?: NonNullable<Control['input']>;
   }[];
@@ -562,7 +562,7 @@ function serverControls(controls: Control[]): ListRow['controls'] {
             id: control.id,
             label: control.label,
             glyph: CONTROL_GLYPHS[control.icon],
-            action: control.message['action'] as Record<string, unknown>,
+            action: control.message.action,
             ...(control.confirm === undefined ? {} : { confirm: control.confirm }),
             ...(control.input === undefined ? {} : { input: control.input }),
           },
