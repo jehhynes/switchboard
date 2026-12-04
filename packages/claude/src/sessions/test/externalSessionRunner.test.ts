@@ -94,7 +94,7 @@ describe('ExternalSessionRunner', () => {
       await transcripts();
       const exec = vi.fn<Exec>().mockResolvedValue(ran({ stdout: JSON.stringify([fork]) }));
 
-      expect(await runner(exec).observe([session({ state: 'ended' })])).toEqual({ sessions: [], forks: [{ sessionId: 's1', nativeSessionId: FORK, shortId: '9e8d7c6b', state: 'idle', detail: null }] });
+      expect(await runner(exec).observe([session({ state: 'ended' })])).toEqual({ sessions: [], forks: [{ sessionId: 's1', nativeSessionId: FORK, shortId: '9e8d7c6b', state: 'idle', detail: null, held: false }] });
     });
 
     it('tells how a copy relates to the session, and finds the session a fork belongs to', async () => {

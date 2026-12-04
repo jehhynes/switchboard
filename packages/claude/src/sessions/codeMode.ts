@@ -3,7 +3,7 @@ import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, re
 import { isAbsolute, join } from 'node:path';
 import { ARTIFACTS_ENV, artifactsDir, START_PROMPT } from '@switchboard/core';
 import { PERMISSION_MODES } from '../settings.js';
-import type { LiveState, StopReason, MarkerReading, ObservedFork, ObservedSession, PermissionMode, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult } from '@switchboard/core';
+import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, PermissionMode, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult } from '@switchboard/core';
 import { HolderError, killTree, processTable } from '@switchboard/holder';
 import type { ProcessRow, SessionEntry, SpawnRequest, TerminalOwner } from '@switchboard/holder';
 import { executableDirOnPath } from '@switchboard/core';
@@ -675,7 +675,7 @@ export class CodeModeRunner implements SessionRunner {
    * SessionStart with source clear, fork or resume under another session ID is the held process changing its ID (mechanics M73), reported as a
    * fork. A Code Mode session started waiting on a prompt is checked for Code Mode when its first marker arrives.
    */
-  async observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; forks: ObservedFork[]; gone?: true; idle: string[]; idleSince?: Record<string, number> } | { error: string }> {
+  async observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; forks: IdentityChange[]; gone?: true; idle: string[]; idleSince?: Record<string, number> } | { error: string }> {
     const found = await this.deps.holder(false);
 
     if ('gone' in found) {
@@ -696,7 +696,7 @@ export class CodeModeRunner implements SessionRunner {
 
     const markers = this.markerMap();
     const observed: ObservedSession[] = [];
-    const forks: ObservedFork[] = [];
+    const forks: IdentityChange[] = [];
     const idle: string[] = [];
     const idleSinces: Record<string, number> = {};
     const now = this.deps.now();
@@ -728,7 +728,7 @@ export class CodeModeRunner implements SessionRunner {
       const moved = candidates.length === 0 ? undefined : await this.confirmed(candidates, entry);
 
       if (moved !== undefined) {
-        forks.push({ sessionId: session.id, nativeSessionId: moved.sessionId, shortId: moved.sessionId.slice(0, 8), ...(heldState(moved, session.promptless === true) ?? { state: 'running', detail: null }) });
+        forks.push({ sessionId: session.id, nativeSessionId: moved.sessionId, shortId: moved.sessionId.slice(0, 8), ...(heldState(moved, session.promptless === true) ?? { state: 'running', detail: null }), held: true });
       }
 
       if (marker !== undefined && session.stateDetail === START_PROMPT && session.withoutCodeMode !== true) {

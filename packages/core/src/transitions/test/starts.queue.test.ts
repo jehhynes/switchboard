@@ -84,7 +84,7 @@ describe('queueWaits', () => {
     expect(h.status(1)).toBe('queued');
     expect(waitsOf(h, 1)).toEqual([{ kind: 'session', sessionId: first, shortId: 'a9d3f95b', ownItem: true, playbook: null }]);
 
-    const next = only(h.act({ type: 'marker', sessionId: first, state: 'idle', detail: null }), 'start-session');
+    const next = only(h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null }), 'start-session');
     expect(next).toMatchObject({ workItemId: 1, prompt: expect.stringContaining('/publish') });
   });
 

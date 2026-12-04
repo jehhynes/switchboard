@@ -20,7 +20,7 @@ function ready(h: Harness, key: string, id: number): string {
   const session = running(h, key, id);
 
   h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
-  h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+  h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
   h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
 
   return session;
@@ -45,17 +45,17 @@ describe('readyAt (PRD R27)', () => {
     expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', readyAt: T0 + HOUR });
 
     // Resumed with a question, the run keeps its approval until its turn ends, without moving readyAt.
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.now = T0 + 2 * HOUR;
-    h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     expect(h.item(1)).toMatchObject({ status: 'running', readyAt: T0 + HOUR });
     expect(h.approval(1)).toMatchObject({ state: 'pending' });
     expect(groupOfItem(h, 1)).toBe('review');
-    h.act({ type: 'marker', sessionId: session, state: 'waiting', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'waiting', detail: null });
     expect(groupOfItem(h, 1)).toBe('review');
     expect(h.item(1)).toMatchObject({ status: 'running', readyAt: T0 + HOUR });
     expect(h.approval(1)).toMatchObject({ state: 'pending' });
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', readyAt: T0 + HOUR });
 
     h.act({ type: 'snooze', ticketId: 1, until: null });

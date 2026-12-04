@@ -13,6 +13,7 @@ export function claudeView(session: Session): ProviderSessionView {
   return {
     displayId: session.shortId,
     held,
+    keptBetweenTurns: session.codeMode === true,
     ...(held ? { console: CLAUDE_TERMINAL } : {}),
     terminal: held ? 'attach' : null,
     terminalFields: held ? { codeMode: true } : {},

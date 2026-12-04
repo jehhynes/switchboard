@@ -19,9 +19,9 @@ function developed(h: Harness): { setup: string; task: string } {
   h.report(setup, { kind: 'worktree', path: 'D:/git/widgets-wt/15619', branch: '15619-fix' });
   h.report(setup, { kind: 'done' });
 
-  const task = h.started(only(h.act({ type: 'marker', sessionId: setup, state: 'idle', detail: null }), 'start-session'), 'task1234');
+  const task = h.started(only(h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null }), 'start-session'), 'task1234');
 
-  h.act({ type: 'marker', sessionId: task, state: 'idle', detail: null });
+  h.act({ type: 'state-observed', sessionId: task, state: 'idle', detail: null });
 
   return { setup, task };
 }
@@ -71,9 +71,9 @@ describe("New session in this work item… in a work item (architecture.md § We
 
     expect(h.send({ type: 'item-session', workItemId: 1, prompt: '   ' })).toEqual({ actions: [], refused: 'Write the first message of the new conversation.' });
 
-    h.act({ type: 'marker', sessionId: task, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: task, state: 'running', detail: null });
     expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Hi' })).toEqual({ actions: [], refused: IN_TURN });
-    h.act({ type: 'marker', sessionId: task, state: 'waiting', detail: null });
+    h.act({ type: 'state-observed', sessionId: task, state: 'waiting', detail: null });
     expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Hi' }).refused).toBe(IN_TURN);
     expect(h.store.sessions.sessionsFor(1)).toHaveLength(2);
 

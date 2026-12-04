@@ -1,5 +1,5 @@
 import { statSync } from 'node:fs';
-import { QUESTION_CARD } from '@switchboard/core';
+import { MESSAGES, QUESTION_CARD } from '@switchboard/core';
 import type { FlowEvent, LimitReading, MarkerReading, Session, SessionRunner } from '@switchboard/core';
 import { markerPass } from '../hooks/install.js';
 import { readTranscriptLimit } from '../usage/limit.js';
@@ -24,7 +24,7 @@ export interface ClaudeSignalPorts {
   onHolderGone(listener: () => void): void;
   /** The held session's screen, with when a terminal attached to it last typed a key, which the server's own typing never sets; null when the holder cannot tell. */
   screen(sessionId: string): Promise<{ keyAt?: number | null } | null>;
-  send(event: Extract<FlowEvent, { type: 'marker' | 'limit-found' | 'holder-lost' }>): void;
+  send(event: Extract<FlowEvent, { type: 'state-observed' | 'limit-found' | 'session-ended' }>): void;
   now(): number;
   log(line: string): void;
 }
@@ -47,7 +47,7 @@ export class ClaudeSignals {
     ports.onHolderGone(() => this.#holderGone());
   }
 
-  /** Sends a marker event for each live session whose marker shows another state; both runners' markers come from one read of the folder. */
+  /** Sends the state of each live session whose marker shows another state; both runners' markers come from one read of the folder. */
   read(): void {
     markerPass(() => this.#read());
   }
@@ -101,7 +101,7 @@ export class ClaudeSignals {
       if (observed !== null && !card && session.state !== 'starting' && (observed.state !== session.state || observed.detail !== session.stateDetail)) {
         const limit = observed.state === 'idle' || (observed.state === 'failed' && observed.detail === 'rate_limit') ? this.#transcriptLimit(session, true) : null;
 
-        this.ports.send({ type: 'marker', sessionId: session.id, ...observed, ...(limit === null ? {} : { limit }) });
+        this.ports.send({ type: 'state-observed', sessionId: session.id, ...observed, ...(limit === null ? {} : { limit }) });
       } else if (session.state === 'idle' || session.state === 'failed') {
         // Each turn end is read at least once after a server start, so a limit a stopped server had not read yet is found.
         const turn = `${session.id} ${session.launchId ?? ''} ${session.stateAt}`;
@@ -177,7 +177,7 @@ export class ClaudeSignals {
     for (const session of this.ports.active()) {
       if (session.codeMode === true && session.state !== 'starting') {
         this.ports.log(`session ${session.id} ended: the terminal holder stopped`);
-        this.ports.send({ type: 'holder-lost', sessionId: session.id });
+        this.ports.send({ type: 'session-ended', sessionId: session.id, cause: MESSAGES.holderStopped });
       }
     }
   }

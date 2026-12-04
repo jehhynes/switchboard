@@ -8,7 +8,7 @@ const zone = process.env['TZ'];
 process.env['TZ'] = 'America/New_York';
 
 const { Store, handle, parsePlaybook, parseSettings, reportTools } = await import('@switchboard/core');
-const { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget } = await import('@switchboard/claude');
+const { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } = await import('@switchboard/claude');
 const { BUILT_IN_PROVIDERS } = await import('../../runtime.js');
 const { historyView } = await import('../history.js');
 const { listView } = await import('../listView.js');
@@ -74,7 +74,7 @@ class Run {
 
   send(event: FlowEvent): void {
     this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, newUuid: () => 'uuid', prepare: () => claudeLaunch(this.settings, () => 'uuid'), stopTarget: claudeStopTarget, providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, prepare: () => claudeLaunch(this.settings, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }),
     );
     this.now += MINUTE;
   }

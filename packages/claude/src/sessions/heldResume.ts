@@ -56,7 +56,7 @@ export interface HeldResumePorts {
   /** Follows the session's conversation from the transcript's end. */
   followFrom(sessionId: string, transcript: string, offset: number): void;
   /** Tells the flow the session's resume starts, or that it is held again under a launch. */
-  send(event: Extract<FlowEvent, { type: 'held-resuming' | 'held-resumed' }>): void;
+  send(event: Extract<FlowEvent, { type: 'resuming' | 'resumed' }>): void;
   /** Runs an attach as an operation the server's restart waits for. */
   run<T>(work: () => Promise<T>): Promise<T>;
   log(line: string, level?: 'warn'): void;
@@ -200,7 +200,7 @@ export class HeldResume {
     if (session?.codeMode === true && session.state === 'ended' && session.launchId != null && !this.ports.lanes.isResuming(sessionId)) {
       this.ports.log(`session ${sessionId} is live in the terminal holder under launch ${session.launchId}; holding it again`);
       this.ports.guard(sessionId, null);
-      this.ports.send({ type: 'held-resumed', sessionId, launchId: session.launchId });
+      this.ports.send({ type: 'resumed', sessionId, launchId: session.launchId });
     }
   }
 
@@ -264,7 +264,8 @@ export class HeldResume {
         this.ports.followFrom(sessionId, adopted.transcript, transcriptEnd(adopted.transcript));
       }
 
-      this.ports.send({ type: 'held-resuming', sessionId, launchId, ...(adopted === null ? {} : { adopt: { codeMode: adopted.codeMode } }) });
+      // An adopted session becomes held as its resume starts, in Code Mode only when it ran in it (PRD R81).
+      this.ports.send({ type: 'resuming', sessionId, launchId, ...(adopted === null ? {} : { launch: { codeMode: true, withoutCodeMode: !adopted.codeMode } }) });
 
       // A roster read during the adopted session's checks may have found it running again, so the flow did not hold it.
       const held = this.ports.session(sessionId);
@@ -313,7 +314,7 @@ export class HeldResume {
       }
 
       this.ports.guard(sessionId, null);
-      this.ports.send({ type: 'held-resumed', sessionId, launchId: resumed.launchId });
+      this.ports.send({ type: 'resumed', sessionId, launchId: resumed.launchId });
 
       return answer();
     });

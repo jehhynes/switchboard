@@ -41,13 +41,13 @@ describe('limits and the one-session-in-a-turn rule', () => {
     h.triaged(triages[1], 'support:defect');
     h.triaged(triages[2], 'support:defect');
 
-    expect(h.act({ type: 'marker', sessionId: first, state: 'running', detail: null })).toEqual([]);
+    expect(h.act({ type: 'state-observed', sessionId: first, state: 'running', detail: null })).toEqual([]);
 
-    const second = only(h.act({ type: 'marker', sessionId: first, state: 'waiting', detail: null }), 'start-session');
+    const second = only(h.act({ type: 'state-observed', sessionId: first, state: 'waiting', detail: null }), 'start-session');
     expect(second.workItemId).toBe(2);
     h.started(second);
 
-    expect(h.act({ type: 'marker', sessionId: first, state: 'running', detail: null })).toEqual([]);
+    expect(h.act({ type: 'state-observed', sessionId: first, state: 'running', detail: null })).toEqual([]);
     expect(h.act({ type: 'roster', sessions: [{ sessionId: first, state: 'running', detail: null }] })).toEqual([]);
     expect([1, 2, 3].map((id) => h.status(id))).toEqual(['running', 'blocked', 'queued']);
 
@@ -68,11 +68,11 @@ describe('limits and the one-session-in-a-turn rule', () => {
     h.started(second);
 
     // The operator resumes the first session, so it takes a slot again while the second session ends.
-    h.act({ type: 'marker', sessionId: first, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: first, state: 'running', detail: null });
     expect(h.act({ type: 'roster', sessions: [{ sessionId: first, state: 'running', detail: null, interactive: true }] })).toEqual([]);
     expect([1, 2, 3].map((id) => h.status(id))).toEqual(['running', 'blocked', 'queued']);
 
-    const third = only(h.act({ type: 'marker', sessionId: first, state: 'failed', detail: 'api' }), 'start-session');
+    const third = only(h.act({ type: 'state-observed', sessionId: first, state: 'failed', detail: 'api' }), 'start-session');
     expect(third.workItemId).toBe(3);
   });
 
@@ -112,7 +112,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
 
     h.report(setup, { kind: 'worktree', path: 'D:/wt/1', branch: null });
     h.report(setup, { kind: 'done' });
-    const task = only(h.act({ type: 'marker', sessionId: setup, state: 'idle', detail: null }), 'start-session');
+    const task = only(h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null }), 'start-session');
     expect(task).toMatchObject({ workItemId: 1, kind: 'task' });
     expect(h.status(2)).toBe('queued');
   });
@@ -129,7 +129,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
     expect(h.store.work.workItem(2)).toBeNull();
     expect(h.item(1).unassignedAt).toBeNull();
 
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'The session finished its turn without reporting done.', warning: null });
   });
 
@@ -145,13 +145,13 @@ describe('limits and the one-session-in-a-turn rule', () => {
     expect(h.status(2)).toBe('queued');
 
     // The turn's end starts it, before the release stops the earlier session.
-    const actions = h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    const actions = h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     expect(actions.find((action) => action.type === 'start-session')).toMatchObject({ workItemId: 2 });
   });
 
   it('finishes a deferred unassignment without a warning when the session ends its turn, fails to start, or is stopped', () => {
     const cases: [string, (h: Harness, session: string) => void][] = [
-      ['idle', (h, s) => h.act({ type: 'marker', sessionId: s, state: 'idle', detail: null })],
+      ['idle', (h, s) => h.act({ type: 'state-observed', sessionId: s, state: 'idle', detail: null })],
       ['ended', (h) => h.act({ type: 'roster', sessions: [] })],
       ['start failed', (h, s) => h.act({ type: 'session-start-failed', sessionId: s, message: 'x' })],
       ['stopped', (h, s) => h.act({ type: 'stop-succeeded', sessionId: s, reason: 'operator' })],
@@ -514,19 +514,19 @@ describe('registered sessions (PRD R81)', () => {
     expect(h.store.sessions.session('s1')).toMatchObject({ registered: true, codeMode: false });
 
     // While it runs in the operator's window, or without an adopting resume, nothing changes.
-    h.act({ type: 'held-resuming', sessionId: 's1', launchId: 'l1', adopt: { codeMode: false } });
+    h.act({ type: 'resuming', sessionId: 's1', launchId: 'l1', launch: { codeMode: true, withoutCodeMode: true } });
     expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: false, launchId: null });
 
     h.act({ type: 'roster', sessions: [] });
     expect(resumesHeld(h.store.sessions.session('s1')!)).toBe(true);
-    h.act({ type: 'held-resuming', sessionId: 's1', launchId: 'l1' });
+    h.act({ type: 'resuming', sessionId: 's1', launchId: 'l1' });
     expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: false, launchId: null });
 
-    h.act({ type: 'held-resuming', sessionId: 's1', launchId: 'l2', adopt: { codeMode: false } });
+    h.act({ type: 'resuming', sessionId: 's1', launchId: 'l2', launch: { codeMode: true, withoutCodeMode: true } });
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', codeMode: true, withoutCodeMode: true, launchId: 'l2' });
     expect(resumesHeld(h.store.sessions.session('s1')!)).toBe(false);
 
-    h.act({ type: 'held-resumed', sessionId: 's1', launchId: 'l2' });
+    h.act({ type: 'resumed', sessionId: 's1', launchId: 'l2' });
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, endedAt: null, launchId: 'l2' });
   });
 
@@ -535,15 +535,15 @@ describe('registered sessions (PRD R81)', () => {
     register(h);
     h.act({ type: 'roster', sessions: [] });
 
-    h.act({ type: 'held-resuming', sessionId: 's1', launchId: 'l1', adopt: { codeMode: true } });
+    h.act({ type: 'resuming', sessionId: 's1', launchId: 'l1', launch: { codeMode: true, withoutCodeMode: false } });
     expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: true, withoutCodeMode: false, launchId: 'l1' });
 
     h.store.sessions.updateSession('s1', { registered: false, codeMode: false });
-    h.act({ type: 'held-resuming', sessionId: 's1', launchId: 'l2', adopt: { codeMode: false } });
+    h.act({ type: 'resuming', sessionId: 's1', launchId: 'l2', launch: { codeMode: true, withoutCodeMode: true } });
     expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: true, withoutCodeMode: true, launchId: 'l2' });
 
     h.store.sessions.updateSession('s1', { codeMode: false, provider: 'codex' });
-    h.act({ type: 'held-resuming', sessionId: 's1', launchId: 'l3', adopt: { codeMode: true } });
+    h.act({ type: 'resuming', sessionId: 's1', launchId: 'l3', launch: { codeMode: true, withoutCodeMode: false } });
     expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: false, launchId: 'l2' });
   });
 
@@ -676,7 +676,7 @@ describe('ticket reports (PRD R83)', () => {
     const first = k.started(only(k.act({ type: 'adhoc', prompt: 'Explore snapshots', repoRoot: 'D:/git/widgets', start: true }), 'start-session'));
     // Approve starts a second session, the work item's latest.
     k.report(first, { kind: 'approval', prompt: '/ship', summary: null, report: null });
-    k.act({ type: 'marker', sessionId: first, state: 'idle', detail: null });
+    k.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null });
     k.act({ type: 'stop-succeeded', sessionId: first, reason: 'release' });
     k.started(only(k.act({ type: 'approve', workItemId: 1 }), 'start-session'));
     expect(k.store.sessions.sessionsFor(1)).toHaveLength(2);
@@ -763,11 +763,11 @@ describe('in-queue times (PRD R27)', () => {
 
     // A status that stays the same keeps its time.
     h.now = T0 + 3_000;
-    h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     expect(h.item(1)).toMatchObject({ statusAt: T0 + 2_000, runStartedAt: T0 + 2_000 });
 
     h.now = T0 + 4_000;
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     expect(h.item(1)).toMatchObject({ status: 'blocked', statusAt: T0 + 4_000, runStartedAt: T0 + 2_000 });
 
     h.now = T0 + 5_000;
@@ -843,8 +843,8 @@ describe('release in progress (PRD R39)', () => {
     const two = h.started(only(h.triaged(second, 'support:defect'), 'start-session'), 'abc00002');
 
     for (const session of [one, two]) {
-      h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
-      h.act({ type: 'held-idle', sessionId: session });
+      h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+      h.act({ type: 'idle-release', sessionId: session });
       h.act({ type: 'stop-failed', sessionId: session, reason: 'release', message: 'busy' });
       expect(h.store.sessions.session(session)).toMatchObject({ state: 'idle', released: false, releasing: false });
     }
@@ -860,7 +860,7 @@ describe('release in progress (PRD R39)', () => {
     const [triage] = h.poll(issue('1'));
     const session = h.started(only(h.triaged(triage, 'support:defect'), 'start-session'));
 
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
     expect(h.store.sessions.session(session)).toMatchObject({ state: 'ended', releasing: false });
   });

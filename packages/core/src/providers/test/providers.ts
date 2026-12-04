@@ -30,6 +30,7 @@ export const providerSettings = (id: string) => PROVIDERS.find(([one]) => one ==
 const stubView = (session: Session): ProviderSessionView => ({
   displayId: session.shortId,
   held: true,
+  keptBetweenTurns: false,
   terminal: 'native',
   terminalFields: {},
   resumeArgs: null,

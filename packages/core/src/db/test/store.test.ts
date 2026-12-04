@@ -700,7 +700,7 @@ describe('Store', () => {
     const store = Store.open(path);
 
     expect(store.sessions.session('s1')).toMatchObject({ codeMode: false, launchId: null });
-    store.beginEvent({ at: 2, type: 'marker', actor: 'session', ticketId: 1, workItemId: 1, sessionId: 's1', detail: null });
+    store.beginEvent({ at: 2, type: 'state-observed', actor: 'session', ticketId: 1, workItemId: 1, sessionId: 's1', detail: null });
     store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle' });
     store.endEvent();
 

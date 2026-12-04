@@ -276,7 +276,7 @@ describe('triage', () => {
     const first = h.started(only(h.act({ type: 'start', workItemId: 1 }), 'start-session'));
 
     h.report(first, { kind: 'approval', prompt: '/publish', summary: 'Post it', report: null });
-    h.act({ type: 'marker', sessionId: first, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: first, reason: 'release' });
     h.now = T0 + 10 * MINUTE;
     h.started(only(h.act({ type: 'approve', workItemId: 1 }), 'start-session'));
@@ -303,7 +303,7 @@ describe('triage', () => {
     const session = h.started(only(h.triaged(first, 'support:defect'), 'start-session'));
     h.now = T0 + MINUTE;
     h.report(session, { kind: 'done' });
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
 
     const second = returned(T0 + HOUR);
     expect(second.handled).toEqual({ at: T0, playbook: 'support:defect' });
@@ -355,7 +355,7 @@ describe('stop', () => {
     h.triaged(triage, 'dev:question');
     const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
 
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-failed', sessionId: session, reason: 'release', message: 'exit 1' });
 
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'Release failed: exit 1' });
@@ -397,7 +397,7 @@ describe('setup', () => {
     expect(h.status(1)).toBe('setup');
 
     // The held setup session's turn end starts the task; the setup session keeps running until its idle end (PRD R95).
-    const task = only(h.act({ type: 'marker', sessionId: setup, state: 'idle', detail: null }), 'start-session');
+    const task = only(h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null }), 'start-session');
 
     expect(task).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets-wt/15619', prompt: '/sb-plan 15619', contract: CONTRACT(task.sessionId, FINISHING_REPORTS), name: 'switchboard · dev:develop · github 15619' });
     expect(h.status(1)).toBe('running');
@@ -436,7 +436,7 @@ describe('setup', () => {
     const setup = toSetup(h);
     const tab = (state: 'running' | 'idle') => h.act({ type: 'roster', sessions: [{ sessionId: setup, state, detail: null, interactive: true }] });
 
-    h.act({ type: 'marker', sessionId: setup, state: 'waiting', detail: null });
+    h.act({ type: 'state-observed', sessionId: setup, state: 'waiting', detail: null });
     tab('running');
     expect(tab('idle')).toEqual([]);
     expect(h.item(1)).toMatchObject({ status: 'setup' });
@@ -459,7 +459,7 @@ describe('setup', () => {
     const setup = toSetup(h);
     const tab = (state: 'running' | 'idle') => h.act({ type: 'roster', sessions: [{ sessionId: setup, state, detail: null, interactive: true }] });
 
-    h.act({ type: 'marker', sessionId: setup, state: 'waiting', detail: null });
+    h.act({ type: 'state-observed', sessionId: setup, state: 'waiting', detail: null });
     h.act({ type: 'roster', sessions: [] });
     expect(h.item(1)).toMatchObject({ status: 'failed', error: MESSAGES.setupWithoutWorktree });
 

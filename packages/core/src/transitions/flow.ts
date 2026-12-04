@@ -2,23 +2,27 @@ import type { Playbook } from '../settings/playbook.js';
 import { playbookRefusal } from '../settings/playbook.js';
 import type { AssignmentEvent } from './assignment.js';
 import { applyArrival, applyPick, applyPoll, applyRetriagePool } from './assignmentStore.js';
-import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt, QUESTION_CARD, resumesHeld, START_PROMPT, waitsOnCard, waitsOnPermission, waitsToStart } from '../list/group.js';
+import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt, START_PROMPT, waitsOnCard } from '../list/group.js';
 import { nextStart } from './starts.js';
 import { startRecords } from './startsStore.js';
-import { backoff, givesUp, limitFor, MAX_ATTEMPTS, providerLimitUntil, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
+import { SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
 import { applyRunSchedule, applySchedules } from './scheduleStore.js';
 import type { RunScheduleEvent } from './schedule.js';
 import { isAdhocSource } from '../sources/builtInSources.js';
 import { isRootPattern, repoOf, repoRoots, samePath, ticketRoot } from '../git/repo.js';
 import type { PermissionMode, Provider, Settings } from '../settings/settings.js';
-import type { ApprovalState, LimitReading, Session, SessionKind, SessionState, Ticket, WorkItem, WorkItemStatus } from '../model.js';
+import type { ApprovalState, LimitReading, Session, SessionKind, Ticket, WorkItem, WorkItemStatus } from '../model.js';
 import { statusChangePatch, UNSNOOZED } from './domain.js';
 import type { Applied, Made, StatusPatch } from './domain.js';
 import { keptWhenDone, returnsToApproval } from './approval.js';
 import type { ApproveEvent } from './approval.js';
 import type { CommandFact } from './commandHistory.js';
 import type { HistoryFact } from './facts.js';
-import type { SessionFact, SessionObservation } from './sessionHistory.js';
+import type { SessionFact } from './sessionHistory.js';
+import { holdingOf, LIMIT_GAVE_UP, LIMIT_SKIPPED, SETUP_WITHOUT_WORKTREE, TURN_AT_LIMIT, TURN_ENDED } from './observation.js';
+import type { ObservationEvent, SessionHolding } from './observation.js';
+import { applyLimitsDue, applyObservation } from './observationStore.js';
+import type { SessionWrites } from './observationStore.js';
 import { applyApprove } from './approvalStore.js';
 import type { OperatorActionEvent } from './operatorActions.js';
 import { applyOperatorAction } from './operatorActionsStore.js';
@@ -44,11 +48,11 @@ export const NEEDS_HOOKS = 'Claude sessions need Install hooks turned on in Sett
 
 export const MESSAGES = {
   stopped: 'Stopped by you.',
-  setupWithoutWorktree: 'Setup ended without a worktree.',
+  setupWithoutWorktree: SETUP_WITHOUT_WORKTREE,
   setupAtLimit: SETUP_AT_LIMIT,
-  turnAtLimit: 'The turn stopped at a usage limit. Open the session after the reset to continue it.',
-  limitSkipped: 'You typed in the session during its usage-limit wait, so Switchboard did not continue it.',
-  limitGaveUp: `The session stopped at a usage limit, and ${MAX_ATTEMPTS} attempts to continue it did not start a turn.`,
+  turnAtLimit: TURN_AT_LIMIT,
+  limitSkipped: LIMIT_SKIPPED,
+  limitGaveUp: LIMIT_GAVE_UP,
   turnEnded: 'The session finished its turn without reporting done.',
   sessionEnded: 'The session ended without reporting done.',
   turnEndedWithoutApproval: 'The session finished its turn without asking for approval.',
@@ -82,30 +86,6 @@ export type ReportInput = { kind: string } & Record<string, unknown>;
 
 export type StopReason = 'operator' | 'release';
 
-export type LiveState = Exclude<SessionState, 'starting' | 'ended'>;
-
-/** A Switchboard session on a successful roster read, with the state its hook marker gives, or the roster's when it has none. */
-export interface ObservedSession {
-  sessionId: string;
-  state: LiveState;
-  detail: string | null;
-  /** Listed as an interactive session, such as a registered session in the operator's own window, rather than one Switchboard holds. */
-  interactive?: boolean;
-  /** A held session's process tree as the holder last read it, which the resume guard checks (PRD R95). */
-  tree?: Array<{ pid: number; created: string }>;
-  /** The usage or rate limit the turn the read found ended at (architecture.md § Rate limits). */
-  limit?: LimitReading;
-}
-
-/** A live fork that may replace a session (PRD R78), with the fork's own state. */
-export interface ObservedFork {
-  sessionId: string;
-  nativeSessionId: string;
-  shortId: string;
-  state: LiveState;
-  detail: string | null;
-}
-
 export type FlowEvent =
   | AssignmentEvent
   | { type: 'handled'; sessionId: string; source: string; sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; key: string; release: boolean; assigned: boolean }
@@ -115,32 +95,8 @@ export type FlowEvent =
   | { type: 'session-started'; sessionId: string; nativeSessionId: string | null; shortId: string; startPrompt?: true; launchId?: string }
   | { type: 'session-start-failed'; sessionId: string; message: string }
   | { type: 'session-start-pending'; sessionId: string; message: string }
-  /** `checked` lists the sessions the read looked for, so a session whose start completed during the read is not ended; all when absent. */
-  | { type: 'roster'; sessions: ObservedSession[]; checked?: string[]; forks?: ObservedFork[] }
-  /** `limit`: what the runner read about the usage or rate limit a turn ended at (architecture.md § Rate limits). */
-  | { type: 'marker'; sessionId: string; state: LiveState; detail: string | null; limit?: LimitReading | null }
-  /** A limit read after the turn end's marker, such as Claude Code's own wait written just after its Stop (mechanics M100). */
-  | { type: 'limit-found'; sessionId: string; limit: LimitReading }
-  /** The server typed the continue text into a session waiting on its limit, or could not, with why (architecture.md § Rate limits). */
-  | { type: 'limit-attempt'; sessionId: string; error: string | null }
-  /** The server did not continue a session waiting on its limit, because the operator acted in its terminal since. */
-  | { type: 'limit-skipped'; sessionId: string; reason: string }
+  | ObservationEvent
   | { type: 'release-cancelled'; sessionId: string }
-  /** The terminal holder that held this Code Mode session is gone (PRD R94). */
-  | { type: 'holder-lost'; sessionId: string }
-  /**
-   * The holder lists this Code Mode session with no terminal attached and no input or output for the idle limit (PRD R95), or this Codex app-server
-   * thread has had no turn for it (PRD R107).
-   */
-  | { type: 'held-idle'; sessionId: string }
-  /** `POST /attach` is about to resume this ended Code Mode session under this launch, stored first so a server restart during the spawn can recognize it (PRD R95). */
-  /** `adopt`: an ended registered session becomes held as its resume starts, in Code Mode only when it ran in it (PRD R81). */
-  | { type: 'held-resuming'; sessionId: string; launchId: string; adopt?: { codeMode: boolean } }
-  /**
-   * `POST /attach` resumed this ended Code Mode session in the holder under a new launch, or the server found it live under its stored launch (PRD R95),
-   * or the server resumed this ended Codex app-server thread under a new launch (PRD R107).
-   */
-  | { type: 'held-resumed'; sessionId: string; launchId: string }
   /** A report tool's input, by its kind (reports.ts). */
   | { type: 'report'; sessionId: string; report: ReportInput }
   /**
@@ -215,14 +171,14 @@ export interface FlowContext {
   /** The report tools, which decide the reports a session offers and apply those with a transition. */
   reports: Registry<ReportTool>;
   newSessionId(): string;
-  /** A random UUID, for a launch the flow chooses. */
-  newUuid(): string;
   /** The choices of `provider` for a new session of it, such as IDs a restarted server finds it by (ProviderKind.prepare); none for an unknown one. */
   prepare(provider: Provider): SessionLaunch;
   /** The settings `provider` declares, which give a new session's permission mode and model; none for an unknown one. */
   providerSettings(provider: Provider): ProviderSettings | undefined;
   /** What sessions of `provider` are told about asking the operator; none for an unknown one. */
   instructions(provider: Provider): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined;
+  /** How the session's provider holds it (ProviderKind.view). */
+  view(session: Session): SessionHolding;
   /** What stops `session`, from its provider (ProviderKind.stopTarget); null for none or an unknown provider. */
   stopTarget(session: Session): StopTarget | null;
   /** Whether the session's conversation holds a question card no message has answered yet (PRD R103); none without it. */
@@ -273,8 +229,6 @@ function endedMessage(session: Session, turn: boolean): string {
   return turn ? MESSAGES.turnEndedWithoutApproval : MESSAGES.sessionEndedWithoutApproval;
 }
 
-const TURN_ENDED: readonly SessionState[] = ['idle', 'failed'];
-
 /** Whether a session ended at its start, refused before its first message was taken, rather than after it ran (`sessionStartFailed`). */
 function startFailed(session: Session): boolean {
   return session.outcome === 'failed' && session.outcomeDetail !== MESSAGES.holderStopped;
@@ -323,11 +277,6 @@ function actorOf(type: FlowEvent['type']): Actor {
   }
 }
 
-/** The flag a Code Mode session's actions carry, because Delete removes the session's row before its stop runs. */
-function persistent(session: Pick<Session, 'codeMode' | 'execution'>): boolean {
-  return session.codeMode === true || session.execution === 'app-server';
-}
-
 /** A stop result for a copy that a fork retired after the stop was sent. */
 function retiredStop(session: Session, shortId: string | null | undefined): boolean {
   return shortId !== undefined && shortId !== session.shortId;
@@ -361,9 +310,6 @@ function limitDetail(limit: LimitReading): Record<string, unknown> {
   return { kind: limit.kind, window: limit.window, resetsAt: limit.resetsAt, cli: limit.cli };
 }
 
-/** A turn that failed with `rate_limit` when the runner read nothing more about the limit. */
-const UNREAD_LIMIT: LimitReading = { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null };
-
 /** The provider a work item's next session starts in: its playbook's, else its own choice while it has none, else `sessions.provider`. */
 export function itemProvider(settings: Settings, playbooks: ReadonlyMap<string, Playbook>, item: Pick<WorkItem, 'playbook' | 'provider'>): Provider {
   const playbook = item.playbook === null ? null : (playbooks.get(item.playbook) ?? null);
@@ -385,13 +331,13 @@ function detailOf(store: Store, event: FlowEvent): Record<string, unknown> | nul
       return { triageId: event.triageId };
     case 'session-started':
       return { shortId: event.shortId, ...(event.startPrompt ? { startPrompt: true } : {}), ...(event.launchId === undefined ? {} : { launchId: event.launchId }) };
-    case 'held-resumed':
+    case 'resumed':
       return { launchId: event.launchId };
-    case 'held-resuming':
-      return event.adopt === undefined ? null : { codeMode: event.adopt.codeMode };
+    case 'resuming':
+      return event.launch === undefined ? null : { launch: event.launch };
     case 'session-start-failed':
       return { message: event.message };
-    case 'marker':
+    case 'state-observed':
       return { state: event.state, detail: event.detail, ...(event.limit == null ? {} : { limit: limitDetail(event.limit) }) };
     case 'limit-found':
       return { limit: limitDetail(event.limit) };
@@ -451,7 +397,7 @@ const PLAIN_FACTS: Partial<Record<FlowEvent['type'], CommandFact | SessionFact>>
   reopen: { type: 'reopened' },
   stop: { type: 'stop-asked' },
   'session-started': { type: 'session-started' },
-  'held-resumed': { type: 'held-resumed' },
+  resumed: { type: 'held-resumed' },
   'limit-skipped': { type: 'limit-skipped' },
 };
 
@@ -597,8 +543,17 @@ class Flow {
   fact: HistoryFact | null = null;
   /** What the event made, for the command that sent it. */
   made: Made | null = null;
-  /** The sessions a marker or roster read changed, in order. */
-  readonly #observed: SessionObservation[] = [];
+  /** The status changes and session ends a session observation calls. */
+  private readonly writes: SessionWrites = {
+    setStatus: (id, patch, approval) => this.setStatus(id, patch, approval),
+    done: (item) => this.done(item, 'unassigned', null),
+    endRun: (item, session) => this.endRun(item, session, true),
+    finishSetup: (item, session) => this.finishSetup(item, session),
+    endHeld: (session) => this.endHeld(session),
+    release: (session) => this.release(session),
+    ended: (session) => this.ended(session),
+    startFailed: (sessionId, cause) => this.sessionStartFailed(sessionId, cause),
+  };
 
   constructor(
     private readonly store: Store,
@@ -618,7 +573,7 @@ class Flow {
       case 'poll-failed':
         return;
       case 'tick':
-        return this.limitsDue();
+        return applyLimitsDue(this.store, this.writes, this.now);
       case 'triage-succeeded':
       case 'triage-failed':
       case 'triage-cancelled':
@@ -637,25 +592,15 @@ class Flow {
       case 'session-start-failed':
         return this.sessionStartFailed(event.sessionId, event.message);
       case 'roster':
-        this.roster(event.sessions, event.checked, event.forks ?? []);
-        return this.observed('roster', null);
-      case 'marker':
-        this.marker(event.sessionId, event.state, event.detail, event.limit ?? null);
-        return this.observed('marker', event.limit ?? null);
+      case 'state-observed':
       case 'limit-found':
-        return this.limitFound(event.sessionId, event.limit);
       case 'limit-attempt':
-        return this.limitAttempt(event.sessionId, event.error);
       case 'limit-skipped':
-        return this.limitSkipped(event.sessionId);
-      case 'holder-lost':
-        return this.holderLost(event.sessionId);
-      case 'held-idle':
-        return this.heldIdle(event.sessionId);
-      case 'held-resuming':
-        return this.heldResuming(event.sessionId, event.launchId, event.adopt);
-      case 'held-resumed':
-        return this.heldResumed(event.sessionId, event.launchId);
+      case 'session-ended':
+      case 'idle-release':
+      case 'resuming':
+      case 'resumed':
+        return this.observation(event);
       case 'report':
         return this.report(event.sessionId, event.report);
       case 'done-checked':
@@ -927,7 +872,7 @@ class Flow {
       this.store.sessions.updateSession(sessionId, { nativeSessionId, shortId, ...state, stateAt: this.now, ...(launchId === undefined ? {} : { launchId }) });
       const item = this.store.work.workItem(session.workItemId)!;
       if (session.stateDetail !== null && item.warning === session.stateDetail) this.store.work.updateWorkItem(item.id, { warning: null });
-      if ((session.execution === 'app-server' && item.error !== null) || (session.stateDetail !== null && item.error === `Stop failed: ${session.stateDetail}`)) this.store.work.updateWorkItem(item.id, { error: null });
+      if ((this.holding(session).held && item.error !== null) || (session.stateDetail !== null && item.error === `Stop failed: ${session.stateDetail}`)) this.store.work.updateWorkItem(item.id, { error: null });
 
       // The started task session's prompt holds the guidance (PRD R77).
       if (session.kind === 'task' && item.guidance !== null) {
@@ -960,195 +905,21 @@ class Flow {
     this.fail(item, message);
   }
 
-  /** Liveness comes from the roster alone (GC M20): a listed session is alive, an unlisted one has ended. */
-  private roster(observed: ObservedSession[], checked: string[] | undefined, forks: ObservedFork[]): void {
-    const listed = new Map(observed.map((entry) => [entry.sessionId, entry]));
+  /** A session observation, with the History fact of what it changed. */
+  private observation(event: ObservationEvent): void {
+    const context = { view: this.context.view, questionCard: (sessionId: string) => this.context.questionCard?.(sessionId) === true, installHooks: this.context.settings.sessions.installHooks };
+    const result = applyObservation(this.store, context, this.writes, event, this.now);
 
-    for (const entry of observed) {
-      const session = entry.tree === undefined || entry.tree.length === 0 ? null : this.store.sessions.session(entry.sessionId);
-
-      if (session?.codeMode === true && JSON.stringify(session.lastTree ?? null) !== JSON.stringify(entry.tree)) {
-        this.store.sessions.updateSession(session.id, { lastTree: entry.tree! });
-      }
+    if ('refused' in result) {
+      throw new Refusal(result.refused);
     }
 
-    for (const fork of forks) {
-      // A Code Mode session's new ID is the same held process (PRD R93), never the operator's interactive one.
-      const held = this.store.sessions.session(fork.sessionId)?.codeMode === true;
-      const adopted = this.adoptFork(fork);
-
-      if (adopted) {
-        listed.set(fork.sessionId, { sessionId: fork.sessionId, state: fork.state, detail: fork.detail, interactive: !held });
-      }
-    }
-
-    for (const entry of listed.values()) {
-      let session = this.store.sessions.session(entry.sessionId);
-      if (session?.execution === 'app-server' && session.state === 'ended' && (entry.state === 'running' || entry.state === 'waiting')) {
-        this.store.sessions.updateSession(session.id, { released: false, releasing: false, endedAt: null, launchId: this.context.newUuid() });
-        session = this.store.sessions.session(session.id);
-      }
-
-      if (session !== null && session.state !== 'starting') {
-        // An interactive session is the operator's, such as a registered one; Switchboard never stops it (PRD R39).
-        if (entry.interactive === true && (!session.released || session.releasing || session.question !== null)) {
-          this.store.sessions.updateSession(session.id, { released: true, releasing: false, question: null });
-        }
-
-        this.setState({ ...session, released: session.released || entry.interactive === true, releasing: session.releasing && entry.interactive !== true }, entry.state, entry.detail, entry.limit ?? null);
-      }
-    }
-
-    const looked = checked === undefined ? null : new Set(checked);
-
-    for (const session of this.store.sessions.activeSessions()) {
-      if (session.state !== 'starting' && !listed.has(session.id) && (looked === null || looked.has(session.id))) {
-        // Its process is gone, so a later resume is never released (PRD R39).
-        this.#observed.push({ sessionId: session.id, workItemId: session.workItemId, state: [session.state, 'ended'], ...(session.stateDetail === null ? {} : { detail: [session.stateDetail, null] }) });
-        this.store.sessions.updateSession(session.id, { state: 'ended', stateAt: this.now, stateDetail: null, endedAt: this.now, released: true, releasing: false, question: null, external: false });
-        this.ended({ ...session, state: 'ended' });
-      }
-    }
+    this.fact = result.fact ?? this.fact;
   }
 
-  /**
-   * A fork replaces the work item's latest session, whose current copy is retired (PRD R78): a held session's ID change in its terminal, or a fork of
-   * a registered session in the operator's own window.
-   */
-  private adoptFork(fork: ObservedFork): boolean {
-    const session = this.store.sessions.session(fork.sessionId);
-
-    // A held process can resume an ID it left, such as `/resume` back to the ID before a `/clear` (mechanics M73).
-    if (session === null || session.state === 'starting' || session.nativeSessionId === null || session.nativeSessionId === fork.nativeSessionId || (session.codeMode !== true && session.retiredIds.includes(fork.nativeSessionId))) {
-      return false;
-    }
-
-    // A Code Mode session's ID change, by /clear, /branch or /resume in its terminal, is its own held process, so it is followed at once (PRD R93).
-    if (session.codeMode !== true && this.store.sessions.sessionsFor(session.workItemId).at(-1)?.id !== session.id) {
-      return false;
-    }
-
-    this.store.sessions.updateSession(session.id, { nativeSessionId: fork.nativeSessionId, shortId: fork.shortId, retiredIds: [...session.retiredIds.filter((id) => id !== fork.nativeSessionId), session.nativeSessionId] });
-
-    if (session.shortId !== null && session.shortId !== fork.shortId) {
-      this.#observed.push({ sessionId: session.id, workItemId: session.workItemId, retired: session.shortId, shortId: fork.shortId });
-    }
-
-    return true;
-  }
-
-  /** The History fact of the sessions a marker or roster read changed; `limit`: what a marker read about the limit its turn ended at. */
-  private observed(from: 'marker' | 'roster', limit: LimitReading | null): void {
-    if (this.#observed.length > 0) {
-      this.fact = { type: 'observed', from, limit: limit === null ? null : { resetsAt: limit.resetsAt, cli: limit.cli }, sessions: this.#observed };
-    }
-  }
-
-  /**
-   * A hook marker sets the state of a live session only, because a killed process leaves its marker behind. A session waiting on a prompt before
-   * it starts leaves that state only when the roster lists its process (PRD R41).
-   */
-  private marker(sessionId: string, state: LiveState, detail: string | null, limit: LimitReading | null): void {
-    const session = this.session(sessionId);
-
-    if (session.state !== 'starting' && session.state !== 'ended' && !waitsToStart(session)) {
-      this.setState(session, state, detail, limit);
-    }
-  }
-
-  private setState(session: Session, state: LiveState, detail: string | null, limit: LimitReading | null = null): void {
-    // A turn that ends asking lettered questions no message has answered waits on the operator's answer, not finished or blocked (PRD R103).
-    if (state === 'idle' && detail === null && this.asksInCard(session)) {
-      detail = QUESTION_CARD;
-    }
-
-    if (session.state === state && session.stateDetail === detail) {
-      return;
-    }
-
-    const reopened = session.outcome === 'opened' ? { outcome: null, outcomeDetail: null } : {};
-    // A turn that ends at a limit keeps it until a turn ends without one; a new turn keeps it, so a limit hit again counts the attempts.
-    const reading = TURN_ENDED.includes(state) ? (limit ?? (state === 'failed' && detail === 'rate_limit' ? UNREAD_LIMIT : null)) : undefined;
-    const limited = reading === undefined ? {} : { rateLimit: reading === null ? null : limitFor(reading, session.rateLimit, session.launchId ?? null, this.now) };
-
-    // A new turn after the last one ended, as one the operator typed in the session's terminal.
-    const resumed = (state === 'running' || state === 'waiting') && (session.state === 'ended' || TURN_ENDED.includes(session.state));
-
-    this.#observed.push({ sessionId: session.id, workItemId: session.workItemId, state: [session.state, state], ...(session.stateDetail === detail ? {} : { detail: [session.stateDetail, detail] }) });
-    this.store.sessions.updateSession(session.id, { state, stateAt: this.now, stateDetail: detail, endedAt: null, ...(resumed ? { turnAt: this.now } : {}), ...reopened, ...limited });
-
-    const current = { ...session, state, stateDetail: detail, ...reopened, ...limited };
-    const atLimit = waitsOnLimit(current);
-
-    // A registered session in the operator's window is theirs, so only a held session or an app-server thread ends here (PRD R39, R95).
-    if (TURN_ENDED.includes(state)) {
-      if (persistent(current) && !atLimit) {
-        this.endHeld(current);
-      }
-    } else if (current.codeMode === true && current.releasing && !current.released) {
-      // A new turn, such as one typed in an attached terminal, cancels an end that waited for the terminal to detach; its turn end decides again (PRD R95).
-      this.store.sessions.updateSession(session.id, { releasing: false });
-      current.releasing = false;
-    }
-
-    const item = this.latest(current);
-
-    if (item !== null && current.kind === 'setup') {
-      // A held setup session stopped at a limit continues after the reset, so its turn end decides nothing (architecture.md § Rate limits).
-      if (!(atLimit && persistent(current))) {
-        this.setupState(item, current, state, resumed);
-      }
-
-      return;
-    }
-
-    if (item === null || current.kind !== 'task') {
-      return;
-    }
-
-    // Resumed before the recheck of its done report, so that report no longer ends the work item.
-    if (resumed && awaitsRecheck(item, current, this.store.sessions.doneCheck(session.id))) {
-      this.store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
-      this.store.sessions.endDoneCheck(session.id);
-    }
-
-    if (TURN_ENDED.includes(state) && current.outcome === null && item.status === 'running' && atLimit) {
-      // A held session continues after the reset; a registered one in the operator's window is theirs to continue (architecture.md § Rate limits).
-      if (!persistent(current)) {
-        if (this.returnsToApproval(item)) {
-          this.restoreApproval(item, MESSAGES.turnAtLimit);
-        } else {
-          this.block(item, MESSAGES.turnAtLimit);
-        }
-      }
-    } else if (TURN_ENDED.includes(state) && current.outcome === null && item.status === 'running') {
-      const cause = state === 'failed' ? `The turn failed: ${detail ?? 'unknown error'}.` : null;
-
-      // A standalone session offers no done report, so a turn that ends leaves it open (architecture.md § Standalone sessions).
-      // A turn that asked in a question card leaves the work item running, waiting on the answer (PRD R103).
-      if (cause === null && (this.interactive(item) || detail === QUESTION_CARD)) {
-        return;
-      }
-
-      if (item.unassignedAt !== null) {
-        this.done(item, 'unassigned', null);
-      } else if (this.returnsToApproval(item)) {
-        this.restoreApproval(item, cause);
-      } else if (cause === null) {
-        this.endRun(item, current, true);
-      } else {
-        this.block(item, cause);
-      }
-    } else if (resumed && (item.status === 'blocked' || item.status === 'finished')) {
-      this.store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
-      this.store.sessions.endDoneCheck(session.id);
-      this.setStatus(item.id, { status: 'running', error: null });
-    } else if (state === 'running' && detail === null && item.status === 'awaiting-approval' && this.store.work.approval(item.id) !== null) {
-      // The operator gave the session more work after its approval report; the report waits until the run ends (PRD R34).
-      // A turn that ends with background tasks stays `running` with a detail, so the next prompt or tool call still counts.
-      this.store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
-      this.setStatus(item.id, { status: 'running', error: null }, 'pending');
-    }
+  /** How the session's provider holds its process while it runs. */
+  private holding(session: Session): SessionHolding {
+    return holdingOf(this.context.view, session);
   }
 
   /** Settles a done report the first read could not confirm: blocked when the ticket is still assigned, else done (PRD R10). */
@@ -1210,18 +981,6 @@ class Flow {
     }
   }
 
-  /**
-   * A held setup session's turn end decides setup. A resume after setup failed because the process was gone, as at a logout, or blocked, as at a
-   * usage limit, retries it; a work item failed at a usage limit before such a stop blocked it is retried the same way.
-   */
-  private setupState(item: WorkItem, session: Session, state: LiveState, resumed: boolean): void {
-    if (resumed && ((item.status === 'failed' && (item.error === MESSAGES.setupWithoutWorktree || item.error === MESSAGES.setupAtLimit)) || item.status === 'blocked')) {
-      this.setStatus(item.id, { status: 'setup', error: null });
-    } else if (TURN_ENDED.includes(state) && persistent(session) && item.status === 'setup' && (item.unassignedAt !== null || this.store.work.worktreeFor(item.ticketId) !== null)) {
-      this.finishSetup(item, session);
-    }
-  }
-
   private finishSetup(item: WorkItem, session: Session): void {
     if (item.unassignedAt !== null) {
       this.done(item, 'unassigned', null);
@@ -1270,7 +1029,7 @@ class Flow {
       session = { ...session, rateLimit: null };
     }
 
-    if (session.codeMode === true || session.released || session.releasing || waitsOnLimit(session)) {
+    if (this.holding(session).keptBetweenTurns || session.released || session.releasing || waitsOnLimit(session)) {
       return;
     }
 
@@ -1282,177 +1041,10 @@ class Flow {
   /** Applies the end rule to the work item's held Code Mode sessions whose turn has ended, as when it becomes done or a newer session starts. */
   private endHeldSessions(workItemId: number): void {
     for (const session of this.store.sessions.sessionsFor(workItemId)) {
-      if (persistent(session) && TURN_ENDED.includes(session.state)) {
+      if (this.holding(session).held && TURN_ENDED.includes(session.state)) {
         this.endHeld(session);
       }
     }
-  }
-
-  /**
-   * The holder that held a Code Mode session is gone (PRD R94). Interrupted work blocks its work item with the cause rather than taking the
-   * roster's end path, whose `finished` rule would read it as a finished run; a session whose turn had ended leaves its work item as it was.
-   */
-  private holderLost(sessionId: string): void {
-    const session = this.store.sessions.session(sessionId);
-
-    if (session === null || session.codeMode !== true || session.state === 'ended') {
-      return;
-    }
-
-    if (session.state === 'starting') {
-      this.sessionStartFailed(sessionId, MESSAGES.holderStopped);
-      return;
-    }
-
-    const turnEnded = TURN_ENDED.includes(session.state);
-    const card = waitsOnCard(session);
-
-    this.store.sessions.updateSession(sessionId, {
-      state: 'ended',
-      stateAt: this.now,
-      stateDetail: null,
-      endedAt: this.now,
-      released: true,
-      releasing: false,
-      question: null,
-      ...(turnEnded || session.outcome !== null ? {} : { outcome: 'failed' as const, outcomeDetail: MESSAGES.holderStopped }),
-    });
-
-    // A session that reported done ends as its process would, so a done report that waits for its second read still settles (PRD R10). So does
-    // one that waited on a question card's answer, whose turn had ended with its work item still running (PRD R103).
-    if (session.outcome === 'done' || card) {
-      this.ended({ ...session, state: 'ended' });
-      return;
-    }
-
-    const item = turnEnded ? null : this.latest(session);
-
-    if (item === null) {
-      return;
-    }
-
-    if (item.unassignedAt !== null) {
-      this.done(item, 'unassigned', null);
-    } else if (this.returnsToApproval(item)) {
-      this.restoreApproval(item, MESSAGES.holderStopped);
-    } else {
-      this.block(item, MESSAGES.holderStopped);
-    }
-  }
-
-  /**
-   * The idle limit ends a held session after its turn, or in any state while hooks are off and it is unobserved (PRD R95), and releases an app-server
-   * thread's subscription after its turn (PRD R107); neither while the session waits on its usage limit.
-   */
-  private heldIdle(sessionId: string): void {
-    const session = this.store.sessions.session(sessionId);
-
-    if (session === null || !persistent(session) || session.state === 'starting' || session.state === 'ended') {
-      return;
-    }
-
-    // A session waiting on its limit keeps its process, which may be waiting for the reset itself, until the server resumes it or gives up
-    // (architecture.md § Rate limits).
-    if (waitsOnLimit(session)) {
-      return;
-    }
-
-    // An app-server thread's state comes from Codex, not hooks, so only a turn end counts.
-    if (TURN_ENDED.includes(session.state) || (session.codeMode === true && !this.context.settings.sessions.installHooks)) {
-      this.release(session);
-    }
-  }
-
-  /** A limit read after the turn end's marker: kept like one the marker carried, and a run the turn end settled runs again (architecture.md § Rate limits). */
-  private limitFound(sessionId: string, reading: LimitReading): void {
-    const session = this.store.sessions.session(sessionId);
-
-    if (session === null || !TURN_ENDED.includes(session.state)) {
-      return;
-    }
-
-    const rateLimit = limitFor(reading, session.rateLimit, session.launchId ?? null, this.now);
-
-    this.store.sessions.updateSession(sessionId, { rateLimit });
-
-    const item = this.latest(session);
-
-    if (session.rateLimit != null || item === null || !persistent(session) || item.statusAt < session.stateAt) {
-      return;
-    }
-
-    if (session.kind === 'task' && (item.status === 'finished' || item.status === 'blocked')) {
-      this.setStatus(item.id, { status: 'running', error: null });
-    }
-  }
-
-  /** The server typed the continue text, or could not: the next attempt waits by the backoff in case no turn starts (architecture.md § Rate limits). */
-  private limitAttempt(sessionId: string, _error: string | null): void {
-    const session = this.store.sessions.session(sessionId);
-    const limit = session?.rateLimit;
-
-    if (session == null || limit == null || !waitsOnLimit(session)) {
-      return;
-    }
-
-    this.store.sessions.updateSession(sessionId, { rateLimit: { ...limit, attempts: limit.attempts + 1, attemptedAt: this.now, nextAt: this.now + backoff(limit.attempts) } });
-  }
-
-  /** The operator acted in the session's terminal during the wait, so the server leaves the session to them (architecture.md § Rate limits). */
-  private limitSkipped(sessionId: string): void {
-    const session = this.store.sessions.session(sessionId);
-
-    if (session !== null && waitsOnLimit(session)) {
-      this.stopWaiting(session, MESSAGES.limitSkipped);
-    }
-  }
-
-  /** Each tick gives up on a session whose attempts did not start a turn (architecture.md § Rate limits). */
-  private limitsDue(): void {
-    for (const session of this.store.sessions.activeSessions()) {
-      if (waitsOnLimit(session) && givesUp(session.rateLimit!, this.now)) {
-        this.stopWaiting(session, MESSAGES.limitGaveUp);
-      }
-    }
-  }
-
-  /** Ends a session's wait on its limit: its work item, when the session is its latest and still runs, waits on the operator with the cause. */
-  private stopWaiting(session: Session, cause: string): void {
-    this.store.sessions.updateSession(session.id, { rateLimit: null });
-
-    const item = this.latest(session);
-
-    if (item !== null && (item.status === 'running' || item.status === 'setup')) {
-      this.block(item, cause);
-    }
-  }
-
-  private heldResuming(sessionId: string, launchId: string, adopt?: { codeMode: boolean }): void {
-    let session = this.store.sessions.session(sessionId);
-
-    // A registered session becomes held as its resume starts; its later resumes keep the mode (PRD R81, mechanics M68).
-    if (session !== null && adopt !== undefined && resumesHeld(session)) {
-      this.store.sessions.updateSession(sessionId, { codeMode: true, withoutCodeMode: !adopt.codeMode });
-      session = this.store.sessions.session(sessionId);
-    }
-
-    if (session?.codeMode === true && session.state === 'ended') {
-      this.store.sessions.updateSession(sessionId, { launchId });
-    }
-  }
-
-  /**
-   * A resume through `POST /attach` (PRD R95), or of a Codex app-server thread (PRD R107), holds the ended session again under a new launch; its
-   * outcome and its work item's status stand until a new turn.
-   */
-  private heldResumed(sessionId: string, launchId: string): void {
-    const session = this.store.sessions.session(sessionId);
-
-    if (session === null || !persistent(session) || session.state !== 'ended') {
-      return;
-    }
-
-    this.store.sessions.updateSession(sessionId, { state: 'idle', stateAt: this.now, stateDetail: null, endedAt: null, released: false, releasing: false, launchId, lastTree: null });
   }
 
   private report(sessionId: string, reported: ReportInput): void {
@@ -1588,7 +1180,7 @@ class Flow {
     }
 
     // A held session whose end failed is still held, so a later turn end or the idle limit can end it.
-    if (persistent(session) && reason === 'release') {
+    if (this.holding(session).held && reason === 'release') {
       this.store.sessions.updateSession(sessionId, { releasing: false });
     }
   }
@@ -1602,7 +1194,7 @@ class Flow {
   private endLegacy(): void {
     for (const session of this.store.sessions.activeSessions()) {
       // A registered session is the operator's, followed through Claude's roster, also once resumed in their window after it ended (PRD R81).
-      if (persistent(session) || session.external || session.registered === true) {
+      if (this.holding(session).held || session.external || session.registered === true) {
         continue;
       }
 
@@ -1830,27 +1422,6 @@ class Flow {
     const sessions = this.store.sessions.sessionsFor(item.id);
 
     return item.status !== 'done' && sessions.at(-1)?.id === session.id ? item : null;
-  }
-
-  /**
-   * Whether a turn of this Code Mode or Codex app-server task session that ends now would leave a question card unanswered and would otherwise
-   * settle its running work item as finished or blocked (PRD R103). A standalone session, an unassigned ticket, a pending approval and a report
-   * decide as before.
-   */
-  private asksInCard(session: Session): boolean {
-    const item = this.latest(session);
-
-    return (
-      persistent(session) &&
-      session.kind === 'task' &&
-      session.outcome === null &&
-      item !== null &&
-      item.status === 'running' &&
-      item.unassignedAt === null &&
-      this.store.work.approval(item.id)?.state !== 'pending' &&
-      !this.interactive(item) &&
-      this.context.questionCard?.(session.id) === true
-    );
   }
 
   /** Whether the work item is a standalone session, which offers no done report and stays open when a turn or its session ends. */

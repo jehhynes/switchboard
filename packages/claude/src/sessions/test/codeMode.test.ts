@@ -644,7 +644,7 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().observe([session()])).toMatchObject({ forks: [] });
 
     roster = [{ sessionId: 'cleared-id', pid: 100 }];
-    expect((await runner().observe([session()]) as { forks: unknown[] }).forks).toEqual([{ sessionId: 'sb-1', nativeSessionId: 'cleared-id', shortId: 'cleared-', state: 'running', detail: null }]);
+    expect((await runner().observe([session()]) as { forks: unknown[] }).forks).toEqual([{ sessionId: 'sb-1', nativeSessionId: 'cleared-id', shortId: 'cleared-', state: 'running', detail: null, held: true }]);
   });
 
   it('follows the ID the roster lists for the held process when a nested resumed run left a marker too', async () => {

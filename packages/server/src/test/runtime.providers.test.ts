@@ -155,7 +155,7 @@ describe('forks (PRD R78)', () => {
     const state = {
       reads: 0,
       listed: true,
-      forks: [] as { sessionId: string; nativeSessionId: string; shortId: string; state: 'running' | 'idle'; detail: null }[],
+      forks: [] as { sessionId: string; nativeSessionId: string; shortId: string; state: 'running' | 'idle'; detail: null; held: boolean }[],
       relation: 'unrelated' as 'newer' | 'older' | 'unrelated',
       forkOf: null as Session | null,
     };
@@ -194,7 +194,7 @@ describe('forks (PRD R78)', () => {
   it("sends the runner's forks with the roster, and the flow continues the session as the fork", async () => {
     const { runtime, store, state } = await released();
 
-    state.forks = [{ sessionId: 's1', ...FORK, state: 'running', detail: null }];
+    state.forks = [{ sessionId: 's1', ...FORK, state: 'running', detail: null, held: false }];
     await runtime.readRoster();
     expect(store.sessions.session('s1')).toMatchObject({ ...FORK, retiredIds: ['native-1'], state: 'running' });
     runtime.stop();
@@ -250,7 +250,7 @@ describe('forks (PRD R78)', () => {
     cli.gitEntered = entered.resolve;
     const report = runtime.report({ sessionId: 's1', kind: 'worktree', path: 'D:/git/widgets-wt/7-fix' }, 'native-1');
     await entered.promise;
-    state.forks = [{ sessionId: 's1', ...FORK, state: 'running', detail: null }];
+    state.forks = [{ sessionId: 's1', ...FORK, state: 'running', detail: null, held: false }];
     state.relation = 'older';
     await runtime.readRoster();
     gate.resolve();
@@ -275,7 +275,7 @@ describe('forks (PRD R78)', () => {
     source.gate = gate.promise;
     const report = runtime.report({ sessionId: 's1', kind: 'done' }, 'native-1');
     await new Promise((done) => setImmediate(done));
-    fake.state.forks = [{ sessionId: 's1', ...FORK, state: 'running', detail: null }];
+    fake.state.forks = [{ sessionId: 's1', ...FORK, state: 'running', detail: null, held: false }];
     fake.state.relation = 'older';
     await runtime.readRoster();
     gate.resolve();
@@ -664,14 +664,14 @@ describe('Codex sessions with a release pending (architecture.md § Codex runner
     vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
     await h.activity.settled();
-    h.runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
+    h.runtime.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     expect(h.store.sessions.session('s1')).toMatchObject({ execution: 'app-server', nativeSessionId: 's1-thread', state: 'idle' });
 
     // The release waits on its thread read while the roster read runs; the thread then started a turn, so the release is cancelled.
     const held = deferred();
     gate = held.promise;
     status = 'active';
-    h.runtime.send({ type: 'held-idle', sessionId: 's1' });
+    h.runtime.send({ type: 'idle-release', sessionId: 's1' });
     await vi.waitFor(() => expect(h.store.sessions.session('s1')).toMatchObject({ releasing: true }), { interval: 1 });
     await h.runtime.readRoster();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', endedAt: null });
@@ -680,7 +680,7 @@ describe('Codex sessions with a release pending (architecture.md § Codex runner
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', releasing: false, released: false, endedAt: null });
 
     status = 'idle';
-    h.runtime.send({ type: 'held-idle', sessionId: 's1' });
+    h.runtime.send({ type: 'idle-release', sessionId: 's1' });
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', releasing: false, released: true });
     h.runtime.stop(); h.store.close(); appServer.close();
@@ -721,7 +721,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
       };
     } });
     // The runtime's own Codex runner sends each thread state as a marker, as this one does.
-    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail) => { runtime!.send({ type: 'marker', sessionId, state, detail }); }, now: () => T0 });
+    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail) => { runtime!.send({ type: 'state-observed', sessionId, state, detail }); }, now: () => T0 });
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     runtime = h.runtime;
@@ -856,15 +856,15 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     let cancel = true;
     const h = await codexSession(async () => (cancel ? { error: 'The Codex thread started a new turn; release was cancelled.', cancelled: true } : null));
 
-    h.runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
-    h.runtime.send({ type: 'held-idle', sessionId: 's1' });
+    h.runtime.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
+    h.runtime.send({ type: 'idle-release', sessionId: 's1' });
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ releasing: false, released: false });
     expect(h.ends).not.toHaveBeenCalled();
 
     cancel = false;
-    h.runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
-    h.runtime.send({ type: 'held-idle', sessionId: 's1' });
+    h.runtime.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
+    h.runtime.send({ type: 'idle-release', sessionId: 's1' });
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', released: true });
     expect(h.ends).toHaveBeenCalledWith('s1');
@@ -946,7 +946,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
 
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
-    h.runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
+    h.runtime.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
     const entries: SessionEntry[] = [{ session: 's1', label: 'l', pid: 900, cwd: 'D:/repo', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null }];
     const reads = { count: 0 };
@@ -1167,8 +1167,8 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     context.runtime.send({ type: 'adhoc', prompt: 'one', repoRoot: 'D:/git/widgets', start: true });
     context.runtime.send({ type: 'adhoc', prompt: 'two', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
-    context.runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
-    context.runtime.send({ type: 'marker', sessionId: 's2', state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: null, resetsAt: T0 + 7_200_000, exact: true, cli: false, message: null } });
+    context.runtime.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
+    context.runtime.send({ type: 'state-observed', sessionId: 's2', state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: null, resetsAt: T0 + 7_200_000, exact: true, cli: false, message: null } });
 
     now = T0 + 3_600_000 - 1;
     context.runtime.wake();

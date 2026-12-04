@@ -11,10 +11,10 @@ import type { ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, ResumeLaunch 
 import { CODEX, codexProvider, RetiredExecRunner, AppServer, AppServerRunner } from '@switchboard/codex';
 import type { CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
-import type { FlowAction, FlowEvent, FlowResult, HandledWork, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, StopAction, StopFailure, Store, Ticket, Triage, Worktree, Reconciled } from '@switchboard/core';
+import type { FlowAction, FlowEvent, FlowResult, HandledWork, IdentityChange, ObservedSession, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, StopAction, StopFailure, Store, Ticket, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { keptFields } from '@switchboard/core';
 import type { AttachResult, ProviderDeclarations, ProviderKind, Registry, ReportReaders, ReportTool, SessionOps } from '@switchboard/core';
-import { activeSession, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, SESSION_ENDED, sessionName, sessionContract, switchboardFolderOf, triageModel } from '@switchboard/core';
+import { activeSession, artifactsDir, awaitsRecheck, MESSAGES, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, SESSION_ENDED, sessionName, sessionViewOf, sessionContract, switchboardFolderOf, triageModel } from '@switchboard/core';
 import { ignorePaused } from './activity.js';
 import type { Activity } from './activity.js';
 import type { Config } from './settings/config.js';
@@ -228,7 +228,7 @@ export class Runtime {
       log: deps.log,
       created: (id, threadId) => { if (deps.store.sessions.session(id) !== null) deps.store.sessions.updateSession(id, { nativeSessionId: threadId, shortId: threadId }); },
       instructions: action => `${action.contract}\n\n${conversationRules(artifactsDir(action.cwd, action.workItemId), this.providers.get(action.provider)?.instructions.rules)}`,
-      state: (sessionId, state, detail, limit) => { this.send({ type: 'marker', sessionId, state, detail, ...(limit === undefined ? {} : { limit }) }); },
+      state: (sessionId, state, detail, limit) => { this.send({ type: 'state-observed', sessionId, state, detail, ...(limit === undefined ? {} : { limit }) }); },
       limitFound: (sessionId, limit) => { this.send({ type: 'limit-found', sessionId, limit }); },
       now: deps.now,
     });
@@ -431,7 +431,7 @@ export class Runtime {
     const session = this.deps.store.sessions.session(sessionId);
 
     if (session !== null && session.state === 'idle' && session.stateDetail === QUESTION_CARD && !questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now()))) {
-      this.send({ type: 'marker', sessionId, state: 'idle', detail: null });
+      this.send({ type: 'state-observed', sessionId, state: 'idle', detail: null });
     }
   }
 
@@ -441,7 +441,7 @@ export class Runtime {
    * deferred turn end.
    */
   send(event: FlowEvent, done?: (result: FlowResult) => void): FlowResult {
-    for (const { sessionId, state } of event.type === 'marker' ? [event] : event.type === 'roster' ? event.sessions : []) {
+    for (const { sessionId, state } of event.type === 'state-observed' ? [event] : event.type === 'roster' ? event.sessions : []) {
       this.observed.set(sessionId, state);
     }
 
@@ -452,7 +452,7 @@ export class Runtime {
 
   /**
    * Holds the turn end of a session whose conversation can only be read asynchronously, as a Codex thread's live reply waits for its history,
-   * until it is read, so the flow sees a question card (PRD R103): an `idle` marker, or a roster read's `idle` entry, as after a turn end the
+   * until it is read, so the flow sees a question card (PRD R103): an `idle` state, or a roster read's `idle` entry, as after a turn end the
    * paused server dropped. Each session's turn end applies once its own read ends. Returns the part of the event to apply now, or null. A later
    * state of the session, or a later marker or roster entry with another state, such as its next turn's, drops the held turn end.
    */
@@ -513,7 +513,7 @@ export class Runtime {
     }
 
     const result = this.deps.store.transaction(() => {
-      const handled = handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, newUuid: randomUUID, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, stopTarget: (session) => this.providers.get(session.provider)?.stopTarget(session) ?? null, providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) });
+      const handled = handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, stopTarget: (session) => this.providers.get(session.provider)?.stopTarget(session) ?? null, view: (session) => sessionViewOf(this.providers.all(), session), providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) });
 
       if (handled.refused === null) {
         done?.(handled);
@@ -941,7 +941,7 @@ export class Runtime {
     await this.findSetupWorktrees();
 
     const observed: ObservedSession[] = [];
-    const forks: ObservedFork[] = [];
+    const forks: IdentityChange[] = [];
     const checked: string[] = [];
     // Sessions of a terminal holder that is gone, and held sessions past the idle limit (PRD R94, R95).
     const lost: string[] = [];
@@ -1013,19 +1013,19 @@ export class Runtime {
     if (fresh.length > 0) {
       const filteredForks = forks.filter((fork) => !stale.has(fork.sessionId));
 
-      this.send({ type: 'roster', sessions: observed.filter((entry) => !stale.has(entry.sessionId)).map((entry) => this.withLimit(entry)), checked: fresh, ...(filteredForks.length > 0 ? { forks: filteredForks } : {}) });
+      this.send({ type: 'roster', sessions: observed.filter((entry) => !stale.has(entry.sessionId)).map((entry) => this.withLimit(entry)), checked: fresh, ...(filteredForks.length > 0 ? { identities: filteredForks } : {}) });
     }
 
     for (const sessionId of lost.filter((id) => !stale.has(id))) {
       this.deps.log(`session ${sessionId} ended: the terminal holder stopped`);
-      this.send({ type: 'holder-lost', sessionId });
+      this.send({ type: 'session-ended', sessionId, cause: MESSAGES.holderStopped });
     }
 
     // The held sessions' list shows the idle time the limit measures (PRD R95); a stale read keeps the time read before.
     this.held.idleRead(idleSince, stale);
 
     for (const sessionId of idle.filter((id) => !stale.has(id))) {
-      this.send({ type: 'held-idle', sessionId });
+      this.send({ type: 'idle-release', sessionId });
     }
 
     // A release deferred while a terminal is attached, including one a stopped server left, is tried again (PRD R95).
@@ -1674,9 +1674,9 @@ export interface ConversationReader {
   continueAfterLimit?(sessionId: string, text: string, guard: () => string | null): string | null;
 }
 
-/** The live sessions an event may end a turn of: a marker or roster read that finds one idle that was not. */
+/** The live sessions an event may end a turn of: a state or roster read that finds one idle that was not. */
 function turnEnds(store: Store, event: FlowEvent): string[] {
-  const idle = event.type === 'marker' ? (event.state === 'idle' ? [event.sessionId] : []) : event.type === 'roster' ? event.sessions.filter((entry) => entry.state === 'idle').map((entry) => entry.sessionId) : [];
+  const idle = event.type === 'state-observed' ? (event.state === 'idle' ? [event.sessionId] : []) : event.type === 'roster' ? event.sessions.filter((entry) => entry.state === 'idle').map((entry) => entry.sessionId) : [];
 
   return idle.filter((id) => {
     const state = store.sessions.session(id)?.state;

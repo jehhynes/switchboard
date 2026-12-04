@@ -24,7 +24,7 @@
     "extensions/chrome": 0,
     "extensions/firefox": 0,
     "packages/conversation": 1,
-    "packages/core": 33,
+    "packages/core": 20,
     "packages/holder": 0,
     "packages/protocol": 0,
     "packages/server": 30,

@@ -47,7 +47,7 @@ function ports(stored: Session | null, patch: Partial<ThreadResumePorts> = {}) {
       events.push(event);
 
       // The flow holds the session again under the new launch.
-      if (event.type === 'held-resumed') {
+      if (event.type === 'resumed') {
         sessions.set(event.sessionId, { ...sessions.get(event.sessionId)!, state: 'idle', released: false, launchId: event.launchId });
       }
     },
@@ -71,7 +71,7 @@ describe('ThreadResume (PRD R107)', () => {
 
     expect(await Promise.all([threads.resume('s1'), threads.resume('s1')])).toEqual([null, null]);
     expect(h.runner.resumeThread).toHaveBeenCalledTimes(1);
-    expect(h.events).toEqual([{ type: 'held-resumed', sessionId: 's1', launchId: expect.any(String) }]);
+    expect(h.events).toEqual([{ type: 'resumed', sessionId: 's1', launchId: expect.any(String) }]);
     expect(h.sessions.get('s1')!.launchId).not.toBe('launch-1');
     expect(h.logs).toContain('session s1 resumed in the Codex daemon');
     // A live session needs no resume.

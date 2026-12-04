@@ -131,7 +131,7 @@ describe("Codex's release on the minute timer (PRD R107)", () => {
 
     c.clock.now = T0 + IDLE_MS;
     c.provider.wake?.();
-    expect(c.events).toEqual([{ type: 'held-idle', sessionId: 'due' }]);
+    expect(c.events).toEqual([{ type: 'idle-release', sessionId: 'due' }]);
     expect(c.tracked).toEqual([]);
   });
 
@@ -145,7 +145,7 @@ describe("Codex's release on the minute timer (PRD R107)", () => {
     c.provider.wake?.();
     expect(c.events).toEqual([]);
     await Promise.all(c.tracked);
-    expect(c.events).toEqual([{ type: 'held-idle', sessionId: 'quiet' }]);
+    expect(c.events).toEqual([{ type: 'idle-release', sessionId: 'quiet' }]);
   });
 
   it('ends again the Console terminal of a deleted session whose end failed, unless its end is still running', async () => {

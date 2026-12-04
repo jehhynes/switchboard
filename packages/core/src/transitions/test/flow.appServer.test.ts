@@ -12,7 +12,7 @@ function start(h: Harness) {
 describe('Codex app-server sessions', () => {
   it('cancels a release on new work without setting a failure or declaring the thread released',()=>{
     const h=new Harness({settings:settings({sessions:{provider:'codex'}})});start(h);
-    h.act({type:'marker',sessionId:'s1',state:'idle',detail:null});
+    h.act({type:'state-observed',sessionId:'s1',state:'idle',detail:null});
     h.act({type:'mark-done',workItemId:1});
     expect(h.store.sessions.session('s1')).toMatchObject({releasing:true,released:false});
     const error = h.item(1).error;
@@ -25,7 +25,7 @@ describe('Codex app-server sessions', () => {
     const action = start(h);
     expect(action).toMatchObject({provider:'codex',execution:'app-server'});
     expect(h.store.sessions.session('s1')).toMatchObject({execution:'app-server',launchId:'uuid-1',codeMode:false});
-    expect(h.act({type:'marker',sessionId:'s1',state:'idle',detail:null})).toEqual([]);
+    expect(h.act({type:'state-observed',sessionId:'s1',state:'idle',detail:null})).toEqual([]);
     expect(h.store.sessions.session('s1')).toMatchObject({state:'idle',released:false});
     expect(h.act({type:'mark-done',workItemId:1})).toContainEqual({type:'stop-session',sessionId:'s1',shortId:'thread-1',provider:'codex',data:'thread',reason:'release'});
     h.act({type:'stop-succeeded',sessionId:'s1',shortId:'thread-1',reason:'release'});
@@ -34,12 +34,12 @@ describe('Codex app-server sessions', () => {
   });
   it('releases an idle thread at the idle limit after its turn, never during one or while it waits on a usage limit (PRD R107, R111)', () => {
     const h = new Harness({settings:settings({sessions:{provider:'codex',installHooks:false}})}); start(h);
-    expect(h.act({type:'held-idle',sessionId:'s1'})).toEqual([]);
-    h.act({type:'marker',sessionId:'s1',state:'failed',detail:'rate_limit',limit:{kind:'usage',window:null,resetsAt:h.now+3_600_000,exact:true,cli:false,message:null}});
-    expect(h.act({type:'held-idle',sessionId:'s1'})).toEqual([]);
-    h.act({type:'marker',sessionId:'s1',state:'running',detail:null});
-    h.act({type:'marker',sessionId:'s1',state:'idle',detail:null});
-    expect(h.act({type:'held-idle',sessionId:'s1'})).toEqual([{type:'stop-session',sessionId:'s1',shortId:'thread-1',provider:'codex',data:'thread',reason:'release'}]);
+    expect(h.act({type:'idle-release',sessionId:'s1'})).toEqual([]);
+    h.act({type:'state-observed',sessionId:'s1',state:'failed',detail:'rate_limit',limit:{kind:'usage',window:null,resetsAt:h.now+3_600_000,exact:true,cli:false,message:null}});
+    expect(h.act({type:'idle-release',sessionId:'s1'})).toEqual([]);
+    h.act({type:'state-observed',sessionId:'s1',state:'running',detail:null});
+    h.act({type:'state-observed',sessionId:'s1',state:'idle',detail:null});
+    expect(h.act({type:'idle-release',sessionId:'s1'})).toEqual([{type:'stop-session',sessionId:'s1',shortId:'thread-1',provider:'codex',data:'thread',reason:'release'}]);
     expect(h.store.sessions.session('s1')).toMatchObject({releasing:true});
     h.store.close();
   });
@@ -50,8 +50,8 @@ describe('Codex app-server sessions', () => {
     expect(action.contract).not.toContain(' report done ');
     h.act({type:'session-started',sessionId:'s1',nativeSessionId:'thread-1',shortId:'thread-1'});
     expect(usedSlots(liveSessions(h.store))).toBe(0);
-    h.act({type:'marker',sessionId:'s1',state:'running',detail:null});expect(usedSlots(liveSessions(h.store))).toBe(1);
-    h.act({type:'marker',sessionId:'s1',state:'idle',detail:null});expect(usedSlots(liveSessions(h.store))).toBe(0);
+    h.act({type:'state-observed',sessionId:'s1',state:'running',detail:null});expect(usedSlots(liveSessions(h.store))).toBe(1);
+    h.act({type:'state-observed',sessionId:'s1',state:'idle',detail:null});expect(usedSlots(liveSessions(h.store))).toBe(0);
     expect(h.item(1).status).toBe('running');h.store.close();
   });
   it('holds a stopped thread again under a new launch when it resumes, keeping its outcome and work item status until a turn', () => {
@@ -59,21 +59,21 @@ describe('Codex app-server sessions', () => {
     h.act({type:'stop-succeeded',sessionId:'s1',reason:'operator'});
     const stopped = h.item(1).status;
     expect(h.store.sessions.session('s1')).toMatchObject({state:'ended',released:true});
-    h.act({type:'held-resumed',sessionId:'s1',launchId:'launch-2'});
+    h.act({type:'resumed',sessionId:'s1',launchId:'launch-2'});
     expect(h.store.sessions.session('s1')).toMatchObject({state:'idle',released:false,releasing:false,endedAt:null,launchId:'launch-2',outcome:'stopped'});
     expect(h.item(1).status).toBe(stopped);
-    h.act({type:'marker',sessionId:'s1',state:'running',detail:null});
+    h.act({type:'state-observed',sessionId:'s1',state:'running',detail:null});
     expect(h.item(1).status).toBe('running');
     // A live session is not resumed again.
-    h.act({type:'held-resumed',sessionId:'s1',launchId:'launch-3'});
+    h.act({type:'resumed',sessionId:'s1',launchId:'launch-3'});
     expect(h.store.sessions.session('s1')?.launchId).toBe('launch-2');
     h.store.close();
   });
   it('carries the execution method through Delete and revives a stopped thread only when observed active', () => {
     const h = new Harness({settings:settings({sessions:{provider:'codex'}})}); start(h);
     h.act({type:'stop-succeeded',sessionId:'s1',reason:'operator'});
-    h.act({type:'roster',checked:['s1'],sessions:[{sessionId:'s1',state:'running',detail:null}]});
-    expect(h.store.sessions.session('s1')).toMatchObject({state:'running',released:false,launchId:'uuid-2'});
+    h.act({type:'roster',checked:['s1'],sessions:[{sessionId:'s1',state:'running',detail:null,launchId:'launch-2'}]});
+    expect(h.store.sessions.session('s1')).toMatchObject({state:'running',released:false,launchId:'launch-2'});
     expect(h.act({type:'delete',workItemId:1})).toEqual([{type:'stop-session',sessionId:'s1',provider:'codex',shortId:'thread-1',reason:'operator',data:'thread'}]);
     expect(h.store.sessions.session('s1')).toBeNull();h.store.close();
   });

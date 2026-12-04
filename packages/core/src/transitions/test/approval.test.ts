@@ -73,7 +73,7 @@ describe('approval reports (PRD R23, R31)', () => {
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval' });
     expect(h.approval(item)).toMatchObject({ prompt: '/review-pr pr:123 publish', summary: 'Review ready to post.', draft: 'D:\\wt\\review.md' });
 
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     expect(h.item(item).status).toBe('awaiting-approval');
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
 
@@ -103,7 +103,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     const run = running(h);
 
     h.report(run.session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md' });
-    h.act({ type: 'marker', sessionId: run.session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: run.session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: run.session, reason: 'release' });
 
     return run;
@@ -122,7 +122,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     expect(h.approval(item)).toMatchObject({ state: 'pending', ...APPROVAL });
     expect(h.send({ type: 'approve', workItemId: item }).refused).toBe('The work item is not awaiting approval.');
 
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval', error: null });
     expect(h.approval(item)).toMatchObject({ state: 'none', ...APPROVAL });
 
@@ -153,20 +153,20 @@ describe('a resumed session after an approval report (PRD R34)', () => {
 
     h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md' });
     // The approval turn itself goes on running; an unchanged state does not hold the approval.
-    h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval' });
     expect(h.approval(item)).toMatchObject({ state: 'none' });
 
-    h.act({ type: 'marker', sessionId: session, state: 'waiting', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'waiting', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval' });
     expect(h.approval(item)).toMatchObject({ state: 'none' });
 
-    h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'pending' });
 
     // A permission prompt during the resumed run keeps the approval pending.
-    h.act({ type: 'marker', sessionId: session, state: 'waiting', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'waiting', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'pending' });
 
@@ -182,19 +182,19 @@ describe('a resumed session after an approval report (PRD R34)', () => {
 
     h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md' });
     // Claude keeps the session running while a background task remains; that turn end does not hold the approval.
-    h.act({ type: 'marker', sessionId: session, state: 'running', detail: background });
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: background });
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval' });
     expect(h.approval(item)).toMatchObject({ state: 'none' });
 
-    h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'pending', ...APPROVAL });
 
-    h.act({ type: 'marker', sessionId: session, state: 'running', detail: background });
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: background });
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'pending' });
 
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval' });
     expect(h.approval(item)).toMatchObject({ state: 'none', ...APPROVAL });
   });
@@ -206,11 +206,11 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     resume(h, session);
     expect(h.item(item)).toMatchObject({ status: 'running', error: null });
     expect(h.approval(item)).toMatchObject({ state: 'pending' });
-    h.act({ type: 'marker', sessionId: session, state: 'failed', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'failed', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval', error: 'The turn failed: unknown error.' });
     expect(h.approval(item)).toMatchObject({ ...APPROVAL });
 
-    h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     h.act({ type: 'stop', workItemId: item });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval', error: 'Stopped by you.' });
@@ -222,10 +222,10 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     const { item, session } = running(h);
 
     h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md' });
-    h.act({ type: 'marker', sessionId: session, state: 'waiting', detail: null });
-    h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'waiting', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     h.act({ type: 'stop', workItemId: item });
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });
 
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval', error: 'Stopped by you.' });
@@ -253,8 +253,8 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval' });
     expect(h.approval(item)).toMatchObject({ state: 'none', prompt: '/publish v2', summary: 'Revised.', draft: null });
 
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
-    h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     h.report(session, { kind: 'done' });
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session' });
   });
@@ -284,7 +284,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
 
     h.report(session, { kind: 'done', assigned: true });
     h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md' });
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
 
     resume(h, session);
@@ -300,7 +300,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
 
     resume(h, session);
     h.poll();
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'unassigned' });
   });
 
@@ -310,14 +310,14 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     const start = only(h.act({ type: 'approve', workItemId: item }), 'start-session');
 
     h.started(start);
-    h.act({ type: 'marker', sessionId: start.sessionId, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: start.sessionId, state: 'idle', detail: null });
     expect(h.item(item).status).toBe('blocked');
     h.act({ type: 'stop-succeeded', sessionId: start.sessionId, reason: 'release' });
 
     h.act({ type: 'roster', sessions: [{ sessionId: start.sessionId, state: 'running', detail: null }] });
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'none' });
-    h.act({ type: 'marker', sessionId: start.sessionId, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: start.sessionId, state: 'idle', detail: null });
     expect(h.item(item).status).toBe('blocked');
 
     // The older approval session is not the latest, so its resume changes nothing.
@@ -529,7 +529,7 @@ describe("a work item's earlier sessions (architecture.md § Web page)", () => {
     const { item, session } = running(h);
 
     h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
 
     // Approve starts the approval prompt in a new session; its start fails, and Retry starts another.
@@ -567,7 +567,7 @@ describe('approvals on a database migrated from before approvals were records (P
     const session = h.started(h.act({ type: 'start', workItemId: item })[0]);
 
     h.report(session, { kind: 'approval', prompt: DRAFT.prompt, summary: DRAFT.summary, report: DRAFT.draft });
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
 
     return { item, session };
@@ -625,7 +625,7 @@ describe('approvals on a database migrated from before approvals were records (P
 
       // The resumed run's turn ends: its approval waits again.
       expect(after.send({ type: 'approve', workItemId: pendingApproval.item }).refused).toBe('The work item is not awaiting approval.');
-      after.act({ type: 'marker', sessionId: pendingApproval.session, state: 'idle', detail: null });
+      after.act({ type: 'state-observed', sessionId: pendingApproval.session, state: 'idle', detail: null });
       expect(after.item(pendingApproval.item)).toMatchObject({ status: 'awaiting-approval', error: null });
       expect(after.approval(pendingApproval.item)).toEqual({ workItemId: pendingApproval.item, ...DRAFT, state: 'none' });
       after.store.close();
@@ -634,7 +634,7 @@ describe('approvals on a database migrated from before approvals were records (P
       const restarted = new Harness({ playbooks: questions(), store: open(), sessions: 3 });
 
       restarted.now = after.now;
-      restarted.act({ type: 'marker', sessionId: pendingApproval.session, state: 'running', detail: null });
+      restarted.act({ type: 'state-observed', sessionId: pendingApproval.session, state: 'running', detail: null });
       expect(restarted.approval(pendingApproval.item)?.state).toBe('pending');
       restarted.act({ type: 'stop', workItemId: pendingApproval.item });
       restarted.act({ type: 'stop-succeeded', sessionId: pendingApproval.session, reason: 'operator' });
@@ -678,7 +678,7 @@ describe('approvals on a database migrated from an earlier approval state (PRD R
     const session = h.started(h.act({ type: 'start', workItemId: item })[0]);
 
     h.report(session, { kind: 'approval', prompt: DRAFT.prompt, summary: DRAFT.summary, report: DRAFT.draft });
-    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
 
     return { item, session };
@@ -768,7 +768,7 @@ describe('approvals on a database migrated from an earlier approval state (PRD R
 
         // The resumed run's turn ends: its approval waits again, and Approve is refused until then.
         expect(after.send({ type: 'approve', workItemId: pendingApproval.item }).refused).toBe('The work item is not awaiting approval.');
-        after.act({ type: 'marker', sessionId: pendingApproval.session, state: 'idle', detail: null });
+        after.act({ type: 'state-observed', sessionId: pendingApproval.session, state: 'idle', detail: null });
         expect([after.item(pendingApproval.item).status, after.approval(pendingApproval.item)?.state]).toEqual(['awaiting-approval', 'none']);
 
         after.act({ type: 'reopen', workItemId: approved.item });
@@ -841,7 +841,7 @@ describe('approvals on a database migrated from an earlier approval state (PRD R
 
       restarted.now = before.now;
       expect(restarted.approval(pendingApproval.item)?.state).toBe('pending');
-      restarted.act({ type: 'marker', sessionId: pendingApproval.session, state: 'idle', detail: null });
+      restarted.act({ type: 'state-observed', sessionId: pendingApproval.session, state: 'idle', detail: null });
       expect([restarted.item(pendingApproval.item).status, restarted.approval(pendingApproval.item)?.state]).toEqual(['awaiting-approval', 'none']);
     } finally {
       for (const store of stores) {

@@ -90,7 +90,7 @@ describe('roster', () => {
     const marker: Marker = { sessionId: fork.sessionId, event: 'UserPromptSubmit', notificationType: null, source: null, toolName: null, backgroundTasks: 0, error: null, errorMessage: null };
     const forks = new Map([['s1', fork]]);
 
-    expect(observeForks(forks, new Map())).toEqual([{ sessionId: 's1', nativeSessionId: fork.sessionId, shortId: '9e8d7c6b', state: 'idle', detail: null }]);
+    expect(observeForks(forks, new Map())).toEqual([{ sessionId: 's1', nativeSessionId: fork.sessionId, shortId: '9e8d7c6b', state: 'idle', detail: null, held: false }]);
     expect(observeForks(forks, new Map([[fork.sessionId, marker]]))).toMatchObject([{ state: 'running' }]);
     // A fork whose permission request's marker a notification replaced keeps the permission detail (mechanics M57).
     expect(observeForks(forks, new Map([[fork.sessionId, { ...marker, event: 'Notification', notificationType: 'permission_prompt', promptTool: 'Bash' }]]))).toMatchObject([{ state: 'waiting', detail: PERMISSION_PROMPT }]);

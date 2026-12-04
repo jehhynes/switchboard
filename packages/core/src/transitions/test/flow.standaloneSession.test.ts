@@ -87,9 +87,9 @@ describe('standalone interactive sessions', () => {
     const action = start(h);
     h.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: 'thread-1', shortId: 'thread-1' });
     expect(usedSlots(liveSessions(h.store))).toBe(0);
-    h.act({ type: 'marker', sessionId: action.sessionId, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: action.sessionId, state: 'running', detail: null });
     expect(usedSlots(liveSessions(h.store))).toBe(1);
-    h.act({ type: 'marker', sessionId: action.sessionId, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: action.sessionId, state: 'idle', detail: null });
     expect(h.item(1).status).toBe('running');
     expect(usedSlots(liveSessions(h.store))).toBe(0);
     h.act({ type: 'roster', sessions: [], checked: [action.sessionId] } as never);

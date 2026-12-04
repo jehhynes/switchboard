@@ -17,7 +17,7 @@ export interface ThreadResumePorts {
   /** The app-server runner, which joins the thread again and leaves it. */
   runner: { resumeThread(session: Session): Promise<void> } & Pick<SessionRunner, 'stop'>;
   /** Tells the flow the session is held again under a launch. */
-  send(event: Extract<FlowEvent, { type: 'held-resumed' }>): void;
+  send(event: Extract<FlowEvent, { type: 'resumed' }>): void;
   /** Runs a resume as an operation the server's restart waits for. */
   run<T>(work: () => Promise<T>): Promise<T>;
   /** Runs a resume no caller waits for, as such an operation; its failure is logged. */
@@ -115,7 +115,7 @@ export class ThreadResume {
       // A roster read may have held it again meanwhile, after a turn the operator started in its terminal.
       if (after.state === 'ended') {
         this.ports.log(`session ${sessionId} resumed in the Codex daemon`);
-        this.ports.send({ type: 'held-resumed', sessionId, launchId: randomUUID() });
+        this.ports.send({ type: 'resumed', sessionId, launchId: randomUUID() });
       }
 
       return null;

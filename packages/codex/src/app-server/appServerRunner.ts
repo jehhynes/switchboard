@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { extname, resolve } from 'node:path';
 import type { LimitReading, LiveState, MarkerReading, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@switchboard/core';
 import { artifactsDir, PERMISSION_PROMPT } from '@switchboard/core';
@@ -403,7 +403,8 @@ export class AppServerRunner implements SessionRunner {
         this.#states.set(session.id, state);
         this.#stateGeneration.set(session.id, this.deps.appServer.generation);
         const replayed = state.state === 'failed' && state.detail === 'rate_limit' ? this.#limits.get(session.id) : undefined;
-        observed.push({ sessionId: session.id, ...state, ...(replayed === undefined ? {} : { limit: replayed }) });
+        // An ended thread that runs again, as after a client outside Switchboard resumed it, is held again under a new launch (PRD R107).
+        observed.push({ sessionId: session.id, ...state, ...(replayed === undefined ? {} : { limit: replayed }), ...(session.state === 'ended' ? { launchId: randomUUID() } : {}) });
         } catch (error) {
           if (error instanceof AppServerError && error.refused) {
             if (session.state !== 'ended' && !/not found|no .*thread|archived|does not exist/i.test(error.message)) observed.push({ sessionId: session.id, state: 'failed' as const, detail: error.message });

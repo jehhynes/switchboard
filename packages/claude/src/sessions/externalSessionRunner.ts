@@ -1,5 +1,5 @@
 import { dirname } from 'node:path';
-import type { CopyRelation, MarkerReading, ObservedFork, ObservedSession, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult, StopReason } from '@switchboard/core';
+import type { CopyRelation, MarkerReading, IdentityChange, ObservedSession, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult, StopReason } from '@switchboard/core';
 import type { Exec } from '../exec.js';
 import { findForks, forkTargets, relationOf, Transcripts } from './fork.js';
 import { markerState } from '../hooks/hooks.js';
@@ -41,7 +41,7 @@ export class ExternalSessionRunner implements SessionRunner {
     return Promise.resolve({ error: NOT_HELD });
   }
 
-  async observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; forks: ObservedFork[] } | { error: string }> {
+  async observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; forks: IdentityChange[] } | { error: string }> {
     const roster = await readRoster(this.deps.claudePath(), this.deps.exec);
 
     if ('error' in roster) {

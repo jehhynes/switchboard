@@ -123,7 +123,7 @@ describe("a Claude session's operations (PRD R81, R95)", () => {
     const claude = provider(held);
 
     claude.session(ended).revive?.();
-    expect(held.sent).toEqual([{ type: 'held-resumed', sessionId: 's1', launchId: 'launch-1' }]);
+    expect(held.sent).toEqual([{ type: 'resumed', sessionId: 's1', launchId: 'launch-1' }]);
     expect(claude.session(stored({ id: 's2', codeMode: false })).revive).toBeUndefined();
   });
 });

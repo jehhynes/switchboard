@@ -75,6 +75,8 @@ export interface ProviderSessionView {
    * limit, and the page's composer works with it (PRD R95, R107, R111).
    */
   held: boolean;
+  /** The server keeps its process between turns until Stop, Delete or the idle limit ends it, rather than releasing it once it is no longer needed (PRD R39, R95). */
+  keptBetweenTurns: boolean;
   /**
    * How Open in terminal reaches it through the server (PRD R28, R95): `attach`, the server's attach terminal by its Switchboard session ID, in every
    * state; `native`, its own terminal on its native ID, which the server runs; null for neither.
@@ -123,7 +125,7 @@ export function sessionViewOf(providers: ProviderDeclarations, session: Session)
 
   const unknown = `Switchboard has no provider ${session.provider}, so this session takes no messages here.`;
 
-  return { displayId: session.shortId, held: false, terminal: null, terminalFields: {}, resumeArgs: null, messageResumes: false, stopsWhileActive: false, needsHooks: false, mode: null, noMessages: unknown, noConsole: `Switchboard has no provider ${session.provider}, so this session has no console here.` };
+  return { displayId: session.shortId, held: false, keptBetweenTurns: false, terminal: null, terminalFields: {}, resumeArgs: null, messageResumes: false, stopsWhileActive: false, needsHooks: false, mode: null, noMessages: unknown, noConsole: `Switchboard has no provider ${session.provider}, so this session has no console here.` };
 }
 
 /** Why a message or resume cannot reach a session (architecture.md § Typing a message). */

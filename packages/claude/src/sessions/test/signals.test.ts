@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FlowEvent, MarkerReading, Session } from '@switchboard/core';
+import { MESSAGES } from '@switchboard/core';
 import { ClaudeSignals, LIMIT_READ_MS } from '../signals.js';
 import type { ClaudeSignalPorts } from '../signals.js';
 import { projectSlug } from '../transcript.js';
@@ -76,7 +77,7 @@ describe("Claude's signals (PRD R93, R94)", () => {
 
     s.transcript(held, [prompt, usage]);
     s.signals.read();
-    expect(s.sent).toEqual([{ type: 'marker', sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ kind: 'usage', resetsAt: RESET, exact: true }) }]);
+    expect(s.sent).toEqual([{ type: 'state-observed', sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ kind: 'usage', resetsAt: RESET, exact: true }) }]);
     expect(s.ports.readRoster).toHaveBeenCalledTimes(1);
   });
 
@@ -86,7 +87,7 @@ describe("Claude's signals (PRD R93, R94)", () => {
     const s = signals([background, other], { background: { 'native-1': marker('idle'), 'thread-2': marker('idle') } });
 
     s.signals.read();
-    expect(s.sent).toEqual([{ type: 'marker', sessionId: 's1', state: 'idle', detail: null }]);
+    expect(s.sent).toEqual([{ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null }]);
   });
 
   it("asks for one roster read per new marker of an ended session or of an unknown copy in a session's project, since only it can revive or adopt one", () => {
@@ -132,8 +133,8 @@ describe("Claude's signals (PRD R93, R94)", () => {
 
     s.holderGone();
     expect(s.sent).toEqual([
-      { type: 'holder-lost', sessionId: 's1' },
-      { type: 'holder-lost', sessionId: 's2' },
+      { type: 'session-ended', sessionId: 's1', cause: MESSAGES.holderStopped },
+      { type: 'session-ended', sessionId: 's2', cause: MESSAGES.holderStopped },
     ]);
     expect(s.logs).toEqual(['session s1 ended: the terminal holder stopped', 'session s2 ended: the terminal holder stopped']);
   });

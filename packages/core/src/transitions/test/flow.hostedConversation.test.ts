@@ -27,10 +27,10 @@ describe('empty standalone sessions (PRD R122)', () => {
     expect(h.store.sessions.session(sessionId)).toMatchObject({ state: 'idle' });
     expect(usedSlots(liveSessions(h.store))).toBe(0);
 
-    h.act({ type: 'marker', sessionId, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId, state: 'running', detail: null });
     expect(usedSlots(liveSessions(h.store))).toBe(1);
 
-    h.act({ type: 'marker', sessionId, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId, state: 'idle', detail: null });
     expect(h.item(1)).toMatchObject({ status: 'running', error: null });
     expect(usedSlots(liveSessions(h.store))).toBe(0);
 

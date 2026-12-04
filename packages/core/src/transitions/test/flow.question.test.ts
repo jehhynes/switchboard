@@ -13,7 +13,7 @@ function waiting(h: Harness, key = '1'): { item: number; session: string } {
 
   h.act({ type: 'session-started', sessionId: session, nativeSessionId: `native-${key}`, shortId: `abc1234${key}` });
 
-  h.act({ type: 'marker', sessionId: session, state: 'waiting', detail: null });
+  h.act({ type: 'state-observed', sessionId: session, state: 'waiting', detail: null });
 
   return { item, session };
 }
@@ -90,7 +90,7 @@ describe('a session waiting on a prompt before it starts (PRD R41)', () => {
     expect(shown(h, item)).toEqual({ group: 'blocked', mark: 'question', holdsSlot: false });
 
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'waiting', detail: START_PROMPT, interactive: false }] });
-    h.act({ type: 'marker', sessionId: session, state: 'waiting', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'waiting', detail: null });
     expect(h.store.sessions.session(session)).toMatchObject({ state: 'waiting', stateDetail: START_PROMPT });
 
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null, interactive: false }] });
@@ -117,12 +117,12 @@ describe('a session waiting on a permission prompt (PRD R70)', () => {
     const h = new Harness();
     const { item, session } = waiting(h);
 
-    h.act({ type: 'marker', sessionId: session, state: 'waiting', detail: PERMISSION_PROMPT });
+    h.act({ type: 'state-observed', sessionId: session, state: 'waiting', detail: PERMISSION_PROMPT });
     expect(h.store.sessions.session(session)).toMatchObject({ state: 'waiting', stateDetail: PERMISSION_PROMPT });
     expect(shown(h, item)).toEqual({ group: 'blocked', mark: 'permission', holdsSlot: false });
     expect(MARK_TITLES.permission).toBe('Approve a permission');
 
-    h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     expect(shown(h, item)).toEqual({ group: 'progress', mark: 'running', holdsSlot: true });
   });
 

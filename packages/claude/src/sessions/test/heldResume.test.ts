@@ -94,11 +94,11 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
     send: (event) => {
       events.push(event);
 
-      if (event.type === 'held-resuming' && event.adopt !== undefined) {
-        sessions.set(event.sessionId, { ...sessions.get(event.sessionId)!, codeMode: true, ...(event.adopt.codeMode ? {} : { withoutCodeMode: true }), launchId: event.launchId });
+      if (event.type === 'resuming' && event.launch !== undefined) {
+        sessions.set(event.sessionId, { ...sessions.get(event.sessionId)!, ...event.launch, launchId: event.launchId });
       }
 
-      if (event.type === 'held-resumed') {
+      if (event.type === 'resumed') {
         sessions.set(event.sessionId, { ...sessions.get(event.sessionId)!, state: 'idle', released: false, launchId: event.launchId });
       }
     },
@@ -130,7 +130,7 @@ describe('HeldResume attach (PRD R95)', () => {
 
     h.entries.push(entry('s1'));
     expect(await new HeldResume(h.ports).attach('s1')).toEqual(HOLDER);
-    expect(h.events).toEqual([{ type: 'held-resumed', sessionId: 's1', launchId: 'launch-1' }]);
+    expect(h.events).toEqual([{ type: 'resumed', sessionId: 's1', launchId: 'launch-1' }]);
     expect(h.guarded.get('s1')).toBeNull();
     expect(h.logs).toContain('session s1 is live in the terminal holder under launch launch-1; holding it again');
   });
@@ -141,7 +141,7 @@ describe('HeldResume attach (PRD R95)', () => {
 
     expect(await Promise.all([held.attach('s1'), held.attach('s1')])).toEqual([HOLDER, HOLDER]);
     expect(h.resumes).toEqual([[expect.objectContaining({ id: 's1' }), 'auto', 'haiku', 'Task 1 native-1', 'launch-2', undefined, undefined]]);
-    expect(h.events).toEqual([{ type: 'held-resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'held-resumed', sessionId: 's1', launchId: 'launch-2' }]);
+    expect(h.events).toEqual([{ type: 'resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'resumed', sessionId: 's1', launchId: 'launch-2' }]);
     expect(h.guarded.get('s1')).toBeNull();
     expect(h.resuming.size).toBe(0);
   });
@@ -235,7 +235,7 @@ describe('HeldResume of a session never held (PRD R81, R93)', () => {
 
     expect(await new HeldResume(h.ports).attach('s1')).toEqual(HOLDER);
     expect(h.resumes[0]!.slice(1)).toEqual(['bypassPermissions', 'claude-sonnet-5', 'Task 1 native-1', 'launch-2', undefined, LAUNCH.contract]);
-    expect(h.events[0]).toEqual({ type: 'held-resuming', sessionId: 's1', launchId: 'launch-2', adopt: { codeMode: false } });
+    expect(h.events[0]).toEqual({ type: 'resuming', sessionId: 's1', launchId: 'launch-2', launch: { codeMode: true, withoutCodeMode: true } });
     expect(h.followed).toEqual([{ sessionId: 's1', transcript: `${projects}/${projectSlug('D:/git/widgets')}/native-1.jsonl`, offset: statSync(path).size }]);
   });
 

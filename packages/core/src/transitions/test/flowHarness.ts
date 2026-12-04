@@ -1,6 +1,7 @@
 import { handle } from '../flow.js';
 import type { FlowAction, FlowEvent, FlowResult } from '../flow.js';
 import type { ProviderInstructions, SessionLaunch } from '../../providers/provider.js';
+import { sessionViewOf } from '../../providers/provider.js';
 import type { PolledTicket } from '../../sources/source.js';
 import { parsePlaybook } from '../../settings/playbook.js';
 import { reportTools } from '../../reports/reports.js';
@@ -102,7 +103,7 @@ export class Harness {
 
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, newUuid: () => `uuid-${++this.#uuids}`, prepare: (provider) => this.prepare(provider), stopTarget: (session) => BUILT_IN_SESSIONS[session.provider]?.stopTarget(session) ?? null, providerSettings, instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (provider) => this.prepare(provider), stopTarget: (session) => BUILT_IN_SESSIONS[session.provider]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(PROVIDERS, session), providerSettings, instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id) }),
     );
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ObservedFork } from '../flow.js';
+import type { IdentityChange } from '../observation.js';
 import { MESSAGES } from '../flow.js';
 import { Harness, MINUTE } from './flowHarness.js';
 
@@ -15,7 +15,7 @@ function registered(h: Harness): { item: number; session: string } {
   return { item: session.workItemId, session: session.id };
 }
 
-const fork = (session: string, patch: Partial<ObservedFork> = {}): ObservedFork => ({ sessionId: session, ...FORK, state: 'running', detail: null, ...patch });
+const fork = (session: string, patch: Partial<IdentityChange> = {}): IdentityChange => ({ sessionId: session, ...FORK, state: 'running', detail: null, held: false, ...patch });
 
 describe('forks (PRD R78)', () => {
   it("continues a registered session as its fork, retiring the copy it replaced", () => {
@@ -23,7 +23,7 @@ describe('forks (PRD R78)', () => {
     const { item, session } = registered(h);
 
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'idle', detail: null, interactive: true }] });
-    expect(h.act({ type: 'roster', sessions: [], forks: [fork(session)] })).toEqual([]);
+    expect(h.act({ type: 'roster', sessions: [], identities: [fork(session)] })).toEqual([]);
     expect(h.store.sessions.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL], external: true, state: 'running', released: true, endedAt: null });
     expect(h.store.sessions.sessionByNativeId(FORK.nativeSessionId)?.id).toBe(session);
     expect(h.item(item)).toMatchObject({ status: 'running', error: null });
@@ -37,17 +37,17 @@ describe('forks (PRD R78)', () => {
     const h = new Harness();
     const { session } = registered(h);
 
-    h.act({ type: 'roster', sessions: [], forks: [fork(session)] });
-    h.act({ type: 'roster', sessions: [], forks: [fork(session, { nativeSessionId: ORIGINAL, shortId: ORIGINAL.slice(0, 8) })] });
+    h.act({ type: 'roster', sessions: [], identities: [fork(session)] });
+    h.act({ type: 'roster', sessions: [], identities: [fork(session, { nativeSessionId: ORIGINAL, shortId: ORIGINAL.slice(0, 8) })] });
     expect(h.store.sessions.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL] });
 
     const later = { ...h.store.sessions.session(session)!, id: 'later', startedAt: h.now + MINUTE, state: 'starting' as const, nativeSessionId: null, shortId: null, retiredIds: [] };
     h.store.sessions.insertSession(later);
-    h.act({ type: 'roster', sessions: [], forks: [fork(session, { nativeSessionId: 'aaaaaaaa-0000-4000-8000-000000000003', shortId: 'aaaaaaaa' })] });
+    h.act({ type: 'roster', sessions: [], identities: [fork(session, { nativeSessionId: 'aaaaaaaa-0000-4000-8000-000000000003', shortId: 'aaaaaaaa' })] });
     expect(h.store.sessions.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL] });
 
     h.store.sessions.updateSession('later', { state: 'ended', provider: 'codex', nativeSessionId: 'thread', shortId: 'thread' });
-    h.act({ type: 'roster', sessions: [], forks: [fork(session, { nativeSessionId: 'aaaaaaaa-0000-4000-8000-000000000003', shortId: 'aaaaaaaa' })] });
+    h.act({ type: 'roster', sessions: [], identities: [fork(session, { nativeSessionId: 'aaaaaaaa-0000-4000-8000-000000000003', shortId: 'aaaaaaaa' })] });
     expect(h.store.sessions.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL] });
   });
 
@@ -55,7 +55,7 @@ describe('forks (PRD R78)', () => {
     const h = new Harness();
     const { item, session } = registered(h);
 
-    h.act({ type: 'roster', sessions: [], forks: [fork(session)] });
+    h.act({ type: 'roster', sessions: [], identities: [fork(session)] });
 
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator', shortId: ORIGINAL.slice(0, 8) });
     h.act({ type: 'stop-failed', sessionId: session, reason: 'operator', message: 'gone', shortId: ORIGINAL.slice(0, 8) });

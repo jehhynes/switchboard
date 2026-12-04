@@ -1,4 +1,5 @@
-import type { FlowAction, LiveState, ObservedFork, ObservedSession, StopReason } from '../transitions/flow.js';
+import type { FlowAction, StopReason } from '../transitions/flow.js';
+import type { IdentityChange, LiveState, ObservedSession } from '../transitions/observation.js';
 import type { Session } from '../model.js';
 import type { PermissionMode } from '../settings/settings.js';
 
@@ -53,7 +54,7 @@ export interface SessionRunner {
    * Liveness and state of the given started sessions; a session left out has ended. `forks` holds live forks that may replace a session
    * (PRD R78). `unobserved` names sessions the read found but could not tell the state of; they stay as they are. A failed read changes nothing.
    */
-  observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; forks?: ObservedFork[]; gone?: true; idle?: string[]; idleSince?: Record<string, number>; unobserved?: string[] } | { error: string }>;
+  observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; forks?: IdentityChange[]; gone?: true; idle?: string[]; idleSince?: Record<string, number>; unobserved?: string[] } | { error: string }>;
   /** How a native session relates to the session's current copy; a provider without forks leaves it out (PRD R78). */
   relation?(nativeSessionId: string, session: Session): CopyRelation;
   /** The session of which the native session is a newer fork, among the given sessions, or null. */
@@ -66,7 +67,7 @@ export interface SessionRunner {
   markers(sessions: Session[]): Map<string, MarkerReading>;
   /**
    * The Code Mode runner only: the terminals attached to a held session and its last input, which defer its end (PRD R95). Its observation adds `gone` when
-   * the terminal holder is gone, so its sessions end through `holder-lost` (PRD R94), `idle` for held sessions past the idle limit, and `idleSince`, when each live held session's idle time started.
+   * the terminal holder is gone, so its sessions end through `session-ended` (PRD R94), `idle` for held sessions past the idle limit, and `idleSince`, when each live held session's idle time started.
    */
   heldActivity?(sessionId: string): Promise<{ clients: number; lastInputAt: number | null; lastOutputAt?: number | null } | { error: string }>;
   /**

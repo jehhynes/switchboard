@@ -34,8 +34,8 @@ describe('activity log', () => {
     h.now += MINUTE;
     h.report(sessionId, { kind: 'stage', stage: 'researching' });
     h.report(sessionId, { kind: 'stage', stage: 'researching' });
-    h.act({ type: 'marker', sessionId, state: 'waiting', detail: 'Which branch?' });
-    h.act({ type: 'marker', sessionId, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId, state: 'waiting', detail: 'Which branch?' });
+    h.act({ type: 'state-observed', sessionId, state: 'running', detail: null });
     h.report(sessionId, { kind: 'approval', prompt: 'Publish it', summary: 'Post the answer', report: 'D:/draft.md' });
     h.now += MINUTE;
     h.act({ type: 'approve', workItemId: 1 });
@@ -50,8 +50,8 @@ describe('activity log', () => {
       'report/session',
       // A repeated stage changes no row, but the report is still logged.
       'report/session',
-      'marker/server',
-      'marker/server',
+      'state-observed/server',
+      'state-observed/server',
       'report/session',
       'approve/operator',
     ]);
@@ -244,7 +244,7 @@ describe('activity log', () => {
       const h = new Harness({ store: Store.open(path) });
       const sessionId = running(h);
 
-      h.act({ type: 'marker', sessionId, state: 'waiting', detail: 'Which branch?' });
+      h.act({ type: 'state-observed', sessionId, state: 'waiting', detail: 'Which branch?' });
       const rows = (db: { prepare(sql: string): { all(): unknown[] } }) => db.prepare('SELECT id, type, actor FROM events ORDER BY id').all() as { id: number; type: string; actor: string }[];
       const before = history(h);
       h.store.close();
@@ -256,7 +256,7 @@ describe('activity log', () => {
       raw.close();
 
       // The log's start and the flow's own steps were the hub's in the old database.
-      expect(old.filter((event) => event.actor === 'hub').map((event) => event.type)).toEqual(['recording', 'session-started', 'marker']);
+      expect(old.filter((event) => event.actor === 'hub').map((event) => event.type)).toEqual(['recording', 'session-started', 'state-observed']);
 
       const store = Store.open(path);
 

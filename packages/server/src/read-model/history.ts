@@ -145,6 +145,7 @@ const PLAIN_FACTS: Record<string, HistoryFact['type']> = {
   'triage-cancelled': 'triage-cancelled',
   'session-started': 'session-started',
   'held-resumed': 'held-resumed',
+  resumed: 'held-resumed',
   'limit-skipped': 'limit-skipped',
   wake: 'snooze-ended',
 };
@@ -225,9 +226,12 @@ function loggedFact(event: HistoryEvent, detail: Record<string, unknown>, ticket
           : typeof detail['dueAt'] === 'number'
             ? { type: 'schedule-due', dueAt: detail['dueAt'], skipped: detail['skipped'] === true }
             : null;
+    // Servers before the neutral observations logged a session's state from its hook marker as `marker`.
     case 'marker':
+    case 'state-observed':
+      return observedFact('marker', detail, session);
     case 'roster':
-      return observedFact(event.type, detail, session);
+      return observedFact('roster', detail, session);
     default:
       return null;
   }
@@ -610,7 +614,7 @@ class Builder {
       this.stageSessions.set(entry.key, event.sessionId);
     }
 
-    entry.stateChange = (event.type === 'marker' || event.type === 'roster') && changes.length === 1 && sessionChange !== undefined && state !== 'ended' && !('shortId' in sessionChange.fields);
+    entry.stateChange = (event.type === 'marker' || event.type === 'state-observed' || event.type === 'roster') && changes.length === 1 && sessionChange !== undefined && state !== 'ended' && !('shortId' in sessionChange.fields);
     entry.tone =
       entry.refused !== null || status === 'failed' || (state === 'failed' && entry.tone !== 'warning')
         ? 'error'

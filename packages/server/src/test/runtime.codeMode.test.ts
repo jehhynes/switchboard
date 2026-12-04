@@ -115,7 +115,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       catchUp: () => (held ? new Promise<void>((resolve) => { release = () => { held = false; resolve(); }; }) : null),
     });
 
-    runtime.send({ type: 'marker', sessionId: id, state: 'idle', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     expect(store.sessions.session(id)?.state).toBe('running');
     store.conversations.addReply({ id: 'r1', sessionId: id, workItemId: 1, at: T0, kind: 'reply', answers: null, opening: '1. Which?\n   - A) One\n   - B) Two', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: 'r1' });
     release();
@@ -125,11 +125,11 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     // A held idle marker that a newer state overtook is dropped.
     held = true;
-    runtime.send({ type: 'marker', sessionId: id, state: 'running', detail: null });
-    runtime.send({ type: 'marker', sessionId: id, state: 'idle', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     const deferredRelease = release;
     held = false;
-    runtime.send({ type: 'marker', sessionId: id, state: 'waiting', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: id, state: 'waiting', detail: null });
     deferredRelease();
     await activity.settled();
     expect(store.sessions.session(id)?.state).toBe('waiting');
@@ -157,7 +157,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     expect([first, second].map((id) => store.sessions.session(id)?.state)).toEqual(['running', 'idle']);
 
     // The first session's next turn starts before its read is in, which leaves its stored state as it was.
-    runtime.send({ type: 'marker', sessionId: first, state: 'running', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: first, state: 'running', detail: null });
     release.get(first)!();
     await activity.settled();
     expect([first, second].map((id) => store.sessions.session(id)?.state)).toEqual(['running', 'idle']);
@@ -174,7 +174,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     // What the runtime holds per session for its held turn ends; read directly, since nothing outside the runtime shows it.
     const observed = (runtime as unknown as { observed: Map<string, unknown> }).observed;
 
-    runtime.send({ type: 'marker', sessionId: first, state: 'running', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: first, state: 'running', detail: null });
     runtime.send({ type: 'roster', sessions: [{ sessionId: second, state: 'running', detail: null }], checked: [second] });
     expect([...observed.keys()].sort()).toEqual([first, second].sort());
 
@@ -185,7 +185,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     expect([...observed.keys()]).toEqual([second]);
 
     // A marker the ended session's process left behind is not kept either.
-    runtime.send({ type: 'marker', sessionId: first, state: 'idle', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: first, state: 'idle', detail: null });
     expect([...observed.keys()]).toEqual([second]);
     runtime.stop();
   });
@@ -200,7 +200,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       read: () => {},
       catchUp: () => new Promise<void>((resolve, fail) => { finish = () => reject ? fail(new Error('disconnected')) : resolve(); }),
     });
-    runtime.send({ type: 'marker', sessionId: id, state: 'idle', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     runtime.stop();
     store.close();
     logs.length = 0;
@@ -313,7 +313,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     runtime.setConversationReader({ read: () => {}, catchUp: () => null });
     store.conversations.addReply({ id: 'r1', sessionId: id, workItemId: 1, at: T0 + 10, kind: 'reply', answers: null, opening: '1. Which? {#which-port}\n   - A) One\n   - B) Two', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: 'r1' });
-    runtime.send({ type: 'marker', sessionId: id, state: 'idle', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     await activity.settled();
     expect(store.sessions.session(id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
 
@@ -347,7 +347,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       },
       catchUp: () => null,
     });
-    runtime.send({ type: 'marker', sessionId: session.id, state: 'idle', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: session.id, state: 'idle', detail: null });
 
     expect(reads).toEqual([[session.id]]);
     expect(store.sessions.session(session.id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
@@ -375,7 +375,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   it("holds a Code Mode turn end until the transcript's turn end is written, so a question card written last keeps its work item running (PRD R103)", async () => {
     const { runtime, activity, store, service, session, sleeps, lines, append } = await transcriptSession();
 
-    runtime.send({ type: 'marker', sessionId: session.id, state: 'idle', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: session.id, state: 'idle', detail: null });
     expect(store.sessions.session(session.id)?.state).toBe('running');
     append(lines.question, lines.hooks, lines.duration);
     await activity.settled();
@@ -387,9 +387,9 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     // The next turn end, its lines already written, is decided at once.
     append(lines.prompt.replace('u1', 'u2'), lines.question.replace('a1', 'a2'), lines.hooks.replace('s1', 's3'));
-    runtime.send({ type: 'marker', sessionId: session.id, state: 'running', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: session.id, state: 'running', detail: null });
     const waited = sleeps.length;
-    runtime.send({ type: 'marker', sessionId: session.id, state: 'idle', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: session.id, state: 'idle', detail: null });
     expect(store.sessions.session(session.id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
     expect(sleeps.length).toBe(waited);
     runtime.stop();
@@ -399,7 +399,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   it('applies a Code Mode turn end after about 2 s when the transcript never shows the turn ending (PRD R103)', async () => {
     const { runtime, activity, store, service, session, sleeps, lines, append } = await transcriptSession();
 
-    runtime.send({ type: 'marker', sessionId: session.id, state: 'idle', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: session.id, state: 'idle', detail: null });
     append(lines.question);
     expect(store.sessions.session(session.id)?.state).toBe('running');
     await activity.settled();
@@ -424,7 +424,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       log: (line) => logs.push(line),
     });
 
-    runtime.send({ type: 'marker', sessionId: session.id, state: 'idle', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: session.id, state: 'idle', detail: null });
     await restart.check();
     expect(calls).toEqual([]);
     expect(logs).toEqual(['server: restart onto build b2 waits: conversations are being read']);
@@ -442,7 +442,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const { runtime, activity, store, service, session, sleeps } = await transcriptSession();
 
     activity.pause();
-    runtime.send({ type: 'marker', sessionId: session.id, state: 'idle', detail: null });
+    runtime.send({ type: 'state-observed', sessionId: session.id, state: 'idle', detail: null });
     // A read that started would have waited for its first retry at once, then read the store after the server closed it.
     expect(sleeps).toEqual([]);
     expect(busyWith(activity)).toEqual([]);

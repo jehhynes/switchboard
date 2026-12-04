@@ -1,4 +1,4 @@
-import type { LiveState, ObservedFork, ObservedSession } from '@switchboard/core';
+import type { IdentityChange, LiveState, ObservedSession } from '@switchboard/core';
 import type { Exec } from '../exec.js';
 import { claudeEnvironment, failureOf } from '../exec.js';
 import { markerState } from '../hooks/hooks.js';
@@ -94,8 +94,8 @@ export function observe(entries: RosterEntry[], sessions: { id: string; shortId:
 }
 
 /** The roster event's forks: each session's fork entry with the state its own marker gives, else the roster's (PRD R78). */
-export function observeForks(forks: ReadonlyMap<string, RosterEntry>, markers: ReadonlyMap<string, Marker>): ObservedFork[] {
-  return [...forks].map(([sessionId, entry]) => ({ sessionId, nativeSessionId: entry.sessionId, shortId: entry.id ?? entry.sessionId.slice(0, 8), ...stateOf(entry, markers) }));
+export function observeForks(forks: ReadonlyMap<string, RosterEntry>, markers: ReadonlyMap<string, Marker>): IdentityChange[] {
+  return [...forks].map(([sessionId, entry]) => ({ sessionId, nativeSessionId: entry.sessionId, shortId: entry.id ?? entry.sessionId.slice(0, 8), ...stateOf(entry, markers), held: false }));
 }
 
 /** The hook marker's state, else the roster's. */

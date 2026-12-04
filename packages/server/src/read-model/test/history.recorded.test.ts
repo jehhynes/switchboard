@@ -1,4 +1,5 @@
 import type { FlowEvent, HistoryEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
+import { MESSAGES } from '@switchboard/core';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The recorded times and their words are in the zone the fixture was recorded in, whatever the machine's. The zone is set before the modules
@@ -7,7 +8,7 @@ const zone = process.env['TZ'];
 process.env['TZ'] = 'America/New_York';
 
 const { DEFAULT_SETTINGS, PERMISSION_PROMPT, START_PROMPT, Store, handle, parsePlaybook, reportTools } = await import('@switchboard/core');
-const { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget } = await import('@switchboard/claude');
+const { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } = await import('@switchboard/claude');
 const { BUILT_IN_PROVIDERS } = await import('../../runtime.js');
 const { historyView } = await import('../history.js');
 const { HISTORY_PROVIDERS } = await import('../../test/viewFixtures.js');
@@ -59,7 +60,7 @@ class Run {
 
   send(event: FlowEvent): void {
     this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, newUuid: () => 'uuid', prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), stopTarget: claudeStopTarget, providerSettings: () => CLAUDE_SETTINGS, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
     );
     this.now += MINUTE;
   }
@@ -146,12 +147,12 @@ function approvalRun(): Run {
   run.send({ type: 'start', workItemId: 1 });
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
   run.send({ type: 'report', sessionId: 's1', report: approval });
-  run.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
   run.send({ type: 'approve', workItemId: 99 });
-  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
   run.send({ type: 'approve', workItemId: 1 });
-  run.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
-  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
   run.send({ type: 'stop', workItemId: 1 });
   run.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'operator' });
   run.send({ type: 'approve', workItemId: 1 });
@@ -160,7 +161,7 @@ function approvalRun(): Run {
   run.send({ type: 'start', workItemId: 2 });
   run.send({ type: 'session-started', sessionId: 's3', nativeSessionId: 'native-3', shortId: 'aaa11111' });
   run.send({ type: 'report', sessionId: 's3', report: { ...approval, summary: null, report: null } });
-  run.send({ type: 'marker', sessionId: 's3', state: 'idle', detail: null });
+  run.send({ type: 'state-observed', sessionId: 's3', state: 'idle', detail: null });
   run.send({ type: 'mark-done', workItemId: 2 });
   run.send({ type: 'reopen', workItemId: 2 });
 
@@ -280,32 +281,32 @@ function sessionRun(): Run {
 
   run.send({ type: 'start', workItemId: 1, playbook: 'dev:question', guidance: '  Look at the badge first.  ' });
   startHeld(run, 's1', 'abc12345');
-  run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: PERMISSION_PROMPT });
-  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
-  run.send({ type: 'marker', sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: USAGE });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: PERMISSION_PROMPT });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: USAGE });
   run.now = USAGE.resetsAt + 5 * MINUTE;
   run.send({ type: 'limit-attempt', sessionId: 's1', error: null });
   run.send({ type: 'limit-attempt', sessionId: 's1', error: 'The terminal is gone.' });
   run.send({ type: 'limit-skipped', sessionId: 's1', reason: 'input' });
-  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
-  run.send({ type: 'marker', sessionId: 's1', state: 'failed', detail: 'rate_limit' });
-  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
-  run.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'failed', detail: 'rate_limit' });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
   run.send({ type: 'limit-found', sessionId: 's1', limit: USAGE });
-  run.send({ type: 'roster', checked: ['s1'], sessions: [{ sessionId: 's1', state: 'idle', detail: null, interactive: false }], forks: [{ sessionId: 's1', nativeSessionId: 'fork-native', shortId: 'fff00000', state: 'idle', detail: null }] });
-  run.send({ type: 'held-idle', sessionId: 's1' });
+  run.send({ type: 'roster', checked: ['s1'], sessions: [{ sessionId: 's1', state: 'idle', detail: null, interactive: false }], identities: [{ sessionId: 's1', nativeSessionId: 'fork-native', shortId: 'fff00000', state: 'idle', detail: null, held: true }] });
+  run.send({ type: 'idle-release', sessionId: 's1' });
   run.send({ type: 'stop-failed', sessionId: 's1', reason: 'release', message: 'The terminal holder did not answer.', shortId: 'fff00000' });
-  run.send({ type: 'held-idle', sessionId: 's1' });
+  run.send({ type: 'idle-release', sessionId: 's1' });
   run.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'release', shortId: 'fff00000' });
-  run.send({ type: 'held-resuming', sessionId: 's1', launchId: 'launch-2' });
-  run.send({ type: 'held-resumed', sessionId: 's1', launchId: 'launch-2' });
+  run.send({ type: 'resuming', sessionId: 's1', launchId: 'launch-2' });
+  run.send({ type: 'resumed', sessionId: 's1', launchId: 'launch-2' });
 
   run.send({ type: 'start', workItemId: 2 });
   run.send({ type: 'session-start-failed', sessionId: 's2', message: 'Claude Code did not start.' });
   run.send({ type: 'retry', workItemId: 2 });
   run.send({ type: 'retry', workItemId: 2 });
   run.send({ type: 'session-started', sessionId: 's3', nativeSessionId: 'native-3', shortId: 'ccc33333' });
-  run.send({ type: 'marker', sessionId: 's3', state: 'waiting', detail: START_PROMPT });
+  run.send({ type: 'state-observed', sessionId: 's3', state: 'waiting', detail: START_PROMPT });
   run.send({ type: 'stop', workItemId: 2 });
   run.send({ type: 'stop-failed', sessionId: 's3', reason: 'operator', message: 'Access is denied.' });
   run.send({ type: 'stop', workItemId: 2 });
@@ -387,28 +388,28 @@ function observationRun(): Run {
 
   run.send({ type: 'start', workItemId: 1 });
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
-  run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: 'Which branch?' });
-  run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: 'Which file?' });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: 'Which branch?' });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: 'Which file?' });
   // Two details the log clips to the same text.
-  run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: `${'Which file? '.repeat(200)}A` });
-  run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: `${'Which file? '.repeat(200)}B` });
-  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
-  run.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null, limit: { ...USAGE, cli: false } });
-  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: `${'Which file? '.repeat(200)}A` });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: `${'Which file? '.repeat(200)}B` });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null, limit: { ...USAGE, cli: false } });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
   run.send({ type: 'start', workItemId: 2 });
   run.send({ type: 'session-start-pending', sessionId: 's2', message: 'Waiting for the terminal.' });
   run.send({ type: 'session-started', sessionId: 's2', nativeSessionId: 'native-2', shortId: 'def67890' });
   run.send({ type: 'roster', sessions: [{ sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: USAGE }, { sessionId: 's2', state: 'waiting', detail: PERMISSION_PROMPT }] });
   run.send({ type: 'roster', sessions: [{ sessionId: 's2', state: 'running', detail: null }] });
-  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
   run.send({ type: 'release-cancelled', sessionId: 's2' });
   run.send({ type: 'start', workItemId: 3 });
   startHeld(run, 's3', 'ccc33333');
-  run.send({ type: 'marker', sessionId: 's3', state: 'idle', detail: null });
-  run.send({ type: 'held-idle', sessionId: 's3' });
-  run.send({ type: 'held-resuming', sessionId: 's3', launchId: 'launch-2' });
-  run.send({ type: 'held-resumed', sessionId: 's3', launchId: 'launch-2' });
-  run.send({ type: 'holder-lost', sessionId: 's3' });
+  run.send({ type: 'state-observed', sessionId: 's3', state: 'idle', detail: null });
+  run.send({ type: 'idle-release', sessionId: 's3' });
+  run.send({ type: 'resuming', sessionId: 's3', launchId: 'launch-2' });
+  run.send({ type: 'resumed', sessionId: 's3', launchId: 'launch-2' });
+  run.send({ type: 'session-ended', sessionId: 's3', cause: MESSAGES.holderStopped });
   run.send({ type: 'poll-failed', source: 'github', error: 'Bad credentials' });
   run.send({ type: 'end-legacy' });
 
@@ -507,11 +508,11 @@ describe('History of recorded runs', () => {
       'start: started',
       'session-started: session-started',
       'report: report',
-      'marker: observed',
-      'marker: observed',
+      'state-observed: observed',
+      'state-observed: observed',
       'approve: -',
-      'marker: observed',
-      'marker: observed',
+      'state-observed: observed',
+      'state-observed: observed',
       'stop: stop-asked',
       'stop-succeeded: stopped',
       'approve: approved',
@@ -521,7 +522,7 @@ describe('History of recorded runs', () => {
     // A done report records its fact; a done check's second read, stale or not, is worded from its changes.
     expect(facts(doneCheckRun(), 1).slice(-3)).toEqual(['session-started: session-started', 'report: report', 'done-checked: -']);
     expect(facts(doneCheckRun(), 2).slice(-2)).toEqual(['report: report', 'report: report']);
-    expect(facts(approvalRun(), 2).slice(-5)).toEqual(['session-started: session-started', 'report: report', 'marker: observed', 'mark-done: marked-done', 'reopen: reopened']);
+    expect(facts(approvalRun(), 2).slice(-5)).toEqual(['session-started: session-started', 'report: report', 'state-observed: observed', 'mark-done: marked-done', 'reopen: reopened']);
     // A refused handoff and a refused follow-up are worded from their events.
     expect(facts(handoffRun(), 1).slice(-7)).toEqual(['report: -', 'report: report', 'report: report', 'report: report', 'report: -', 'report: report', 'report: report']);
     expect(facts(handoffRun(), 2)).toEqual(['report: report']);
@@ -538,21 +539,21 @@ describe('History of recorded runs', () => {
     expect(facts(sessionRun(), 1).slice(2)).toEqual([
       'start: started',
       'session-started: session-started',
-      'marker: observed',
-      'marker: observed',
-      'marker: observed',
+      'state-observed: observed',
+      'state-observed: observed',
+      'state-observed: observed',
       'limit-attempt: limit-attempted',
       'limit-attempt: limit-attempted',
       'limit-skipped: limit-skipped',
-      'marker: observed',
-      'marker: observed',
-      'marker: observed',
-      'marker: observed',
+      'state-observed: observed',
+      'state-observed: observed',
+      'state-observed: observed',
+      'state-observed: observed',
       'limit-found: limit-found',
       'roster: observed',
       'stop-failed: stop-failed',
       'stop-succeeded: stopped',
-      'held-resumed: held-resumed',
+      'resumed: held-resumed',
     ]);
     expect(facts(sessionRun(), 2).slice(2)).toEqual([
       'start: started',
@@ -560,7 +561,7 @@ describe('History of recorded runs', () => {
       'retry: retried',
       'retry: -',
       'session-started: session-started',
-      'marker: observed',
+      'state-observed: observed',
       'stop: stop-asked',
       'stop-failed: stop-failed',
       'stop: stop-asked',
@@ -576,9 +577,9 @@ describe('History of recorded runs', () => {
     // A schedule's first sighting is worded from its changes.
     expect(facts(scheduleRun(), 1)).toEqual(['schedule: -', 'schedule: schedule-due', 'tick: -', 'session-started: session-started', 'schedule: schedule-due', 'report: report', 'run-schedule: schedule-run', 'schedule: schedule-changed', 'schedule: schedule-removed']);
     // The server's observations with no fact yet, such as a start that waits or a lost holder, are worded from their changes.
-    expect(facts(observationRun(), 1).slice(4)).toEqual(['marker: observed', 'marker: observed', 'marker: observed', 'marker: observed', 'marker: observed', 'marker: observed', 'marker: observed', 'roster: observed', 'roster: observed']);
+    expect(facts(observationRun(), 1).slice(4)).toEqual(['state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'roster: observed', 'roster: observed']);
     expect(facts(observationRun(), 2).slice(3)).toEqual(['session-start-pending: -', 'session-started: session-started', 'roster: observed', 'roster: observed']);
-    expect(facts(observationRun(), 3).slice(-2)).toEqual(['marker: observed', 'holder-lost: -']);
+    expect(facts(observationRun(), 3).slice(-2)).toEqual(['state-observed: observed', 'session-ended: -']);
     expect(facts(handledEndRun(), 2)).toEqual(['handled: handled-reported', 'handled: -', 'worktree-found: worktree-found', 'mark-done: marked-done']);
     expect(wakes(adhocRun(), 1)).toEqual(['wake: snooze-ended']);
 

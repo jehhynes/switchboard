@@ -45,7 +45,7 @@ describe('session provider choice', () => {
     expect(h.store.sessions.session('s1')?.provider).toBe('codex');
     h.act({ type: 'ticket', sessionId: 's1', source: 'github', sourceKey: '1', ref: '#1', repo: '', title: 'Issue', url: 'https://github.com/acme/widgets/issues/1', playbook: 'dev:review' });
     h.act({ type: 'report', sessionId: 's1', report: { kind: 'approval', prompt: 'Publish', summary: 'Ready', report: null } });
-    h.act({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     expect(h.item(1)).toMatchObject({ playbook: 'dev:review', provider: 'codex' });
     expect(h.act({ type: 'approve', workItemId: 1 })).toMatchObject([
       { type: 'stop-session', sessionId: 's1', provider: 'codex' },
@@ -58,10 +58,10 @@ describe('session provider choice', () => {
     const h = new Harness({ settings: settings({ sessions: { provider: 'codex', codeMode: true, concurrency: 1 } }) });
     const first = h.act({ type: 'new-session', repoRoot: 'D:/folder', provider: 'claude' })[0];
     h.started(first);
-    h.act({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
     expect(h.act({ type: 'adhoc', prompt: 'Wait', repoRoot: 'D:/folder', start: true, provider: 'claude' })).toEqual([]);
     expect(h.item(2)).toMatchObject({ status: 'queued', provider: 'claude' });
-    expect(h.act({ type: 'marker', sessionId: 's1', state: 'idle', detail: null })).toMatchObject([{ type: 'start-session', provider: 'claude' }]);
+    expect(h.act({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null })).toMatchObject([{ type: 'start-session', provider: 'claude' }]);
     h.store.close();
   });
 });

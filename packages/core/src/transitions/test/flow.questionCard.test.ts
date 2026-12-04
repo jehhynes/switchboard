@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
+import { MESSAGES } from '../flow.js';
 import { groupOf, holdsSlot, markOf, QUESTION_CARD, waitsOnQuestion } from '../../list/group.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
 
@@ -36,9 +37,9 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     const h = harness();
     const id = heldTask(h);
 
-    h.act({ type: 'marker', sessionId: id, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
     h.questionCards.add(id);
-    expect(h.act({ type: 'marker', sessionId: id, state: 'idle', detail: null })).toEqual([]);
+    expect(h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null })).toEqual([]);
 
     expect(h.store.sessions.session(id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
     expect(h.item(1)).toMatchObject({ status: 'running', error: null, readyAt: null });
@@ -49,13 +50,13 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
 
     // The operator's answer is a message, which starts a turn.
     h.questionCards.delete(id);
-    h.act({ type: 'marker', sessionId: id, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
     expect(h.store.sessions.session(id)).toMatchObject({ state: 'running', stateDetail: null });
     expect(markOf(row(h))).toBe('running');
     expect(holdsSlot(row(h))).toBe(true);
 
     // A turn that then ends without a card settles as before: this playbook offers approval, so it blocks.
-    h.act({ type: 'marker', sessionId: id, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     expect(h.store.sessions.session(id)).toMatchObject({ state: 'idle', stateDetail: null });
     expect(h.status(1)).toBe('blocked');
     h.store.close();
@@ -66,7 +67,7 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     const id = heldTask(h, 'dev:read');
 
     h.questionCards.add(id);
-    h.act({ type: 'marker', sessionId: id, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     expect(h.item(1)).toMatchObject({ status: 'running', readyAt: null });
     expect(markOf(row(h))).toBe('question');
 
@@ -88,7 +89,7 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     expect(h.store.sessions.session(start.sessionId)?.execution).toBe('app-server');
 
     h.questionCards.add(start.sessionId);
-    h.act({ type: 'marker', sessionId: start.sessionId, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: start.sessionId, state: 'idle', detail: null });
     expect(h.status(1)).toBe('running');
     expect(markOf(row(h))).toBe('question');
     h.store.close();
@@ -103,7 +104,7 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     background.act({ type: 'session-started', sessionId: start.sessionId, nativeSessionId: null, shortId: 'abc12345' });
     background.legacy(start.sessionId);
     background.questionCards.add(start.sessionId);
-    background.act({ type: 'marker', sessionId: start.sessionId, state: 'idle', detail: null });
+    background.act({ type: 'state-observed', sessionId: start.sessionId, state: 'idle', detail: null });
     expect(background.status(1)).toBe('finished');
     background.store.close();
 
@@ -112,8 +113,8 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     const conversation = standalone.act({ type: 'new-session', repoRoot: 'D:/folder' })[0] as Extract<FlowAction, { type: 'start-session' }>;
     standalone.act({ type: 'session-started', sessionId: conversation.sessionId, nativeSessionId: 'n', shortId: 'n-short', launchId: 'launch-1' });
     standalone.questionCards.add(conversation.sessionId);
-    standalone.act({ type: 'marker', sessionId: conversation.sessionId, state: 'running', detail: null });
-    standalone.act({ type: 'marker', sessionId: conversation.sessionId, state: 'idle', detail: null });
+    standalone.act({ type: 'state-observed', sessionId: conversation.sessionId, state: 'running', detail: null });
+    standalone.act({ type: 'state-observed', sessionId: conversation.sessionId, state: 'idle', detail: null });
     expect(standalone.store.sessions.session(conversation.sessionId)?.stateDetail).toBeNull();
     expect(markOf(row(standalone))).toBe('idle');
     standalone.store.close();
@@ -123,7 +124,7 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     const asked = heldTask(approved);
     approved.questionCards.add(asked);
     approved.report(asked, { kind: 'approval', prompt: '/publish', summary: 'Posts it.', report: null });
-    approved.act({ type: 'marker', sessionId: asked, state: 'idle', detail: null });
+    approved.act({ type: 'state-observed', sessionId: asked, state: 'idle', detail: null });
     expect(approved.status(1)).toBe('awaiting-approval');
     expect(approved.store.sessions.session(asked)?.stateDetail).toBeNull();
     approved.store.close();
@@ -133,14 +134,14 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     const left = heldTask(unassigned);
     unassigned.questionCards.add(left);
     unassigned.poll(issue('7', false));
-    unassigned.act({ type: 'marker', sessionId: left, state: 'idle', detail: null });
+    unassigned.act({ type: 'state-observed', sessionId: left, state: 'idle', detail: null });
     expect(unassigned.status(1)).toBe('done');
     unassigned.store.close();
 
     // A server that reads no cards leaves the rule as it was.
     const none = harness();
     const plain = heldTask(none);
-    none.act({ type: 'marker', sessionId: plain, state: 'idle', detail: null });
+    none.act({ type: 'state-observed', sessionId: plain, state: 'idle', detail: null });
     expect(none.status(1)).toBe('blocked');
     none.store.close();
   });
@@ -150,8 +151,8 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     const id = heldTask(h, 'dev:read');
 
     h.questionCards.add(id);
-    h.act({ type: 'marker', sessionId: id, state: 'idle', detail: null });
-    h.act({ type: 'holder-lost', sessionId: id });
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
+    h.act({ type: 'session-ended', sessionId: id, cause: MESSAGES.holderStopped });
 
     expect(h.store.sessions.session(id)).toMatchObject({ state: 'ended', stateDetail: null, outcome: null });
     expect(h.status(1)).toBe('finished');

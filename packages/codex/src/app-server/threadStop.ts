@@ -29,7 +29,7 @@ export interface CodexStopPorts {
   typedAt(sessionId: string): number | null | undefined;
   /** Reads the holder's list again. */
   readHolder(): Promise<void>;
-  send(event: Extract<FlowEvent, { type: 'held-idle' }>): void;
+  send(event: Extract<FlowEvent, { type: 'idle-release' }>): void;
   /** Runs `work` as an operation the server's restart waits for, as a session's end or a holder read; its failure is logged. */
   track(reason: 'end' | 'read', work: () => Promise<void>): void;
   /** The idle limit after which a thread whose turn ended is released. */
@@ -96,7 +96,7 @@ export class CodexStop {
     };
     const due = this.ports.activeSessions().filter(idle);
     const release = (session: Session): void => {
-      this.ports.send({ type: 'held-idle', sessionId: session.id });
+      this.ports.send({ type: 'idle-release', sessionId: session.id });
     };
 
     due.filter((session) => this.ports.typedAt(session.id) === undefined).forEach(release);

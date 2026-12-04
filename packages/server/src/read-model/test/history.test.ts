@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS, MESSAGES, PERMISSION_PROMPT, Store, handle, parsePlaybook, reportTools } from '@switchboard/core';
 import type { FlowEvent, HistoryChange, HistoryEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
-import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget } from '@switchboard/claude';
+import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } from '@switchboard/claude';
 import { describe, expect, it } from 'vitest';
 import { durationText, historyView, outcomeText, sessionOpen, timeText } from '../history.js';
 import type { Entry } from '../history.js';
@@ -33,7 +33,7 @@ class Run {
   #sessions = 0;
 
   send(event: FlowEvent): void {
-    this.store.transaction(() => handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, newUuid: () => 'uuid', prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), stopTarget: claudeStopTarget, providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
+    this.store.transaction(() => handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
   }
 
   history(): TicketHistory {
@@ -56,9 +56,9 @@ function approvedRun(): Run {
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
   run.now += MINUTE;
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'stage', stage: 'researching' } });
-  run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: 'Which branch?' });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: 'Which branch?' });
   run.now += 10 * MINUTE;
-  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'approval', prompt: '/publish', summary: 'Post the answer', report: 'D:/draft.md' } });
   run.now += 2 * 60 * MINUTE;
   run.send({ type: 'approve', workItemId: 1 });
@@ -106,7 +106,7 @@ describe('History model', () => {
   it('says when a schedule came due and when its open run kept it from making another (PRD R82)', () => {
     const store = Store.open(':memory:');
     const settings: Settings = { ...SETTINGS, schedules: { cleanup: { playbook: 'dev:question', repoRoot: 'D:/git/widgets', every: 'day', day: null, at: 10 * 60 } } };
-    const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', newUuid: () => 'uuid', prepare: () => claudeLaunch(settings, () => 'uuid'), stopTarget: claudeStopTarget, providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
+    const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', prepare: () => claudeLaunch(settings, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
 
     tick(T0);
     tick(T0 + 61 * MINUTE);
@@ -124,7 +124,7 @@ describe('History model', () => {
     const cleanup = { playbook: 'dev:question', repoRoot: 'D:/git/widgets', every: 'day' as const, day: null, at: 10 * 60 };
     const tick = (now: number, schedules: Settings['schedules']) => {
       const settings: Settings = { ...SETTINGS, schedules };
-      store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', newUuid: () => 'uuid', prepare: () => claudeLaunch(settings, () => 'uuid'), stopTarget: claudeStopTarget, providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
+      store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', prepare: () => claudeLaunch(settings, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
     };
 
     tick(T0, { cleanup });
@@ -188,7 +188,7 @@ describe('History model', () => {
 
   it("names each entry by the copy the session had then (PRD R78)", () => {
     const run = new Run();
-    const fork = { sessionId: 's1', nativeSessionId: '9e8d7c6b-0000', shortId: '9e8d7c6b', state: 'running' as const, detail: null };
+    const fork = { sessionId: 's1', nativeSessionId: '9e8d7c6b-0000', shortId: '9e8d7c6b', state: 'running' as const, detail: null, held: false };
 
     run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
     run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: 'claude-sonnet-5' });
@@ -200,9 +200,9 @@ describe('History model', () => {
     run.now += MINUTE;
     run.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'release', shortId: 'abc12345' });
     run.now += MINUTE;
-    run.send({ type: 'roster', sessions: [], forks: [fork] });
+    run.send({ type: 'roster', sessions: [], identities: [fork] });
     run.now += MINUTE;
-    run.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
+    run.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
 
     const entries = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries;
 
@@ -328,7 +328,7 @@ describe('History model', () => {
     run.store.sessions.updateSession('s1', { codeMode: true, withoutCodeMode: false });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
     run.now += MINUTE;
-    run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: 'Which branch?' });
+    run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: 'Which branch?' });
 
     const history = run.history();
     const entries = historyView(history, run.now, HISTORY_PROVIDERS).sections[0]!.entries;
@@ -540,8 +540,8 @@ describe('History model', () => {
   it('shows a new question asked while the session was already waiting, with no session link while it runs in its background process', () => {
     const run = approvedRun();
 
-    run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: 'First question?' });
-    run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: 'Second question?' });
+    run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: 'First question?' });
+    run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: 'Second question?' });
 
     const entries = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries.slice(-2);
 
@@ -555,7 +555,7 @@ describe('History model', () => {
   it('names a permission prompt in words, not by its state detail (PRD R70)', () => {
     const run = approvedRun();
 
-    run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: PERMISSION_PROMPT });
+    run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: PERMISSION_PROMPT });
 
     const entry = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries.at(-1)!;
 

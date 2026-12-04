@@ -1015,7 +1015,7 @@ describe('follow-up actions of a turn end during a failed restart onto a new bui
       successor: async () => ({ pid: 42, cancel: () => undefined, exited: Promise.resolve() }),
       // The first session's turn ends while the server is paused for the handover, which then fails before this server let go of anything.
       handOver: async () => {
-        runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
+        runtime.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
         // The flow gave the queued work item the freed slot; its session starts only once the server runs again.
         expect(store.sessions.session('s2')?.state).toBe('starting');
         expect(held.starts).toEqual(['s1']);

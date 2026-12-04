@@ -74,18 +74,18 @@ describe('a held session at a limit', () => {
     const h = new Harness();
     const id = heldTask(h);
 
-    expect(h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE })).toEqual([]);
+    expect(h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE })).toEqual([]);
     expect(h.store.sessions.session(id)).toMatchObject({ state: 'failed', released: false, releasing: false, rateLimit: { resetsAt: RESET, cli: true, attempts: 0, launchId: 'launch-1', nextAt: RESET + CLI_MARGIN_MS } });
     expect(h.item(1)).toMatchObject({ status: 'running', error: null });
     expect(mark(h, 1)).toBe('limited');
-    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'marker', detail: { state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: 'five_hour', resetsAt: RESET, cli: true } } });
+    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'state-observed', detail: { state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: 'five_hour', resetsAt: RESET, cli: true } } });
   });
 
   it('reads a failed rate_limit turn without a reading as a usage limit with no reset time', () => {
     const h = new Harness();
     const id = heldTask(h);
 
-    h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit' });
+    h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit' });
     expect(h.store.sessions.session(id)!.rateLimit).toMatchObject({ kind: 'usage', resetsAt: null, nextAt: T0 + BACKOFF_MS[0]! });
     expect(h.item(1).status).toBe('running');
   });
@@ -94,17 +94,17 @@ describe('a held session at a limit', () => {
     const h = new Harness();
     const setup = heldSetup(h);
 
-    expect(h.act({ type: 'marker', sessionId: setup, state: 'failed', detail: 'rate_limit', limit: USAGE })).toEqual([]);
-    expect(h.act({ type: 'held-idle', sessionId: setup })).toEqual([]);
+    expect(h.act({ type: 'state-observed', sessionId: setup, state: 'failed', detail: 'rate_limit', limit: USAGE })).toEqual([]);
+    expect(h.act({ type: 'idle-release', sessionId: setup })).toEqual([]);
     expect(h.item(1)).toMatchObject({ status: 'setup', error: null });
     expect(mark(h, 1)).toBe('limited');
 
     h.report(setup, { kind: 'worktree', path: 'D:/git/widgets-wt/15619', branch: '15619-fix' });
-    h.act({ type: 'marker', sessionId: setup, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: setup, state: 'running', detail: null });
     expect(h.store.sessions.session(setup)!.rateLimit).not.toBeNull();
     expect(waitsOnLimit(h.store.sessions.session(setup))).toBe(false);
 
-    const actions = h.act({ type: 'marker', sessionId: setup, state: 'idle', detail: null });
+    const actions = h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null });
 
     expect(actions).toEqual([expect.objectContaining({ type: 'start-session', kind: 'task' })]);
     expect(h.store.sessions.session(setup)!.rateLimit).toBeNull();
@@ -115,7 +115,7 @@ describe('a held session at a limit', () => {
     const setup = heldSetup(h);
 
     h.report(setup, { kind: 'worktree', path: 'D:/git/widgets-wt/15619', branch: '15619-fix' });
-    expect(h.act({ type: 'marker', sessionId: setup, state: 'idle', detail: null, limit: USAGE })).toEqual([]);
+    expect(h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null, limit: USAGE })).toEqual([]);
     expect(h.status(1)).toBe('setup');
   });
 
@@ -123,7 +123,7 @@ describe('a held session at a limit', () => {
     const h = new Harness();
     const id = heldTask(h);
 
-    h.act({ type: 'marker', sessionId: id, state: 'idle', detail: null, limit: { ...USAGE, resetsAt: null } });
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null, limit: { ...USAGE, resetsAt: null } });
     expect(h.item(1)).toMatchObject({ status: 'running', error: null });
   });
 
@@ -131,7 +131,7 @@ describe('a held session at a limit', () => {
     const h = new Harness();
     const id = heldTask(h);
 
-    h.act({ type: 'marker', sessionId: id, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutApproval });
 
     h.now += 1000;
@@ -156,19 +156,19 @@ describe('a held session at a limit', () => {
     const h = new Harness();
     const id = heldTask(h);
 
-    h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
+    h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
     h.now = RESET + CLI_MARGIN_MS;
     h.act({ type: 'limit-attempt', sessionId: id, error: null });
     expect(h.store.sessions.session(id)!.rateLimit).toMatchObject({ attempts: 1, nextAt: h.now + BACKOFF_MS[0]! });
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'limit-attempt', detail: { attempt: 1 } });
 
-    h.act({ type: 'marker', sessionId: id, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
     expect(h.item(1).status).toBe('running');
-    h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: { ...USAGE, resetsAt: RESET + HOUR } });
+    h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: { ...USAGE, resetsAt: RESET + HOUR } });
     expect(h.store.sessions.session(id)!.rateLimit).toMatchObject({ attempts: 1, resetsAt: RESET + HOUR, since: T0 });
 
-    h.act({ type: 'marker', sessionId: id, state: 'running', detail: null });
-    h.act({ type: 'marker', sessionId: id, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     expect(h.store.sessions.session(id)!.rateLimit).toBeNull();
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutApproval });
   });
@@ -177,7 +177,7 @@ describe('a held session at a limit', () => {
     const h = new Harness();
     const id = heldTask(h);
 
-    h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
+    h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
     h.store.sessions.updateSession(id, { rateLimit: { ...h.store.sessions.session(id)!.rateLimit!, attempts: MAX_ATTEMPTS, nextAt: RESET + HOUR } });
     h.now = RESET + HOUR - 1;
     h.act({ type: 'tick' });
@@ -193,12 +193,12 @@ describe('a held session at a limit', () => {
     const h = new Harness();
     const setup = heldSetup(h);
 
-    h.act({ type: 'marker', sessionId: setup, state: 'failed', detail: 'rate_limit', limit: USAGE });
+    h.act({ type: 'state-observed', sessionId: setup, state: 'failed', detail: 'rate_limit', limit: USAGE });
     h.act({ type: 'limit-skipped', sessionId: setup, reason: 'input' });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitSkipped });
     expect(h.store.sessions.session(setup)!.rateLimit).toBeNull();
 
-    h.act({ type: 'marker', sessionId: setup, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: setup, state: 'running', detail: null });
     expect(h.item(1)).toMatchObject({ status: 'setup', error: null });
   });
 
@@ -219,17 +219,17 @@ describe('the end of a wait nothing will continue', () => {
     const action = h.act({ type: 'adhoc', prompt: 'Do work', repoRoot: 'D:/scratch', start: true })[0] as Extract<FlowAction, { type: 'start-session' }>;
 
     h.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: 'thread-1', shortId: 'thread-1' });
-    h.act({ type: 'marker', sessionId: action.sessionId, state: 'failed', detail: 'rate_limit', limit: USAGE });
+    h.act({ type: 'state-observed', sessionId: action.sessionId, state: 'failed', detail: 'rate_limit', limit: USAGE });
     expect(h.act({ type: 'mark-done', workItemId: 1 })).toEqual([expect.objectContaining({ type: 'stop-session', reason: 'release', data: 'thread' })]);
     expect(h.store.sessions.session(action.sessionId)?.rateLimit).toBeNull();
 
     const held = new Harness();
     const id = heldTask(held);
 
-    held.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
+    held.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
     expect(held.act({ type: 'mark-done', workItemId: 1 })).toEqual([]);
     expect(held.store.sessions.session(id)?.rateLimit).toBeNull();
-    expect(held.act({ type: 'held-idle', sessionId: id })).toEqual([expect.objectContaining({ type: 'stop-session', reason: 'release', data: 'held' })]);
+    expect(held.act({ type: 'idle-release', sessionId: id })).toEqual([expect.objectContaining({ type: 'stop-session', reason: 'release', data: 'held' })]);
   });
 });
 
@@ -239,7 +239,7 @@ describe('a session outside the terminal holder at a limit (display only)', () =
 
     h.act({ type: 'register', nativeSessionId: 'native-7', shortId: 'native-7', cwd: 'D:/git/widgets', title: 'Mine' });
     const id = h.store.sessions.sessionByNativeId('native-7')!.id;
-    const actions = h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
+    const actions = h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
 
     expect(actions).toEqual([]);
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnAtLimit });
@@ -251,7 +251,7 @@ describe('a session outside the terminal holder at a limit (display only)', () =
     const [triage] = h.poll(issue('15619'));
     const id = h.started(h.triaged(triage, 'dev:develop')[0]);
 
-    h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
+    h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
     h.act({ type: 'roster', sessions: [] });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.setupAtLimit });
     expect(mark(h, 1)).toBe('blocked');
@@ -267,7 +267,7 @@ describe('a session outside the terminal holder at a limit (display only)', () =
     const [triage] = h.poll(issue('15619'));
     const id = h.started(h.triaged(triage, 'dev:develop')[0]);
 
-    h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
+    h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
     h.act({ type: 'roster', sessions: [] });
     h.act({ type: 'roster', sessions: [{ sessionId: id, state: 'running', detail: null, interactive: true }] });
     expect(h.item(1)).toMatchObject({ status: 'setup', error: null });
@@ -279,7 +279,7 @@ describe('a session outside the terminal holder at a limit (display only)', () =
       const [triage] = h.poll(issue('15619'));
       const id = h.started(h.triaged(triage, 'dev:develop')[0]);
 
-      h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
+      h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
       h.act({ type: 'roster', sessions: [] });
       h.store.work.updateWorkItem(1, { status: 'failed' });
 
@@ -300,7 +300,7 @@ describe('a session outside the terminal holder at a limit (display only)', () =
     h.triaged(triage, 'dev:question');
     const id = h.legacy(h.started(h.act({ type: 'start', workItemId: 1 })[0]));
 
-    h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
+    h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnAtLimit });
     h.act({ type: 'roster', sessions: [] });
     expect(h.send({ type: 'retry', workItemId: 1 }).refused).toBe('The work item has not failed.');
@@ -312,7 +312,7 @@ describe('the queue during a usage limit (PRD R38)', () => {
     const h = new Harness({ settings: { ...new Harness().settings, sessions: { ...new Harness().settings.sessions, concurrency: 5 } } });
     const id = heldTask(h);
 
-    h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
+    h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
 
     const [triage] = h.poll(issue('15619'));
 
@@ -329,7 +329,7 @@ describe('the queue during a usage limit (PRD R38)', () => {
     const h = new Harness({ settings: { ...new Harness().settings, sessions: { ...new Harness().settings.sessions, concurrency: 5 } } });
     const id = heldTask(h);
 
-    h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: { ...USAGE, kind: 'throttle' } });
+    h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: { ...USAGE, kind: 'throttle' } });
 
     const [triage] = h.poll(issue('15619'));
 

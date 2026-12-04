@@ -267,7 +267,7 @@ describe('Codex app-server runner', () => {
     const running = { ...released, id: 's5', nativeSessionId: 'thread-5', state: 'running' as const };
     const revived = { ...ended, id: 's6', nativeSessionId: 'thread-6' };
     expect(await p.runner.observe([released, unloaded, ended, unknown, running, revived])).toEqual({
-      sessions: [{ sessionId: 's1', state: 'idle', detail: null }, { sessionId: 's2', state: 'idle', detail: null }, { sessionId: 's5', state: 'running', detail: null }, { sessionId: 's6', state: 'running', detail: null }],
+      sessions: [{ sessionId: 's1', state: 'idle', detail: null }, { sessionId: 's2', state: 'idle', detail: null }, { sessionId: 's5', state: 'running', detail: null }, { sessionId: 's6', state: 'running', detail: null, launchId: expect.any(String) }],
       unobserved: ['s4'],
     });
     expect(p.sent.some(m => object(m['params'])['threadId'] === 'thread-3' && m['method'] === 'thread/read')).toBe(true);
