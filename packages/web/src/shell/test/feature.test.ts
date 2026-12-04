@@ -11,6 +11,8 @@ describe('the page features (feature.ts)', () => {
     key: (event) => (calls.push(`${name} key ${event.key}`), takes.includes(event.key)),
     event: (type, before) => void calls.push(`${name} event ${type} ${String(before?.id)}`),
     hello: (shownItem) => void calls.push(`${name} hello ${String(shownItem)}`),
+    chosen: () => void calls.push(`${name} chosen`),
+    refresh: (poll) => void calls.push(`${name} refresh ${String(poll)}`),
     drawn: () => void calls.push(`${name} drawn`),
     pageDrawn: () => void calls.push(`${name} pageDrawn`),
   });
@@ -27,10 +29,12 @@ describe('the page features (feature.ts)', () => {
     features.follow(null);
     features.event('list', null);
     features.hello(7);
+    features.chosen();
+    features.refresh(true);
     features.drawn();
     features.pageDrawn();
 
-    expect(calls).toEqual(['b follow history', 'a follow history', 'b follow null', 'a follow null', 'b event list undefined', 'a event list undefined', 'b hello 7', 'a hello 7', 'b drawn', 'a drawn', 'b pageDrawn', 'a pageDrawn']);
+    expect(calls).toEqual(['b follow history', 'a follow history', 'b follow null', 'a follow null', 'b event list undefined', 'a event list undefined', 'b hello 7', 'a hello 7', 'b chosen', 'a chosen', 'b refresh true', 'a refresh true', 'b drawn', 'a drawn', 'b pageDrawn', 'a pageDrawn']);
   });
 
   it('offers a press, a link or a key to the features in order, stopping at the first that takes it, and says when none did', () => {
@@ -50,23 +54,23 @@ describe('the page features (feature.ts)', () => {
     expect(calls).toEqual(['b click theirs', 'a click theirs', 'b click mine', 'b click other', 'a click other', 'b key Escape', 'b key Enter', 'a key Enter', 'b link https://example.com/b', 'b link https://example.com/c', 'a link https://example.com/c']);
   });
 
-  it("keeps each feature's part of a work item's tabs under its name, none for a part it does not keep now, and gives each its part back", () => {
+  it("keeps each feature's fields of a work item's tabs, none for a feature that keeps nothing now, and gives each the set as kept", () => {
     const restored: string[] = [];
     const features = pageFeatures();
-    const part = (name: string, kept: unknown) => ({
-      name,
+    const part = (name: string, kept: Record<string, unknown>) => ({
       valid: () => true,
       keep: () => kept,
-      restore: (value: unknown, workItemId: number | null) => void restored.push(`${name} ${JSON.stringify(value)} ${String(workItemId)}`),
+      restore: (set: Readonly<Record<string, unknown>>, workItemId: number | null) => void restored.push(`${name} ${JSON.stringify(set)} ${String(workItemId)}`),
     });
 
-    features.add({ tabs: part('one', true) });
+    features.add({ tabs: part('one', { one: true }) });
     features.add({});
-    features.add({ tabs: part('two', undefined) });
+    features.add({ tabs: part('two', {}) });
+    features.add({ tabs: part('three', { files: [], file: null }) });
 
-    expect(features.keep()).toEqual({ one: true });
-    expect(features.parts().map((one) => one.name)).toEqual(['one', 'two']);
+    expect(features.keep()).toEqual({ one: true, files: [], file: null });
+    expect(features.parts()).toHaveLength(3);
     features.restore({ side: 'changes', one: true }, 4);
-    expect(restored).toEqual(['one true 4', 'two undefined 4']);
+    expect(restored).toEqual(['one {"side":"changes","one":true} 4', 'two {"side":"changes","one":true} 4', 'three {"side":"changes","one":true} 4']);
   });
 });

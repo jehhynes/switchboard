@@ -142,36 +142,30 @@ export function withScroll(places: Record<string, ScrollPlace>, key: string, pla
 }
 
 /**
- * A work item's tabs as this device left them: the column's and the conversation pane's tab (`side`, `tab`) and the artifact shown, whether
- * the Changes tab was open and the file it was at, and the file tabs in their order with the one shown, so another work item and back, or a
- * reload, brings them back, and each page feature's part under its name (`TabSetPart`), as whether History is open and the link tabs. The artifact tabs follow
- * the work item's artifacts and the closed ones the server keeps (architecture.md § Web page).
+ * A work item's tabs as this device left them: the column's and the conversation pane's tab (`side`, `tab`), whether the Changes tab was open
+ * and the file it was at, so another work item and back, or a reload, brings them back, and each page feature's fields (`TabSetPart`), as
+ * whether History is open, the link tabs, and the artifact shown and the file tabs (documents.ts).
  */
 export interface TabSet {
   side: string;
   tab: string;
-  artifact: string | null;
   changes: boolean;
   changesFile: string | null;
   /** Whether the Files tab was open, and the worktree file it showed; absent in a set kept before the Files tab. */
   filesTab?: boolean;
   filesFile?: string | null;
-  files: Array<{ target: string; line: number | null }>;
-  /** The index in `files` of the file tab shown, or null. */
-  file: number | null;
-  /** The page features' parts (`TabSetPart`), each under its name; absent for a part not kept. */
-  readonly [part: string]: unknown;
+  /** The page features' fields (`TabSetPart`). */
+  readonly [field: string]: unknown;
 }
 
-/** A page feature's part of a work item's kept tabs, under its own name in the set. */
+/** A page feature's part of a work item's kept tabs: fields of its own in the set. */
 export interface TabSetPart {
-  readonly name: string;
-  /** Whether a kept value is one of its parts; a set whose part is not is malformed and left out. */
-  valid(part: unknown): boolean;
-  /** Its part while the page shows the work item; undefined keeps none. */
-  keep(): unknown;
-  /** Puts it back for the work item from its part as kept, undefined for none kept. */
-  restore(part: unknown, workItemId: number | null): void;
+  /** Whether a kept set's fields of the feature's are well formed; a set whose are not is malformed and left out. */
+  valid(set: Readonly<Record<string, unknown>>): boolean;
+  /** Its fields while the page shows the work item; none keeps nothing. */
+  keep(): Record<string, unknown>;
+  /** Puts it back for the work item from a set as kept, whose fields of the feature's are absent for none kept. */
+  restore(set: Readonly<Record<string, unknown>>, workItemId: number | null): void;
 }
 
 /** Where this device keeps each work item's tabs. */
@@ -181,7 +175,6 @@ export const TAB_SETS_KEPT = 30;
 
 const text = (value: unknown): value is string => typeof value === 'string';
 const textOrNull = (value: unknown): value is string | null => value === null || typeof value === 'string';
-const lineOrNull = (value: unknown): value is number | null => value === null || (typeof value === 'number' && Number.isSafeInteger(value) && value > 0);
 
 /** A work item's key in the kept tab sets: not a bare number, so the sets keep their order, the latest last. */
 export const tabSetKey = (workItemId: number): string => `w${workItemId}`;
@@ -203,13 +196,9 @@ export function parseTabSets(raw: string | null, parts: readonly TabSetPart[]): 
           typeof set === 'object' &&
           text(set.side) &&
           text(set.tab) &&
-          textOrNull(set.artifact) &&
           typeof set.changes === 'boolean' &&
           textOrNull(set.changesFile) &&
-          Array.isArray(set.files) &&
-          set.files.every((one) => one !== null && typeof one === 'object' && text(one.target) && lineOrNull(one.line)) &&
-          (set.file === null || (typeof set.file === 'number' && Number.isSafeInteger(set.file) && set.file >= 0 && set.file < set.files.length)) &&
-          parts.every((part) => set[part.name] === undefined || part.valid(set[part.name])) &&
+          parts.every((part) => part.valid(set)) &&
           (set.filesTab === undefined || typeof set.filesTab === 'boolean') &&
           (set.filesFile === undefined || textOrNull(set.filesFile)),
       ),

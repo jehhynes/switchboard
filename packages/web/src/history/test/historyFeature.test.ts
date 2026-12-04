@@ -104,13 +104,12 @@ describe('the History feature (historyFeature.ts)', () => {
   it("keeps `history: true` in the work item's kept tabs while open, opens or closes from what was kept, and refuses a value not a flag", () => {
     const { feature } = build(() => ({ status: 409, body: {}, failure: 'refused' }));
 
-    expect(feature.tabs.name).toBe('history');
-    expect(feature.tabs.keep()).toBeUndefined();
-    feature.tabs.restore(true, 1);
+    expect(feature.tabs.keep()).toEqual({});
+    feature.tabs.restore({ history: true }, 1);
     expect(feature.kind.shows()).toBe(true);
-    expect(feature.tabs.keep()).toBe(true);
-    feature.tabs.restore(undefined, 1);
+    expect(feature.tabs.keep()).toEqual({ history: true });
+    feature.tabs.restore({}, 1);
     expect(feature.kind.shows()).toBe(false);
-    expect([true, false, 'yes', 1].map((part) => feature.tabs.valid(part))).toEqual([true, true, false, false]);
+    expect([true, false, 'yes', 1, undefined].map((history) => feature.tabs.valid({ history }))).toEqual([true, true, false, false, true]);
   });
 });

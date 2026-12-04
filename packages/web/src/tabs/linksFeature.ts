@@ -493,24 +493,24 @@ export function linksFeature(inputs: LinksInputs): Links {
   return {
     kind,
     tabs: {
-      name: 'links',
-      valid: isLinkSet,
+      valid: (set) => set['links'] === undefined || isLinkSet(set['links']),
       keep: () => {
         const w = workItemId();
+        const kept = w === null ? null : iframe.kept(w);
 
-        return w === null ? undefined : (iframe.kept(w) ?? undefined);
+        return kept === null ? {} : { links: kept };
       },
-      restore: (part, w) => {
-        if (w === null || part === undefined) {
+      restore: (set, w) => {
+        if (w === null || set['links'] === undefined) {
           return;
         }
 
-        const set = part as LinkSet;
+        const links = set['links'] as LinkSet;
 
-        iframe.restore(w, set);
+        iframe.restore(w, links);
 
         // Links added from the conversation are tabs of the work item's even when its row has none.
-        if (set.open.length > 0) {
+        if (links.open.length > 0) {
           linkItem = w;
         }
       },

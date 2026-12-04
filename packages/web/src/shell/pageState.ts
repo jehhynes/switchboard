@@ -2,7 +2,7 @@ import { SESSION_ICONS, SESSION_TONES, sessionIcon } from '@switchboard/core/gro
 import type { IconTone, SessionIcon } from '@switchboard/core/group';
 import { timeAt } from '@switchboard/core/time';
 import type { ArtifactView, ItemView, PageGroup, PageHeader, PageRow, QuestionsView, ScopeView, SessionView, StateView } from '@switchboard/protocol';
-import type { PageEvent, PageSettings } from '@switchboard/protocol/events';
+import type { PageEvent, PageSettings, PageTabs } from '@switchboard/protocol/events';
 
 /** What the page shows, kept from its conversation stream (architecture.md § Web page). */
 export interface PageState {
@@ -20,6 +20,11 @@ export interface PageState {
   /** The state History shows at its top (architecture.md § States). */
   state: StateView | null;
   artifacts: ArtifactView[];
+  /**
+   * The artifact tabs closed on every device that the server keeps for the selected work item (`page-tabs`), from its `hello` and each `tabs`
+   * event, with the `opId` of this page's request a `tabs` event answers; null before a `hello` with a work item.
+   */
+  tabs: { workItemId: number; closed: PageTabs['closed']; opId?: string } | null;
   /** The work item's artifact folder from `hello`, against which an artifact's pictures outside it are read; null or absent when it has none. */
   artifactsDir?: string | null;
   unread: number;
@@ -34,7 +39,7 @@ export interface PageState {
   diffWrap: 'auto' | 'on' | 'off';
 }
 
-export const EMPTY: PageState = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], unread: 0, questions: null, briefReplies: false, messageTimes: false, diffLayout: 'auto', diffWrap: 'auto' };
+export const EMPTY: PageState = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], tabs: null, unread: 0, questions: null, briefReplies: false, messageTimes: false, diffLayout: 'auto', diffWrap: 'auto' };
 
 /** The diff viewer's settings an event carries, each kept as it was when the event lacks it or names a value the page does not know. */
 function diffSettings(settings: PageSettings | undefined, state: PageState): Pick<PageState, 'diffLayout' | 'diffWrap'> {
@@ -98,6 +103,7 @@ export function applyEvent(state: PageState, event: PageEvent, local = true): Pa
         state: event.state ?? null,
         artifacts: newestFirst(event.artifacts ?? []),
         artifactsDir: event.artifactsDir ?? null,
+        tabs: event.scope?.workItemId == null ? null : { workItemId: event.scope.workItemId, closed: event.tabs?.closed ?? [] },
         unread: event.unread ?? 0,
         questions: event.questions ?? null,
         briefReplies: event.settings?.briefReplies ?? state.briefReplies,
@@ -132,6 +138,8 @@ export function applyEvent(state: PageState, event: PageEvent, local = true): Pa
       // The count is the current session's, so it does not change the shown count of an earlier session.
       return { ...state, scope, unread: event.workItemId === state.scope?.workItemId && state.scope?.earlier !== true ? event.count : state.unread };
     }
+    case 'tabs':
+      return event.workItemId === state.scope?.workItemId ? { ...state, tabs: { workItemId: event.workItemId, closed: event.tabs.closed, ...(event.opId === undefined ? {} : { opId: event.opId }) } } : state;
     case 'questions':
       return event.questions.sessionId === state.scope?.sessionId ? { ...state, questions: event.questions } : state;
     case 'settings':

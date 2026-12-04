@@ -335,7 +335,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const saved = savedTab?.workItemId === state.scope?.workItemId ? savedTab?.tab : null;
 
     // A kept artifact's kind shows it again (`reopen`).
-    documents.unselectArtifact();
+    features.chosen();
     const kept = saved == null ? undefined : tabKinds.find((kind) => typeof kind.saved === 'object' && kind.saved.reopen(saved));
     const first = kept === undefined ? tabKinds.find((kind) => kind.opens?.() === true) : undefined;
 
@@ -396,7 +396,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     if (find() === null) {
       leaving(tab);
       chooseTab(tab);
-      documents.unselectArtifact();
+      features.chosen();
       draw();
       saveTab();
     }
@@ -487,7 +487,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** The session the Changes tab last followed, so a new session of the work item reads an open tab's list again. */
   let changesSessionId: string | null = null;
   // An open file tab, and the Changes tab's file view of a file on disk, are read again while in view, so a file the session changes shows its new version.
-  const filePoll = setInterval(() => (documents.refresh(true), changes.refreshFile(true)), deps.filePollMs ?? FILE_POLL_MS);
+  const filePoll = setInterval(() => (features.refresh(true), changes.refreshFile(true)), deps.filePollMs ?? FILE_POLL_MS);
   // File type icons, whose mapping loads the first time a list draws one (architecture.md § Web page).
   const dropFileIcons = registerFileIconLoader({ fetch: (...args) => readFetch(...args), loaded: () => draw() });
 
@@ -569,7 +569,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     show: (kind) => {
       leaving(kind);
       chooseTab(kind);
-      documents.unselectArtifact();
+      features.chosen();
       draw();
       (wide() ? detailHead : head).querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`)?.focus();
     },
@@ -656,14 +656,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     signal: listening.signal,
     requests: timers,
     key: () => state.key,
-    scope: () => `${state.key ?? ''} ${state.scope?.scopeGen ?? ''}`,
-    workItemId: () => state.scope?.workItemId ?? null,
+    scope: () => state.scope,
     artifacts: () => state.artifacts,
+    tabs: () => state.tabs,
     now: () => deps.now(),
     views: fileViews,
     shownPath: (path) => shownPath(path),
-    visible: () => document.visibilityState === 'visible' && !(isPhone() && root.classList.contains('listing')),
-    shown: () => (wide() ? sideTab() : mainTab()),
     fallback: () => sideFallback(),
     choose: (kind) => chooseTab(kind),
     show: (kind) => {
@@ -677,9 +675,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     openFolder: (path) => openFolder(path),
     draw: () => draw(),
     artifactPane: {
-      draw: (pane) => {
-        const artifact = documents.chosenArtifact();
-
+      draw: (pane, artifact) => {
         if (artifact === undefined || state.key === null) {
           drawPane(pane, renderArtifacts(state, deps.now()));
           drawDiagrams(pane);
@@ -1574,7 +1570,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       if (root.classList.contains('off-conversation') && canAttach()) {
         leaving(conversationKind);
         chooseTab(conversationKind);
-        documents.unselectArtifact();
+        features.chosen();
         draw();
         saveTab();
       }
@@ -2128,7 +2124,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       if (mainTab() !== conversationKind) {
         leaving(conversationKind);
         chooseTab(conversationKind);
-        documents.unselectArtifact();
+        features.chosen();
         draw();
         saveTab();
         return;
@@ -2593,11 +2589,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     changesSession = state.session?.state ?? null;
     changesSessionId = state.session?.id ?? null;
     changes.follow(followed(), turnEnded || sessionMoved);
-    documents.followWorkItem(followed());
 
     // The session may have changed the file shown.
     if (turnEnded) {
-      documents.refresh();
+      features.refresh(false);
       changes.refreshFile();
     }
 
@@ -2710,7 +2705,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     showWantedCard();
     features.drawn();
     changes.drop();
-    documents.drop();
   };
   /**
    * Places a row's open menu at its row in the viewport: where the right click was, kept as its offset from the row, or under the row's start;
@@ -3042,7 +3036,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    const set: TabSet = { side: sideKind.id, tab: tabKind.id, changes: changes.view.tab && !changesFallback, changesFile: changes.view.tab && !changesFallback ? changes.focusPath : null, filesTab: changes.filesOpen, filesFile: changes.filesOpen ? (changes.diskFile?.path ?? null) : null, ...documents.kept(), ...features.keep() };
+    const set: TabSet = { side: sideKind.id, tab: tabKind.id, changes: changes.view.tab && !changesFallback, changesFile: changes.view.tab && !changesFallback ? changes.focusPath : null, filesTab: changes.filesOpen, filesFile: changes.filesOpen ? (changes.diskFile?.path ?? null) : null, ...features.keep() };
     const key = tabSetKey(w);
 
     if (Object.keys(tabSets).at(-1) === key && JSON.stringify(tabSets[key]) === JSON.stringify(set)) {
@@ -3054,13 +3048,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     tabSetsUnkept = !device.writeJson(TABS_KEY, tabSets);
   };
-  /** Puts back a work item's kept tabs: its Changes tab and file tabs, in their order, the features' parts, as its link tabs, then the tabs it showed. */
+  /** Puts back a work item's kept tabs: its Changes tab, the features' parts, as its file and link tabs, then the tabs it showed. */
   const restoreTabs = (set: TabSet): void => {
     const w = state.scope?.workItemId ?? null;
 
-    // The Changes and file tabs follow the work item from now on, as the next draw would make them.
+    // The Changes tab follows the work item from now on, as the next draw would make it.
     changes.follow(followed(), false);
-    documents.followWorkItem(followed());
 
     if (set.changes) {
       changes.openChanges(set.changesFile);
@@ -3074,7 +3067,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
     }
 
-    documents.restoreFiles(set);
     features.restore(set, w);
 
     const side = kindNamed(set.side);
@@ -3088,15 +3080,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // Where the column folds into the conversation's strip, every opening shows the Chat tab, or Browser for a work item with no session yet
     // (PRD R109, `foldedTab`); the column's tab waits in `sideKind`.
     tabKind = wide() && tab !== null ? tab : foldedTab();
-
-    // An artifact gone or closed since leaves its tab to History or Changes (`sideTab`, `mainTab`).
-    documents.restoreArtifact(set.artifact);
     tabChosen = true;
   };
 
   window.addEventListener('pagehide', () => (keepScroll(), rememberTabs()), { signal: listening.signal });
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && keepScroll(), { signal: listening.signal });
-  document.addEventListener('visibilitychange', () => (documents.refresh(), changes.refreshFile()), { signal: listening.signal });
+  document.addEventListener('visibilitychange', () => (features.refresh(false), changes.refreshFile()), { signal: listening.signal });
 
 
   /** Draws before the next repaint, once however many events ask for it before then. */
@@ -3213,8 +3202,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   // ---- Selecting ----
   /**
-   * What the Changes and file tabs follow: the work item shown, so a reconnect's new page key or scope generation keeps them, and so does a new
-   * session of the same work item, as an approval, a retry or a reopen starts; null with none.
+   * What the Changes tab follows, as the file tabs do (documents.ts): the work item shown, so a reconnect's new page key or scope generation keeps
+   * it, and so does a new session of the same work item, as an approval, a retry or a reopen starts; null with none.
    */
   function followed(): string | null {
     return state.scope === null || state.key === null ? null : String(state.scope.workItemId ?? '');
@@ -3298,7 +3287,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     view.dialog = null;
     leaveDraft();
     closeMenu();
-    documents.unselectArtifact();
+    features.chosen();
     // On a phone, a conversation opened from the list is a history entry of its own, which the browser's back, as Android's back button, leaves.
     // Behind the phone's list the address stays the list's (keepRoute).
     if (!stay && listing && isPhone() && !conversationEntry(history.state)) {
@@ -3510,9 +3499,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     restoringTabs = true;
-    // The Changes and file tabs follow the work item from now on, as the next draw would make them.
+    // The Changes tab follows the work item from now on, as the next draw would make it.
     changes.follow(followed(), false);
-    documents.followWorkItem(followed());
 
     try {
       // Each kind in turn, until one opens the tab the route names.
@@ -3899,7 +3887,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       view.tabMenu = false;
     }
 
-    if (changes.click(target) || documents.clickFile(target)) {
+    if (changes.click(target)) {
       return;
     }
 
@@ -3923,7 +3911,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       leaving(chosen);
       chooseTab(chosen);
       // Artifacts have no fixed tab, so a fixed tab chosen shows none.
-      documents.unselectArtifact();
+      features.chosen();
       draw();
       saveTab();
       return;
@@ -4401,13 +4389,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // The Changes tab's own keys, while the focus is in it (changes.tsx `key`).
     if (changes.key(event)) {
       event.preventDefault();
-      return;
-    }
-
-    // Enter on a focused local file link opens it, as a click does.
-    if (event.key === 'Enter' && event.target instanceof HTMLElement && event.target.matches('a.path-link[data-action="local-file"]')) {
-      event.preventDefault();
-      documents.clickFile(event.target);
       return;
     }
 
@@ -5111,7 +5092,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
       if (keep) {
-        state = { ...state, scope: before.scope, session: before.session, items: before.items, more: before.more, state: before.state, artifacts: before.artifacts, unread: before.unread, questions: before.questions };
+        state = { ...state, scope: before.scope, session: before.session, items: before.items, more: before.more, state: before.state, artifacts: before.artifacts, tabs: before.tabs, unread: before.unread, questions: before.questions };
       }
 
       // Another scope's artifact documents are never shown again.
@@ -5128,7 +5109,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         }
 
         // So does the file tab shown, which tries again after a failed read, and the Changes tab's file view on disk.
-        documents.refresh();
+        features.refresh(false);
         changes.refreshFile();
       }
 
@@ -5138,8 +5119,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
       if (type === 'hello') {
-        documents.helloSeen();
-
         // A new stream has a new key, unbound: the page selects its work item again.
         const fresh = state.key !== keyBefore;
 
@@ -5235,22 +5214,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         const tabs = data.tabs;
 
         savedTab = tabs == null ? null : { workItemId: state.scope.workItemId, tab: tabs.tab };
-        documents.helloClosed(state.scope.workItemId, tabs == null ? null : tabs.closed);
       } else if (data.type === 'tabs' && data.workItemId === state.scope?.workItemId) {
         savedTab = { workItemId: data.workItemId, tab: data.tabs.tab };
-        documents.tabsClosed(data.workItemId, data.tabs.closed, data.opId);
-      }
-
-      // The artifact shown here closed on another device, as a `tabs` event or a new `hello` tells: History shows in its place, or the conversation
-      // where the column folds into the conversation's strip. A `tabs` event only reconciles, so it moves nothing else and keeps no choice.
-      if ((type === 'tabs' || type === 'hello') && documents.closedShown()) {
-        // The kind that showed it shows nothing now.
-        const sideShowed = sideKind.shows();
-        const tabShowed = tabKind.shows();
-
-        documents.unselectArtifact();
-        sideKind = sideShowed && !sideKind.shows() ? sideFallback() : sideKind;
-        tabKind = tabShowed && !tabKind.shows() ? conversationKind : tabKind;
       }
 
       const shownItem = state.scope?.workItemId ?? null;
@@ -5274,7 +5239,19 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         features.hello(shownItem);
       }
 
+      // A kind that showed and shows nothing once the features took a `tabs` event or a `hello`, as the artifact shown closed on another device,
+      // gives way in the choice too: History while open, else Changes, in the column, and the conversation in the conversation's pane. It keeps
+      // no choice, so a later choice in the other layout does not bring it back.
+      const sideShowed = sideKind.shows();
+      const tabShowed = tabKind.shows();
+
       features.event(type, before.state);
+
+      if (type === 'tabs' || type === 'hello') {
+        sideKind = sideShowed && !sideKind.shows() ? sideFallback() : sideKind;
+        tabKind = tabShowed && !tabKind.shows() ? conversationKind : tabKind;
+      }
+
       // A burst of events, such as a long history read, draws once per frame, not once per event. Live words are drawn above, outside the
       // page's tree.
       if (type !== 'words') {

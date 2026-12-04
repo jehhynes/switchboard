@@ -517,6 +517,47 @@ describe('the page in use', () => {
     window.innerWidth = 1024;
   });
 
+  it("gives the column's fallback for an artifact kept as shown and closed on another device before a reload, once the work item's kept tabs and its hello are back", async () => {
+    window.innerWidth = 1440;
+    history.replaceState(null, '', '#w=1');
+    localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'artifacts', tab: 'conversation', artifact: 'chat/plan.md', changes: false, changesFile: null, files: [], file: null } }));
+
+    const { page, source } = start();
+
+    // The page puts back the kept artifact, then the hello's closed tabs, which the features read after the kept tabs are back, close it.
+    hello(source, { tabs: { tab: null, closed: [{ path: 'chat/plan.md', updatedAt: 1_500 }] } });
+    await flush();
+    expect(root.querySelector('#detail .artifact-tab.selected')).toBeNull();
+    expect(root.querySelector('#detail .artifact-view')).toBeNull();
+    expect(root.querySelector('#detail .changes-tab')?.getAttribute('aria-selected')).toBe('true');
+    expect(location.hash).toBe('#w=1&t=changes');
+    expect(posts.filter((post) => post.url.includes('/artifact'))).toEqual([]);
+    page.close();
+  });
+
+  it('keeps the Chat tab chosen where an artifact shown closed on another device, after another artifact is chosen on a wider page and the page narrows again', () => {
+    window.innerWidth = 1000;
+
+    const { page, source } = start();
+    const chat = () => root.querySelector('#head [data-tab="conversation"]')?.getAttribute('aria-selected');
+
+    hello(source);
+    if (root.querySelector('#head .artifact-tab[data-path="chat/plan.md"]') === null) {
+      click('#head .tab-more-button');
+    }
+
+    click('#head [data-action="artifact"][data-path="chat/plan.md"]');
+    expect(chat()).toBe('false');
+    source.emit('tabs', { workItemId: 1, tabs: { tab: null, closed: [{ path: 'chat/plan.md', updatedAt: 1_500 }] } });
+    expect(chat()).toBe('true');
+    resizeTo(1920);
+    click('#detail .artifact-tab[data-path="chat/p.html"] .tab-open');
+    resizeTo(1000);
+    expect(chat()).toBe('true');
+    page.close();
+    window.innerWidth = 1024;
+  });
+
   it("brings back a link tab added from the conversation and the link selected over a reload and another work item, with and without the extension", async () => {
     window.innerWidth = 1920;
 

@@ -5,7 +5,7 @@ import type { TabSetPart } from './route.js';
 
 /** What the page runs of a feature; a feature has only the hooks it needs. */
 export interface PageFeature {
-  /** Its part of a work item's kept tabs (`TabSet`). */
+  /** Its fields of a work item's kept tabs (`TabSet`). */
   readonly tabs?: TabSetPart;
   /**
    * Follows which tab shows, on each draw: the `TabKind.id` of the column's pane on a wide page, else of the conversation's pane; null while
@@ -25,6 +25,16 @@ export interface PageFeature {
   event?(type: string, before: StateView | null): void;
   /** A `hello` showed the work item `shownItem`, after the work item's kept tabs and the route's tab are back. */
   hello?(shownItem: number | null): void;
+  /**
+   * The page chose a work item, a session or a tab other than through the feature's own tabs, or opened a work item's tabs anew: a tab of the
+   * feature's chosen before is chosen no longer.
+   */
+  chosen?(): void;
+  /**
+   * What the feature shows from disk may have changed: a turn ended, a new stream came after a reconnect, the page shows again, or the poll's
+   * time passed (`poll`), which leaves a read on its way to answer.
+   */
+  refresh?(poll: boolean): void;
   /** After a draw of the shown work item's panes, so the feature can end what it drew that no pane shows now. */
   drawn?(): void;
   /** After every draw of the page, whatever it shows, its strips fitted. */
@@ -44,24 +54,14 @@ export function pageFeatures() {
     key: (event: KeyboardEvent): boolean => features.some((one) => one.key?.(event) === true),
     event: (type: string, before: StateView | null): void => features.forEach((one) => one.event?.(type, before)),
     hello: (shownItem: number | null): void => features.forEach((one) => one.hello?.(shownItem)),
+    chosen: (): void => features.forEach((one) => one.chosen?.()),
+    refresh: (poll: boolean): void => features.forEach((one) => one.refresh?.(poll)),
     drawn: (): void => features.forEach((one) => one.drawn?.()),
     pageDrawn: (): void => features.forEach((one) => one.pageDrawn?.()),
-    /** The features' parts of the shown work item's kept tabs, each under its name; none for a feature that keeps nothing now. */
-    keep: (): Record<string, unknown> => {
-      const set: Record<string, unknown> = {};
-
-      for (const { tabs } of features) {
-        const part = tabs?.keep();
-
-        if (tabs !== undefined && part !== undefined) {
-          set[tabs.name] = part;
-        }
-      }
-
-      return set;
-    },
-    /** Puts back each feature's part of a work item's kept tabs, undefined for a part not kept. */
-    restore: (set: Readonly<Record<string, unknown>>, workItemId: number | null): void => features.forEach((one) => one.tabs?.restore(set[one.tabs.name], workItemId)),
+    /** The features' fields of the shown work item's kept tabs; none for a feature that keeps nothing now. */
+    keep: (): Record<string, unknown> => Object.assign({}, ...features.map((one) => one.tabs?.keep() ?? {})) as Record<string, unknown>,
+    /** Puts back each feature's part of a work item's kept tabs from the set as kept. */
+    restore: (set: Readonly<Record<string, unknown>>, workItemId: number | null): void => features.forEach((one) => one.tabs?.restore(set, workItemId)),
     /** The features' parts, for reading kept tab sets (`parseTabSets`). */
     parts: (): readonly TabSetPart[] => features.flatMap((one) => (one.tabs === undefined ? [] : [one.tabs])),
   };

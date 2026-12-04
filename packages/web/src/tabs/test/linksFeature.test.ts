@@ -167,7 +167,7 @@ describe('the link tabs (linksFeature.ts)', () => {
     first.feature.openLink(docs, 'Docs', false);
     first.feature.kind.close!({ id: `link:${issue}`, fit: 0, selected: false, unread: false, closable: true, subject: issue, tab: () => null as never, row: () => null as never });
 
-    const kept = first.feature.tabs.keep();
+    const kept = first.feature.tabs.keep()['links'];
 
     // A link a route opened has no name of its own, so it is named by its host.
     expect(kept).toEqual({ open: [{ url: docs, name: 'example.com' }], closed: [issue], selected: docs });
@@ -181,7 +181,7 @@ describe('the link tabs (linksFeature.ts)', () => {
     second.now.row = listRow(1, { url: issue });
     second.feature.event!('hello', null);
     await tick();
-    second.feature.tabs.restore(kept, 1);
+    second.feature.tabs.restore({ links: kept }, 1);
     second.feature.follow!('browser');
     expect(tabUrls(second.feature.kind)).toEqual([docs]);
     expect(second.feature.kind.shows()).toBe(true);

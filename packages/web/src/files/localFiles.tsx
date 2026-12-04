@@ -128,7 +128,7 @@ export class LocalFilesController {
 
   constructor(private readonly deps: LocalFilesDeps) {}
 
-  /** Follows the page's work item (`followed` in main.ts): another one closes every file tab; a new session of the same one does not. */
+  /** Follows the page's work item (`followItem` in documents.ts): another one closes every file tab; a new session of the same one does not. */
   follow(id: string | null): void {
     if (id !== this.#for) {
       this.#for = id;

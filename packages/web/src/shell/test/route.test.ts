@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseRoute, parseScrolls, parseTabSets, routeHash, routeWith, SCROLLS_KEPT, startRoute, TAB_SETS_KEPT, whole, withScroll, withTabSet } from '../route.js';
 import type { TabSet, TabSetPart } from '../route.js';
 import { isLinkSet } from '../../tabs/iframeBrowser.js';
+import { validDocuments } from '../../documents/documents.js';
 
 describe('the route', () => {
   it('reads and writes the work item, its tab and what the tab shows in the hash, and nothing for anything else', () => {
@@ -96,10 +97,13 @@ describe('the route', () => {
     expect(Object.keys(sets)).toHaveLength(TAB_SETS_KEPT);
     expect(Object.keys(sets).at(-1)).toBe('w10');
     expect(Object.keys(sets)[0]).toBe('w6');
-    expect(parseTabSets(JSON.stringify(sets), [])).toEqual(sets);
-    expect(parseTabSets(JSON.stringify({ w1: set, w2: { ...set, file: 2 }, w3: { ...set, files: [{ target: 1, line: null }] }, w4: { ...set, changes: 'yes' }, '5': set, w6: null }), [])).toEqual({ w1: set });
+    // The documents' fields (documents.ts): the artifact shown, and the file tabs with the index of the one shown.
+    const documents: TabSetPart = { valid: validDocuments, keep: () => ({}), restore: () => {} };
+
+    expect(parseTabSets(JSON.stringify(sets), [documents])).toEqual(sets);
+    expect(parseTabSets(JSON.stringify({ w1: set, w2: { ...set, file: 2 }, w3: { ...set, files: [{ target: 1, line: null }] }, w4: { ...set, changes: 'yes' }, '5': set, w6: null }), [documents])).toEqual({ w1: set });
     // A set keeps a feature's part, one whose part the feature refuses is malformed, and one that named Status keeps the name.
-    const open: TabSetPart = { name: 'open', valid: (part) => typeof part === 'boolean', keep: () => undefined, restore: () => {} };
+    const open: TabSetPart = { valid: (kept) => kept['open'] === undefined || typeof kept['open'] === 'boolean', keep: () => ({}), restore: () => {} };
 
     expect(parseTabSets(JSON.stringify({ w1: { ...set, open: true }, w2: { ...set, open: 'yes' }, w3: { ...set, side: 'status', tab: 'status' }, w4: { ...set, side: 'history', tab: 'history' } }), [open])).toEqual({
       w1: { ...set, open: true },
@@ -107,7 +111,7 @@ describe('the route', () => {
       w4: { ...set, side: 'history', tab: 'history' },
     });
     // The link tabs' part (linksFeature.ts): those open with their names, the closed ones and the one selected.
-    const linkTabs: TabSetPart = { name: 'links', valid: isLinkSet, keep: () => undefined, restore: () => {} };
+    const linkTabs: TabSetPart = { valid: (kept) => kept['links'] === undefined || isLinkSet(kept['links']), keep: () => ({}), restore: () => {} };
     const links = { open: [{ url: 'https://github.com/o/r/pull/7', name: 'PR #7' }], closed: ['https://github.com/o/r/issues/1'], selected: 'https://github.com/o/r/pull/7' };
 
     expect(

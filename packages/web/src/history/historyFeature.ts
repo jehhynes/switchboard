@@ -303,10 +303,9 @@ export function historyFeature(inputs: HistoryInputs): History {
   return {
     kind,
     tabs: {
-      name: 'history',
-      valid: (part) => typeof part === 'boolean',
-      keep: () => (kind.shows() ? true : undefined),
-      restore: (part, workItemId) => setFor(part === true ? workItemId : null),
+      valid: (set) => set['history'] === undefined || typeof set['history'] === 'boolean',
+      keep: () => (kind.shows() ? { history: true } : {}),
+      restore: (set, workItemId) => setFor(set['history'] === true ? workItemId : null),
     },
     follow: (shownTab) => {
       const shows = shownTab === kind.id;
