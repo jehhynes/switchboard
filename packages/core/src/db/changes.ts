@@ -23,7 +23,8 @@ export type Change = ChangeOwner &
     | { type: 'blockers'; from: TicketBlocker[]; to: TicketBlocker[] }
     /** `snoozed` null when only the snooze's end changed; `until` the new end when it changed, else null. */
     | { type: 'snoozed'; snoozed: boolean | null; until: number | null }
-    | { type: 'handled'; key: string | null }
+    /** `ended`: the handling ended because the work item that reported it is done or deleted (PRD R85). */
+    | { type: 'handled'; key: string | null; ended?: true }
     /** History has no words for it; a task ticket whose parent work item was deleted gets `task` (PRD R68). */
     | { type: 'source-id'; sourceId: string | null }
     | { type: 'work-item-added'; status: WorkItemStatus; playbook: string | null }

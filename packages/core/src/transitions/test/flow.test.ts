@@ -256,7 +256,7 @@ describe('triage', () => {
     expect(h.item(1)).toMatchObject({ status: 'unstarted', playbook: 'support:defect', error: MESSAGES.nothingNew });
     expect(only(h.act({ type: 'start', workItemId: 1 }), 'start-session').workItemId).toBe(1);
     expect(h.item(1).error).toBeNull();
-    expect(h.store.ticketHistory(1)?.events.find((event) => event.type === 'triage-succeeded')?.detail).toMatchObject({ playbook: 'support:defect', stale: true });
+    expect(h.store.ticketHistory(1)?.events.find((event) => event.type === 'triage-succeeded')?.fact).toMatchObject({ type: 'triaged', playbook: 'support:defect', stale: true });
 
     expect(only(succeeded(2, false), 'start-session').workItemId).toBe(2);
     expect(h.store.ticketHistory(2)?.events.find((event) => event.type === 'triage-succeeded')?.detail).not.toHaveProperty('stale');

@@ -16,8 +16,8 @@ describe('Comments (PRD R87)', () => {
       { id: 2, workItemId: 1, at: T0 + HOUR, text: 'Shipped.' },
     ]);
     expect(h.store.ticketHistory(1)!.events.filter((event) => event.type === 'comment')).toMatchObject([
-      { actor: 'operator', workItemId: 1, detail: { text: 'Waiting on Dana.\nAsk again Monday.' } },
-      { actor: 'operator', workItemId: 1, detail: { text: 'Shipped.' } },
+      { actor: 'operator', workItemId: 1, fact: { type: 'commented', text: 'Waiting on Dana.\nAsk again Monday.' } },
+      { actor: 'operator', workItemId: 1, fact: { type: 'commented', text: 'Shipped.' } },
     ]);
   });
 
@@ -47,12 +47,11 @@ describe('Snooze comment (PRD R49)', () => {
 
     h.act({ type: 'snooze', ticketId: 1, until: T0 + 2 * HOUR, comment: '  Waiting for the release.  ' });
     expect(h.store.work.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: T0 + 2 * HOUR, snoozeComment: 'Waiting for the release.' });
-    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'snooze', detail: { until: T0 + 2 * HOUR, comment: 'Waiting for the release.' } });
+    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'snooze', fact: { type: 'snoozed', until: T0 + 2 * HOUR, comment: 'Waiting for the release.' } });
 
     h.act({ type: 'snooze', ticketId: 1, until: T0 + HOUR, comment: ' ' });
     expect(h.store.work.ticket(1)).toMatchObject({ snoozedUntil: T0 + HOUR, snoozeComment: null });
-    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'snooze', detail: { until: T0 + HOUR } });
-    expect(h.store.ticketHistory(1)!.events.at(-1)!.detail).not.toHaveProperty('comment');
+    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'snooze', fact: { type: 'snoozed', until: T0 + HOUR, comment: null } });
   });
 
   it('clears the comment when the snooze ends by Restore, by its wake time or by the ticket leaving scope', () => {

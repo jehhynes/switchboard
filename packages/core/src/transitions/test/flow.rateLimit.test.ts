@@ -80,7 +80,7 @@ describe('a held session at a limit', () => {
     expect(h.store.sessions.session(id)).toMatchObject({ state: 'failed', released: false, releasing: false, rateLimit: { resetsAt: RESET, cli: true, attempts: 0, launchId: 'launch-1', nextAt: RESET + CLI_MARGIN_MS } });
     expect(h.item(1)).toMatchObject({ status: 'running', error: null });
     expect(mark(h, 1)).toBe('limited');
-    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'state-observed', detail: { state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: 'five_hour', resetsAt: RESET, cli: true } } });
+    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'state-observed', fact: { type: 'observed', from: 'marker', limit: { resetsAt: RESET, cli: true } } });
   });
 
   it('reads a failed rate_limit turn without a reading as a usage limit with no reset time', () => {
@@ -162,7 +162,7 @@ describe('a held session at a limit', () => {
     h.now = RESET + CLI_MARGIN_MS;
     h.act({ type: 'limit-attempt', sessionId: id, error: null });
     expect(h.store.sessions.session(id)!.rateLimit).toMatchObject({ attempts: 1, nextAt: h.now + BACKOFF_MS[0]! });
-    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'limit-attempt', detail: { attempt: 1 } });
+    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'limit-attempt', fact: { type: 'limit-attempted', attempt: 1 } });
 
     h.act({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
     expect(h.item(1).status).toBe('running');

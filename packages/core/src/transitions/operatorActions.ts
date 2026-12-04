@@ -40,7 +40,8 @@ export function operatorActionLine(fact: OperatorActionFact, now: number): Histo
     case 'unsnoozed':
       return { ...you, icon: 'bell', text: 'You unsnoozed it', says: ['snoozed'] };
     case 'commented':
-      return { ...you, icon: 'comment', text: 'You commented', detail: fact.text };
+      // A refused comment's text is blank.
+      return { ...you, icon: 'comment', text: 'You commented', detail: fact.text === '' ? null : fact.text };
     case 'moved':
       return { ...you, icon: 'list-ordered', text: 'You moved it in Ready for review' };
     case 'position-reset':

@@ -12,7 +12,7 @@ import type { RunScheduleEvent } from './schedule.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import { isRootPattern, repoOf, repoRoots, samePath, ticketRoot } from '../git/repo.js';
 import type { PermissionMode, Provider, Settings } from '../settings/settings.js';
-import type { ApprovalState, LimitReading, Session, SessionKind, Ticket, WorkItem, WorkItemStatus } from '../model.js';
+import type { ApprovalState, Session, SessionKind, Ticket, WorkItem, WorkItemStatus } from '../model.js';
 import { statusChangePatch, UNSNOOZED } from './domain.js';
 import type { Applied, Made, StatusPatch } from './domain.js';
 import { keptWhenDone, returnsToApproval } from './approval.js';
@@ -308,11 +308,6 @@ export function sessionName(kind: SessionKind, item: Pick<WorkItem, 'playbook'>,
   return `switchboard · ${kind === 'task' ? (item.playbook ?? 'ad-hoc') : kind} · ${ticket.source} ${ticket.sourceKey}`;
 }
 
-/** A limit as the log keeps it, without the message, which the session's transcript holds. */
-function limitDetail(limit: LimitReading): Record<string, unknown> {
-  return { kind: limit.kind, window: limit.window, resetsAt: limit.resetsAt, cli: limit.cli };
-}
-
 /** The provider a work item's next session starts in: its playbook's, else its own choice while it has none, else `sessions.provider`. */
 export function itemProvider(settings: Settings, playbooks: ReadonlyMap<string, Playbook>, item: Pick<WorkItem, 'playbook' | 'provider'>): Provider {
   const playbook = item.playbook === null ? null : (playbooks.get(item.playbook) ?? null);
@@ -320,73 +315,12 @@ export function itemProvider(settings: Settings, playbooks: ReadonlyMap<string, 
   return playbook === null ? (item.provider ?? settings.sessions.provider) : ((playbook.kind === 'task' ? playbook.provider : null) ?? settings.sessions.provider);
 }
 
-/** The event's own fields for the log: no prompt, context or polled list, except the prompt the operator edited in Start with prompt… (PRD R77). */
-function detailOf(store: Store, event: FlowEvent): Record<string, unknown> | null {
-  switch (event.type) {
-    case 'poll':
-    case 'poll-failed':
-      return { source: event.source };
-    case 'triage-succeeded':
-      return { triageId: event.triageId, playbook: event.playbook, immediacy: event.immediacy, severity: event.severity, model: event.model, ...(event.stale ? { stale: true } : {}) };
-    case 'triage-failed':
-      return { triageId: event.triageId, error: event.error };
-    case 'triage-cancelled':
-      return { triageId: event.triageId };
-    case 'session-started':
-      return { shortId: event.shortId, ...(event.startPrompt === undefined ? {} : { startPrompt: true }), ...(event.launchId === undefined ? {} : { launchId: event.launchId }) };
-    case 'resumed':
-      return { launchId: event.launchId };
-    case 'resuming':
-      return event.launch === undefined ? null : { launch: event.launch };
-    case 'session-start-failed':
-      return { message: event.message };
-    case 'state-observed':
-      return { state: event.state, detail: event.detail, ...(event.limit == null ? {} : { limit: limitDetail(event.limit) }) };
-    case 'limit-found':
-      return { limit: limitDetail(event.limit) };
-    case 'limit-attempt':
-      return { attempt: (store.sessions.session(event.sessionId)?.rateLimit?.attempts ?? 0) + 1, ...(event.error === null ? {} : { error: event.error }) };
-    case 'limit-skipped':
-      return { reason: event.reason };
-    case 'report':
-      return keptReport(event.report);
-    case 'done-checked':
-      return { assigned: event.assigned };
-    case 'stop-succeeded':
-      return { reason: event.reason, ...(event.leftovers ? { leftovers: true } : {}) };
-    case 'stop-failed':
-      return { reason: event.reason, message: event.message, ...(event.leftovers ? { leftovers: true } : {}) };
-    case 'worktree-found':
-      return { path: event.path, branch: event.branch };
-    case 'new-session':
-      return { repoRoot: event.repoRoot, provider: event.provider ?? null, model: event.model ?? null };
-    case 'item-session':
-      return { provider: event.provider ?? null };
-    case 'register':
-      return { cwd: event.cwd };
-    case 'ticket':
-      return { source: event.source, sourceKey: event.sourceKey, playbook: event.playbook };
-    case 'handled':
-      return { source: event.source, sourceKey: event.sourceKey, key: event.key, release: event.release, reportedBySessionId: event.sessionId };
-    case 'start':
-    case 'pick': {
-      const detail = { ...(textOf(event.guidance) === null ? {} : { guidance: textOf(event.guidance) }), ...(event.playbook == null ? {} : { playbook: event.playbook }) };
-      const prompt = event.type === 'start' ? editedPrompt(store, event.workItemId, event.prompt) : null;
-      const all = prompt === null ? detail : { ...detail, prompt };
-
-      return Object.keys(all).length === 0 ? null : all;
-    }
-    case 'snooze':
-      return textOf(event.comment) === null ? { until: event.until } : { until: event.until, comment: textOf(event.comment) };
-    case 'comment':
-      return { text: textOf(event.text) };
-    case 'move':
-      return { after: event.after };
-    case 'delete':
-      return { workItemId: event.workItemId };
-    default:
-      return sourceCommand(event)?.detail(event) ?? null;
-  }
+/**
+ * The event's detail: none, its fact holding what History shows, except a triage's ID, by which Delete finds the events of the pool triages a
+ * pick attached (PRD R120).
+ */
+function detailOf(event: FlowEvent): Record<string, unknown> | null {
+  return 'triageId' in event ? { triageId: event.triageId } : null;
 }
 
 /** The History facts that hold nothing beyond their type, by the type of the event that records them. */
@@ -424,6 +358,50 @@ function factOf(store: Store, event: FlowEvent): HistoryFact | null {
       return { type: 'worktree-found', path: event.path, branch: event.branch };
     default:
       return PLAIN_FACTS[event.type] ?? null;
+  }
+}
+
+/**
+ * The fact of an operator's request or a session's report that was refused, so History words what was asked with the refusal (PRD R59); null
+ * for another event.
+ */
+function requestFact(event: FlowEvent): HistoryFact | null {
+  switch (event.type) {
+    case 'approve':
+      return { type: 'approved' };
+    case 'delete':
+      return { type: 'deleted' };
+    case 'pick':
+      return { type: 'picked', playbook: event.playbook ?? null, guidance: textOf(event.guidance) };
+    case 'retriage-pool':
+      return { type: 'pool-retriaged' };
+    case 'snooze':
+      return { type: 'snoozed', until: event.until, comment: textOf(event.comment) };
+    case 'restore':
+      return { type: 'unsnoozed' };
+    case 'comment':
+      return { type: 'commented', text: textOf(event.text) ?? '' };
+    case 'move':
+      return { type: 'moved' };
+    case 'reset-position':
+      return { type: 'position-reset' };
+    case 'run-schedule':
+      return { type: 'schedule-run' };
+    case 'item-session':
+      return { type: 'item-session-asked' };
+    case 'report':
+      return { type: 'report', report: { ...keptReport(event.report), kind: event.report.kind } };
+    case 'ticket':
+      return { type: 'ticket-reported', source: event.source, sourceKey: event.sourceKey, playbook: event.playbook, from: null };
+    default:
+      return null;
+  }
+}
+
+/** Records a refused event's request, when it is stored. */
+function recordRequest(store: Store, fact: HistoryFact | null): void {
+  if (fact !== null && store.eventLogged()) {
+    store.recordFact(fact);
   }
 }
 
@@ -472,7 +450,7 @@ function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId'
 
 /** The event as the activity log records it (PRD R59). */
 export function eventRecord(store: Store, event: FlowEvent, at: number): EventRecord {
-  return { at, type: event.type, actor: actorOf(event.type), ...subjectOf(store, event), detail: detailOf(store, event) };
+  return { at, type: event.type, actor: actorOf(event.type), ...subjectOf(store, event), detail: detailOf(event) };
 }
 
 /** Logs an event the server refused before the flow saw it, such as a worktree report naming no git worktree. */
@@ -482,6 +460,7 @@ export function recordRefusal(store: Store, event: FlowEvent, at: number, messag
   try {
     store.beginEvent(record, { logWithoutChanges: record.ticketId !== null });
     store.refuseEvent(message);
+    recordRequest(store, factOf(store, event) ?? requestFact(event));
   } finally {
     store.endEvent();
   }
@@ -514,6 +493,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
     } catch (error) {
       if (error instanceof Refusal) {
         store.refuseEvent(error.message);
+        recordRequest(store, known ?? requestFact(event));
         return { actions: [], refused: error.message };
       }
 
@@ -525,7 +505,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
 
     const fact = known ?? flow.fact;
 
-    // A refused event keeps the words of its type and detail; an event that changed nothing and is not always logged has no entry to word.
+    // An event that changed nothing and is not always logged has no entry to word; one with no fact of its own keeps `CHANGED`.
     if (fact !== null && store.eventLogged()) {
       store.recordFact(fact);
     }
@@ -687,8 +667,6 @@ class Flow {
    * stays hidden after the work that handled it ends (PRD R85).
    */
   endUnownedHandling(): void {
-    const ended: number[] = [];
-
     for (const ticket of this.store.work.handledTickets()) {
       const registration = this.store.handled.registrations(ticket.id).find((entry) => entry.key === ticket.handledAssignmentKey);
       const reporter = registration?.workItemId == null ? null : this.store.work.workItem(registration.workItemId);
@@ -697,16 +675,11 @@ class Flow {
         continue;
       }
 
-      this.store.work.updateTicket(ticket.id, { handledAssignmentKey: null });
-      ended.push(ticket.id);
+      this.store.work.endHandling(ticket.id);
 
       if (ticket.assigned) {
         applyArrival(this.store, ticket.id, this.now);
       }
-    }
-
-    if (ended.length > 0) {
-      this.store.noteEvent({ handledEnded: ended });
     }
   }
 

@@ -61,19 +61,18 @@ describe('activity log', () => {
       'approve/operator',
     ]);
     expect(changes(events[0]!)).toEqual(['ticket-added', 'work-item-added', 'triage-added']);
-    expect(events[1]).toMatchObject({ workItemId: 1, detail: { triageId: 1, playbook: 'dev:question', model: 'claude-sonnet-5' } });
+    // A triage's event keeps its ID, by which Delete finds it; its fact holds what History shows.
+    expect(events[1]).toMatchObject({ workItemId: 1, detail: { triageId: 1 }, fact: { type: 'triaged', playbook: 'dev:question', model: 'claude-sonnet-5' } });
     // The triage context and task prompt are recorded as changed, not by their text.
     expect(JSON.stringify(events[1]!.changes)).not.toContain('"context"');
     expect(events[2]).toMatchObject({ at: T0 + MINUTE, ticketId: 1, workItemId: 1 });
     expect(events[2]!.changes.map((write) => write.map((change) => change.type))).toEqual([['status'], ['task-prompt'], ['session-added'], ['status']]);
     expect(events[2]!.changes.flat().find((change) => change.type === 'task-prompt')).toMatchObject({ workItemId: 1, written: true });
     // A stage sets a state, which the activity log leaves to the report itself.
-    expect(events[4]).toMatchObject({ detail: { kind: 'stage', stage: 'researching' }, changes: [], logged: [] });
-    expect(events[5]).toMatchObject({ detail: { kind: 'stage', stage: 'researching' }, changes: [], logged: [] });
+    expect(events[4]).toMatchObject({ detail: null, fact: { type: 'report', report: { kind: 'stage', stage: 'researching' } }, changes: [], logged: [] });
+    expect(events[5]).toMatchObject({ detail: null, fact: { type: 'report', report: { kind: 'stage', stage: 'researching' } }, changes: [], logged: [] });
     expect(events[6]!.changes).toEqual([[{ type: 'session-state', ticketId: 1, workItemId: 1, sessionId, state: ['running', 'waiting'], detail: [null, 'Which branch?'] }]]);
-    // The approval prompt is left out of the report's detail.
-    expect(events[8]!.detail).toEqual({ kind: 'approval', summary: 'Post the answer', report: 'D:/draft.md' });
-    // The approval is a record outside the log; the report's fact keeps its summary and draft, and the log the status it set.
+    // The approval is a record outside the log; the report's fact keeps its summary and draft but not its prompt, and the log the status it set.
     expect(events[8]!.fact).toEqual({ type: 'report', report: { kind: 'approval', summary: 'Post the answer', report: 'D:/draft.md' } });
     expect(events[8]!.changes).toEqual([[{ type: 'status', ticketId: 1, workItemId: 1, sessionId: null, from: 'running', to: 'awaiting-approval', doneReason: null }]]);
   });
@@ -101,7 +100,7 @@ describe('activity log', () => {
     const events = history(h).events.slice(-3);
 
     expect(types(events)).toEqual(['snooze/operator', 'wake/server', 'poll/source']);
-    expect(events[0]).toMatchObject({ detail: { until: T0 + 10 * MINUTE } });
+    expect(events[0]).toMatchObject({ detail: null, fact: { type: 'snoozed', until: T0 + 10 * MINUTE, comment: null } });
     expect(events[1]!.changes).toEqual([[{ type: 'snoozed', ticketId: 1, workItemId: null, sessionId: null, snoozed: false, until: null }]]);
     expect(events[2]!.changes).toEqual([[{ type: 'title', ticketId: 1, workItemId: null, sessionId: null, from: 'Issue 1', to: 'Renamed' }]]);
   });
@@ -125,7 +124,7 @@ describe('activity log', () => {
 
     h.store.transaction(() => recordRefusal(h.store, { type: 'report', sessionId, report: { kind: 'worktree', path: 'D:/nope', branch: null } }, T0 + HOUR_LATER, 'D:/nope is not a git worktree.'));
 
-    expect(history(h).events.at(-1)).toMatchObject({ type: 'report', actor: 'session', sessionId, at: T0 + HOUR_LATER, detail: { kind: 'worktree', path: 'D:/nope' }, refused: 'D:/nope is not a git worktree.' });
+    expect(history(h).events.at(-1)).toMatchObject({ type: 'report', actor: 'session', sessionId, at: T0 + HOUR_LATER, fact: { type: 'report', report: { kind: 'worktree', path: 'D:/nope' } }, refused: 'D:/nope is not a git worktree.' });
   });
 
   it('logs a link and a paste reported again as an update only when a value changed', () => {
@@ -142,7 +141,7 @@ describe('activity log', () => {
 
     expect(events.map(changes)).toEqual([['link-added'], [], ['link-renamed'], ['worktree-added']]);
     expect(events[2]!.changes[0]![0]).toMatchObject({ from: 'PR', to: 'Pull request' });
-    expect(events[3]).toMatchObject({ type: 'worktree-found', actor: 'server', ticketId: 1, detail: { path: 'D:/wt/1', branch: '1-fix' } });
+    expect(events[3]).toMatchObject({ type: 'worktree-found', actor: 'server', ticketId: 1, fact: { type: 'worktree-found', path: 'D:/wt/1', branch: '1-fix' } });
   });
 
   it("logs a task report on the reporting ticket with the follow-up's ticket, and the follow-up's rows on its own ticket", () => {
@@ -154,8 +153,8 @@ describe('activity log', () => {
     const parent = history(h).events.at(-1)!;
     const child = history(h, 2).events;
 
-    expect(parent).toMatchObject({ type: 'report', ticketId: 1, detail: { kind: 'task', repo: null, title: null, childTicketId: 2, childRef: '#1', childTitle: 'Fix the flaky test' }, changes: [] });
-    expect(parent.detail).not.toHaveProperty('prompt');
+    expect(parent).toMatchObject({ type: 'report', ticketId: 1, fact: { type: 'report', report: { kind: 'task', repo: null, title: null, childTicketId: 2, childRef: '#1', childTitle: 'Fix the flaky test' } }, changes: [] });
+    expect(parent.fact).not.toHaveProperty('report.prompt');
     expect(child.map((event) => event.id)).toEqual([parent.id]);
     expect(changes(child[0]!)).toEqual(['ticket-added', 'work-item-added']);
   });
@@ -276,7 +275,7 @@ const HOUR_LATER = 60 * MINUTE;
 describe('History facts', () => {
   const record = { at: T0, type: 'move', actor: 'operator', ticketId: 1, workItemId: null, sessionId: null, detail: null } as const;
 
-  it("stores the fact a transition returns with its event, and none for the event's refusal", () => {
+  it("stores the fact a transition returns with its event, and the request's fact with its refusal", () => {
     const h = new Harness();
 
     h.poll(issue('1'));
@@ -285,7 +284,7 @@ describe('History facts', () => {
 
     expect(history(h).events.slice(-2).map((event) => [event.type, event.fact, event.refused])).toEqual([
       ['snooze', { type: 'snoozed', until: null, comment: 'Waiting.' }, null],
-      ['snooze', null, 'The snooze time has passed.'],
+      ['snooze', { type: 'snoozed', until: T0 - MINUTE, comment: null }, 'The snooze time has passed.'],
     ]);
   });
 
@@ -304,7 +303,7 @@ describe('History facts', () => {
       ['session-started', { type: 'session-started' }, null],
       ['stop', { type: 'stop-asked' }, null],
       ['stop-succeeded', { type: 'stopped', reason: 'operator' }, null],
-      ['retry', null, 'The work item has not failed.'],
+      ['retry', { type: 'retried' }, 'The work item has not failed.'],
     ]);
   });
 
@@ -333,6 +332,18 @@ describe('History facts', () => {
 
     expect(history(h).revision).not.toBe(before);
     expect(() => h.store.recordFact({ type: 'moved' })).toThrow('No event to record the fact with.');
+  });
+
+  it('stores an event its transition records no fact for with the fact that its changes are its record', () => {
+    const h = new Harness();
+
+    h.poll(issue('1'));
+    h.store.transaction(() => {
+      h.store.beginEvent({ ...record, type: 'tick', actor: 'server' }, { logWithoutChanges: true });
+      h.store.endEvent();
+    });
+
+    expect(history(h).events.at(-1)).toMatchObject({ type: 'tick', fact: { type: 'changed' } });
   });
 
   it('opens a database logged before facts, whose events have none, and records facts on new events', () => {

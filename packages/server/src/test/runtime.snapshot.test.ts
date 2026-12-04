@@ -201,7 +201,7 @@ describe('Runtime', () => {
     expect(await runtime.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
     expect(checked).toEqual([['8', 'https://github.com/o/r/pull/13'], ['8', 'https://github.com/o/r/pull/12']]);
     expect(store.work.linksFor(1).map((link) => link.target)).toEqual(['https://github.com/o/r/pull/12']);
-    expect(store.ticketHistory(1)!.events.find((event) => event.refused !== null && event.type === 'report')).toMatchObject({ sessionId: 's1', detail: { kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' }, refused: 'Pull request #13 does not close #8.' });
+    expect(store.ticketHistory(1)!.events.find((event) => event.refused !== null && event.type === 'report')).toMatchObject({ sessionId: 's1', fact: { type: 'report', report: { kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' } }, refused: 'Pull request #13 does not close #8.' });
   });
 
   it('accepts a link report unchecked when the check fails, throws or outlasts REPORT_CHECK_MS', async () => {

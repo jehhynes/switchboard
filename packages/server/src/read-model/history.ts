@@ -1,8 +1,9 @@
 // The History view's model (PRD R59), which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
-// bundle can import it through `@switchboard/server/history`. Events with a typed fact are worded by the fact's formatter (target-architecture.md
-// § 4.3), and so are events logged before facts, or refused, whose type records one now (`loggedFact`); the switches below word the rest from
-// their type and detail. Each change an event recorded is worded by `changeLines`, and each row an earlier server logged by `loggedLines`.
-import type { Change, ConversationState, HistoryCategory, LoggedChange, HistoryEvent, HistoryFact, HistoryLine, Session, ProviderSessionView, SessionObservation, SessionState, TicketHistory, WaitKind, WorkItemStatus } from '@switchboard/core';
+// bundle can import it through `@switchboard/server/history`. Every event the server stores has a typed fact, worded by the fact's formatter
+// (target-architecture.md § 4.3). An event an earlier server logged without one is worded by the fact its type records now (`loggedFact`), or
+// else by the switches below from its type and detail. Each change an event recorded is worded by `changeLines`, and each row an earlier
+// server logged by `loggedLines`.
+import type { Change, ConversationState, HistoryCategory, LoggedChange, HistoryEvent, HistoryFact, HistoryLine, PlainField, Session, ProviderSessionView, SessionObservation, SessionState, TicketHistory, WaitKind, WorkItemStatus } from '@switchboard/core';
 import { factLine, LOGGED_SERVER_FACTS } from '@switchboard/core/facts';
 import { builtInSource } from '@switchboard/core/builtInSources';
 import { adhocLabel, DONE_WORDS } from '@switchboard/core/group';
@@ -175,6 +176,8 @@ interface Shown {
   session: boolean;
   /** A session's short ID before and after; null when it did not change. */
   shortId: [unknown, unknown] | null;
+  /** Whether it ended a handled assignment because the work item that reported it ended (PRD R85). */
+  handledEnded: boolean;
   /** Its lines, without the fields in `skip`, or `*` for all but a session's start. */
   lines: (skip: ReadonlySet<string>) => string[];
   /** The row an earlier server logged; null for a recorded change. */
@@ -216,10 +219,7 @@ const ENTITIES: Record<Exclude<Change['type'], 'field'>, LoggedChange['entity']>
   'paste-replaced': 'paste',
 };
 
-/**
- * The fact an event logged before facts, or refused, would record now, from its type and detail, so the fact's formatter words it; null for
- * a type that records none, or a detail no transition records, such as a refused comment's blank text.
- */
+/** The fact an event logged before facts would record now, from its type and detail, so the fact's formatter words it; null for a type that records none. */
 function loggedFact(event: HistoryEvent, detail: Record<string, unknown>, ticket: TicketHistory['ticket'], session: EntrySession): HistoryFact | null {
   const text = (key: string) => (typeof detail[key] === 'string' ? detail[key] : null);
   const plain = PLAIN_FACTS[event.type];
@@ -239,8 +239,9 @@ function loggedFact(event: HistoryEvent, detail: Record<string, unknown>, ticket
       return { type: 'picked', playbook: text('playbook'), guidance: text('guidance') };
     case 'snooze':
       return { type: 'snoozed', until: typeof detail['until'] === 'number' ? detail['until'] : null, comment: text('comment') };
+    // A refused comment's text is blank.
     case 'comment':
-      return text('text') === null ? null : { type: 'commented', text: text('text')! };
+      return { type: 'commented', text: text('text') ?? '' };
     // Servers before facts kept a poll's handled-assignment releases in its detail (PRD R85).
     case 'poll':
       return Array.isArray(detail['assignmentChanges']) ? { type: 'handled-released', released: detail['assignmentChanges'] as { ticketId: number; reason: 'unassigned' | 'reassigned' }[] } : null;
@@ -424,6 +425,7 @@ class Builder {
       state: change.type === 'session-state' ? change.state : change.type === 'session-added' ? [null, change.state] : null,
       session: change.type === 'session-state' || change.type === 'short-id',
       shortId: change.type === 'short-id' ? [change.from, change.to] : null,
+      handledEnded: change.type === 'handled' && change.ended === true,
       lines: (skip) => this.changeLines(change, skip),
       logged: null,
     };
@@ -441,6 +443,7 @@ class Builder {
       state: change.entity === 'session' ? (fields['state'] ?? null) : null,
       session: change.entity === 'session' && change.op === 'update' && ('state' in fields || 'stateDetail' in fields || 'shortId' in fields),
       shortId: change.entity === 'session' ? (fields['shortId'] ?? null) : null,
+      handledEnded: false,
       lines: (skip) => this.loggedLines(change, skip),
       logged: change,
     };
@@ -570,7 +573,7 @@ class Builder {
       case 'paste-replaced':
         return says('file') ? [] : [`Draft replaced: ${change.file}`];
       case 'field':
-        return says(change.field) ? [] : [`${change.field}: ${str(change.from) || '—'} → ${str(change.to) || '—'}`];
+        return says(change.field) ? [] : [fieldLine(change.field, change.from, change.to)];
       // Shown with the start, fact or event they belong to.
       case 'short-id':
       case 'source-id':
@@ -729,7 +732,7 @@ class Builder {
         case 'triage.severity':
           break;
         default:
-          lines.push(`${field}: ${str(before) || '—'} → ${str(after) || '—'}`);
+          lines.push(Object.hasOwn(FIELD_NAMES, field) ? fieldLine(field as PlainField, before, after) : `${field}: ${str(before) || '—'} → ${str(after) || '—'}`);
       }
     }
 
@@ -768,9 +771,12 @@ class Builder {
     const status = changes.find((change) => change.status !== null)?.status?.[1];
     // Work another work item's or ticket's event caused, such as a session the queue started when one ended, is worded from its own changes.
     const other = event.workItemId !== null ? event.workItemId !== workItemId : event.ticketId !== null && event.ticketId !== this.history.ticket.id;
-    // The event that ended the reporting work item is about another ticket, so this ticket's entry names only the release (PRD R85).
-    const ended = workItemId === null && this.handledEnded(detail);
-    const foreign = other && detail['childTicketId'] !== this.history.ticket.id && !ended;
+    // The event that ended the reporting work item is about another ticket, so this ticket's entry names only the release (PRD R85). An
+    // earlier server noted the tickets in the event's detail.
+    const ended = workItemId === null && (changes.some((change) => change.handledEnded) || this.handledEnded(detail));
+    // A follow-up's ticket words the report that queued it; an earlier server named it in the event's detail.
+    const child = event.fact?.type === 'report' ? event.fact.report['childTicketId'] : detail['childTicketId'];
+    const foreign = other && child !== this.history.ticket.id && !ended;
     const fact = foreign || ended ? null : (event.fact ?? loggedFact(event, detail, this.history.ticket, { workItemId, change: sessionChange?.logged ?? undefined, state }));
     const entry = ended
       ? { ...base, ...this.handledEndedHeadline(skip) }
@@ -846,9 +852,6 @@ class Builder {
     const session = this.sessionName(event.sessionId);
 
     switch (event.type) {
-      // A refused comment's blank text.
-      case 'comment':
-        return { category: 'you', icon: 'comment', text: 'You commented', tone: 'accent' };
       case 'reconstructed':
         return this.reconstructed(event, detail);
       // The text says the session stopped to open its question.
@@ -1181,6 +1184,48 @@ function withStates(entries: Entry[], states: readonly ConversationState[], work
   const ranked = [...replies.map((entry, index) => ({ entry, rank: 0, index })), ...entries.map((entry, index) => ({ entry, rank: 1, index }))];
 
   return ranked.sort((a, b) => a.entry.at - b.entry.at || a.rank - b.rank || a.index - b.index).map(({ entry }) => entry);
+}
+
+/** What History calls each field it words as `name: before → after` (PRD R59). */
+const FIELD_NAMES: Record<PlainField, string> = {
+  ref: 'Reference',
+  number: 'Number',
+  repo: 'Repository',
+  url: 'URL',
+  repoRoot: 'Folder',
+  source: 'Source',
+  sourceKey: 'Key',
+  adhocKey: 'Ad-hoc key',
+  model: 'Model',
+  provider: 'Provider',
+  titleOrigin: 'Title from',
+  lastProviderName: "Provider's title",
+  reports: 'Reports offered',
+  focus: 'Read first',
+  branch: 'Branch',
+  linkedBy: 'Linked by',
+  mentioned: 'Named in the ticket',
+};
+
+/** The words for the coded values of fields that have them. */
+const VALUE_WORDS: Partial<Record<PlainField, Readonly<Record<string, string>>>> = {
+  titleOrigin: { generated: 'the first message', 'provider-manual': 'the name given in the provider', 'provider-auto': "the provider's title" },
+  linkedBy: { report: 'a report', convention: 'its branch' },
+};
+
+/** A field's change in words, such as `Title from: — → the first message`. */
+function fieldLine(field: PlainField, before: unknown, after: unknown): string {
+  const value = (value: unknown): string => {
+    if (typeof value === 'boolean') {
+      return value ? 'yes' : 'no';
+    }
+
+    const text = Array.isArray(value) ? value.join(', ') : str(value);
+
+    return VALUE_WORDS[field]?.[text] ?? (text || '—');
+  };
+
+  return `${FIELD_NAMES[field]}: ${value(before)} → ${value(after)}`;
 }
 
 /** A change to the open issues blocking the ticket (PRD R90), or nothing when it has none before or after. */

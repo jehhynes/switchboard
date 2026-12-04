@@ -75,7 +75,7 @@ describe('schedules (PRD R82)', () => {
     tick(h, at(15, 10));
 
     expect(items(h, 'review')).toHaveLength(1);
-    expect(h.store.ticketHistory(ticket(h, 'review').id)!.events.find((event) => event.detail?.['dueAt'] !== undefined)).toMatchObject({ type: 'schedule', actor: 'server', detail: { name: 'review', dueAt: at(15, 9), skipped: false } });
+    expect(h.store.ticketHistory(ticket(h, 'review').id)!.events.find((event) => event.fact?.type === 'schedule-due')).toMatchObject({ type: 'schedule', actor: 'server', fact: { type: 'schedule-due', dueAt: at(15, 9), skipped: false } });
   });
 
   it('makes no run while an earlier run is open and logs the skipped time, then runs again once it is done', () => {
@@ -87,9 +87,9 @@ describe('schedules (PRD R82)', () => {
     tick(h, at(23, 12));
 
     expect(items(h)).toHaveLength(1);
-    expect(h.store.ticketHistory(ticket(h).id)!.events.filter((event) => event.detail?.['dueAt'] !== undefined).map((event) => event.detail)).toEqual([
-      { name: 'cleanup', dueAt: at(16, 12), skipped: false },
-      { name: 'cleanup', dueAt: at(23, 12), skipped: true },
+    expect(h.store.ticketHistory(ticket(h).id)!.events.filter((event) => event.fact?.type === 'schedule-due').map((event) => event.fact)).toEqual([
+      { type: 'schedule-due', dueAt: at(16, 12), skipped: false },
+      { type: 'schedule-due', dueAt: at(23, 12), skipped: true },
     ]);
 
     h.report(session, { kind: 'done' });
@@ -129,10 +129,10 @@ describe('schedules (PRD R82)', () => {
     tick(h, at(23, 13));
 
     expect(items(h)).toEqual([]);
-    expect(h.store.ticketHistory(ticket(h).id)!.events.filter((event) => event.type === 'schedule').map((event) => event.detail)).toEqual([
-      { name: 'cleanup' },
-      { name: 'cleanup', removed: true },
-      { name: 'cleanup', runs: 'every week on fri at 12:00' },
+    expect(h.store.ticketHistory(ticket(h).id)!.events.filter((event) => event.type === 'schedule').map((event) => event.fact)).toEqual([
+      { type: 'changed' },
+      { type: 'schedule-removed' },
+      { type: 'schedule-changed', runs: 'every week on fri at 12:00' },
     ]);
   });
 
@@ -256,10 +256,10 @@ describe('schedules (PRD R82)', () => {
       expect(items(after)).toHaveLength(1);
       expect(items(after, 'review')).toEqual([]);
       expect(items(after, 'nightly')).toEqual([]);
-      expect(['cleanup', 'review', 'nightly'].map((name) => after.store.ticketHistory(ticket(after, name).id)!.events.filter((event) => event.type === 'schedule').at(-1)!.detail)).toEqual([
-        { name: 'cleanup', dueAt: at(23, 12), skipped: false },
-        { name: 'review', runs: 'every day at 10:00' },
-        { name: 'nightly', runs: 'every day at 02:00' },
+      expect(['cleanup', 'review', 'nightly'].map((name) => after.store.ticketHistory(ticket(after, name).id)!.events.filter((event) => event.type === 'schedule').at(-1)!.fact)).toEqual([
+        { type: 'schedule-due', dueAt: at(23, 12), skipped: false },
+        { type: 'schedule-changed', runs: 'every day at 10:00' },
+        { type: 'schedule-changed', runs: 'every day at 02:00' },
       ]);
 
       tick(after, at(24, 10, 1));

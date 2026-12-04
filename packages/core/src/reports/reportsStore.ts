@@ -8,7 +8,6 @@ import type { Playbook } from '../settings/playbook.js';
 import { repoRoots, ticketRoot } from '../git/repo.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { Settings } from '../settings/settings.js';
-import type { Store } from '../db/store.js';
 import type { WorkQueries } from '../db/work.js';
 import type { Registry } from '../registry.js';
 
@@ -17,7 +16,6 @@ export interface ReportStore extends FactLog<ReportFact> {
   work: Pick<WorkQueries, 'workItem' | 'ticket' | 'reposBySource' | 'workItemsWithParent' | 'linkWorktree' | 'addLink' | 'setPaste' | 'updateWorkItem' | 'adhocKeys' | 'insertTicket' | 'insertWorkItem' | 'setApproval'>;
   sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession' | 'doneCheck' | 'startDoneCheck' | 'endDoneCheck'>;
   conversations: Pick<ConversationQueries, 'setState'>;
-  noteEvent: Store['noteEvent'];
 }
 
 /** The records read from the session's work item. */
@@ -171,11 +169,8 @@ function write(store: ReportStore, changes: ReportChanges, now: number): Record<
 
   if (changes.followUp !== undefined) {
     const { ticket } = insertAdhoc(store.work, { ...changes.followUp, status: 'unstarted' }, now);
-    // The event's detail names the follow-up's ticket too, whose History words the event as the report that queued it.
-    const child = { childTicketId: ticket.id, childRef: ticket.ref, childTitle: ticket.title };
-
-    store.noteEvent(child);
-    return child;
+    // The report's fact names the follow-up's ticket, whose History words the event as the report that queued it.
+    return { childTicketId: ticket.id, childRef: ticket.ref, childTitle: ticket.title };
   }
 
   return {};

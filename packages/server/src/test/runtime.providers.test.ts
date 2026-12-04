@@ -132,7 +132,7 @@ describe('activity since the earlier work item (PRD R80)', () => {
 
       expect(store.work.triage(2)?.context).toBe(`Current time: 2026-10-03 13:00 UTC\n\n${NOTE} Nothing from anyone else in the activity below is newer, so nothing new asks for an action.\n\nIssue 7 text`);
       expect({ activityAt, ...store.work.workItem(2) }).toMatchObject({ activityAt, status: 'unstarted', playbook: 'dev:develop' });
-      expect(store.ticketHistory(1)?.events.find((event) => event.type === 'triage-succeeded' && event.workItemId === 2)?.detail).toMatchObject({ playbook: 'dev:develop', stale: true });
+      expect(store.ticketHistory(1)?.events.find((event) => event.type === 'triage-succeeded' && event.workItemId === 2)?.fact).toMatchObject({ type: 'triaged', playbook: 'dev:develop', stale: true });
     }
   });
 
@@ -557,16 +557,16 @@ describe('ticket reports (PRD R83)', () => {
     expect(await refused()).toBe('The github source changed during the lookup. Send the report again.');
 
     expect(store.work.ticket(1)).toMatchObject({ source: 'adhoc', sourceKey: '1', adhocKey: null });
-    expect(store.ticketHistory(1)!.events.filter((event) => event.refused !== null).map((event) => [event.detail, event.refused])).toEqual([
-      [{ kind: 'ticket', url: URL }, `No enabled source has ${URL} on its board.`],
-      [{ kind: 'ticket', url: URL }, `No enabled source has ${URL} on its board.`],
-      [{ kind: 'ticket', url: URL }, '#115 is closed.'],
-      [{ kind: 'ticket', url: URL }, 'Issue #115 was not found in o/r.'],
-      [{ kind: 'ticket', url: URL }, 'Error: boom'],
-      [{ kind: 'ticket', url: URL }, `github did not answer within ${REPORT_CHECK_MS / 1000} seconds.`],
-      [{ kind: 'ticket', url: URL }, 'Session old-copy was replaced by fork 9273f594, so the report was not recorded.'],
-      [{ kind: 'ticket', url: URL }, 'Session 9273f594 was replaced by fork f0f0f0f0, so the report was not recorded.'],
-      [{ kind: 'ticket', url: URL }, 'The github source changed during the lookup. Send the report again.'],
+    expect(store.ticketHistory(1)!.events.filter((event) => event.refused !== null).map((event) => [event.fact, event.refused])).toEqual([
+      [{ type: 'report', report: { kind: 'ticket', url: URL } }, `No enabled source has ${URL} on its board.`],
+      [{ type: 'report', report: { kind: 'ticket', url: URL } }, `No enabled source has ${URL} on its board.`],
+      [{ type: 'report', report: { kind: 'ticket', url: URL } }, '#115 is closed.'],
+      [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'Issue #115 was not found in o/r.'],
+      [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'Error: boom'],
+      [{ type: 'report', report: { kind: 'ticket', url: URL } }, `github did not answer within ${REPORT_CHECK_MS / 1000} seconds.`],
+      [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'Session old-copy was replaced by fork 9273f594, so the report was not recorded.'],
+      [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'Session 9273f594 was replaced by fork f0f0f0f0, so the report was not recorded.'],
+      [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'The github source changed during the lookup. Send the report again.'],
     ]);
   });
 });

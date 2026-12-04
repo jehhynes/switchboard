@@ -68,13 +68,12 @@ export function applyRunSchedule(store: ScheduleStore, context: ScheduleContext,
 /** The schedules' operator commands the flow applies by their event's type: Run now. */
 export const SCHEDULE_COMMANDS: SourceCommands<RunScheduleEvent, ScheduleStore, ScheduleContext & { now: number }, CommandFact> = {
   'run-schedule': {
-    detail: (event) => ({ name: event.name }),
     apply: (store, event, context) => applyRunSchedule(store, context, event, context.now),
   },
 };
 
-function scheduleEvent(now: number, ticketId: number | null, detail: Record<string, unknown>): EventRecord {
-  return { at: now, type: 'schedule', actor: 'server', ticketId, workItemId: null, sessionId: null, detail };
+function scheduleEvent(now: number, ticketId: number | null): EventRecord {
+  return { at: now, type: 'schedule', actor: 'server', ticketId, workItemId: null, sessionId: null, detail: null };
 }
 
 /**
@@ -83,7 +82,7 @@ function scheduleEvent(now: number, ticketId: number | null, detail: Record<stri
  */
 export function applySchedules(store: ScheduleStore, context: ScheduleContext, now: number): void {
   for (const name of removedSchedules(store.schedules.states(), context.schedules)) {
-    store.beginEvent(scheduleEvent(now, store.work.scheduleTicket(name)?.id ?? null, { name, removed: true }), { logWithoutChanges: true });
+    store.beginEvent(scheduleEvent(now, store.work.scheduleTicket(name)?.id ?? null), { logWithoutChanges: true });
     store.recordFact({ type: 'schedule-removed' });
     store.schedules.remove(name);
   }
@@ -92,7 +91,7 @@ export function applySchedules(store: ScheduleStore, context: ScheduleContext, n
     const ticket: Ticket | null = store.work.scheduleTicket(name);
     const check = checkSchedule({ ticket, state: store.schedules.state(name), open: ticket !== null && hasOpenWorkItem(store, ticket.id), playbook: playbookOf(context, schedule) }, name, schedule, now);
 
-    store.beginEvent(scheduleEvent(now, ticket?.id ?? null, check.changed === null ? { name } : { name, runs: check.changed.runs }), { logWithoutChanges: check.changed !== null });
+    store.beginEvent(scheduleEvent(now, ticket?.id ?? null), { logWithoutChanges: check.changed !== null });
 
     if (check.changed !== null) {
       store.recordFact(check.changed);
@@ -106,9 +105,7 @@ export function applySchedules(store: ScheduleStore, context: ScheduleContext, n
       continue;
     }
 
-    const { dueAt, skipped } = check.due.fact;
-
-    store.beginEvent(scheduleEvent(now, ticketId, { name, dueAt, skipped }), { logWithoutChanges: true });
+    store.beginEvent(scheduleEvent(now, ticketId), { logWithoutChanges: true });
     store.recordFact(check.due.fact);
 
     if (check.due.run !== null) {

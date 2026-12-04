@@ -493,7 +493,7 @@ describe('registered sessions (PRD R81)', () => {
     expect(h.store.sessions.sessionsFor(1)).toEqual([
       expect.objectContaining({ id: 's1', kind: 'task', provider: 'claude', nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets.worktrees/18941', state: 'running', released: true, releasing: false, external: true, reports: ['stage', 'worktree', 'done', 'approval', 'link', 'paste', 'task'] }),
     ]);
-    expect(h.store.ticketHistory(1)!.events.map((event) => [event.type, event.actor, event.detail])).toEqual([['register', 'operator', { cwd: 'D:/git/widgets.worktrees/18941' }]]);
+    expect(h.store.ticketHistory(1)!.events.map((event) => [event.type, event.actor, event.fact])).toEqual([['register', 'operator', { type: 'registered' }]]);
   });
 
   it('ends a turn without a done report as an ad-hoc session does, with no release stop, and stays external until its process ends', () => {
@@ -600,9 +600,9 @@ describe('ticket reports (PRD R83)', () => {
     expect(h.store.work.findTicket('adhoc', '1')).toBeNull();
     expect(h.item(1)).toMatchObject({ ticketId: 1, playbook: 'dev:develop', status: 'running' });
     expect(h.store.sessions.session('s1')!.reports).toEqual(FINISHING_REPORTS);
-    expect(h.store.ticketHistory(1)!.events.map((event) => [event.type, event.actor, event.detail])).toEqual([
-      ['register', 'operator', { cwd: 'D:/git/widgets.worktrees/115' }],
-      ['ticket', 'session', { source: 'github', sourceKey: '115', playbook: 'dev:develop', adhocKey: '1' }],
+    expect(h.store.ticketHistory(1)!.events.map((event) => [event.type, event.actor, event.fact])).toEqual([
+      ['register', 'operator', { type: 'registered' }],
+      ['ticket', 'session', { type: 'ticket-reported', source: 'github', sourceKey: '115', playbook: 'dev:develop', from: { sourceKey: '1', repoRoot: 'D:/git/widgets.worktrees/115' } }],
     ]);
   });
 

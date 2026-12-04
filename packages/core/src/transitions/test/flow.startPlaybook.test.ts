@@ -28,7 +28,7 @@ describe('Start with guidance… chooses the playbook (PRD R35)', () => {
     // dev:develop requires a worktree, which the ticket lacks, so the start runs setup first.
     expect(h.act({ type: 'start', workItemId: 1, guidance: '', playbook: 'dev:develop' })).toMatchObject([{ type: 'start-session', kind: 'setup', prompt: expect.stringMatching(/^\/init-worktree 1/) }]);
     expect(h.item(1)).toMatchObject({ status: 'setup', playbook: 'dev:develop', guidance: null });
-    expect(h.store.ticketHistory(1)!.events.find((event) => event.type === 'start')).toMatchObject({ actor: 'operator', detail: { playbook: 'dev:develop' } });
+    expect(h.store.ticketHistory(1)!.events.find((event) => event.type === 'start')).toMatchObject({ actor: 'operator', fact: { type: 'started', playbook: 'dev:develop' } });
   });
 
   it("keeps triage's playbook for a start without one or with the same one, and logs no playbook for the first", () => {

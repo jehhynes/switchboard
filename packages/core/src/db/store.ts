@@ -1,7 +1,7 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { number } from './columns.js';
 import type { StoredRow } from './columns.js';
-import type { HistoryFact } from '../transitions/facts.js';
+import type { ChangedFact, HistoryFact } from '../transitions/facts.js';
 import type { Link, Paste, Session, Ticket, Triage, WorkItem, Worktree } from '../model.js';
 import { ownPrompt } from '../list/group.js';
 import type { ConversationState } from '../conversation/conversation.js';
@@ -1078,6 +1078,9 @@ export interface TicketHistory {
   revision: string;
 }
 
+/** The fact an event is stored with until its transition records its own. */
+const CHANGED: ChangedFact = { type: 'changed' };
+
 /** Longest text kept in a recorded change, fact or event detail. */
 const LOGGED_TEXT = 2000;
 
@@ -1101,7 +1104,7 @@ export class Store {
   /** Each schedule's last check (architecture.md § Store). */
   readonly schedules: ScheduleStateQueries;
   /** The event whose changes are recorded; its ID is null until it is stored. */
-  #event: (EventRecord & { id: number | null }) | null = null;
+  #event: (EventRecord & { id: number | null; fact: boolean }) | null = null;
 
   private constructor(db: DatabaseSync) {
     this.#db = db;
@@ -1216,40 +1219,31 @@ export class Store {
 
   /** Starts recording changes under `record` (PRD R59). An event is stored on its first recorded change, or at once with `logWithoutChanges`. */
   beginEvent(record: EventRecord, { logWithoutChanges = false }: { logWithoutChanges?: boolean } = {}): void {
-    this.#event = { ...record, id: null };
+    this.#event = { ...record, id: null, fact: false };
 
     if (logWithoutChanges) {
       this.#eventId();
     }
   }
 
-  /** Adds fields to the current event's detail, such as the ticket a task report created. */
-  noteEvent(detail: Record<string, unknown>): void {
-    if (this.#event === null) {
-      return;
-    }
-
-    this.#event.detail = { ...this.#event.detail, ...detail };
-
-    if (this.#event.id !== null) {
-      this.#db.prepare('UPDATE events SET detail = ? WHERE id = ?').run(loggedDetail(this.#event.detail), this.#event.id);
-      this.#bump(this.#event.ticketId);
-    }
-  }
-
-  /** Records the current event's History fact, which a transition returns; an event has at most one. */
+  /**
+   * Records the current event's History fact, which a transition returns, in place of `CHANGED`, which an event is stored with; an event has at
+   * most one.
+   */
   recordFact(fact: HistoryFact): void {
     if (this.#event === null) {
       throw new Error('No event to record the fact with.');
     }
 
-    // Storing the event advances the revision; a fact added to a stored event advances it again.
-    const stored = this.#event.id !== null;
-    const result = this.#db.prepare('UPDATE events SET fact = ? WHERE id = ? AND fact IS NULL').run(loggedDetail(fact), this.#eventId());
-
-    if (result.changes !== 1) {
+    if (this.#event.fact) {
       throw new Error(`The ${this.#event.type} event already has a fact.`);
     }
+
+    // Storing the event advances the revision; a fact added to a stored event advances it again.
+    const stored = this.#event.id !== null;
+
+    this.#db.prepare('UPDATE events SET fact = ? WHERE id = ?').run(loggedDetail(fact), this.#eventId());
+    this.#event.fact = true;
 
     if (stored) {
       this.#bump(this.#event.ticketId);
@@ -1279,7 +1273,7 @@ export class Store {
     const event = this.#event!;
 
     if (event.id === null) {
-      event.id = this.#insertRaw('events', { at: event.at, type: event.type, actor: event.actor, ticketId: event.ticketId, workItemId: event.workItemId, sessionId: event.sessionId, detail: loggedDetail(event.detail) });
+      event.id = this.#insertRaw('events', { at: event.at, type: event.type, actor: event.actor, ticketId: event.ticketId, workItemId: event.workItemId, sessionId: event.sessionId, detail: loggedDetail(event.detail), fact: loggedDetail(CHANGED) });
       this.#bump(event.ticketId);
     }
 
@@ -1348,6 +1342,7 @@ export class Store {
 
     if (this.#event?.id != null && this.#db.prepare('SELECT 1 FROM events WHERE id = ?').get(this.#event.id) === undefined) {
       this.#event.id = null;
+      this.#event.fact = false;
     }
 
     // Foreign keys delete the rows the work item owns: its sessions and their conversations, and its page state (target-architecture.md § 4.4).

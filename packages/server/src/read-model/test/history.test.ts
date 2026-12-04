@@ -539,7 +539,7 @@ describe('History model', () => {
         'Assigned to you',
         'Left the pool',
         'Title: A → B',
-        'url: https://x/1 → —',
+        'URL: https://x/1 → —',
         'No open blockers',
         'Snoozed indefinitely',
         `Snoozed until ${timeText(T0 + MINUTE)}`,
@@ -548,7 +548,7 @@ describe('History model', () => {
         'Assignment no longer handled by another session',
         'Worktree linked: D:/wt/77 (77-fix)',
         'Worktree: D:/wt/78',
-        'branch: 77-fix → —',
+        'Branch: 77-fix → —',
         'Link added: PR',
         'Link renamed: PR → Pull request',
         'Pool triage started',
@@ -592,7 +592,7 @@ describe('History model', () => {
         'Stopped being yours while a session was active',
         'Assigned to you again',
         'Task prompt written',
-        'titleOrigin: — → generated',
+        'Title from: — → the first message',
         'Draft added: Reply',
         'Draft replaced: D:/r2.md',
         'Triage started',
@@ -619,7 +619,7 @@ describe('History model', () => {
       ),
     ).toMatchObject({
       text: 'Setup session starting in D:/git/widgets',
-      lines: ['session abc12345: running → waiting, Why?', 'session abc12345: waiting → idle', 'Outcome: stopped, Stopped by you.', 'Background process released', 'reports: done → done,link'],
+      lines: ['session abc12345: running → waiting, Why?', 'session abc12345: waiting → idle', 'Outcome: stopped, Stopped by you.', 'Background process released', 'Reports offered: done → done, link'],
     });
 
     // A headline that says every field leaves out every line but a session's start; one that says a field leaves out that field's line.
@@ -652,7 +652,7 @@ describe('History model', () => {
     expect(roster([{ ...session, sessionId: null, type: 'status', from: 'running', to: 'blocked', doneReason: null }])).toMatchObject({ tone: 'warning', stateChange: false });
   });
 
-  it('words the ticket section: first sight, assignment, the pool, a title change and snoozes', () => {
+  it('words the ticket section: first sight, assignment, the pool, a title change, snoozes and a field with no words of its own', () => {
     const base = approvedRun().history();
     const fields = (value: LoggedChange['fields'], op: LoggedChange['op'] = 'update'): LoggedChange => ({ entity: 'ticket', entityId: '1', op, workItemId: null, sessionId: null, fields: value });
     const poll: HistoryEvent = {
@@ -667,12 +667,12 @@ describe('History model', () => {
       refused: null,
       fact: null,
       changes: [],
-      logged: [fields({ pool: [null, true] }, 'insert'), fields({ assigned: [true, false], pool: [false, true], title: ['A', 'B'] }), fields({ snoozed: [false, true], snoozedUntil: [null, null] }), fields({ snoozed: [true, false] }), fields({ pool: [true, false] })],
+      logged: [fields({ pool: [null, true] }, 'insert'), fields({ assigned: [true, false], pool: [false, true], title: ['A', 'B'] }), fields({ snoozed: [false, true], snoozedUntil: [null, null] }), fields({ snoozed: [true, false] }), fields({ pool: [true, false], url: ['https://x/1', null] })],
     };
     const ticket = historyView({ ...base, workItems: [], events: [poll] }, T0, HISTORY_PROVIDERS).sections[0]!;
 
     expect(ticket.key).toBe('ticket');
-    expect(ticket.entries[0]).toMatchObject({ text: 'Switchboard first saw the ticket, in the pool', lines: ['No longer assigned to you', 'Entered the pool', 'Title: A → B', 'Snoozed indefinitely', 'Snooze ended', 'Left the pool'] });
+    expect(ticket.entries[0]).toMatchObject({ text: 'Switchboard first saw the ticket, in the pool', lines: ['No longer assigned to you', 'Entered the pool', 'Title: A → B', 'Snoozed indefinitely', 'Snooze ended', 'Left the pool', 'URL: https://x/1 → —'] });
   });
 
   it("words the ticket's open blockers: at first sight, as they change, and once none is open (PRD R90)", () => {

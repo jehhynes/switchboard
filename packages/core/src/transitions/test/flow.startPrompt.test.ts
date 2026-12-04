@@ -22,7 +22,7 @@ describe('Start with prompt… (PRD R77)', () => {
 
     expect(start.prompt).toBe('Write hello.txt\nthen report done');
     expect(h.item(1)).toMatchObject({ status: 'running', taskPrompt: 'Write hello.txt\nthen report done' });
-    expect(startEvent(h)).toMatchObject({ actor: 'operator', detail: { prompt: 'Write hello.txt\nthen report done' } });
+    expect(startEvent(h)).toMatchObject({ actor: 'operator', fact: { type: 'started', prompt: 'Write hello.txt\nthen report done' } });
 
     h.act({ type: 'session-start-failed', sessionId: start.sessionId, message: 'Workspace not trusted' });
     expect(only(h.act({ type: 'retry', workItemId: 1 }), 'start-session').prompt).toBe('Write hello.txt\nthen report done');

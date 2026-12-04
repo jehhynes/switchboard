@@ -14,7 +14,9 @@ export type CommandFact =
   | { type: 'deleted' }
   | { type: 'adhoc-created' }
   | { type: 'registered' }
-  | { type: 'schedule-run' };
+  | { type: 'schedule-run' }
+  /** A refused New session in this work item…; an accepted one is worded by the session it started. */
+  | { type: 'item-session-asked' };
 
 /** A command fact's History entry. */
 export function commandLine(fact: CommandFact): HistoryLine {
@@ -46,5 +48,7 @@ export function commandLine(fact: CommandFact): HistoryLine {
       return { ...you, icon: 'plug', text: 'You registered the session' };
     case 'schedule-run':
       return { ...you, icon: 'play', text: 'You ran the schedule now' };
+    case 'item-session-asked':
+      return { ...you, icon: 'add', text: 'You asked for a new session in this work item' };
   }
 }

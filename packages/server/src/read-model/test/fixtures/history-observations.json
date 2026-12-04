@@ -1125,7 +1125,7 @@
               "icon": "terminal",
               "text": "Work item created: Running",
               "lines": [
-                "titleOrigin: — → generated",
+                "Title from: — → the first message",
                 "Task session starting in D:/git/app"
               ],
               "detail": null,

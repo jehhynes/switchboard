@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MIGRATIONS, Store } from '../../db/store.js';
+import type { TicketHistory } from '../../db/store.js';
 import { Harness, issue, MINUTE } from './flowHarness.js';
 import { legacyDb, withoutApprovalRecords, loggedHistory } from '../../db/test/legacyDb.js';
 
@@ -53,7 +54,7 @@ describe('handled assignments', () => {
     expect(actions).toEqual([expect.objectContaining({ type: 'triage', handled: { at: registeredAt, playbook: null } })]);
     expect(h.store.work.ticket(ticket.id)?.handledAssignmentKey).toBeNull();
     expect(h.store.handled.ended(ticket.id, event.key)).toBe(true);
-    expect(h.store.ticketHistory(ticket.id)!.events.at(-1)?.detail?.['handledEnded']).toEqual([ticket.id]);
+    expect(h.store.ticketHistory(ticket.id)!.events.at(-1)?.changes.flat()).toContainEqual(expect.objectContaining({ ticketId: ticket.id, type: 'handled', key: null, ended: true }));
     expect(h.send(event).refused).toContain('open work item');
   });
 
@@ -81,7 +82,7 @@ describe('handled assignments', () => {
     expect(actions.filter((action) => action.type === 'triage')).toEqual([expect.objectContaining({ handled: { at: registeredAt, playbook: 'support:defect' } })]);
     expect(h.store.work.ticket(ticket.id)?.handledAssignmentKey).toBeNull();
     const history = h.store.ticketHistory(ticket.id)!;
-    expect(history.events.some((entry) => entry.type === 'handled' && entry.detail?.['reportedBySessionId'] === event.sessionId)).toBe(true);
+    expect(history.events.some((entry) => entry.type === 'handled' && entry.fact?.type === 'handled-reported')).toBe(true);
   });
 
   it('ends on the next event for a reporter deleted without a flow event', () => {
@@ -199,6 +200,10 @@ describe('handled assignments', () => {
       // The schema before the table, holding what History logged; the last registration as logged before its work item was.
       const raw = legacyDb(path);
       withoutApprovalRecords(raw);
+      // An earlier server kept each registration in its event's detail, which the table's migration reads.
+      raw.exec(
+        "UPDATE events SET detail = (SELECT json_object('key', h.key, 'reportedBySessionId', h.sessionId, 'reportedByWorkItemId', h.workItemId, 'reportedByPlaybook', h.playbook) FROM handledAssignments h WHERE h.ticketId IN (SELECT ticketId FROM changes WHERE eventId = events.id)) WHERE type = 'handled' AND json_extract(fact, '$.release') = 0",
+      );
       raw.exec(`DROP TABLE handledAssignments; PRAGMA user_version = ${MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE handledAssignments'))}`);
       raw.exec(`UPDATE events SET detail = json_remove(detail, '$.reportedByWorkItemId', '$.reportedByPlaybook') WHERE type = 'handled' AND json_extract(detail, '$.key') = '${unassigned.key}'`);
       raw.close();
@@ -206,7 +211,10 @@ describe('handled assignments', () => {
       const after = new Harness({ store: open(path) });
       after.now = registeredAt + 30 * MINUTE;
 
-      expect([open7, released8].map((id) => after.store.ticketHistory(id!))).toEqual(history.map((one) => loggedHistory(one!)));
+      // History reads the same, but for the registrations' detail written above.
+      const withoutDetail = (one: TicketHistory) => ({ ...one, events: one.events.map((entry) => ({ ...entry, detail: null })) });
+
+      expect([open7, released8].map((id) => withoutDetail(after.store.ticketHistory(id!)!))).toEqual(history.map((one) => withoutDetail(loggedHistory(one!))));
 
       expect([open7, released8, unassigned9].map((id) => after.store.handled.registrations(id!))).toEqual([
         [{ ticketId: open7, key: event.key, at: registeredAt, sessionId, workItemId: reporter, playbook: 'support:defect' }],

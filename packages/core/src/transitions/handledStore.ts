@@ -3,7 +3,6 @@ import type { AssignmentStore } from './assignmentStore.js';
 import type { HandledAssignmentQueries } from '../db/handledAssignments.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
-import type { Store } from '../db/store.js';
 
 /**
  * A handled report (PRD R85): the session handled the source's ticket with the assignment `key`, or with `release` gives that assignment back;
@@ -16,7 +15,6 @@ export interface HandledStore extends AssignmentStore {
   work: AssignmentStore['work'] & Pick<WorkQueries, 'workItem'>;
   sessions: AssignmentStore['sessions'] & Pick<SessionQueries, 'session'>;
   handled: Pick<HandledAssignmentQueries, 'ended' | 'registeredBy' | 'register'>;
-  noteEvent: Store['noteEvent'];
 }
 
 /**
@@ -35,7 +33,6 @@ export function applyHandled(store: HandledStore, event: HandledEvent, now: numb
     if (ticket.handledAssignmentKey == null && store.handled.ended(ticket.id, event.key)) return null;
     if (ticket.handledAssignmentKey !== event.key) return 'The handled assignment changed; the release was not applied.';
     store.work.updateTicket(ticket.id, { handledAssignmentKey: null, assigned: event.assigned });
-    store.noteEvent({ assignmentReason: 'released' });
     if (event.assigned) applyArrival(store, ticket.id, now);
     return null;
   }
@@ -49,6 +46,5 @@ export function applyHandled(store: HandledStore, event: HandledEvent, now: numb
   for (const item of items) store.deleteWorkItem(item.id);
   store.work.updateTicket(ticket.id, { handledAssignmentKey: event.key });
   store.handled.register({ ticketId: ticket.id, key: event.key, at: now, sessionId: session.id, workItemId: origin.id, playbook: origin.playbook });
-  store.noteEvent({ reportedByWorkItemId: origin.id, reportedByPlaybook: origin.playbook });
   return null;
 }

@@ -127,7 +127,7 @@ describe('Start with guidance (PRD R77)', () => {
     expect(h.item(2).taskPrompt).toBe('Fix the flaky test');
   });
 
-  it('records the guidance in the start event, and none for a plain Start', () => {
+  it("records the guidance in the start event's fact, and none for a plain Start", () => {
     const h = new Harness();
     const [first, second] = h.poll(issue('1'), issue('2'));
     h.triaged(first, 'dev:question');
@@ -136,8 +136,8 @@ describe('Start with guidance (PRD R77)', () => {
     h.act({ type: 'start', workItemId: 1, guidance: ' Be brief. ' });
     h.act({ type: 'start', workItemId: 2 });
 
-    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'start', detail: { guidance: 'Be brief.' } });
-    expect(h.store.ticketHistory(2)!.events.at(-1)).toMatchObject({ type: 'start', detail: null });
+    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'start', fact: { type: 'started', guidance: 'Be brief.' } });
+    expect(h.store.ticketHistory(2)!.events.at(-1)).toMatchObject({ type: 'start', fact: { type: 'started', guidance: null } });
   });
 });
 
@@ -154,7 +154,7 @@ describe('pick with guidance (PRD R48, R77)', () => {
     expect(start.prompt).toBe('/process-case R500\n\nReply in Spanish.');
     h.started(start);
     expect(h.item(1).guidance).toBeNull();
-    expect(h.store.ticketHistory(1)!.events.find((event) => event.type === 'pick')).toMatchObject({ detail: { guidance: 'Reply in Spanish.' } });
+    expect(h.store.ticketHistory(1)!.events.find((event) => event.type === 'pick')).toMatchObject({ fact: { type: 'picked', guidance: 'Reply in Spanish.' } });
   });
 
   it('holds a pick of a pool ticket with an open blocker until a poll sees none (PRD R90)', () => {

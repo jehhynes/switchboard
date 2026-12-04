@@ -300,7 +300,7 @@ describe('createServerApp', () => {
       question: null, reports: [], retiredIds: [], external: false, nativeSessionId: 'n', shortId: 'n', codeMode: true, launchId: 'l',
     });
     expect(await routeOf(app, '/report')({ sessionId: 's1', kind: 'stage', stage: '' })).toMatchObject({ status: 400 });
-    expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', sessionId: 's1', detail: { kind: 'stage', stage: '' }, refused: 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.' });
+    expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', sessionId: 's1', fact: { type: 'report', report: { kind: 'stage', stage: '' } }, refused: 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.' });
   });
 
   it('handles session reports as operations a restart waits for, and refuses each while the server is paused', async () => {

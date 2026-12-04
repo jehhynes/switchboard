@@ -176,7 +176,7 @@ describe('delete (PRD R120)', () => {
     expect(after.revision).not.toBe(before);
     expect(after.workItems).toEqual([]);
     expect(after.events.map((event) => `${event.type}/${event.actor}`)).toEqual(['poll/source', 'delete/operator']);
-    expect(after.events.at(-1)).toMatchObject({ workItemId: null, sessionId: null, detail: { workItemId: 1 }, refused: null, changes: [] });
+    expect(after.events.at(-1)).toMatchObject({ workItemId: null, sessionId: null, fact: { type: 'deleted' }, refused: null, changes: [] });
   });
 
   it('logs a refused delete on the ticket with its reason', () => {

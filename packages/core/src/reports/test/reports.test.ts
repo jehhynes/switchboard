@@ -234,7 +234,7 @@ describe('a report tool added by registration alone', () => {
     expect(h.report(session, { kind: 'acme', note: 'Ready', prompt: 'Not kept.' } as never).refused).toBeNull();
     expect(h.store.work.linksFor(2)).toMatchObject([{ label: 'Ready', target: 'https://example.com/note' }]);
     expect(h.store.ticketHistory(2)!.events.filter((event) => event.type === 'report')).toEqual([
-      expect.objectContaining({ actor: 'session', sessionId: session, detail: { kind: 'acme', note: 'Ready' }, fact: { type: 'report', report: { kind: 'acme', note: 'Ready' } } }),
+      expect.objectContaining({ actor: 'session', sessionId: session, detail: null, fact: { type: 'report', report: { kind: 'acme', note: 'Ready' } } }),
     ]);
   });
 });

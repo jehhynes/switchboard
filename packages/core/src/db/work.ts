@@ -445,6 +445,13 @@ export class WorkQueries {
     updateRow(this.#statements, this.#recorder, 'tickets', TICKET, id, patch, decodeTicket, ticketChanges);
   }
 
+  /** Ends the ticket's handled assignment because the work item that reported it is done or deleted (PRD R85). */
+  endHandling(id: number): void {
+    const ended = (before: Ticket, after: Ticket) => ticketChanges(before, after).map((change): Change => (change.type === 'handled' ? { ...change, ended: true } : change));
+
+    updateRow(this.#statements, this.#recorder, 'tickets', TICKET, id, { handledAssignmentKey: null }, decodeTicket, ended);
+  }
+
   ticket(id: number): Ticket | null {
     return this.#oneTicket(this.#ticket, id);
   }

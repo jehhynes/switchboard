@@ -18,8 +18,6 @@ export interface AdhocStore {
   sessions: Pick<SessionQueries, 'session' | 'sessionByNativeId' | 'startedSessions' | 'sessionsFor' | 'insertSession' | 'updateSession'>;
   /** Deletes a ticket that holds nothing, with its activity (PRD R83). */
   deleteBareTicket(id: number): void;
-  /** Adds to the current event's detail. */
-  noteEvent(detail: Record<string, unknown>): void;
 }
 
 function nextKey(work: Pick<WorkQueries, 'adhocKeys'>): string {
@@ -63,7 +61,6 @@ export interface PromptContext {
 /** The ad-hoc source's operator commands the flow applies by their event's type: a typed prompt. The log keeps no prompt (PRD R59). */
 export const ADHOC_COMMANDS: SourceCommands<PromptEvent, AdhocStore, PromptContext, CommandFact> = {
   adhoc: {
-    detail: (event) => ({ repoRoot: event.repoRoot, start: event.start === true, model: event.model ?? null }),
     apply: (store, event, { now, providerRefusal }) => applyPrompt(store, event, providerRefusal(event.provider), now),
   },
 };
@@ -161,7 +158,6 @@ export function applyMove(store: AdhocStore, context: MoveContext, event: Ticket
     }
 
     store.work.updateTicket(changes.ticket.id, changes.ticket.patch);
-    store.noteEvent({ adhocKey: changes.adhocKey });
 
     if (changes.playbook !== null) {
       store.work.updateWorkItem(changes.playbook.workItemId, { playbook: changes.playbook.playbook });

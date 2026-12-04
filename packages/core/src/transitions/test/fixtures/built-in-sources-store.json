@@ -214,11 +214,7 @@
           "ticketId": null,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "repoRoot": "D:/git/widgets",
-            "start": false,
-            "model": " gpt-5 "
-          },
+          "detail": null,
           "refused": null,
           "fact": {
             "type": "adhoc-created"
@@ -375,11 +371,7 @@
           "ticketId": null,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "repoRoot": "D:/git/widgets",
-            "start": true,
-            "model": null
-          },
+          "detail": null,
           "refused": null,
           "fact": {
             "type": "adhoc-created"
@@ -544,13 +536,11 @@
           "ticketId": null,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "repoRoot": "D:/scratch",
-            "provider": null,
-            "model": "opus"
-          },
+          "detail": null,
           "refused": null,
-          "fact": null,
+          "fact": {
+            "type": "changed"
+          },
           "changes": [
             [
               {
@@ -723,13 +713,11 @@
           "ticketId": null,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "repoRoot": "D:/scratch",
-            "provider": "codex",
-            "model": null
-          },
+          "detail": null,
           "refused": null,
-          "fact": null,
+          "fact": {
+            "type": "changed"
+          },
           "changes": [
             [
               {
@@ -878,9 +866,7 @@
           "ticketId": null,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "cwd": "D:/git/widgets"
-          },
+          "detail": null,
           "refused": null,
           "fact": {
             "type": "registered"
@@ -929,13 +915,15 @@
           "ticketId": 5,
           "workItemId": 5,
           "sessionId": "s4",
-          "detail": {
+          "detail": null,
+          "refused": "Switchboard already has github 90.",
+          "fact": {
+            "type": "ticket-reported",
             "source": "github",
             "sourceKey": "90",
-            "playbook": null
+            "playbook": null,
+            "from": null
           },
-          "refused": "Switchboard already has github 90.",
-          "fact": null,
           "changes": [],
           "logged": []
         },
@@ -947,13 +935,15 @@
           "ticketId": 5,
           "workItemId": 5,
           "sessionId": "s4",
-          "detail": {
+          "detail": null,
+          "refused": "dev:question is not a task playbook in the support namespace.",
+          "fact": {
+            "type": "ticket-reported",
             "source": "zoho",
             "sourceKey": "7",
-            "playbook": "dev:question"
+            "playbook": "dev:question",
+            "from": null
           },
-          "refused": "dev:question is not a task playbook in the support namespace.",
-          "fact": null,
           "changes": [],
           "logged": []
         },
@@ -965,12 +955,7 @@
           "ticketId": 5,
           "workItemId": 5,
           "sessionId": "s4",
-          "detail": {
-            "source": "github",
-            "sourceKey": "91",
-            "playbook": "dev:question",
-            "adhocKey": "5"
-          },
+          "detail": null,
           "refused": null,
           "fact": {
             "type": "ticket-reported",
@@ -1106,11 +1091,7 @@
           "ticketId": 5,
           "workItemId": 5,
           "sessionId": "s4",
-          "detail": {
-            "source": "github",
-            "sourceKey": "91",
-            "playbook": "dev:question"
-          },
+          "detail": null,
           "refused": null,
           "fact": {
             "type": "ticket-reported",
@@ -1130,13 +1111,15 @@
           "ticketId": 5,
           "workItemId": 5,
           "sessionId": "s4",
-          "detail": {
+          "detail": null,
+          "refused": "Only an ad-hoc or registered work item can move to a ticket.",
+          "fact": {
+            "type": "ticket-reported",
             "source": "github",
             "sourceKey": "92",
-            "playbook": null
+            "playbook": null,
+            "from": null
           },
-          "refused": "Only an ad-hoc or registered work item can move to a ticket.",
-          "fact": null,
           "changes": [],
           "logged": []
         }
@@ -1227,11 +1210,11 @@
           "ticketId": null,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "source": "github"
-          },
+          "detail": null,
           "refused": null,
-          "fact": null,
+          "fact": {
+            "type": "changed"
+          },
           "changes": [
             [
               {
@@ -1274,11 +1257,11 @@
           "ticketId": null,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "source": "github"
-          },
+          "detail": null,
           "refused": null,
-          "fact": null,
+          "fact": {
+            "type": "changed"
+          },
           "changes": [
             [
               {
@@ -1374,11 +1357,11 @@
           "ticketId": null,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "name": "cleanup"
-          },
+          "detail": null,
           "refused": null,
-          "fact": null,
+          "fact": {
+            "type": "changed"
+          },
           "changes": [
             [
               {
@@ -1402,11 +1385,7 @@
           "ticketId": 7,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "name": "cleanup",
-            "dueAt": 1792166400000,
-            "skipped": false
-          },
+          "detail": null,
           "refused": null,
           "fact": {
             "type": "schedule-due",
@@ -1435,11 +1414,11 @@
           "ticketId": 7,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "name": "cleanup"
-          },
+          "detail": null,
           "refused": "cleanup already has an open work item.",
-          "fact": null,
+          "fact": {
+            "type": "schedule-run"
+          },
           "changes": [
             [
               {
@@ -1462,11 +1441,7 @@
           "ticketId": 7,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "name": "cleanup",
-            "dueAt": 1792771200000,
-            "skipped": true
-          },
+          "detail": null,
           "refused": null,
           "fact": {
             "type": "schedule-due",
@@ -1484,10 +1459,7 @@
           "ticketId": 7,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "name": "cleanup",
-            "runs": "every week on fri at 13:00"
-          },
+          "detail": null,
           "refused": null,
           "fact": {
             "type": "schedule-changed",
@@ -1517,10 +1489,7 @@
           "ticketId": 7,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "name": "cleanup",
-            "runs": "every week on fri at 12:00"
-          },
+          "detail": null,
           "refused": null,
           "fact": {
             "type": "schedule-changed",
@@ -1615,11 +1584,11 @@
           "ticketId": null,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "name": "review"
-          },
+          "detail": null,
           "refused": null,
-          "fact": null,
+          "fact": {
+            "type": "changed"
+          },
           "changes": [
             [
               {
@@ -1643,9 +1612,7 @@
           "ticketId": 8,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "name": "review"
-          },
+          "detail": null,
           "refused": null,
           "fact": {
             "type": "schedule-run"
@@ -1672,10 +1639,7 @@
           "ticketId": 8,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "name": "review",
-            "removed": true
-          },
+          "detail": null,
           "refused": null,
           "fact": {
             "type": "schedule-removed"
@@ -1691,10 +1655,7 @@
           "ticketId": 8,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "name": "review",
-            "runs": "by hand"
-          },
+          "detail": null,
           "refused": null,
           "fact": {
             "type": "schedule-changed",
@@ -1776,11 +1737,11 @@
           "ticketId": null,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "name": "broken"
-          },
+          "detail": null,
           "refused": null,
-          "fact": null,
+          "fact": {
+            "type": "changed"
+          },
           "changes": [
             [
               {
@@ -1804,9 +1765,7 @@
           "ticketId": 9,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "name": "broken"
-          },
+          "detail": null,
           "refused": null,
           "fact": {
             "type": "schedule-run"
@@ -1833,10 +1792,7 @@
           "ticketId": 9,
           "workItemId": null,
           "sessionId": null,
-          "detail": {
-            "name": "broken",
-            "removed": true
-          },
+          "detail": null,
           "refused": null,
           "fact": {
             "type": "schedule-removed"

@@ -21,10 +21,19 @@ import { triageLine } from './triage.js';
 import type { TriageFact } from './triage.js';
 
 /**
- * A typed fact a transition records with its event, which its area's formatter words for History (target-architecture.md § 4.3). Events
- * logged before facts, and those of transitions that record none yet, are worded from their type, detail and changes.
+ * The fact of an event whose changes are its whole record, such as a poll's, a session's end or a work item's next start from the queue
+ * (PRD R59): its entry has no headline of its own, so its first change heads it.
  */
-export type HistoryFact = OperatorActionFact | AssignmentFact | TriageFact | ReportFact | ApprovalFact | CommandFact | SessionFact | ObservedFact | ServerFact;
+export interface ChangedFact {
+  type: 'changed';
+}
+
+/**
+ * A typed fact the server records with every event it stores, which its area's formatter words for History (target-architecture.md § 4.3).
+ * Events logged before facts are worded from their type, detail and changes.
+ */
+export type HistoryFact = OperatorActionFact | AssignmentFact | TriageFact | ReportFact | ApprovalFact | CommandFact | SessionFact | ObservedFact | ServerFact | ChangedFact;
+
 
 /**
  * What a formatter reads besides its fact: the ticket whose History shows it and the work item of the entry, null for the ticket's own; the
@@ -73,6 +82,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'adhoc-created':
     case 'registered':
     case 'schedule-run':
+    case 'item-session-asked':
       return commandLine(fact);
     case 'session-started':
     case 'session-start-failed':
@@ -91,5 +101,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'schedule-changed':
     case 'schedule-due':
       return serverLine(fact, context.now);
+    case 'changed':
+      return { category: 'ticket', icon: 'circle-small', text: '' };
   }
 }
