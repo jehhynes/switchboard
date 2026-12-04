@@ -1,13 +1,13 @@
 import type { FlowEvent, Playbook, Settings, Ticket, TicketHistory } from '@switchboard/core';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
-import { WORK_ACTIONS } from '../../test/workActions.js';
 
 // The recorded times and their words are in the zone the fixture was recorded in, whatever the machine's. The zone is set before the modules
 // load, because their time formatters take it when they are created.
 const zone = process.env['TZ'];
 process.env['TZ'] = 'America/New_York';
 
+const { WORK_ACTIONS } = await import('../../test/workActions.js');
 const { Store, handle, parsePlaybook, parseSettings, reportTools } = await import('@switchboard/core');
 const { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } = await import('@switchboard/claude');
 const { BUILT_IN_PROVIDERS } = await import('../../runtime.js');

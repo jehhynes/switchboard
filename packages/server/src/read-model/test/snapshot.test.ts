@@ -4,13 +4,13 @@ import { join } from 'node:path';
 import type { HistoryEvent, Session, Store as StoreType, WorkItemStatus } from '@switchboard/core';
 import { afterAll, describe, expect, it } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
-import { WORK_ACTIONS } from '../../test/workActions.js';
 
 // The recorded times and their words are in the zone the fixture was recorded in, whatever the machine's. The zone is set before the modules
 // load, because their time formatters take it when they are created.
 const zone = process.env['TZ'];
 process.env['TZ'] = 'America/New_York';
 
+const { WORK_ACTIONS } = await import('../../test/workActions.js');
 const { sessionViewOf, Store } = await import('@switchboard/core');
 const { PERMISSION_PROMPT, START_PROMPT } = await import('@switchboard/claude');
 const { PERMISSION_PROMPT: CODEX_APPROVAL } = await import('@switchboard/codex');
