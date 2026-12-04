@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { groupOf, holdsSlot, markOf, MARK_TITLES, PERMISSION_PROMPT, START_PROMPT } from '../../list/group.js';
+import { groupOf, holdsSlot, markOf, MARK_TITLES } from '../../list/group.js';
+import { PERMISSION_PROMPT, START_PROMPT } from '../../../../claude/src/view.js';
 import { Harness, issue, settings } from './flowHarness.js';
+import { sessionViewOf } from '../../providers/provider.js';
+import { PROVIDERS } from '../../providers/test/providers.js';
 
 /** A dev:question task session for ticket `key`, started and waiting on a question in the terminal holder. */
 function waiting(h: Harness, key = '1'): { item: number; session: string } {
@@ -18,9 +21,9 @@ function waiting(h: Harness, key = '1'): { item: number; session: string } {
   return { item, session };
 }
 
-/** The work item's group and mark, as the list shows them. */
+/** The work item's group and mark, as the list shows them, with each session as its provider shows it. */
 function shown(h: Harness, item: number): { group: string; mark: string | null; holdsSlot: boolean } {
-  const view = { ...h.item(item), sessions: h.store.sessions.sessionsFor(item), triage: h.store.work.triagesFor(item).at(-1) ?? null, approvalSends: false };
+  const view = { ...h.item(item), sessions: h.store.sessions.sessionsFor(item).map((session) => ({ ...session, view: sessionViewOf(PROVIDERS, session) })), triage: h.store.work.triagesFor(item).at(-1) ?? null, approvalSends: false };
 
   return { group: groupOf(view), mark: markOf(view), holdsSlot: holdsSlot(view) };
 }
@@ -85,7 +88,7 @@ describe('a session waiting on a prompt before it starts (PRD R41)', () => {
     h.triaged(triage, 'dev:question');
     const session = (h.act({ type: 'start', workItemId: item })[0] as Extract<FlowAction, { type: 'start-session' }>).sessionId;
 
-    h.act({ type: 'session-started', sessionId: session, nativeSessionId: 'native-1', shortId: 'abc12341', startPrompt: true });
+    h.act({ type: 'session-started', sessionId: session, nativeSessionId: 'native-1', shortId: 'abc12341', startPrompt: START_PROMPT });
     expect(h.store.sessions.session(session)).toMatchObject({ state: 'waiting', stateDetail: START_PROMPT, shortId: 'abc12341' });
     expect(shown(h, item)).toEqual({ group: 'blocked', mark: 'question', holdsSlot: false });
 
@@ -104,7 +107,7 @@ describe('a session waiting on a prompt before it starts (PRD R41)', () => {
     const item = (triage as Extract<FlowAction, { type: 'triage' }>).workItemId!;
     h.triaged(triage, 'dev:question');
     const session = (h.act({ type: 'start', workItemId: item })[0] as Extract<FlowAction, { type: 'start-session' }>).sessionId;
-    h.act({ type: 'session-started', sessionId: session, nativeSessionId: 'native-1', shortId: 'abc12341', startPrompt: true });
+    h.act({ type: 'session-started', sessionId: session, nativeSessionId: 'native-1', shortId: 'abc12341', startPrompt: START_PROMPT });
 
     expect(h.act({ type: 'stop', workItemId: item })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12341', reason: 'operator', data: 'held' }]);
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });

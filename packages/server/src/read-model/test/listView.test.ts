@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { MESSAGES, PERMISSION_PROMPT, QUESTION_CARD } from '@switchboard/core';
+import { PERMISSION_PROMPT } from '@switchboard/claude';
+import { MESSAGES, QUESTION_CARD } from '@switchboard/core';
 import { wakeText } from '@switchboard/core/snooze';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listView, sourceGroups } from '../listView.js';

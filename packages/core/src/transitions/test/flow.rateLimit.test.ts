@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
 import { markOf } from '../../list/group.js';
+import { sessionViewOf } from '../../providers/provider.js';
+import { PROVIDERS } from '../../providers/test/providers.js';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, givesUp, limitFor, MAX_ATTEMPTS, RESET_MARGIN_MS, TEXT_MARGIN_MS, waitsOnLimit } from '../limit.js';
 import type { LimitReading } from '../../model.js';
 import { queueWaits } from '../starts.js';
@@ -36,7 +38,7 @@ function heldSetup(h: Harness, key = '15619'): string {
   return held(h, h.triaged(triage, 'dev:develop')[0]);
 }
 
-const mark = (h: Harness, id: number) => markOf({ ...h.item(id), sessions: h.store.sessions.sessionsFor(id), triage: null, approvalSends: false });
+const mark = (h: Harness, id: number) => markOf({ ...h.item(id), sessions: h.store.sessions.sessionsFor(id).map((session) => ({ ...session, view: sessionViewOf(PROVIDERS, session) })), triage: null, approvalSends: false });
 
 describe('the limit policy (architecture.md § Rate limits)', () => {
   it('waits for the reset plus a margin: longer while Claude Code waits itself, and a minute more for a time read from text', () => {

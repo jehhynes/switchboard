@@ -2,7 +2,7 @@ import type { Playbook } from '../settings/playbook.js';
 import { playbookRefusal } from '../settings/playbook.js';
 import type { AssignmentEvent } from './assignment.js';
 import { applyArrival, applyPick, applyPoll, applyRetriagePool } from './assignmentStore.js';
-import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt, START_PROMPT, waitsOnCard } from '../list/group.js';
+import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt, waitsOnCard } from '../list/group.js';
 import { nextStart } from './starts.js';
 import { startRecords } from './startsStore.js';
 import { SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
@@ -20,7 +20,7 @@ import type { CommandFact } from './commandHistory.js';
 import type { HistoryFact } from './facts.js';
 import type { SessionFact } from './sessionHistory.js';
 import { holdingOf, LIMIT_GAVE_UP, LIMIT_SKIPPED, SETUP_WITHOUT_WORKTREE, TURN_AT_LIMIT, TURN_ENDED } from './observation.js';
-import type { ObservationEvent, SessionHolding } from './observation.js';
+import type { FlowView, ObservationEvent, SessionHolding } from './observation.js';
 import { applyLimitsDue, applyObservation } from './observationStore.js';
 import type { SessionWrites } from './observationStore.js';
 import { applyApprove } from './approvalStore.js';
@@ -92,7 +92,7 @@ export type FlowEvent =
   | { type: 'poll-failed'; source: string; error: string }
   | TriageEvent
   /** `launchId`: the launch of a Code Mode session's process (PRD R93). */
-  | { type: 'session-started'; sessionId: string; nativeSessionId: string | null; shortId: string; startPrompt?: true; launchId?: string }
+  | { type: 'session-started'; sessionId: string; nativeSessionId: string | null; shortId: string; startPrompt?: string; launchId?: string }
   | { type: 'session-start-failed'; sessionId: string; message: string }
   | { type: 'session-start-pending'; sessionId: string; message: string }
   | ObservationEvent
@@ -177,8 +177,8 @@ export interface FlowContext {
   providerSettings(provider: Provider): ProviderSettings | undefined;
   /** What sessions of `provider` are told about asking the operator; none for an unknown one. */
   instructions(provider: Provider): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined;
-  /** How the session's provider holds it (ProviderKind.view). */
-  view(session: Session): SessionHolding;
+  /** How the session's provider holds it and what the session waits on (ProviderKind.view). */
+  view(session: Session): FlowView;
   /** What stops `session`, from its provider (ProviderKind.stopTarget); null for none or an unknown provider. */
   stopTarget(session: Session): StopTarget | null;
   /** Whether the session's conversation holds a question card no message has answered yet (PRD R103); none without it. */
@@ -330,7 +330,7 @@ function detailOf(store: Store, event: FlowEvent): Record<string, unknown> | nul
     case 'triage-cancelled':
       return { triageId: event.triageId };
     case 'session-started':
-      return { shortId: event.shortId, ...(event.startPrompt ? { startPrompt: true } : {}), ...(event.launchId === undefined ? {} : { launchId: event.launchId }) };
+      return { shortId: event.shortId, ...(event.startPrompt === undefined ? {} : { startPrompt: true }), ...(event.launchId === undefined ? {} : { launchId: event.launchId }) };
     case 'resumed':
       return { launchId: event.launchId };
     case 'resuming':
@@ -579,7 +579,7 @@ class Flow {
       case 'triage-cancelled':
         return applyTriageEnd(this.store, { playbooks: this.context.playbooks, sources: this.context.settings.sources }, event, this.now, this.triaged);
       case 'session-started':
-        return this.sessionStarted(event.sessionId, event.nativeSessionId, event.shortId, event.startPrompt === true, event.launchId);
+        return this.sessionStarted(event.sessionId, event.nativeSessionId, event.shortId, event.startPrompt, event.launchId);
       case 'session-start-pending': {
         const session = this.session(event.sessionId);
         if (session.state === 'starting') {
@@ -862,12 +862,13 @@ class Flow {
     this.store.noteEvent({ reportedByWorkItemId: origin.id, reportedByPlaybook: origin.playbook });
   }
 
-  private sessionStarted(sessionId: string, nativeSessionId: string | null, shortId: string, startPrompt: boolean, launchId: string | undefined): void {
+  /** `startPrompt`: the state detail of a session waiting on a prompt before it starts, in its provider's words (PRD R41). */
+  private sessionStarted(sessionId: string, nativeSessionId: string | null, shortId: string, startPrompt: string | undefined, launchId: string | undefined): void {
     const session = this.session(sessionId);
 
     if (session.state === 'starting') {
       // A session started with no prompt waits for the operator's first message (mechanics M87).
-      const state = startPrompt ? { state: 'waiting' as const, stateDetail: START_PROMPT } : { state: session.promptless === true ? ('idle' as const) : ('running' as const), stateDetail: null };
+      const state = startPrompt !== undefined ? { state: 'waiting' as const, stateDetail: startPrompt } : { state: session.promptless === true ? ('idle' as const) : ('running' as const), stateDetail: null };
 
       this.store.sessions.updateSession(sessionId, { nativeSessionId, shortId, ...state, stateAt: this.now, ...(launchId === undefined ? {} : { launchId }) });
       const item = this.store.work.workItem(session.workItemId)!;

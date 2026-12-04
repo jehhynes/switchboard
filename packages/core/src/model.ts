@@ -222,7 +222,7 @@ export interface Session {
   stateAt: number;
   /** When the current or last turn began: set when the session is inserted, resumed or starts a turn after one ended; null before this was kept. */
   turnAt?: number | null;
-  /** Error kind of a `failed` turn, or `START_PROMPT` or `PERMISSION_PROMPT` for a `waiting` one. */
+  /** Error kind of a `failed` turn, or what a `waiting` one waits on, in its provider's words, which its provider's view reads. */
   stateDetail: string | null;
   outcome: SessionOutcome | null;
   outcomeDetail: string | null;

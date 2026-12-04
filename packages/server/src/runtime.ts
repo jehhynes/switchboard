@@ -1495,7 +1495,7 @@ export class Runtime {
                 sessionId: action.sessionId,
                 nativeSessionId: result.nativeSessionId,
                 shortId: result.shortId,
-                ...(result.startPrompt ? { startPrompt: true as const } : {}),
+                ...(result.startPrompt === undefined ? {} : { startPrompt: result.startPrompt }),
                 ...(result.launchId === undefined ? {} : { launchId: result.launchId }),
               },
         );

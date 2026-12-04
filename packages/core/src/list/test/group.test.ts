@@ -2,16 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { activeSession, adhocLabel, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, failedAtTriage, groupOf, holdsSlot, inReview, MARK_ICONS, MARK_TONES, markOf, needsYou, QUESTION_CARD, reviewOrder, SESSION_ICONS, SESSION_TONES, sessionIcon, triageLabel, turnOf, waitsOnCard } from '../group.js';
 import type { DoneReason, SessionOutcome, SessionState, WorkItemStatus } from '../../model.js';
 
+/** What a provider's view says a session in `state` waits on, with no permission or start prompt. */
+const view = (state: SessionState) => ({ waitsOn: state === 'waiting' ? ('question' as const) : null });
 const item = (status: WorkItemStatus, ...states: SessionState[]) => ({
   status,
   readyAt: null as number | null,
-  sessions: states.map((state) => ({ state, outcome: null as SessionOutcome | null })),
+  sessions: states.map((state) => ({ state, outcome: null as SessionOutcome | null, view: view(state) })),
   triage: null as { error: string | null } | null,
 });
 /** A work item whose latest triage failed (PRD R34). */
 const triageFailed = (status: WorkItemStatus, readyAt: number | null = null) => ({ ...item(status), readyAt, triage: { error: 'Timed out.' } });
 /** A work item whose latest session Open in Claude stopped (PRD R70). */
-const opened = (status: WorkItemStatus) => ({ ...item(status), sessions: [{ state: 'ended' as SessionState, outcome: 'opened' as SessionOutcome | null }] });
+const opened = (status: WorkItemStatus) => ({ ...item(status), sessions: [{ state: 'ended' as SessionState, outcome: 'opened' as SessionOutcome | null, view: view('ended') }] });
 const ready = (status: WorkItemStatus, ...states: SessionState[]) => ({ ...item(status, ...states), readyAt: 1000 });
 
 // Stop lists each background task with a type, such as subagent, shell or code (mechanics M124).
@@ -102,7 +104,7 @@ describe('groupOf', () => {
 });
 
 describe('a question card waiting on its answer (PRD R103)', () => {
-  const card = (status: WorkItemStatus, readyAt: number | null = null) => ({ ...item(status), readyAt, sessions: [{ state: 'idle' as SessionState, outcome: null, stateDetail: QUESTION_CARD }], doneReason: null, approvalSends: false, ticket: { snoozed: false } });
+  const card = (status: WorkItemStatus, readyAt: number | null = null) => ({ ...item(status), readyAt, sessions: [{ state: 'idle' as SessionState, outcome: null, stateDetail: QUESTION_CARD, view: view('idle') }], doneReason: null, approvalSends: false, ticket: { snoozed: false } });
 
   it('marks a running work item Answer a question, the operator\'s turn, in Blocked on you or Ready for review, holding no slot', () => {
     expect(waitsOnCard({ state: 'idle', stateDetail: QUESTION_CARD })).toBe(true);
@@ -125,16 +127,16 @@ describe('a question card waiting on its answer (PRD R103)', () => {
 describe('turnOf', () => {
   it('leaves an idle promptless standalone session without a turn until it runs a turn', () => {
     for (const state of ['idle', 'ended'] as const) {
-      const conversation = { ...item('running', state), sessions: [{ state, outcome: null, promptless: true }], doneReason: null, approvalSends: false, ticket: { snoozed: false } };
+      const conversation = { ...item('running', state), sessions: [{ state, outcome: null, promptless: true, view: view(state) }], doneReason: null, approvalSends: false, ticket: { snoozed: false } };
       expect(groupOf(conversation)).toBe('progress');
       expect(markOf(conversation)).toBe('idle');
       expect(turnOf(conversation)).toBeNull();
-      expect(markOf({ ...conversation, sessions: [{ state: 'running', outcome: null, promptless: true }] })).toBe('running');
+      expect(markOf({ ...conversation, sessions: [{ state: 'running', outcome: null, promptless: true, view: view('running') }] })).toBe('running');
       expect(turnOf({ ...conversation, sessions: [{ state: 'running', outcome: null, promptless: true }] })).toBe('agent');
-      expect(markOf({ ...conversation, sessions: [{ state: 'waiting', outcome: null, promptless: true }] })).toBe('question');
+      expect(markOf({ ...conversation, sessions: [{ state: 'waiting', outcome: null, promptless: true, view: view('waiting') }] })).toBe('question');
       expect(markOf({ ...conversation, status: 'blocked' })).toBe('blocked');
       expect(markOf({ ...conversation, status: 'done' })).toBe('done-session');
-      expect(markOf({ ...conversation, sessions: [{ state, outcome: null, promptless: false }] })).toBe('running');
+      expect(markOf({ ...conversation, sessions: [{ state, outcome: null, promptless: false, view: view(state) }] })).toBe('running');
     }
   });
   it("is the operator's in Blocked on you and on work awaiting review, else the agent's, and none outside the active groups (PRD R27)", () => {
@@ -198,6 +200,8 @@ describe('markOf', () => {
   it('gives what the operator must do in Blocked on you, a question first (PRD R27)', () => {
     expect(marked('awaiting-approval', ['waiting'], { approvalSends: true, readyAt: 1 })).toBe('question');
     expect(marked('running', ['ended', 'waiting'])).toBe('question');
+    // The provider's view says a waiting session waits on a permission prompt (PRD R70).
+    expect(markOf({ ...item('running'), sessions: [{ state: 'waiting', outcome: null, view: { waitsOn: 'permission' } }], approvalSends: false, doneReason: null })).toBe('permission');
     expect(markOf({ ...opened('running'), approvalSends: false, doneReason: null })).toBe('question');
     expect(markOf({ ...opened('failed'), approvalSends: false, doneReason: null })).toBe('failed');
     expect(marked('blocked')).toBe('blocked');
@@ -231,7 +235,7 @@ describe('activeSession', () => {
   it('returns the latest session while it has not ended, or null, ignoring an earlier session left open', () => {
     const latest = { state: 'running' as const };
     expect(activeSession({ sessions: [{ state: 'idle' as const }, latest] })).toBe(latest);
-    expect(activeSession(item('running', 'ended', 'idle'))).toEqual({ state: 'idle', outcome: null });
+    expect(activeSession(item('running', 'ended', 'idle'))).toEqual({ state: 'idle', outcome: null, view: view('idle') });
     expect(activeSession(item('blocked', 'idle', 'ended'))).toBeNull();
     expect(activeSession(item('unstarted'))).toBeNull();
   });

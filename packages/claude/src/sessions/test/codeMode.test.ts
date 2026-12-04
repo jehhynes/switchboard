@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PERMISSION_PROMPT, START_PROMPT } from '@switchboard/core';
+import { PERMISSION_PROMPT, START_PROMPT } from '../../view.js';
 import type { Session, StartAction } from '@switchboard/core';
 import { HolderError } from '@switchboard/holder';
 import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
@@ -476,14 +476,14 @@ describe('CodeModeRunner.start', () => {
     marker(NATIVE, { event: 'Stop', launch: 'older' });
     marker('other', { event: 'Stop', launch: LAUNCH });
 
-    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, startPrompt: true });
+    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, startPrompt: START_PROMPT });
     expect(clock).toBe(21_000);
   });
 
   it('starts waiting on a prompt at once when a dialog shows, such as folder trust (mechanics M70)', async () => {
     holder.screens.set('sb-1', TRUST);
 
-    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, startPrompt: true });
+    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, startPrompt: START_PROMPT });
     expect(clock).toBe(1_000);
   });
 
@@ -510,7 +510,7 @@ describe('CodeModeRunner.start', () => {
     let reads = 0;
 
     holder.screen = () => (++reads <= 2 ? Promise.reject(new Error('The terminal holder closed the connection.')) : Promise.resolve(TRUST));
-    expect(await runner().start(ACTION)).toMatchObject({ startPrompt: true });
+    expect(await runner().start(ACTION)).toMatchObject({ startPrompt: START_PROMPT });
     expect(reads).toBe(3);
 
     holder.screen = () => Promise.reject(new Error('The terminal holder closed the connection.'));

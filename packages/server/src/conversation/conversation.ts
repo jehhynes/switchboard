@@ -2,7 +2,7 @@ import type { LogLevel } from '@switchboard/core';
 import { MAX_MESSAGE_CHARS, plainError, REFUSAL, RepeatedLog, seconds, SESSION_ENDED } from '@switchboard/core';
 import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switchboard/core';
 import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, ProviderSessionView, Store } from '@switchboard/core';
-import { artifactsDir, backgroundCounts, PERMISSION_PROMPT, START_PROMPT, waitsOnLimit } from '@switchboard/core';
+import { artifactsDir, backgroundCounts, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, RefusalCode, ViewSettings } from '@switchboard/core';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers } from '@switchboard/conversation';
 import type { UsageWindow } from '@switchboard/conversation';
@@ -145,7 +145,7 @@ export function stateView(state: ConversationState, session: Session | null, sho
 /** `session` as the page's composer and dropdown show it, from `shown`, its provider's view of it. */
 export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, hooks: boolean): SessionView {
   const state = session.state === 'failed' ? 'idle' : session.state;
-  const waitingFor = session.state !== 'waiting' ? null : session.stateDetail === PERMISSION_PROMPT ? 'permission' : session.stateDetail === START_PROMPT ? 'start-prompt' : 'question';
+  const waitingFor = shown.waitsOn;
   // A message to an ended session may resume it first (PRD R107); an ended session the server attaches to resumes through its attach terminal.
   const resumable = shown.messageResumes;
   const conversation = shown.noMessages !== null ? 'none' : (session.state === 'ended' && !resumable) || (shown.needsHooks && !hooks) ? 'read-only' : 'full';

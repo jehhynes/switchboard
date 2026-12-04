@@ -4,7 +4,7 @@ import type WebSocket from 'ws';
 import type { Json } from '../appServer.js';
 import { AppServerRunner, permissionOptions, threadState } from '../appServerRunner.js';
 import type { Session, StartAction } from '@switchboard/core';
-import { PERMISSION_PROMPT } from '@switchboard/core';
+import { PERMISSION_PROMPT } from '../../view.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

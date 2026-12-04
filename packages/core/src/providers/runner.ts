@@ -11,9 +11,12 @@ export type StartAction = Extract<FlowAction, { type: 'start-session' }>;
 export type StopAction = Extract<FlowAction, { type: 'stop-session' }>;
 export interface StopFailure { error: string; cancelled?: true }
 
-/** `startPrompt`: the session runs but waits on a prompt before it starts, which the operator answers through Open in terminal (PRD R41). */
+/**
+ * `startPrompt`: the session runs but waits on a prompt before it starts, which the operator answers through Open in terminal (PRD R41); its value
+ * is the state detail the session waits with, which its provider's view reads.
+ */
 /** `launchId`: the launch of a Code Mode session's process (PRD R93). */
-export type StartResult = { shortId: string; nativeSessionId: string; startPrompt?: true; launchId?: string; pending?: string } | { error: string };
+export type StartResult = { shortId: string; nativeSessionId: string; startPrompt?: string; launchId?: string; pending?: string } | { error: string };
 
 /** The session a runner's stop acts on; a deleted session's row is gone, so the provider passes what the runner needs. */
 export interface SessionTarget {
@@ -40,7 +43,7 @@ export interface MarkerReading {
 
 /** What a restarted server learns about a session it left starting; `pending` says why it cannot tell yet, and the server asks again at its next roster read. */
 export type Reconciled =
-  | { sessionId: string; started: { shortId: string; nativeSessionId: string; startPrompt?: true } }
+  | { sessionId: string; started: { shortId: string; nativeSessionId: string; startPrompt?: string } }
   | { sessionId: string; failed: string }
   | { sessionId: string; pending: string; attention?: true; clearable?: true };
 

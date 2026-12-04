@@ -7,8 +7,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 const zone = process.env['TZ'];
 process.env['TZ'] = 'America/New_York';
 
-const { DEFAULT_SETTINGS, PERMISSION_PROMPT, START_PROMPT, Store, handle, parsePlaybook, reportTools } = await import('@switchboard/core');
-const { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } = await import('@switchboard/claude');
+const { DEFAULT_SETTINGS, Store, handle, parsePlaybook, reportTools } = await import('@switchboard/core');
+const { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } = await import('@switchboard/claude');
 const { BUILT_IN_PROVIDERS } = await import('../../runtime.js');
 const { historyView } = await import('../history.js');
 const { HISTORY_PROVIDERS } = await import('../../test/viewFixtures.js');

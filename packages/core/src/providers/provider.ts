@@ -61,6 +61,9 @@ export interface TerminalDescriptor {
   lightColors: TerminalColorMap;
 }
 
+/** What a waiting session waits on: a prompt before it starts (PRD R41), a permission prompt or the operator's answer (PRD R70). */
+export type WaitKind = 'start-prompt' | 'permission' | 'question';
+
 /**
  * What the server shows and offers for a session that only its provider knows, from the stored session alone: rows, the list view, the console,
  * the conversation view and History read it instead of the provider's own fields.
@@ -94,6 +97,17 @@ export interface ProviderSessionView {
   needsHooks: boolean;
   /** The mode it runs in, which tooltips name, such as `Code Mode`; null for none. */
   mode: string | null;
+  /** The mode Open in terminal's tooltips name for the session it attaches to; null to name none. */
+  attachMode: string | null;
+  /** What it waits on while `waiting`; null in any other state. */
+  waitsOn: WaitKind | null;
+  /** Who asks what, for the tooltip of a start or permission prompt it waits on in its terminal; null while it waits on none there. */
+  asks: string | null;
+  /**
+   * Who continues it once a usage limit its CLI waits for resets (`LimitReading.cli`), for the row and History, such as `Claude Code continues on its
+   * own`; null when only Switchboard continues it.
+   */
+  limitContinues: string | null;
   /** Why the page never sends it a message, such as one running in the operator's own window; null for a held session. */
   noMessages: string | null;
   /** Why the page has no console for it; null when it has one. */
@@ -125,7 +139,7 @@ export function sessionViewOf(providers: ProviderDeclarations, session: Session)
 
   const unknown = `Switchboard has no provider ${session.provider}, so this session takes no messages here.`;
 
-  return { displayId: session.shortId, held: false, keptBetweenTurns: false, terminal: null, terminalFields: {}, resumeArgs: null, messageResumes: false, stopsWhileActive: false, needsHooks: false, mode: null, noMessages: unknown, noConsole: `Switchboard has no provider ${session.provider}, so this session has no console here.` };
+  return { displayId: session.shortId, held: false, keptBetweenTurns: false, terminal: null, terminalFields: {}, resumeArgs: null, messageResumes: false, stopsWhileActive: false, needsHooks: false, mode: null, attachMode: null, waitsOn: session.state === 'waiting' ? 'question' : null, asks: null, limitContinues: null, noMessages: unknown, noConsole: `Switchboard has no provider ${session.provider}, so this session has no console here.` };
 }
 
 /** Why a message or resume cannot reach a session (architecture.md § Typing a message). */

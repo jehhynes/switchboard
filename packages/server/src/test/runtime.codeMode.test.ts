@@ -6,7 +6,7 @@ import { ExternalSessionRunner, CODE_MODE_IDLE_MS, INPUT_SETTLE_MS, conversation
 import type { RosterEntry } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
-import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store } from '@switchboard/core';
+import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, sessionViewOf, Store } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
@@ -17,7 +17,7 @@ import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { BUILT_IN_PROVIDERS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
@@ -352,7 +352,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     expect(reads).toEqual([[session.id]]);
     expect(store.sessions.session(session.id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
     expect(store.work.workItem(1)?.status).toBe('running');
-    expect(markOf({ ...store.work.workItem(1)!, sessions: store.sessions.sessionsFor(1), triage: null, approvalSends: false })).toBe('question');
+    expect(markOf({ ...store.work.workItem(1)!, sessions: store.sessions.sessionsFor(1).map((one) => ({ ...one, view: sessionViewOf(BUILT_IN_PROVIDERS, one) })), triage: null, approvalSends: false })).toBe('question');
 
     // The marker keeps reading idle while the card waits; that is no change to send again.
     codeMode.markers = () => new Map([[session.nativeSessionId!, { at: 1, observed: { state: 'idle' as const, detail: null }, recheck: false }]]);
@@ -383,7 +383,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     expect(sleeps.length).toBeGreaterThan(0);
     expect(store.sessions.session(session.id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
     expect(store.work.workItem(1)?.status).toBe('running');
-    expect(markOf({ ...store.work.workItem(1)!, sessions: store.sessions.sessionsFor(1), triage: null, approvalSends: false })).toBe('question');
+    expect(markOf({ ...store.work.workItem(1)!, sessions: store.sessions.sessionsFor(1).map((one) => ({ ...one, view: sessionViewOf(BUILT_IN_PROVIDERS, one) })), triage: null, approvalSends: false })).toBe('question');
 
     // The next turn end, its lines already written, is decided at once.
     append(lines.prompt.replace('u1', 'u2'), lines.question.replace('a1', 'a2'), lines.hooks.replace('s1', 's3'));

@@ -29,7 +29,7 @@ function item(patch: Partial<WorkItem> = {}): WorkItem {
 }
 
 function records(patch: Partial<StateRecords> = {}): StateRecords {
-  return { session: session(), holding: KEPT, item: item(), approval: null, doneCheck: null, worktree: false, questionCard: () => false, ...patch };
+  return { session: session(), holding: KEPT, waitsOn: null, item: item(), approval: null, doneCheck: null, worktree: false, questionCard: () => false, ...patch };
 }
 
 describe('a held session whose process is gone (PRD R94)', () => {

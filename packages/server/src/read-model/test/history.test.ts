@@ -1,6 +1,6 @@
-import { DEFAULT_SETTINGS, MESSAGES, PERMISSION_PROMPT, Store, handle, parsePlaybook, reportTools } from '@switchboard/core';
+import { DEFAULT_SETTINGS, MESSAGES, Store, handle, parsePlaybook, reportTools } from '@switchboard/core';
 import type { FlowEvent, HistoryChange, HistoryEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
-import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } from '@switchboard/claude';
+import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT } from '@switchboard/claude';
 import { describe, expect, it } from 'vitest';
 import { durationText, historyView, outcomeText, sessionOpen, timeText } from '../history.js';
 import type { Entry } from '../history.js';

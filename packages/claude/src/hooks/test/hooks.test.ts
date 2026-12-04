@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BACKGROUND_DETAIL, HOOK_EVENTS, markerState, planHooks } from '../hooks.js';
 import type { Marker } from '../hooks.js';
-import { PERMISSION_PROMPT } from '@switchboard/core';
+import { PERMISSION_PROMPT } from '../../view.js';
 
 const HOOK = 'C:/Users/me/.switchboard/hook.mjs';
 const ENTRY = { type: 'command', command: 'node', args: [HOOK], async: true, timeout: 5 };

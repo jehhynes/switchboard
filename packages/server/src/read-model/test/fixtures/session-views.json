@@ -6085,6 +6085,318 @@
       ]
     }
   },
+  "codex thread permission": {
+    "rows": {
+      "controls": [
+        {
+          "label": "Stop session",
+          "message": {
+            "type": "action",
+            "action": {
+              "type": "stop",
+              "workItemId": 1
+            }
+          }
+        },
+        {
+          "label": "Mark done",
+          "message": {
+            "type": "action",
+            "action": {
+              "type": "mark-done",
+              "workItemId": 1
+            }
+          }
+        },
+        {
+          "label": "Snooze…",
+          "message": {
+            "type": "action",
+            "action": {
+              "type": "snooze",
+              "ticketId": 1
+            }
+          }
+        },
+        {
+          "label": "Add comment…",
+          "message": {
+            "type": "action",
+            "action": {
+              "type": "comment",
+              "workItemId": 1
+            }
+          }
+        },
+        {
+          "label": "Open in terminal",
+          "message": {
+            "type": "terminal",
+            "provider": "codex",
+            "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+            "cwd": "D:/git/app",
+            "name": "gh 7",
+            "shortId": null,
+            "active": false,
+            "execution": "app-server"
+          }
+        },
+        {
+          "label": "Delete",
+          "message": {
+            "type": "action",
+            "action": {
+              "type": "delete",
+              "workItemId": 1
+            }
+          },
+          "confirm": {
+            "question": "Delete gh 7?",
+            "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+            "action": "Delete"
+          }
+        },
+        {
+          "label": "History",
+          "message": {
+            "type": "history",
+            "ticketId": 1,
+            "key": "gh 7"
+          }
+        }
+      ],
+      "main": {
+        "label": "Open in terminal",
+        "title": "Open in terminal"
+      },
+      "terminal": {
+        "type": "terminal",
+        "provider": "codex",
+        "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "cwd": "D:/git/app",
+        "name": "gh 7",
+        "shortId": null,
+        "active": false,
+        "execution": "app-server"
+      },
+      "startPrompt": [],
+      "limit": []
+    },
+    "list": {
+      "rows": [
+        {
+          "key": "item:1",
+          "title": "Inbox badge",
+          "priority": null,
+          "time": {
+            "text": "0m",
+            "title": "Waiting since 2026-11-19 12:00 UTC"
+          },
+          "playbook": "dev:fix",
+          "ticket": "gh 7",
+          "source": "github",
+          "url": "https://example.com/acme/app/issues/7",
+          "mark": {
+            "kind": "permission",
+            "glyph": "",
+            "title": "Approve a permission"
+          },
+          "details": [
+            {
+              "text": "Approve a permission",
+              "title": null,
+              "tone": null
+            }
+          ],
+          "stripe": "warning",
+          "turn": "operator",
+          "dim": false,
+          "movable": false,
+          "window": {
+            "name": "gh-7-app-4beedd",
+            "title": "Inbox badge",
+            "folders": [
+              "D:/git/app"
+            ],
+            "file": "C:/w/gh-7-app-4beedd.code-workspace"
+          },
+          "open": {
+            "type": "session",
+            "sessionId": "s1",
+            "cwd": "D:/git/app",
+            "provider": "codex"
+          },
+          "terminal": {
+            "provider": "codex",
+            "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+            "cwd": "D:/git/app",
+            "args": [
+              "resume",
+              "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8"
+            ],
+            "name": "gh-7-app-4beedd-019a2b3c",
+            "title": "Inbox badge · sb:gh-7-app-4beedd-019a2b3c",
+            "handoff": null,
+            "active": false,
+            "execution": "app-server"
+          },
+          "controls": [
+            {
+              "id": "stop",
+              "label": "Stop session",
+              "glyph": "",
+              "action": {
+                "type": "stop",
+                "workItemId": 1
+              }
+            },
+            {
+              "id": "mark-done",
+              "label": "Mark done",
+              "glyph": "",
+              "action": {
+                "type": "mark-done",
+                "workItemId": 1
+              }
+            },
+            {
+              "id": "snooze",
+              "label": "Snooze…",
+              "glyph": "",
+              "action": {
+                "type": "snooze",
+                "ticketId": 1
+              }
+            },
+            {
+              "id": "comment",
+              "label": "Add comment…",
+              "glyph": "",
+              "action": {
+                "type": "comment",
+                "workItemId": 1
+              },
+              "input": {
+                "question": "Add comment",
+                "detail": "Shown on the work item only; it is not sent to the ticket.",
+                "field": "text",
+                "action": "Add"
+              }
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "glyph": "",
+              "action": {
+                "type": "delete",
+                "workItemId": 1
+              },
+              "confirm": {
+                "question": "Delete gh 7?",
+                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "action": "Delete"
+              }
+            }
+          ],
+          "main": "Open in terminal",
+          "mainGlyph": "",
+          "mainTitle": "Open in terminal",
+          "pastes": [],
+          "commands": [
+            {
+              "label": "History",
+              "glyph": "",
+              "command": {
+                "type": "history",
+                "ticketId": 1,
+                "key": "gh 7"
+              }
+            }
+          ],
+          "ticketNumber": "7",
+          "sourceKind": "github",
+          "search": "Inbox badge · gh 7 · dev:fix · Blocked on you",
+          "links": [],
+          "returned": 0,
+          "comment": null,
+          "band": null
+        }
+      ],
+      "held": [
+        {
+          "session": "s1",
+          "item": "gh 7 · Inbox badge",
+          "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+          "cwd": "D:/git/app",
+          "state": "waiting",
+          "idle": "0m",
+          "memory": "-",
+          "clients": 0,
+          "orphan": false,
+          "exited": false,
+          "terminal": null
+        }
+      ],
+      "open": {
+        "type": "session",
+        "sessionId": "s1",
+        "cwd": "D:/git/app",
+        "provider": "codex"
+      }
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "waiting",
+        "waitingFor": "permission",
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "waiting",
+        "waitingFor": "permission",
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": null,
+        "unread": true,
+        "shortId": "c5d6e7f8",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": null,
+      "entries": [
+        {
+          "text": "Session c5d6e7f8 started",
+          "shortId": "c5d6e7f8",
+          "links": []
+        }
+      ]
+    }
+  },
   "codex thread question": {
     "rows": {
       "controls": [

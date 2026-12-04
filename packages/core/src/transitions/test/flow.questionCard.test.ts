@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
 import { groupOf, holdsSlot, markOf, QUESTION_CARD, waitsOnQuestion } from '../../list/group.js';
+import { sessionViewOf } from '../../providers/provider.js';
+import { PROVIDERS } from '../../providers/test/providers.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
 
 /** Starts the action's session as a Code Mode session held in the terminal holder (PRD R93). */
@@ -27,9 +29,9 @@ function heldTask(h: Harness, playbook = 'dev:question'): string {
 
 const harness = (sessions: NonNullable<Parameters<typeof settings>[0]>['sessions'] = { codeMode: true }) => new Harness({ settings: settings({ sessions }), playbooks: playbooks(undefined, { 'dev:read': { description: 'Read it', template: 'Read {{ticket.title}}.' } }) });
 
-/** The row's view of the work item, as the list groups and marks it (PRD R27). */
+/** The row's view of the work item, as the list groups and marks it, with each session as its provider shows it (PRD R27). */
 function row(h: Harness) {
-  return { ...h.item(1), sessions: h.store.sessions.sessionsFor(1), triage: null, approvalSends: false };
+  return { ...h.item(1), sessions: h.store.sessions.sessionsFor(1).map((session) => ({ ...session, view: sessionViewOf(PROVIDERS, session) })), triage: null, approvalSends: false };
 }
 
 describe('a turn that ends with an unanswered question card (PRD R103)', () => {

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Exec, ExecResult } from '../../exec.js';
 import type { Marker } from '../../hooks/hooks.js';
 import { entryFor, observe, observeForks, readRoster, rosterState } from '../roster.js';
-import { PERMISSION_PROMPT } from '@switchboard/core';
+import { PERMISSION_PROMPT } from '../../view.js';
 import type { RosterEntry } from '../roster.js';
 
 const AGENTS = readFileSync(join(import.meta.dirname, 'fixtures', 'agents.json'), 'utf8');

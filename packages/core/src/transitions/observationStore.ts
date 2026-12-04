@@ -4,7 +4,7 @@ import type { WorkQueries } from '../db/work.js';
 import type { ApprovalState, LimitReading, Session, WorkItem } from '../model.js';
 import type { StatusPatch } from './domain.js';
 import { adoptIdentity, holdingOf, idleRelease, LIMIT_GAVE_UP, LIMIT_SKIPPED, limitAttempted, limitFound, listedSession, observeState, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from './observation.js';
-import type { ObservationEvent, ObservedSession, SessionChanges, SessionHolding, SessionStep, StateRecords } from './observation.js';
+import type { FlowView, ObservationEvent, ObservedSession, SessionChanges, SessionHolding, SessionStep, StateRecords } from './observation.js';
 import type { ObservedFact, SessionObservation } from './sessionHistory.js';
 import { givesUp, waitsOnLimit } from './limit.js';
 
@@ -16,8 +16,8 @@ export interface ObservationStore {
 
 /** What the loads read besides the store. */
 export interface ObservationContext {
-  /** How the session's provider holds it (ProviderSessionView). */
-  view(session: Session): SessionHolding;
+  /** How the session's provider holds it and what the session waits on (ProviderSessionView). */
+  view(session: Session): FlowView;
   /** Whether the session's conversation holds a question card no message has answered yet (PRD R103). */
   questionCard(sessionId: string): boolean;
   /** `sessions.installHooks`. */
@@ -50,6 +50,7 @@ function stateRecords(store: ObservationStore, context: ObservationContext, sess
   return {
     session,
     holding: holdingOf(context.view, session),
+    waitsOn: context.view(session).waitsOn,
     item,
     approval: item === null ? null : store.work.approval(item.id),
     doneCheck: store.sessions.doneCheck(session.id),

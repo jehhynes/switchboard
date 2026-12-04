@@ -10,7 +10,9 @@ import { LINK_KINDS } from '../../test/linkKinds.js';
 const zone = process.env['TZ'];
 process.env['TZ'] = 'America/New_York';
 
-const { PERMISSION_PROMPT, sessionViewOf, START_PROMPT, Store } = await import('@switchboard/core');
+const { sessionViewOf, Store } = await import('@switchboard/core');
+const { PERMISSION_PROMPT, START_PROMPT } = await import('@switchboard/claude');
+const { PERMISSION_PROMPT: CODEX_APPROVAL } = await import('@switchboard/codex');
 const { sessionView, stateView } = await import('../../conversation/conversation.js');
 const { listView, openOf } = await import('../listView.js');
 const { historyView, sessionOpen } = await import('../history.js');
@@ -54,6 +56,7 @@ const VARIANTS: Record<string, { status: WorkItemStatus; session: Partial<Sessio
   'codex thread running': { status: 'running', session: { provider: 'codex', execution: 'app-server', nativeSessionId: THREAD, shortId: THREAD } },
   'codex thread starting': { status: 'running', session: { provider: 'codex', execution: 'app-server', nativeSessionId: THREAD, shortId: null, state: 'starting' } },
   'codex no thread starting': { status: 'running', session: { provider: 'codex', execution: 'app-server', nativeSessionId: null, shortId: null, state: 'starting' } },
+  'codex thread permission': { status: 'running', session: { provider: 'codex', execution: 'app-server', nativeSessionId: THREAD, shortId: THREAD, state: 'waiting', stateDetail: CODEX_APPROVAL } },
   'codex thread question': { status: 'running', session: { provider: 'codex', execution: 'app-server', nativeSessionId: THREAD, shortId: THREAD, state: 'waiting' } },
   'codex thread released': { status: 'running', session: { provider: 'codex', execution: 'app-server', nativeSessionId: THREAD, shortId: THREAD, state: 'idle', released: true } },
   'codex thread limit': { status: 'running', session: { provider: 'codex', execution: 'app-server', nativeSessionId: THREAD, shortId: THREAD, state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...LIMIT, cli: false } } },

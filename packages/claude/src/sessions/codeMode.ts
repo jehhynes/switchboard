@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { ARTIFACTS_ENV, artifactsDir, START_PROMPT } from '@switchboard/core';
+import { ARTIFACTS_ENV, artifactsDir } from '@switchboard/core';
 import { PERMISSION_MODES } from '../settings.js';
 import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, PermissionMode, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult } from '@switchboard/core';
 import { HolderError, killTree, processTable } from '@switchboard/holder';
@@ -12,6 +12,7 @@ import type { Marker } from '../hooks/hooks.js';
 import { readMarkers } from '../hooks/install.js';
 import { claudeNotFound, failureOf } from '../exec.js';
 import { conversationRules } from './conversationRules.js';
+import { START_PROMPT } from '../view.js';
 
 /** The line Claude prints under its banner when Code Mode is on, the start's positive evidence (mechanics M63). */
 export const CODE_MODE_ON = 'Code Mode (experimental) is on';
@@ -598,7 +599,7 @@ export class CodeModeRunner implements SessionRunner {
         // A holder read that failed says nothing about the session; it is tried again until the deadline.
         unread = verdict.unread;
       } else if (verdict !== null) {
-        return 'error' in verdict ? verdict : { shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, ...(verdict.startPrompt ? { startPrompt: true as const } : {}) };
+        return 'error' in verdict ? verdict : { shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, ...(verdict.startPrompt ? { startPrompt: START_PROMPT } : {}) };
       }
 
       if (this.deps.now() - startedAt >= CODE_MODE_START_MS) {
@@ -935,7 +936,7 @@ export class CodeModeRunner implements SessionRunner {
           return { sessionId: session.id, failed: verdict.error };
         }
 
-        return { sessionId: session.id, started: { shortId: session.nativeSessionId.slice(0, 8), nativeSessionId: session.nativeSessionId, ...(verdict.startPrompt ? { startPrompt: true as const } : {}) } };
+        return { sessionId: session.id, started: { shortId: session.nativeSessionId.slice(0, 8), nativeSessionId: session.nativeSessionId, ...(verdict.startPrompt ? { startPrompt: START_PROMPT } : {}) } };
       }),
     );
   }

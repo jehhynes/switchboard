@@ -2,9 +2,9 @@ import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpa
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, sessionViewOf, Store } from '@switchboard/core';
+import { backgroundDetail, CONVERSATION_RETENTION, sessionViewOf, Store } from '@switchboard/core';
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
-import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
+import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/claude';
 import { ConversationService, refusal, sessionView, typedText } from '../conversation.js';
 import { Activity } from '../../activity.js';
 import type { ConversationServiceDeps } from '../conversation.js';

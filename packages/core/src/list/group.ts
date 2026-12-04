@@ -1,26 +1,11 @@
 import type { DoneCheck, DoneReason, Session, Triage, WorkItem } from '../model.js';
+import type { ProviderSessionView } from '../providers/provider.js';
 import { SETUP_AT_LIMIT, waitsOnLimit } from '../transitions/limit.js';
 
 // Imports only types and `limit.ts`, which imports only types, so the web page and the Chrome extension can bundle it for a browser through `@switchboard/core/group`.
 
 /** The list's groups (PRD R27): Blocked on you, Ready for review, In progress, Unstarted and Done; Snoozed is the list's own. */
 export type Group = 'blocked' | 'review' | 'progress' | 'unstarted' | 'done';
-
-/** The state detail of a `waiting` Claude session that waits on a prompt before it starts, such as approving the project's MCP servers (PRD R41). */
-export const START_PROMPT = 'start-prompt';
-
-/** A session waiting on a prompt before it starts, which the operator answers by attaching to it (PRD R41). */
-export function waitsToStart(session: Pick<Session, 'state' | 'stateDetail'> | null): boolean {
-  return session !== null && session.state === 'waiting' && session.stateDetail === START_PROMPT;
-}
-
-/** The state detail of a `waiting` Claude session that waits on a permission prompt for a tool call, not on a question (PRD R70). */
-export const PERMISSION_PROMPT = 'permission-prompt';
-
-/** A session waiting on a permission prompt, which stopping it would drop, so the operator answers it by attaching to it (PRD R70). */
-export function waitsOnPermission(session: { state: Session['state']; stateDetail?: string | null } | null): boolean {
-  return session !== null && session.state === 'waiting' && session.stateDetail === PERMISSION_PROMPT;
-}
 
 /** The state detail of a `running` Claude session whose turn ended while background tasks run; a count of each kind follows it. */
 export const BACKGROUND_DETAIL = 'turn ended with background tasks';
@@ -100,7 +85,7 @@ export function waitsOnCard(session: { state: Session['state']; stateDetail?: st
   return session != null && session.state === 'idle' && session.stateDetail === QUESTION_CARD;
 }
 
-/** `triage` is the work item's latest triage, or null when it has none. A caller without `stateDetail` gets no permission mark. */
+/** `triage` is the work item's latest triage, or null when it has none. */
 type Grouped = Pick<WorkItem, 'status' | 'readyAt'> & { sessions: (Pick<Session, 'state' | 'outcome' | 'promptless' | 'rateLimit'> & { stateDetail?: string | null })[]; triage: Pick<Triage, 'error'> | null };
 
 /** Standalone sessions remain open while their session waits for another message. */
@@ -375,15 +360,21 @@ export function sessionIcon(state: Session['state'] | null | undefined, waitingF
   }
 }
 
-/** The work item's mark, or null for an Unstarted item that is not triaging, failed or queued, which shows its priority instead. A snoozed item has its group's mark. */
-export function markOf(item: Grouped & Pick<WorkItem, 'doneReason'> & { approvalSends: boolean }): Mark | null {
+/** A session with what its provider says it waits on. */
+type Viewed = Pick<Session, 'state'> & { view: Pick<ProviderSessionView, 'waitsOn'> };
+
+/**
+ * The work item's mark, or null for an Unstarted item that is not triaging, failed or queued, which shows its priority instead. A snoozed item has
+ * its group's mark.
+ */
+export function markOf(item: Grouped & Pick<WorkItem, 'doneReason'> & { approvalSends: boolean; sessions: Viewed[] }): Mark | null {
   switch (groupOf(item)) {
     case 'blocked':
     case 'review':
     case 'progress':
       // A question the session waits on comes before an approval it reported earlier.
       if (waitsOnQuestion(item)) {
-        return waitsOnPermission(activeSession(item)) ? 'permission' : 'question';
+        return activeSession<Viewed>(item)?.view.waitsOn === 'permission' ? 'permission' : 'question';
       }
 
       if (item.status === 'failed' || item.status === 'blocked') {

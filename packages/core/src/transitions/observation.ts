@@ -1,4 +1,4 @@
-import { awaitsRecheck, QUESTION_CARD, waitsOnCard, waitsToStart } from '../list/group.js';
+import { awaitsRecheck, QUESTION_CARD, waitsOnCard } from '../list/group.js';
 import type { Approval, DoneCheck, LimitReading, Session, SessionState, WorkItem } from '../model.js';
 import type { ProviderSessionView } from '../providers/provider.js';
 import { returnsToApproval } from './approval.js';
@@ -69,6 +69,9 @@ export type ObservationEvent =
 /** What the flow knows of how a session's provider holds it (ProviderSessionView). */
 export type SessionHolding = Pick<ProviderSessionView, 'held' | 'keptBetweenTurns' | 'needsHooks'>;
 
+/** What the flow reads of a session's provider view: how it holds the session, and what the session waits on. */
+export type FlowView = SessionHolding & Pick<ProviderSessionView, 'waitsOn'>;
+
 /** How the provider holds the session's process while it runs, whatever its state now: an ended session is judged as if it ran. */
 export function holdingOf(view: (session: Session) => SessionHolding, session: Session): SessionHolding {
   return view(session.state === 'ended' ? { ...session, state: 'idle' } : session);
@@ -122,6 +125,8 @@ const restoreApproval = (item: WorkItem, cause: string | null): SessionStep => s
 export interface StateRecords {
   session: Session;
   holding: SessionHolding;
+  /** What the session waits on, as its provider reads it. */
+  waitsOn: ProviderSessionView['waitsOn'];
   /** The session's work item when the session is its latest and it is not done (PRD R45). */
   item: WorkItem | null;
   approval: Pick<Approval, 'state'> | null;
@@ -253,7 +258,7 @@ function setupState({ item, holding, worktree }: StateRecords, session: Session,
 export function stateObserved(records: StateRecords, event: Extract<ObservationEvent, { type: 'state-observed' }>, now: number): SessionChanges {
   const { session } = records;
 
-  if (session.state === 'starting' || session.state === 'ended' || waitsToStart(session)) {
+  if (session.state === 'starting' || session.state === 'ended' || records.waitsOn === 'start-prompt') {
     return NONE;
   }
 

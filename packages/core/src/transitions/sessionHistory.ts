@@ -1,12 +1,13 @@
 import type { HistoryLine } from './historyLine.js';
-import { MARK_ICONS, PERMISSION_PROMPT, START_PROMPT } from '../list/group.js';
+import { MARK_ICONS } from '../list/group.js';
+import type { WaitKind } from '../providers/provider.js';
 import type { SessionState } from '../model.js';
 import { timeAt } from '../time.js';
 
 // The facts a session's start, stop, usage limit and observed state record and their History entries, kept apart from the flow so History's
 // formatters import no settings or flow code.
 
-/** A usage limit as History keeps it: its reset, and whether Claude Code waits for it itself (architecture.md § Rate limits). */
+/** A usage limit as History keeps it: its reset, and whether the session's CLI waits for it itself (architecture.md § Rate limits). */
 export interface LimitFact {
   resetsAt: number | null;
   cli: boolean;
@@ -45,19 +46,32 @@ export interface ObservedFact {
   sessions: SessionObservation[];
 }
 
-/** How the entry names the event's session: `session abc12345`, or `the session` before it has a short ID, and its mode, such as ` in Code Mode`. */
+/**
+ * How the entry names the event's session: `session abc12345`, or `the session` before it has a short ID, and its mode, such as ` in Code Mode`;
+ * and who continues it after a usage limit its CLI waits for, in its provider's words (`ProviderSessionView.limitContinues`).
+ */
 export interface SessionNames {
   name: string;
   mode: string;
+  limitContinues: string | null;
+}
+
+/** How an observed fact's entry reads a session: its name as it was at the event, and its provider's view with a state detail it gave. */
+export interface ObservedSessions {
+  name(sessionId: string): string;
+  /** What the session waited on with `detail`; null when its provider is not known. */
+  waitsOn(sessionId: string, detail: string | null): WaitKind | null;
+  /** `ProviderSessionView.limitContinues`; null when its provider is not known. */
+  limitContinues(sessionId: string): string | null;
 }
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** A usage limit's reset and whether Claude Code waits for it itself, worded against `now` (architecture.md § Rate limits). */
-export function limitText(limit: Partial<LimitFact>, now: number): string {
+/** A usage limit's reset, and `continues`, who continues the session when its CLI waits for it itself, worded against `now` (architecture.md § Rate limits). */
+export function limitText(limit: Partial<LimitFact>, continues: string | null, now: number): string {
   const reset = typeof limit.resetsAt === 'number' ? `Resets ${timeAt(limit.resetsAt, now)}` : 'No reset time given';
 
-  return limit.cli === true ? `${reset}; Claude Code continues on its own` : reset;
+  return limit.cli === true && continues !== null ? `${reset}; ${continues}` : reset;
 }
 
 /** A session fact's History entry; `now` words a limit's reset. */
@@ -78,7 +92,7 @@ export function sessionLine(fact: SessionFact, session: SessionNames, now: numbe
     case 'held-resumed':
       return { category: 'session', icon: 'terminal', text: `${capital(name)} resumed as a held session`, says: ['state', 'released', 'endedAt'] };
     case 'limit-found':
-      return { category: 'session', icon: MARK_ICONS.limited, text: `${capital(name)} stopped at a usage limit`, detail: limitText(fact.limit, now), tone: 'warning' };
+      return { category: 'session', icon: MARK_ICONS.limited, text: `${capital(name)} stopped at a usage limit`, detail: limitText(fact.limit, session.limitContinues, now), tone: 'warning' };
     case 'limit-attempted':
       return fact.error === null
         ? { category: 'session', icon: 'debug-continue', text: `Switchboard sent continue to ${name} after its usage limit`, detail: `Attempt ${fact.attempt}` }
@@ -99,9 +113,9 @@ const STATE_TEXTS: Partial<Record<SessionState, { text: string; icon: string }>>
 
 /**
  * The entry of an observed fact for the work item `workItemId`, from the first session of it the fact changed, or null when it changed none;
- * `sessionName` names a session as it was at the event, and `now` words a limit's reset.
+ * `sessions` reads a session, and `now` words a limit's reset.
  */
-export function observedLine(fact: ObservedFact, workItemId: number | null, sessionName: (sessionId: string) => string, now: number): HistoryLine | null {
+export function observedLine(fact: ObservedFact, workItemId: number | null, sessions: ObservedSessions, now: number): HistoryLine | null {
   const seen = fact.sessions.find((session) => session.workItemId === workItemId);
 
   if (seen === undefined) {
@@ -113,24 +127,26 @@ export function observedLine(fact: ObservedFact, workItemId: number | null, sess
     return { category: 'session', icon: 'repo-forked', text: `The session continues in fork ${seen.shortId}`, detail: `Session ${seen.retired} is retired.`, says: ['nativeSessionId', 'shortId'] };
   }
 
-  const name = capital(sessionName(seen.sessionId));
+  const name = capital(sessions.name(seen.sessionId));
   const state = seen.state[1];
   // The detail the session gave with its state, when it changed.
   const said = seen.detail?.[1] ?? null;
   const says = ['state', 'stateDetail'];
 
   // A waiting session's detail names what it waits on, not text to show (PRD R41, R70).
-  if (state === 'waiting' && said === START_PROMPT) {
+  const waits = state === 'waiting' ? sessions.waitsOn(seen.sessionId, said) : null;
+
+  if (waits === 'start-prompt') {
     return { category: 'session', icon: 'question', text: `${name} is waiting on a prompt before it starts`, detail: null, says };
   }
 
-  if (state === 'waiting' && said === PERMISSION_PROMPT) {
+  if (waits === 'permission') {
     return { category: 'session', icon: 'shield', text: `${name} is waiting on a permission prompt`, detail: null, says };
   }
 
   // A turn that ended at a usage or rate limit waits for its reset, so it is a warning, not a failure (architecture.md § Rate limits).
   if (fact.from === 'marker' && (fact.limit !== null || (state === 'failed' && said === 'rate_limit'))) {
-    return { category: 'session', icon: MARK_ICONS.limited, text: `${name} stopped at a usage limit`, detail: limitText(fact.limit ?? {}, now), tone: 'warning', says };
+    return { category: 'session', icon: MARK_ICONS.limited, text: `${name} stopped at a usage limit`, detail: limitText(fact.limit ?? {}, sessions.limitContinues(seen.sessionId), now), tone: 'warning', says };
   }
 
   const known = STATE_TEXTS[state];

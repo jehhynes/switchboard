@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { groupOf, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/core/group';
+import { PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
+import { PERMISSION_PROMPT as CODEX_APPROVAL } from '@switchboard/codex';
+import { groupOf } from '@switchboard/core/group';
 import { SETUP_AT_LIMIT } from '@switchboard/core/limit';
 import {
   clockOf,
@@ -228,6 +230,10 @@ describe('Codex sessions (PRD R22)', () => {
     expect(terminal(item(7, { sessions: [codex()] }))).toBeNull();
     expect(terminal(item(7, { sessions: [codex({ state: 'ended' })] }))).toEqual({ type: 'terminal', provider: 'codex', sessionId: 'thread-1', cwd: 'D:/git/widgets', name: 'gh 107', shortId: null, active: false });
     expect(terminal(item(7, { sessions: [codex({ state: 'idle', released: true })] }))).toMatchObject({ provider: 'codex', active: true });
+  });
+
+  it("shows no terminal prompt, and none of Claude's words, while an app-server thread waits on an approval, which the page's card answers", () => {
+    expect(startPromptText(item(7, { status: 'running', sessions: [codex({ execution: 'app-server', state: 'waiting', stateDetail: CODEX_APPROVAL })] }))).toEqual([]);
   });
 });
 

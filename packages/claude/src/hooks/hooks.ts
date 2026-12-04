@@ -1,5 +1,6 @@
 import type { LiveState } from '@switchboard/core';
-import { BACKGROUND_DETAIL, backgroundDetail, NODE_NAME, PERMISSION_PROMPT, scriptFolder } from '@switchboard/core';
+import { BACKGROUND_DETAIL, backgroundDetail, NODE_NAME, scriptFolder } from '@switchboard/core';
+import { PERMISSION_PROMPT } from '../view.js';
 
 export { BACKGROUND_DETAIL };
 

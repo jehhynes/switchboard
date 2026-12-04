@@ -14,7 +14,7 @@ import { reportLine } from '../reports/reports.js';
 import type { ReportFact, ReportTool } from '../reports/reports.js';
 import { observedLine, sessionLine } from './sessionHistory.js';
 export { limitText } from './sessionHistory.js';
-import type { ObservedFact, SessionFact, SessionNames } from './sessionHistory.js';
+import type { ObservedFact, ObservedSessions, SessionFact, SessionNames } from './sessionHistory.js';
 export type { SessionObservation } from './sessionHistory.js';
 import { triageLine } from './triage.js';
 import type { TriageFact } from './triage.js';
@@ -27,7 +27,8 @@ export type HistoryFact = OperatorActionFact | AssignmentFact | TriageFact | Rep
 
 /**
  * What a formatter reads besides its fact: the ticket whose History shows it and the work item of the entry, null for the ticket's own; the
- * time other times are worded against; the report tools; how the entry names the event's session, and any session; and how it names a ticket.
+ * time other times are worded against; the report tools; how the entry names the event's session, and reads any session; and how it names a
+ * ticket.
  */
 export interface FactContext {
   ticketId: number;
@@ -35,7 +36,7 @@ export interface FactContext {
   now: number;
   reports: Registry<ReportTool>;
   session: SessionNames;
-  sessionName: (sessionId: string) => string;
+  sessions: ObservedSessions;
   key: TicketKey;
 }
 
@@ -82,7 +83,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'limit-skipped':
       return sessionLine(fact, context.session, context.now);
     case 'observed':
-      return observedLine(fact, context.workItemId, context.sessionName, context.now);
+      return observedLine(fact, context.workItemId, context.sessions, context.now);
     case 'snooze-ended':
     case 'worktree-found':
     case 'schedule-removed':

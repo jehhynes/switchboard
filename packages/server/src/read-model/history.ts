@@ -2,7 +2,7 @@
 // bundle can import it through `@switchboard/server/history`. Events with a typed fact are worded by the fact's formatter (target-architecture.md
 // § 4.3), and so are events logged before facts, or refused, whose type records one now (`loggedFact`); the switches below word the rest, and
 // the changes, from their type, detail and changes.
-import type { ConversationState, HistoryCategory, HistoryChange, HistoryEvent, HistoryFact, HistoryLine, Session, ProviderSessionView, SessionObservation, SessionState, TicketHistory, WorkItemStatus } from '@switchboard/core';
+import type { ConversationState, HistoryCategory, HistoryChange, HistoryEvent, HistoryFact, HistoryLine, Session, ProviderSessionView, SessionObservation, SessionState, TicketHistory, WaitKind, WorkItemStatus } from '@switchboard/core';
 import { factLine } from '@switchboard/core/facts';
 import { isAdhocSource, isScheduleSource } from '@switchboard/core/builtInSources';
 import { adhocLabel, DONE_WORDS } from '@switchboard/core/group';
@@ -372,6 +372,20 @@ class Builder {
     return mode === null ? '' : ` in ${mode}`;
   }
 
+  /** What the session waited on with `detail`, as its provider reads it. */
+  waitsOn(sessionId: string, detail: string | null): WaitKind | null {
+    const session = this.sessions.get(sessionId);
+
+    return session === undefined ? null : this.providers.view({ ...session, state: 'waiting', stateDetail: detail }).waitsOn;
+  }
+
+  /** Who continues the session after a usage limit its CLI waits for, in its provider's words. */
+  limitContinues(sessionId: string | null): string | null {
+    const session = sessionId === null ? undefined : this.sessions.get(sessionId);
+
+    return session === undefined ? null : this.providers.view(session).limitContinues;
+  }
+
   /** `session abc12345`, or `the session` before it has a short ID. */
   sessionName(sessionId: string | null): string {
     const id = this.shortId(sessionId);
@@ -390,7 +404,7 @@ class Builder {
     const name = this.providers.label(session.provider);
 
     return shown.terminal === 'attach'
-      ? [{ label: 'Open in terminal', icon: 'terminal', title: `Attach to ${shown.mode !== null && session.registered !== true ? `${shown.mode} ` : ''}${this.sessionName(sessionId)} in a terminal`, open }]
+      ? [{ label: 'Open in terminal', icon: 'terminal', title: `Attach to ${shown.attachMode !== null ? `${shown.attachMode} ` : ''}${this.sessionName(sessionId)} in a terminal`, open }]
       : [{ label: `Open in ${name}`, icon: 'comment-discussion', title: `Open ${this.sessionName(sessionId)} in ${name}`, open }];
   }
 
@@ -692,8 +706,8 @@ class Builder {
       // Against the clock, as `timeText` words the times of events without a fact.
       now: Date.now(),
       reports: this.reports,
-      session: { name: this.sessionName(event.sessionId), mode: this.sessionMode(event.sessionId) },
-      sessionName: (sessionId) => this.sessionName(sessionId),
+      session: { name: this.sessionName(event.sessionId), mode: this.sessionMode(event.sessionId), limitContinues: this.limitContinues(event.sessionId) },
+      sessions: { name: (sessionId) => this.sessionName(sessionId), waitsOn: (sessionId, detail) => this.waitsOn(sessionId, detail), limitContinues: (sessionId) => this.limitContinues(sessionId) },
       key: (ticket) => shownKey(ticket, undefined),
     });
 

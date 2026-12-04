@@ -1,4 +1,4 @@
-import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, ownPrompt, retries, reviewOrder, triageLabel, turnOf, waitsOnPermission, waitsOnQuestion, waitsToStart } from '@switchboard/core/group';
+import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, ownPrompt, retries, reviewOrder, triageLabel, turnOf, waitsOnQuestion } from '@switchboard/core/group';
 import type { FlowEvent, TicketBlocker } from '@switchboard/core';
 import { folderKey, isAdhocSource, isScheduleSource } from '@switchboard/core/builtInSources';
 import type { RowActionId } from '@switchboard/core/rowRoutes';
@@ -153,7 +153,7 @@ export function mainTitle(item: WorkItemView, control: Control): string {
 
   const latest = item.sessions.at(-1);
 
-  return control.icon === 'terminal' && latest?.view.terminal === 'attach' ? `${control.label}: attaches to the ${latest.view.mode === null || latest.registered === true ? 'session in the terminal holder' : `${latest.view.mode} session`}` : control.label;
+  return control.icon === 'terminal' && latest?.view.terminal === 'attach' ? `${control.label}: attaches to the ${latest.view.attachMode === null ? 'session in the terminal holder' : `${latest.view.attachMode} session`}` : control.label;
 }
 
 /** The controls that apply to a work item (PRD R27). */
@@ -333,7 +333,7 @@ export function isStoppableSession(session: ShownSession | null): session is Sho
  * any wait of a session the server holds (PRD R95).
  */
 function waitsInTerminal(session: ShownSession | null): boolean {
-  return waitsToStart(session) || waitsOnPermission(session) || (session?.view.held === true && session.state === 'waiting');
+  return session?.view.waitsOn === 'start-prompt' || session?.view.waitsOn === 'permission' || (session?.view.held === true && session.state === 'waiting');
 }
 
 /**
@@ -599,20 +599,21 @@ export function shownNumber(ticket: { source: string; sourceKey: string; repoRoo
   return qualified[1] === (keys.defaultRepositories[ticket.source] ?? '') ? qualified[2]! : null;
 }
 
-/** The prompt a session waits on before it starts (PRD R41), or a held session's permission prompt (PRD R70), for line 3. */
+/** The prompt a session waits on in its terminal before it starts (PRD R41), or a held session's permission prompt there (PRD R70), for line 3. */
 export function startPromptText(item: WorkItemView): { text: string; title: string }[] {
   const session = activeSession(item);
-  // Tooltips name the session's mode, such as Code Mode, which the row does not show (PRD R22).
-  const mode = session?.view.mode ?? null;
+  const asks = session?.view.asks ?? null;
 
-  if (waitsToStart(session)) {
-    const before = mode !== null ? `Claude asks before the ${mode} session starts, such as to trust the folder.` : "Claude asks before the session starts, such as to approve the project's MCP servers.";
-
-    return [{ text: 'Waits for you in its terminal before starting', title: `${before} Open in terminal to answer it.` }];
+  if (session === null || asks === null) {
+    return [];
   }
 
-  return isStoppableSession(session) && waitsOnPermission(session)
-    ? [{ text: 'Waits for your permission in its terminal', title: `Claude asks to approve a tool call${mode !== null ? ` in the ${mode} session` : ''}. Open in terminal to answer it; stopping the session would drop the prompt.` }]
+  if (session.view.waitsOn === 'start-prompt') {
+    return [{ text: 'Waits for you in its terminal before starting', title: `${asks} Open in terminal to answer it.` }];
+  }
+
+  return isStoppableSession(session) && session.view.waitsOn === 'permission'
+    ? [{ text: 'Waits for your permission in its terminal', title: `${asks} Open in terminal to answer it; stopping the session would drop the prompt.` }]
     : [];
 }
 
@@ -649,7 +650,7 @@ export function limitTime(at: number, now: number | null, full = false): string 
 
 /**
  * Line 3's limit text for a work item whose latest session stopped at a usage or rate limit (architecture.md § Rate limits): when it resumes, the
- * reset Claude Code waits for itself, else the server's next attempt; for a session the operator continues, when the limit resets.
+ * reset its CLI waits for itself, else the server's next attempt; for a session the operator continues, when the limit resets.
  */
 export function limitTexts(item: WorkItemView, now: number): { text: string; title: string }[] {
   const session = item.sessions.at(-1);
@@ -675,8 +676,8 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
 
   const attempts = limit.attempts === 0 ? [] : [`Switchboard sent continue ${limit.attempts} ${limit.attempts === 1 ? 'time' : 'times'}.`];
 
-  if (limit.cli && limit.resetsAt !== null && limit.attempts === 0) {
-    return [{ text: `${limitWord(limit)} · resumes ${limitTime(limit.resetsAt, now)}`, title: [...lines, `Claude Code continues on its own after the reset; Switchboard continues it at ${limitTime(limit.nextAt, now)} if it has not.`].join('\n') }];
+  if (limit.cli && session.view.limitContinues !== null && limit.resetsAt !== null && limit.attempts === 0) {
+    return [{ text: `${limitWord(limit)} · resumes ${limitTime(limit.resetsAt, now)}`, title: [...lines, `${session.view.limitContinues} after the reset; Switchboard continues it at ${limitTime(limit.nextAt, now)} if it has not.`].join('\n') }];
   }
 
   const verb = limit.resetsAt === null || limit.attempts > 0 ? 'retries' : 'resumes';
