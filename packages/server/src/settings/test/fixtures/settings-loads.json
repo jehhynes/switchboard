@@ -992,7 +992,6 @@
           "workdir": "worktree",
           "reports": [],
           "approvalSends": false,
-          "rates": false,
           "returnOf": [],
           "focus": null,
           "template": "Work on {{ticket.title}}"
@@ -1009,7 +1008,6 @@
           "workdir": "worktree",
           "reports": [],
           "approvalSends": false,
-          "rates": false,
           "returnOf": [],
           "focus": null,
           "template": "Work on {{ticket.title}}"
@@ -1026,7 +1024,6 @@
           "workdir": "worktree",
           "reports": [],
           "approvalSends": false,
-          "rates": false,
           "returnOf": [],
           "focus": null,
           "template": "Work on {{ticket.title}}"
@@ -1043,7 +1040,6 @@
           "workdir": "worktree",
           "reports": [],
           "approvalSends": false,
-          "rates": false,
           "returnOf": [],
           "focus": null,
           "template": "Work on {{ticket.title}}"
@@ -1052,17 +1048,7 @@
           "name": "dev:triage-codex-manual",
           "description": "Triage",
           "kind": "triage",
-          "autoStart": false,
-          "requiresWorktree": false,
-          "provider": "codex",
-          "permissionMode": "manual",
-          "model": null,
-          "workdir": "worktree",
-          "reports": [],
-          "approvalSends": false,
           "rates": false,
-          "returnOf": [],
-          "focus": null,
           "template": "Choose"
         }
       ],
@@ -1190,7 +1176,6 @@
           "workdir": "worktree",
           "reports": [],
           "approvalSends": false,
-          "rates": false,
           "returnOf": [],
           "focus": null,
           "template": "Work on {{ticket.title}}"
@@ -1207,7 +1192,6 @@
           "workdir": "worktree",
           "reports": [],
           "approvalSends": false,
-          "rates": false,
           "returnOf": [],
           "focus": null,
           "template": "Work on {{ticket.title}}"
@@ -1216,17 +1200,7 @@
           "name": "dev:triage-manual",
           "description": "Triage",
           "kind": "triage",
-          "autoStart": false,
-          "requiresWorktree": false,
-          "provider": null,
-          "permissionMode": "manual",
-          "model": null,
-          "workdir": "worktree",
-          "reports": [],
-          "approvalSends": false,
           "rates": false,
-          "returnOf": [],
-          "focus": null,
           "template": "Choose"
         }
       ],

@@ -4,7 +4,7 @@ import type { ProviderDeclarations, ProviderDescriptor, ProviderSessionView, Sou
  * inputs, so the server can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
 import type { Approval, Comment, ConversationState, Link, Paste, Playbook, Provider, PullRequestStatus, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
-import { builtInSource, effectiveFocus, defaultRepository, itemProvider, playbookChoices, queuedItem, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
+import { builtInSource, effectiveFocus, defaultRepository, itemProvider, playbookChoices, queuedItem, taskPlaybook, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
 import type { HeldSession, HolderState } from '../sessions/held.js';
 import { doneSince } from './rows.js';
 import type { RepoKeys } from './rows.js';
@@ -163,7 +163,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
       return 0;
     }
 
-    const counted = new Set([playbook, ...(playbooks.get(playbook)?.returnOf ?? [])]);
+    const counted = new Set([playbook, ...(taskPlaybook(playbooks, playbook)?.returnOf ?? [])]);
 
     return items.filter((item) => item.playbook !== null && counted.has(item.playbook) && started(item)).length;
   };
@@ -191,7 +191,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
         returned: returned(store.work.workItemsForTicket(item.ticketId).filter((other) => other.id < item.id), item.playbook, ticket),
         parent: item.parentId === null ? null : store.work.ticket(store.work.workItem(item.parentId)!.ticketId),
         moved: ticket.adhocKey !== null && store.work.workItemsForTicket(item.ticketId)[0]?.id === item.id,
-        approvalSends: item.playbook !== null && playbooks.get(item.playbook)?.approvalSends === true,
+        approvalSends: taskPlaybook(playbooks, item.playbook)?.approvalSends === true,
         waits: item.status === 'queued' ? queueWaits(queue, queuedItem(store, item, itemProvider(settings, playbooks, item)), inputs.now) : [],
         reopenable: reopenRefusal(item, store.work.workItemsForTicket(item.ticketId), ticket) === null,
         playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, playbooks) : [],

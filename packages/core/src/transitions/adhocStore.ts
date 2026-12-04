@@ -6,7 +6,7 @@ import type { Applied, SourceCommands } from './domain.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 import type { Session, Ticket, WorkItem } from '../model.js';
-import type { Playbook } from '../settings/playbook.js';
+import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
 import type { Provider } from '../settings/settings.js';
 
 /** What the ad-hoc source's transitions read and write. */
@@ -116,7 +116,7 @@ export function applyRegister(store: AdhocStore, event: RegisterEvent, reports: 
 export interface MoveContext {
   playbooks: ReadonlyMap<string, Playbook>;
   namespace(source: string): string;
-  reports(playbook: Playbook, session: Session): string[];
+  reports(playbook: TaskPlaybook, session: Session): string[];
 }
 
 function moveRecords(store: AdhocStore, context: MoveContext, event: TicketEvent): MoveRecords | null {
@@ -140,7 +140,7 @@ function moveRecords(store: AdhocStore, context: MoveContext, event: TicketEvent
     latest: store.sessions.sessionsFor(item.id).at(-1)?.id === session.id,
     playbook,
     namespace: context.namespace(event.source),
-    playbookReports: session.external && playbook !== null ? context.reports(playbook, session) : null,
+    playbookReports: session.external && playbook?.kind === 'task' ? context.reports(playbook, session) : null,
     existing: existing === null ? null : { id: existing.id, bare: bare(existing) },
   };
 }

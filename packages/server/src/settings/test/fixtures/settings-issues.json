@@ -3312,7 +3312,6 @@
           "workdir": "worktree",
           "reports": [],
           "approvalSends": false,
-          "rates": false,
           "returnOf": [],
           "focus": null,
           "template": "Do"
@@ -3321,17 +3320,7 @@
           "name": "dev:triage",
           "description": "T",
           "kind": "triage",
-          "autoStart": false,
-          "requiresWorktree": false,
-          "provider": null,
-          "permissionMode": null,
-          "model": null,
-          "workdir": "worktree",
-          "reports": [],
-          "approvalSends": false,
           "rates": false,
-          "returnOf": [],
-          "focus": null,
           "template": "Choose"
         },
         {
@@ -3346,7 +3335,6 @@
           "workdir": "worktree",
           "reports": [],
           "approvalSends": false,
-          "rates": false,
           "returnOf": [],
           "focus": null,
           "template": "Do it"
@@ -3465,7 +3453,6 @@
           "workdir": "worktree",
           "reports": [],
           "approvalSends": false,
-          "rates": false,
           "returnOf": [],
           "focus": null,
           "template": "Do {{ticket.nope}}"
@@ -3474,17 +3461,7 @@
           "name": "dev:e",
           "description": "E",
           "kind": "triage",
-          "autoStart": false,
-          "requiresWorktree": false,
-          "provider": null,
-          "permissionMode": null,
-          "model": null,
-          "workdir": "worktree",
-          "reports": [],
-          "approvalSends": false,
           "rates": false,
-          "returnOf": [],
-          "focus": null,
           "template": "Choose {{ticket.title}}"
         }
       ],
@@ -3814,17 +3791,7 @@
           "name": "dev:triage",
           "description": "T",
           "kind": "triage",
-          "autoStart": false,
-          "requiresWorktree": false,
-          "provider": null,
-          "permissionMode": null,
-          "model": null,
-          "workdir": "worktree",
-          "reports": [],
-          "approvalSends": false,
           "rates": false,
-          "returnOf": [],
-          "focus": null,
           "template": "Choose"
         },
         {
@@ -3839,7 +3806,6 @@
           "workdir": "worktree",
           "reports": [],
           "approvalSends": false,
-          "rates": false,
           "returnOf": [],
           "focus": null,
           "template": "Do {{ticket.title}}"
@@ -4050,7 +4016,6 @@
           "workdir": "worktree",
           "reports": [],
           "approvalSends": false,
-          "rates": false,
           "returnOf": [],
           "focus": null,
           "template": "Do {{nope}}"

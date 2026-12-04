@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ticket } from '../../model.js';
-import type { Playbook } from '../../settings/playbook.js';
+import type { TaskPlaybook, TriagePlaybook } from '../../settings/playbook.js';
 import { handledWork, NO_TASK_PLAYBOOKS, NOTHING_NEW, startTriage, triageCancelled, triageFailed, triageLine, triageSucceeded } from '../triage.js';
 import type { Attempt, EarlierWork, ResultRecords, StartRecords, TriagedItem, TriageFact, TriageSucceededEvent } from '../triage.js';
 
@@ -8,17 +8,25 @@ import type { Attempt, EarlierWork, ResultRecords, StartRecords, TriagedItem, Tr
 
 const NOW = 1_000_000_000;
 
-type Entry = Pick<Playbook, 'name' | 'kind' | 'description' | 'focus' | 'rates' | 'template' | 'autoStart'>;
+type TaskEntry = Pick<TaskPlaybook, 'name' | 'kind' | 'description' | 'focus' | 'autoStart'>;
+type TriageEntry = Pick<TriagePlaybook, 'name' | 'kind' | 'rates' | 'template'>;
 
-function playbook(name: string, change: Partial<Playbook> = {}): Entry {
-  return { name, kind: 'task', description: `Handle ${name}`, focus: null, rates: false, template: 'Do the work.', autoStart: false, ...change };
+function task(name: string, change: Partial<TaskEntry> = {}): TaskEntry {
+  return { name, kind: 'task', description: `Handle ${name}`, focus: null, autoStart: false, ...change };
 }
 
-const PLAYBOOKS = new Map<string, Entry>([
-  ['support:triage', playbook('support:triage', { kind: 'triage', rates: true, template: 'Choose one of {{playbooks}}.' })],
-  ['support:case', playbook('support:case', { autoStart: true, focus: 'ticket' })],
-  ['support:reply', playbook('support:reply')],
-  ['dev:develop', playbook('dev:develop', { autoStart: true })],
+function triage(name: string, change: Partial<TriageEntry> = {}): TriageEntry {
+  return { name, kind: 'triage', rates: true, template: 'Choose one of {{playbooks}}.', ...change };
+}
+
+const CASE = task('support:case', { autoStart: true, focus: 'ticket' });
+const REPLY = task('support:reply');
+
+const PLAYBOOKS = new Map<string, TaskEntry | TriageEntry>([
+  ['support:triage', triage('support:triage')],
+  ['support:case', CASE],
+  ['support:reply', REPLY],
+  ['dev:develop', task('dev:develop', { autoStart: true })],
 ]);
 
 const TICKET: Ticket = {
@@ -56,7 +64,7 @@ function triaging(change: Partial<TriagedItem> = {}): TriagedItem {
 }
 
 function result(change: Partial<ResultRecords> = {}): ResultRecords {
-  return { attempt: running(), item: triaging(), playbook: PLAYBOOKS.get('support:case')!, repo: 'acme/app', defaultRepository: 'acme/app', ...change };
+  return { attempt: running(), item: triaging(), playbook: CASE, repo: 'acme/app', defaultRepository: 'acme/app', ...change };
 }
 
 function succeeded(change: Partial<TriageSucceededEvent> = {}): TriageSucceededEvent {
@@ -105,7 +113,7 @@ describe('start (PRD R18, R34)', () => {
       const changes = startTriage(start(change), NOW);
       return 'failed' in changes && changes.triage.endedAt === NOW && changes.triage.error === changes.failed ? changes.failed : changes;
     };
-    const broken = new Map([...PLAYBOOKS, ['support:triage', playbook('support:triage', { kind: 'triage', template: '{{ticket.title}}' })]]);
+    const broken = new Map([...PLAYBOOKS, ['support:triage', triage('support:triage', { template: '{{ticket.title}}' })]]);
 
     expect(failed({ triagePlaybook: '' })).toBe('sources.acme.triagePlaybook is not set.');
     expect(failed({ triagePlaybook: 'support:missing' })).toBe('Triage playbook support:missing is not loaded.');
@@ -186,7 +194,7 @@ describe('result (PRD R15, R44, R79, R80)', () => {
     expect(triageSucceeded(result(), succeeded({ stale: true }), NOW)).toMatchObject({ fact: { ...TRIAGED, stale: true } });
     expect(status({ repo: 'acme/tools' })).toEqual({ status: 'unstarted', error: 'acme/tools is outside the default repository acme/app, so it waits for Start.' });
     expect(status({ repo: 'acme/tools', defaultRepository: '' })).toEqual({ status: 'queued' });
-    expect(status({ playbook: PLAYBOOKS.get('support:reply')! }, { playbook: 'support:reply' })).toEqual({ status: 'unstarted', error: null });
+    expect(status({ playbook: REPLY }, { playbook: 'support:reply' })).toEqual({ status: 'unstarted', error: null });
   });
 
   it('stores a pool ticket\'s result with no work item change', () => {
@@ -201,7 +209,6 @@ describe('result (PRD R15, R44, R79, R80)', () => {
       // History says what triage chose.
       fact: { ...TRIAGED, playbook: 'support:gone' },
     });
-    expect(triageSucceeded(result({ playbook: PLAYBOOKS.get('support:triage')! }), succeeded({ playbook: 'support:triage' }), NOW)).toMatchObject({ item: { status: { status: 'failed' } } });
   });
 
   it('leaves a work item that no longer waits on triage, such as one picked or started meanwhile', () => {

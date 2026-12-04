@@ -2,7 +2,7 @@ import type { NewTriage } from './domain.js';
 import { focusUrl } from './focus.js';
 import type { HistoryLine } from './historyLine.js';
 import type { Immediacy, Link, Severity, Ticket, Triage, WorkItem } from '../model.js';
-import type { Playbook } from '../settings/playbook.js';
+import type { TaskPlaybook, TriagePlaybook } from '../settings/playbook.js';
 import type { Anchor, SourceLink } from '../sources/source.js';
 import { triagePrompt } from '../settings/template.js';
 import type { PlaybookChoice } from '../settings/template.js';
@@ -141,7 +141,7 @@ export interface StartRecords {
   triagePlaybook: string;
   /** The source's namespace, '' when it has none; triage chooses among its task playbooks. */
   namespace: string;
-  playbooks: ReadonlyMap<string, Pick<Playbook, 'name' | 'kind' | 'description' | 'focus' | 'rates' | 'template'>>;
+  playbooks: ReadonlyMap<string, Pick<TaskPlaybook, 'name' | 'kind' | 'description' | 'focus'> | Pick<TriagePlaybook, 'name' | 'kind' | 'rates' | 'template'>>;
   /** `triage.model`, null when unset, and `triage.timeoutSeconds`. */
   model: string | null;
   timeoutSeconds: number;
@@ -164,9 +164,9 @@ export function startTriage(records: StartRecords, now: number): StartChanges {
     return fail(name === '' ? `sources.${ticket.source}.triagePlaybook is not set.` : `Triage playbook ${name} is not loaded.`);
   }
 
-  const choices = [...playbooks.values()]
-    .filter((candidate) => candidate.kind === 'task' && candidate.name.startsWith(prefix))
-    .map((candidate) => ({ name: candidate.name, description: candidate.description, focus: candidate.focus }));
+  const choices = [...playbooks.values()].flatMap((candidate) =>
+    candidate.kind === 'task' && candidate.name.startsWith(prefix) ? [{ name: candidate.name, description: candidate.description, focus: candidate.focus }] : [],
+  );
 
   if (choices.length === 0) {
     return fail(prefix === '' ? NO_TASK_PLAYBOOKS : `No task playbooks in the ${namespace} namespace.`);
@@ -211,8 +211,8 @@ export interface FailureRecords {
 }
 
 export interface ResultRecords extends FailureRecords {
-  /** The playbook the result chose, or null when none by that name is loaded. */
-  playbook: Pick<Playbook, 'name' | 'kind' | 'autoStart' | 'focus'> | null;
+  /** The task playbook the result chose, or null when no task playbook by that name is loaded. */
+  playbook: Pick<TaskPlaybook, 'name' | 'autoStart' | 'focus'> | null;
   /** The ticket's repository and its source's default repository, '' when either is unknown (PRD R44). */
   repo: string;
   defaultRepository: string;
@@ -276,7 +276,7 @@ export function triageSucceeded(records: ResultRecords, event: TriageSucceededEv
 
   const { playbook } = records;
 
-  if (playbook === null || playbook.kind !== 'task') {
+  if (playbook === null) {
     const failed = triageFailed(records, { type: 'triage-failed', triageId: event.triageId, error: `Triage chose an unknown playbook: ${event.playbook}.`, context: event.context }, now);
 
     return 'dropped' in failed ? failed : { ...failed, fact };

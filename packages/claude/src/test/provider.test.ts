@@ -2,7 +2,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS } from '@switchboard/core';
+import { DEFAULT_SETTINGS, parsePlaybooks } from '@switchboard/core';
 import type { ClassifyInput, Exec, Playbook, Session, Settings } from '@switchboard/core';
 import { CLAUDE_ALIASES, claudeLaunch, claudeModelChoices, claudeProvider, claudeStopTarget } from '../provider.js';
 import type { HeldResumePorts } from '../sessions/heldResume.js';
@@ -13,7 +13,7 @@ import type { MarkerWatchPorts } from '../hooks/markerWatch.js';
 import type { ClaudeReportPorts } from '../sessions/reports.js';
 
 const settings = (model: string, triage: string, claudePath = 'claude'): Settings => ({ ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, model, claudePath }, triage: { ...DEFAULT_SETTINGS.triage, model: triage } });
-const playbook = (model: string | null, provider: 'claude' | 'codex' | null): Playbook => ({ model, provider }) as Playbook;
+const playbook = (model: string | null, provider: 'claude' | 'codex' | null): Playbook => ({ kind: 'task', model, provider }) as Playbook;
 /** Another provider's models, as the server's registry tells Claude which they are. */
 const foreign = (model: string): boolean => model.startsWith('gpt-');
 /** Unused: these tests run no session operation. */
@@ -31,6 +31,15 @@ describe('model choices (PRD R122)', () => {
 
     expect(choices.map((one) => one.id)).toEqual([...CLAUDE_ALIASES, 'claude-opus-4-1', 'claude-haiku-4-5']);
     expect(choices[0]).toEqual({ id: 'opus', label: 'opus' });
+  });
+
+  it("leaves out a triage playbook's model, which no session runs with", () => {
+    const { playbooks } = parsePlaybooks(
+      { 'triage:github': { description: 'Triage', kind: 'triage', model: 'claude-triage-only', template: 'Classify.' }, 'dev:develop': { description: 'Develop', model: 'claude-task', template: 'Develop.' } },
+      [],
+    );
+
+    expect(claudeModelChoices(settings('', ''), playbooks.values(), foreign).map((one) => one.id)).toEqual([...CLAUDE_ALIASES, 'claude-task']);
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isPlaybookName, parsePlaybook, parsePlaybooks } from '../playbook.js';
+import type { Playbook, TaskPlaybook, TriagePlaybook } from '../playbook.js';
 import { PROVIDERS, STUB_PROVIDERS } from '../../providers/test/providers.js';
 
 describe('parsePlaybook', () => {
@@ -31,7 +32,6 @@ describe('parsePlaybook', () => {
         workdir: 'repoRoot',
         reports: ['done', 'worktree'],
         approvalSends: false,
-        rates: false,
         returnOf: ['support:how-to'],
         focus: 'pr',
         template: 'Research {{ticket.sourceKey}}.\n',
@@ -40,11 +40,11 @@ describe('parsePlaybook', () => {
   });
 
   it('applies defaults, and reads null as unset', () => {
-    expect(parsePlaybook('triage:github', { description: 'Triage', kind: 'triage', model: null, permissionMode: null, template: 'Classify.' }, PROVIDERS)).toEqual({
+    expect(parsePlaybook('support:defect', { description: 'Defect', model: null, permissionMode: null, template: 'Research.' }, PROVIDERS)).toEqual({
       playbook: {
-        name: 'triage:github',
-        description: 'Triage',
-        kind: 'triage',
+        name: 'support:defect',
+        description: 'Defect',
+        kind: 'task',
         autoStart: false,
         requiresWorktree: false,
         provider: null,
@@ -53,32 +53,68 @@ describe('parsePlaybook', () => {
         workdir: 'worktree',
         reports: [],
         approvalSends: false,
-        rates: false,
         returnOf: [],
         focus: null,
-        template: 'Classify.',
+        template: 'Research.',
       },
     });
+    expect(parsePlaybook('triage:github', { description: 'Triage', kind: 'triage', template: 'Classify.' }, PROVIDERS)).toEqual({
+      playbook: { name: 'triage:github', description: 'Triage', kind: 'triage', rates: false, template: 'Classify.' },
+    });
+  });
+
+  it('loads a triage playbook that sets keys only a task playbook uses, without them', () => {
+    const entry = { description: 'Triage', kind: 'triage', autoStart: true, requiresWorktree: true, provider: 'codex', permissionMode: 'plan', model: 'opus', workdir: 'repoRoot', template: 'Classify.' };
+
+    expect(parsePlaybook('triage:github', entry, PROVIDERS)).toEqual({ playbook: { name: 'triage:github', description: 'Triage', kind: 'triage', rates: false, template: 'Classify.' } });
+  });
+
+  it('lets no field of one kind be set or read on the other', () => {
+    const task: TaskPlaybook = {
+      name: 'dev:develop',
+      description: 'Develop',
+      kind: 'task',
+      autoStart: false,
+      requiresWorktree: false,
+      provider: null,
+      permissionMode: null,
+      model: null,
+      workdir: 'worktree',
+      reports: [],
+      approvalSends: false,
+      returnOf: [],
+      focus: null,
+      template: 'Develop.',
+    };
+    // @ts-expect-error rates is a triage playbook's field.
+    const rated: Playbook = { name: 'dev:develop', description: 'Develop', kind: 'task', autoStart: false, requiresWorktree: false, provider: null, permissionMode: null, model: null, workdir: 'worktree', reports: [], approvalSends: false, returnOf: [], focus: null, template: 'Develop.', rates: true };
+    // @ts-expect-error reports is a task playbook's field.
+    const reporting: TriagePlaybook = { name: 'triage:github', description: 'Triage', kind: 'triage', rates: false, template: 'Classify.', reports: [] };
+    const focusOf = (playbook: Playbook) =>
+      // @ts-expect-error focus is read only once the playbook is known to be a task playbook.
+      playbook.focus;
+
+    expect([task.kind, rated.kind, reporting.kind, focusOf(task)]).toEqual(['task', 'task', 'triage', null]);
   });
 
   it('reads an empty model as unset', () => {
     const result = parsePlaybook('dev:x', { description: 'x', model: '', template: 'body' }, PROVIDERS);
 
-    expect('playbook' in result && result.playbook.model).toBeNull();
+    expect(result).toMatchObject({ playbook: { model: null } });
   });
 
   it('reads approvalSends beside the approval report, and rates on a triage playbook', () => {
     const sends = parsePlaybook('dev:review-pr', { description: 'x', reports: ['approval'], approvalSends: true, template: 'body' }, PROVIDERS);
     const rates = parsePlaybook('triage:zoho', { description: 'x', kind: 'triage', rates: true, template: 'body' }, PROVIDERS);
 
-    expect('playbook' in sends && [sends.playbook.reports, sends.playbook.approvalSends]).toEqual([['approval'], true]);
-    expect('playbook' in rates && rates.playbook.rates).toBe(true);
+    expect(sends).toMatchObject({ playbook: { reports: ['approval'], approvalSends: true } });
+    expect(rates).toMatchObject({ playbook: { rates: true } });
   });
 
   it('reads returnOf as distinct playbook names', () => {
     const result = parsePlaybook('dev:qa-failure', { description: 'x', returnOf: ['dev:qa-question', 'dev:develop', 'dev:qa-question'], template: 'body' }, PROVIDERS);
 
-    expect('playbook' in result && result.playbook.returnOf).toEqual(['dev:qa-question', 'dev:develop']);
+    expect(result).toMatchObject({ playbook: { returnOf: ['dev:qa-question', 'dev:develop'] } });
   });
 
   it.each([
@@ -141,7 +177,7 @@ describe('parsePlaybook with registered providers', () => {
     expect(parse({ provider: 'beta', permissionMode: 'bold' })).toEqual({ error: "A Beta playbook's permissionMode must be one of careful." });
     expect(parse({ permissionMode: 'bold' }, 'beta')).toEqual({ error: 'sessions.provider runs this playbook in Beta, whose permissionMode must be one of careful.' });
     expect(parse({ permissionMode: 'bold' })).toMatchObject({ playbook: { provider: null, permissionMode: 'bold' } });
-    expect(parse({ kind: 'triage', provider: 'beta', permissionMode: 'bold' })).toMatchObject({ playbook: { provider: 'beta', permissionMode: 'bold' } });
+    expect(parse({ kind: 'triage', provider: 'beta', permissionMode: 'bold' })).toEqual({ playbook: { name: 'dev:x', description: 'x', kind: 'triage', rates: false, template: 'body' } });
     expect(parsePlaybooks({ 'dev:x': { description: 'x', permissionMode: 'bold', template: 'body' } }, STUB_PROVIDERS, 'beta').errors).toHaveLength(1);
   });
 });
@@ -156,7 +192,7 @@ describe('parsePlaybooks', () => {
     }, PROVIDERS);
 
     expect([...playbooks.keys()]).toEqual(['dev:qa-failure', 'support:defect']);
-    expect(playbooks.get('dev:qa-failure')?.autoStart).toBe(true);
+    expect(playbooks.get('dev:qa-failure')).toMatchObject({ autoStart: true });
     expect(errors).toEqual([
       { name: 'dev:Upper', error: 'Namespace and name must be lowercase letters, digits and hyphens.' },
       { name: 'dev:broken', error: 'The prompt template is empty.' },

@@ -1,4 +1,4 @@
-import type { Playbook } from '../settings/playbook.js';
+import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
 import { playbookRefusal } from '../settings/playbook.js';
 import type { AssignmentEvent } from './assignment.js';
 import { applyArrival, applyPick, applyPoll, applyRetriagePool } from './assignmentStore.js';
@@ -202,7 +202,7 @@ class Refusal extends Error {}
  * The reports a session's prompt offers (PRD R23). A playbook's task session gets stage, link and the playbook's own; a setup or approved
  * session finishes with done, and an ad-hoc prompt has no playbook to narrow them.
  */
-function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, approved: boolean, playbook: Playbook | null, questionReport: boolean): string[] {
+function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, approved: boolean, playbook: TaskPlaybook | null, questionReport: boolean): string[] {
   const offered = (report: string, offer: ReportTool['offer']): boolean => {
     switch (offer) {
       case 'always':
@@ -290,7 +290,7 @@ function retiredStop(session: Session, shortId: string | null | undefined): bool
  * declares their keys under `sessions`; empty for a provider that is not registered.
  */
 export function launchOptions(settings: Settings, playbook: Playbook | null, kind: SessionKind, provider: ProviderSettings | undefined): { permissionMode: PermissionMode; model: string | null } {
-  const own = kind === 'task' ? playbook : null;
+  const own = kind === 'task' && playbook?.kind === 'task' ? playbook : null;
   const setting = (key: string | undefined): string => {
     const value = key?.split('.').reduce<unknown>((node, part) => (typeof node === 'object' && node !== null ? (node as Record<string, unknown>)[part] : undefined), settings.sessions);
 
@@ -317,7 +317,7 @@ function limitDetail(limit: LimitReading): Record<string, unknown> {
 export function itemProvider(settings: Settings, playbooks: ReadonlyMap<string, Playbook>, item: Pick<WorkItem, 'playbook' | 'provider'>): Provider {
   const playbook = item.playbook === null ? null : (playbooks.get(item.playbook) ?? null);
 
-  return playbook === null ? (item.provider ?? settings.sessions.provider) : (playbook.provider ?? settings.sessions.provider);
+  return playbook === null ? (item.provider ?? settings.sessions.provider) : ((playbook.kind === 'task' ? playbook.provider : null) ?? settings.sessions.provider);
 }
 
 /** The event's own fields for the log: no prompt, context or polled list, except the prompt the operator edited in Start with prompt… (PRD R77). */
@@ -631,7 +631,7 @@ class Flow {
       }
       case 'ticket': {
         const namespace = (source: string) => this.context.settings.sources[source]?.namespace ?? '';
-        const reports = (playbook: Playbook, session: Session) => sessionReports(this.context.reports, 'task', false, playbook, this.context.instructions(session.provider)?.questionReport === true);
+        const reports = (playbook: TaskPlaybook, session: Session) => sessionReports(this.context.reports, 'task', false, playbook, this.context.instructions(session.provider)?.questionReport === true);
         return this.applied(applyMove(this.store, { playbooks: this.context.playbooks, namespace, reports }, event));
       }
       case 'start':

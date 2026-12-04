@@ -2,7 +2,7 @@ import type { CommandFact } from './commandHistory.js';
 import type { NewTicket, NewWorkItem, Outcome, ScheduleState } from './domain.js';
 import type { ServerFact } from './serverHistory.js';
 import type { Ticket, WorkItemStatus } from '../model.js';
-import type { Playbook } from '../settings/playbook.js';
+import type { TaskPlaybook, TriagePlaybook } from '../settings/playbook.js';
 import { WEEKDAYS } from '../settings/sections.js';
 import type { ScheduleSettings } from '../settings/settings.js';
 import { scheduleIdentity } from '../sources/builtInSources.js';
@@ -67,7 +67,7 @@ export function latestDue(schedule: Pick<ScheduleSettings, 'every' | 'day' | 'at
 export type ScheduleTicket = Pick<Ticket, 'id' | 'title' | 'repoRoot'>;
 
 /** A schedule's playbook as a run reads it, or null when none is loaded by that name. */
-export type SchedulePlaybook = Pick<Playbook, 'description' | 'kind' | 'autoStart'> | null;
+export type SchedulePlaybook = Pick<TaskPlaybook, 'description' | 'kind' | 'autoStart'> | Pick<TriagePlaybook, 'description' | 'kind'> | null;
 
 /**
  * A schedule's ticket write: the ticket inserted when first seen, which is the schedule's first check, with that check's state; else the
@@ -98,7 +98,7 @@ export interface RunChanges {
 /** A run: queued when its playbook starts automatically or the operator asked for it, else unstarted, and failed without a task playbook. */
 function run(playbook: SchedulePlaybook, schedule: ScheduleSettings, start: boolean, now: number): RunChanges {
   const error = playbook === null ? `Playbook ${schedule.playbook} is not loaded.` : playbook.kind !== 'task' ? `${schedule.playbook} is not a task playbook.` : null;
-  const status: WorkItemStatus = error !== null ? 'failed' : start || playbook?.autoStart === true ? 'queued' : 'unstarted';
+  const status: WorkItemStatus = error !== null ? 'failed' : start || (playbook?.kind === 'task' && playbook.autoStart) ? 'queued' : 'unstarted';
 
   return {
     // The in-queue time counts from the run's start, not the schedule's first one (PRD R27).

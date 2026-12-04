@@ -10,11 +10,18 @@ export const PLAYBOOK_REPORTS: readonly string[] = playbookOptions(reportTools()
 export const FOCUS_PAGES = ['ticket', 'pr'] as const;
 export type FocusPage = (typeof FOCUS_PAGES)[number];
 
-export interface Playbook {
+/** The fields both kinds have. */
+interface PlaybookBase {
   /** `<namespace>:<name>`, its key under `playbooks` in settings.json. */
   name: string;
   description: string;
-  kind: 'task' | 'triage';
+  /** A task playbook's prompt, or a triage playbook's classifier instructions. */
+  template: string;
+}
+
+/** A playbook triage chooses for work, which its sessions run. */
+export interface TaskPlaybook extends PlaybookBase {
+  kind: 'task';
   autoStart: boolean;
   requiresWorktree: boolean;
   /** The agent its sessions run in; null takes `sessions.provider` (PRD R22). */
@@ -28,14 +35,20 @@ export interface Playbook {
   reports: string[];
   /** Approve sends the session's work, such as posting a reply or pushing a branch; the list marks the approval row `send`, else `review` (PRD R27). */
   approvalSends: boolean;
-  /** A triage playbook's classifier rates immediacy and severity (PRD R50); without it, triage stores neither. */
-  rates: boolean;
   /** Playbooks whose work this one's work comes back to, such as `dev:review-pr` for `dev:review-pr-followup`; Returned counts them too (PRD R51). */
   returnOf: string[];
   /** The page its focus must be on; null lets triage choose any page or comment (PRD R79). */
   focus: FocusPage | null;
-  template: string;
 }
+
+/** A source's classifier instructions, never chosen for work. */
+export interface TriagePlaybook extends PlaybookBase {
+  kind: 'triage';
+  /** The classifier rates immediacy and severity (PRD R50); without it, triage stores neither. */
+  rates: boolean;
+}
+
+export type Playbook = TaskPlaybook | TriagePlaybook;
 
 export interface PlaybookError {
   /** The key under `playbooks`, which may not be a valid playbook name. */
@@ -45,8 +58,6 @@ export interface PlaybookError {
 
 /** A playbook, or why it is invalid and the key of the entry that is, such as `template`, where one is. */
 export type PlaybookResult = { playbook: Playbook } | { error: string; key?: string };
-
-export type PlaybookFields = Omit<Playbook, 'name'>;
 
 const SEGMENT = /^[a-z0-9][a-z0-9-]*$/;
 const KEYS = ['description', 'kind', 'autoStart', 'requiresWorktree', 'provider', 'permissionMode', 'model', 'workdir', 'reports', 'approvalSends', 'rates', 'returnOf', 'focus', 'template'];
@@ -193,6 +204,10 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
     return { error: 'The prompt template is empty.', key: 'template' };
   }
 
+  if (kind === 'triage') {
+    return { playbook: { name, description, kind, rates, template } };
+  }
+
   return {
     playbook: {
       name,
@@ -206,7 +221,6 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
       workdir,
       reports: PLAYBOOK_REPORTS.filter((entry) => reports.includes(entry)),
       approvalSends,
-      rates,
       returnOf,
       focus: focus as FocusPage | null,
       template,
@@ -246,6 +260,13 @@ export function parsePlaybooks(value: unknown, providers: ProviderDeclarations, 
   }
 
   return { playbooks, errors };
+}
+
+/** The task playbook loaded as `name`, or null when none is or it is a triage playbook. */
+export function taskPlaybook(playbooks: ReadonlyMap<string, Playbook>, name: string | null): TaskPlaybook | null {
+  const playbook = name === null ? undefined : playbooks.get(name);
+
+  return playbook?.kind === 'task' ? playbook : null;
 }
 
 /**

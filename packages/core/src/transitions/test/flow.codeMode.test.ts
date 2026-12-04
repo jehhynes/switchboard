@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { launchOptions, MESSAGES } from '../flow.js';
+import { itemProvider, launchOptions, MESSAGES } from '../flow.js';
 import { resumesHeld } from '../../list/group.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
 import { providerSettings, STUB_PROVIDERS } from '../../providers/test/providers.js';
@@ -521,6 +521,14 @@ describe('launchOptions', () => {
     expect(launchOptions(acme, null, 'task', STUB_PROVIDERS[0]![1].settings)).toEqual({ permissionMode: 'bold', model: 'acme-2' });
     expect(launchOptions(acme, own, 'task', undefined)).toEqual({ permissionMode: 'plan', model: 'opus' });
     expect(launchOptions(acme, null, 'task', undefined)).toEqual({ permissionMode: '', model: null });
+  });
+
+  it("takes the settings' provider, mode and model for a work item whose playbook is a triage playbook, whatever task keys it sets", () => {
+    const all = playbooks(['triage:github'], { 'triage:github': { description: 'GitHub triage', kind: 'triage', provider: 'codex', permissionMode: 'plan', model: 'opus', template: 'Classify.' } });
+    const s = settings({ sessions: { provider: 'claude', permissionMode: 'auto', model: 'haiku' } });
+
+    expect(launchOptions(s, all.get('triage:github')!, 'task', providerSettings('claude'))).toEqual({ permissionMode: 'auto', model: 'haiku' });
+    expect(itemProvider(s, all, { playbook: 'triage:github', provider: null })).toBe('claude');
   });
 });
 

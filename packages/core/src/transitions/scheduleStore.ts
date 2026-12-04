@@ -8,7 +8,6 @@ import type { EventRecord } from '../db/store.js';
 import type { ScheduleStateQueries } from '../db/scheduleStates.js';
 import type { WorkQueries } from '../db/work.js';
 import type { Ticket } from '../model.js';
-import type { Playbook } from '../settings/playbook.js';
 import type { ScheduleSettings } from '../settings/settings.js';
 
 /** What the schedule transitions read and write; the walk records each check as an event of its own. */
@@ -21,7 +20,7 @@ export interface ScheduleStore extends FactLog<ServerFact> {
 /** What a schedule's run reads besides the store: the configured schedules and the loaded playbooks. */
 export interface ScheduleContext {
   schedules: Readonly<Record<string, ScheduleSettings>>;
-  playbooks: ReadonlyMap<string, Pick<Playbook, 'description' | 'kind' | 'autoStart'>>;
+  playbooks: ReadonlyMap<string, NonNullable<SchedulePlaybook>>;
 }
 
 function playbookOf(context: ScheduleContext, schedule: ScheduleSettings): SchedulePlaybook {

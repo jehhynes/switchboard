@@ -1,6 +1,7 @@
 import type { HandledAssignmentQueries } from '../db/handledAssignments.js';
 import type { FactLog } from './historyLine.js';
 import type { Ticket, Triage, WorkItem } from '../model.js';
+import { taskPlaybook } from '../settings/playbook.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { SessionQueries } from '../db/sessions.js';
 import { defaultRepository } from '../git/repo.js';
@@ -121,7 +122,7 @@ export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'p
   switch (event.type) {
     case 'triage-succeeded': {
       const ticket = records.attempt === null ? null : triageTicket(store, records.attempt);
-      const playbook = config.playbooks.get(event.playbook) ?? null;
+      const playbook = taskPlaybook(config.playbooks, event.playbook);
 
       return write(store, triageSucceeded({ ...records, item, playbook, repo: ticket?.repo ?? '', defaultRepository: ticket === null ? '' : defaultRepository(config.sources[ticket.source]) }, event, now), status);
     }
