@@ -6,8 +6,10 @@ import { rm } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
-import { serverLogPath, serverRecordPath, parseServerRecord } from '@switchboard/core';
+import { lockAddress, serverLogPath, serverRecordPath, parseServerRecord, switchboardFolderOf } from '@switchboard/core';
 import type { ServerRecord } from '@switchboard/core';
+import { holderLockAddress } from '@switchboard/holder';
+import { supervisorAddress } from '@switchboard/server';
 import { afterEach, beforeEach } from 'vitest';
 import { endTestProcesses } from '../../../../tools/test-processes.mjs';
 
@@ -49,13 +51,23 @@ export function writeBuildFolder(dist: string, server: string, holderBuild = '01
   writeFileSync(join(dist, 'release.json'), JSON.stringify({ parts: Object.fromEntries(Object.entries(RELEASE_PARTS).map(([part, names]) => [part, Object.fromEntries(names.map((file) => [file, sha256(file)]))])) }));
 }
 
+/**
+ * The locks of the processes that run for an OS home folder: its server's, its supervisor's and its holder's. A test's teardown gives them
+ * to `endTestProcesses`, which fails the test while one is held: a process started for that folder holds one, such as a server or a holder
+ * detached from the children the test started.
+ */
+export function homeLocks(folder: string): string[] {
+  // A supervisor runs on Windows and Linux only.
+  return [lockAddress(folder), ...(process.platform === 'win32' || process.platform === 'linux' ? [supervisorAddress(folder)] : []), holderLockAddress(switchboardFolderOf(folder))];
+}
+
 /** The temporary OS home folder of the test that runs now. */
 export let home: string;
 const children: ChildProcess[] = [];
 
 /**
- * Gives each test a temporary OS home folder, prints its server log when the test fails, and ends the processes it started before removing it,
- * failing the test when a process from the home outlived the children it started.
+ * Gives each test a temporary OS home folder, prints its server log when the test fails, and ends the children it started before removing it,
+ * failing the test when a server, supervisor or holder of the home outlived them.
  */
 export function useTestHome(): void {
   beforeEach(() => {
@@ -78,12 +90,10 @@ export function useTestHome(): void {
     } catch {
       throw new Error(`Test children still running: ${running.filter((child) => child.exitCode === null && child.signalCode === null).map((child) => child.pid).join(', ')}`);
     } finally {
-      try {
-        // A server or holder detached from the children above, such as one server.js start launched.
-        await endTestProcesses([home]);
-      } finally {
-        await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
-      }
+      // A server or holder detached from the children above, such as one server.js start launched. The home of a test that left one
+      // stays, with the records that can stop it.
+      await endTestProcesses({ addresses: homeLocks(home) });
+      await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
     }
   }, 30_000);
 }

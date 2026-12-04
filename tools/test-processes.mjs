@@ -1,15 +1,20 @@
-// Ends the processes tests start, found by the test folders their command lines name. Plain JavaScript, so the process that ends a
-// test run's processes after the run (tools/end-run-processes.mjs) runs it without a build. See docs/testing.md.
+// Checks that the processes a test started ended with it. It ends a process only through the ChildProcess the test started it with,
+// never by an id or by what a command line names, since either can name a process the test did not start. Plain JavaScript, so
+// tools/end-run-processes.mjs runs it without a build. See docs/testing.md.
 import { execFileSync } from 'node:child_process';
+import { createConnection } from 'node:net';
 
 /** @typedef {import('./test-processes.d.mts').TestProcess} TestProcess */
 
-/** How long a test's teardown lets a process it ended finish exiting. */
+/** How long a test's teardown lets a process the test ended finish exiting. */
 const EXITING_MS = 2_000;
+/** How long a listener may take to accept a connection before it counts as too busy to accept, and so as running. */
+const CONNECT_MS = 500;
 
 /**
  * Every running process, read with one Windows CIM query or one `ps`. A Unix process that has exited but is not yet reaped (state Z) is
- * left out: it runs nothing, and its parent reaps it.
+ * left out: it runs nothing, and its parent reaps it. The Windows query starts `pwsh`, which takes half a second, so no test's teardown
+ * calls this.
  * @returns {TestProcess[]}
  */
 export function listProcesses() {
@@ -71,7 +76,8 @@ function withDescendants(seeds, all) {
 
 /**
  * The processes whose command line names one of `folders` or a path in it, as a whole argument or after `=`, with their descendants,
- * except this process.
+ * except this process. A command line can name a folder of a test that did not start its process, such as a shell listing the folder,
+ * so the answer is only for a report: never end what it names.
  * @param {string[]} folders
  * @param {TestProcess[]} [given] The running processes; read from the OS when not given.
  * @param {NodeJS.Platform} [platform]
@@ -89,7 +95,10 @@ export function processesUnder(folders, given, platform = process.platform) {
   );
 }
 
-/** @param {number} pid */
+/**
+ * Whether a process with the id runs. It asks the OS and sends the process nothing.
+ * @param {number} pid
+ */
 export function alive(pid) {
   try {
     process.kill(pid, 0);
@@ -100,85 +109,62 @@ export function alive(pid) {
 }
 
 /**
- * Ends `entries` and waits up to `ms` for their exit, yielding meanwhile so that Node reaps a child of this process. Throws when one is
- * still running at the deadline.
- * @param {TestProcess[]} entries
- * @param {number} ms
- */
-async function end(entries, ms) {
-  for (const entry of entries) {
-    try {
-      process.kill(entry.pid, 'SIGKILL');
-    } catch {
-      // Gone already.
-    }
-  }
-
-  for (const deadline = Date.now() + ms; entries.some((entry) => alive(entry.pid)); await new Promise((resolve) => setTimeout(resolve, 50))) {
-    if (Date.now() > deadline) {
-      throw new Error(`Processes still running ${ms / 1000} seconds after they were ended: ${describe(entries.filter((entry) => alive(entry.pid)))}`);
-    }
-  }
-}
-
-/**
- * Ends the processes `processesUnder(folders)` finds and waits up to `ms` for their exit. Answers the processes it found, and throws when
- * one is still running at the deadline.
- * @param {string[]} folders
+ * Whether a process listens on the named pipe or socket `address`: one that accepts a connection, or is too busy to within `ms`.
+ * The connection is closed at once and nothing is sent.
+ * @param {string} address
  * @param {number} [ms]
- * @returns {Promise<TestProcess[]>}
+ * @returns {Promise<boolean>}
  */
-export async function endProcessesUnder(folders, ms = 10_000) {
-  const found = processesUnder(folders);
+export function listening(address, ms = CONNECT_MS) {
+  return new Promise((done) => {
+    const settle = (/** @type {boolean} */ answer) => {
+      clearTimeout(timer);
+      socket.destroy();
+      done(answer);
+    };
+    const socket = createConnection(address, () => settle(true));
+    const timer = setTimeout(() => settle(true), ms);
 
-  await end(found, ms);
-  return found;
+    // No pipe or socket of the name, a socket file whose process is gone, or a name the OS takes from no one; any other error comes
+    // from a listener.
+    socket.on('error', (/** @type {NodeJS.ErrnoException} */ error) => settle(!['ENOENT', 'ECONNREFUSED', 'EINVAL', 'ENAMETOOLONG'].includes(error.code ?? '')));
+  });
 }
 
+/** @param {import('node:child_process').ChildProcess} child */
+const running = (child) => child.pid !== undefined && child.exitCode === null && child.signalCode === null;
+
 /**
- * A test's teardown, after the test has ended what it started: ends any process still running from the test's `folders`, and any of
- * `earlier` still running, and then fails the test, since a process it started outlived it. Pass as `earlier` what `processesUnder(folders)`
- * answered before the test ended its processes, so that the program of a holder the test killed is found although its parent is gone.
- * @param {string[]} folders
- * @param {TestProcess[]} [earlier]
+ * A test's teardown, after the test has ended what it started. It ends each of `children` still running, through the ChildProcess, and
+ * waits up to `ms` for them, for each of `pids` and for the listener on each of `addresses` to be gone. It then fails the test for each
+ * one that is not, since that process outlived the test, and ends none of those.
+ * @param {import('./test-processes.d.mts').Started} started
+ * @param {number} [ms]
  */
-export async function endTestProcesses(folders, earlier = []) {
-  if (folders.length === 0 && earlier.length === 0) return;
+export async function endTestProcesses({ children = [], pids = [], addresses = [] }, ms = EXITING_MS) {
+  // A ChildProcess that has not exited still holds its process, so the kill cannot reach a later process with its id. Node reports the
+  // exits of children that ended together one after another, so the kills follow a turn of the event loop, by which each has reported.
+  await new Promise((resolve) => setImmediate(resolve));
 
-  /** @type {Map<number, TestProcess>} */
-  const known = new Map(earlier.map((entry) => [entry.pid, entry]));
-  // The running processes from the folders, those known before still running, and their descendants. Each call reads the processes
-  // again, so a child a process starts meanwhile is found too.
-  const running = () => {
-    const all = listProcesses();
-    // The same process, not a later one that reused its id.
-    const same = (/** @type {TestProcess} */ entry) => {
-      const before = known.get(entry.pid);
+  for (const child of children.filter(running)) child.kill('SIGKILL');
 
-      return before !== undefined && before.command === entry.command && before.started === entry.started;
-    };
-    const found = withDescendants([...processesUnder(folders, all), ...all.filter(same)], all);
+  const left = async () => [
+    ...children.filter(running).map((child) => `the child process ${child.pid} (${child.spawnargs.join(' ')})`),
+    ...pids.filter(alive).map((pid) => `the process ${pid}`),
+    ...(await Promise.all(addresses.map(async (address) => ((await listening(address)) ? [`a process listening on ${address}`] : [])))).flat(),
+  ];
+  let found = await left();
 
-    for (const entry of found) known.set(entry.pid, entry);
-    return found;
-  };
-
-  // A process the test's teardown ended can still be exiting, as after taskkill, or a holder's program after the hang-up of its terminal.
-  let left = running();
-
-  for (const deadline = Date.now() + EXITING_MS; left.length > 0 && Date.now() < deadline; ) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    left = running();
+  for (const deadline = Date.now() + ms; found.length > 0 && Date.now() < deadline; found = await left()) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
   }
 
-  await end(left, 10_000);
-
-  if (left.length > 0) {
-    throw new Error(`The test left ${left.length} process(es) running from its folders, now ended: ${describe(left)}`);
+  if (found.length > 0) {
+    throw new Error(`The test left ${found.length} process(es) running, which this check did not end:${found.map((entry) => `\n${entry}`).join('')}`);
   }
 }
 
 /** @param {TestProcess[]} entries */
-function describe(entries) {
+export function describe(entries) {
   return entries.map((entry) => `\n${entry.pid} ${entry.command}`).join('');
 }

@@ -1,10 +1,11 @@
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answers } from '@switchboard/core/answers';
 import { afterEach, describe, expect, it } from 'vitest';
-import { endTestProcesses, processesUnder } from '../../../../tools/test-processes.mjs';
+import { endTestProcesses } from '../../../../tools/test-processes.mjs';
 import { HolderClient } from '../client.js';
 import { SCROLLBACK_LINES } from '../protocol.js';
 import { holderLockAddress, parseHolderRecord, recordPath } from '../record.js';
@@ -12,6 +13,9 @@ import type { HolderRecord } from '../record.js';
 
 const MAIN = join(import.meta.dirname, '..', '..', 'dist', 'main.js');
 const folders: string[] = [];
+/** The processes the tests started, which the teardown ends. */
+const children: ChildProcess[] = [];
+/** The programs the tests' holders ran, which end with their holder: the teardown checks that they did, and ends none. */
 const pids: number[] = [];
 
 function alive(pid: number): boolean {
@@ -23,41 +27,14 @@ function alive(pid: number): boolean {
   }
 }
 
-/** Ends the process and its tree. taskkill fails when the process, or a member of its tree, ends while it runs, so a process that is gone counts as ended. */
-async function forceKill(pid: number): Promise<void> {
-  if (!alive(pid)) {
-    return;
-  }
-
-  try {
-    if (process.platform === 'win32') {
-      execFileSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore' });
-    } else {
-      process.kill(pid, 'SIGKILL');
-    }
-  } catch (error) {
-    // Termination completes after taskkill returns, so wait for it before deciding.
-    await until(() => !alive(pid), `process ${pid} to end`, 5_000).catch(() => {
-      throw error;
-    });
-  }
-}
-
 afterEach(async () => {
   const used = folders.splice(0);
-  // Before the kills below, which leave the programs of a killed holder without a parent that names its folder.
-  const earlier = processesUnder(used);
 
-  for (const pid of pids.splice(0)) {
-    await forceKill(pid).catch(() => undefined);
-  }
+  // The folder of a test that left a process stays, with the record that can stop a holder.
+  await endTestProcesses({ children: children.splice(0), pids: pids.splice(0), addresses: used.map((switchboardFolder) => holderLockAddress(switchboardFolder)) });
 
-  try {
-    await endTestProcesses(used, earlier);
-  } finally {
-    for (const switchboardFolder of used) {
-      rmSync(switchboardFolder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    }
+  for (const switchboardFolder of used) {
+    rmSync(switchboardFolder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -75,6 +52,8 @@ interface StartedHolder {
   exited: Promise<number | string | null>;
   /** What the holder wrote to its output, which the server sends to holder.log. */
   output: () => string;
+  /** Ends the holder without letting it clean up, as a crash does. */
+  kill: () => void;
 }
 
 /** Starts the built holder detached, as the server does, with its output in a file of the Switchboard folder. */
@@ -84,12 +63,13 @@ function startHolder(switchboardFolder: string, extra: string[] = []): StartedHo
   const child = spawn(process.execPath, [MAIN, `--switchboard-folder=${switchboardFolder}`, '--build=test-build', ...extra], { detached: true, stdio: ['ignore', output, output], windowsHide: true });
 
   closeSync(output);
-  pids.push(child.pid!);
+  children.push(child);
 
   return {
     pid: child.pid!,
     exited: new Promise((resolve) => child.once('exit', (code, signal) => resolve(code ?? signal))),
     output: () => (existsSync(outputPath) ? readFileSync(outputPath, 'utf8') : ''),
+    kill: () => void child.kill('SIGKILL'),
   };
 }
 
@@ -336,7 +316,7 @@ describe('built holder', () => {
       stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
     });
 
-    pids.push(hung.pid!);
+    children.push(hung);
     await new Promise((resolve) => hung.once('message', resolve));
 
     for (let connection = 0; connection < 8; connection++) {
@@ -358,7 +338,7 @@ describe('built holder', () => {
     const first = startHolder(switchboardFolder);
 
     await record(switchboardFolder, first, 'The first holder');
-    await forceKill(first.pid);
+    first.kill();
     await first.exited;
     expect(existsSync(recordPath(switchboardFolder))).toBe(true);
 

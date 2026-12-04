@@ -1,18 +1,18 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { HolderError, parseHolderRecord, recordPath } from '@switchboard/holder';
+import { HolderClient, HolderError, holderLockAddress, parseHolderRecord, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { endTestProcesses, processesUnder } from '../../../../../tools/test-processes.mjs';
+import { endTestProcesses, listening } from '../../../../../tools/test-processes.mjs';
 import { HolderLink } from '../holder.js';
 import type { HolderConnection, HolderLinkDeps } from '../holder.js';
 
 const MAIN = join(import.meta.dirname, '..', '..', '..', '..', 'holder', 'dist', 'main.js');
 const BUILD = '0123456789abcdef';
 const folders: string[] = [];
+/** The holders HolderLink started and the programs they ran: the teardown checks that each ended, and ends none by its id. */
 const pids: number[] = [];
 
 function alive(pid: number): boolean {
@@ -24,31 +24,47 @@ function alive(pid: number): boolean {
   }
 }
 
-afterEach(async () => {
-  const used = folders.splice(0);
-  // Before the kills below, which leave the programs of a killed holder without a parent that names its folder.
-  const earlier = processesUnder(used);
+/**
+ * Asks the holder that holds the lock of the Switchboard folder to end its sessions and exit, with the token of the record it wrote there,
+ * as the server stops a holder, when it is one of `started`, the processes the test's HolderLink started. A test that failed before it
+ * stopped its holder leaves one, and the test holds no handle to it, so it ends none by its id; a holder the test did not register is
+ * left to the teardown's check.
+ */
+async function stopHolder(switchboardFolder: string, started: number[]): Promise<void> {
+  const record = existsSync(recordPath(switchboardFolder)) ? parseHolderRecord(readFileSync(recordPath(switchboardFolder), 'utf8')) : null;
 
-  for (const pid of pids.splice(0).filter(alive)) {
-    try {
-      if (process.platform === 'win32') {
-        execFileSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore' });
-      } else {
-        process.kill(pid, 'SIGKILL');
-      }
-    } catch {
-      // taskkill fails when the process, or a member of its tree, ended while it ran; termination completes after it returns.
-    }
-
-    await vi.waitFor(() => expect(alive(pid)).toBe(false), { timeout: 5_000 });
+  if (record === null || !(await listening(holderLockAddress(switchboardFolder)))) {
+    return;
   }
 
   try {
-    await endTestProcesses(used, earlier);
-  } finally {
-    for (const switchboardFolder of used) {
-      rmSync(switchboardFolder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    const client = await HolderClient.connect({ port: record.port, token: record.token });
+
+    if (started.includes(client.welcome.pid)) {
+      for (const entry of await client.list()) {
+        if (entry.exitedAt === null) await client.kill(entry.session);
+      }
+
+      await client.shutdown();
     }
+
+    client.close();
+  } catch {
+    // The teardown's check reports a holder that did not stop.
+  }
+}
+
+afterEach(async () => {
+  const used = folders.splice(0);
+  const started = pids.splice(0);
+
+  for (const switchboardFolder of used) await stopHolder(switchboardFolder, started);
+
+  // The folder of a test that left a process stays, with the record that can stop a holder.
+  await endTestProcesses({ pids: started, addresses: used.map((switchboardFolder) => holderLockAddress(switchboardFolder)) });
+
+  for (const switchboardFolder of used) {
+    rmSync(switchboardFolder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -75,7 +91,16 @@ function link(switchboardFolder: string, extra: Partial<HolderLinkDeps> = {}): {
   return { link: new HolderLink({ switchboardFolder, nodePath: () => process.execPath, log: (line) => logs.push(line), now: Date.now, sleep: (ms) => new Promise((done) => setTimeout(done, ms)), ...extra }), logs };
 }
 
-const nodeProgram = { file: process.execPath, args: ['-e', 'setInterval(() => {}, 1000)'], cwd: tmpdir(), env: Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined)), cols: 80, rows: 24 };
+/** A program that says when it runs: one whose terminal closes while it starts misses the hang-up, and the holder ends it only after its 5-second grace time. */
+const nodeProgram = { file: process.execPath, args: ['-e', "process.stdout.write('ready\\n'); setInterval(() => {}, 1000)"], cwd: tmpdir(), env: Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined)), cols: 80, rows: 24 };
+
+/** Starts the program in a session of the holder and waits until it runs, answering its process id. */
+async function startProgram(holder: HolderConnection, session: string): Promise<number> {
+  const { pid } = await holder.spawn({ session, label: 'github 7 native', ...nodeProgram });
+
+  await vi.waitFor(async () => expect((await holder.screen(session)).head).toContain('ready'), { timeout: 10_000 });
+  return pid;
+}
 
 describe('HolderLink (architecture.md § Terminal holder)', () => {
   it('finds no holder in a Switchboard folder where none runs, and starts none unless asked', async () => {
@@ -107,7 +132,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
     expect(first.logs).toEqual([`started the terminal holder ${BUILD}`]);
     expect(existsSync(join(switchboardFolder, 'holder', BUILD, 'in-use'))).toBe(true);
 
-    const { pid } = await started.holder.spawn({ session: 's1', label: 'github 7 native', ...nodeProgram });
+    const pid = await startProgram(started.holder, 's1');
 
     pids.push(pid);
     expect(await first.link.find(true)).toEqual(started);
@@ -133,6 +158,31 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
 
     expect(alive(record.pid)).toBe(false);
     expect(await second.link.find(false)).toEqual({ gone: true });
+  }, 30_000);
+
+  it('stops a holder a test started and left running with a live session, through the record in the Switchboard folder, and no holder the test did not register', async () => {
+    const switchboardFolder = newSwitchboardFolder();
+    const left = link(switchboardFolder);
+    const started = await left.link.find(true);
+
+    if (!('holder' in started)) {
+      throw new Error(JSON.stringify(started));
+    }
+
+    const pid = await startProgram(started.holder, 's1');
+
+    pids.push(started.holder.welcome.pid, pid);
+    left.link.close();
+    expect(await listening(holderLockAddress(switchboardFolder))).toBe(true);
+
+    // The holder of another start: not this test's to stop.
+    await stopHolder(switchboardFolder, [pid]);
+    expect([await listening(holderLockAddress(switchboardFolder)), alive(started.holder.welcome.pid), alive(pid)]).toEqual([true, true, true]);
+
+    await stopHolder(switchboardFolder, [started.holder.welcome.pid]);
+
+    await vi.waitFor(() => expect([alive(started.holder.welcome.pid), alive(pid)]).toEqual([false, false]), { timeout: 10_000 });
+    expect(await listening(holderLockAddress(switchboardFolder))).toBe(false);
   }, 30_000);
 
   describe('a holder of another protocol', () => {

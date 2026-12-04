@@ -1,34 +1,29 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import type { ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { endTestProcesses, processesUnder } from '../../../tools/test-processes.mjs';
+import { alive, endTestProcesses, listening } from '../../../tools/test-processes.mjs';
 
 const TOOLS = join(import.meta.dirname, '..', '..', '..', 'tools');
 const folders: string[] = [];
-const pids: number[] = [];
+/** The files that end the stand-in holders the tests started, and the processes each one ends. */
+const stops: Array<{ file: string; pids: number[] }> = [];
 
-function alive(pid: number): boolean {
+// A stand-in holder ends itself and its program when its stop file appears, so no test ends a process by its id.
+afterEach(async () => {
+  const started = stops.splice(0);
+
+  for (const { file } of started) writeFileSync(file, '');
+
   try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
+    await vi.waitFor(() => expect(started.flatMap((entry) => entry.pids).filter(alive)).toEqual([]), { timeout: 10_000, interval: 50 });
+  } finally {
+    for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
-}
-
-afterEach(() => {
-  for (const pid of pids.splice(0)) {
-    try {
-      process.kill(pid, 'SIGKILL');
-    } catch {
-      // Ended already.
-    }
-  }
-
-  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 function folder(name: string): string {
@@ -38,141 +33,216 @@ function folder(name: string): string {
   return path;
 }
 
+/** A named pipe on Windows, and a socket file in `dir` elsewhere, as a holder's lock is. */
+function lockAddress(dir: string): string {
+  return process.platform === 'win32' ? `\\\\.\\pipe\\switchboard-test-${randomBytes(8).toString('hex')}` : join(dir, 'lock.sock');
+}
+
 /**
- * A script that stands for a holder: it starts a child of its own whose command line names no test folder, as a holder starts the
- * programs it runs, writes both ids to `pidsFile` and runs until it is ended.
+ * A script that stands for a holder: it starts a child of its own, as a holder starts the programs it runs, listens on `address` when
+ * given one, as a holder holds its lock, and writes both ids to `pidsFile`. It ends its child and itself when `stopFile` appears, or after
+ * a minute.
  */
-function holderSource(pidsFile: string): string {
+function holderSource(pidsFile: string, stopFile: string, address?: string): string {
   return `const { spawn } = require('node:child_process');
+const { existsSync, writeFileSync } = require('node:fs');
 const program = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
-require('node:fs').writeFileSync(${JSON.stringify(pidsFile)}, JSON.stringify([process.pid, program.pid]));
-setInterval(() => {}, 1000);
+const end = () => { program.once('exit', () => process.exit(0)); program.kill('SIGKILL'); };
+const ready = () => writeFileSync(${JSON.stringify(pidsFile)}, JSON.stringify([process.pid, program.pid]));
+setInterval(() => { if (existsSync(${JSON.stringify(stopFile)})) end(); }, 50);
+setTimeout(end, 60_000);
+${address === undefined ? 'ready();' : `require('node:net').createServer((socket) => socket.destroy()).listen(${JSON.stringify(address)}, ready);`}
 `;
 }
 
 /** The ids the holder script wrote to `pidsFile`, once it ran. */
-async function started(pidsFile: string): Promise<number[]> {
-  for (const deadline = Date.now() + 10_000; Date.now() < deadline; await new Promise((resolve) => setTimeout(resolve, 50))) {
-    if (existsSync(pidsFile)) {
-      const found = JSON.parse(readFileSync(pidsFile, 'utf8')) as number[];
+async function started(pidsFile: string, stopFile: string): Promise<number[]> {
+  // Registered before the script answers, so that a holder that started is ended whatever the test does next.
+  const entry: { file: string; pids: number[] } = { file: stopFile, pids: [] };
 
-      pids.push(...found);
-      return found;
+  stops.push(entry);
+
+  for (const deadline = Date.now() + 10_000; Date.now() < deadline; await new Promise((resolve) => setTimeout(resolve, 50))) {
+    try {
+      entry.pids = JSON.parse(readFileSync(pidsFile, 'utf8')) as number[];
+      return entry.pids;
+    } catch {
+      // Not written yet, or caught mid-write.
     }
   }
 
   throw new Error(`No process wrote ${pidsFile}.`);
 }
 
-/** Starts the holder script in `dir` detached, as the server starts its holder, answering the file it writes its ids to. */
-function startHolder(dir: string): string {
+/** Starts the holder script in `dir` detached, as the server starts its holder. */
+async function startHolder(dir: string, address?: string): Promise<{ child: ChildProcess; holder: number; program: number; stop: () => Promise<void> }> {
   const script = join(dir, 'holder.cjs');
+  const stopFile = join(dir, 'stop');
 
-  writeFileSync(script, holderSource(join(dir, 'pids.json')));
+  writeFileSync(script, holderSource(join(dir, 'pids.json'), stopFile, address));
 
   const child = spawn(process.execPath, [script], { detached: true, stdio: 'ignore', windowsHide: true });
+  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
 
-  pids.push(child.pid!);
   child.unref();
-  return join(dir, 'pids.json');
+
+  const [holder, program] = await started(join(dir, 'pids.json'), stopFile);
+
+  return {
+    child,
+    holder: holder!,
+    program: program!,
+    stop: () => {
+      writeFileSync(stopFile, '');
+      return exited;
+    },
+  };
 }
 
 describe('endTestProcesses', () => {
-  it("fails a test whose holder outlived it, after ending the holder and the programs it runs, and leaves other folders' processes running", async () => {
-    const mine = folder('test-processes-');
-    const other = folder('test-processes-other-');
-    const [holder, program] = await started(startHolder(mine));
-    const [otherHolder] = await started(startHolder(other));
+  it('ends a child the test started and left running, through its ChildProcess, leaves one that has exited, and passes', async () => {
+    const left = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true });
+    const exited = spawn(process.execPath, ['-e', ''], { stdio: 'ignore', windowsHide: true });
 
-    // On Windows the detached holder's console host is ended with it.
-    await expect(endTestProcesses([mine])).rejects.toThrow(new RegExp(`^The test left [23] process\\(es\\) running from its folders, now ended: (?=[^]*\\n${holder} )(?=[^]*\\n${program} )`));
-    expect([alive(holder!), alive(program!), alive(otherHolder!)]).toEqual([false, false, true]);
-    // Nothing is left, so a test that ended its own processes passes.
-    await expect(endTestProcesses([mine])).resolves.toBeUndefined();
+    await new Promise((resolve) => exited.once('exit', resolve));
+    await expect(endTestProcesses({ children: [left, exited] })).resolves.toBeUndefined();
+    expect([left.signalCode, left.exitCode, exited.signalCode, exited.exitCode]).toEqual(['SIGKILL', null, null, 0]);
   }, 30_000);
 
-  it('ends and reports a child a holder starts while the teardown waits for it to exit', async () => {
+  it("fails a test while a holder it started detached still holds the lock of the test's folder, ends neither the holder nor its program, and passes once the holder is gone", async () => {
     const mine = folder('test-processes-');
-    const lateFile = join(mine, 'late.json');
-    const script = join(mine, 'holder.cjs');
+    const address = lockAddress(mine);
+    // The holder's command line names the test's folder, which ends no process either.
+    const { holder, program, stop } = await startHolder(mine, address);
 
-    // A holder that starts a program half a second later, within the time the teardown lets an ended process finish exiting.
-    writeFileSync(
-      script,
-      `${holderSource(join(mine, 'pids.json'))}setTimeout(() => {
-  const late = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
-  require('node:fs').writeFileSync(${JSON.stringify(lateFile)}, JSON.stringify(late.pid));
-}, 500);
-`,
-    );
+    await expect(endTestProcesses({ addresses: [address] }, 300)).rejects.toThrow(`The test left 1 process(es) running, which this check did not end:\na process listening on ${address}`);
+    expect([alive(holder), alive(program)]).toEqual([true, true]);
 
-    const child = spawn(process.execPath, [script], { detached: true, stdio: 'ignore', windowsHide: true });
-
-    pids.push(child.pid!);
-    child.unref();
-    await started(join(mine, 'pids.json'));
-    await expect(endTestProcesses([mine])).rejects.toThrow(/^The test left/);
-
-    const late = JSON.parse(readFileSync(lateFile, 'utf8')) as number;
-
-    pids.push(late);
-    expect(alive(late)).toBe(false);
+    await stop();
+    // A socket file outlives its process on Linux and macOS, and nothing listens on it.
+    await expect(endTestProcesses({ addresses: [address] }, 300)).resolves.toBeUndefined();
   }, 30_000);
 
-  // On Windows the program ends with the holder: Node puts the processes it starts, other than detached ones, in a job that ends them
-  // with it.
-  it.skipIf(process.platform === 'win32')("ends and reports the program of a holder the test killed, found before the kill, although its command line names no test folder", async () => {
-    const mine = folder('test-processes-');
-    const [holder, program] = await started(startHolder(mine));
-    const earlier = processesUnder([mine]);
+  it('fails a test while a process it named by id still runs, and does not end it', async () => {
+    const { holder, program } = await startHolder(folder('test-processes-'));
 
-    expect(earlier.map((entry) => entry.pid)).toEqual(expect.arrayContaining([holder, program]));
-    process.kill(holder!, 'SIGKILL');
-    await vi.waitFor(() => expect(alive(holder!)).toBe(false));
-    expect(processesUnder([mine]).map((entry) => entry.pid)).not.toContain(program);
-    await expect(endTestProcesses([mine], earlier)).rejects.toThrow(new RegExp(`now ended: [^]*\\n${program} `));
-    expect(alive(program!)).toBe(false);
+    await expect(endTestProcesses({ pids: [program] }, 300)).rejects.toThrow(`The test left 1 process(es) running, which this check did not end:\nthe process ${program}`);
+    expect([alive(holder), alive(program)]).toEqual([true, true]);
+  }, 30_000);
+
+  it('waits for a process that is still exiting, and passes once it has', async () => {
+    const { program, stop } = await startHolder(folder('test-processes-'));
+
+    setTimeout(() => void stop(), 300);
+    await expect(endTestProcesses({ pids: [program] }, 10_000)).resolves.toBeUndefined();
+    expect(alive(program)).toBe(false);
+  }, 30_000);
+
+  it('starts no process to look for others: it works where no program can be found', async () => {
+    const address = lockAddress(folder('test-processes-'));
+    const names = Object.keys(process.env).filter((name) => name.toUpperCase() === 'PATH');
+    const paths = names.map((name) => process.env[name]);
+
+    for (const name of names) process.env[name] = '';
+
+    try {
+      await expect(endTestProcesses({ children: [], pids: [], addresses: [address] })).resolves.toBeUndefined();
+    } finally {
+      names.forEach((name, index) => (process.env[name] = paths[index]));
+    }
+  });
+});
+
+describe('listening', () => {
+  it('is false for an address no process listens on, and true while one does', async () => {
+    const mine = folder('test-processes-');
+    const address = lockAddress(mine);
+
+    expect(await listening(address)).toBe(false);
+
+    const { stop } = await startHolder(mine, address);
+
+    expect(await listening(address)).toBe(true);
+    await stop();
+    expect(await listening(address)).toBe(false);
   }, 30_000);
 });
-describe('testTemp', () => {
-  it('ends the processes still running from the run folder once the run is terminated, running no exit handler, and removes the folder', async () => {
-    const base = folder('test-temp-base-');
-    const pidsFile = join(base, 'pids.json');
-    const runFile = join(base, 'run.txt');
 
-    // A run that loads tools/vitest-temp.ts, with its types stripped by Node, starts a holder in its folder and is terminated, as npm on
-    // Windows terminates a run on Ctrl+C.
-    writeFileSync(join(base, 'holder.cjs'), holderSource(pidsFile));
+describe('testTemp', () => {
+  /**
+   * A run that loads tools/vitest-temp.ts, with its types stripped by Node, starts a holder in its folder when `holder` says so, and is
+   * terminated, as npm on Windows terminates a run on Ctrl+C. Answers the run's process id, its folder and how to start the next run.
+   */
+  function terminatedRun(base: string, holder: boolean): { pid: number; runFolder: string; next: () => string } {
+    const runFile = join(base, 'run.txt');
+    const testTemp = `(await import(${JSON.stringify(pathToFileURL(join(TOOLS, 'vitest-temp.ts')).href)})).testTemp(${JSON.stringify(base)})`;
+
+    writeFileSync(join(base, 'holder.cjs'), holderSource(join(base, 'pids.json'), join(base, 'stop')));
     writeFileSync(
       join(base, 'run.mjs'),
       `import { spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const { testTemp } = await import(${JSON.stringify(pathToFileURL(join(TOOLS, 'vitest-temp.ts')).href)});
-
-const dir = join(testTemp(${JSON.stringify(base)}).TEMP, 'holder-x');
+const dir = join(${testTemp}.TEMP, 'holder-x');
 
 mkdirSync(dir);
 writeFileSync(${JSON.stringify(runFile)}, dir);
-copyFileSync(${JSON.stringify(join(base, 'holder.cjs'))}, join(dir, 'holder.cjs'));
-spawn(process.execPath, [join(dir, 'holder.cjs')], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 
-const pause = new Int32Array(new SharedArrayBuffer(4));
+if (${String(holder)}) {
+  copyFileSync(${JSON.stringify(join(base, 'holder.cjs'))}, join(dir, 'holder.cjs'));
+  spawn(process.execPath, [join(dir, 'holder.cjs')], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 
-for (const deadline = Date.now() + 10_000; !existsSync(${JSON.stringify(pidsFile)}) && Date.now() < deadline; ) Atomics.wait(pause, 0, 0, 50);
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+
+  for (const deadline = Date.now() + 10_000; !existsSync(${JSON.stringify(join(base, 'pids.json'))}) && Date.now() < deadline; ) Atomics.wait(pause, 0, 0, 50);
+}
+
 process.kill(process.pid, 'SIGKILL');
 `,
     );
+    writeFileSync(join(base, 'next.mjs'), `${testTemp};\n`);
 
     const run = spawnSync(process.execPath, [join(base, 'run.mjs')], { encoding: 'utf8', windowsHide: true });
 
     expect(run.stderr).toBe('');
 
-    const [holder, program] = await started(pidsFile);
     const runFolder = dirname(readFileSync(runFile, 'utf8'));
 
     expect(basename(runFolder)).toMatch(new RegExp(`^run-${run.pid}-`));
-    await vi.waitFor(() => expect([alive(holder!), alive(program!), existsSync(runFolder)]).toEqual([false, false, false]), { timeout: 15_000, interval: 100 });
-  }, 30_000);
+    return {
+      pid: run.pid,
+      runFolder,
+      next: () => {
+        const started = spawnSync(process.execPath, [join(base, 'next.mjs')], { encoding: 'utf8', windowsHide: true });
+
+        expect(started.status, started.stderr).toBe(0);
+        return started.stderr;
+      },
+    };
+  }
+
+  it('removes the folder of a run that was terminated, running no exit handler, and left no process, and reports nothing', async () => {
+    const { runFolder, next } = terminatedRun(folder('test-temp-base-'), false);
+
+    await vi.waitFor(() => expect(existsSync(runFolder)).toBe(false), { timeout: 20_000, interval: 100 });
+    expect(readdirSync(dirname(runFolder)).filter((name) => name.startsWith('left-running-'))).toEqual([]);
+    expect(next()).not.toContain('the test run');
+  }, 60_000);
+
+  it('writes the processes a terminated run left running from its folder, ends none, keeps the folder, and the next run prints them once', async () => {
+    const base = folder('test-temp-base-');
+    const { pid, runFolder, next } = terminatedRun(base, true);
+    const [holder, program] = await started(join(base, 'pids.json'), join(base, 'stop'));
+    const report = join(dirname(runFolder), `left-running-${pid}.txt`);
+
+    await vi.waitFor(() => expect(existsSync(report)).toBe(true), { timeout: 20_000, interval: 100 });
+    expect(readFileSync(report, 'utf8')).toMatch(new RegExp(`^When the test run ${pid} ended, [23] process\\(es\\) still ran[^\\n]*None was ended[^\\n]*(?=[^]*\\n${holder} )(?=[^]*\\n${program} )`));
+    expect([alive(holder!), alive(program!), existsSync(join(runFolder, 'holder-x', 'holder.cjs'))]).toEqual([true, true, true]);
+
+    // Node adds a warning of its own about the module's type.
+    expect(next()).toMatch(new RegExp(`When the test run ${pid} ended, (?=[^]*\\n${holder} )(?=[^]*\\n${program} )`));
+    expect(readdirSync(dirname(runFolder)).filter((name) => name.startsWith('left-running-'))).toEqual([]);
+    expect(next()).not.toContain('the test run');
+  }, 60_000);
 });

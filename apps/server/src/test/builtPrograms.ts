@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,25 +15,25 @@ import { withoutRealAgents } from './serverProcess.js';
  * go under `scratch`. The tests take the native binary out of the folder's holder build, so give them a copy.
  */
 export function describeBuiltPrograms(folder: () => string, scratch: () => string): void {
-  const children: Array<{ pid: number; exited: Promise<unknown> }> = [];
+  const children: Array<{ child: ChildProcess; exited: Promise<unknown> }> = [];
   const holderDir = (): string => join(folder(), 'holder');
 
   afterEach(async () => {
-    for (const child of children.splice(0)) {
-      try {
-        process.kill(child.pid);
-      } catch {
-        // Gone.
-      }
+    // After a turn of the event loop, by which a child that has exited has said so: only one still running is ended, through its ChildProcess.
+    await new Promise((resolve) => setImmediate(resolve));
 
-      await child.exited;
+    for (const { child, exited } of children.splice(0)) {
+      if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+        child.kill();
+        await exited;
+      }
     }
   });
 
   function run(file: string, args: string[], env: NodeJS.ProcessEnv = process.env): void {
     const child = spawn(process.execPath, [file, ...args], { stdio: 'ignore', windowsHide: true, env });
 
-    children.push({ pid: child.pid!, exited: new Promise((resolve) => child.once('exit', resolve)) });
+    children.push({ child, exited: new Promise((resolve) => child.once('exit', resolve)) });
   }
 
   async function until<T>(read: () => T | null, what: string): Promise<T> {

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +42,7 @@ export function testTemp(given = tmpdir()): Record<string, string> {
   const root = join(base, ROOT_NAME);
 
   mkdirSync(root, { recursive: true });
+  reportLeftRunning(root);
   removeStale(root);
 
   const run = mkdtempSync(join(root, `run-${process.pid}-`));
@@ -51,9 +52,10 @@ export function testTemp(given = tmpdir()): Record<string, string> {
 }
 
 /**
- * Starts tools/end-run-processes.mjs, detached, to end the processes still running from this run's folders once this process exits, and
- * remove the folders. A separate process, because a run interrupted with Ctrl+C under npm on Windows is terminated and runs no exit
- * handler. One per process and shared folder: vitest bundles each config with its own copy of this module, so the mark is on the process.
+ * Starts tools/end-run-processes.mjs, detached, to write the processes still running from this run's folders once this process exits to
+ * a file in `root`, and remove the folders. A separate process, because a run interrupted with Ctrl+C under npm on Windows is terminated
+ * and runs no exit handler. One per process and shared folder: vitest bundles each config with its own copy of this module, so the mark
+ * is on the process.
  */
 function endAfterRun(root: string): void {
   const started = ((process as unknown as { switchboardRunEnds?: string[] }).switchboardRunEnds ??= []);
@@ -62,6 +64,25 @@ function endAfterRun(root: string): void {
 
   started.push(root);
   spawn(process.execPath, [fileURLToPath(new URL('./end-run-processes.mjs', import.meta.url)), String(process.pid), root], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+}
+
+/**
+ * Prints, once, each `left-running-<pid>.txt` in `root`: the processes an earlier run left running, which tools/end-run-processes.mjs
+ * wrote and did not end.
+ */
+export function reportLeftRunning(root: string, print: (text: string) => void = console.warn): void {
+  for (const name of readdirSync(root).filter((entry) => /^left-running-\d+\.txt$/.test(entry))) {
+    const mine = join(root, `${name}.${process.pid}`);
+
+    try {
+      // Renamed first, so that of the runs starting together one prints it.
+      renameSync(join(root, name), mine);
+      print(readFileSync(mine, 'utf8').trimEnd());
+      rmSync(mine, { force: true });
+    } catch {
+      // Another run printed it.
+    }
+  }
 }
 
 /** Removes each folder in `root` that is not a shared provider configuration folder and not a live run's, once it is older than STALE_MS. */

@@ -9,9 +9,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { parseServerRecord, serverBundlePath, serverLogPath, serverRecordPath, switchboardFolderOf } from '@switchboard/core';
 import { HolderLink, buildOf } from '@switchboard/server';
 import type { HolderConnection } from '@switchboard/server';
-import { PROTOCOL, parseHolderRecord, recordPath } from '@switchboard/holder';
+import { PROTOCOL, holderLockAddress, parseHolderRecord, recordPath } from '@switchboard/holder';
 import { describeBuiltPrograms } from './builtPrograms.js';
-import { withoutRealAgents } from './serverProcess.js';
+import { homeLocks, withoutRealAgents } from './serverProcess.js';
 import { endTestProcesses } from '../../../../tools/test-processes.mjs';
 
 // apps/server's standalone build, which npm run build writes and npm run install-local installs, copied outside the checkout so no node_modules of
@@ -26,8 +26,9 @@ beforeAll(() => {
   cpSync(BUILD, copy, { recursive: true });
 }, 120_000);
 
-// After each test's own teardown, which ends the servers and holders it started.
-afterEach(() => endTestProcesses([root]));
+// After each test's own teardown, which ends the servers and holders it started. Each folder in `root` is a test's OS home folder or the
+// Switchboard folder of a holder it started.
+afterEach(() => endTestProcesses({ addresses: readdirSync(root).flatMap((name) => [...homeLocks(join(root, name)), holderLockAddress(join(root, name))]) }));
 
 afterAll(() => {
   // Windows releases a loaded native module's file a moment after its process exits.
@@ -146,6 +147,8 @@ describe('the standalone build (npm run install-local)', () => {
       return true;
     };
 
+    let started: HolderConnection | null = null;
+
     try {
       const found = await link.find(true);
 
@@ -153,20 +156,16 @@ describe('the standalone build (npm run install-local)', () => {
 
       const { holder } = found as { holder: HolderConnection };
 
+      started = holder;
       expect(holder.welcome).toMatchObject({ protocol: PROTOCOL, build: manifestBuild(join(BUILD, 'holder')) });
       expect(holder.compatible).toBe(true);
       await holder.shutdown();
       expect(await exited(holder.welcome.pid)).toBe(true);
     } finally {
+      // A holder that started but failed the test is asked to exit over the connection the test started it with, never ended by its id, so
+      // it holds no file of the Switchboard folder when the Switchboard folder is removed.
+      await started?.shutdown().catch(() => undefined);
       link.close();
-
-      // A holder that started but failed the test is ended, so it holds no file of the Switchboard folder when the Switchboard folder is removed.
-      const record = existsSync(recordPath(holderFolder)) ? parseHolderRecord(readFileSync(recordPath(holderFolder), 'utf8')) : null;
-
-      if (record !== null && alive(record.pid)) {
-        process.kill(record.pid);
-        await exited(record.pid);
-      }
     }
   }, 60_000);
   it("refuses a release without the holder's native module and leaves the installed release in place", async () => {
@@ -323,13 +322,10 @@ describe('a fresh install', () => {
         expect(line).toContain(`--home=${home}`);
       }
     } finally {
+      // After a failure, the holder and the server are asked to stop as the test asks them, never ended by an id.
+      await run([server, 'holder', 'stop', '--all', '--yes', `--home=${home}`], env);
       await run([server, '--stop', `--home=${home}`], env);
       stream?.close();
-
-      if (holderPid !== null && alive(holderPid)) {
-        process.kill(holderPid);
-        await until(() => !alive(holderPid!));
-      }
     }
   }, 120_000);
 });
