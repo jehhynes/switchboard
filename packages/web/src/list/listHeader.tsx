@@ -9,6 +9,7 @@ import { mount } from '../shell/island.js';
 import { LogViewer } from '../log/logViewer.js';
 import { GrowingText } from '../dialogs/grow.js';
 import { AppShortcut } from './appShortcut.js';
+import { EXTENSION_DOWNLOAD } from '@switchboard/core/pageRoutes';
 import { trusted } from '../markdown/trusted.js';
 import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';
 import { fullTime } from '@switchboard/conversation/messageMeta';
@@ -568,9 +569,6 @@ function Select({ label, field, items, chosen, after }: { label: string; field: 
   );
 }
 
-/** Where the page downloads the browser extension (PRD R121); the server's `EXTENSION_DOWNLOAD`. */
-export const EXTENSION_DOWNLOAD = '/page/switchboard-extension.zip';
-
 /**
  * Get the browser extension (PRD R121): the download and how to load it unpacked in Chrome or Edge. A paired device's copy reaches the server through
  * this page's address with this browser's sign-in, so it is loaded in the browser the page is open in.
@@ -581,7 +579,7 @@ function ExtensionDialog({ remote }: { remote: boolean }) {
       title="Get the browser extension"
       close
       buttons={
-        <a class="dialog-button primary" href={EXTENSION_DOWNLOAD} download="switchboard-extension.zip">
+        <a class="dialog-button primary" href={EXTENSION_DOWNLOAD.path} download={EXTENSION_DOWNLOAD.filename}>
           Download
         </a>
       }

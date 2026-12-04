@@ -44,6 +44,8 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
   const sent = (typeof body === 'string' ? JSON.parse(body) : {}) as Record<string, unknown>;
 
   switch (url.split('?')[0]!.split('/').at(-1)) {
+    case 'ping':
+      return { build: '', signedIn: true };
     case 'select':
       return { scopeGen: 4 };
     case 'seen':

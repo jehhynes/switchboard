@@ -47,7 +47,7 @@ describe('the page', () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
-      return { status: 200, ok: true, json: async () => (url === '/page/ping' ? { build: 'b2' } : serverAnswer(url, init)), text: async () => '' } as unknown as Response;
+      return { status: 200, ok: true, json: async () => (url === '/page/ping' ? { build: 'b2', signedIn: true } : serverAnswer(url, init)), text: async () => '' } as unknown as Response;
     });
 
     window.innerWidth = 375;

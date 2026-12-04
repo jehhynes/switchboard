@@ -2,6 +2,8 @@
 // paired device. The page owns its stream: it closes it on any error and opens a new one with backoff, never leaving it to the browser's own
 // reconnect, so a refused connection and the 502 `tailscale serve` answers for a stopped server behave the same. It never reloads the page.
 
+import { PAGE_PING } from '@switchboard/core/pageRoutes';
+
 /**
  * - `connecting`: no `hello` yet since the page started.
  * - `live`: events arrive; the last one, or the server's `tick`, is under {@link WATCHDOG_MS} old.
@@ -23,7 +25,7 @@ export const WATCH_EVERY_MS = 5_000;
 export const BACKOFF_MS = [500, 1_000, 2_000, 4_000, 8_000, 15_000, 30_000];
 export const JITTER = 0.2;
 /** How long one `/page/ping` may take. */
-export const PING_TIMEOUT_MS = 5_000;
+export const PING_TIMEOUT_MS = PAGE_PING.timeoutMs;
 /** How long a stream may take to bring its `hello` before it is given up and tried again. */
 export const HELLO_MS = 10_000;
 
@@ -286,7 +288,7 @@ export class Connection {
 
     const abort = new AbortController();
     const timer = this.deps.setTimeout(() => abort.abort(), PING_TIMEOUT_MS);
-    const done = (answer: { build?: unknown; signedIn?: unknown } | null): void => {
+    const done = (answer: { build: string; signedIn: boolean } | null): void => {
       this.deps.clearTimeout(timer);
       this.#asking = false;
 
@@ -299,7 +301,7 @@ export class Connection {
         return;
       }
 
-      if (typeof answer.build === 'string' && answer.build !== '' && this.deps.build !== null && answer.build !== this.deps.build && !this.update) {
+      if (answer.build !== '' && this.deps.build !== null && answer.build !== this.deps.build && !this.update) {
         this.update = true;
         this.deps.changed();
       }
@@ -321,8 +323,12 @@ export class Connection {
       }
     };
 
-    void this.deps.fetch('/page/ping', { cache: 'no-store', credentials: 'same-origin', signal: abort.signal }).then(
-      async (response) => done(response.ok ? (((await response.json().catch(() => null)) as { build?: unknown; signedIn?: unknown } | null) ?? null) : null),
+    void this.deps.fetch(PAGE_PING.path, { cache: 'no-store', credentials: 'same-origin', signal: abort.signal }).then(
+      async (response) => {
+        const answer = PAGE_PING.response.parse(response.ok ? await response.json().catch(() => null) : null);
+
+        done('value' in answer ? answer.value : null);
+      },
       () => done(null),
     );
   }

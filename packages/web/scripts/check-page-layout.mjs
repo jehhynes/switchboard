@@ -366,6 +366,7 @@ const heldRows = [{ session: 'h1', item: 'gh 1', nativeSessionId: '2f1c0a7e-1d2b
 // The selects and controls posted, and in the IN_PLACE views a select's work item soon after its answer, as the server sends it.
 window.__posts = [];
 window.fetch = async (url, init) => {
+  if (url === '/page/ping') return Response.json({ build: '', signedIn: true });
   if (String(url).endsWith('/select') || String(url).endsWith('/row-action')) window.__posts.push({ url: String(url), body: JSON.parse(init.body) });
   if (inPlace && String(url).endsWith('/select')) setTimeout(() => window.__source.emit('hello', { key: 'pk', groups, header, scope: { kind: 'page', key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 4, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' }, sessions: [session], items: [], more: false, state: null, artifacts: [], unread: 0 }), 30);
   return answer(url, init);

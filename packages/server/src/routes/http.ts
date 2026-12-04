@@ -6,11 +6,12 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { BROWSER_EXTENSION_ID, REFUSAL } from '@switchboard/core';
 import { EXTENSION_PATH } from '@switchboard/core';
 import type { ServerIdentity, Route } from '@switchboard/core';
-import type { Access, ArtifactRoute, ControlRoute, FileRoute, RefusalCode, StreamRoute, UploadRoute } from '@switchboard/core/route';
+import type { Access, ArtifactRoute, ControlRoute, DownloadRoute, FileRoute, PublicReadRoute, RefusalCode, StreamRoute, UploadRoute } from '@switchboard/core/route';
 import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
 import type { DeviceView, Pairing } from '@switchboard/core/deviceRoutes';
 import { CONSOLE_STREAM } from '@switchboard/core/sessionInputRoutes';
 import type { Why } from './commandResult.js';
+import { APP_SHORTCUT, EXTENSION_DOWNLOAD, PAGE_PING } from '@switchboard/core/pageRoutes';
 import { Paused } from '../activity.js';
 import { answerExtension, extensionRoutesByPath } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
@@ -20,8 +21,7 @@ import { PAGE_DEVICES, PAGE_LINK, PAGE_PAIR, PAGE_REVOKE, RESTART, SERVER, SHUTD
 import { CONSOLE_QUEUE_BYTES, cookieValue, deviceId, deviceLabel, PAGE_COOKIE, PAGE_CSP, pageCookie, pageOrigin, PAIR_CSP, pairHtml, PUBLIC_PAGE_FILES, SIGNED_OUT_HTML } from '../access/pageAccess.js';
 import type { PageAccess, PageOrigin, RemoteAccess } from '../access/pageAccess.js';
 import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';
-import { appShortcut, linuxAppShortcut } from '../install/appShortcut.js';
-import { zip } from '../install/browserExtension.js';
+import { shortcutDownload } from './shortcutDownload.js';
 import { PAGE_STREAM, TICK } from '@switchboard/protocol/events';
 
 export interface Reply {
@@ -33,6 +33,8 @@ export interface Reply {
   file?: ServedFile;
   /** An artifact route's answer: the artifact's file, sent in place of `body`. */
   artifact?: ArtifactFile;
+  /** A download route's bytes, sent as an attachment. */
+  download?: Buffer;
   /** Sent with `Cache-Control: no-store`, so the browser keeps no copy, as of a log that holds local paths. */
   noStore?: true;
 }
@@ -44,6 +46,8 @@ export interface Reply {
 export interface RouteContext {
   key: string;
   remote: boolean;
+  /** The checked origin and sign-in for a download or a read with an optional cookie. */
+  page?: { origin: string; signedIn: boolean };
 }
 
 /** The statuses a route handler refuses with: any but 200, so only a body of the route's declared response answers 200. */
@@ -69,41 +73,45 @@ export function doneOr(why: Why): RouteReply<{ done: true }> {
 /** A file route handler's answer: the file under its media type, or a refusal. */
 export type FileReply = { status: 200; body: null; file: ServedFile } | Refusal;
 
+export type DownloadReply = { status: 200; body: null; download: Buffer } | Refusal;
+
 /** A route handler's answer to `R`. */
 export type ReplyTo<R> = R extends Route<infer _, infer O> ? RouteReply<O> : R extends UploadRoute<infer _, infer O> ? RouteReply<O> : R extends ControlRoute<infer _, infer O> ? RouteReply<O> : never;
 
 /** A declared page route the router finds by its whole path: any but an artifact route or a control-port route. */
-type PageRouteHandler = RouteHandler & { route: Exclude<RouteHandler['route'], ArtifactRoute | ControlRoute<unknown, unknown>> };
+type PageRouteHandler = Omit<RouteHandler<Reply | Promise<Reply>>, 'route'> & { route: Exclude<RouteHandler['route'], ArtifactRoute | ControlRoute<unknown, unknown>> };
 
 /** A declared route with the server's handler for its parsed input (architecture.md § Web page). */
-export interface RouteHandler {
-  route: Route<unknown, unknown> | FileRoute<unknown> | UploadRoute<unknown, unknown> | ArtifactRoute | ControlRoute<unknown, unknown>;
+export interface RouteHandler<A = Promise<Reply>> {
+  route: Route<unknown, unknown> | FileRoute<unknown> | PublicReadRoute<unknown, unknown> | DownloadRoute<unknown> | UploadRoute<unknown, unknown> | ArtifactRoute | ControlRoute<unknown, unknown>;
   /**
    * Parses a body, or a `GET`'s or an upload's query, the router let through as the route's input, refusing a malformed one with 400 and the
    * schema's reason, and answers it. An upload's `bytes` are its body, which the router read up to the route's limit. An artifact route's
    * input is `{name}`, the name its address gives after the page key.
    */
-  answer(body: unknown, context: RouteContext, bytes?: Buffer): Promise<Reply>;
+  answer(body: unknown, context: RouteContext, bytes?: Buffer): A;
 }
 
 /**
  * Joins a declaration to the server's handler, which runs only on input the declaration parsed. `malformed` is told of a body the declaration
  * refuses, as a session's report refused is recorded for that session.
  */
-export function handleRoute<I, O>(route: Route<I, O> | ControlRoute<I, O>, handle: (input: I, context: RouteContext) => Promise<RouteReply<O>>, malformed?: (body: unknown, error: string) => void): RouteHandler {
-  return {
-    route,
-    answer: async (body, context) => {
-      const input = route.input.parse(body);
+export function handleRoute<I, O>(route: Route<I, O> | ControlRoute<I, O>, handle: (input: I, context: RouteContext) => Promise<RouteReply<O>>, malformed?: (body: unknown, error: string) => void): RouteHandler;
+export function handleRoute<I, O>(route: PublicReadRoute<I, O>, handle: (input: I, context: RouteContext) => RouteReply<O>): RouteHandler<Reply>;
+export function handleRoute<I>(route: DownloadRoute<I>, handle: (input: I, context: RouteContext) => DownloadReply): RouteHandler<Reply>;
+export function handleRoute<I, O>(route: Route<I, O> | ControlRoute<I, O> | PublicReadRoute<I, O> | DownloadRoute<I>, handle: (input: I, context: RouteContext) => Reply | Promise<Reply>, malformed?: (body: unknown, error: string) => void): RouteHandler<Reply | Promise<Reply>> {
+  const answer = (body: unknown, context: RouteContext): Reply | Promise<Reply> => {
+    const input = route.input.parse(body);
 
-      if ('error' in input) {
-        malformed?.(body, input.error);
-        return { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } };
-      }
+    if ('error' in input) {
+      malformed?.(body, input.error);
+      return { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } };
+    }
 
-      return handle(input.value, context);
-    },
+    return handle(input.value, context);
   };
+
+  return { route, answer: route.response === 'download' || route.access.cookie === 'optional' ? answer : async (body, context) => answer(body, context) };
 }
 
 /** What the router learned of a stream's caller: where it came from, its sign-in, and its page key, empty for a stream that names none. */
@@ -229,9 +237,6 @@ export interface PageBrowser {
   /** The extension as a zip for a page on `origin`, an HTTPS origin for another device or null for this computer; null when none is installed. */
   download(origin: string | null): Buffer | null;
 }
-
-/** The browser extension's download under `/page/` (PRD R121). */
-export const EXTENSION_DOWNLOAD = '/page/switchboard-extension.zip';
 
 /** A byte count in whole megabytes, as a refusal of a file's size says it. */
 const megabytes = (bytes: number): number => Math.floor(bytes / (1024 * 1024));
@@ -555,6 +560,15 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
   const streamRoutes = new Map<string, StreamHandler>();
   const controlRoutes = new Map<string, RouteHandler & { route: ControlRoute<unknown, unknown> }>();
   const pageRoutes = [
+    handleRoute(PAGE_PING, (_input, { page }) => ({ status: 200, body: { build: options.build ?? '', signedIn: page!.signedIn } })),
+    handleRoute(APP_SHORTCUT, (query, { page }) => shortcutDownload(query, page!.origin)),
+    handleRoute(EXTENSION_DOWNLOAD, (_query, { remote, page: caller }) => {
+      const download = page!.browser?.download(remote ? caller!.origin : null) ?? null;
+
+      return download === null
+        ? { status: 404, body: { error: 'This server has no browser extension to give. Build extensions/chrome, then run npm run install-local.' } }
+        : { status: 200, body: null, download };
+    }),
     handleRoute(PAIR, async () => pairing()),
     handleRoute(DEVICES, async (_input, { key }) => devices(pageKeySessions.get(key) ?? null)),
     handleRoute(DEVICE_REVOKE, async ({ id }) => revokeDevice(id)),
@@ -600,7 +614,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     if ('open' in handler) {
       streamRoutes.set(handler.route.path, handler);
     } else if (handler.route.response === 'artifact') {
-      artifactRoutes.push(handler);
+      artifactRoutes.push(handler as RouteHandler);
     } else if (handler.route.access.control !== undefined) {
       controlRoutes.set(handler.route.path, handler as RouteHandler & { route: ControlRoute<unknown, unknown> });
     } else {
@@ -764,14 +778,11 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       return true;
     }
 
-    // Whether the server answers, which build, and whether this browser is signed in, for a page that lost its stream or could not start.
-    if (request.method === 'GET' && path === '/page/ping') {
-      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      response.end(JSON.stringify({ build: options.build ?? '', signedIn: page.access.allows(request.headers.cookie, origin) }));
-      return true;
-    }
+    const read = request.method === 'GET' && declared?.route.method === 'GET';
+    const optionalCookie = read && declared.route.access.cookie === 'optional';
+    const signedIn = page.access.allows(request.headers.cookie, origin, optionalCookie ? undefined : deviceLabel(request.headers['user-agent']));
 
-    if (!page.access.allows(request.headers.cookie, origin, deviceLabel(request.headers['user-agent']))) {
+    if (!optionalCookie && !signedIn) {
       if (isUpload) logUpload('401', remote ? 'remote' : 'local', 0);
 
       if (request.method === 'GET' && path === '/page/') {
@@ -785,34 +796,8 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     }
 
     // Each signed-in request renews the cookie's Max-Age, as it renews the sign-in, so a computer in use stays signed in.
-    response.setHeader('Set-Cookie', pageCookie(cookieValue(request.headers.cookie, PAGE_COOKIE)!, remote));
-
-    // A portable Windows shortcut or Linux launcher for this signed-in page's origin.
-    if (request.method === 'GET' && path === '/page/switchboard-shortcut.zip') {
-      try {
-        const shortcut = zip([url.searchParams.has('system')
-          ? { name: 'switchboard.desktop', body: Buffer.from(linuxAppShortcut(origin.origin, url.searchParams)) }
-          : { name: 'Switchboard.lnk', body: appShortcut(origin.origin, url.searchParams) }]);
-        response.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="switchboard-shortcut.zip"', 'Content-Length': shortcut.length, 'Cache-Control': 'no-store' });
-        response.end(shortcut);
-      } catch {
-        json(response, 400, { error: 'Invalid shortcut options. Choose a supported browser, a profile directory and a supported installation location.' });
-      }
-      return true;
-    }
-
-    // The browser extension for this device: a remote copy reaches the server through this origin.
-    if (request.method === 'GET' && path === EXTENSION_DOWNLOAD) {
-      const archive = page.browser?.download(remote ? origin.origin : null) ?? null;
-
-      if (archive === null) {
-        json(response, 404, { error: 'This server has no browser extension to give. Build extensions/chrome, then run npm run install-local.' });
-      } else {
-        response.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="switchboard-extension.zip"', 'Content-Length': archive.length, 'Cache-Control': 'no-store' });
-        response.end(archive);
-      }
-
-      return true;
+    if (!optionalCookie) {
+      response.setHeader('Set-Cookie', pageCookie(cookieValue(request.headers.cookie, PAGE_COOKIE)!, remote));
     }
 
     // The browser extension's routes through the page's origin, with the page's sign-in, which the extension's requests carry as the browser's
@@ -832,7 +817,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       return true;
     }
 
-    if (request.method === 'GET' && path.startsWith('/page/')) {
+    if (request.method === 'GET' && !read && path.startsWith('/page/')) {
       sendAsset(path === '/page/' ? 'index.html' : path.slice('/page/'.length));
       return true;
     }
@@ -849,16 +834,16 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
      * Why a declared route is refused before its input is read: a `POST` from another origin than the page's, or a local-only route from a paired
      * device; null otherwise. A read needs no `Origin`, which a browser leaves off a same-origin `GET`.
      */
-    const callerRefusal = (route: { method: string; access: Access }): RefusalBody | null =>
+    const callerRefusal = (route: { method: string; access: Pick<Access, 'localOnly'> }): RefusalBody | null =>
       route.method === 'POST' && request.headers.origin !== origin.origin
         ? { error: 'The page posts only from its own origin.', code: REFUSAL.origin }
         : remote && route.access.localOnly
           ? { error: 'Do this from the page on the computer that runs Switchboard.', code: REFUSAL.localOnly }
           : null;
     /** Why a route is refused for its page key: null for one that names none, or for this sign-in's own open page. */
-    const scopeRefusal = (access: Access): RefusalBody | null => (access.scope === 'none' ? null : keyRefusal(pageKey));
+    const scopeRefusal = (access: Pick<Access, 'scope'>): RefusalBody | null => (access.scope === 'none' ? null : keyRefusal(pageKey));
     // A route that names no page key gets none.
-    const contextOf = (access: Access): RouteContext => ({ key: access.scope === 'none' ? '' : pageKey, remote });
+    const contextOf = (access: Pick<Access, 'scope'>): RouteContext => ({ key: access.scope === 'none' ? '' : pageKey, remote });
 
     // A declared stream: checked against its access and its page key's owner before its query is parsed and it opens.
     if (stream !== undefined) {
@@ -883,7 +868,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
      * A declared upload: a file's bytes as the body, from the page's own origin, for a page key of this sign-in's own stream, at most the
      * route's limit, with or without its length.
      */
-    const receiveUpload = (route: UploadRoute<unknown, unknown>, handler: RouteHandler): void => {
+    const receiveUpload = (route: UploadRoute<unknown, unknown>, handler: PageRouteHandler): void => {
       const length = request.headers['content-length'] === undefined ? null : Number(request.headers['content-length']);
       const location = remote ? 'remote' : 'local';
       const tooLarge = `${url.searchParams.get('name') || 'The file'} is larger than ${megabytes(route.maxBytes)} MB.`;
@@ -927,7 +912,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
           } else if (size > route.maxBytes) {
             refuse(413, { error: tooLarge }, size);
           } else {
-            handler.answer(queryOf(url.searchParams), { key: pageKey, remote }, Buffer.concat(chunks)).then(
+            Promise.resolve(handler.answer(queryOf(url.searchParams), { key: pageKey, remote }, Buffer.concat(chunks))).then(
               (reply) => {
                 logUpload(String(reply.status), location, size);
                 json(response, reply.status, reply.body);
@@ -964,22 +949,36 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       if (refusedKey !== null) {
         json(response, 403, refusedKey);
       } else {
-        declared.answer(queryOf(url.searchParams), contextOf(declared.route.access)).then(
-          (reply) => {
+        const { route } = declared;
+        const context = contextOf(route.access);
+
+        if (optionalCookie || route.response === 'download') {
+          context.page = { origin: origin.origin, signedIn };
+        }
+
+        const answer = declared.answer(route.response === 'download' ? url.search : queryOf(url.searchParams), context);
+
+        if (answer instanceof Promise) {
+          answer.then((reply) => {
             // A read that names no page key has no page stream that a revoke or a change of remote access ends, so its access is checked again
             // once it is answered.
             if (declared.route.access.scope === 'none' && !stillAllowed()) {
               json(response, 403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device });
-            } else if (declared.route.access.scope === 'none' && !page.access.allows(request.headers.cookie, origin)) {
+            } else if (route.access.scope === 'none' && !page.access.allows(request.headers.cookie, origin)) {
               json(response, 401, { error: 'unauthorized', code: REFUSAL.signedOut });
             } else if (reply.status === 200 && reply.file !== undefined && 'sandbox' in declared.route) {
               sendFile(response, declared.route, reply.file);
             } else {
               jsonCompressed(request, response, reply);
             }
-          },
-          (error: unknown) => json(response, 500, { error: String(error) }),
-        );
+          }, (error: unknown) => json(response, 500, { error: String(error) }));
+        } else if (route.response === 'download' && answer.download !== undefined) {
+          response.writeHead(200, { 'Content-Type': route.mime, 'Content-Disposition': `attachment; filename="${route.filename}"`, 'Content-Length': answer.download.length, 'Cache-Control': 'no-store' });
+          response.end(answer.download);
+        } else {
+          if ('cache' in route) response.setHeader('Cache-Control', route.cache);
+          json(response, answer.status, answer.body);
+        }
       }
     } else if (upload !== null) {
       receiveUpload(upload, declared);
@@ -990,7 +989,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
           const now = stillAllowed() ? keyRefusal(key) : { error: 'Remote access no longer allows this device.', code: REFUSAL.device };
 
           if (typeof key === 'string' && now === null) {
-            declared.answer(body, { key, remote }).then(
+            Promise.resolve(declared.answer(body, { key, remote })).then(
               (reply) => json(response, reply.status, reply.body),
               (error: unknown) => failed(response, error),
             );

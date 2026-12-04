@@ -13,7 +13,7 @@ describe('portable Windows app shortcut', () => {
     const dir = mkdtempSync(join(tmpdir(), 'switchboard-link-')); temporary.push(dir);
     const path = join(dir, 'Switchboard.lnk');
     const icon = join(dir, 'switchboard.ico');
-    writeFileSync(path, appShortcut('https://pc.tail.ts.net', new URLSearchParams({ browser: 'chrome', profile: profile!, installation: 'user', icon })));
+    writeFileSync(path, appShortcut('https://pc.tail.ts.net', { browser: 'chrome', profile: profile!, installation: 'user', icon }));
     const script = `$shell=New-Object -ComObject WScript.Shell; $link=$shell.CreateShortcut('${path.replace(/'/g, "''")}'); @{target=$link.TargetPath;args=$link.Arguments;name=$link.Description;icon=$link.IconLocation;appId=(New-Object -ComObject Shell.Application).NameSpace('${dir.replace(/'/g, "''")}').ParseName('Switchboard.lnk').ExtendedProperty('System.AppUserModel.ID')}|ConvertTo-Json -Compress`;
     const value = JSON.parse(execFileSync('pwsh.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { windowsHide: true, encoding: 'utf8', stdio: 'pipe' }));
     expect(value.target).toBe(join(process.env['LOCALAPPDATA']!, 'Google', 'Chrome', 'Application', 'chrome.exe'));
@@ -28,7 +28,7 @@ describe('portable Linux app launcher', () => {
   it.runIf(process.platform === 'linux' && existsSync('/usr/bin/desktop-file-validate'))('passes desktop-file-validate', () => {
     const dir = mkdtempSync(join(tmpdir(), 'switchboard-desktop-')); temporary.push(dir);
     const path = join(dir, 'switchboard.desktop');
-    writeFileSync(path, linuxAppShortcut('https://pc.tail.ts.net', new URLSearchParams({ system: 'linux', profile: 'Profile 1', icon })));
+    writeFileSync(path, linuxAppShortcut('https://pc.tail.ts.net', { system: 'linux', profile: 'Profile 1', icon }));
     expect(execFileSync('desktop-file-validate', [path], { encoding: 'utf8' })).toBe('');
   });
 });

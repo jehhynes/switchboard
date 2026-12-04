@@ -113,6 +113,11 @@
       "types": "./dist/routes/route.d.ts",
       "default": "./dist/routes/route.js"
     },
+    "./pageRoutes": {
+      "source": "./src/routes/pageRoutes.ts",
+      "types": "./dist/routes/pageRoutes.d.ts",
+      "default": "./dist/routes/pageRoutes.js"
+    },
     "./settingsSections": {
       "source": "./src/settings/sections.ts",
       "types": "./dist/settings/sections.d.ts",

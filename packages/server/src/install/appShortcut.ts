@@ -1,20 +1,11 @@
 import { BROWSER_EXTENSION_ID } from '@switchboard/core';
+import type { LinuxShortcut, WindowsShortcut } from '@switchboard/core/pageRoutes';
 
 /** A portable MS-SHLLINK file. It names a browser on the receiving computer, never a path on the server. */
-export function appShortcut(origin: string, query: URLSearchParams): Buffer {
+export function appShortcut(origin: string, { browser, profile, installation, icon }: WindowsShortcut): Buffer {
   const page = new URL(origin);
   if (page.origin !== origin || page.username !== '' || page.password !== '' ||
       !(page.protocol === 'https:' || (page.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(page.hostname)))) throw new Error('Invalid server origin.');
-  for (const key of query.keys()) {
-    if (!['browser', 'profile', 'installation', 'icon'].includes(key) || query.getAll(key).length !== 1) throw new Error('Invalid shortcut option.');
-  }
-  const browser = query.get('browser') ?? 'chrome';
-  const profile = query.get('profile') || 'Default';
-  const icon = query.get('icon') ?? '';
-  if (icon !== '' && (!/^[A-Za-z]:\\[^<>:"|?*%\x00-\x1f]+\.ico$/i.test(icon) || icon.length > 240)) throw new Error('Invalid shortcut option.');
-  const installation = query.get('installation') ?? 'standard';
-  if (!['chrome', 'edge'].includes(browser) || !['standard', 'user', 'program-files', 'program-files-x86'].includes(installation) ||
-      (profile !== '' && !/^[A-Za-z0-9_ -]{1,80}$/.test(profile))) throw new Error('Invalid shortcut option.');
   const root = installation === 'user' ? '%LOCALAPPDATA%' : installation === 'program-files' ? '%ProgramFiles%' :
     installation === 'program-files-x86' ? '%ProgramFiles(x86)%' : browser === 'chrome' ? '%ProgramFiles%' : '%ProgramFiles(x86)%';
   const target = `${root}\\${browser === 'chrome' ? 'Google\\Chrome\\Application\\chrome.exe' : 'Microsoft\\Edge\\Application\\msedge.exe'}`;
@@ -60,17 +51,10 @@ export function appShortcut(origin: string, query: URLSearchParams): Buffer {
  * icon the extension saved there, never a path on the server. Its StartupWMClass is the Wayland app ID Chrome gives the extension's app window,
  * so the window groups under the launcher's icon (mechanics M160).
  */
-export function linuxAppShortcut(origin: string, query: URLSearchParams): string {
+export function linuxAppShortcut(origin: string, { profile, icon }: LinuxShortcut): string {
   const page = new URL(origin);
   if (page.origin !== origin || page.username !== '' || page.password !== '' ||
       !(page.protocol === 'https:' || (page.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(page.hostname)))) throw new Error('Invalid server origin.');
-  for (const key of query.keys()) {
-    if (!['system', 'browser', 'profile', 'icon'].includes(key) || query.getAll(key).length !== 1) throw new Error('Invalid shortcut option.');
-  }
-  const profile = query.get('profile') || 'Default';
-  const icon = query.get('icon') ?? '';
-  if (query.get('system') !== 'linux' || (query.get('browser') ?? 'chrome') !== 'chrome' || !/^(?!\.\.?$)[A-Za-z0-9_ .-]{1,80}$/.test(profile) ||
-      !/^\/[^\x00-\x1f\x7f"$`\\%]+\.png$/.test(icon) || icon.length > 240 || icon.split('/').includes('..')) throw new Error('Invalid shortcut option.');
   // The Exec value's percent signs are field codes unless doubled; its arguments are quoted, and their characters need no further escape.
   const url = `chrome-extension://${BROWSER_EXTENSION_ID}/iframeHost.html?origin=${encodeURIComponent(origin)}`.replaceAll('%', '%%');
   return [

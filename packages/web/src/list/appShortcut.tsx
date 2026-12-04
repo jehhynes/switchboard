@@ -1,9 +1,8 @@
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
+import { APP_SHORTCUT } from '@switchboard/core/pageRoutes';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ListDialogFrame } from './listDialogFrame.js';
-
-export const APP_SHORTCUT_DOWNLOAD = '/page/switchboard-shortcut.zip';
 
 /** Asks the extension to save Switchboard's icon in Downloads: the ICO a Windows shortcut takes, or the PNG a Linux launcher takes. */
 export async function shortcutIcon(format: 'ico' | 'png' = 'ico'): Promise<{ icon?: string; error?: string } | null> {
@@ -13,7 +12,7 @@ export async function shortcutIcon(format: 'ico' | 'png' = 'ico'): Promise<{ ico
 }
 
 export function AppShortcut({ prepare = shortcutIcon, save = (url: string) => {
-  const link = document.createElement('a'); link.href = url; link.download = 'switchboard-shortcut.zip'; document.body.append(link); link.click(); link.remove();
+  const link = document.createElement('a'); link.href = url; link.download = APP_SHORTCUT.filename; document.body.append(link); link.click(); link.remove();
 } }: { prepare?: typeof shortcutIcon; save?: (url: string) => void; children?: ComponentChildren }) {
   const active = useRef(true);
   useEffect(() => () => { active.current = false; }, []);
@@ -36,7 +35,7 @@ export function AppShortcut({ prepare = shortcutIcon, save = (url: string) => {
       if (!answer?.icon) throw new Error(answer?.error ?? 'Reload the Switchboard browser extension, then try again.');
       // An extension older than the Linux launcher saves the ICO whatever the page asks.
       if (linux && !answer.icon.endsWith('.png')) throw new Error('Reload the Switchboard browser extension, then try again.');
-      save(`${APP_SHORTCUT_DOWNLOAD}?${new URLSearchParams(linux ? { system, browser: 'chrome', profile, icon: answer.icon } : { browser, profile, installation, icon: answer.icon })}`);
+      save(`${APP_SHORTCUT.path}?${new URLSearchParams(linux ? { system, browser: 'chrome', profile, icon: answer.icon } : { browser, profile, installation, icon: answer.icon })}`);
       setSaved(true);
     } catch (failure) { if (active.current) setError(failure instanceof Error ? failure.message : 'Could not download the shortcut. Try again.'); }
     finally { if (active.current) setBusy(false); }

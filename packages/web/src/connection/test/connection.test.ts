@@ -275,6 +275,22 @@ describe('the page connection', () => {
     expect(out.asked).toEqual(['/page/ping']);
   });
 
+  it('ignores a malformed ping and reconnects without offering its build as an update', async () => {
+    const { connection, streams, last, advance } = harness([{ build: 'b2' }, { build: 'b1', signedIn: true }]);
+
+    connection.start();
+    last().emit('hello');
+    last().emit('error');
+    await advance(BACKOFF_MS[0]!);
+
+    expect(connection.update).toBe(false);
+    expect(streams).toHaveLength(1);
+    await advance(BACKOFF_MS[1]!);
+    expect(streams).toHaveLength(2);
+    last().emit('hello');
+    expect(connection.state).toBe('live');
+  });
+
   it('gives up a ping that hangs and tries again; check() asks without closing a live stream', async () => {
     const { connection, streams, asked, advance, last } = harness(['hang', { build: 'b1', signedIn: true }, { build: 'b1', signedIn: false }]);
 

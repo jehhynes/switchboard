@@ -562,13 +562,44 @@ describe('the web page routes', () => {
     expect(Object.fromEntries(await labels())).toEqual({ [hashOf(old).slice(0, 8)]: 'Windows · Edge', [hashOf(named).slice(0, 8)]: 'Mac · Safari' });
   });
 
+  it('answers a signed-in ping without naming the device from its user agent', async () => {
+    await serve();
+    const cookie = 'ab'.repeat(32);
+    const hash = createHash('sha256').update(cookie).digest('hex');
+    store.access.savePageSession(hash, Date.now());
+
+    const ping = await send(http.port, 'GET', '/page/ping', {
+      Cookie: `sb_page=${cookie}`,
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0',
+    });
+
+    expect(JSON.parse(ping.body)).toEqual({ build: 'b7', signedIn: true });
+    expect(store.access.pageSession(hash)?.label).toBe('');
+  });
+
+  it('records a signed-in ping as session use', async () => {
+    await serve();
+    const cookie = 'ab'.repeat(32);
+    const hash = createHash('sha256').update(cookie).digest('hex');
+    const now = Date.now();
+    store.access.savePageSession(hash, now - 2 * 60 * 60_000);
+
+    const ping = await send(http.port, 'GET', '/page/ping', { Cookie: `sb_page=${cookie}` });
+
+    expect(JSON.parse(ping.body)).toEqual({ build: 'b7', signedIn: true });
+    expect(store.access.pageSession(hash)?.usedAt).toBeGreaterThanOrEqual(now);
+  });
+
   it("answers ping with the build and whether the browser is signed in, and ticks on a page's stream in place of the heartbeat comment", async () => {
     const { url } = await serve(undefined, 20);
     const cookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
     const ping = await send(http.port, 'GET', '/page/ping', { Cookie: cookie });
 
+    expect(ping.status).toBe(200);
     expect(JSON.parse(ping.body)).toEqual({ build: 'b7', signedIn: true });
-    expect(ping.headers['cache-control']).toBe('no-store');
+    expect(ping.headers).toMatchObject({ 'content-type': 'application/json', 'cache-control': 'no-store' });
+    expect(ping.headers['set-cookie']).toBeUndefined();
+    expect(ping.headers.vary).toBeUndefined();
 
     // The page carries an ETag the browser asks with.
     const shown = await send(http.port, 'GET', '/page/', { Cookie: cookie });
@@ -645,7 +676,10 @@ describe('the web page routes', () => {
     // A public name the page lacks is not found.
     expect((await send(http.port, 'GET', '/page/icon-512.png', {})).status).toBe(404);
     expect((await send(http.port, 'GET', '/page/page.js', {})).status).toBe(401);
-    expect(JSON.parse((await send(http.port, 'GET', '/page/ping', {})).body)).toEqual({ build: 'b7', signedIn: false });
+    const ping = await send(http.port, 'GET', '/page/ping', {});
+    expect(ping.status).toBe(200);
+    expect(JSON.parse(ping.body)).toEqual({ build: 'b7', signedIn: false });
+    expect(ping.headers['set-cookie']).toBeUndefined();
     expect((await send(http.port, 'GET', '/page/ping', { Host: `evil.example:${http.port}` })).status).toBe(403);
     expect((await send(http.port, 'GET', '/page/manifest.webmanifest', { Host: `evil.example:${http.port}` })).status).toBe(403);
   });
@@ -838,14 +872,32 @@ describe('the web page routes', () => {
         response.on('end', () => done({ status: response.statusCode ?? 0, headers: response.headers, body: Buffer.concat(chunks) }));
       }); outbound.on('error', fail); outbound.end();
     });
-    expect((await download({})).status).toBe(401);
+    const signedOut = await download({});
+    expect(signedOut.status).toBe(401);
+    expect(signedOut.headers['content-type']).toBe('application/json');
+    expect(JSON.parse(signedOut.body.toString())).toEqual({ error: 'unauthorized', code: 'signed-out' });
+    expect(signedOut.headers['set-cookie']).toBeUndefined();
     const local = await download({ Cookie: localCookie });
-    expect(local.status).toBe(200); expect(local.headers['content-disposition']).toBe('attachment; filename="switchboard-shortcut.zip"');
-    expect(local.headers['cache-control']).toBe('no-store');
+    expect(local.status).toBe(200);
+    expect(local.headers).toMatchObject({
+      'content-disposition': 'attachment; filename="switchboard-shortcut.zip"',
+      'content-type': 'application/zip',
+      'content-length': String(local.body.length),
+      'cache-control': 'no-store',
+      'set-cookie': [`${localCookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`],
+    });
     expect([...unzip(local.body).keys()]).toEqual(['Switchboard.lnk']);
     expect(unzip(local.body).get('Switchboard.lnk')!.toString('utf16le')).toContain(encodeURIComponent(url.origin));
     expect((await download({ Cookie: localCookie }, path + '&origin=https://evil.test')).status).toBe(400);
-    expect((await download({ Cookie: localCookie }, '/page/switchboard-shortcut.zip?browser=cmd')).status).toBe(400);
+    const repeated = await download({ Cookie: localCookie }, path + '&browser=edge');
+    expect(repeated.status).toBe(400);
+    expect(repeated.headers['content-type']).toBe('application/json');
+    expect(repeated.headers['set-cookie']).toEqual([`${localCookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`]);
+    expect(JSON.parse(repeated.body.toString())).toEqual({ error: 'Invalid shortcut options. Choose a supported browser, a profile directory and a supported installation location.', code: REFUSAL.invalidInput });
+    expect(repeated.headers['cache-control']).toBeUndefined();
+    const unknownBrowser = await download({ Cookie: localCookie }, '/page/switchboard-shortcut.zip?browser=cmd');
+    expect(unknownBrowser.status).toBe(400);
+    expect(JSON.parse(unknownBrowser.body.toString())).toMatchObject({ code: REFUSAL.invalidInput });
     const linux = await download({ Cookie: localCookie }, '/page/switchboard-shortcut.zip?system=linux&profile=Default&icon=%2Fhome%2Falex%2FDownloads%2FSwitchboard%2Fswitchboard.png');
     expect(linux.status).toBe(200); expect([...unzip(linux.body).keys()]).toEqual(['switchboard.desktop']);
     expect(unzip(linux.body).get('switchboard.desktop')!.toString('utf8')).toContain(encodeURIComponent(url.origin).replaceAll('%', '%%'));
@@ -856,6 +908,7 @@ describe('the web page routes', () => {
     const paired = String((await send(http.port, 'GET', `${link.pathname}${link.search}`, ts)).headers['set-cookie']).split(';')[0]!;
     expect((await download(ts)).status).toBe(401); expect((await download({ ...ts, Cookie: localCookie })).status).toBe(401);
     const remote = await download({ ...ts, Cookie: paired }); expect(remote.status).toBe(200);
+    expect(remote.headers['set-cookie']).toEqual([`${paired}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`]);
     const remoteLink = unzip(remote.body).get('Switchboard.lnk')!;
     expect(remoteLink.toString('utf16le')).toContain('https%3A%2F%2Fpc.tail.ts.net');
     expect(remoteLink.toString('utf16le')).not.toContain('127.0.0.1');
@@ -885,13 +938,19 @@ describe('the web page routes', () => {
     };
 
     // This computer's copy names no origin, and needs the sign-in.
-    expect((await download({})).status).toBe(401);
+    const signedOut = await download({});
+    expect(signedOut.status).toBe(401);
+    expect(signedOut.headers['content-type']).toBe('application/json');
+    expect(signedOut.headers['set-cookie']).toBeUndefined();
+    expect(JSON.parse(signedOut.body.toString())).toEqual({ error: 'unauthorized', code: 'signed-out' });
 
     const local = await download({ Cookie: localCookie });
 
     expect(local.status).toBe(200);
     expect(local.headers['content-type']).toBe('application/zip');
     expect(local.headers['content-disposition']).toBe('attachment; filename="switchboard-extension.zip"');
+    expect(local.headers['content-length']).toBe(String(local.body.length));
+    expect(local.headers['cache-control']).toBe('no-store');
     expect(JSON.parse(unzip(local.body).get('switchboard-extension/remote.json')!.toString('utf8'))).toEqual({ origin: null });
 
     // A paired device's copy names its page's origin.
