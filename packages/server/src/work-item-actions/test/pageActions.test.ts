@@ -92,18 +92,18 @@ describe('pageActions', () => {
     expect(done.actions.map((one) => [one.label, one.group, one.icon])).toEqual([['Reopen', 'state', 'issue-reopened'], ['Add comment…', 'notes', 'comment'], ['Delete', 'asking', 'trash']]);
     expect(sendsOn(item(1, { status: 'done', doneAt: NOW, reopenable: true }), 'reopen', { until: null, comment: null })).toEqual({ event: { type: 'reopen', workItemId: 1 } });
 
-    const reviewed = snapshot([item(1, { status: 'awaiting-approval', readyAt: NOW - 3 }), item(2, { status: 'awaiting-approval', readyAt: NOW - 2, orderAt: NOW }), item(3, { status: 'awaiting-approval', readyAt: NOW - 1 })]);
+    const moved = item(2, { status: 'awaiting-approval', readyAt: NOW, orderAt: NOW - 2 });
+    const reviewed = snapshot([item(1, { status: 'awaiting-approval', readyAt: NOW - 3 }), moved, item(3, { status: 'awaiting-approval', readyAt: NOW - 1 })]);
     const review = readModel(reviewed, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS);
-    const ids = review.groups.find((group) => group.key === 'review')!.rows.map((row) => row.workItemId!);
-    const middle = listedRow(review, { workItemId: ids[1]! })!;
+    const middle = listedRow(review, { workItemId: moved.id })!;
     const moves = middle.actions.filter((one) => one.group === 'order');
 
-    expect(moves.map((one) => one.label)).toEqual(['Move to top', 'Move up', 'Move down', ...(middle.actions.some((one) => one.label === 'Reset position') ? ['Reset position'] : [])]);
-    expect(moves.map((one) => one.icon).slice(0, 3)).toEqual(['arrow-circle-up', 'arrow-up', 'arrow-down']);
+    expect(moves.map((one) => one.label)).toEqual(['Move to top', 'Move up', 'Move down', 'Reset position']);
+    expect(moves.map((one) => one.icon)).toEqual(['arrow-circle-up', 'arrow-up', 'arrow-down', 'discard']);
     // The order group comes after the state controls and before Delete.
-    expect(middle.actions.map((one) => one.group).filter((group, index, all) => all.indexOf(group) === index)).toEqual(['main', 'work', 'state', 'notes', 'order', 'asking'].filter((group) => middle.actions.some((one) => one.group === group)));
-    expect(sends(reviewed, review, ids[1]!, 'move-down', { until: null, comment: null })).toEqual({ event: { type: 'move', workItemId: ids[1], after: ids[2] } });
-    expect(sends(reviewed, review, ids[1]!, 'move-to-top', { until: null, comment: null })).toEqual({ event: { type: 'move', workItemId: ids[1], after: null } });
+    expect([...new Set(middle.actions.map((one) => one.group))]).toEqual(['main', 'state', 'notes', 'order', 'asking']);
+    expect(sends(reviewed, review, moved.id, 'move-down', { until: null, comment: null })).toEqual({ event: { type: 'move', workItemId: moved.id, after: 3 } });
+    expect(sends(reviewed, review, moved.id, 'move-to-top', { until: null, comment: null })).toEqual({ event: { type: 'move', workItemId: moved.id, after: null } });
   });
 
   it("asks for the control's input text, sets it and a changed choice as the server's own fields, and refuses a blank text or a choice not offered", () => {

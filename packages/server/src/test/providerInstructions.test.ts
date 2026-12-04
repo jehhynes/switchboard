@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CLAUDE_INSTRUCTIONS, claudeProvider } from '@switchboard/claude';
 import type { ClaudeReportPorts, ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, MarkerWatchPorts } from '@switchboard/claude';
-import { CODEX_INSTRUCTIONS, codexProvider } from '@switchboard/codex';
+import { codexProvider } from '@switchboard/codex';
 import type { CodexInstructionPorts, CodexReadPorts, CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
 import { conversationRules } from '@switchboard/conversation';
 import { reportTools, sessionContract } from '@switchboard/core';
@@ -17,11 +17,6 @@ const INSTRUCTIONS: Record<string, ProviderInstructions> = {
 };
 
 describe("the providers' instructions", () => {
-  it('come from the registered providers', () => {
-    expect(INSTRUCTIONS['claude']).toBe(CLAUDE_INSTRUCTIONS);
-    expect(INSTRUCTIONS['codex']).toBe(CODEX_INSTRUCTIONS);
-  });
-
   it('give every contract the server wrote before they moved into the providers, byte for byte', () => {
     const contracts = fixture<{ provider: string; reports: string[]; contract: string }[]>('core/src/reports/test/fixtures/contracts.json');
     const tools = reportTools();

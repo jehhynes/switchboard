@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { firefoxManifest, firefoxManifestText } from '../manifest.mjs';
+import { firefoxManifest } from '../manifest.mjs';
 import { buildNumber } from '../version.mjs';
 
-const chromeManifest = JSON.parse(readFileSync(new URL('../../../chrome/src/manifestDetails.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+const chromeManifest = { ...(JSON.parse(readFileSync(new URL('../../../chrome/src/manifestDetails.json', import.meta.url), 'utf8')) as Record<string, unknown>), version: '2.4.6' };
 
 describe('firefoxManifest', () => {
   it('includes the GitHub scripts and loopback bridge without inheriting Chrome features', () => {
-    const manifest = JSON.parse(firefoxManifestText(446_400));
+    const manifest = firefoxManifest(chromeManifest, 446_400);
 
-    expect(manifest.version).toBe('0.0.1.446400');
+    expect(manifest.version).toBe('2.4.6.446400');
     expect(manifest.host_permissions).toEqual(['http://127.0.0.1/*']);
     expect(manifest.background).toEqual({ scripts: ['background.js'] });
     expect(manifest.browser_specific_settings).toEqual({ gecko: { id: 'switchboard@switchboard', strict_min_version: '140.0', data_collection_permissions: { required: ['none'] } } });
@@ -51,6 +51,6 @@ describe('firefoxManifest', () => {
     expect(() => firefoxManifest(chromeManifest, buildNumber(Date.UTC(2025, 11, 31, 23, 59)))).toThrow('build number -1 is not a whole number');
     expect(() => firefoxManifest(chromeManifest, 1_000_000_000)).toThrow('build number 1000000000');
     expect(() => firefoxManifest(chromeManifest, 1.5)).toThrow('build number 1.5');
-    expect(firefoxManifest(chromeManifest, 999_999_999).version).toBe('0.0.1.999999999');
+    expect(firefoxManifest(chromeManifest, 999_999_999).version).toBe('2.4.6.999999999');
   });
 });

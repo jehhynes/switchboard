@@ -66,7 +66,7 @@ describe('HolderClient request deadlines', () => {
     const client = await HolderClient.connect({ port: holder.port, token: TOKEN, requestTimeoutMs: 50 });
     // Advance only request deadlines; socket delivery and the handshake still use real I/O.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const failed = client.screen('s1').then(
+    const failed = client.list().then(
       () => null,
       (error: unknown) => error,
     );
@@ -76,17 +76,17 @@ describe('HolderClient request deadlines', () => {
 
     expect(failure).toBeInstanceOf(HolderError);
     expect((failure as HolderError).refused).toBe(false);
-    expect((failure as HolderError).message).toBe('The terminal holder did not answer screen within 0.05 seconds; it may have acted on it.');
+    expect((failure as HolderError).message).toBe('The terminal holder did not answer list within 0.05 seconds; it may have acted on it.');
 
     const first = holder.requests[0] as { id: number };
     const listed = client.list();
+    const lateSession = { session: 's1', label: 'Terminal', pid: 1234, cwd: 'D:/work', startedAt: 1000, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null };
 
     await until(() => holder.requests.length === 2);
-    // The late answer to the screen request settles nothing; the list's own answer still arrives.
-    holder.reply({ type: 'sessions', re: first.id, sessions: [] });
-    holder.reply({ type: 'sessions', re: (holder.requests[1] as { id: number }).id, sessions: [] });
+    holder.reply({ type: 'sessions', re: first.id, sessions: [lateSession] });
+    holder.reply({ type: 'sessions', re: (holder.requests[1] as { id: number }).id, sessions: [{ ...lateSession, session: 's2' }] });
 
-    expect(await listed).toEqual([]);
+    expect((await listed).map(({ session }) => session)).toEqual(['s2']);
     client.close();
   });
 
