@@ -1,7 +1,7 @@
 import { reportTools, reportUsage } from '@switchboard/core';
 import type { ReportTool } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
-import { parseReport } from '../../app.js';
+import { parseReport } from '../../routes/controlRoutes.js';
 import { historyView } from '../../read-model/history.js';
 import { reportBody } from '../report.js';
 import { T0, issue, setup } from '../../test/runtimeFixtures.js';

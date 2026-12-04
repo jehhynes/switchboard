@@ -15,7 +15,9 @@ import type { RemoteAccess } from '../../access/pageAccess.js';
 import { createHash } from 'node:crypto';
 import { REFUSAL, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, Store } from '@switchboard/core';
 import { OTHER_SIGN_IN, pageClosed } from '../../access/pageScopes.js';
-import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
+import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
+import { serverLogRoute } from '../../log/serverLogRoute.js';
+import type { LogName, LogTail } from '../../log/serverLog.js';
 import { FOLDERS, NEW_SESSION, PAGE_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, PAGE_TRACE, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
@@ -126,6 +128,9 @@ const CHANGED: ChangesList = {
   total: 12,
 };
 
+/** The page's list's one group, as the list read whole answers it. */
+const LISTED = { key: 'progress', title: 'In progress', glyph: 'play', empty: null, rows: [] };
+
 describe('the web page routes', () => {
   let http: HttpServer;
   let store: Store;
@@ -142,7 +147,7 @@ describe('the web page routes', () => {
   // The remote hosts and logins the served page reads, none until a test sets them.
   let remoteAccess: RemoteAccess = { hosts: [], logins: [] };
 
-  async function serve(serverLog: PageRoutes['serverLog'] = async (lines, name) => ({ text: `2026-11-22T12:00:00Z ${lines} lines${name === 'server' ? '' : ` of ${name}`}\n`, more: lines < 1000, limited: false, missing: false, file: 'f', size: 1 }), heartbeatMs?: number, asset?: PageRoutes['asset']) {
+  async function serve(serverLog: (lines: number, name: LogName) => Promise<LogTail> = async (lines, name) => ({ text: `2026-11-22T12:00:00Z ${lines} lines${name === 'server' ? '' : ` of ${name}`}\n`, more: lines < 1000, limited: false, missing: false, file: 'f', size: 1 }), heartbeatMs?: number, asset?: PageRoutes['asset']) {
     const iframe = { enabled: false };
     const uploadLogs: string[] = [];
     remoteAccess = { hosts: [], logins: [] };
@@ -167,7 +172,6 @@ describe('the web page routes', () => {
     const page: PageRoutes = {
       access: new PageAccess(store.access),
       remote: () => remoteAccess,
-      serverLog,
       browser: {
         iframeEnabled: () => iframe.enabled,
         download: (origin) => zip([{ name: 'switchboard-extension/remote.json', body: Buffer.from(JSON.stringify({ origin })) }]),
@@ -181,7 +185,6 @@ describe('the web page routes', () => {
         return key;
       },
       isPage: (key) => pages.has(key),
-      list: () => [{ kind: 'item', title: 'T', conversations: [] }],
       console: (key, sessionId, write) => {
         if (key !== 'page-1' || sessionId !== 's1') {
           return { status: 403, error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' };
@@ -219,6 +222,8 @@ describe('the web page routes', () => {
         return { close: () => {} };
       },
       routes: [
+        serverLogRoute(serverLog),
+        handleRoute(PAGE_LIST, async () => ({ status: 200, body: { groups: [LISTED] } })),
         ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED, PAGE_SESSION, PAGE_TRACE].map((route: Route<unknown, unknown>) =>
           handleRoute(route, async (input, context) => {
             posted.push(input);
@@ -311,9 +316,10 @@ describe('the web page routes', () => {
     for (const name of ['', 'Server', 'voice', '../server', 'C:/private/server.log', 'toString', '__proto__']) {
       const refused = await get(`?log=${encodeURIComponent(name)}`);
       expect(refused.status).toBe(400);
-      expect(JSON.parse(refused.body)).toEqual({ error: 'Choose the server or holder log.' });
+      expect(JSON.parse(refused.body)).toEqual({ error: 'Choose the server or holder log.', code: REFUSAL.invalidInput });
     }
-    expect((await send(http.port, 'POST', '/v1/page/server-log', { Cookie: cookie })).status).toBe(405);
+    // A read only: a post is not found, as for any route by another method.
+    expect((await send(http.port, 'POST', '/v1/page/server-log', { Cookie: cookie })).status).toBe(404);
   });
 
   it('allows the server log on a paired device only through its allowed host and Tailscale login', async () => {
@@ -353,8 +359,26 @@ describe('the web page routes', () => {
     await send(http.port, 'POST', '/page/revoke', { Authorization: `Bearer ${http.token}` });
     release!();
     const refused = await pending;
-    expect(refused.status).toBe(403);
-    expect(refused.body).not.toContain('private');
+    // The revoked sign-in is signed out, as any later read of it is.
+    expect([refused.status, JSON.parse(refused.body)]).toEqual([401, { error: 'unauthorized', code: REFUSAL.signedOut }]);
+  });
+
+  it('withholds a pending server log read from a paired device that remote access no longer allows', async () => {
+    let release: (() => void) | undefined;
+    await serve(async () => {
+      await new Promise<void>((done) => { release = done; });
+      return { text: 'private', more: false, limited: false, missing: false, file: 'f', size: 7 };
+    });
+    remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
+    const headers = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': 'alex@example.com' };
+    const link = new URL(JSON.parse((await send(http.port, 'POST', '/page/pair', { Authorization: `Bearer ${http.token}` })).body).url);
+    const Cookie = String((await send(http.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+    const pending = send(http.port, 'GET', '/v1/page/server-log', { ...headers, Cookie });
+    await until(() => release ?? null);
+    remoteAccess = { hosts: [], logins: [] };
+    release!();
+    const refused = await pending;
+    expect([refused.status, JSON.parse(refused.body)]).toEqual([403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device }]);
   });
 
   it('gates the iframe status by page sign-in and permits only the extension ancestor in the embedded page CSP', async () => {
@@ -1077,7 +1101,7 @@ describe('the web page routes', () => {
     expect((await send(http.port, 'GET', '/page/missing.js', { Cookie: cookie })).status).toBe(404);
     // Another name for this machine, as DNS rebinding gives, is refused even with the cookie.
     expect((await send(http.port, 'GET', '/page/', { Cookie: cookie, Host: `evil.example:${http.port}` })).status).toBe(403);
-    expect(JSON.parse((await send(http.port, 'GET', '/v1/page/list', { Cookie: cookie })).body)).toEqual({ groups: [{ kind: 'item', title: 'T', conversations: [] }] });
+    expect(JSON.parse((await send(http.port, 'GET', '/v1/page/list', { Cookie: cookie })).body)).toEqual({ groups: [LISTED] });
     expect((await send(http.port, 'GET', '/v1/page/list', {})).status).toBe(401);
   });
 
@@ -1544,15 +1568,50 @@ describe('the web page routes', () => {
     await until(() => (http.clients() === 0 ? true : null));
   });
 
-  it("streams a page's console only with its cookie, for its page key and shown session, and takes its keys only from the page's origin", async () => {
+  it("streams a page's console only with its cookie, for a page key of this sign-in's own open page and its shown session, and takes its keys only from the page's origin", async () => {
     const { url, posted, consoles, open } = await serve();
     const exchange = await send(http.port, 'GET', `${url.pathname}${url.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
+    // page-1, the key of this sign-in's own page, held by its stream.
+    const page = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => response.resume());
 
-    expect(open()).toBe('page-1');
+    page.on('error', () => {});
+    page.end();
+    await until(() => (http.clients() === 1 ? true : null));
     expect((await send(http.port, 'GET', '/v1/conversation/console?pageKey=page-1&sessionId=s1', {})).status).toBe(401);
     expect((await send(http.port, 'GET', '/v1/conversation/console?pageKey=page-1&sessionId=s1', { Cookie: cookie, Host: `evil.example:${http.port}` })).status).toBe(403);
 
+    // A page key no open page holds, and one open but held by no stream of this sign-in, are refused before any stream opens.
+    const closed = await send(http.port, 'GET', '/v1/conversation/console?pageKey=page-9&sessionId=s1', { Cookie: cookie });
+
+    expect([closed.status, closed.headers['content-type'], JSON.parse(closed.body)]).toEqual([403, 'application/json', pageClosed().body]);
+    expect(open()).toBe('page-2');
+
+    const another = await send(http.port, 'GET', '/v1/conversation/console?pageKey=page-2&sessionId=s1', { Cookie: cookie });
+
+    expect([another.status, another.headers['content-type'], JSON.parse(another.body)]).toEqual([403, 'application/json', { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn }]);
+
+    // Another sign-in on this computer, with a page of its own, is refused page-1's console.
+    const second = new URL(JSON.parse((await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).body).url);
+    const otherCookie = String((await send(http.port, 'GET', `${second.pathname}${second.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const otherPage = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: otherCookie } }, (response) => response.resume());
+
+    otherPage.on('error', () => {});
+    otherPage.end();
+    await until(() => (http.clients() === 2 ? true : null));
+
+    const otherSignIn = await send(http.port, 'GET', '/v1/conversation/console?pageKey=page-1&sessionId=s1', { Cookie: otherCookie });
+
+    expect([otherSignIn.status, JSON.parse(otherSignIn.body)]).toEqual([403, { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn }]);
+    otherPage.destroy();
+    await until(() => (http.clients() === 1 ? true : null));
+    expect(consoles).toEqual([]);
+
+    const unnamed = await send(http.port, 'GET', '/v1/conversation/console?pageKey=page-1', { Cookie: cookie });
+
+    expect([unnamed.status, JSON.parse(unnamed.body)]).toEqual([400, { error: 'Expected ?pageKey&sessionId.', code: REFUSAL.invalidInput }]);
+
+    // A session the page does not show is the console's own refusal, sent on the stream.
     const refused = await send(http.port, 'GET', '/v1/conversation/console?pageKey=page-1&sessionId=other', { Cookie: cookie });
 
     expect(refused.headers['content-type']).toBe('text/event-stream');
@@ -1571,20 +1630,14 @@ describe('the web page routes', () => {
     stream.destroy();
     await until(() => (consoles.includes('closed page-1') ? true : null));
 
-    // The keys come from a page that holds its page key's stream: page-2, as page-1 was opened above without one.
-    const page = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => response.resume());
-
-    page.on('error', () => {});
-    page.end();
-    await until(() => (http.clients() === 1 ? true : null));
-
+    // The keys come from the page that holds its page key's stream: page-1, not page-2, which was opened without one.
     const origin = `http://127.0.0.1:${http.port}`;
-    const keys = { pageKey: 'page-2', scopeGen: 1, opId: 'o1', sessionId: 's1', launch: 'L', data: 'x' };
+    const keys = { pageKey: 'page-1', scopeGen: 1, opId: 'o1', sessionId: 's1', launch: 'L', data: 'x' };
     const post = (body: unknown, headers: Record<string, string>) => send(http.port, 'POST', CONSOLE_INPUT.path, { 'Content-Type': 'application/json', ...headers }, body);
 
     expect((await post(keys, { Cookie: cookie })).status).toBe(403);
     expect((await post(keys, { Cookie: cookie, Origin: 'http://localhost:1' })).status).toBe(403);
-    expect((await post({ ...keys, pageKey: 'a-window-key' }, { Cookie: cookie, Origin: origin })).status).toBe(403);
+    expect((await post({ ...keys, pageKey: 'page-2' }, { Cookie: cookie, Origin: origin })).status).toBe(403);
     const typed = await post(keys, { Cookie: cookie, Origin: origin });
 
     expect([typed.status, JSON.parse(typed.body)]).toEqual([200, { command: 'console-input' }]);

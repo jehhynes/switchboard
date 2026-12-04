@@ -43,9 +43,8 @@ afterEach(async () => {
 /** An app with the web page, whose one page key is `key-1`. */
 export function pageApp(overrides: Partial<ServerApp> = {}): ServerApp {
   return {
-    post: {},
     busy: () => false,
-    page: { access: new PageAccess(Store.open(':memory:').access), asset: () => null, opened: () => 'key-1', isPage: (key) => key === 'key-1', list: () => [] },
+    page: { access: new PageAccess(Store.open(':memory:').access), asset: () => null, opened: () => 'key-1', isPage: (key) => key === 'key-1' },
     conversation: (_key, write) => {
       write('event: hello\ndata: {}\n\n');
       return { close: () => {} };

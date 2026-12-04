@@ -12,6 +12,13 @@ export interface Access {
    * Host, and on the page's origin with the page's cookie; a `POST` needs an extension's `Origin` and a JSON body on both.
    */
   extension?: true;
+  /**
+   * A control-port route instead, which sessions' report commands, hooks, the terminal holder and the CLI call: with the bearer token from
+   * `server.json`, or with `'none'` no credential, as for the server's identity. It takes no cookie or page key.
+   */
+  control?: 'token' | 'none';
+  /** A page route that names no page key, for which the page's sign-in is the whole access, such as opening the page's own stream. */
+  scope?: 'none';
 }
 
 /** How long the page waits for an answer (architecture.md § Web page, Requests in time): a read, a command, and opening a work item. */
@@ -104,6 +111,29 @@ export interface ArtifactRoute {
   /** The artifact's name, the rest of the address after the page key, decoded. */
   input: Schema<{ name: string }>;
   response: 'artifact';
+}
+
+/**
+ * A control-port route: as a page route, without the page's deadline, since each caller keeps its own. `lifecycle` marks a request for the
+ * server's own restart or stop, which is neither refused while the server hands over nor counted as in flight, so it does not hold itself off.
+ */
+export interface ControlRoute<I, O, M extends 'GET' | 'POST' = 'GET' | 'POST'> {
+  method: M;
+  path: string;
+  input: Schema<I>;
+  response: Schema<O>;
+  access: Access & { control: 'token' | 'none' };
+  lifecycle?: true;
+}
+
+/** A `GET` page route that answers with a stream of server-sent events, which the page opens with `EventSource`, so it has no deadline. */
+export interface StreamRoute<I> {
+  method: 'GET';
+  path: string;
+  /** Its query, each parameter's text by its name. */
+  input: Schema<I>;
+  response: 'stream';
+  access: Access;
 }
 
 /**

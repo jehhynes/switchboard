@@ -4,7 +4,7 @@ import type { Exec } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createServerApp, parseAction, parseReport } from '../app.js';
+import { createServerApp, parseAction } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';

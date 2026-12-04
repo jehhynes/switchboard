@@ -6,7 +6,7 @@ import { RetiredExecRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createServerApp, parseAction, parseReport } from '../app.js';
+import { createServerApp, parseAction } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
@@ -96,7 +96,7 @@ describe('createServerApp', () => {
     // A provider the server has not registered is refused by name, never started as Claude.
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'unknown', folder: temp.home, provider: 'gemini', prompt: 'Find the bug' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     for (const path of ['/dock/new-session', '/dock/folders']) {
-      expect(app.post[path]).toBeUndefined();
+      expect(app.routes.find((one) => one.route.path === path)).toBeUndefined();
     }
     const places = (await routeOf(app, FOLDERS.path)({ pageKey: page })).body as { recent: string[] };
     expect(places.recent).toEqual([realpathSync.native(other), realpathSync.native(temp.home)]);

@@ -14,6 +14,7 @@ import { PageAccess } from '../../access/pageAccess.js';
 import { handoverPath, writeHandover } from '../restart.js';
 import { runServer } from '../serve.js';
 import { handleRoute } from '../../routes/http.js';
+import { controlRoute } from '../../routes/test/declared.js';
 import { handleExtensionRoute } from '../../routes/extension.js';
 import { readStopped } from '../supervise.js';
 import type { ServerApp, ServeResult, ServeOptions, Served } from '../serve.js';
@@ -166,7 +167,14 @@ describe('runServer', () => {
   it('refuses new requests once stopping and closes the app only after the requests it is answering', async () => {
     const events: string[] = [];
     let release: (() => void) | null = null;
-    const app: ServerApp = { post: { '/slow': () => new Promise((done) => (release = () => (events.push('answered'), done({ status: 200, body: {} })))), '/fast': async () => ({ status: 200, body: {} }) }, busy: () => false, close: () => void events.push('app closed') };
+    const app: ServerApp = {
+      routes: [
+        handleRoute(controlRoute('/slow'), () => new Promise((done) => (release = () => (events.push('answered'), done({ status: 200, body: {} }))))),
+        handleRoute(controlRoute('/fast'), async () => ({ status: 200, body: {} })),
+      ],
+      busy: () => false,
+      close: () => void events.push('app closed'),
+    };
     const server = served(await serve({ app: async () => app, browserPort: null }));
     const slow = call(server.record.port, 'POST', '/slow', server.record.token, 5000, {});
 
@@ -279,7 +287,6 @@ describe('runServer', () => {
     const cards: BoardTicket[] = [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:qa-failure', group: 'blocked', snoozed: false }];
     const done = { status: 200, body: { done: true } } as const;
     const app = (urls: string[], snooze: (url: string, until: number | null) => void = () => {}, unsnooze: (url: string) => void = () => {}): ServerApp => ({
-      post: {},
       extensionRoutes: [
         handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls } })),
         handleExtensionRoute(BOARD_TICKETS, async () => ({ status: 200, body: { cards } })),

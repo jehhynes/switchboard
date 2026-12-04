@@ -1,11 +1,11 @@
-// The list header's routes (architecture.md § Web page, List header): the source toggles, Check sources now, the bell's dismissals and the
-// search further back. They are declared here, not beside Settings' in core, because the search answers the page's list rows.
-import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH } from '@switchboard/core/route';
+// The list header's routes (architecture.md § Web page, List header): the source toggles, Check sources now, the bell's dismissals, the
+// search further back and the list read whole. They are declared here, not beside Settings' in core, because the search answers the page's list rows.
+import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, READ_MS } from '@switchboard/core/route';
 import type { Route } from '@switchboard/core/route';
 import { arrayOf, booleanSchema, expecting, isObject, numberSchema, objectOf, textUpTo } from '@switchboard/core/schema';
 import type { Schema } from '@switchboard/core/schema';
-import { pageRowSchema } from './events.js';
-import type { PageRow } from './index.js';
+import { pageGroupSchema, pageRowSchema } from './events.js';
+import type { PageGroup, PageRow } from './index.js';
 
 /** A command's answer once the server did it. */
 const done: Schema<{ done: true }> = { parse: (value) => (isObject(value) && value['done'] === true ? { value: { done: true } } : { error: 'Expected {done}.' }) };
@@ -69,4 +69,14 @@ export const DONE_SEARCH: Route<{ text: string; since: number }, DoneFound> = {
   response: objectOf<DoneFound>({ rows: arrayOf(pageRowSchema), more: booleanSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
+};
+
+/** The page's list as its stream's `list` events carry it, read by the page's sign-in alone, with no page key. */
+export const PAGE_LIST: Route<Record<string, never>, { groups: PageGroup[] }> = {
+  method: 'GET',
+  path: '/v1/page/list',
+  input: { parse: () => ({ value: {} }) },
+  response: objectOf<{ groups: PageGroup[] }>({ groups: arrayOf(pageGroupSchema) }),
+  access: { localOnly: false, scope: 'none' },
+  timeoutMs: READ_MS,
 };

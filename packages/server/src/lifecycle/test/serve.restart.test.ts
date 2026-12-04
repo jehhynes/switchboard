@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findServer } from '../discover.js';
 import { buildOf } from '../../install/bundle.js';
 import { call } from '../http.js';
+import { handleRoute } from '../../routes/http.js';
+import { controlRoute } from '../../routes/test/declared.js';
 import { holdServerLock, releaseServerLock } from '../serverLock.js';
 import { PageAccess } from '../../access/pageAccess.js';
 import { handoverPath, writeHandover } from '../restart.js';
@@ -20,7 +22,6 @@ import { home, running, serve, served, recordOnDisk } from './serveFixtures.js';
 
 describe('runServer restart onto a new build', () => {
   const app = (quiet: () => string | null): ServerApp => ({
-    post: {},
     busy: () => false,
     pause: () => {
       const busy = quiet();
@@ -165,7 +166,7 @@ describe('runServer restart onto a new build', () => {
         log: (line) => lines.push(line),
         exit,
         browserPort: null,
-        app: async () => ({ ...app(() => busy), post: { '/slow': () => new Promise((done) => (release = () => done({ status: 200, body: {} }))) } }),
+        app: async () => ({ ...app(() => busy), routes: [handleRoute(controlRoute('/slow'), () => new Promise((done) => (release = () => done({ status: 200, body: {} }))))] }),
         restart: {
           bundle,
           checkMs: 20,

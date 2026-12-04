@@ -2,6 +2,7 @@
 // declaration and the web page decodes each frame by it (architecture.md § Web page). A field the page defaults when it is left out is optional.
 import { decodeEvent } from '@switchboard/core/event';
 import type { Decoded, StreamEvent } from '@switchboard/core/event';
+import type { StreamRoute } from '@switchboard/core/route';
 import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from '@switchboard/core/schema';
 import type { Result, Schema } from '@switchboard/core/schema';
 import { ROW_ACTION_IDS } from '@switchboard/core/rowRoutes';
@@ -23,7 +24,8 @@ export const pageRowSchema = viewOf<PageRow>({
   pastes: arrayOf(stringSchema),
   search: stringSchema,
 });
-const group = viewOf<PageGroup>({ key: stringSchema, title: stringSchema, rows: arrayOf(pageRowSchema) });
+/** A group of the page's list, with its rows. */
+export const pageGroupSchema = viewOf<PageGroup>({ key: stringSchema, title: stringSchema, rows: arrayOf(pageRowSchema) });
 const header = viewOf<PageHeader>({
   notices: arrayOf(viewOf<PageNotice>({ id: stringSchema, text: stringSchema })),
   sources: arrayOf(viewOf<SourceGroup>({ kind: stringSchema, enabled: booleanSchema })),
@@ -124,7 +126,7 @@ export const HELLO: StreamEvent<'hello', Hello> = {
   payload: objectOf<Hello>({
     protocol: absentOr(numberSchema),
     key: absentOr(stringSchema),
-    groups: absentOr(arrayOf(group)),
+    groups: absentOr(arrayOf(pageGroupSchema)),
     header: absentOr(header),
     scope: absentOr(nullOr(scope)),
     sessions: absentOr(arrayOf(session)),
@@ -143,7 +145,7 @@ export const HELLO: StreamEvent<'hello', Hello> = {
 /** The page's list, with its header when the server has one. */
 export const LIST: StreamEvent<'list', { groups?: PageGroup[]; header?: PageHeader }> = {
   name: 'list',
-  payload: objectOf<{ groups?: PageGroup[]; header?: PageHeader }>({ groups: absentOr(arrayOf(group)), header: absentOr(header) }),
+  payload: objectOf<{ groups?: PageGroup[]; header?: PageHeader }>({ groups: absentOr(arrayOf(pageGroupSchema)), header: absentOr(header) }),
 };
 
 export const SCOPE: StreamEvent<'scope', { scope?: ScopeView | null }> = { name: 'scope', payload: objectOf<{ scope?: ScopeView | null }>({ scope: absentOr(nullOr(scope)) }) };
@@ -220,6 +222,18 @@ export const TICK: StreamEvent<'tick', Record<string, never>> = { name: 'tick', 
 
 /** Every event of the page's stream. */
 export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, VIEWED, TABS, TICK] as const;
+
+/**
+ * The page's own stream, which opens a page key for this sign-in and sends it in `hello`, then the events of `PAGE_EVENTS`; `installed=1` for a page
+ * that runs as the installed app. It names no page key: the page's sign-in is its access.
+ */
+export const PAGE_STREAM: StreamRoute<{ installed?: string }> = {
+  method: 'GET',
+  path: '/v1/conversation/events',
+  input: objectOf<{ installed?: string }>({ installed: absentOr(stringSchema) }),
+  response: 'stream',
+  access: { localOnly: false, scope: 'none' },
+};
 
 /** An event of the page's stream, as the page reads it. */
 export type PageEvent = Decoded<(typeof PAGE_EVENTS)[number]>;

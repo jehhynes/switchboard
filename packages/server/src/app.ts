@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { sessionFolderKey, serverBundlePath, isAdhocSource, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
 import { SESSION_ENDED, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
-import { reportInput, reportTools } from '@switchboard/core';
+import { reportTools } from '@switchboard/core';
 import type { FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
 import { linksIn } from '@switchboard/core/linkKinds';
 import { Activity } from './activity.js';
@@ -23,7 +23,7 @@ import type { ServerApp } from './lifecycle/serve.js';
 import { doneOr, handleArtifact, handleFileRoute, handleRoute, handleUpload } from './routes/http.js';
 import type { ReplyTo, RouteHandler, RouteReply } from './routes/http.js';
 import { BUILT_IN_PROVIDERS, Runtime } from './runtime.js';
-import type { ReportBody, RuntimeDeps } from './runtime.js';
+import type { RuntimeDeps } from './runtime.js';
 import { ConversationService, claudePaths } from './conversation/conversation.js';
 import { RowCommands } from './work-item-actions/rowCommands.js';
 import { PageConsole } from './sessions/console.js';
@@ -36,6 +36,8 @@ import type { Built } from './read-model/snapshotBuilder.js';
 import { PageScopes } from './access/pageScopes.js';
 import { tailscaleIdentity } from './access/tailscale.js';
 import { markServerLog, readLog } from './log/serverLog.js';
+import { serverLogRoute } from './log/serverLogRoute.js';
+import { ATTACH, CONTRACT, handledRoute, HOLDER_LIST, HOLDER_OPEN, HOLDER_RESTART_CONTROL, HOLDER_STOP, REGISTER, reportRoute, ticketRoute } from './routes/controlRoutes.js';
 import { labelSessions } from './log/logLabels.js';
 import type { RemoteAccess } from './access/pageAccess.js';
 import { listRowOf, pageHeader, pageList, pageRow, poolRowOf } from './read-model/pageList.js';
@@ -68,7 +70,7 @@ import { handleExtensionRoute } from './routes/extension.js';
 import type { ExtensionRouteHandler } from './routes/extension.js';
 import { browserExtensionZip } from './install/browserExtension.js';
 import { SETTINGS_RELOADED, NOTICE, SETTINGS, VIEWED } from '@switchboard/protocol/events';
-import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
+import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 import { PAGE_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { newSessionRoutes } from './new-session/newSession.js';
 import { PAGE_FOCUS, PAGE_TRACE, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
@@ -98,30 +100,6 @@ function sourceMaker(plugins: PluginRegistry) {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** A report body names a session, a report the server takes at `/report`, and that report's arguments (PRD R23). */
-export function parseReport(body: unknown, tools: Registry<ReportTool> = reportTools()): ReportBody | null {
-  const entry = isRecord(body) ? tools.get(String(body['kind'])) : undefined;
-
-  if (!isRecord(body) || typeof body['sessionId'] !== 'string' || entry === undefined || entry.offer === 'skill') {
-    return null;
-  }
-
-  const input = reportInput(entry, body, process.platform);
-
-  return input === null ? null : { ...input, sessionId: body['sessionId'], kind: String(body['kind']) };
-}
-
-/** A body for a report a skill runs through its own route, such as `/ticket` (PRD R83), with the caller's Claude session ID when it names one. */
-function skillReport(tools: Registry<ReportTool>, kind: string, body: unknown): (Record<string, unknown> & { sessionId: string; nativeSessionId: string | null }) | null {
-  if (!isRecord(body) || typeof body['sessionId'] !== 'string' || !optionalString(body['nativeSessionId'])) {
-    return null;
-  }
-
-  const input = reportInput(tools.get(kind)!, body, process.platform);
-
-  return input === null ? null : { ...input, sessionId: body['sessionId'], nativeSessionId: body['nativeSessionId'] || null };
 }
 
 /** An operator event from a page's row control. The core validates its target and refuses what does not apply; a snooze names its wake time or null. */
@@ -710,14 +688,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
    * Restart and resume (architecture.md § Restarting the holder): `detail`, the confirmation the operator accepted, must still be the one the view
    * asks, so a session that started a turn while the operator read it is never interrupted unnamed. Without one, as from an older client, it runs.
    */
-  const restartHolder = (detail: unknown): string | null => {
+  const restartHolder = (detail: string | undefined): ReplyTo<typeof HOLDER_RESTART> => {
     const asked = views().list.notices.flatMap((one) => (one.action?.kind === 'holder-restart' ? [one.action.confirm.detail] : []))[0];
+    const refused = detail !== undefined && detail !== asked ? 'The held sessions changed since you were asked. Press Restart and resume again to see them.' : runtime.held.restart();
 
-    if (typeof detail === 'string' && detail !== asked) {
-      return 'The held sessions changed since you were asked. Press Restart and resume again to see them.';
-    }
-
-    return runtime.held.restart();
+    return refused === null ? { status: 200, body: { started: true } } : { status: 409, body: { error: refused } };
   };
   /** Opens the held session `id` in the terminal app through its attach client (architecture.md § Opening a session). */
   const openHeld = async (id: string): Promise<RouteReply<{ opening: true }>> => {
@@ -894,11 +869,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
     }),
     handleRoute(HELD_OPEN, async ({ id }) => openHeld(id)),
-    handleRoute(HOLDER_RESTART, async ({ detail }): Promise<ReplyTo<typeof HOLDER_RESTART>> => {
-      const refused = restartHolder(detail);
-
-      return refused === null ? { status: 200, body: { started: true } } : { status: 409, body: { error: refused } };
-    }),
+    handleRoute(HOLDER_RESTART, async ({ detail }) => restartHolder(detail)),
     // A message or a card's answers sent, a card's draft kept and a question dismissed, a native request answered, a resume, the prompt its
     // terminal shows and a key on it, the console's keys, a file the composer attaches, the context meter's details and the slash commands.
     handleRoute(SEND, async (input, { key }) => conversation.send(key, input)),
@@ -951,6 +922,56 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, (session) => runtime.providers.get(session.provider)?.localRoots?.(session) ?? Promise.resolve([])), files: report === null ? [] : [report], never: [switchboardFolder] }, target, (real) => conversation.pageArtifactAt(key, real));
     }),
     handleArtifact(ARTIFACT, (name, { key }) => conversation.artifactFile(key, name)),
+    // The list read whole, and the server's and the holder's logs (architecture.md § Server log), each for the page's sign-in alone.
+    handleRoute(PAGE_LIST, async () => ({ status: 200, body: { groups: conversation.pageList() } })),
+    serverLogRoute((lines, name) => readLog(switchboardFolder, name, lines)),
+    // Sessions' reports, the contract hook, and the register, ticket and handled commands (PRD R23, R81, R83), each refused while the server
+    // pauses for a restart; a report the server cannot read is recorded refused for the session it names.
+    handleRoute(
+      reportRoute(deps.reports),
+      async ({ report, nativeSessionId }) => {
+        const { refused } = await activity.run(REPORTING, () => runtime.report(report, nativeSessionId));
+
+        return refused === null ? { status: 200, body: { recorded: true as const } } : { status: 409, body: { error: refused } };
+      },
+      (body, error) => {
+        if (isRecord(body) && typeof body['sessionId'] === 'string') {
+          runtime.refuseReport(body['sessionId'], body, error);
+        }
+      },
+    ),
+    handleRoute(CONTRACT, async ({ nativeSessionId, source = 'compact' }) => {
+      const contract = runtime.contract(nativeSessionId, source);
+
+      // A Codex client resumed an ended app-server thread, as Open in terminal does (PRD R107).
+      if (source === 'resume') {
+        const session = store.sessions.sessionByNativeId(nativeSessionId);
+
+        if (session !== null) {
+          runtime.sessionOps(session).resumedElsewhere?.();
+        }
+      }
+
+      return contract === null ? { status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } } : { status: 200, body: { contract } };
+    }),
+    handleRoute(REGISTER, async ({ nativeSessionId, title }) => refusedOr(await activity.run(REPORTING, () => runtime.register(nativeSessionId, title)))),
+    handleRoute(ticketRoute(deps.reports), async (report) => refusedOr(await activity.run(REPORTING, () => runtime.ticket(report.sessionId, report['url'] as string, report['playbook'] as string | null, report.nativeSessionId)))),
+    handleRoute(handledRoute(deps.reports), async (report) => refusedOr(await activity.run(REPORTING, () => runtime.handled(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.nativeSessionId)))),
+    // The attach client of a Code Mode session (PRD R95).
+    handleRoute(ATTACH, async ({ sessionId }) => {
+      const result = await attachSession(store.sessions, (session) => runtime.sessionOps(session), sessionId);
+
+      return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
+    }),
+    // server.js holder list, stop and open (PRD R94), and Restart and resume of an older holder (architecture.md § Restarting the holder).
+    handleRoute(HOLDER_LIST, async () => ({ status: 200, body: { sessions: await runtime.held.list(), holder: runtime.held.holder(), installed: runtime.held.installed(), held: builder.buildNow().list.held ?? [] } })),
+    handleRoute(HOLDER_OPEN, async ({ id }) => openHeld(id)),
+    handleRoute(HOLDER_STOP, async ({ id }) => {
+      const result = await runtime.held.stop(id);
+
+      return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
+    }),
+    handleRoute(HOLDER_RESTART_CONTROL, async ({ detail }) => restartHolder(detail)),
   ];
 
   // What the browser extension reads and posts, on the extension port and through the web page's origin (architecture.md § Browser
@@ -991,105 +1012,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     runtime,
     routes,
     activity,
-    post: {
-      '/report': async (body) => {
-        const report = parseReport(body, deps.reports);
-
-        if (report === null) {
-          const error = 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.';
-
-          if (isRecord(body) && typeof body['sessionId'] === 'string') {
-            runtime.refuseReport(body['sessionId'], body, error);
-          }
-
-          return { status: 400, body: { error } };
-        }
-
-        const native = isRecord(body) && typeof body['nativeSessionId'] === 'string' ? body['nativeSessionId'] : null;
-        const { refused } = await activity.run(REPORTING, () => runtime.report(report, native));
-
-        return refused === null ? { status: 200, body: { recorded: true } } : { status: 409, body: { error: refused } };
-      },
-      '/contract': async (body) => {
-        // An older contract hook names no source; it runs only after a compaction.
-        if (!isRecord(body) || typeof body['nativeSessionId'] !== 'string' || !(body['source'] === undefined || body['source'] === 'compact' || body['source'] === 'resume')) {
-          return { status: 400, body: { error: 'Expected {nativeSessionId, source?} with source compact or resume.' } };
-        }
-
-        const contract = runtime.contract(body['nativeSessionId'], body['source'] ?? 'compact');
-
-        // A Codex client resumed an ended app-server thread, as Open in terminal does (PRD R107).
-        if (body['source'] === 'resume') {
-          const session = store.sessions.sessionByNativeId(body['nativeSessionId']);
-
-          if (session !== null) {
-            runtime.sessionOps(session).resumedElsewhere?.();
-          }
-        }
-
-        return contract === null ? { status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } } : { status: 200, body: { contract } };
-      },
-      // The register command (PRD R81), which no report contract or usage text lists.
-      '/register': async (body) => {
-        const { nativeSessionId, title } = isRecord(body) ? body : {};
-
-        if (typeof nativeSessionId !== 'string' || nativeSessionId === '' || typeof title !== 'string') {
-          return { status: 400, body: { error: 'Expected {nativeSessionId, title}.' } };
-        }
-
-        const result = await activity.run(REPORTING, () => runtime.register(nativeSessionId, title));
-
-        return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
-      },
-      // The attach client of a Code Mode session (PRD R95).
-      '/attach': async (body) => {
-        if (!isRecord(body) || typeof body['sessionId'] !== 'string' || body['sessionId'] === '') {
-          return { status: 400, body: { error: 'Expected {sessionId}.' } };
-        }
-
-        const result = await attachSession(store.sessions, (session) => runtime.sessionOps(session), body['sessionId']);
-
-        return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
-      },
-      // server.js holder list and stop (PRD R94).
-      '/holder/list': async () => ({ status: 200, body: { sessions: await runtime.held.list(), holder: runtime.held.holder(), installed: runtime.held.installed(), held: builder.buildNow().list.held ?? [] } }),
-      '/holder/open': async (body) => (isRecord(body) && typeof body['id'] === 'string' && body['id'] !== '' ? openHeld(body['id']) : { status: 400, body: { error: 'Expected {id}.' } }),
-      '/holder/stop': async (body) => {
-        if (!isRecord(body) || typeof body['id'] !== 'string' || body['id'] === '') {
-          return { status: 400, body: { error: 'Expected {id}.' } };
-        }
-
-        const result = await runtime.held.stop(body['id']);
-
-        return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
-      },
-      // Restart and resume of a terminal holder from an older build (architecture.md § Restarting the holder).
-      '/holder/restart': async (body) => {
-        const refused = restartHolder(isRecord(body) ? body['detail'] : undefined);
-
-        return refused === null ? { status: 200, body: { started: true } } : { status: 409, body: { error: refused } };
-      },
-      // The ticket report (PRD R83), which no report contract or usage text lists.
-      '/ticket': async (body) => {
-        const report = skillReport(deps.reports, 'ticket', body);
-
-        if (report === null) {
-          return { status: 400, body: { error: 'Expected {sessionId, url, playbook?}.' } };
-        }
-
-        const result = await activity.run(REPORTING, () => runtime.ticket(report.sessionId, report['url'] as string, report['playbook'] as string | null, report.nativeSessionId));
-
-        return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
-      },
-      '/handled': async (body) => {
-        const report = skillReport(deps.reports, 'handled', body);
-        if (report === null) {
-          return { status: 400, body: { error: 'Expected {sessionId, url, releaseKey?}.' } };
-        }
-        const result = await activity.run(REPORTING, () => runtime.handled(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.nativeSessionId));
-        return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
-      },
-    },
     windowClosed: (key) => {
       pageSignIns.delete(key);
       pageTargets.closed(key);
@@ -1100,7 +1022,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     page: {
       access: new PageAccess(store.access, deps.now),
       remote: () => remote,
-      serverLog: (lines, name) => readLog(switchboardFolder, name, lines),
       asset: (name) => pageAsset(name, switchboardFolder),
       opened: (installed, _remote, signIn) => {
         const key = scopes.openPage();
@@ -1114,7 +1035,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         return key;
       },
       isPage: (key) => scopes.isPage(key),
-      list: () => conversation.pageList(),
       console: (key, sessionId, send, end) => pageConsole.open(key, sessionId, send, end),
       browser,
     },
@@ -1169,6 +1089,11 @@ const STOP_WORK_MS = 30_000;
 /** What a session report, registration or ticket report is, as a restart onto a new build names it while it waits. */
 const REPORTING = 'a session report is being handled';
 
+/** A report command's answer: its result, or 409 with the refusal. */
+function refusedOr<O extends object>(result: O | { refused: string }): RouteReply<O> {
+  return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
+}
+
 /** Open work items per playbook, so deleting a playbook can say what still uses it. */
 function openPlaybooks(runtime: Runtime): Record<string, number> {
   const counts: Record<string, number> = {};
@@ -1180,10 +1105,6 @@ function openPlaybooks(runtime: Runtime): Record<string, number> {
   }
 
   return counts;
-}
-
-function optionalString(value: unknown): value is string | null | undefined {
-  return value === undefined || value === null || typeof value === 'string';
 }
 
 /** One read at a time: a press while a read runs shares its answer, so pages never start two Claude Code processes at once. */

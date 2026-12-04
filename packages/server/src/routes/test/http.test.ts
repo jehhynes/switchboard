@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Paused } from '../../activity.js';
 import { call } from '../../lifecycle/http.js';
 import { PageAccess } from '../../access/pageAccess.js';
-import { listenHttp } from '../http.js';
+import { handleRoute, listenHttp } from '../http.js';
+import { controlRoute } from './declared.js';
 import type { HttpServer, HttpServerOptions } from '../http.js';
 import { openStream, until } from '../../test/helpers.js';
 
@@ -21,7 +22,7 @@ function withPage(opens: { count: number } = { count: 0 }): Pick<HttpServerOptio
   let keys = 0;
 
   return {
-    page: { access: new PageAccess(Store.open(':memory:').access), asset: () => null, opened: () => `key-${++keys}`, isPage: (key) => key.startsWith('key-'), list: () => [] },
+    page: { access: new PageAccess(Store.open(':memory:').access), asset: () => null, opened: () => `key-${++keys}`, isPage: (key) => key.startsWith('key-') },
     conversation: (_key, write) => {
       opens.count++;
       write('event: hello\ndata: {}\n\n');
@@ -123,12 +124,14 @@ describe('listenHttp routes and state', () => {
     http = await listenHttp({
       identity,
       onShutdown: () => {},
-      post: { '/echo': async (body) => ({ status: 200, body: { got: body } }), '/boom': async () => Promise.reject(new Error('broken')) },
+      routes: [handleRoute(controlRoute('/echo'), async (body) => ({ status: 200, body: { got: body } })), handleRoute(controlRoute('/boom'), async () => Promise.reject(new Error('broken')))],
     });
 
     expect(await call(http.port, 'POST', '/echo', http.token, 2000, { a: 1 })).toEqual({ status: 200, body: '{"got":{"a":1}}' });
     expect((await call(http.port, 'POST', '/boom', http.token, 2000, {}))?.status).toBe(500);
-    expect((await call(http.port, 'POST', '/echo', http.token))?.body).toBe('{"error":"body is not JSON","code":"invalid-input"}');
+    expect(await (await fetch(`http://127.0.0.1:${http.port}/echo`, { method: 'POST', headers: { Authorization: `Bearer ${http.token}` }, body: 'not JSON' })).text()).toBe('{"error":"body is not JSON","code":"invalid-input"}');
+    // An empty body reads as {}, as `server.js stop` sends none.
+    expect(await call(http.port, 'POST', '/echo', http.token)).toEqual({ status: 200, body: '{"got":{}}' });
     expect((await call(http.port, 'POST', '/echo', null, 2000, {}))?.status).toBe(401);
   });
 
@@ -151,7 +154,7 @@ describe('listenHttp restart support', () => {
   it('counts POST requests until they are answered and answers 503 with the reason to every POST once held', async () => {
     let release: () => void = () => {};
 
-    http = await listenHttp({ identity, onShutdown: () => {}, post: { '/slow': () => new Promise((done) => (release = () => done({ status: 200, body: {} }))), '/fast': async () => ({ status: 200, body: {} }) } });
+    http = await listenHttp({ identity, onShutdown: () => {}, routes: [handleRoute(controlRoute('/slow'), () => new Promise((done) => (release = () => done({ status: 200, body: {} })))), handleRoute(controlRoute('/fast'), async () => ({ status: 200, body: {} }))] });
 
     expect(http.inFlight()).toBe(0);
 
@@ -174,8 +177,22 @@ describe('listenHttp restart support', () => {
     expect((await call(http.port, 'GET', '/server', null, 2000))?.status).toBe(200);
   });
 
+  it('takes a restart or a stop while held, since each asks for the handover itself', async () => {
+    const onShutdown = vi.fn();
+
+    http = await listenHttp({ identity, onShutdown, onRestart: () => ({ status: 409, body: { error: 'No server bundle is installed.' } }) });
+    http.hold('The server is restarting onto a new build; try again in a few seconds.');
+
+    const restart = await call(http.port, 'POST', '/restart', http.token, 5000, {});
+
+    expect([restart?.status, JSON.parse(restart!.body)]).toEqual([409, { error: 'No server bundle is installed.' }]);
+    expect(await call(http.port, 'POST', '/shutdown', http.token)).toEqual({ status: 200, body: '{"stopping":true}' });
+    expect(onShutdown).toHaveBeenCalledTimes(1);
+    expect((await call(http.port, 'POST', '/nothing', http.token, 5000, {}))?.status).toBe(503);
+  });
+
   it('answers a POST whose operation the paused server refused as it answers a held one, and any other failure 500', async () => {
-    http = await listenHttp({ identity, onShutdown: () => {}, post: { '/paused': () => Promise.reject(new Paused()), '/broken': () => Promise.reject(new Error('disk full')) } });
+    http = await listenHttp({ identity, onShutdown: () => {}, routes: [handleRoute(controlRoute('/paused'), () => Promise.reject(new Paused())), handleRoute(controlRoute('/broken'), () => Promise.reject(new Error('disk full')))] });
 
     const paused = await fetch(`http://127.0.0.1:${http.port}/paused`, { method: 'POST', headers: { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, body: '{}' });
 

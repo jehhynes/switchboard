@@ -6,7 +6,7 @@ import { IFRAME, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SNOOZE, SNOOZED, 
 import type { ExtensionRoute } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createServerApp, parseAction, parseReport } from '../app.js';
+import { createServerApp, parseAction } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
@@ -306,10 +306,10 @@ describe('createServerApp', () => {
       status: 409,
       body: { errors: [`The config folder is now ${join(temp.home, '.switchboard')}, not D:/old. Settings reads it again; make your change there.`] },
     });
-    expect(app.post['/config/delete']).toBeUndefined();
+    expect(app.routes.find((one) => one.route.path === '/config/delete')).toBeUndefined();
     // The Settings routes are page commands only.
     for (const path of ['/config/read', '/config/check', '/config/save']) {
-      expect(app.post[path]).toBeUndefined();
+      expect(app.routes.find((one) => one.route.path === path)).toBeUndefined();
     }
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ pageKey: 'page-1', opId: 'o', value: {}, version: 'stale' })).toMatchObject({ status: 409 });
   });
@@ -321,7 +321,6 @@ describe('createServerApp', () => {
     const http = await listenHttp({
       identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 },
       onShutdown: () => {},
-      post: app.post,
       routes: app.routes,
       page: { ...app.page!, opened: (...args) => (key = app.page!.opened(...args)) },
       conversation: (one, write) => app.conversation!(one, write),
@@ -362,7 +361,7 @@ describe('createServerApp', () => {
     const app = await start();
 
     for (const route of ['/v1/conversation/brief-replies', '/v1/conversation/personas', '/v1/conversation/persona', '/v1/conversation/speak-replies', '/v1/conversation/stop-speaking', '/v1/conversation/replay', '/v1/conversation/mic', '/v1/conversation/mic-timing', '/v1/conversation/composer', '/v1/conversation/page-voice-enroll', '/v1/conversation/page-voice-computer']) {
-      expect(app.post[route]).toBeUndefined();
+      expect(app.routes.find((one) => one.route.path === route)).toBeUndefined();
     }
 
     expect(app.routes?.some((one) => one.route.path === SEND.path)).toBe(true);

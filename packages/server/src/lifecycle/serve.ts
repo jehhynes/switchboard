@@ -16,12 +16,11 @@ import { clearHandover, ServerRestart, installedBuild, pendingHandover, RESTART_
 import type { Successor } from './restart.js';
 import { listenHttp } from '../routes/http.js';
 import { clearStopped, writeStopped } from './supervise.js';
-import type { PageRoutes, Reply, RouteHandler } from '../routes/http.js';
+import type { PageRoutes, RouteHandler } from '../routes/http.js';
 
 /** What the server serves beyond its lifecycle: requests, the web page, and the sessions that keep it running. */
 export interface ServerApp {
-  post: Record<string, (body: unknown) => Promise<Reply>>;
-  /** The declared page commands with their handlers. */
+  /** The declared page and control-port routes with their handlers. */
   routes?: readonly RouteHandler[];
   /** A page's conversation stream closed, so its page key dies. */
   windowClosed?(key: string): void;
@@ -212,7 +211,6 @@ export async function runServer(options: ServeOptions): Promise<ServeResult> {
     ...(app === undefined
       ? {}
       : {
-          post: app.post,
           ...(app.routes === undefined ? {} : { routes: app.routes }),
           ...(app.extensionRoutes === undefined ? {} : { extensionRoutes: app.extensionRoutes }),
           ...(app.windowClosed === undefined ? {} : { windowClosed: (key: string) => app.windowClosed!(key) }),

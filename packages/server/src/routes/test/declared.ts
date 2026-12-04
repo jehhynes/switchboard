@@ -1,9 +1,10 @@
 // Holds a server test's 200 answers to their route's declared response, so an answer that drifts from its declaration fails the test that got it.
-import type { ArtifactRoute, FileRoute, Route, UploadRoute } from '@switchboard/core/route';
+import type { ArtifactRoute, ControlRoute, FileRoute, Route, UploadRoute } from '@switchboard/core/route';
+import type { Schema } from '@switchboard/core/schema';
 import type { Reply } from '../http.js';
 
 /** `reply`, once its body, when it answers 200, parses as the route's declared response; a file or artifact route's answer is not JSON. */
-export function declared<R extends Reply>(route: Route<unknown, unknown> | FileRoute<unknown> | UploadRoute<unknown, unknown> | ArtifactRoute, reply: R): R {
+export function declared<R extends Reply>(route: Route<unknown, unknown> | FileRoute<unknown> | UploadRoute<unknown, unknown> | ArtifactRoute | ControlRoute<unknown, unknown>, reply: R): R {
   const parsed = reply.status === 200 && route.response !== 'file' && route.response !== 'artifact' ? route.response.parse(reply.body) : null;
 
   if (parsed !== null && 'error' in parsed) {
@@ -28,4 +29,11 @@ export function declaredMethods<S extends object>(service: S, routes: { [K in ke
   }
 
   return service;
+}
+
+/** A control-port route of a test's own at `path`, which takes any JSON body as its input and answers any JSON. */
+export function controlRoute(path: string): ControlRoute<unknown, unknown, 'POST'> {
+  const any: Schema<unknown> = { parse: (value) => ({ value }) };
+
+  return { method: 'POST', path, input: any, response: any, access: { localOnly: true, control: 'token' } };
 }

@@ -1,9 +1,9 @@
 // The page's input to the session it shows (architecture.md § Web page): an answer to a native request, a resume, a key on the prompt its
-// terminal shows, the console's keys and a file the composer attaches. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen` and with the server's reason.
+// terminal shows, the console's stream and keys and a file the composer attaches. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen` and with the server's reason.
 // The routes whose answers use the conversation's types (send, the prompt, the context details, the commands) are declared in
 // packages/protocol's sessionRoutes.ts.
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS, UPLOAD_MS } from './route.js';
-import type { Route, UploadRoute } from './route.js';
+import type { Route, StreamRoute, UploadRoute } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema } from './schema.js';
 import type { Schema } from './schema.js';
 
@@ -94,6 +94,19 @@ export const CONSOLE_INPUT: Route<ConsoleInput, { done: true }> = {
   response: objectOf<{ done: true }>({ done: trueSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
+};
+
+/**
+ * The console of the page's current session (architecture.md § Web page): its screen and output as server-sent events, `unavailable` with why
+ * for a session that is not the page's current one or has no console. A page key of no open page, or of another sign-in, is refused 403 before
+ * the stream opens.
+ */
+export const CONSOLE_STREAM: StreamRoute<{ sessionId: string }> = {
+  method: 'GET',
+  path: `${PAGE_COMMAND_PATH}console`,
+  input: expecting('Expected ?pageKey&sessionId.', objectOf<{ sessionId: string }>({ sessionId: stringSchema })),
+  response: 'stream',
+  access: { localOnly: false },
 };
 
 /** The largest file the composer attaches. */

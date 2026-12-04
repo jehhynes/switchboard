@@ -6,7 +6,8 @@ import { Store } from '@switchboard/core';
 import type { Issue, SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Paused } from '../activity.js';
-import { claudeUsageOnce, createServerApp, noneInstalled, parseAction, parseReport } from '../app.js';
+import { claudeUsageOnce, createServerApp, noneInstalled, parseAction } from '../app.js';
+import { parseReport } from '../routes/controlRoutes.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
@@ -271,20 +272,31 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await start();
 
-    expect(await app.post['/report']!({ sessionId: 's9', kind: 'stage', stage: 'x' })).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
-    expect(await app.post['/report']!({ kind: 'stage' })).toEqual({ status: 400, body: { error: 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.' } });
-    expect(await app.post['/contract']!({ nativeSessionId: 'n' })).toEqual({ status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } });
-    expect(await app.post['/contract']!({ sessionId: 'n' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, source?} with source compact or resume.' } });
-    expect(await app.post['/contract']!({ nativeSessionId: 'n', source: 'startup' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, source?} with source compact or resume.' } });
-    expect(await app.post['/contract']!({ nativeSessionId: 'n', source: 'resume' })).toEqual({ status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } });
+    expect(await routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
+    expect(await routeOf(app, '/report')({ kind: 'stage' })).toEqual({ status: 400, body: { error: 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.', code: 'invalid-input' } });
+    expect(await routeOf(app, '/contract')({ nativeSessionId: 'n' })).toEqual({ status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } });
+    expect(await routeOf(app, '/contract')({ sessionId: 'n' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, source?} with source compact or resume.', code: 'invalid-input' } });
+    expect(await routeOf(app, '/contract')({ nativeSessionId: 'n', source: 'startup' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, source?} with source compact or resume.', code: 'invalid-input' } });
+    expect(await routeOf(app, '/contract')({ nativeSessionId: 'n', source: 'resume' })).toEqual({ status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } });
     expect(app.busy()).toBe(false);
     expect((app.runtime.snapshot() as { repoRoots: string[] }).repoRoots).toEqual(['D:/scratch']);
+
+    // A report the server cannot read is still recorded refused for the session it names (PRD R59).
+    const store = app.runtime['deps'].store;
+
+    app.runtime.send({ type: 'adhoc', prompt: 'p', repoRoot: 'D:/scratch', start: false });
+    store.sessions.insertSession({
+      id: 's1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
+      question: null, reports: [], retiredIds: [], external: false, nativeSessionId: 'n', shortId: 'n', codeMode: true, launchId: 'l',
+    });
+    expect(await routeOf(app, '/report')({ sessionId: 's1', kind: 'stage', stage: '' })).toMatchObject({ status: 400 });
+    expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', sessionId: 's1', detail: { kind: 'stage', stage: '' }, refused: 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.' });
   });
 
   it('handles session reports as operations a restart waits for, and refuses each while the server is paused', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();
-    const report = app.post['/report']!({ sessionId: 's9', kind: 'stage', stage: 'x' });
+    const report = routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' });
     const before = app.pause!();
 
     before.resume();
@@ -294,13 +306,13 @@ describe('createServerApp', () => {
     const paused = app.pause!();
 
     expect(paused.busy).toEqual([]);
-    await expect(app.post['/report']!({ sessionId: 's9', kind: 'stage', stage: 'x' })).rejects.toThrow(Paused);
-    await expect(app.post['/handled']!({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
-    await expect(app.post['/ticket']!({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
-    await expect(app.post['/register']!({ nativeSessionId: 'n', title: 'x' })).rejects.toThrow(Paused);
+    await expect(routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).rejects.toThrow(Paused);
+    await expect(routeOf(app, '/handled')({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
+    await expect(routeOf(app, '/ticket')({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
+    await expect(routeOf(app, '/register')({ nativeSessionId: 'n', title: 'x' })).rejects.toThrow(Paused);
     paused.resume();
 
-    expect(await app.post['/report']!({ sessionId: 's9', kind: 'stage', stage: 'x' })).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
+    expect(await routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
   });
 
   it('serves the web page to the remote hosts and logins of its settings, adding Tailscale\'s once it answers, and logs why not (PRD R115)', async () => {
@@ -381,7 +393,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false }, web: { chromePane: true } });
     const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
-    for (const command of ['pane-pair', 'pane-open', 'pane-rect']) expect(app.post[`/v1/conversation/${command}`]).toBeUndefined();
+    for (const command of ['pane-pair', 'pane-open', 'pane-rect']) expect(app.routes.find((one) => one.route.path === `/v1/conversation/${command}`)).toBeUndefined();
   });
 
   it("loads retired settings, logs a warning for each, and returns them from Settings' check", async () => {
@@ -410,7 +422,7 @@ describe('createServerApp', () => {
     const app = await start();
 
     for (const route of ['/claim', '/open', '/open/withdraw', '/window', '/window/withdraw', '/background', '/background/check', '/open-url', '/history', '/v1/conversation/open-file', '/v1/conversation/new-conversation', '/v1/conversation/expand-replies', '/action', '/sources', '/poll']) {
-      expect(app.post[route], route).toBeUndefined();
+      expect(app.routes.find((one) => one.route.path === route), route).toBeUndefined();
     }
 
     expect(existsSync(join(temp.home, '.switchboard', 'window-queue.json'))).toBe(false);
@@ -428,24 +440,24 @@ describe('createServerApp', () => {
     const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: roster } });
     closers.push(() => app.close());
 
-    expect(await app.post['/register']!({ nativeSessionId: native })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, title}.' } });
-    expect(await app.post['/register']!({ nativeSessionId: '', title: 'x' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, title}.' } });
-    expect(await app.post['/register']!({ nativeSessionId: 'not-listed', title: 'x' })).toEqual({ status: 409, body: { error: 'Claude does not list session not-listed as running.' } });
+    expect(await routeOf(app, '/register')({ nativeSessionId: native })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, title}.', code: 'invalid-input' } });
+    expect(await routeOf(app, '/register')({ nativeSessionId: '', title: 'x' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, title}.', code: 'invalid-input' } });
+    expect(await routeOf(app, '/register')({ nativeSessionId: 'not-listed', title: 'x' })).toEqual({ status: 409, body: { error: 'Claude does not list session not-listed as running.' } });
 
-    const registered = await app.post['/register']!({ nativeSessionId: native, title: 'Fix the badge' });
+    const registered = await routeOf(app, '/register')({ nativeSessionId: native, title: 'Fix the badge' });
 
     expect(registered).toEqual({ status: 200, body: { key: 'adhoc 1', already: false, contract: expect.stringContaining('Report to Switchboard with these commands:') } });
-    expect(await app.post['/contract']!({ nativeSessionId: native })).toEqual({ status: 200, body: { contract: (registered.body as { contract: string }).contract } });
+    expect(await routeOf(app, '/contract')({ nativeSessionId: native })).toEqual({ status: 200, body: { contract: (registered.body as { contract: string }).contract } });
     expect(app.busy()).toBe(true);
 
     // The ticket route (PRD R83): a bad body is refused before any lookup, and a URL no enabled source has is refused by the runtime.
     for (const body of [{ url: 'https://github.com/o/r/issues/1' }, { sessionId: 's1' }, { sessionId: 's1', url: 'github.com/o/r/issues/1' }, { sessionId: 's1', url: 'https://x', playbook: 3 }, { sessionId: 's1', url: 'https://x', playbook: '' }]) {
-      expect(await app.post['/ticket']!(body)).toEqual({ status: 400, body: { error: 'Expected {sessionId, url, playbook?}.' } });
+      expect(await routeOf(app, '/ticket')(body)).toEqual({ status: 400, body: { error: 'Expected {sessionId, url, playbook?}.', code: 'invalid-input' } });
     }
 
     const sessionId = app.runtime.snapshot().workItems[0]!.sessions[0]!.id;
 
-    expect(await app.post['/ticket']!({ sessionId, url: 'https://github.com/o/r/issues/1', nativeSessionId: native })).toEqual({ status: 409, body: { error: 'No enabled source has https://github.com/o/r/issues/1 on its board.' } });
+    expect(await routeOf(app, '/ticket')({ sessionId, url: 'https://github.com/o/r/issues/1', nativeSessionId: native })).toEqual({ status: 409, body: { error: 'No enabled source has https://github.com/o/r/issues/1 on its board.' } });
   });
 
   it('registers and releases a handled assignment through the HTTP route, refusing bad requests', async () => {
@@ -458,11 +470,11 @@ describe('createServerApp', () => {
     app.runtime.send({ type: 'register', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
     const sessionId = app.runtime.snapshot().workItems[0]!.sessions[0]!.id;
     for (const body of [{}, { sessionId, url: 'file:///x' }, { sessionId, url, releaseKey: '' }, { sessionId, url, releaseKey: 1 }]) {
-      expect((await app.post['/handled']!(body)).status).toBe(400);
+      expect((await routeOf(app, '/handled')(body)).status).toBe(400);
     }
-    expect(await app.post['/handled']!({ sessionId, url })).toEqual({ status: 200, body: { assignmentKey: 'I:A' } });
-    expect((await app.post['/handled']!({ sessionId, url, releaseKey: 'wrong' })).status).toBe(409);
-    expect(await app.post['/handled']!({ sessionId, url, releaseKey: 'I:A' })).toEqual({ status: 200, body: { assignmentKey: null } });
+    expect(await routeOf(app, '/handled')({ sessionId, url })).toEqual({ status: 200, body: { assignmentKey: 'I:A' } });
+    expect((await routeOf(app, '/handled')({ sessionId, url, releaseKey: 'wrong' })).status).toBe(409);
+    expect(await routeOf(app, '/handled')({ sessionId, url, releaseKey: 'I:A' })).toEqual({ status: 200, body: { assignmentKey: null } });
   });
 
   it('reloads settings and playbooks when settings.json changes', async () => {

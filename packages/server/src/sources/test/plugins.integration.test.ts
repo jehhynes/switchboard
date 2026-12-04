@@ -7,6 +7,7 @@ import type { Snapshot } from '../../read-model/snapshot.js';
 import type { PageListGroup } from '../../read-model/pageList.js';
 import { closers, fakeCodex, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
 import { until } from '../../test/helpers.js';
+import { PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';
 
 it('loads acme alone and drives source polling, pool triage, rows and Settings with refusals', async () => {
   const dir = join(temp.home, 'plugins');
@@ -76,9 +77,9 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
   expect(JSON.parse(hello.slice(hello.indexOf('data: ') + 6))).toMatchObject({ header: { sources: [
     { kind: 'acme', label: 'Acme requests', enabled: true, sources: [{ name: 'requests', enabled: true }] },
   ] } });
-  const rows = () => (app.page!.list() as PageListGroup[]).flatMap((group) => group.rows);
-  expect(rows()).toHaveLength(2);
-  expect(rows()).toEqual(expect.arrayContaining([
+  const rows = async () => ((await routeOf(app, PAGE_LIST.path)({})).body as { groups: PageListGroup[] }).groups.flatMap((group) => group.rows);
+  expect(await rows()).toHaveLength(2);
+  expect(await rows()).toEqual(expect.arrayContaining([
     expect.objectContaining({ title: 'Assigned request', sourceKind: 'acme', ticket: 'requests a', playbook: 'requests:handle' }),
     expect.objectContaining({ title: 'Pool request', sourceKind: 'acme', ticket: 'requests b', playbook: 'requests:handle' }),
   ]));
@@ -103,10 +104,10 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
     await app.runtime.sources.poll('requests');
     await until(() => snapshot().errors.sources['requests'] ?? null);
     expect(snapshot().errors.sources['requests']).toMatch(/^Invalid source poll:/);
-    expect(rows().map((row) => row.title).sort()).toEqual(['Assigned request', 'Pool request']);
+    expect((await rows()).map((row) => row.title).sort()).toEqual(['Assigned request', 'Pool request']);
     writeFileSync(payload, JSON.stringify({ tickets: [assigned, pooled] }));
     await app.runtime.sources.poll('requests');
     await until(() => snapshot().errors.sources['requests'] === undefined ? true : null);
-    expect(rows()).toHaveLength(2);
+    expect(await rows()).toHaveLength(2);
   }
 });

@@ -7,7 +7,7 @@ import type { SessionRunner } from '@switchboard/core';
 import { createServer as createNetServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createServerApp, parseAction, parseReport } from '../app.js';
+import { createServerApp, parseAction } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
@@ -20,7 +20,7 @@ import type { RuntimeDeps } from '../runtime.js';
 import { routeOf, temp, closers, noCli, writeSettings, start, needingIn } from './appFixtures.js';
 import { NEW_SESSION } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SELECT } from '@switchboard/core/selectionRoutes';
-import { NOTICE_DISMISS } from '@switchboard/protocol/listHeaderRoutes';
+import { NOTICE_DISMISS, PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';
 import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 
 /** The needs-you alerts the server shows as system notifications; no test shows a real one. */
@@ -135,10 +135,10 @@ describe('createServerApp', () => {
     app.conversation!(key, (frame) => frames.push(frame));
     expect(await routeOf(app, SELECT.path)({ pageKey: key, opId: 's', workItemId: 1 })).toMatchObject({ status: 200 });
     // The server runs no voice: no row has a mic mark, the header has no voice notice, and the voice's commands are gone.
-    expect((app.page!.list() as Array<{ rows: Array<Record<string, unknown>> }>).flatMap((group) => group.rows).map((row) => 'voice' in row)).toEqual([false]);
+    expect(((await routeOf(app, PAGE_LIST.path)({})).body as { groups: Array<{ rows: Array<Record<string, unknown>> }> }).groups.flatMap((group) => group.rows).map((row) => 'voice' in row)).toEqual([false]);
     expect(frames.join('\n')).not.toMatch(/Voice:|voiceDevice/);
     for (const path of ['/dock/select', '/dock/focus', '/dock/page', '/dock/click', '/dock/search', '/dock/show', '/v1/conversation/mic', '/v1/conversation/mic-timing', '/v1/conversation/composer', '/v1/conversation/page-voice-enroll', '/v1/conversation/page-voice-computer']) {
-      expect(app.post[path]).toBeUndefined();
+      expect(app.routes.find((one) => one.route.path === path)).toBeUndefined();
     }
   });
 
@@ -181,7 +181,7 @@ describe('createServerApp', () => {
     writeFileSync(join(temp.home, '.switchboard', 'holder.json'), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
     const app = await createServerApp({ home: temp.home, log: (line) => logs.push(line), codeModeIdleMs: 60_000, deps: { exec: noCli, holder: { connect: async () => connection, lockHeld: async () => true } } });
     closers.push(() => app.close());
-    const socketServer = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, post: app.post });
+    const socketServer = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: app.routes });
     closers.push(() => socketServer.close());
     const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: socketServer.port, token: socketServer.token, pid: 1, startedAt: '' };
 
@@ -226,7 +226,7 @@ describe('createServerApp', () => {
     writeFileSync(join(temp.home, '.switchboard', 'holder', 'current.json'), JSON.stringify({ build: 'cccccccccccccccc' }));
     const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
     closers.push(() => app.close());
-    const socketServer = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, post: app.post });
+    const socketServer = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: app.routes });
     closers.push(() => socketServer.close());
     const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: socketServer.port, token: socketServer.token, pid: 1, startedAt: '' };
 
@@ -331,13 +331,13 @@ describe('createServerApp', () => {
     });
     const run = { executable: '/opt/node/bin/node', args: [join(temp.home, '.switchboard', 'server.js'), 'attach', 'held-1'] };
 
-    expect(await app.post['/holder/open']!({ id: 'held-1', cwd: 'D:/forged', args: ['forged'] })).toEqual({ status: 200, body: { opening: true } });
+    expect(await routeOf(app, '/holder/open')({ id: 'held-1', cwd: 'D:/forged', args: ['forged'] })).toEqual({ status: 200, body: { opening: true } });
     expect(terminals).toEqual([expect.objectContaining({ sessionId: 'held-1', cwd: 'D:/scratch', codeMode: true, ...run })]);
     // The page's Open in terminal opens the same, and fields of its own beside the ID change nothing.
     expect(await routeOf(app, HELD_OPEN.path)({ pageKey: 'page-1', id: 'held-1', cwd: 'D:/forged', args: ['forged'] })).toEqual({ status: 200, body: { opening: true } });
     expect(terminals).toEqual([terminals[0], expect.objectContaining({ sessionId: 'held-1', cwd: 'D:/scratch', codeMode: true, ...run })]);
     terminalError = 'Windows Terminal is unavailable.';
-    expect(await app.post['/holder/open']!({ id: 'held-1' })).toEqual({ status: 409, body: { error: 'The terminal did not start: Windows Terminal is unavailable.' } });
+    expect(await routeOf(app, '/holder/open')({ id: 'held-1' })).toEqual({ status: 409, body: { error: 'The terminal did not start: Windows Terminal is unavailable.' } });
     expect(await routeOf(app, HELD_OPEN.path)({ pageKey: 'page-1', id: 'held-1' })).toEqual({ status: 409, body: { error: 'The terminal did not start: Windows Terminal is unavailable.' } });
     expect(terminals).toHaveLength(2);
   });
@@ -345,7 +345,7 @@ describe('createServerApp', () => {
   it('answers posts through the server', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();
-    const socketServer = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, post: app.post });
+    const socketServer = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: app.routes });
     closers.push(() => socketServer.close());
     const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: socketServer.port, token: socketServer.token, pid: 1, startedAt: '' };
 
