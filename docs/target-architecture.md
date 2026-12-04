@@ -321,6 +321,9 @@ interface ProviderRuntime {
   reconcile(sessions: readonly Session[]): Promise<readonly Reconciled[]>; // R43: never resend a prompt
   observe(sessions: readonly Session[]): Promise<Observations | ReadFailed>; // a failed read changes nothing
   session(session: Session): SessionOps;
+  stopTarget(session: Session): StopTarget | null; // captured while the row exists; null when it cannot be stopped (R81)
+  stop(target: StopTarget, reason: StopReason): Promise<StopOutcome>; // R40, R120: may run after Delete removed the row
+  wake?(): Promise<void>;                    // on the server's timer: releases idle sessions (R39, R95), rechecking native activity first, and retries ends that failed
   localRoots?(session: Session): Promise<readonly string[]>; // folders beside the worktree its local file links may read; never on a paired device
   register?(evidence: unknown): Promise<Result<Registration>>; // R81: Claude
   close(): Promise<void>;                    // closes connections; never ends a session
@@ -328,8 +331,6 @@ interface ProviderRuntime {
 
 interface SessionOps {
   view(): ProviderSessionView;                       // can it take a message and why not, wait kind, display ID, title, pending interactions
-  stop?(reason: StopReason): Promise<StopOutcome>;      // R40, R120
-  release?(facts: ReleaseFacts): Promise<StopOutcome>;  // R39, R95: rechecks native activity first
   resume?(): Promise<ResumeOutcome>;         // R95, R107
   send?(message: OutgoingMessage): Promise<Delivery>;   // sent, not sent with why, or uncertain (R97)
   settle?(messageId: string): Promise<Delivery>;        // after a restart or a lost answer: check, never resend
@@ -340,9 +341,16 @@ interface SessionOps {
   terminal?(): Promise<Result<TerminalRef>>; // Console and Open in terminal (R95, R109)
   authorizeReport(environment: Record<string, string>): Result<void>; // R45, R78: the caller is this session, not a retired copy
 }
+
+interface StopTarget {
+  sessionId: string;
+  provider: string;                          // the registry's ID
+  shortId: string;
+  data?: unknown;                            // the provider's own stop data; shared code never reads it
+}
 ```
 
-Both built-in providers implement every non-optional member. `register` is Claude's. A session lacks the operations it cannot do: a registered session in the operator's own window has no `stop`, `release`, `send` or `terminal` (R81), and a legacy record has only `resume`. Shared code offers an action when the operation exists, the server refuses a request for a missing one, and the page shows the reason from `view()`.
+Both built-in providers implement every non-optional member. `register` is Claude's. A session lacks the operations it cannot do: a registered session in the operator's own window has no stop target, `send` or `terminal` (R81), and a legacy record has only `resume`. Shared code offers an action when the operation exists, the server refuses a request for a missing one, and the page shows the reason from `view()`.
 
 `ProviderSessionView` is how shared code learns what it tests names for today. It says whether the composer works and why not, what the session waits on, whether a message resumes it, its short ID and title with their origin (manual or automatic), and its pending interactions. An interaction is data in one of two shapes the page already draws: a request with questions, options and labelled decisions (Codex's questions and approvals), or a terminal prompt with its lines and numbered options (Claude's permission, question and start prompts). The provider supplies the decision labels, so the page stops interpreting `acceptForSession` ([timeline.tsx:551](../packages/web/src/conversation/timeline.tsx#L551)), and start prompts get the buttons R41 requires, which they lack today ([conversation.ts:1406](../packages/server/src/conversation/conversation.ts#L1406)).
 
