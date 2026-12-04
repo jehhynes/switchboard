@@ -2,11 +2,12 @@ import { adhocInsert, moveToTicket, newSession, nextAdhocKey, prompt, register }
 import type { AdhocChanges, AdhocInsert, MoveRecords, NewAdhoc, NewSessionEvent, PromptEvent, RegisterEvent, TicketEvent } from './adhoc.js';
 import type { AssignmentFact } from './assignmentHistory.js';
 import type { CommandFact } from './commandHistory.js';
-import type { Applied } from './domain.js';
+import type { Applied, SourceCommands } from './domain.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 import type { Session, Ticket, WorkItem } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
+import type { Provider } from '../settings/settings.js';
 
 /** What the ad-hoc source's transitions read and write. */
 export interface AdhocStore {
@@ -52,6 +53,20 @@ export function applyPrompt(store: AdhocStore, event: PromptEvent, providerRefus
 
   return 'refused' in outcome ? outcome : { made: { workItemId: writeAdhoc(store, outcome.changes) }, fact: outcome.fact };
 }
+
+/** What a prompt reads besides the store: the time, and why the chosen provider cannot take it, or null. */
+export interface PromptContext {
+  now: number;
+  providerRefusal(provider: Provider | undefined): string | null;
+}
+
+/** The ad-hoc source's operator commands the flow applies by their event's type: a typed prompt. The log keeps no prompt (PRD R59). */
+export const ADHOC_COMMANDS: SourceCommands<PromptEvent, AdhocStore, PromptContext, CommandFact> = {
+  adhoc: {
+    detail: (event) => ({ repoRoot: event.repoRoot, start: event.start === true, model: event.model ?? null }),
+    apply: (store, event, { now, providerRefusal }) => applyPrompt(store, event, providerRefusal(event.provider), now),
+  },
+};
 
 /** A standalone session's work item (PRD R122), which the caller starts its session in. */
 export function applyNewSession(store: AdhocStore, event: NewSessionEvent, providerRefusal: string | null, now: number): Applied<never> {

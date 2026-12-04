@@ -6,9 +6,10 @@ import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt, waits
 import { nextStart } from './starts.js';
 import { startRecords } from './startsStore.js';
 import { SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
-import { applyRunSchedule, applySchedules } from './scheduleStore.js';
+import { applySchedules } from './scheduleStore.js';
+import { sourceCommand } from './sourceCommands.js';
 import type { RunScheduleEvent } from './schedule.js';
-import { isAdhocSource } from '../sources/builtInSources.js';
+import { builtInSource } from '../sources/builtInSources.js';
 import { isRootPattern, repoOf, repoRoots, samePath, ticketRoot } from '../git/repo.js';
 import type { PermissionMode, Provider, Settings } from '../settings/settings.js';
 import type { ApprovalState, LimitReading, Session, SessionKind, Ticket, WorkItem, WorkItemStatus } from '../model.js';
@@ -37,7 +38,7 @@ import { applyHandled } from './handledStore.js';
 import type { HandledEvent } from './handledStore.js';
 import { NEW_SESSION_TITLE, summarizeMessage } from './adhoc.js';
 import type { AdhocEvent } from './adhoc.js';
-import { applyMove, applyNewSession, applyPrompt, applyRegister } from './adhocStore.js';
+import { applyMove, applyNewSession, applyRegister } from './adhocStore.js';
 import type { Actor, EventRecord, Store } from '../db/store.js';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from '../settings/template.js';
 import type { TemplateVariable } from '../settings/template.js';
@@ -357,8 +358,6 @@ function detailOf(store: Store, event: FlowEvent): Record<string, unknown> | nul
       return { reason: event.reason, message: event.message, ...(event.leftovers ? { leftovers: true } : {}) };
     case 'worktree-found':
       return { path: event.path, branch: event.branch };
-    case 'adhoc':
-      return { repoRoot: event.repoRoot, start: event.start === true, model: event.model ?? null };
     case 'new-session':
       return { repoRoot: event.repoRoot, provider: event.provider ?? null, model: event.model ?? null };
     case 'item-session':
@@ -369,8 +368,6 @@ function detailOf(store: Store, event: FlowEvent): Record<string, unknown> | nul
       return { source: event.source, sourceKey: event.sourceKey, playbook: event.playbook };
     case 'handled':
       return { source: event.source, sourceKey: event.sourceKey, key: event.key, release: event.release, reportedBySessionId: event.sessionId };
-    case 'run-schedule':
-      return { name: event.name };
     case 'start':
     case 'pick': {
       const detail = { ...(textOf(event.guidance) === null ? {} : { guidance: textOf(event.guidance) }), ...(event.playbook == null ? {} : { playbook: event.playbook }) };
@@ -388,7 +385,7 @@ function detailOf(store: Store, event: FlowEvent): Record<string, unknown> | nul
     case 'delete':
       return { workItemId: event.workItemId };
     default:
-      return null;
+      return sourceCommand(event)?.detail(event) ?? null;
   }
 }
 
@@ -567,6 +564,8 @@ class Flow {
   }
 
   apply(event: FlowEvent): void {
+    const command = sourceCommand(event);
+    if (command !== null) return this.applied(command.apply(this.store, event, { now: this.now, schedules: this.context.settings.schedules, playbooks: this.context.playbooks, providerRefusal: (provider) => this.providerRefusal(provider) }));
     switch (event.type) {
       case 'poll':
         return applyPoll(this.store, event, this.now, (workItemId) => this.done(this.storedItem(workItemId), 'unassigned', null));
@@ -618,8 +617,6 @@ class Flow {
         return;
       case 'worktree-found':
         return this.worktreeFound(event.source, event.sourceKey, event.path, event.branch);
-      case 'adhoc':
-        return this.applied(applyPrompt(this.store, event, this.providerRefusal(event.provider), this.now));
       case 'new-session':
         this.applied(applyNewSession(this.store, event, this.interactiveRefusal(event.provider), this.now));
         this.startSession(this.storedItem(this.made!.workItemId));
@@ -637,8 +634,6 @@ class Flow {
         const reports = (playbook: Playbook, session: Session) => sessionReports(this.context.reports, 'task', false, playbook, this.context.instructions(session.provider)?.questionReport === true);
         return this.applied(applyMove(this.store, { playbooks: this.context.playbooks, namespace, reports }, event));
       }
-      case 'run-schedule':
-        return this.applied(applyRunSchedule(this.store, { schedules: this.context.settings.schedules, playbooks: this.context.playbooks }, event, this.now));
       case 'start':
         return this.start(this.openItem(event.workItemId), textOf(event.guidance), event.playbook ?? null, editedPrompt(this.store, event.workItemId, event.prompt));
       case 'approve': {
@@ -788,7 +783,7 @@ class Flow {
   private conversationTitle(workItemId: number, text: string, origin?: 'provider-manual' | 'provider-auto'): void {
     const item = this.store.work.workItem(workItemId);
     const ticket = item === null ? null : this.store.work.ticket(item.ticketId);
-    if (item === null || ticket === null || !isAdhocSource(ticket.source) || !this.interactive(item)) return;
+    if (item === null || ticket === null || builtInSource(ticket.source)?.conversationTitles !== true || !this.interactive(item)) return;
     const title = origin === undefined ? summarizeMessage(text) : text.trim();
     if (title === '' || (title === item.lastProviderName && origin === item.titleOrigin) || (origin !== undefined && title === sessionName('task', item, ticket)) || (origin === undefined && ticket.title !== NEW_SESSION_TITLE)) return;
     if (origin === 'provider-auto' && item.titleOrigin === 'provider-manual') return;

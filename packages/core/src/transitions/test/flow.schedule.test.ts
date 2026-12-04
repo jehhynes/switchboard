@@ -5,6 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { MIGRATIONS, Store } from '../../db/store.js';
 import { legacyDb, withoutScheduleStates } from '../../db/test/legacyDb.js';
 import type { ScheduleSettings } from '../../settings/settings.js';
+import type { SourceCommands } from '../domain.js';
+import { ADHOC_COMMANDS } from '../adhocStore.js';
+import type { RunScheduleEvent } from '../schedule.js';
 import { Harness, MINUTE, playbooks, settings } from './flowHarness.js';
 
 // Local times, because schedules run at their time where the operator is. Thursday 15 October 2026.
@@ -269,3 +272,8 @@ describe('schedules (PRD R82)', () => {
     }
   });
 });
+
+// A source's command is kept under its own event's type, so another type's event never reaches it.
+// @ts-expect-error The prompt's command does not take Run now's event.
+const wrongCommand: SourceCommands<RunScheduleEvent, never, never, unknown> = { 'run-schedule': ADHOC_COMMANDS.adhoc };
+void wrongCommand;

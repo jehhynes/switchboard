@@ -4,7 +4,7 @@ import type { ProviderDeclarations, ProviderDescriptor, ProviderSessionView, Sou
  * inputs, so the server can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
 import type { Approval, Comment, ConversationState, Link, Paste, Playbook, Provider, PullRequestStatus, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
-import { effectiveFocus, defaultRepository, isScheduleSource, itemProvider, playbookChoices, queuedItem, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
+import { builtInSource, effectiveFocus, defaultRepository, itemProvider, playbookChoices, queuedItem, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
 import type { HeldSession, HolderState } from '../sessions/held.js';
 import { doneSince } from './rows.js';
 import type { RepoKeys } from './rows.js';
@@ -159,7 +159,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
   const started = (item: WorkItem) => store.sessions.sessionsFor(item.id).some((session) => session.shortId !== null);
   const returned = (items: WorkItem[], playbook: string | null, ticket: Ticket) => {
     // A schedule's runs repeat by design, so they are not returns (PRD R82).
-    if (playbook === null || isScheduleSource(ticket.source)) {
+    if (playbook === null || builtInSource(ticket.source)?.scheduledRuns === true) {
       return 0;
     }
 

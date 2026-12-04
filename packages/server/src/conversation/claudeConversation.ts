@@ -1,6 +1,6 @@
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { isAdhocSource, seconds, sessionName } from '@switchboard/core';
+import { builtInSource, seconds, sessionName } from '@switchboard/core';
 import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
 import { findTranscript } from '@switchboard/claude';
 import { SessionCommands, SessionConversation, SessionInput, SNAPSHOT_SCROLLBACK, TranscriptContext, readSnapshot, stepsText, transcriptDetails } from '@switchboard/conversation';
@@ -266,7 +266,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     if (path === null || this.deps.providerTitle === undefined) return;
     const item = this.deps.store.work.workItem(session.workItemId);
     const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
-    if (item === null || ticket === null || !isAdhocSource(ticket.source) || !item.interactive) return;
+    if (item === null || ticket === null || builtInSource(ticket.source)?.conversationTitles !== true || !item.interactive) return;
     try {
       const stat = statSync(path);
       const version = `${stat.mtimeMs}:${stat.size}`;

@@ -3,8 +3,8 @@
 // § 4.3), and so are events logged before facts, or refused, whose type records one now (`loggedFact`); the switches below word the rest, and
 // the changes, from their type, detail and changes.
 import type { ConversationState, HistoryCategory, HistoryChange, HistoryEvent, HistoryFact, HistoryLine, Session, ProviderSessionView, SessionObservation, SessionState, TicketHistory, WaitKind, WorkItemStatus } from '@switchboard/core';
-import { factLine } from '@switchboard/core/facts';
-import { isAdhocSource, isScheduleSource } from '@switchboard/core/builtInSources';
+import { factLine, LOGGED_SERVER_FACTS } from '@switchboard/core/facts';
+import { builtInSource } from '@switchboard/core/builtInSources';
 import { adhocLabel, DONE_WORDS } from '@switchboard/core/group';
 import { reportTools } from '@switchboard/core/reports';
 import type { Registry } from '@switchboard/core/registry';
@@ -172,6 +172,10 @@ function loggedFact(event: HistoryEvent, detail: Record<string, unknown>, ticket
     return { type: plain } as HistoryFact;
   }
 
+  if (Object.hasOwn(LOGGED_SERVER_FACTS, event.type)) {
+    return LOGGED_SERVER_FACTS[event.type]!(detail);
+  }
+
   switch (event.type) {
     case 'start':
       return { type: 'started', playbook: text('playbook'), guidance: text('guidance'), prompt: text('prompt') };
@@ -218,14 +222,6 @@ function loggedFact(event: HistoryEvent, detail: Record<string, unknown>, ticket
       return { type: 'ticket-reported', source: str(detail['source']), sourceKey: str(detail['sourceKey']), playbook: text('playbook'), from: typeof detail['adhocKey'] === 'string' ? { sourceKey: detail['adhocKey'], repoRoot: ticket.repoRoot } : null };
     case 'worktree-found':
       return { type: 'worktree-found', path: str(detail['path']), branch: str(detail['branch']) };
-    case 'schedule':
-      return detail['removed'] === true
-        ? { type: 'schedule-removed' }
-        : typeof detail['runs'] === 'string'
-          ? { type: 'schedule-changed', runs: detail['runs'] }
-          : typeof detail['dueAt'] === 'number'
-            ? { type: 'schedule-due', dueAt: detail['dueAt'], skipped: detail['skipped'] === true }
-            : null;
     // Servers before the neutral observations logged a session's state from its hook marker as `marker`.
     case 'marker':
     case 'state-observed':
@@ -515,7 +511,7 @@ class Builder {
           break;
         // Servers before schedule states logged a schedule's change of definition and its removal as its ticket's sourceId.
         case 'ticket.sourceId':
-          if (isScheduleSource(this.history.ticket.source)) {
+          if (builtInSource(this.history.ticket.source)?.scheduledRuns === true) {
             lines.push(after === null ? 'The schedule was removed from settings.json' : `Runs ${str(after)}`);
           }
           break;
@@ -877,7 +873,7 @@ export function historyView(history: TicketHistory, now: number, providers: Hist
   const waiting = waitingTimes(history, now);
   const sections: Section[] = history.workItems.map((item) => {
     // A moved ticket's ad-hoc work item is its first, because an ad-hoc ticket has one (PRD R83).
-    const playbook = item.playbook ?? (isAdhocSource(ticket.source) || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? ADHOC_SECTIONS[adhocLabel(item, ticket)] : 'No playbook yet');
+    const playbook = item.playbook ?? (builtInSource(ticket.source)?.originLabels === true || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? ADHOC_SECTIONS[adhocLabel(item, ticket)] : 'No playbook yet');
     const facts = [`Created ${timeText(item.createdAt, now)}`];
 
     if (item.doneAt !== null) {

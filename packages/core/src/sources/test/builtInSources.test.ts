@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adhocIdentity, BUILT_IN_SOURCES, folderKey, isAdhocSource, isScheduleSource, scheduleIdentity } from '../builtInSources.js';
+import { adhocIdentity, BUILT_IN_SOURCES, builtInSource, folderKey, scheduleIdentity } from '../builtInSources.js';
 
 // The stored names are a requirement: tickets, keys, workspace file names and `{{ticket.source}}` hold them (PRD R3, R82, R126).
 
@@ -11,10 +11,9 @@ describe('built-in sources (PRD R3, R6, R82)', () => {
   });
 
   it("tell each built-in source's tickets from a configured source's", () => {
-    expect([isAdhocSource('adhoc'), isScheduleSource('adhoc')]).toEqual([true, false]);
-    expect([isAdhocSource('schedule'), isScheduleSource('schedule')]).toEqual([false, true]);
+    expect([builtInSource('adhoc')?.name, builtInSource('schedule')?.name]).toEqual(['adhoc', 'schedule']);
     // A configured source whose name holds a built-in one is not it.
-    expect([isAdhocSource('github'), isScheduleSource('github'), isAdhocSource('adhoc-2'), isScheduleSource('schedules')]).toEqual([false, false, false, false]);
+    expect([builtInSource('github'), builtInSource('adhoc-2'), builtInSource('schedules')]).toEqual([null, null, null]);
   });
 
   it("key an ad-hoc ticket by its folder's name, and no other ticket (PRD R27)", () => {

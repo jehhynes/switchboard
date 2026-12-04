@@ -4,7 +4,7 @@ import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
 import type { Session, Ticket, WorkItem } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { Provider } from '../settings/settings.js';
-import { adhocIdentity, isAdhocSource } from '../sources/builtInSources.js';
+import { adhocIdentity, builtInSource } from '../sources/builtInSources.js';
 
 /**
  * The ad-hoc source's work: a typed prompt, a standalone session, a registered session, and a ticket report that moves an ad-hoc work item
@@ -267,7 +267,7 @@ export function moveToTicket(records: MoveRecords | null, event: TicketEvent): O
     return { changes: null, fact: { ...reported, from: null } };
   }
 
-  if (!isAdhocSource(ticket.source)) {
+  if (builtInSource(ticket.source)?.movesToTicket !== true) {
     return { refused: 'Only an ad-hoc or registered work item can move to a ticket.' };
   }
 

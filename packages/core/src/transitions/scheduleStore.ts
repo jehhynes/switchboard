@@ -1,5 +1,5 @@
 import type { CommandFact } from './commandHistory.js';
-import type { Applied } from './domain.js';
+import type { Applied, SourceCommands } from './domain.js';
 import type { ServerFact } from './serverHistory.js';
 import type { FactLog } from './historyLine.js';
 import { checkSchedule, removedSchedules, runNow, scheduleTicket } from './schedule.js';
@@ -65,6 +65,14 @@ export function applyRunSchedule(store: ScheduleStore, context: ScheduleContext,
 
   return { made: { workItemId: writeRun(store, ticketId!, outcome.changes) }, fact: outcome.fact };
 }
+
+/** The schedules' operator commands the flow applies by their event's type: Run now. */
+export const SCHEDULE_COMMANDS: SourceCommands<RunScheduleEvent, ScheduleStore, ScheduleContext & { now: number }, CommandFact> = {
+  'run-schedule': {
+    detail: (event) => ({ name: event.name }),
+    apply: (store, event, context) => applyRunSchedule(store, context, event, context.now),
+  },
+};
 
 function scheduleEvent(now: number, ticketId: number | null, detail: Record<string, unknown>): EventRecord {
   return { at: now, type: 'schedule', actor: 'server', ticketId, workItemId: null, sessionId: null, detail };

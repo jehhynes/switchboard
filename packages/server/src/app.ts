@@ -5,7 +5,7 @@ import type { FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
-import { reportTools, sessionFolderKey, serverBundlePath, isAdhocSource, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
+import { builtInSource, reportTools, sessionFolderKey, serverBundlePath, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
 import { SESSION_ENDED, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import type { LogLevel, CodeHost, FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
@@ -551,7 +551,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       const item = store.work.workItem(workItemId);
       const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
-      if (ticket !== null && isAdhocSource(ticket.source) && ticket.title === NEW_SESSION_TITLE && item?.interactive) {
+      if (ticket !== null && builtInSource(ticket.source)?.conversationTitles === true && ticket.title === NEW_SESSION_TITLE && item?.interactive) {
         runtime.send({ type: 'conversation-title', workItemId, text });
       }
     },

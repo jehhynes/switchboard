@@ -29,6 +29,18 @@ export interface Made {
 /** A transition's refusal, or what it made and its History fact, which the flow records once the event's other writes are done. */
 export type Applied<Fact> = { refused: string } | { made: Made | null; fact: Fact | null };
 
+/**
+ * An operator command a built-in source's module owns: what the activity log keeps of its event (PRD R59), and its transition, applied to
+ * `store` with what it reads besides.
+ */
+export interface SourceCommand<Event, Store, Context, Fact> {
+  detail: (event: Event) => Record<string, unknown>;
+  apply: (store: Store, event: Event, context: Context) => Applied<Fact>;
+}
+
+/** Source commands keyed by their event's type, so each takes only the event of the type it is kept under. */
+export type SourceCommands<Event extends { type: string }, Store, Context, Fact> = { [Type in Event['type']]: SourceCommand<Extract<Event, { type: Type }>, Store, Context, Fact> };
+
 /** Ends a snooze, so the ticket leaves the Snoozed group (PRD R49). */
 export const UNSNOOZED = { snoozed: false, snoozedUntil: null, snoozeComment: null } as const;
 

@@ -2,7 +2,7 @@
 import { playbookOptions, reportTools } from '@switchboard/core/reports';
 import { clone, parseConfig } from '@switchboard/core/settingsRoutes';
 import type { EditorConfig, Field as Declared, Issue, Json, JsonObject } from '@switchboard/core/settingsRoutes';
-import { isAdhocSource } from '@switchboard/core/builtInSources';
+import { builtInSource } from '@switchboard/core/builtInSources';
 import { ADHOC_SOURCE_KEYS, ALERTS_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, VOICE_FIELDS, WEB_FIELDS } from '@switchboard/core/settingsSections';
 
 export { clone, parseConfig };
@@ -936,7 +936,7 @@ function declaredField(entry: Declared, path: string): Field {
 export function sourceFields(state: EditorState, name: string): Section[] {
   const path = `sources.${name}`;
   const value = state.value ?? undefined;
-  const adhoc = isAdhocSource(name);
+  const adhoc = builtInSource(name)?.sourcesEntry === 'adhoc-root';
   const offered = adhoc ? ADHOC_SOURCE_KEYS : COMMON_SOURCE_KEYS;
   const common = (key: string): Field => declaredAt(SOURCE_FIELDS, path, key);
   const triage = state.playbookNames.filter((entry) => state.playbookValue(entry)?.kind === 'triage').map((entry) => ({ value: entry, label: entry }));

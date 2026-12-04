@@ -6,6 +6,7 @@ import { commandLine } from './commandHistory.js';
 import type { CommandFact } from './commandHistory.js';
 import type { HistoryLine } from './historyLine.js';
 import { serverLine } from './serverHistory.js';
+export { LOGGED_SERVER_FACTS } from './serverHistory.js';
 import type { ServerFact } from './serverHistory.js';
 import { operatorActionLine } from './operatorActions.js';
 import type { OperatorActionFact } from './operatorActions.js';

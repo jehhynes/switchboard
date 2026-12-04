@@ -14,6 +14,21 @@ export type ServerFact =
   /** `skipped`: the run made no work item, because one is still open. */
   | { type: 'schedule-due'; dueAt: number; skipped: boolean };
 
+/**
+ * The fact a schedule event logged before facts records now, by the event's type, from the detail the schedule walk logs (PRD R82); null for
+ * a detail no check records.
+ */
+export const LOGGED_SERVER_FACTS: Readonly<Record<string, (detail: Record<string, unknown>) => ServerFact | null>> = {
+  schedule: (detail) =>
+    detail['removed'] === true
+      ? { type: 'schedule-removed' }
+      : typeof detail['runs'] === 'string'
+        ? { type: 'schedule-changed', runs: detail['runs'] }
+        : typeof detail['dueAt'] === 'number'
+          ? { type: 'schedule-due', dueAt: detail['dueAt'], skipped: detail['skipped'] === true }
+          : null,
+};
+
 /** A server fact's History entry; `now` words a due run's time. */
 export function serverLine(fact: ServerFact, now: number): HistoryLine {
   switch (fact.type) {

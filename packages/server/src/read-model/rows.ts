@@ -1,6 +1,6 @@
 import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, ownPrompt, retries, reviewOrder, triageLabel, turnOf, waitsOnQuestion } from '@switchboard/core/group';
 import type { FlowEvent, TicketBlocker } from '@switchboard/core';
-import { folderKey, isAdhocSource, isScheduleSource } from '@switchboard/core/builtInSources';
+import { builtInSource, folderKey } from '@switchboard/core/builtInSources';
 import type { RowActionId } from '@switchboard/core/rowRoutes';
 import { waitsOnLimit } from '@switchboard/core/limit';
 import { knownLinkView } from '@switchboard/core/linkKinds';
@@ -222,10 +222,11 @@ export function controlsOf(item: WorkItemView): Control[] {
 
 /** What Delete asks before it deletes the work item (PRD R120). */
 function deleteConfirm(item: WorkItemView, stops: boolean): NonNullable<Control['confirm']> {
+  const builtIn = builtInSource(item.ticket.source);
   const detail = [
     stops ? 'Its running session is stopped.' : null,
     `Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and ${item.providerLabels[item.latestProvider] ?? item.latestProvider}'s session files stay.`,
-    isAdhocSource(item.ticket.source) ? null : isScheduleSource(item.ticket.source) ? 'Its schedule makes the next work item at its next time or Run now.' : 'The ticket gets a new work item only when it is assigned to you again.',
+    builtIn === null ? 'The ticket gets a new work item only when it is assigned to you again.' : builtIn.nextWorkItem,
   ];
 
   return { question: `Delete ${shownKey(item.ticket, undefined)}?`, detail: detail.filter((text) => text !== null).join(' '), action: 'Delete' };
@@ -517,7 +518,7 @@ export function priorityTitle(triage: Rating): string | null {
 /** The playbook a row names: `<namespace>:triage` while triage runs, else the chosen playbook, an ad-hoc work item's origin, or empty before triage. */
 export function playbookText(entry: WorkItemView | PoolView, namespaces: Record<string, string>): string {
   if ('status' in entry) {
-    return entry.status === 'triaging' ? triageLabel(entry.ticket.source, namespaces) : (entry.playbook ?? (isAdhocSource(entry.ticket.source) || entry.moved ? adhocLabel({ parentId: entry.parentId, prompted: entry.taskPrompt !== null, interactive: entry.interactive }, entry.ticket) : ''));
+    return entry.status === 'triaging' ? triageLabel(entry.ticket.source, namespaces) : (entry.playbook ?? (builtInSource(entry.ticket.source)?.originLabels === true || entry.moved ? adhocLabel({ parentId: entry.parentId, prompted: entry.taskPrompt !== null, interactive: entry.interactive }, entry.ticket) : ''));
   }
 
   // A snoozed ticket is never triaged, so a missing triage is not shown as running.
@@ -585,7 +586,7 @@ export function shownKey(ticket: { source: string; sourceKey: string; repoRoot?:
  * null where the key starts otherwise: another repository's prefix or an ad hoc ticket's folder.
  */
 export function shownNumber(ticket: { source: string; sourceKey: string; repoRoot?: string }, keys: RepoKeys | undefined): string | null {
-  if (isAdhocSource(ticket.source)) {
+  if (builtInSource(ticket.source)?.folderKeys === true) {
     return null;
   }
 

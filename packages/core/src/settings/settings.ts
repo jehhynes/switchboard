@@ -1,7 +1,7 @@
 import type { Field } from './field.js';
 import type { Issue } from './issue.js';
 import type { ProviderDeclarations } from '../providers/provider.js';
-import { isAdhocSource, isScheduleSource } from '../sources/builtInSources.js';
+import { builtInSource } from '../sources/builtInSources.js';
 import { ALERTS_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, VOICE_FIELDS, WEB_FIELDS } from './sections.js';
 import type { AlertSurface, DiffLayoutSetting, DiffWrapSetting, SchedulePeriod, Weekday } from './sections.js';
 
@@ -600,13 +600,15 @@ function parseSources(read: Reader, sourcesIn: Json): { sources: Settings['sourc
     const { enabled, ...rest } = sourceIn;
     const own = Object.fromEntries(Object.entries(rest).filter(([key]) => common.has(key)));
     const options = Object.fromEntries(Object.entries(rest).filter(([key]) => !common.has(key)));
+    const entry = builtInSource(name)?.sourcesEntry ?? null;
+    const rootOnly = entry === 'adhoc-root';
 
     if (!NAME.test(name)) {
       read.fail(path, `${path}: a source's name must be lowercase letters, digits and hyphens.`);
-    } else if (isScheduleSource(name)) {
-      read.fail(path, `${path}: schedules are set under schedules.`);
-    } else if (isAdhocSource(name) && own['kind'] !== undefined) {
-      read.fail(`${path}.kind`, `${path}.kind is not a setting; adhoc holds only the ad-hoc repo root.`);
+    } else if (typeof entry === 'object' && entry !== null) {
+      read.fail(path, `${path}: ${entry.refused}`);
+    } else if (rootOnly && own['kind'] !== undefined) {
+      read.fail(`${path}.kind`, `${path}.kind is not a setting; ${name} holds only the ad-hoc repo root.`);
     }
 
     if (enabled !== undefined) {
@@ -616,7 +618,7 @@ function parseSources(read: Reader, sourcesIn: Json): { sources: Settings['sourc
     const values = readFields(read, own, path, SOURCE_FIELDS, {
       repoRoot: () => {
         const root = fieldValue(read, own, 'repoRoot', path, declared(SOURCE_FIELDS, 'repoRoot')) as string;
-        const rootError = isAdhocSource(name) ? literalRootError(root) : patternError(root);
+        const rootError = rootOnly ? literalRootError(root) : patternError(root);
 
         if (rootError !== null) {
           read.fail(`${path}.repoRoot`, `${path}.repoRoot ${rootError}`);
@@ -628,7 +630,7 @@ function parseSources(read: Reader, sourcesIn: Json): { sources: Settings['sourc
     });
     const { kind, pollIntervalSeconds, repoRoot, triagePlaybook, setupPrompt, namespace, explorerFolders } = values as unknown as Omit<SourceSettings, 'options'> & { explorerFolders: string[] };
 
-    if (isAdhocSource(name)) {
+    if (rootOnly) {
       adhoc = { repoRoot, order: Object.keys(sources).length };
     } else {
       sources[name] = { kind: kind || name, pollIntervalSeconds, repoRoot, triagePlaybook, setupPrompt, namespace, ...(explorerFolders.length > 0 ? { explorerFolders } : {}), options };
