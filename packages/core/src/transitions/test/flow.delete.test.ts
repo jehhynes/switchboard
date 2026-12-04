@@ -16,7 +16,7 @@ describe('delete (PRD R120)', () => {
     const h = new Harness();
     const session = running(h);
 
-    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'operator', codeMode: true }]);
+    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'operator', data: 'held' }]);
 
     expect(h.store.work.workItem(1)).toBeNull();
     expect(h.store.sessions.session(session)).toBeNull();
@@ -64,7 +64,7 @@ describe('delete (PRD R120)', () => {
     const start = h.act({ type: 'start', workItemId: 1 })[0] as { sessionId: string };
 
     expect(h.store.sessions.session(start.sessionId)?.state).toBe('starting');
-    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, provider: 'claude', shortId: null, reason: 'operator', codeMode: true }]);
+    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, provider: 'claude', shortId: null, reason: 'operator', data: 'held' }]);
     expect(h.store.sessions.session(start.sessionId)).toBeNull();
   });
 
@@ -73,7 +73,7 @@ describe('delete (PRD R120)', () => {
     const start = h.act({ type: 'adhoc', prompt: 'Do work', repoRoot: 'D:/scratch', start: true })[0] as { sessionId: string };
 
     expect(h.store.sessions.session(start.sessionId)).toMatchObject({ state: 'starting', nativeSessionId: null });
-    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, provider: 'codex', shortId: null, reason: 'operator', execution: 'app-server' }]);
+    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, provider: 'codex', shortId: null, reason: 'operator', data: 'thread' }]);
     expect(h.store.work.workItem(1)).toBeNull();
   });
 

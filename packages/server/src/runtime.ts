@@ -6,11 +6,11 @@ import { existsSync, mkdirSync, statSync, watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { CLAUDE, claudeProvider, ExternalSessionRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, markerPass, pruneMarkers, readRoster, readTranscriptLimit } from '@switchboard/claude';
-import type { HeldResumePorts, ResumeLaunch } from '@switchboard/claude';
+import type { ClaudeStopPorts, HeldResumePorts, ResumeLaunch } from '@switchboard/claude';
 import { CODEX, codexProvider, RetiredExecRunner, AppServer, AppServerRunner } from '@switchboard/codex';
-import type { ThreadResumePorts } from '@switchboard/codex';
+import type { CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
-import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
+import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, StopAction, StopFailure, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { CONTINUE_TEXT, givesUp, keptFields, waitsOnLimit } from '@switchboard/core';
 import type { AttachResult, ProviderDeclarations, ProviderKind, Registry, ReportReaders, ReportTool, SessionOps } from '@switchboard/core';
 import { activeSession, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, SESSION_ENDED, sessionName, sessionContract, switchboardFolderOf, triageModel } from '@switchboard/core';
@@ -24,7 +24,7 @@ import { questionIndex, questionsSince } from './conversation/questions.js';
 import { HolderLink } from './sessions/holder.js';
 import { HeldSessions } from './sessions/heldSessions.js';
 import { CodexTerminals } from './sessions/codexTerminal.js';
-import { SessionLanes } from './sessions/lanes.js';
+import { ENDING, SessionLanes } from './sessions/lanes.js';
 import type { HolderLinkDeps } from './sessions/holder.js';
 import { buildSnapshot } from './read-model/snapshot.js';
 import type { Snapshot, SnapshotInputs } from './read-model/snapshot.js';
@@ -51,14 +51,12 @@ export const MARKER_PRUNE_MS = 24 * 60 * 60 * 1000;
 export const RECHECK_MS = 30_000;
 /** How long `<sessions.nodePath> --version` may take. */
 const NODE_CHECK_TIMEOUT_MS = 10_000;
-/** How long input to a held session after its turn defers its end, for the prompt's marker to be read. */
-export const INPUT_SETTLE_MS = 60_000;
 /** How long after a turn end the server keeps reading the transcript for a limit line written after the turn's marker (mechanics M100). */
 export const LIMIT_READ_MS = 120_000;
 /** Why a message cannot be typed into a session (architecture.md § Typing a message). */
 export const SESSION_RELAUNCHED = 'The session restarted while you typed. Send the message again.';
 /** What each flow action is doing, as a restart onto a new build names it while it waits (architecture.md § Server lifecycle). */
-const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': 'a session is being ended' };
+const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': ENDING };
 /** A runner per agent, and the Code Mode runner for Claude sessions held in the terminal holder (PRD R93). */
 export type RunnerKey = BuiltInProvider | 'codeMode' | 'codexAppServer';
 /** The built-in providers' declarations, which settings.json is checked against; the runtime registers each by its ID (PRD R22). */
@@ -190,8 +188,6 @@ export class Runtime {
   readonly held: HeldSessions;
   /** The state each live session's latest marker or roster entry showed, so a held turn end yields to a later state, such as its next turn (`deferTurnEnds`); `apply` drops a session once it ends. */
   private readonly observed = new Map<string, SessionState>();
-  /** Code Mode sessions whose end waits for an attached terminal, logged once each. */
-  private readonly deferred = new Set<string>();
   /** The leftover pids the resume guard last refused an attach for, per ended Code Mode session, until a resume or a leftover stop succeeds (PRD R95). */
   private readonly guarded = new Map<string, number[]>();
   /** The transcript size last read for a limit, per session, so an unchanged transcript is not read again (architecture.md § Rate limits). */
@@ -327,8 +323,33 @@ export class Runtime {
       log: deps.log,
     };
 
-    this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held }));
-    this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, consoles: this.codexTerminals }));
+    const idleMs = deps.codeModeIdleMs ?? CODE_MODE_IDLE_MS;
+    const ends = { ending: (id: string) => this.lanes.ending(id), endOf: (id: string) => this.lanes.endOf(id), end: (id: string, work: () => Promise<void>) => this.lanes.end(id, ENDING, work) };
+    const claudeStops: ClaudeStopPorts = {
+      session: (id) => deps.store.sessions.session(id),
+      lanes: { ...ends, reserved: (id) => this.lanes.reserved(id), isTyping: (id) => this.lanes.isTyping(id) },
+      held: this.runners.codeMode,
+      background: this.runners.claude,
+      idleMs,
+      now: deps.now,
+      log: deps.log,
+    };
+    const codexStops: Omit<CodexStopPorts, 'consoles'> = {
+      session: (id) => deps.store.sessions.session(id),
+      activeSessions: () => deps.store.sessions.activeSessions(),
+      lanes: ends,
+      thread: this.runners.codexAppServer,
+      exec: this.runners.codex,
+      typedAt: (id) => this.held.live(id)?.lastInputAt,
+      readHolder: () => this.held.read(),
+      send: (event) => this.send(event),
+      track: (reason, work) => this.track(reason === 'end' ? ENDING : 'the session roster is being read', work),
+      idleMs,
+      now: deps.now,
+    };
+
+    this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops }));
+    this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, consoles: this.codexTerminals }));
     this.held = new HeldSessions({
       holder: this.holder,
       switchboardFolder: this.switchboardFolder,
@@ -336,11 +357,9 @@ export class Runtime {
       store: deps.store,
       lanes: this.lanes,
       ops: (session) => this.sessionOps(session),
-      orphanConsole: (sessionId) => this.providers.all().map(([, provider]) => provider.orphanConsole?.(sessionId) ?? null).find((close) => close !== null) ?? null,
       stop: (session) => this.send({ type: 'stop', workItemId: session.workItemId, sessionId: session.id }).refused,
       kill: (sessionId, shortId) => this.runners.codeMode.stop({ sessionId, shortId }, 'operator'),
-      end: (sessionId, work) => this.trackEnd(sessionId, work),
-      track: (reason, work) => this.track(reason === 'end' ? ACTION_REASONS['stop-session'] : 'the terminal holder is restarting', work),
+      track: (reason, work) => this.track(reason === 'end' ? ENDING : 'the terminal holder is restarting', work),
       changed: () => this.changed(),
       now: deps.now,
       log: deps.log,
@@ -525,48 +544,15 @@ export class Runtime {
     this.wake();
   }
 
-  /** The minute timer: ends due snoozes and gives up on limits in the flow, then continues sessions whose limit has reset (architecture.md § Rate limits). */
+  /** The minute timer: ends due snoozes and gives up on limits in the flow, runs the providers' own timed work, then continues sessions whose limit has reset (architecture.md § Rate limits). */
   wake(): void {
     this.send({ type: 'tick' });
-    this.endIdleThreads();
-    this.track('a session is being continued after its usage limit', () => this.continueLimited());
-  }
 
-  /**
-   * Releases each Codex app-server thread whose turn ended, and whose Codex terminal was last typed in, the idle limit ago, as the holder's idle end
-   * does for a Code Mode session; a message
-   * resumes it (PRD R107). The flow keeps a thread waiting on its usage limit.
-   */
-  private endIdleThreads(): void {
-    const idle = (session: Session): boolean => {
-      // Keys typed in the session's Codex terminal, such as a draft or one of its commands, count as use, as for a held Code Mode session.
-      const typed = this.held.live(session.id)?.lastInputAt ?? 0;
-
-      return session.execution === 'app-server' && (session.state === 'idle' || session.state === 'failed') && !session.released && !session.releasing && this.deps.now() - Math.max(session.stateAt, typed) >= (this.deps.codeModeIdleMs ?? CODE_MODE_IDLE_MS);
-    };
-    const due = this.deps.store.sessions.activeSessions().filter(idle);
-    const release = (session: Session): void => {
-      this.send({ type: 'held-idle', sessionId: session.id });
-    };
-
-    due.filter((session) => this.held.live(session.id) === undefined).forEach(release);
-
-    const typedIn = due.filter((session) => this.held.live(session.id) !== undefined);
-
-    // The holder's last list can be 30 seconds old, so one with a terminal is released only once a fresh list still finds it idle.
-    if (typedIn.length > 0) {
-      this.track('the session roster is being read', () =>
-        this.held.read().then(() => {
-          for (const session of typedIn) {
-            const now = this.deps.store.sessions.session(session.id);
-
-            if (now !== null && idle(now)) {
-              release(now);
-            }
-          }
-        }),
-      );
+    for (const [, provider] of this.providers.all()) {
+      provider.wake?.();
     }
+
+    this.track('a session is being continued after its usage limit', () => this.continueLimited());
   }
 
   /** The sources the operator turned on in the list's header (PRD R3). */
@@ -1052,10 +1038,12 @@ export class Runtime {
       this.send({ type: 'held-idle', sessionId });
     }
 
-    // An end deferred while a terminal is attached, including one a stopped server left, is tried again (PRD R95).
+    // A release deferred while a terminal is attached, including one a stopped server left, is tried again (PRD R95).
     for (const session of this.deps.store.sessions.activeSessions()) {
-      if (session.codeMode === true && session.releasing && !session.released && !this.lanes.ending(session.id)) {
-        this.track(ACTION_REASONS['stop-session'], () => this.run({ type: 'stop-session', sessionId: session.id, provider: session.provider, shortId: session.shortId, reason: 'release', codeMode: true }));
+      const target = session.releasing && !session.released && !this.lanes.ending(session.id) ? this.providers.get(session.provider)?.stopTarget(session) : null;
+
+      if (target != null) {
+        this.track(ENDING, () => this.run({ type: 'stop-session', ...target, reason: 'release' }));
       }
     }
   }
@@ -1589,9 +1577,9 @@ export class Runtime {
   }
 
   /**
-   * An input reservation for a message typed into a Code Mode session (architecture.md § Typing a message): it waits for an end, stop or resume of
-   * the session in progress, as an attach does, then checks that the session is still live under the launch the view showed, and defers a release
-   * until it is released. Refused with why, when the session ended or was resumed under another launch.
+   * An input reservation for a message typed into a session the server holds (architecture.md § Typing a message): it waits for an end, stop or
+   * resume of the session in progress, as an attach does, then checks that the session is still live under the launch the view showed, and defers
+   * a release until it is released. Refused with why, when the session ended or was resumed under another launch.
    */
   async reserveInput(sessionId: string, launch: string | null): Promise<{ release(): void } | { refused: string }> {
     for (;;) {
@@ -1611,7 +1599,8 @@ export class Runtime {
 
     const session = this.deps.store.sessions.session(sessionId);
 
-    if (session === null || (session.codeMode !== true && session.execution !== 'app-server') || session.state === 'ended') {
+    // A session its provider cannot resume is not one the server holds, so it takes no typed message.
+    if (session === null || session.state === 'ended' || this.sessionOps(session).resume === undefined) {
       return { refused: SESSION_ENDED };
     }
 
@@ -1706,75 +1695,6 @@ export class Runtime {
       contract: sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports),
       name: item.interactive ? '' : sessionName(session.kind, item, ticket),
     };
-  }
-
-  /**
-   * Whether a Code Mode session's release ends it now: not when a new turn cancelled it, and not while a terminal is attached, which defers it to a
-   * later roster read (PRD R95).
-   */
-  private async endsNow(action: Extract<FlowAction, { type: 'stop-session' }>): Promise<boolean> {
-    const waiting = () => {
-      const session = this.deps.store.sessions.session(action.sessionId);
-
-      return session !== null && session.releasing && !session.released ? session : null;
-    };
-
-    if (waiting() === null) {
-      this.deferred.delete(action.sessionId);
-      this.deps.log(`end of held session ${action.sessionId} skipped: it no longer waits to end`, 'debug');
-      return false;
-    }
-
-    const activity = (await this.runners.codeMode.heldActivity?.(action.sessionId)) ?? { clients: 0, lastInputAt: null };
-    // A new turn during the read cancels the end.
-    const session = waiting();
-
-    if (session === null) {
-      this.deferred.delete(action.sessionId);
-      this.deps.log(`end of held session ${action.sessionId} skipped: it no longer waits to end`, 'debug');
-      return false;
-    }
-
-    // The marker read now may show a new turn the flow has not applied; it cancels the end when it is.
-    const reading = session.nativeSessionId === null ? undefined : this.runners.codeMode.markers([session]).get(session.nativeSessionId);
-
-    // Only a turn-end marker lets the end go on: any other, such as a PreToolUse that replaced the prompt's marker, belongs to a new turn. A
-    // compaction says neither, since a manual `/compact` ends with no Stop, so recent output, such as a running turn's spinner, defers the end instead.
-    const compacted = reading?.compacted === true;
-
-    if (reading !== undefined && !compacted && reading.observed?.state !== 'idle' && reading.observed?.state !== 'failed') {
-      this.deps.log(`end of held session ${action.sessionId} skipped: its last marker is not a turn end`, 'debug');
-      return false;
-    }
-
-    // Input after the turn's own end, by its marker's time, may be a prompt whose marker has not been written yet, so the end waits for it a while (PRD R95).
-    // After a compaction the turn end's own time is gone, and the time the server applied it can be later than newer activity, so any recent activity counts.
-    const turnEnd = compacted ? -Infinity : (reading?.at ?? session.stateAt);
-    const recent = (at: number | null | undefined) => at != null && at > turnEnd && this.deps.now() - at < INPUT_SETTLE_MS;
-    const typed = !('error' in activity) && (recent(activity.lastInputAt) || (compacted && recent(activity.lastOutputAt)));
-    // An attach reservation counts as a terminal until its client connects (PRD R95), and an input reservation while a message is typed.
-    const reserved = this.lanes.reserved(action.sessionId);
-    const typing = this.lanes.isTyping(action.sessionId);
-    // The idle limit is measured again from what was read now, since a turn can begin and end, or the operator type in a terminal attached
-    // meanwhile, after the read that found the session idle; until it passes again the end waits, as when deferred (PRD R95).
-    const idleSince = 'error' in activity ? null : Math.max(activity.lastInputAt ?? 0, reading !== undefined && !compacted ? reading.at : (activity.lastOutputAt ?? 0));
-    const early = idleSince !== null && this.deps.now() - idleSince < (this.deps.codeModeIdleMs ?? CODE_MODE_IDLE_MS);
-    // A usage limit read after the end was deferred keeps the session, which may be waiting for the reset itself (PRD R111).
-    const limited = waitsOnLimit(session);
-
-    if (!('error' in activity) && activity.clients === 0 && !typed && !reserved && !typing && !early && !limited) {
-      this.deferred.delete(action.sessionId);
-      return true;
-    }
-
-    if (!this.deferred.has(action.sessionId)) {
-      this.deferred.add(action.sessionId);
-      const why = 'error' in activity ? activity.error : activity.clients > 0 ? `${activity.clients} terminal${activity.clients === 1 ? ' is' : 's are'} attached` : reserved ? 'a terminal is attaching' : typing ? 'a message is being typed' : limited ? 'it waits on its usage limit' : typed ? 'input arrived after its turn' : 'it was active within the idle limit';
-
-      this.deps.log(`end of held session ${action.sessionId} deferred: ${why}`, 'debug');
-    }
-
-    return false;
   }
 
   private async run(action: FlowAction): Promise<void> {
@@ -1890,8 +1810,8 @@ export class Runtime {
           return;
         }
 
-        // Delete during a Code Mode start removes the row while the holder spawns, so the process is ended here (PRD R120, R95).
-        if (!('error' in result) && (action.codeMode === true || action.execution === 'app-server') && this.deps.store.sessions.session(action.sessionId) === null) {
+        // Delete during a start removes the row while the session starts, so it is ended here (PRD R120, R95).
+        if (!('error' in result) && this.deps.store.sessions.session(action.sessionId) === null) {
           const failure = await runner.stop({ sessionId: action.sessionId, shortId: result.shortId }, 'operator');
 
           this.deps.log(`session ${action.sessionId} started after its work item was deleted; ${failure === null ? 'ended it' : `ending it failed, so it may still be running: ${failure.error}`}`, 'warn');
@@ -1913,47 +1833,20 @@ export class Runtime {
         return;
       }
       case 'stop-session': {
-        if (action.codeMode === true && action.reason === 'release') {
-          if (this.lanes.ending(action.sessionId)) {
-            return;
-          }
+        const provider = this.providers.get(action.provider);
 
-          return this.trackEnd(action.sessionId, async () => {
-            if (await this.endsNow(action)) {
-              await this.stopSession(action);
-            }
-          });
+        if (provider === undefined) {
+          return this.settleStop(action, { error: `${action.provider} is not a provider.` });
         }
 
-        // An attach waits for every stop of a held session, operator stops included, until its result reaches the flow, and a Codex app-server
-        // resume for every stop of its thread.
-        if (action.codeMode === true || action.execution === 'app-server') {
-          const earlier = this.lanes.endOf(action.sessionId);
-
-          return this.trackEnd(action.sessionId, async () => {
-            await Promise.all([earlier, this.stopSession(action)]);
-          });
-        }
-
-        return this.stopSession(action);
+        return provider.stop(action, (failure) => this.settleStop(action, failure));
       }
     }
   }
 
-  /** Runs a held session's end or stop as the one `POST /attach` waits for, until it and any it joined finish. */
-  private trackEnd(sessionId: string, work: () => Promise<void>): Promise<void> {
-    return this.lanes.end(sessionId, ACTION_REASONS['stop-session'], work);
-  }
-
-  private async stopSession(action: Extract<FlowAction, { type: 'stop-session' }>): Promise<void> {
-    const { leftovers, ...target } = action;
-    const failure = await this.runners[runnerKey(action)].stop(leftovers === true ? { ...target, lastTree: this.deps.store.sessions.session(action.sessionId)?.lastTree ?? [] } : target, action.reason);
-
-    // A Codex terminal is a subscriber of the thread, which keeps a released thread loaded in the daemon, so it ends with the session; a cancelled
-    // release or a failed Stop leaves the session live, and its terminal with it.
-    if (action.execution === 'app-server' && (failure === null || this.deps.store.sessions.session(action.sessionId) === null)) {
-      await this.codexTerminals.end(action.sessionId);
-    }
+  /** Reports a stop's or release's result to the flow, once its provider has one. */
+  private async settleStop(action: StopAction, failure: StopFailure | null): Promise<void> {
+    const { leftovers } = action;
 
     if (failure?.cancelled === true) {
       this.send({ type: 'release-cancelled', sessionId: action.sessionId });
@@ -1973,8 +1866,8 @@ export class Runtime {
 
     this.send(
       failure === null
-        ? { type: 'stop-succeeded', sessionId: action.sessionId, reason: action.reason, shortId: action.shortId, ...(action.leftovers === true ? { leftovers: true as const } : {}) }
-        : { type: 'stop-failed', sessionId: action.sessionId, reason: action.reason, message: failure.error, shortId: action.shortId, ...(action.leftovers === true ? { leftovers: true as const } : {}) },
+        ? { type: 'stop-succeeded', sessionId: action.sessionId, reason: action.reason, shortId: action.shortId, ...(leftovers === true ? { leftovers: true as const } : {}) }
+        : { type: 'stop-failed', sessionId: action.sessionId, reason: action.reason, message: failure.error, shortId: action.shortId, ...(leftovers === true ? { leftovers: true as const } : {}) },
     );
   }
 }

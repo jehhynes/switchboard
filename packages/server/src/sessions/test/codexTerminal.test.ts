@@ -159,19 +159,19 @@ describe('Codex terminals in the holder', () => {
     t.entries.splice(0, 1, entry('s1'));
     t.failKill('No session s1 is held.');
     await t.terminals.end('s1');
-    expect(t.terminals.unended('s1')).toBe(false);
+    expect(t.terminals.unended()).toEqual([]);
     t.failKill('The terminal holder did not answer within 5 seconds.');
     await t.terminals.end('s1');
     expect(t.logs.slice(1)).toEqual(['session s1: ending its Codex terminal failed, so it may still run: The terminal holder did not answer within 5 seconds.']);
-    // A failed end is remembered until one succeeds, so a later holder read can end the terminal again.
-    expect(t.terminals.unended('s1')).toBe(true);
+    // A failed end is remembered until one succeeds, so a later end can end the terminal again.
+    expect(t.terminals.unended()).toEqual(['s1']);
     t.lookup({ error: 'The terminal holder closed the connection.' });
     await t.terminals.end('s1');
-    expect(t.terminals.unended('s1')).toBe(true);
+    expect(t.terminals.unended()).toEqual(['s1']);
     t.lookup(null);
     t.failKill(null);
     await t.terminals.end('s1');
-    expect(t.terminals.unended('s1')).toBe(false);
+    expect(t.terminals.unended()).toEqual([]);
   });
 
   it('keeps a start whose spawn answer was lost as possibly running until an end kills its terminal, so a late one is ended', async () => {
@@ -195,24 +195,24 @@ describe('Codex terminals in the holder', () => {
 
     // An end before the terminal shows finds none, and still counts it as possibly running.
     await t.terminals.end('s1');
-    expect(t.terminals.unended('s1')).toBe(true);
+    expect(t.terminals.unended()).toEqual(['s1']);
     t.entries.push(entry('s1'));
     await t.terminals.end('s1');
     expect(t.calls.filter((call) => call.startsWith('kill'))).toEqual(['kill s1']);
-    expect(t.terminals.unended('s1')).toBe(false);
+    expect(t.terminals.unended()).toEqual([]);
 
     holder.spawn = async () => {
       throw new HolderError('Session s1 is already held.', true);
     };
     await expect(t.terminals.ensure('s1')).rejects.toThrow('Session s1 is already held.');
-    expect(t.terminals.unended('s1')).toBe(false);
+    expect(t.terminals.unended()).toEqual([]);
 
     // A spawn the client never sent started nothing either.
     holder.spawn = async () => {
       throw new HolderError('The terminal holder closed the connection.', false, undefined, true);
     };
     await expect(t.terminals.ensure('s1')).rejects.toThrow('The terminal holder closed the connection.');
-    expect(t.terminals.unended('s1')).toBe(false);
+    expect(t.terminals.unended()).toEqual([]);
   });
 
   it('runs an end asked for during a start after it, so the terminal the start made ends', async () => {

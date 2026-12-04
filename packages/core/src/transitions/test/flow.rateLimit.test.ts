@@ -220,7 +220,7 @@ describe('the end of a wait nothing will continue', () => {
 
     h.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: 'thread-1', shortId: 'thread-1' });
     h.act({ type: 'marker', sessionId: action.sessionId, state: 'failed', detail: 'rate_limit', limit: USAGE });
-    expect(h.act({ type: 'mark-done', workItemId: 1 })).toEqual([expect.objectContaining({ type: 'stop-session', reason: 'release', execution: 'app-server' })]);
+    expect(h.act({ type: 'mark-done', workItemId: 1 })).toEqual([expect.objectContaining({ type: 'stop-session', reason: 'release', data: 'thread' })]);
     expect(h.store.sessions.session(action.sessionId)?.rateLimit).toBeNull();
 
     const held = new Harness();
@@ -229,7 +229,7 @@ describe('the end of a wait nothing will continue', () => {
     held.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
     expect(held.act({ type: 'mark-done', workItemId: 1 })).toEqual([]);
     expect(held.store.sessions.session(id)?.rateLimit).toBeNull();
-    expect(held.act({ type: 'held-idle', sessionId: id })).toEqual([expect.objectContaining({ type: 'stop-session', reason: 'release', codeMode: true })]);
+    expect(held.act({ type: 'held-idle', sessionId: id })).toEqual([expect.objectContaining({ type: 'stop-session', reason: 'release', data: 'held' })]);
   });
 });
 

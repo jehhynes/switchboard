@@ -27,7 +27,7 @@ describe('Codex app-server sessions', () => {
     expect(h.store.sessions.session('s1')).toMatchObject({execution:'app-server',launchId:'uuid-1',codeMode:false});
     expect(h.act({type:'marker',sessionId:'s1',state:'idle',detail:null})).toEqual([]);
     expect(h.store.sessions.session('s1')).toMatchObject({state:'idle',released:false});
-    expect(h.act({type:'mark-done',workItemId:1})).toContainEqual({type:'stop-session',sessionId:'s1',shortId:'thread-1',provider:'codex',execution:'app-server',reason:'release'});
+    expect(h.act({type:'mark-done',workItemId:1})).toContainEqual({type:'stop-session',sessionId:'s1',shortId:'thread-1',provider:'codex',data:'thread',reason:'release'});
     h.act({type:'stop-succeeded',sessionId:'s1',shortId:'thread-1',reason:'release'});
     expect(h.store.sessions.session('s1')).toMatchObject({state:'ended',released:true});
     h.store.close();
@@ -39,7 +39,7 @@ describe('Codex app-server sessions', () => {
     expect(h.act({type:'held-idle',sessionId:'s1'})).toEqual([]);
     h.act({type:'marker',sessionId:'s1',state:'running',detail:null});
     h.act({type:'marker',sessionId:'s1',state:'idle',detail:null});
-    expect(h.act({type:'held-idle',sessionId:'s1'})).toEqual([{type:'stop-session',sessionId:'s1',shortId:'thread-1',provider:'codex',execution:'app-server',reason:'release'}]);
+    expect(h.act({type:'held-idle',sessionId:'s1'})).toEqual([{type:'stop-session',sessionId:'s1',shortId:'thread-1',provider:'codex',data:'thread',reason:'release'}]);
     expect(h.store.sessions.session('s1')).toMatchObject({releasing:true});
     h.store.close();
   });
@@ -74,7 +74,7 @@ describe('Codex app-server sessions', () => {
     h.act({type:'stop-succeeded',sessionId:'s1',reason:'operator'});
     h.act({type:'roster',checked:['s1'],sessions:[{sessionId:'s1',state:'running',detail:null}]});
     expect(h.store.sessions.session('s1')).toMatchObject({state:'running',released:false,launchId:'uuid-2'});
-    expect(h.act({type:'delete',workItemId:1})).toEqual([{type:'stop-session',sessionId:'s1',provider:'codex',shortId:'thread-1',reason:'operator',execution:'app-server'}]);
+    expect(h.act({type:'delete',workItemId:1})).toEqual([{type:'stop-session',sessionId:'s1',provider:'codex',shortId:'thread-1',reason:'operator',data:'thread'}]);
     expect(h.store.sessions.session('s1')).toBeNull();h.store.close();
   });
 });

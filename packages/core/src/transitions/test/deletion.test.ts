@@ -19,7 +19,7 @@ function records(change: Partial<DeleteRecords> = {}): DeleteRecords {
 
 describe('delete (PRD R120)', () => {
   it('stops each session its provider gives a stop target for, a starting one included, with the target as given', () => {
-    const starting = target('s3', { codeMode: true });
+    const starting = target('s3', { data: { runs: 'in the acme daemon' } });
     const outcome = deleteWorkItem(
       records({
         sessions: [

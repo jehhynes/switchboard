@@ -804,7 +804,7 @@ describe('agents (PRD R22)', () => {
     expect(h.store.sessions.session('s1')).toMatchObject({ provider: 'codex' });
 
     h.started(start);
-    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'codex', shortId: 'abc12345', reason: 'operator', execution: 'app-server' }]);
+    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'codex', shortId: 'abc12345', reason: 'operator', data: 'thread' }]);
   });
 
   it("takes sessions.provider for a playbook that names none and for an ad-hoc prompt, and a playbook's own mode and model over the provider's", () => {
@@ -849,10 +849,10 @@ describe('release in progress (PRD R39)', () => {
       expect(h.store.sessions.session(session)).toMatchObject({ state: 'idle', released: false, releasing: false });
     }
 
-    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: one, provider: 'claude', shortId: 'abc00001', reason: 'operator', codeMode: true }]);
+    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: one, provider: 'claude', shortId: 'abc00001', reason: 'operator', data: 'held' }]);
     h.act({ type: 'stop-succeeded', sessionId: one, reason: 'operator' });
     expect(h.store.sessions.session(one)).toMatchObject({ state: 'ended', releasing: false });
-    expect(h.act({ type: 'delete', workItemId: 2 })).toEqual([{ type: 'stop-session', sessionId: two, provider: 'claude', shortId: 'abc00002', reason: 'operator', codeMode: true }]);
+    expect(h.act({ type: 'delete', workItemId: 2 })).toEqual([{ type: 'stop-session', sessionId: two, provider: 'claude', shortId: 'abc00002', reason: 'operator', data: 'held' }]);
   });
 
   it('clears releasing when the release stop succeeds', () => {

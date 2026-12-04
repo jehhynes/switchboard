@@ -4,6 +4,8 @@ import type { Exec, ModelChoice, ProviderDeclaration, ProviderKind, Session, Ses
 import type { AppServer } from './app-server/appServer.js';
 import { ThreadResume } from './app-server/threadResume.js';
 import type { ThreadResumePorts } from './app-server/threadResume.js';
+import { CodexStop, THREAD } from './app-server/threadStop.js';
+import type { CodexStopPorts } from './app-server/threadStop.js';
 import { classifyCodex } from './triage/classifier.js';
 import { CODEX_INSTRUCTIONS } from './sessions/instructions.js';
 import { CODEX_SETTINGS, codexOwnsModel } from './settings.js';
@@ -59,7 +61,7 @@ export function codexStopTarget(session: Session): StopTarget | null {
   }
 
   if (session.execution === 'app-server') {
-    return { sessionId: session.id, provider: session.provider, shortId: session.shortId, execution: 'app-server' };
+    return { sessionId: session.id, provider: session.provider, shortId: session.shortId, data: THREAD };
   }
 
   return session.state === 'starting' ? null : { sessionId: session.id, provider: session.provider, shortId: session.shortId };
@@ -76,8 +78,8 @@ export interface CodexConsoles {
   ensure(sessionId: string): Promise<void>;
   /** Ends the session's terminal, if the holder holds one. */
   end(sessionId: string): Promise<void>;
-  /** Whether an end of the session's terminal failed and none has succeeded since. */
-  unended(sessionId: string): boolean;
+  /** The sessions whose terminal an end could not end, or whose spawn answer was lost, so one may still run. */
+  unended(): readonly string[];
 }
 
 /**
@@ -95,11 +97,12 @@ export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, settings
 
 /**
  * Codex as a provider. `server` is the server's app-server, `codexHome` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs
- * need, `threads` the ports resuming its sessions' threads uses, and `consoles` its sessions' Console terminals. The model list is asked once per
- * server start; a failed or slow answer is asked again next time (PRD R122).
+ * need, `threads` the ports resuming its sessions' threads uses, `stops` those stopping and releasing its sessions use, and `consoles` its
+ * sessions' Console terminals. The model list is asked once per server start; a failed or slow answer is asked again next time (PRD R122).
  */
-export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; consoles: CodexConsoles }): ProviderKind {
+export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles'>; consoles: CodexConsoles }): ProviderKind {
   const threads = new ThreadResume(deps.threads);
+  const stops = new CodexStop({ ...deps.stops, consoles: deps.consoles });
   let listed: Promise<ModelChoice[]> | null = null;
   const listModels = async (): Promise<ModelChoice[]> => {
     listed ??= codexModelChoices(deps.appServer);
@@ -117,7 +120,8 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
     ...CODEX,
     session: (session) => codexSession(session, threads, deps.consoles),
     stopTarget: codexStopTarget,
-    orphanConsole: (sessionId) => (deps.consoles.unended(sessionId) ? () => deps.consoles.end(sessionId) : null),
+    stop: (action, settle) => stops.stop(action, settle),
+    wake: () => stops.wake(),
     available: (settings) => onPath(settings.sessions.codexPath),
     models: async (settings) => ({ configured: settings.sessions.codex.model, choices: withConfigured(await listModels(), settings.sessions.codex.model) }),
     classify: (input, settings) => classifyCodex({ ...input, codexPath: settings.sessions.codexPath, env: deps.env, configPath: join(deps.codexHome, 'config.toml') }, deps.exec),

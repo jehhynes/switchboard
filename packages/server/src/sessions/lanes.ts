@@ -1,5 +1,8 @@
 import type { Activity } from '../activity.js';
 
+/** What a session's end or stop is doing, as a restart onto a new build names it while it waits (architecture.md § Server lifecycle). */
+export const ENDING = 'a session is being ended';
+
 /**
  * Each session's end and resume that the server runs now, and what defers a held session's end: an attach client about to connect, or a message
  * being typed (PRD R95). The runtime's stops and roster reads and the providers' attaches and resumes share it.

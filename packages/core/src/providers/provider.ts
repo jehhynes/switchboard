@@ -2,7 +2,8 @@ import type { ClassifyInput, ClassifyResult } from './classifier.js';
 import type { Field } from '../settings/field.js';
 import type { Session } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
-import type { Provider, Settings } from '../settings/settings.js';
+import type { Settings } from '../settings/settings.js';
+import type { StopAction, StopFailure } from './runner.js';
 
 /** A provider as the web page draws it: its ID, its name, and its mark as SVG path data in a 24 by 24 box, drawn in the text colour. */
 export interface ProviderDescriptor {
@@ -134,15 +135,16 @@ export const NOT_LATEST = 'A newer session of this work item started; this one c
 export type AttachResult = { port: number; token: string; session: string } | { refused: string; status: 404 | 409 };
 
 /**
- * What a session's provider needs to stop it once Delete has removed its row (target-architecture.md § 4.4): the session's IDs and how it runs,
- * which only the provider's own stop reads.
+ * What a session's provider needs to stop it, which travels in the stop action because Delete removes the session's row before the stop runs
+ * (target-architecture.md § 4.4). Only the provider's own `stop` reads `data`.
  */
 export interface StopTarget {
   sessionId: string;
-  provider: Provider;
+  /** The registered provider's ID. */
+  provider: string;
   shortId: string | null;
-  codeMode?: true;
-  execution?: 'app-server';
+  /** How the provider runs the session, in its own form; absent for its default. */
+  data?: unknown;
 }
 
 /** What the server can do with one session through its provider; an operation the session cannot do is left out. */
@@ -168,12 +170,17 @@ export interface ProviderKind extends ProviderDeclaration {
   /** Extra folders this session may read through local file links; paired devices never use them. */
   localRoots?(session: Session): Promise<readonly string[]>;
   /**
-   * What stops the session when Delete removes it, read before its row goes, so a session still starting is ended too (PRD R120); null when
-   * nothing of it runs that Switchboard ends, such as a session in the operator's own window.
+   * What stops the session, read before Delete removes its row, so a session still starting is ended too (PRD R120); null when nothing of it runs
+   * that Switchboard ends, such as a session in the operator's own window.
    */
   stopTarget(session: Session): StopTarget | null;
-  /** Ends the Console terminal of a session the store no longer holds, when an earlier end of it failed, as before a Delete; null when there is none. */
-  orphanConsole?(sessionId: string): (() => Promise<void>) | null;
+  /**
+   * Stops or releases the session the action names, whose row Delete may have removed (PRD R39, R40, R95, R120), and passes the result to
+   * `settle`, which reports it to the flow. A release the provider puts off or skips, as while a terminal is attached, settles nothing.
+   */
+  stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void>;
+  /** Its own work on the server's minute timer, such as releasing sessions idle past the limit (PRD R107). */
+  wake?(): void;
   /** Whether the server finds its CLI. */
   available(settings: Settings): Promise<boolean>;
   /** Its configured model, '' for its CLI's default, and the New session form's choices (PRD R122). */

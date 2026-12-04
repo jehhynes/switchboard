@@ -55,11 +55,11 @@ export function noCodexTerminal(session: Session): string | null {
  */
 export class CodexTerminals {
   readonly #queues = new Map<string, Promise<unknown>>();
-  /** Sessions whose terminal an end could not end, so a later holder read ends it again even when the session's row is gone, as after Delete. */
+  /** Sessions whose terminal an end could not end, so it is ended again even when the session's row is gone, as after Delete. */
   readonly #unended = new Set<string>();
   /**
    * Sessions whose spawn answer was lost, so a terminal may start later, after an end found none; kept until an end kills a listed terminal or
-   * a spawn is answered, so a later holder read ends a late one.
+   * a spawn is answered, so a late one is ended again.
    */
   readonly #unconfirmed = new Set<string>();
 
@@ -76,9 +76,9 @@ export class CodexTerminals {
     return this.#queued(sessionId, () => this.#ensure(sessionId));
   }
 
-  /** Whether an end of the session's terminal failed and none has succeeded since. */
-  unended(sessionId: string): boolean {
-    return this.#unended.has(sessionId) || this.#unconfirmed.has(sessionId);
+  /** The sessions whose terminal an end could not end and none has ended since, or whose spawn answer was lost, so one may still run. */
+  unended(): string[] {
+    return [...new Set([...this.#unended, ...this.#unconfirmed])];
   }
 
   /** Ends the session's terminal, if the holder holds one; a holder that is gone or does not hold it has nothing to end. */

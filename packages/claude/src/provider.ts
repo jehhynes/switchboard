@@ -2,6 +2,8 @@ import { onPath, resumesHeld } from '@switchboard/core';
 import type { Exec, ModelChoice, Playbook, ProviderDeclaration, ProviderKind, Session, SessionLaunch, SessionOps, Settings, StopTarget } from '@switchboard/core';
 import { HeldResume } from './sessions/heldResume.js';
 import type { HeldResumePorts } from './sessions/heldResume.js';
+import { ClaudeStop, HELD } from './sessions/heldStop.js';
+import type { ClaudeStopPorts } from './sessions/heldStop.js';
 import { classify } from './triage/classifier.js';
 import { CLAUDE_INSTRUCTIONS } from './sessions/instructions.js';
 import { CLAUDE_SETTINGS, claudeOwnsModel } from './settings.js';
@@ -73,7 +75,7 @@ export function claudeStopTarget(session: Session): StopTarget | null {
   }
 
   if (session.codeMode === true) {
-    return { sessionId: session.id, provider: session.provider, shortId: session.shortId, codeMode: true };
+    return { sessionId: session.id, provider: session.provider, shortId: session.shortId, data: HELD };
   }
 
   return session.external || session.state === 'starting' || (session.released && !session.releasing) ? null : { sessionId: session.id, provider: session.provider, shortId: session.shortId };
@@ -84,16 +86,19 @@ export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settin
 
 /**
  * Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get, `foreign` whether another
- * registered provider owns a model, and `held` the ports that attaching to and resuming its held sessions use.
+ * registered provider owns a model, `held` the ports that attaching to and resuming its held sessions use, and `stops` those that stopping and
+ * releasing its sessions use.
  */
-export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign: (model: string) => boolean; held: HeldResumePorts }): ProviderKind {
+export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign: (model: string) => boolean; held: HeldResumePorts; stops: ClaudeStopPorts }): ProviderKind {
   const held = new HeldResume(deps.held);
+  const stops = new ClaudeStop(deps.stops);
 
   return {
     ...CLAUDE,
     localRoots: (session) => scratchpadRoots(session),
     session: (session) => claudeSession(session, held),
     stopTarget: claudeStopTarget,
+    stop: (action, settle) => stops.stop(action, settle),
     available: (settings) => onPath(settings.sessions.claudePath),
     models: async (settings, playbooks) => ({ configured: settings.sessions.model, choices: claudeModelChoices(settings, playbooks, deps.foreign) }),
     classify: (input, settings) => classify({ ...input, claudePath: settings.sessions.claudePath, settingsPath: deps.settingsPath }, deps.exec),

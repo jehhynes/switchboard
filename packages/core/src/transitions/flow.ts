@@ -227,7 +227,7 @@ export interface FlowContext {
   providerSettings(provider: Provider): ProviderSettings | undefined;
   /** What sessions of `provider` are told about asking the operator; none for an unknown one. */
   instructions(provider: Provider): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined;
-  /** What stops `session` once Delete has removed it, from its provider (ProviderKind.stopTarget); null for none or an unknown provider. */
+  /** What stops `session`, from its provider (ProviderKind.stopTarget); null for none or an unknown provider. */
   stopTarget(session: Session): StopTarget | null;
   /** Whether the session's conversation holds a question card no message has answered yet (PRD R103); none without it. */
   questionCard?(sessionId: string): boolean;
@@ -328,10 +328,6 @@ function actorOf(type: FlowEvent['type']): Actor {
 }
 
 /** The flag a Code Mode session's actions carry, because Delete removes the session's row before its stop runs. */
-function codeModeOf(session: Pick<Session, 'codeMode' | 'execution'>): { codeMode?: true; execution?: 'app-server' } {
-  return session.codeMode === true ? { codeMode: true } : session.execution === 'app-server' ? { execution: 'app-server' } : {};
-}
-
 function persistent(session: Pick<Session, 'codeMode' | 'execution'>): boolean {
   return session.codeMode === true || session.execution === 'app-server';
 }
@@ -1258,7 +1254,7 @@ class Flow {
     }
 
     this.store.sessions.updateSession(session.id, { releasing: true });
-    this.actions.push({ type: 'stop-session', sessionId: session.id, provider: session.provider, shortId: session.shortId, reason: 'release', ...codeModeOf(session) });
+    this.actions.push(this.stopOf(session, 'release'));
   }
 
   /**
@@ -1495,6 +1491,11 @@ class Flow {
     }
   }
 
+  /** Stops or releases the session by what its provider stops it with; one its provider gives nothing, as an ended one, by its IDs alone. */
+  private stopOf(session: Session, reason: StopReason): Extract<FlowAction, { type: 'stop-session' }> {
+    return { type: 'stop-session', ...(this.context.stopTarget(session) ?? { sessionId: session.id, provider: session.provider, shortId: session.shortId }), reason };
+  }
+
   private stop(item: WorkItem, sessionId: string | null): void {
     const session = this.activeSession(item);
 
@@ -1506,7 +1507,7 @@ class Flow {
         throw new Refusal(`Session ${sessionId} is not a running held session of the work item.`);
       }
 
-      this.actions.push({ type: 'stop-session', sessionId: older.id, provider: older.provider, shortId: older.shortId, reason: 'operator', codeMode: true });
+      this.actions.push(this.stopOf(older, 'operator'));
       return;
     }
 
@@ -1515,7 +1516,7 @@ class Flow {
 
       // Processes an ended Code Mode session's last run left can block its resume, so Stop ends them (PRD R95).
       if (last?.codeMode === true && (last.lastTree?.length ?? 0) > 0) {
-        this.actions.push({ type: 'stop-session', sessionId: last.id, provider: last.provider, shortId: last.shortId, reason: 'operator', codeMode: true, leftovers: true });
+        this.actions.push({ ...this.stopOf(last, 'operator'), leftovers: true });
         return;
       }
 
@@ -1527,7 +1528,7 @@ class Flow {
       throw new Refusal('The session runs in your own window; stop it there.');
     }
 
-    this.actions.push({ type: 'stop-session', sessionId: session.id, provider: session.provider, shortId: session.shortId, reason: 'operator', ...codeModeOf(session) });
+    this.actions.push(this.stopOf(session, 'operator'));
   }
 
   private stopSucceeded(sessionId: string, reason: StopReason, shortId: string | null | undefined, leftovers = false): void {
@@ -1632,7 +1633,7 @@ class Flow {
 
       // Its background process may still run and change files, so it is stopped with `claude stop`; a Codex exec run ends with its turn.
       if (session.provider === 'claude' && session.shortId !== null && (!session.released || session.releasing)) {
-        this.actions.push({ type: 'stop-session', sessionId: session.id, provider: 'claude', shortId: session.shortId, reason: 'operator' });
+        this.actions.push(this.stopOf(session, 'operator'));
       }
 
       // A setup session whose turn had ended waited for its release to settle setup, so its end settles it now.

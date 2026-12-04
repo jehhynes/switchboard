@@ -7,6 +7,7 @@ import { findHeld, heldFromHolder } from './held.js';
 import type { HeldSession, HolderRestartState, HolderState } from './held.js';
 import { olderHolder } from './holderCli.js';
 import type { HolderLink } from './holder.js';
+import { ENDING } from './lanes.js';
 import type { SessionLanes } from './lanes.js';
 
 /** Why a held session cannot be typed into: its holder is from an older build; `stopAll` is the command that replaces it (`server.js holder stop --all`). */
@@ -35,17 +36,13 @@ export interface HeldSessionsDeps {
   /** Read each time, so a change to `sessions.nodePath` applies to the command the refusals name. */
   nodePath(): string;
   store: { sessions: Pick<Store['sessions'], 'session'>; work: Pick<Store['work'], 'workItem' | 'ticket'> };
-  lanes: Pick<SessionLanes, 'ending' | 'afterEnd' | 'isResuming' | 'resumeOf' | 'unreserve'>;
+  lanes: Pick<SessionLanes, 'ending' | 'afterEnd' | 'end' | 'isResuming' | 'resumeOf' | 'unreserve'>;
   /** The operations the session's provider can run on it now. */
   ops(session: Session): SessionOps;
-  /** The registered providers' ends of a Console terminal whose session the store no longer holds (`ProviderKind.orphanConsole`). */
-  orphanConsole(sessionId: string): (() => Promise<void>) | null;
   /** Stops an active session through the flow, as Stop does; why not, or null. */
   stop(session: Session): string | null;
   /** Ends a held process no active session holds, as for any held session's stop. */
   kill(sessionId: string, shortId: string | null): Promise<StopFailure | null>;
-  /** Runs a held session's end as the one an attach waits for. */
-  end(sessionId: string, work: () => Promise<void>): Promise<void>;
   /** Runs `work` as an operation the restart and stop wait for, as a session's end when `reason` is `end`. */
   track(reason: 'end' | 'restart', work: () => Promise<void>): void;
   /** The held sessions or the holder's state changed, so the web page needs a new snapshot. */
@@ -337,10 +334,9 @@ export class HeldSessions {
     for (const entry of entries.filter((one) => one.exitedAt === null && !this.deps.lanes.ending(one.session))) {
       const session = this.deps.store.sessions.session(entry.session);
       const ops = session === null || !(session.state === 'ended' || session.released) ? null : this.deps.ops(session);
-      const close = session === null ? this.deps.orphanConsole(entry.session) : ops?.closeConsole === undefined ? null : () => ops.closeConsole!();
 
-      if (close !== null) {
-        this.deps.track('end', close);
+      if (ops?.closeConsole !== undefined) {
+        this.deps.track('end', () => ops.closeConsole!());
       }
     }
 
@@ -475,7 +471,7 @@ export class HeldSessions {
     // An attach of the session waits for the kill, as for any stop of a held session.
     const stopping = this.deps.kill(found.session, session?.shortId ?? null);
 
-    await this.deps.end(found.session, async () => {
+    await this.deps.lanes.end(found.session, ENDING, async () => {
       await stopping;
     });
 

@@ -6,11 +6,14 @@ import { DEFAULT_SETTINGS, NOT_LATEST } from '@switchboard/core';
 import type { ClassifyInput, Exec, Session, Settings } from '@switchboard/core';
 import { CODEX_MODELS_MS, codexLaunch, codexModelChoices, codexProvider, codexStopTarget, withConfigured } from '../provider.js';
 import type { ThreadResumePorts } from '../app-server/threadResume.js';
+import { THREAD } from '../app-server/threadStop.js';
+import type { CodexStopPorts } from '../app-server/threadStop.js';
 
 const settings = (model: string, codexPath = 'codex'): Settings => ({ ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, codexPath, codex: { ...DEFAULT_SETTINGS.sessions.codex, model } } });
 /** Unused: these tests run no session operation. */
 const threads = {} as ThreadResumePorts;
-const consoles = { ensure: vi.fn(), end: vi.fn(), unended: vi.fn(() => false) };
+const stops = {} as Omit<CodexStopPorts, 'consoles'>;
+const consoles = { ensure: vi.fn(), end: vi.fn(), unended: vi.fn(() => []) };
 const INPUT: ClassifyInput = { systemPrompt: 'Classify.', choices: [{ name: 'dev:build', description: 'Build', focus: null }], rates: false, focusIds: [], context: '[ticket] Fix a typo.', model: null, timeoutSeconds: 12, cwd: tmpdir() };
 
 afterEach(() => {
@@ -43,7 +46,7 @@ describe('codexProvider', () => {
 
   it('asks for the model list once, and again after a failure', async () => {
     const request = vi.fn<(method: string) => Promise<unknown>>().mockRejectedValueOnce(new Error('not ready')).mockResolvedValue(list);
-    const provider = codexProvider({ exec: vi.fn<Exec>(), appServer: { request: request as never }, codexHome: tmpdir(), env: {}, threads, consoles });
+    const provider = codexProvider({ exec: vi.fn<Exec>(), appServer: { request: request as never }, codexHome: tmpdir(), env: {}, threads, stops, consoles });
 
     expect(provider.label).toBe('Codex');
     expect(provider.icon).toMatch(/^M[0-9.]/);
@@ -57,7 +60,7 @@ describe('codexProvider', () => {
     vi.useFakeTimers();
     let answer: (value: unknown) => void = () => {};
     const request = vi.fn(() => new Promise((done) => (answer = done)));
-    const provider = codexProvider({ exec: vi.fn<Exec>(), appServer: { request: request as never }, codexHome: tmpdir(), env: {}, threads, consoles });
+    const provider = codexProvider({ exec: vi.fn<Exec>(), appServer: { request: request as never }, codexHome: tmpdir(), env: {}, threads, stops, consoles });
 
     const slow = provider.models(settings('gpt-custom'), []);
     await vi.advanceTimersByTimeAsync(CODEX_MODELS_MS);
@@ -77,7 +80,7 @@ describe('codexProvider', () => {
         writeFileSync(args[args.indexOf('--output-last-message') + 1]!, '{"playbook":"dev:build"}');
         return { code: 0, stdout: readFileSync(join(import.meta.dirname, 'fixtures/classifier-output.jsonl'), 'utf8'), stderr: '', missing: false, timedOut: false };
       });
-      const provider = codexProvider({ exec, appServer: { request: vi.fn() as never }, codexHome, env: { CODEX_HOME: codexHome }, threads, consoles });
+      const provider = codexProvider({ exec, appServer: { request: vi.fn() as never }, codexHome, env: { CODEX_HOME: codexHome }, threads, stops, consoles });
 
       expect(await provider.classify(INPUT, settings('', 'custom-codex'))).toMatchObject({ playbook: 'dev:build' });
       expect(exec.mock.calls[0]![0]).toBe('custom-codex');
@@ -91,7 +94,7 @@ describe('codexProvider', () => {
 
 describe('a new Codex session (PRD R107)', () => {
   it("runs as an app-server thread under a launch chosen before its start", () => {
-    const provider = codexProvider({ exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never }, codexHome: tmpdir(), env: {}, threads, consoles });
+    const provider = codexProvider({ exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never }, codexHome: tmpdir(), env: {}, threads, stops, consoles });
 
     expect(provider.prepare(DEFAULT_SETTINGS, () => 'uuid-1')).toEqual({ execution: 'app-server', launchId: 'uuid-1' });
     expect(codexLaunch(() => 'uuid-2')).toEqual({ execution: 'app-server', launchId: 'uuid-2' });
@@ -117,7 +120,7 @@ describe("a Codex session's operations (PRD R107)", () => {
       track: (work) => void tracked.push(work),
       log: () => {},
     };
-    const provider = codexProvider({ exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never }, codexHome: tmpdir(), env: {}, threads: ports, consoles });
+    const provider = codexProvider({ exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never }, codexHome: tmpdir(), env: {}, threads: ports, stops, consoles });
     const ops = provider.session(stored({ id: 'old', execution: 'app-server' }));
 
     expect(ops.attach).toBeUndefined();
@@ -128,9 +131,9 @@ describe("a Codex session's operations (PRD R107)", () => {
     expect(provider.session(stored({}))).toEqual({});
   });
 
-  it("opens and closes an app-server session's Console terminal without the session, and ends one a deleted session left only when its end failed", async () => {
-    const terminals = { ensure: vi.fn(async () => {}), end: vi.fn(async () => {}), unended: vi.fn((id: string) => id === 'gone-1') };
-    const provider = codexProvider({ exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never }, codexHome: tmpdir(), env: {}, threads, consoles: terminals });
+  it("opens and closes an app-server session's Console terminal without the session", async () => {
+    const terminals = { ensure: vi.fn(async () => {}), end: vi.fn(async () => {}), unended: vi.fn(() => []) };
+    const provider = codexProvider({ exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never }, codexHome: tmpdir(), env: {}, threads, stops, consoles: terminals });
     const ops = provider.session(stored({ state: 'idle', execution: 'app-server' }));
 
     await ops.openConsole?.();
@@ -138,10 +141,6 @@ describe("a Codex session's operations (PRD R107)", () => {
     expect(terminals.ensure).toHaveBeenCalledWith('s1');
     expect(terminals.end).toHaveBeenCalledWith('s1');
     expect(provider.session(stored({ state: 'idle' })).openConsole).toBeUndefined();
-
-    expect(provider.orphanConsole?.('other')).toBeNull();
-    await provider.orphanConsole?.('gone-1')?.();
-    expect(terminals.end).toHaveBeenLastCalledWith('gone-1');
   });
 });
 
@@ -149,9 +148,9 @@ describe('stop target (PRD R120)', () => {
   const session = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'codex', state: 'running', shortId: 'thread-1', execution: 'app-server', released: false, releasing: false, ...patch }) as Session;
 
   it('stops an app-server thread, one still starting before Codex gave its thread ID included, and one Switchboard is releasing', () => {
-    expect(codexStopTarget(session({}))).toEqual({ sessionId: 's1', provider: 'codex', shortId: 'thread-1', execution: 'app-server' });
-    expect(codexStopTarget(session({ state: 'starting', shortId: null }))).toEqual({ sessionId: 's1', provider: 'codex', shortId: null, execution: 'app-server' });
-    expect(codexStopTarget(session({ released: true, releasing: true }))).toEqual({ sessionId: 's1', provider: 'codex', shortId: 'thread-1', execution: 'app-server' });
+    expect(codexStopTarget(session({}))).toEqual({ sessionId: 's1', provider: 'codex', shortId: 'thread-1', data: THREAD });
+    expect(codexStopTarget(session({ state: 'starting', shortId: null }))).toEqual({ sessionId: 's1', provider: 'codex', shortId: null, data: THREAD });
+    expect(codexStopTarget(session({ released: true, releasing: true }))).toEqual({ sessionId: 's1', provider: 'codex', shortId: 'thread-1', data: THREAD });
   });
 
   it('stops a session from before app-server threads by its short ID once it has started', () => {

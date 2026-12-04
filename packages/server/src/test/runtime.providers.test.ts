@@ -12,18 +12,18 @@ import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
-import type { ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, PullRequestStatus, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
+import type { ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, PullRequestStatus, Session, SessionRunner, Settings, Source, StartAction, StopAction, StopFailure, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { BUILT_IN_PROVIDERS, INPUT_SETTLE_MS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { BUILT_IN_PROVIDERS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, questionsSince, QUESTIONS_SINCE } from '../conversation/questions.js';
-import { T0, home, playbook, claudeRunner, writeMarker, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup, resume, resumedElsewhere } from './runtimeFixtures.js';
+import { T0, home, playbook, claudeRunner, writeMarker, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner } from './runtimeFixtures.js';
 import { PROVIDERS } from './helpers.js';
 import { CodexConversationAdapter } from '../conversation/codexConversation.js';
 import { ServerRestart } from '../lifecycle/restart.js';
@@ -971,7 +971,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     h.runtime.stop(); h.store.close();
   });
 
-  it('ends again at the next holder read a Codex terminal still held for an ended session, and leaves a live session\'s alone', async () => {
+  it('ends again at the next holder read a Codex terminal still held for an ended session, and leaves a live session\'s alone, and at the next minute one a deleted session left', async () => {
     const codexAppServer: SessionRunner = {
       start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
       observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) }),
@@ -1011,12 +1011,16 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     await h.activity.settled();
     expect(ends.mock.calls).toEqual([['s1']]);
 
-    // A terminal whose end failed after Delete removed its session is ended again; another held entry with no session is not.
+    // A terminal whose end failed after Delete removed its session is ended again at the minute timer; a holder read leaves it, and another held
+    // entry with no session, alone.
     h.store.deleteWorkItem(h.store.sessions.session('s2')!.workItemId);
-    vi.spyOn(h.runtime.codexTerminals, 'unended').mockImplementation((id) => id === 's2');
+    vi.spyOn(h.runtime.codexTerminals, 'unended').mockReturnValue(['s2']);
     ends.mockClear();
     h.store.sessions.updateSession('s1', { state: 'idle', released: false });
     await h.runtime.held.list();
+    await h.activity.settled();
+    expect(ends.mock.calls).toEqual([]);
+    h.runtime.wake();
     await h.activity.settled();
     expect(ends.mock.calls).toEqual([['s2']]);
     h.runtime.stop(); h.store.close();
@@ -1248,5 +1252,59 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     await t.runtime.continueLimited();
     expect(t.typed).toEqual([]);
     t.runtime.stop();
+  });
+});
+
+describe('stop through a provider registered at run time (PRD R40, R120)', () => {
+  const session = (provider: string): Session => ({ id: 's9', workItemId: 1, kind: 'task', provider, cwd: 'D:/git/widgets', state: 'running', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false, nativeSessionId: 'acme-native', shortId: 'acme-7' });
+
+  /** A provider no shared code knows, whose stop target carries its own data, which only its own stop reads. */
+  function acme(h: ReturnType<typeof setup>, stop: (action: StopAction) => StopFailure | null) {
+    const stops: StopAction[] = [];
+
+    h.runtime.providers.add('acme', {
+      ...h.runtime.providers.get('claude')!,
+      label: 'Acme',
+      stopTarget: (one) => ({ sessionId: one.id, provider: 'acme', shortId: one.shortId, data: { daemon: 'acme-daemon', job: 7 } }),
+      stop: async (action, settle) => {
+        stops.push(action);
+        await settle(stop(action));
+      },
+    });
+
+    return stops;
+  }
+
+  it("stops a deleted session by the provider's own stop target, which carries the data its stop reads", async () => {
+    const h = setup(config(), () => T0, { claude: fakeRunner() });
+    const stops = acme(h, () => null);
+
+    h.runtime.send({ type: 'adhoc', prompt: 'acme work', repoRoot: 'D:/git/widgets', start: false });
+    h.store.sessions.insertSession(session('acme'));
+    expect(h.runtime.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
+    await h.activity.settled();
+
+    expect(stops).toEqual([{ type: 'stop-session', sessionId: 's9', provider: 'acme', shortId: 'acme-7', reason: 'operator', data: { daemon: 'acme-daemon', job: 7 } }]);
+    expect(h.store.work.workItem(1)).toBeNull();
+    h.runtime.stop();
+  });
+
+  it("shows a failed stop on the work item, and a Stop of a session whose provider is not registered as failed", async () => {
+    const h = setup(config(), () => T0, { claude: fakeRunner() });
+
+    acme(h, () => ({ error: 'The acme daemon did not answer.' }));
+    h.runtime.send({ type: 'adhoc', prompt: 'acme work', repoRoot: 'D:/git/widgets', start: false });
+    h.store.sessions.insertSession(session('acme'));
+    expect(h.runtime.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+    await h.activity.settled();
+    expect(h.store.sessions.session('s9')).toMatchObject({ state: 'running' });
+    expect(h.store.work.workItem(1)).toMatchObject({ error: 'Stop failed: The acme daemon did not answer.' });
+
+    h.store.sessions.updateSession('s9', { provider: 'gone' });
+    expect(h.runtime.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+    await h.activity.settled();
+    expect(h.store.sessions.session('s9')).toMatchObject({ state: 'running' });
+    expect(h.store.work.workItem(1)).toMatchObject({ error: 'Stop failed: gone is not a provider.' });
+    h.runtime.stop();
   });
 });

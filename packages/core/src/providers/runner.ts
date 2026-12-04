@@ -6,17 +6,17 @@ import type { PermissionMode } from '../settings/settings.js';
 export type CopyRelation = 'newer' | 'older' | 'unrelated';
 
 export type StartAction = Extract<FlowAction, { type: 'start-session' }>;
+export type StopAction = Extract<FlowAction, { type: 'stop-session' }>;
 export interface StopFailure { error: string; cancelled?: true }
 
 /** `startPrompt`: the session runs but waits on a prompt before it starts, which the operator answers through Open in terminal (PRD R41). */
 /** `launchId`: the launch of a Code Mode session's process (PRD R93). */
 export type StartResult = { shortId: string; nativeSessionId: string; startPrompt?: true; launchId?: string; pending?: string } | { error: string };
 
-/** The session a stop acts on; a deleted session's row is gone, so the action carries what the runner needs. */
+/** The session a runner's stop acts on; a deleted session's row is gone, so the provider passes what the runner needs. */
 export interface SessionTarget {
   sessionId: string;
   shortId: string | null;
-  execution?: 'app-server' | null;
   /** The Code Mode runner only: ends these processes of the ended session's last tree that still run, instead of the session (PRD R95). */
   lastTree?: Array<{ pid: number; created: string }>;
 }
