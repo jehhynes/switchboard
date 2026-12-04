@@ -491,13 +491,13 @@ describe('History of recorded runs', () => {
     run.send({ type: 'release-cancelled', sessionId: 's1' });
 
     expect(facts(run)).toEqual([
-      'new-session: changed',
+      'new-session: session-opened',
       'session-started: session-started',
       'state-observed: observed',
-      'conversation-title: changed',
-      'item-session: changed',
+      'conversation-title: conversation-titled',
+      'item-session: item-session-started',
       'item-session: item-session-asked (refused)',
-      'end-legacy: changed',
+      'end-legacy: legacy-ended',
     ]);
     // A refused request is worded by what it asked.
     expect(run.views().flatMap((view) => (view as HistoryView).sections.flatMap((section) => section.entries)).find((entry) => entry.refused !== null)).toMatchObject({
@@ -512,7 +512,7 @@ describe('History of recorded runs', () => {
     const wakes = (run: Run, ticketId: number) => run.store.ticketHistory(ticketId)!.events.filter((event) => event.type === 'wake').map((event) => `${event.type}: ${event.fact?.type ?? '-'}`);
 
     expect(facts(workRun(), 1)).toEqual([
-      'poll: changed',
+      'poll: polled',
       'triage-succeeded: triaged',
       'snooze: snoozed',
       'snooze: snoozed',
@@ -538,7 +538,7 @@ describe('History of recorded runs', () => {
     ]);
     // A refused Approve records what was asked; the markers that hold and restore the approval record what they observed.
     expect(facts(approvalRun(), 1)).toEqual([
-      'poll: changed',
+      'poll: polled',
       'triage-succeeded: triaged',
       'start: started',
       'session-started: session-started',
@@ -555,19 +555,19 @@ describe('History of recorded runs', () => {
       'report: report',
     ]);
     // A done report records its fact; a done check's second read, stale or not, is worded from its changes.
-    expect(facts(doneCheckRun(), 1).slice(-3)).toEqual(['session-started: session-started', 'report: report', 'done-checked: changed']);
+    expect(facts(doneCheckRun(), 1).slice(-3)).toEqual(['session-started: session-started', 'report: report', 'done-checked: done-check-read']);
     expect(facts(doneCheckRun(), 2).slice(-2)).toEqual(['report: report', 'report: report']);
     expect(facts(approvalRun(), 2).slice(-5)).toEqual(['session-started: session-started', 'report: report', 'state-observed: observed', 'mark-done: marked-done', 'reopen: reopened']);
     // A refused handoff and a refused follow-up record the report.
     expect(facts(handoffRun(), 1).slice(-7)).toEqual(['report: report', 'report: report', 'report: report', 'report: report', 'report: report', 'report: report', 'report: report']);
     expect(facts(handoffRun(), 2)).toEqual(['report: report']);
-    expect(facts(triageRun(), 1)).toEqual(['poll: changed', 'triage-succeeded: triaged']);
+    expect(facts(triageRun(), 1)).toEqual(['poll: polled', 'triage-succeeded: triaged']);
     // The late success and failure for ended attempts add no event.
-    expect(facts(triageRun(), 2)).toEqual(['poll: changed', 'triage-failed: triage-failed']);
-    expect(facts(triageRun(), 3)).toEqual(['poll: changed', 'triage-cancelled: triage-cancelled']);
-    expect(facts(triageRun(), 4)).toEqual(['poll: changed', 'triage-succeeded: triaged']);
-    expect(facts(poolRun(), 1)).toEqual(['poll: changed', 'pick: picked', 'retriage-pool: pool-retriaged', 'triage-succeeded: triaged', 'pick: picked', 'pick: picked', 'poll: changed']);
-    expect(facts(poolRun(), 2)).toEqual(['poll: changed', 'triage-failed: triage-failed', 'retriage-pool: pool-retriaged', 'triage-succeeded: triaged', 'pick: picked']);
+    expect(facts(triageRun(), 2)).toEqual(['poll: polled', 'triage-failed: triage-failed']);
+    expect(facts(triageRun(), 3)).toEqual(['poll: polled', 'triage-cancelled: triage-cancelled']);
+    expect(facts(triageRun(), 4)).toEqual(['poll: polled', 'triage-succeeded: triaged']);
+    expect(facts(poolRun(), 1)).toEqual(['poll: polled', 'pick: picked', 'retriage-pool: pool-retriaged', 'triage-succeeded: triaged', 'pick: picked', 'pick: picked', 'poll: polled']);
+    expect(facts(poolRun(), 2)).toEqual(['poll: polled', 'triage-failed: triage-failed', 'retriage-pool: pool-retriaged', 'triage-succeeded: triaged', 'pick: picked']);
     expect(facts(poolRun(), 4).at(-1)).toBe('triage-succeeded: triaged');
     expect(facts(handledRun(), 2).at(-1)).toBe('poll: handled-released');
     // Session starts, stops, limits and observations, and the operator's commands, record their facts; a refused command records what was asked.
@@ -603,18 +603,18 @@ describe('History of recorded runs', () => {
       'stop-succeeded: stopped',
       'reopen: reopened',
     ]);
-    expect(facts(sessionRun(), 3)).toEqual(['poll: changed', 'delete: deleted']);
+    expect(facts(sessionRun(), 3)).toEqual(['poll: polled', 'delete: deleted']);
     expect(facts(sessionRun(), 4).slice(-2)).toEqual(['mark-done: marked-done', 'start: started']);
     // A ticket report records whether it moved the work, and a refused one what it asked.
     expect(facts(adhocRun(), 1).slice(0, 6)).toEqual(['adhoc: adhoc-created', 'session-started: session-started', 'ticket: ticket-reported', 'ticket: ticket-reported', 'ticket: ticket-reported', 'worktree-found: worktree-found']);
     expect(facts(adhocRun(), 2)).toEqual(['register: registered']);
     expect(facts(adhocRun(), 3)).toEqual(['handled: handled-reported', 'handled: handled-reported']);
     // A schedule's first sighting, and the work the tick started, are worded from their changes.
-    expect(facts(scheduleRun(), 1)).toEqual(['schedule: changed', 'schedule: schedule-due', 'tick: changed', 'session-started: session-started', 'schedule: schedule-due', 'report: report', 'run-schedule: schedule-run', 'schedule: schedule-changed', 'schedule: schedule-removed']);
+    expect(facts(scheduleRun(), 1)).toEqual(['schedule: schedule-checked', 'schedule: schedule-due', 'tick: ticked', 'session-started: session-started', 'schedule: schedule-due', 'report: report', 'run-schedule: schedule-run', 'schedule: schedule-changed', 'schedule: schedule-removed']);
     // The server's observations with no fact of their own, such as a start that waits or a lost holder, are worded from their changes.
     expect(facts(observationRun(), 1).slice(4)).toEqual(['state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'roster: observed', 'roster: observed']);
-    expect(facts(observationRun(), 2).slice(3)).toEqual(['session-start-pending: changed', 'session-started: session-started', 'roster: observed', 'roster: observed']);
-    expect(facts(observationRun(), 3).slice(-2)).toEqual(['state-observed: observed', 'session-ended: changed']);
+    expect(facts(observationRun(), 2).slice(3)).toEqual(['session-start-pending: start-pending', 'session-started: session-started', 'roster: observed', 'roster: observed']);
+    expect(facts(observationRun(), 3).slice(-2)).toEqual(['state-observed: observed', 'session-ended: session-end-read']);
     expect(facts(handledEndRun(), 2)).toEqual(['handled: handled-reported', 'handled: handled-reported', 'worktree-found: worktree-found', 'mark-done: marked-done']);
     expect(wakes(adhocRun(), 1)).toEqual(['wake: snooze-ended']);
 

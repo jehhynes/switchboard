@@ -104,6 +104,8 @@ describe('activity log', () => {
     expect(events[0]).toMatchObject({ detail: null, fact: { type: 'snoozed', until: T0 + 10 * MINUTE, comment: null } });
     expect(events[1]!.changes).toEqual([[{ type: 'snoozed', ticketId: 1, workItemId: null, sessionId: null, snoozed: false, until: null }]]);
     expect(events[2]!.changes).toEqual([[{ type: 'title', ticketId: 1, workItemId: null, sessionId: null, from: 'Issue 1', to: 'Renamed' }]]);
+    // The poll's changes are its record; its fact names the poll and its source.
+    expect(events[2]!.fact).toEqual({ type: 'polled', source: 'github' });
   });
 
   it('logs a refused operator action with its reason, and stores no refusal that names no ticket', () => {
@@ -193,6 +195,24 @@ describe('activity log', () => {
     expect(h.store.work.workItem(1)).toBeNull();
     expect(history(h).revision).not.toBe(before);
     expect(history(h).events.flatMap(changes)).toEqual(['ticket-added', 'assigned']);
+  });
+
+  it("records a dropped triage result's own fact when the queue it frees writes in the same event", () => {
+    const h = new Harness({ settings: settings({ triage: { concurrency: 1 } }) });
+    const [first] = h.poll(issue('1'));
+
+    h.act({ type: 'triage-failed', triageId: 1, error: 'Timed out.', context: null });
+    // With no slot, ticket 2 waits for triage until the late duplicate of the first result.
+    h.settings = settings({ triage: { concurrency: 0 } });
+    h.poll(issue('1'), issue('2'));
+    h.settings = settings({ triage: { concurrency: 1 } });
+    h.act({ type: 'triage-failed', triageId: 1, error: 'Timed out.', context: null });
+
+    expect(first).toMatchObject({ type: 'triage', triageId: 1 });
+    expect(history(h, 2).events.map((event) => [event.type, event.fact?.type, changes(event)])).toEqual([
+      ['poll', 'polled', ['ticket-added', 'work-item-added']],
+      ['triage-failed', 'triage-dropped', ['triage-added']],
+    ]);
   });
 
   it('deletes with a bare ticket each event the delete leaves with no ticket, and keeps one with a change on another ticket (PRD R83)', () => {

@@ -1,7 +1,7 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { number } from './columns.js';
 import type { StoredRow } from './columns.js';
-import type { ChangedFact, HistoryFact } from '../transitions/facts.js';
+import type { HistoryFact } from '../transitions/facts.js';
 import type { Link, Paste, Session, Ticket, Triage, WorkItem, Worktree } from '../model.js';
 import { ownPrompt } from '../list/group.js';
 import type { ConversationState } from '../conversation/conversation.js';
@@ -1105,8 +1105,11 @@ export interface TicketHistory {
   revision: string;
 }
 
-/** The fact an event is stored with until its transition records its own. */
-const CHANGED: ChangedFact = { type: 'changed' };
+/**
+ * The fact an event is stored with, which the fact its transition records when it ends replaces; an event refused without asking for anything
+ * keeps it.
+ */
+const CHANGED: HistoryFact = { type: 'changed' };
 
 /** Longest text kept in a recorded change, fact or event detail. */
 const LOGGED_TEXT = 2000;
@@ -1275,6 +1278,11 @@ export class Store {
     if (stored) {
       this.#bump(this.#event.ticketId);
     }
+  }
+
+  /** Whether the current event's fact is recorded. */
+  factRecorded(): boolean {
+    return this.#event?.fact === true;
   }
 
   /** Whether the current event is stored: it recorded a change, or is logged without one. */

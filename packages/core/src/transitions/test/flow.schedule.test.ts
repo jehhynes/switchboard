@@ -130,7 +130,7 @@ describe('schedules (PRD R82)', () => {
 
     expect(items(h)).toEqual([]);
     expect(h.store.ticketHistory(ticket(h).id)!.events.filter((event) => event.type === 'schedule').map((event) => event.fact)).toEqual([
-      { type: 'changed' },
+      { type: 'schedule-checked' },
       { type: 'schedule-removed' },
       { type: 'schedule-changed', runs: 'every week on fri at 12:00' },
     ]);

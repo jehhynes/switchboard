@@ -2,6 +2,7 @@ import type { CommandFact } from './commandHistory.js';
 import type { Applied, SourceCommands } from './domain.js';
 import type { ServerFact } from './serverHistory.js';
 import type { FactLog } from './historyLine.js';
+import type { RecordFact } from './facts.js';
 import { checkSchedule, removedSchedules, runNow, scheduleTicket } from './schedule.js';
 import type { RunChanges, RunScheduleEvent, SchedulePlaybook, ScheduleTicketChange } from './schedule.js';
 import type { EventRecord } from '../db/store.js';
@@ -11,10 +12,11 @@ import type { Ticket } from '../model.js';
 import type { ScheduleSettings } from '../settings/settings.js';
 
 /** What the schedule transitions read and write; the walk records each check as an event of its own. */
-export interface ScheduleStore extends FactLog<ServerFact> {
+export interface ScheduleStore extends FactLog<ServerFact | RecordFact> {
   work: Pick<WorkQueries, 'scheduleTicket' | 'insertTicket' | 'updateTicket' | 'workItemsForTicket' | 'insertWorkItem'>;
   schedules: Pick<ScheduleStateQueries, 'state' | 'states' | 'save' | 'remove'>;
   beginEvent(event: EventRecord, options: { logWithoutChanges: boolean }): void;
+  eventLogged(): boolean;
 }
 
 /** What a schedule's run reads besides the store: the configured schedules and the loaded playbooks. */
@@ -100,6 +102,11 @@ export function applySchedules(store: ScheduleStore, context: ScheduleContext, n
     const ticketId = writeTicket(store, check.ticket);
 
     store.schedules.save(check.state);
+
+    // A check that changed only the schedule's ticket, such as its first, is worded from those changes.
+    if (check.changed === null && store.eventLogged()) {
+      store.recordFact({ type: 'schedule-checked' });
+    }
 
     if (check.due === null) {
       continue;

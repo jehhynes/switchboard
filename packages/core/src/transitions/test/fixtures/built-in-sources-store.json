@@ -539,7 +539,7 @@
           "detail": null,
           "refused": null,
           "fact": {
-            "type": "changed"
+            "type": "session-opened"
           },
           "changes": [
             [
@@ -716,7 +716,7 @@
           "detail": null,
           "refused": null,
           "fact": {
-            "type": "changed"
+            "type": "session-opened"
           },
           "changes": [
             [
@@ -1213,7 +1213,8 @@
           "detail": null,
           "refused": null,
           "fact": {
-            "type": "changed"
+            "type": "polled",
+            "source": "github"
           },
           "changes": [
             [
@@ -1260,7 +1261,8 @@
           "detail": null,
           "refused": null,
           "fact": {
-            "type": "changed"
+            "type": "polled",
+            "source": "github"
           },
           "changes": [
             [
@@ -1360,7 +1362,7 @@
           "detail": null,
           "refused": null,
           "fact": {
-            "type": "changed"
+            "type": "schedule-checked"
           },
           "changes": [
             [
@@ -1587,7 +1589,7 @@
           "detail": null,
           "refused": null,
           "fact": {
-            "type": "changed"
+            "type": "schedule-checked"
           },
           "changes": [
             [
@@ -1740,7 +1742,7 @@
           "detail": null,
           "refused": null,
           "fact": {
-            "type": "changed"
+            "type": "schedule-checked"
           },
           "changes": [
             [

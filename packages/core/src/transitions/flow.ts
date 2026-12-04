@@ -18,7 +18,7 @@ import type { Applied, Made, StatusPatch } from './domain.js';
 import { keptWhenDone, returnsToApproval } from './approval.js';
 import type { ApproveEvent } from './approval.js';
 import type { CommandFact } from './commandHistory.js';
-import type { HistoryFact } from './facts.js';
+import type { HistoryFact, RecordFact } from './facts.js';
 import type { SessionFact } from './sessionHistory.js';
 import { holdingOf, LIMIT_GAVE_UP, LIMIT_SKIPPED, SETUP_WITHOUT_WORKTREE, TURN_AT_LIMIT, TURN_ENDED } from './observation.js';
 import type { FlowView, ObservationEvent, SessionHolding } from './observation.js';
@@ -390,6 +390,52 @@ function requestFact(event: FlowEvent): HistoryFact | null {
   }
 }
 
+/**
+ * The fact of an event whose changes are its whole record, for one whose transition recorded no other; null for a kind whose transition always
+ * records its own.
+ */
+function recordFact(event: FlowEvent): RecordFact | null {
+  switch (event.type) {
+    case 'poll':
+      return { type: 'polled', source: event.source };
+    case 'poll-failed':
+      return { type: 'poll-failed', source: event.source, error: event.error };
+    case 'tick':
+      return { type: 'ticked' };
+    case 'session-start-pending':
+      return { type: 'start-pending', message: event.message };
+    case 'session-ended':
+      return { type: 'session-end-read', cause: event.cause };
+    case 'roster':
+      return { type: 'roster-read' };
+    case 'state-observed':
+      return { type: 'state-read' };
+    case 'idle-release':
+      return { type: 'idle-released' };
+    case 'resuming':
+      return { type: 'resume-launched' };
+    case 'release-cancelled':
+      return { type: 'release-cancelled' };
+    case 'done-checked':
+      return { type: 'done-check-read', attempt: event.attempt, assigned: event.assigned };
+    case 'new-session':
+      return { type: 'session-opened' };
+    case 'item-session':
+      return { type: 'item-session-started' };
+    case 'conversation-title':
+      return { type: 'conversation-titled', title: event.text };
+    case 'end-legacy':
+      return { type: 'legacy-ended' };
+    // A dropped result's entry is what later work in the same event changed, such as the next triage the queue started.
+    case 'triage-succeeded':
+    case 'triage-failed':
+    case 'triage-cancelled':
+      return { type: 'triage-dropped' };
+    default:
+      return null;
+  }
+}
+
 /** Records a refused event's request, when it is stored. */
 function recordRequest(store: Store, fact: HistoryFact | null): void {
   if (fact !== null && store.eventLogged()) {
@@ -495,9 +541,10 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
     flow.endUnownedHandling();
     flow.schedule();
 
-    const fact = known ?? flow.fact;
+    // A transition that writes through the store, such as a poll's handled-assignment release, records its fact itself.
+    const fact = known ?? flow.fact ?? (store.factRecorded() ? null : recordFact(event));
 
-    // An event that changed nothing and is not always logged has no entry to word; one with no fact of its own keeps `CHANGED`.
+    // An event that changed nothing and is not always logged has no entry to word.
     if (fact !== null && store.eventLogged()) {
       store.recordFact(fact);
     }

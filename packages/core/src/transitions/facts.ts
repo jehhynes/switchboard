@@ -21,18 +21,36 @@ import { triageLine } from './triage.js';
 import type { TriageFact } from './triage.js';
 
 /**
- * The fact of an event whose changes are its whole record, such as a poll's, a session's end or a work item's next start from the queue
- * (PRD R59): its entry has no headline of its own, so its first change heads it.
+ * The fact of an event whose changes are its whole record (PRD R59), naming what the event was and what it read: its entry has no headline of its
+ * own, so its first change heads it, as for a poll, a session's end or a work item's next start from the queue.
  */
-export interface ChangedFact {
-  type: 'changed';
-}
+export type RecordFact =
+  | { type: 'polled'; source: string }
+  | { type: 'poll-failed'; source: string; error: string }
+  | { type: 'ticked' }
+  | { type: 'schedule-checked' }
+  | { type: 'start-pending'; message: string }
+  | { type: 'session-end-read'; cause: string }
+  | { type: 'roster-read' }
+  | { type: 'state-read' }
+  | { type: 'idle-released' }
+  | { type: 'resume-launched' }
+  | { type: 'release-cancelled' }
+  | { type: 'done-check-read'; attempt: number; assigned: boolean }
+  | { type: 'session-opened' }
+  | { type: 'item-session-started' }
+  | { type: 'conversation-titled'; title: string }
+  | { type: 'legacy-ended' }
+  /** A triage's result or failure for an attempt that already ended, or whose triage or work item is gone. */
+  | { type: 'triage-dropped' }
+  /** The fact an event is stored with, until its transition ends; one refused without asking for anything keeps it. */
+  | { type: 'changed' };
 
 /**
  * A typed fact the server records with every event it stores, which its area's formatter words for History (target-architecture.md § 4.3).
  * Events logged before facts are worded from their type, detail and changes.
  */
-export type HistoryFact = OperatorActionFact | AssignmentFact | TriageFact | ReportFact | ApprovalFact | CommandFact | SessionFact | ObservedFact | ServerFact | ChangedFact;
+export type HistoryFact = OperatorActionFact | AssignmentFact | TriageFact | ReportFact | ApprovalFact | CommandFact | SessionFact | ObservedFact | ServerFact | RecordFact;
 
 
 /**
@@ -101,6 +119,23 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'schedule-changed':
     case 'schedule-due':
       return serverLine(fact, context.now);
+    case 'polled':
+    case 'poll-failed':
+    case 'ticked':
+    case 'schedule-checked':
+    case 'start-pending':
+    case 'session-end-read':
+    case 'roster-read':
+    case 'state-read':
+    case 'triage-dropped':
+    case 'idle-released':
+    case 'resume-launched':
+    case 'release-cancelled':
+    case 'done-check-read':
+    case 'session-opened':
+    case 'item-session-started':
+    case 'conversation-titled':
+    case 'legacy-ended':
     case 'changed':
       return { category: 'ticket', icon: 'circle-small', text: '' };
   }
