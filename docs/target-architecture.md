@@ -159,7 +159,7 @@ Three changes to the events:
 
 One scheduler function decides starts: slots (R38), one turn per ticket (R17), snooze (R49), blockers (R90), a provider's usage limit (R111). The same function yields the wait reasons a queued row shows, as today ([starts.ts](../packages/core/src/transitions/starts.ts)); it holds the provider as an opaque ID.
 
-Playbook kinds stay two domain types, task and triage, as a discriminated union so a field valid for one kind cannot be set on the other ([playbook.ts:12](../packages/core/src/settings/playbook.ts#L12) allows it today).
+Playbook kinds stay two domain types, task and triage, as a discriminated union so a field valid for one kind cannot be set on the other.
 
 ### 4.3 History
 
