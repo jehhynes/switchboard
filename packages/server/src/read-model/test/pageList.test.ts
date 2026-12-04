@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listView } from '../../read-model/listView.js';
 import type { ListView } from '../../read-model/listView.js';
-import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/viewFixtures.js';
+import { approvalOf, item, NOW, pool, session, snapshot, triage } from '../../test/viewFixtures.js';
 import { pageList, pageHeader, listRowOf, poolRowOf } from '../pageList.js';
 import { pageOpens } from '../../work-item-actions/pageOpens.js';
 import { pageActionEvent } from '../../work-item-actions/pageActions.js';
@@ -87,6 +87,58 @@ describe('pageList pool rows', () => {
     expect(pageActionEvent(poolRowOf(projection, 9)!, { id: 'start-with-guidance' }, { until: null, comment: null, text: 'Use staging', choice: 'dev:fix' })).toEqual({ event: { type: 'pick', ticketId: 9, guidance: 'Use staging', playbook: 'dev:fix' } });
     expect(poolRowOf(projection, 1)).toBeNull();
     expect(rows.find((row) => row.ticketId === 10)?.actions.map((one) => one.label)).toEqual(['Triage again', 'Snooze…']);
+  });
+});
+
+describe('pageList recorded rows', () => {
+  // Done times are local; the recorded rows are in UTC.
+  const zone = process.env['TZ'];
+
+  beforeAll(() => {
+    process.env['TZ'] = 'UTC';
+  });
+  afterAll(() => {
+    if (zone === undefined) {
+      delete process.env['TZ'];
+    } else {
+      process.env['TZ'] = zone;
+    }
+  });
+
+  it("matches the recorded page rows, with every row action's offer, group, order and main control", async () => {
+    const adhoc = { ...item(22).ticket, source: 'adhoc', sourceKey: '22', url: '' };
+    const worktree = { id: 1, ticketId: 21, path: 'D:/git/widgets/.worktrees/121-fix', branch: '121-fix', linkedBy: 'report' as const };
+    const view = snapshot(
+      [
+        item(21, { status: 'unstarted', playbookChoices: ['dev:develop', 'dev:other'], worktree }),
+        item(22, { status: 'unstarted', playbook: null, taskPrompt: 'Write hello.txt', ticket: adhoc, focus: null }),
+        item(23, { status: 'awaiting-approval', approval: approvalOf(23, { draft: 'D:/drafts/reply.md' }), pastes: [{ id: 1, workItemId: 23, label: 'Customer reply', file: 'D:/drafts/reply.md', reportedAt: NOW }, { id: 2, workItemId: 23, label: 'Summary', file: 'D:/drafts/summary.md', reportedAt: NOW }] }),
+        item(24, { sessions: [session({ id: 's24', workItemId: 24, codeMode: true })] }),
+        item(25, { status: 'failed', error: 'Setup ended without a worktree.' }),
+        item(26, { status: 'done', doneAt: NOW - 60_000, sessions: [session({ id: 's26', workItemId: 26, state: 'ended' })] }),
+        item(27, { status: 'done', doneAt: NOW - 120_000, reopenable: false }),
+        item(28, { status: 'blocked', ticket: { ...item(28).ticket, snoozed: true, snoozedUntil: NOW + 3_600_000 } }),
+        item(29, { status: 'finished', readyAt: NOW - 3 * 3_600_000 }),
+        item(30, { status: 'finished', readyAt: NOW - 2 * 3_600_000, orderAt: NOW - 60_000 }),
+        item(31, { status: 'finished', readyAt: NOW - 3_600_000 }),
+        item(32, { sessions: [session({ id: 's32', workItemId: 32, codeMode: true, state: 'waiting' })] }),
+        item(33, { sessions: [session({ id: 's33', workItemId: 33, codeMode: true, state: 'starting', shortId: null })] }),
+        item(34, { status: 'blocked', leftovers: [4242], sessions: [session({ id: 's34', workItemId: 34, codeMode: true, state: 'ended' })] }),
+        item(35, { status: 'failed', ticket: { ...item(35).ticket, source: 'schedule', sourceKey: 'cleanup' }, focus: null }),
+        item(36, { sessions: [session({ id: 's36', workItemId: 36, state: 'starting', shortId: null })] }),
+      ],
+      {
+        pool: [
+          pool(40, { triage: triage({ ticketId: 40, workItemId: null, playbook: 'dev:develop' }), playbookChoices: ['dev:develop', 'dev:other'] }),
+          pool(41, { triage: triage({ ticketId: 41, workItemId: null, playbook: null, error: 'Triage timed out.' }) }),
+          pool(42, { ticket: { ...pool(42).ticket, snoozed: true, snoozedUntil: NOW + 3_600_000 } }),
+          pool(43, { triage: triage({ ticketId: 43, workItemId: null, playbook: null, endedAt: null }) }),
+        ],
+      },
+    );
+    const rows = pageList(listView(view, NOW, 'C:/sb/windows', LINK_KINDS), view);
+
+    await expect(`${JSON.stringify(rows, null, 2)}\n`).toMatchFileSnapshot('./fixtures/page-rows.json');
   });
 });
 

@@ -1,0 +1,1948 @@
+[
+  {
+    "key": "review",
+    "title": "Ready for review",
+    "glyph": "",
+    "empty": "Nothing to review. Finished work appears here for you to check.",
+    "rows": [
+      {
+        "workItemId": 29,
+        "ticketId": null,
+        "title": "Issue <29>",
+        "priority": null,
+        "time": {
+          "text": "3h",
+          "title": "Ready since 2026-10-03 09:00 UTC"
+        },
+        "ticket": "gh 129",
+        "ticketNumber": "129",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/129",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "finished",
+          "glyph": "",
+          "title": "Review the turn"
+        },
+        "details": [
+          {
+            "text": "Review the turn",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "turn",
+        "dim": false,
+        "actions": [
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "action": "mark-done",
+            "icon": "pass",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "move-down",
+            "label": "Move down",
+            "action": "move",
+            "icon": "arrow-down",
+            "group": "order",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete gh 129?",
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": null,
+        "pastes": [],
+        "opens": [],
+        "search": "Issue <29> · gh 129 · dev:develop · Ready for review",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 29,
+          "key": "gh 129"
+        }
+      },
+      {
+        "workItemId": 31,
+        "ticketId": null,
+        "title": "Issue <31>",
+        "priority": null,
+        "time": {
+          "text": "1h",
+          "title": "Ready since 2026-10-03 11:00 UTC"
+        },
+        "ticket": "gh 131",
+        "ticketNumber": "131",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/131",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "finished",
+          "glyph": "",
+          "title": "Review the turn"
+        },
+        "details": [
+          {
+            "text": "Review the turn",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "turn",
+        "dim": false,
+        "actions": [
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "action": "mark-done",
+            "icon": "pass",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "move-to-top",
+            "label": "Move to top",
+            "action": "move",
+            "icon": "arrow-circle-up",
+            "group": "order",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "move-up",
+            "label": "Move up",
+            "action": "move",
+            "icon": "arrow-up",
+            "group": "order",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "move-down",
+            "label": "Move down",
+            "action": "move",
+            "icon": "arrow-down",
+            "group": "order",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete gh 131?",
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": null,
+        "pastes": [],
+        "opens": [],
+        "search": "Issue <31> · gh 131 · dev:develop · Ready for review",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 31,
+          "key": "gh 131"
+        }
+      },
+      {
+        "workItemId": 30,
+        "ticketId": null,
+        "title": "Issue <30>",
+        "priority": null,
+        "time": {
+          "text": "2h",
+          "title": "Ready since 2026-10-03 10:00 UTC"
+        },
+        "ticket": "gh 130",
+        "ticketNumber": "130",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/130",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "finished",
+          "glyph": "",
+          "title": "Review the turn"
+        },
+        "details": [
+          {
+            "text": "Review the turn",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "turn",
+        "dim": false,
+        "actions": [
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "action": "mark-done",
+            "icon": "pass",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "move-to-top",
+            "label": "Move to top",
+            "action": "move",
+            "icon": "arrow-circle-up",
+            "group": "order",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "move-up",
+            "label": "Move up",
+            "action": "move",
+            "icon": "arrow-up",
+            "group": "order",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "move-down",
+            "label": "Move down",
+            "action": "move",
+            "icon": "arrow-down",
+            "group": "order",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "reset-position",
+            "label": "Reset position",
+            "action": "reset-position",
+            "icon": "discard",
+            "group": "order",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete gh 130?",
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": null,
+        "pastes": [],
+        "opens": [],
+        "search": "Issue <30> · gh 130 · dev:develop · Ready for review",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 30,
+          "key": "gh 130"
+        }
+      },
+      {
+        "workItemId": 23,
+        "ticketId": null,
+        "title": "Issue <23>",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Ready since 2026-10-03 12:00 UTC"
+        },
+        "ticket": "gh 123",
+        "ticketNumber": "123",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/123",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "review",
+          "glyph": "",
+          "title": "Review, then approve"
+        },
+        "details": [
+          {
+            "text": "Review, then approve",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "turn",
+        "dim": false,
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "action": "approve",
+            "icon": "check",
+            "group": "main",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "action": "mark-done",
+            "icon": "pass",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "move-to-top",
+            "label": "Move to top",
+            "action": "move",
+            "icon": "arrow-circle-up",
+            "group": "order",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "move-up",
+            "label": "Move up",
+            "action": "move",
+            "icon": "arrow-up",
+            "group": "order",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete gh 123?",
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": "Approve",
+        "pastes": [
+          "Customer reply",
+          "Summary"
+        ],
+        "opens": [
+          {
+            "label": "Open report",
+            "icon": "symbol-file",
+            "file": "D:/drafts/reply.md"
+          }
+        ],
+        "search": "Issue <23> · gh 123 · dev:develop · Ready for review",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 23,
+          "key": "gh 123"
+        }
+      }
+    ]
+  },
+  {
+    "key": "blocked",
+    "title": "Blocked on you",
+    "glyph": "",
+    "empty": null,
+    "rows": [
+      {
+        "workItemId": 25,
+        "ticketId": null,
+        "title": "Issue <25>",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Failed since 2026-10-03 12:00 UTC"
+        },
+        "ticket": "gh 125",
+        "ticketNumber": "125",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/125",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "failed",
+          "glyph": "",
+          "title": "Failed"
+        },
+        "details": [
+          {
+            "text": "Setup ended without a worktree.",
+            "title": null,
+            "tone": "warning"
+          }
+        ],
+        "stripe": "error",
+        "dim": false,
+        "actions": [
+          {
+            "id": "retry",
+            "label": "Retry",
+            "action": "retry",
+            "icon": "refresh",
+            "group": "main",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "action": "mark-done",
+            "icon": "pass",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete gh 125?",
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": "Retry",
+        "pastes": [],
+        "opens": [],
+        "search": "Issue <25> · gh 125 · dev:develop · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 25,
+          "key": "gh 125"
+        }
+      },
+      {
+        "workItemId": 32,
+        "ticketId": null,
+        "title": "Issue <32>",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Waiting since 2026-10-03 12:00 UTC"
+        },
+        "ticket": "gh 132",
+        "ticketNumber": "132",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/132",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "question",
+          "glyph": "",
+          "title": "Answer a question"
+        },
+        "details": [
+          {
+            "text": "Answer a question",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "warning",
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "action": "stop",
+            "icon": "debug-stop",
+            "group": "work",
+            "confirm": {
+              "question": "Stop the session for gh 132?",
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "action": "Stop session"
+            },
+            "input": null
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "action": "mark-done",
+            "icon": "pass",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete gh 132?",
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": null,
+        "pastes": [],
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Issue <32> · gh 132 · dev:develop · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 32,
+          "key": "gh 132"
+        }
+      },
+      {
+        "workItemId": 34,
+        "ticketId": null,
+        "title": "Issue <34>",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Blocked since 2026-10-03 12:00 UTC"
+        },
+        "ticket": "gh 134",
+        "ticketNumber": "134",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/134",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "blocked",
+          "glyph": "",
+          "title": "Blocked"
+        },
+        "details": [
+          {
+            "text": "Blocked",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "warning",
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "action": "stop",
+            "icon": "debug-stop",
+            "group": "work",
+            "confirm": {
+              "question": "Stop the session for gh 134?",
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "action": "Stop session"
+            },
+            "input": null
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "action": "mark-done",
+            "icon": "pass",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete gh 134?",
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": null,
+        "pastes": [],
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Issue <34> · gh 134 · dev:develop · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 34,
+          "key": "gh 134"
+        }
+      },
+      {
+        "workItemId": 35,
+        "ticketId": null,
+        "title": "Issue <35>",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Failed since 2026-10-03 12:00 UTC"
+        },
+        "ticket": "schedule cleanup",
+        "ticketNumber": "cleanup",
+        "sourceKind": "schedule",
+        "url": "https://github.com/o/r/issues/135",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "failed",
+          "glyph": "",
+          "title": "Failed"
+        },
+        "details": [
+          {
+            "text": "Failed",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "error",
+        "dim": false,
+        "actions": [
+          {
+            "id": "retry",
+            "label": "Retry",
+            "action": "retry",
+            "icon": "refresh",
+            "group": "main",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "action": "mark-done",
+            "icon": "pass",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete schedule cleanup?",
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": "Retry",
+        "pastes": [],
+        "opens": [],
+        "search": "Issue <35> · schedule cleanup · dev:develop · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 35,
+          "key": "schedule cleanup"
+        }
+      }
+    ]
+  },
+  {
+    "key": "progress",
+    "title": "In progress",
+    "glyph": "",
+    "empty": "Nothing in progress. Work appears here while its session runs.",
+    "rows": [
+      {
+        "workItemId": 24,
+        "ticketId": null,
+        "title": "Issue <24>",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Started working 2026-10-03 12:00 UTC"
+        },
+        "ticket": "gh 124",
+        "ticketNumber": "124",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/124",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "running",
+          "glyph": "",
+          "title": "Working"
+        },
+        "details": [
+          {
+            "text": "Working",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "action": "stop",
+            "icon": "debug-stop",
+            "group": "work",
+            "confirm": {
+              "question": "Stop the session for gh 124?",
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "action": "Stop session"
+            },
+            "input": null
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "action": "mark-done",
+            "icon": "pass",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete gh 124?",
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": null,
+        "pastes": [],
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Issue <24> · gh 124 · dev:develop · In progress",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 24,
+          "key": "gh 124"
+        }
+      },
+      {
+        "workItemId": 33,
+        "ticketId": null,
+        "title": "Issue <33>",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Started working 2026-10-03 12:00 UTC"
+        },
+        "ticket": "gh 133",
+        "ticketNumber": "133",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/133",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "running",
+          "glyph": "",
+          "title": "Working"
+        },
+        "details": [
+          {
+            "text": "Working",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "action": "mark-done",
+            "icon": "pass",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete gh 133?",
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": null,
+        "pastes": [],
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Issue <33> · gh 133 · dev:develop · In progress",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 33,
+          "key": "gh 133"
+        }
+      },
+      {
+        "workItemId": 36,
+        "ticketId": null,
+        "title": "Issue <36>",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Started working 2026-10-03 12:00 UTC"
+        },
+        "ticket": "gh 136",
+        "ticketNumber": "136",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/136",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "running",
+          "glyph": "",
+          "title": "Working"
+        },
+        "details": [
+          {
+            "text": "Working",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "action": "mark-done",
+            "icon": "pass",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          }
+        ],
+        "main": null,
+        "pastes": [],
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Issue <36> · gh 136 · dev:develop · In progress",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 36,
+          "key": "gh 136"
+        }
+      }
+    ]
+  },
+  {
+    "key": "unstarted",
+    "title": "Unstarted",
+    "glyph": "",
+    "empty": "Nothing to start. New work items wait here until their session starts.",
+    "rows": [
+      {
+        "workItemId": 21,
+        "ticketId": null,
+        "title": "Issue <21>",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Yours since 2026-10-03 12:00 UTC"
+        },
+        "ticket": "gh 121",
+        "ticketNumber": "121",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/121",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": null,
+        "details": [],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "start",
+            "label": "Start",
+            "action": "start",
+            "icon": "play",
+            "group": "main",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "start-with-guidance",
+            "label": "Start with guidance…",
+            "action": "start",
+            "icon": "comment",
+            "group": "work",
+            "confirm": null,
+            "input": {
+              "question": "Start with guidance",
+              "detail": "Switchboard adds your guidance to the end of the session's prompt.",
+              "action": "Start",
+              "text": null,
+              "choice": {
+                "label": "Playbook",
+                "value": "dev:develop",
+                "values": [
+                  "dev:develop",
+                  "dev:other"
+                ]
+              }
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "action": "mark-done",
+            "icon": "pass",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete gh 121?",
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": "Start",
+        "pastes": [],
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Issue <21> · gh 121 · dev:develop · Unstarted · 121-fix",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 21,
+          "key": "gh 121"
+        }
+      },
+      {
+        "workItemId": 22,
+        "ticketId": null,
+        "title": "Issue <22>",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Yours since 2026-10-03 12:00 UTC"
+        },
+        "ticket": "adhoc 22",
+        "sourceKind": "adhoc",
+        "url": "",
+        "playbook": "ad-hoc",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": null,
+        "details": [],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "start-with-prompt",
+            "label": "Start with prompt…",
+            "action": "start",
+            "icon": "edit",
+            "group": "main",
+            "confirm": null,
+            "input": {
+              "question": "Start with prompt",
+              "detail": "The session runs this prompt. Switchboard keeps your changes for later starts.",
+              "action": "Start",
+              "text": "Write hello.txt",
+              "choice": null
+            }
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "action": "start",
+            "icon": "play",
+            "group": "work",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "action": "mark-done",
+            "icon": "pass",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete adhoc 22?",
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": "Start with prompt…",
+        "pastes": [],
+        "opens": [],
+        "search": "Issue <22> · adhoc 22 · ad-hoc · Unstarted",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 22,
+          "key": "adhoc 22"
+        }
+      },
+      {
+        "workItemId": null,
+        "ticketId": 40,
+        "title": "Issue <40>",
+        "priority": null,
+        "time": null,
+        "ticket": "gh 140",
+        "ticketNumber": "140",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/140",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": null,
+        "details": [],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "start",
+            "label": "Start",
+            "action": "pick",
+            "icon": "play",
+            "group": "main",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "start-with-guidance",
+            "label": "Start with guidance…",
+            "action": "pick",
+            "icon": "comment",
+            "group": "work",
+            "confirm": null,
+            "input": {
+              "question": "Start with guidance",
+              "detail": "Switchboard adds your guidance to the end of the session's prompt.",
+              "action": "Start",
+              "text": null,
+              "choice": {
+                "label": "Playbook",
+                "value": "dev:develop",
+                "values": [
+                  "dev:develop",
+                  "dev:other"
+                ]
+              }
+            }
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          }
+        ],
+        "main": "Start",
+        "pastes": [],
+        "opens": [],
+        "search": "Issue <40> · gh 140 · dev:develop · Unstarted",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 40,
+          "key": "gh 140"
+        }
+      },
+      {
+        "workItemId": null,
+        "ticketId": 41,
+        "title": "Issue <41>",
+        "priority": null,
+        "time": null,
+        "ticket": "gh 141",
+        "ticketNumber": "141",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/141",
+        "playbook": "",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": null,
+        "details": [
+          {
+            "text": "Triage timed out.",
+            "title": null,
+            "tone": "warning"
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "triage-again",
+            "label": "Triage again",
+            "action": "retriage-pool",
+            "icon": "search",
+            "group": "main",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          }
+        ],
+        "main": "Triage again",
+        "pastes": [],
+        "opens": [],
+        "search": "Issue <41> · gh 141 · Unstarted",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 41,
+          "key": "gh 141"
+        }
+      },
+      {
+        "workItemId": null,
+        "ticketId": 43,
+        "title": "Issue <43>",
+        "priority": null,
+        "time": null,
+        "ticket": "gh 143",
+        "ticketNumber": "143",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/143",
+        "playbook": "dev:triage",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "triaging",
+          "glyph": "",
+          "title": "Triaging"
+        },
+        "details": [
+          {
+            "text": "Triaging",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          }
+        ],
+        "main": null,
+        "pastes": [],
+        "opens": [],
+        "search": "Issue <43> · gh 143 · dev:triage · Unstarted",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 43,
+          "key": "gh 143"
+        }
+      }
+    ]
+  },
+  {
+    "key": "snoozed",
+    "title": "Snoozed",
+    "glyph": "",
+    "empty": null,
+    "rows": [
+      {
+        "workItemId": 28,
+        "ticketId": null,
+        "title": "Issue <28>",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Yours since 2026-10-03 12:00 UTC"
+        },
+        "ticket": "gh 128",
+        "ticketNumber": "128",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/128",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "blocked",
+          "glyph": "",
+          "title": "Blocked"
+        },
+        "details": [
+          {
+            "text": "Snoozed until Sat, Oct 3, 1:00 PM",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "action": "mark-done",
+            "icon": "pass",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "unsnooze",
+            "label": "Unsnooze",
+            "action": "restore",
+            "icon": "debug-restart",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete gh 128?",
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": null,
+        "pastes": [],
+        "opens": [],
+        "search": "Issue <28> · gh 128 · dev:develop · Snoozed",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 28,
+          "key": "gh 128"
+        }
+      },
+      {
+        "workItemId": null,
+        "ticketId": 42,
+        "title": "Issue <42>",
+        "priority": null,
+        "time": null,
+        "ticket": "gh 142",
+        "ticketNumber": "142",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/142",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": null,
+        "details": [
+          {
+            "text": "Snoozed until Sat, Oct 3, 1:00 PM",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "start",
+            "label": "Start",
+            "action": "pick",
+            "icon": "play",
+            "group": "main",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "start-with-guidance",
+            "label": "Start with guidance…",
+            "action": "pick",
+            "icon": "comment",
+            "group": "work",
+            "confirm": null,
+            "input": {
+              "question": "Start with guidance",
+              "detail": "Switchboard adds your guidance to the end of the session's prompt.",
+              "action": "Start",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "action": "snooze",
+            "icon": "clockface",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "unsnooze",
+            "label": "Unsnooze",
+            "action": "restore",
+            "icon": "debug-restart",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          }
+        ],
+        "main": "Start",
+        "pastes": [],
+        "opens": [],
+        "search": "Issue <42> · gh 142 · dev:develop · Snoozed",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 42,
+          "key": "gh 142"
+        }
+      }
+    ]
+  },
+  {
+    "key": "done",
+    "title": "Done",
+    "glyph": "",
+    "empty": null,
+    "rows": [
+      {
+        "workItemId": 26,
+        "ticketId": null,
+        "title": "Issue <26>",
+        "priority": null,
+        "time": {
+          "text": "11:59",
+          "title": "Done 2026-10-03 11:59 UTC; yours from 2026-10-03 12:00 UTC"
+        },
+        "ticket": "gh 126",
+        "ticketNumber": "126",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/126",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "done-session",
+          "glyph": "",
+          "title": "Finished by the session"
+        },
+        "details": [
+          {
+            "text": "Finished by the session",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "reopen",
+            "label": "Reopen",
+            "action": "reopen",
+            "icon": "issue-reopened",
+            "group": "state",
+            "confirm": null,
+            "input": null
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete gh 126?",
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": null,
+        "pastes": [],
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Issue <26> · gh 126 · dev:develop · Done",
+        "band": "Today",
+        "questions": 0,
+        "history": {
+          "ticketId": 26,
+          "key": "gh 126"
+        }
+      },
+      {
+        "workItemId": 27,
+        "ticketId": null,
+        "title": "Issue <27>",
+        "priority": null,
+        "time": {
+          "text": "11:58",
+          "title": "Done 2026-10-03 11:58 UTC; yours from 2026-10-03 12:00 UTC"
+        },
+        "ticket": "gh 127",
+        "ticketNumber": "127",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/127",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "done-session",
+          "glyph": "",
+          "title": "Finished by the session"
+        },
+        "details": [
+          {
+            "text": "Finished by the session",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "action": "comment",
+            "icon": "comment",
+            "group": "notes",
+            "confirm": null,
+            "input": {
+              "question": "Add comment",
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "action": "Add",
+              "text": null,
+              "choice": null
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "action": "delete",
+            "icon": "trash",
+            "group": "asking",
+            "confirm": {
+              "question": "Delete gh 127?",
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "action": "Delete"
+            },
+            "input": null
+          }
+        ],
+        "main": null,
+        "pastes": [],
+        "opens": [],
+        "search": "Issue <27> · gh 127 · dev:develop · Done",
+        "band": "Today",
+        "questions": 0,
+        "history": {
+          "ticketId": 27,
+          "key": "gh 127"
+        }
+      }
+    ]
+  }
+]
