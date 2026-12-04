@@ -16,7 +16,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && node scripts/check-slice-ownership.mjs",
     "test": "vitest run --coverage",
     "check:console": "node scripts/check-console.mjs",
     "check:shell": "node scripts/check-page-layout.mjs",
