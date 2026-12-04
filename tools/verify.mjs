@@ -109,12 +109,16 @@ function changedPlan() {
 lowPriority();
 takeSlot();
 
+const workspaces = loadWorkspaces(root);
+
 if (full) {
-  for (const script of ['build', 'typecheck', 'test']) npm(script);
+  npm('build');
+  const failed = await runChecks(workspaceJobs('typecheck', workspaces, root), { cwd: root, env: cleanGitEnv() });
+  stop(failed.length > 0 ? failed.join(', ') : 'typecheck', failed.length > 0);
+  npm('test');
   process.exit(0);
 }
 
-const workspaces = loadWorkspaces(root);
 const plan = tree !== null && !force ? changedPlan() : null;
 let build;
 let typecheck;
