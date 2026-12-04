@@ -5,46 +5,48 @@ import { pathKey } from '../git/repo.js';
 import { ADHOC_SOURCE, SCHEDULE_SOURCE } from '../sources/builtInSources.js';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, writeRow } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
-
-/** A table's columns as the activity log reads them. */
-export type LoggedColumns = Readonly<Record<string, Column<unknown>>>;
-
-/** The activity log (PRD R59), which records the writes of the event being handled. */
-export interface ChangeLog {
-  /** Whether an event is being logged, so an update reads the row it changes first. */
-  logging(): boolean;
-  /** Logs one write of a row; `before` is null for an insert and `after` for a delete. Rows are as stored, and `columns` read their values. */
-  write(table: string, columns: LoggedColumns, op: 'insert' | 'update' | 'delete', before: StoredRow | null, after: StoredRow | null): void;
-}
+import { linkChanges, pasteChanges, ticketAdded, ticketChanges, triageAdded, triageChanges, triageDiscarded, workItemAdded, workItemChanges, worktreeChanges } from './changes.js';
+import type { Change, ChangeRecorder } from './changes.js';
 
 export type NewWorktree = Omit<Worktree, 'id'>;
 
-/** Inserts a row of the given fields and logs it; its rowid. */
-export function insertLogged<T>(statements: Statements, log: ChangeLog, table: string, columns: Columns<T>, values: Partial<T>): number {
-  const params = writeRow(table, columns, values);
-  const id = statements.insert(table, params);
-
-  log.write(table, columns, 'insert', null, { ...params, id: params['id'] ?? id });
-
-  return id;
+/** Inserts a row of the given fields; its rowid. */
+export function insertRow<T>(statements: Statements, table: string, columns: Columns<T>, values: Partial<T>): number {
+  return statements.insert(table, writeRow(table, columns, values));
 }
 
-/** Updates the given fields of a row and logs the fields that changed; throws when no row has the ID. */
-export function updateLogged<T>(statements: Statements, log: ChangeLog, table: string, columns: Columns<T>, id: SQLInputValue, patch: Partial<T>): void {
+/**
+ * Updates the given fields of a row; throws when no row has the ID. While an event is recorded, `changed` gets the row before and after, decoded,
+ * to record what changed.
+ */
+export function updateRow<T, R>(
+  statements: Statements,
+  recorder: ChangeRecorder,
+  table: string,
+  columns: Columns<T>,
+  id: SQLInputValue,
+  patch: Partial<T>,
+  decode: (row: StoredRow) => R,
+  changed: (before: R, after: R) => Change[],
+): void {
   const params = writeRow(table, columns, patch);
 
   if (Object.keys(params).length === 0) {
     return;
   }
 
-  const before = log.logging() ? ((statements.prepared(`SELECT * FROM ${table} WHERE id = ?`).get(id) as StoredRow | undefined) ?? null) : null;
+  const read = () => {
+    const row = statements.prepared(`SELECT * FROM ${table} WHERE id = ?`).get(id) as StoredRow | undefined;
+    return row === undefined ? null : decode(row);
+  };
+  const before = recorder.recording() ? read() : null;
 
   if (statements.update(table, params, id) !== 1) {
     throw new Error(`No ${table} row with id ${id}.`);
   }
 
   if (before !== null) {
-    log.write(table, columns, 'update', before, { ...before, ...params });
+    recorder.record(changed(before, read()!));
   }
 }
 
@@ -253,12 +255,12 @@ function decodeRepo(row: StoredRow): string {
 
 /**
  * Tickets, work items and what belongs to them (architecture.md § Store), in the `tickets`, `sourceDefaultRepositories`, `workItems`, `triages`,
- * `worktrees`, `links`, `pastes`, `comments` and `approvals` tables, each row read through its decode function. Writes of logged rows go to the
- * activity log; comments are not logged, because the comment event logs their text (PRD R87), nor are approvals, whose report and Approve log
- * them.
+ * `worktrees`, `links`, `pastes`, `comments` and `approvals` tables, each row read through its decode function. Writes of tickets, work
+ * items, triages, worktrees, links and pastes record their changes with the event being handled; comments record none, because the comment
+ * event holds their text (PRD R87), nor do approvals, whose report and Approve record them.
  */
 export class WorkQueries {
-  readonly #log: ChangeLog;
+  readonly #recorder: ChangeRecorder;
   readonly #statements: Statements;
   readonly #ticket: StatementSync;
   readonly #findTicket: StatementSync;
@@ -308,9 +310,9 @@ export class WorkQueries {
   readonly #findWorktree: StatementSync;
   readonly #worktreePaths: StatementSync;
 
-  constructor(db: DatabaseSync, log: ChangeLog) {
+  constructor(db: DatabaseSync, recorder: ChangeRecorder) {
     this.#statements = new Statements(db);
-    this.#log = log;
+    this.#recorder = recorder;
     this.#ticket = db.prepare('SELECT * FROM tickets WHERE id = ?');
     this.#findTicket = db.prepare('SELECT * FROM tickets WHERE source = ? AND sourceKey = ?');
     this.#ticketInScopeByUrl = db.prepare("SELECT * FROM tickets WHERE url <> '' AND url = ? COLLATE NOCASE AND (assigned = 1 OR pool = 1) ORDER BY id LIMIT 1");
@@ -395,24 +397,38 @@ export class WorkQueries {
     );
   }
 
-  /** Runs an upsert of a row found by the `find` statement's `key` fields, and logs it as an insert or an update. */
-  #upsert<T>(table: string, columns: Columns<T>, upsert: StatementSync, find: StatementSync, values: Partial<T>, key: Array<keyof T & string>): void {
+  /** Runs an upsert of a row found by the `find` statement's `key` fields, and records what it changed. */
+  #upsert<T, R>(table: string, columns: Columns<T>, upsert: StatementSync, find: StatementSync, values: Partial<T>, key: Array<keyof T & string>, decode: (row: StoredRow) => R, changed: (before: R | null, after: R) => Change[]): void {
     const params = writeRow(table, columns, values);
     const where = Object.fromEntries(key.map((column) => [column, params[column]!]));
-    const before = (find.get(where) as StoredRow | undefined) ?? null;
+    const read = () => {
+      const row = find.get(where) as StoredRow | undefined;
+      return row === undefined ? null : decode(row);
+    };
+    const before = this.#recorder.recording() ? read() : null;
 
     upsert.run(params);
-    this.#log.write(table, columns, before === null ? 'insert' : 'update', before, (find.get(where) as StoredRow | undefined) ?? null);
+    this.#record(() => changed(before, read()!));
+  }
+
+  /** Records the changes of a write while an event is recorded. */
+  #record(changes: () => Change[]): void {
+    if (this.#recorder.recording()) {
+      this.#recorder.record(changes());
+    }
   }
 
   insertTicket(ticket: NewTicket): Ticket {
     const row = { adhocKey: null, repo: '', number: '', handledAssignmentKey: null, snoozeComment: null, blockers: [], ...ticket };
+    const inserted = { id: insertRow(this.#statements, 'tickets', TICKET, row), ...row };
 
-    return { id: insertLogged(this.#statements, this.#log, 'tickets', TICKET, row), ...row };
+    this.#record(() => ticketAdded(inserted));
+
+    return inserted;
   }
 
   updateTicket(id: number, patch: Partial<NewTicket>): void {
-    updateLogged(this.#statements, this.#log, 'tickets', TICKET, id, patch);
+    updateRow(this.#statements, this.#recorder, 'tickets', TICKET, id, patch, decodeTicket, ticketChanges);
   }
 
   ticket(id: number): Ticket | null {
@@ -506,11 +522,15 @@ export class WorkQueries {
   }
 
   insertWorkItem(item: NewWorkItem): WorkItem {
-    return { id: insertLogged(this.#statements, this.#log, 'workItems', WORK_ITEM, item), ...item };
+    const inserted = { id: insertRow(this.#statements, 'workItems', WORK_ITEM, item), ...item };
+
+    this.#record(() => workItemAdded(inserted));
+
+    return inserted;
   }
 
   updateWorkItem(id: number, patch: Partial<NewWorkItem>): void {
-    updateLogged(this.#statements, this.#log, 'workItems', WORK_ITEM, id, patch);
+    updateRow(this.#statements, this.#recorder, 'workItems', WORK_ITEM, id, patch, decodeWorkItem, workItemChanges);
   }
 
   workItem(id: number): WorkItem | null {
@@ -552,11 +572,15 @@ export class WorkQueries {
   }
 
   insertTriage(triage: NewTriage): Triage {
-    return { id: insertLogged(this.#statements, this.#log, 'triages', TRIAGE, triage), ...triage };
+    const inserted = { id: insertRow(this.#statements, 'triages', TRIAGE, triage), ...triage };
+
+    this.#record(() => triageAdded(inserted));
+
+    return inserted;
   }
 
   updateTriage(id: number, patch: Partial<NewTriage>): void {
-    updateLogged(this.#statements, this.#log, 'triages', TRIAGE, id, patch);
+    updateRow(this.#statements, this.#recorder, 'triages', TRIAGE, id, patch, decodeTriage, triageChanges);
   }
 
   triage(id: number): Triage | null {
@@ -584,12 +608,12 @@ export class WorkQueries {
   }
 
   deleteTriage(id: number): void {
-    const before = (this.#triage.get(id) as StoredRow | undefined) ?? null;
+    const before = this.triage(id);
 
     this.#deleteTriage.run(id);
 
     if (before !== null) {
-      this.#log.write('triages', TRIAGE, 'delete', before, null);
+      this.#record(() => triageDiscarded(before));
     }
   }
 
@@ -612,12 +636,12 @@ export class WorkQueries {
 
   /** Links the ticket's worktree, replacing an earlier link. */
   linkWorktree(worktree: NewWorktree): void {
-    this.#upsert('worktrees', WORKTREE, this.#linkWorktree, this.#findWorktree, worktree, ['ticketId']);
+    this.#upsert('worktrees', WORKTREE, this.#linkWorktree, this.#findWorktree, worktree, ['ticketId'], decodeWorktree, worktreeChanges);
   }
 
   /** Adds a link to the ticket; a link to the same target replaces its label, and stays unmentioned once a session reported it. */
   addLink(link: Omit<Link, 'id'>): void {
-    this.#upsert('links', LINK, this.#addLink, this.#findLink, link, ['ticketId', 'target']);
+    this.#upsert('links', LINK, this.#addLink, this.#findLink, link, ['ticketId', 'target'], decodeLink, linkChanges);
   }
 
   linksFor(ticketId: number): Link[] {
@@ -626,7 +650,7 @@ export class WorkQueries {
 
   /** Adds a paste to the work item; a paste with the same label replaces its file and keeps its place. */
   setPaste(paste: Omit<Paste, 'id'>): void {
-    this.#upsert('pastes', PASTE, this.#setPaste, this.#findPaste, paste, ['workItemId', 'label']);
+    this.#upsert('pastes', PASTE, this.#setPaste, this.#findPaste, paste, ['workItemId', 'label'], decodePaste, (before, after) => pasteChanges(before, after, this.workItem(after.workItemId)!.ticketId));
   }
 
   pastesFor(workItemId: number): Paste[] {

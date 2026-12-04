@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MIGRATIONS, Store } from '../../db/store.js';
 import { Harness, issue, MINUTE } from './flowHarness.js';
-import { legacyDb, withoutApprovalRecords } from '../../db/test/legacyDb.js';
+import { legacyDb, withoutApprovalRecords, loggedHistory } from '../../db/test/legacyDb.js';
 
 function setup() {
   const h = new Harness();
@@ -206,7 +206,7 @@ describe('handled assignments', () => {
       const after = new Harness({ store: open(path) });
       after.now = registeredAt + 30 * MINUTE;
 
-      expect([open7, released8].map((id) => after.store.ticketHistory(id!))).toEqual(history);
+      expect([open7, released8].map((id) => after.store.ticketHistory(id!))).toEqual(history.map((one) => loggedHistory(one!)));
 
       expect([open7, released8, unassigned9].map((id) => after.store.handled.registrations(id!))).toEqual([
         [{ ticketId: open7, key: event.key, at: registeredAt, sessionId, workItemId: reporter, playbook: 'support:defect' }],

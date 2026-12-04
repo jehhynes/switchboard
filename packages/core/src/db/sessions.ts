@@ -3,8 +3,9 @@ import type { DoneCheck, Session, SessionKind, SessionLimit, SessionOutcome, Ses
 import { TURN_STATES } from '../conversation/conversation.js';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, textAs } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
-import { insertLogged, updateLogged } from './work.js';
-import type { ChangeLog } from './work.js';
+import { insertRow, updateRow } from './work.js';
+import { sessionAdded, sessionChanges } from './changes.js';
+import type { ChangeRecorder } from './changes.js';
 
 /** A list stored as comma-separated text; empty text is an empty list. */
 const commaList: Column<string[]> = {
@@ -76,11 +77,11 @@ export function decodeSession(row: StoredRow): Session {
 }
 
 /**
- * Sessions (architecture.md § Store), in the `sessions` table, each row read through `decodeSession`. Their writes go to the activity log; a
+ * Sessions (architecture.md § Store), in the `sessions` table, each row read through `decodeSession`. Their writes record their changes; a
  * session that leaves its turn also ends its states' turn.
  */
 export class SessionQueries {
-  readonly #log: ChangeLog;
+  readonly #recorder: ChangeRecorder;
   readonly #statements: Statements;
   readonly #session: StatementSync;
   readonly #sessionByNativeId: StatementSync;
@@ -93,10 +94,12 @@ export class SessionQueries {
   readonly #doneChecks: StatementSync;
   readonly #startDoneCheck: StatementSync;
   readonly #endDoneCheck: StatementSync;
+  readonly #ticketOf: StatementSync;
 
-  constructor(db: DatabaseSync, log: ChangeLog) {
+  constructor(db: DatabaseSync, recorder: ChangeRecorder) {
     this.#statements = new Statements(db);
-    this.#log = log;
+    this.#recorder = recorder;
+    this.#ticketOf = db.prepare('SELECT ticketId FROM workItems WHERE id = ?');
     this.#session = db.prepare('SELECT * FROM sessions WHERE id = ?');
     this.#sessionByNativeId = db.prepare('SELECT * FROM sessions WHERE nativeSessionId = ? ORDER BY startedAt DESC, rowid DESC LIMIT 1');
     this.#sessionsFor = db.prepare('SELECT * FROM sessions WHERE workItemId = ? ORDER BY startedAt, rowid');
@@ -112,16 +115,24 @@ export class SessionQueries {
   }
 
   insertSession(session: Session): void {
-    insertLogged(this.#statements, this.#log, 'sessions', SESSION, session);
+    insertRow(this.#statements, 'sessions', SESSION, session);
+
+    if (this.#recorder.recording()) {
+      this.#recorder.record(sessionAdded(session, this.#ticketId(session.workItemId)));
+    }
   }
 
-  /** Updates the given fields and logs those that changed; throws when no session has the ID. A session that leaves its turn, by a turn end or its end, ends its states' turn (architecture.md § States). */
+  /** Updates the given fields and records what changed; throws when no session has the ID. A session that leaves its turn, by a turn end or its end, ends its states' turn (architecture.md § States). */
   updateSession(id: string, patch: Partial<Omit<Session, 'id'>>): void {
-    updateLogged(this.#statements, this.#log, 'sessions', SESSION, id, patch);
+    updateRow(this.#statements, this.#recorder, 'sessions', SESSION, id, patch, decodeSession, (before, after) => sessionChanges(before, after, this.#ticketId(after.workItemId)));
 
     if (patch.state !== undefined && !TURN_STATES.includes(patch.state)) {
       this.#endStateTurns.run(id);
     }
+  }
+
+  #ticketId(workItemId: number): number {
+    return number.read(this.#ticketOf.get(workItemId)?.['ticketId'], 'workItems', 'ticketId');
   }
 
   session(id: string): Session | null {

@@ -417,7 +417,7 @@ describe('Code Mode attach and the resume guard (PRD R95)', () => {
 
     const changes = h.store.ticketHistory(1)!.events.flatMap((event) => event.changes);
 
-    expect(changes.some((change) => 'lastTree' in change.fields)).toBe(false);
+    expect(JSON.stringify(changes)).not.toContain('lastTree');
   });
 
   it('does not store a tree for a Claude background session', () => {

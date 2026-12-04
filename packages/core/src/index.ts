@@ -16,6 +16,7 @@ export * from './git/repo.js';
 export * from './settings/settings.js';
 export * from './settings/sections.js';
 export * from './db/store.js';
+export type { Change, ChangeOwner, PlainField } from './db/changes.js';
 export * from './db/access.js';
 export * from './db/pageState.js';
 export * from './db/work.js';

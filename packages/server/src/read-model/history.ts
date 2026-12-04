@@ -1,8 +1,8 @@
 // The History view's model (PRD R59), which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
 // bundle can import it through `@switchboard/server/history`. Events with a typed fact are worded by the fact's formatter (target-architecture.md
-// § 4.3), and so are events logged before facts, or refused, whose type records one now (`loggedFact`); the switches below word the rest, and
-// the changes, from their type, detail and changes.
-import type { ConversationState, HistoryCategory, HistoryChange, HistoryEvent, HistoryFact, HistoryLine, Session, ProviderSessionView, SessionObservation, SessionState, TicketHistory, WaitKind, WorkItemStatus } from '@switchboard/core';
+// § 4.3), and so are events logged before facts, or refused, whose type records one now (`loggedFact`); the switches below word the rest from
+// their type and detail. Each change an event recorded is worded by `changeLines`, and each row an earlier server logged by `loggedLines`.
+import type { Change, ConversationState, HistoryCategory, LoggedChange, HistoryEvent, HistoryFact, HistoryLine, Session, ProviderSessionView, SessionObservation, SessionState, TicketHistory, WaitKind, WorkItemStatus } from '@switchboard/core';
 import { factLine, LOGGED_SERVER_FACTS } from '@switchboard/core/facts';
 import { builtInSource } from '@switchboard/core/builtInSources';
 import { adhocLabel, DONE_WORDS } from '@switchboard/core/group';
@@ -154,11 +154,67 @@ const PLAIN_FACTS: Record<string, HistoryFact['type']> = {
 interface EntrySession {
   /** The entry's work item; null for the ticket's own entry. */
   workItemId: number | null;
-  /** The first change to a session's state, its detail or its copy. */
-  change: HistoryChange | undefined;
+  /** The first logged change to a session's state, its detail or its copy. */
+  change: LoggedChange | undefined;
   /** The session's state after the change, kept from earlier events when the change left it. */
   state: string | undefined;
 }
+
+/** What History reads of one change: one an event recorded, or a row an earlier server logged. */
+interface Shown {
+  /** The store write that made it, counted in the event; a logged row is one write. */
+  write: number;
+  entity: LoggedChange['entity'];
+  workItemId: number | null;
+  sessionId: string | null;
+  /** A work item's status before and after; null when it did not change. */
+  status: [unknown, unknown] | null;
+  /** A session's state before and after; null when it did not change. */
+  state: [unknown, unknown] | null;
+  /** Whether it changed a started session's state, its detail or its copy. */
+  session: boolean;
+  /** A session's short ID before and after; null when it did not change. */
+  shortId: [unknown, unknown] | null;
+  /** Its lines, without the fields in `skip`, or `*` for all but a session's start. */
+  lines: (skip: ReadonlySet<string>) => string[];
+  /** The row an earlier server logged; null for a recorded change. */
+  logged: LoggedChange | null;
+}
+
+/** The row each recorded change is of. */
+const ENTITIES: Record<Exclude<Change['type'], 'field'>, LoggedChange['entity']> = {
+  'ticket-added': 'ticket',
+  assigned: 'ticket',
+  pool: 'ticket',
+  title: 'ticket',
+  blockers: 'ticket',
+  snoozed: 'ticket',
+  handled: 'ticket',
+  'source-id': 'ticket',
+  'work-item-added': 'workItem',
+  status: 'workItem',
+  error: 'workItem',
+  warning: 'workItem',
+  playbook: 'workItem',
+  unassigned: 'workItem',
+  'task-prompt': 'workItem',
+  'session-added': 'session',
+  'session-state': 'session',
+  outcome: 'session',
+  released: 'session',
+  'short-id': 'session',
+  'triage-added': 'triage',
+  'triage-attached': 'triage',
+  'triage-chose': 'triage',
+  'triage-error': 'triage',
+  'triage-discarded': 'triage',
+  'worktree-added': 'worktree',
+  'worktree-moved': 'worktree',
+  'link-added': 'link',
+  'link-renamed': 'link',
+  'paste-added': 'paste',
+  'paste-replaced': 'paste',
+};
 
 /**
  * The fact an event logged before facts, or refused, would record now, from its type and detail, so the fact's formatter words it; null for
@@ -341,14 +397,53 @@ class Builder {
     }
 
     for (const event of history.events) {
-      for (const change of event.changes) {
-        const before = change.fields['shortId']?.[0];
+      for (const change of this.shown(event)) {
+        const before = change.shortId?.[0];
 
         if (change.entity === 'session' && change.sessionId !== null && typeof before === 'string') {
           this.forks.set(change.sessionId, [...(this.forks.get(change.sessionId) ?? []), { eventId: event.id, before }]);
         }
       }
     }
+  }
+
+  /** What History reads of the event's changes: those it recorded, or the rows an earlier server logged. */
+  shown(event: HistoryEvent): Shown[] {
+    return [...event.changes.flatMap((changes, write) => changes.map((change) => this.recorded(change, write))), ...event.logged.map((change, row) => this.logged(change, event.changes.length + row))];
+  }
+
+  recorded(change: Change, write: number): Shown {
+    const entity = change.type === 'field' ? change.entity : ENTITIES[change.type];
+
+    return {
+      write,
+      entity,
+      workItemId: change.workItemId,
+      sessionId: change.sessionId,
+      status: change.type === 'status' ? [change.from, change.to] : change.type === 'work-item-added' ? [null, change.status] : null,
+      state: change.type === 'session-state' ? change.state : change.type === 'session-added' ? [null, change.state] : null,
+      session: change.type === 'session-state' || change.type === 'short-id',
+      shortId: change.type === 'short-id' ? [change.from, change.to] : null,
+      lines: (skip) => this.changeLines(change, skip),
+      logged: null,
+    };
+  }
+
+  logged(change: LoggedChange, write: number): Shown {
+    const { fields } = change;
+
+    return {
+      write,
+      entity: change.entity,
+      workItemId: change.workItemId,
+      sessionId: change.sessionId,
+      status: change.entity === 'workItem' ? (fields['status'] ?? null) : null,
+      state: change.entity === 'session' ? (fields['state'] ?? null) : null,
+      session: change.entity === 'session' && change.op === 'update' && ('state' in fields || 'stateDetail' in fields || 'shortId' in fields),
+      shortId: change.entity === 'session' ? (fields['shortId'] ?? null) : null,
+      lines: (skip) => this.loggedLines(change, skip),
+      logged: change,
+    };
   }
 
   /** The short ID the session had at the event being worded, as its provider shows it. */
@@ -404,8 +499,87 @@ class Builder {
       : [{ label: `Open in ${name}`, icon: 'comment-discussion', title: `Open ${this.sessionName(sessionId)} in ${name}`, open }];
   }
 
-  /** One line per logged field of a change, in plain words; fields in `skip` are already in the entry's text. */
-  changeLines(change: HistoryChange, skip: ReadonlySet<string>): string[] {
+  /** A recorded change's lines, in plain words; fields in `skip` are already in the entry's text, and `*` says all but a session's start. */
+  changeLines(change: Change, skip: ReadonlySet<string>): string[] {
+    const all = skip.has('*');
+    const says = (field: string) => all || skip.has(field);
+
+    switch (change.type) {
+      case 'ticket-added':
+        return all ? [] : [`Switchboard first saw the ticket${change.assigned ? ', assigned to you' : change.pool ? ', in the pool' : ''}`, ...blockerLines([], change.blockers)];
+      case 'work-item-added':
+        return all ? [] : [`Work item created: ${STATUS_WORDS[change.status] ?? change.status}${change.playbook ? `, ${change.playbook}` : ''}`];
+      case 'session-added':
+        return [`${change.kind === 'setup' ? 'Setup' : 'Task'} session starting in ${change.cwd}`];
+      case 'triage-added':
+        return all ? [] : [change.workItemId === null ? 'Pool triage started' : 'Triage started'];
+      case 'worktree-added':
+        return all ? [] : [`Worktree linked: ${change.path}${change.branch ? ` (${change.branch})` : ''}`];
+      case 'link-added':
+        return all ? [] : [`Link added: ${change.label}`];
+      case 'paste-added':
+        return all ? [] : [`Draft added: ${change.label}`];
+      case 'triage-discarded':
+        return ['Pool triage discarded'];
+      case 'handled':
+        return says('handledAssignmentKey') ? [] : [change.key === null ? 'Assignment no longer handled by another session' : 'Assignment already handled by another session'];
+      case 'status':
+        return says('status') ? [] : [change.to === 'done' ? `Done: ${(change.doneReason === null ? undefined : DONE_WORDS[change.doneReason]?.toLowerCase()) ?? 'done'}` : `Status: ${STATUS_WORDS[change.from]} → ${STATUS_WORDS[change.to]}`];
+      case 'error':
+        return says('error') || change.error === null ? [] : [`Error: ${oneLine(change.error)}`];
+      case 'warning':
+        return says('warning') || change.warning === null ? [] : [`Warning: ${oneLine(change.warning)}`];
+      case 'playbook':
+        return says('playbook') ? [] : [change.from === null ? `Playbook: ${str(change.to)}` : `Playbook: ${change.from} → ${str(change.to)}`];
+      case 'unassigned':
+        return says('unassignedAt') ? [] : [change.unassigned ? 'Stopped being yours while a session was active' : 'Assigned to you again'];
+      case 'task-prompt':
+        return says('taskPrompt') || !change.written ? [] : ['Task prompt written'];
+      case 'session-state': {
+        const detail = change.detail !== null && !skip.has('stateDetail') ? change.detail[1] : null;
+
+        return says('state') || change.state === null ? [] : [`${this.sessionName(change.sessionId)}: ${change.state[0]} → ${change.state[1]}${detail ? `, ${oneLine(detail)}` : ''}`];
+      }
+      case 'outcome': {
+        const detail = skip.has('outcomeDetail') ? null : change.detail;
+
+        return says('outcome') || change.outcome?.[1] == null ? [] : [`Outcome: ${change.outcome[1]}${detail ? `, ${oneLine(outcomeText(detail))}` : ''}`];
+      }
+      case 'released':
+        return says('released') || !change.released ? [] : ['Background process released'];
+      case 'triage-attached':
+        return says('workItemId') ? [] : ['Pool triage attached to the work item'];
+      case 'triage-chose':
+        return says('playbook') ? [] : [`Triage chose ${str(change.playbook)}`];
+      case 'triage-error':
+        return says('error') || change.error === null ? [] : [`Triage error: ${oneLine(change.error)}`];
+      case 'assigned':
+        return says('assigned') ? [] : [change.assigned ? 'Assigned to you' : 'No longer assigned to you'];
+      case 'pool':
+        return says('pool') ? [] : [change.pool ? 'Entered the pool' : 'Left the pool'];
+      case 'title':
+        return says('title') ? [] : [`Title: ${change.from} → ${change.to}`];
+      case 'blockers':
+        return says('blockers') ? [] : blockerLines(change.from, change.to);
+      case 'snoozed':
+        return says('snoozed') || change.snoozed === null ? [] : [change.snoozed ? `Snoozed ${change.until === null ? 'indefinitely' : `until ${timeText(change.until)}`}` : 'Snooze ended'];
+      case 'worktree-moved':
+        return says('path') ? [] : [`Worktree: ${change.path}`];
+      case 'link-renamed':
+        return says('label') ? [] : [`Link renamed: ${change.from} → ${change.to}`];
+      case 'paste-replaced':
+        return says('file') ? [] : [`Draft replaced: ${change.file}`];
+      case 'field':
+        return says(change.field) ? [] : [`${change.field}: ${str(change.from) || '—'} → ${str(change.to) || '—'}`];
+      // Shown with the start, fact or event they belong to.
+      case 'short-id':
+      case 'source-id':
+        return [];
+    }
+  }
+
+  /** One line per logged field of a row an earlier server logged, in plain words; fields in `skip` are already in the entry's text. */
+  loggedLines(change: LoggedChange, skip: ReadonlySet<string>): string[] {
     const lines: string[] = [];
     const { fields } = change;
     const value = (field: string) => fields[field]?.[1];
@@ -563,7 +737,7 @@ class Builder {
   }
 
   /** The entry for an event's changes to one work item, or to the ticket when `workItemId` is null. */
-  entry(event: HistoryEvent, changes: HistoryChange[], workItemId: number | null): Entry {
+  entry(event: HistoryEvent, changes: Shown[], workItemId: number | null): Entry {
     this.eventId = event.id;
     const detail = event.detail ?? {};
     const base: Entry = {
@@ -585,25 +759,28 @@ class Builder {
       stage: false,
     };
     const skip = new Set<string>();
-    const sessionChange = changes.find((change) => change.entity === 'session' && change.op === 'update' && ('state' in change.fields || 'stateDetail' in change.fields || 'shortId' in change.fields));
+    const sessionChange = changes.find((change) => change.session);
+    // The session's other changes in the same write: its state, and its copy.
+    const sessionChanges = sessionChange === undefined ? [] : changes.filter((change) => change.write === sessionChange.write);
+    const forked = sessionChanges.some((change) => change.shortId !== null);
     // A question changed alone keeps the session's state: the last one seen, or the marker's.
-    const state = sessionChange === undefined ? undefined : str(sessionChange.fields['state']?.[1] ?? this.states.get(sessionChange.sessionId!) ?? detail['state']);
-    const status = changes.find((change) => change.entity === 'workItem' && 'status' in change.fields)?.fields['status']?.[1];
+    const state = sessionChange === undefined ? undefined : str(sessionChanges.find((change) => change.state !== null)?.state?.[1] ?? this.states.get(sessionChange.sessionId!) ?? detail['state']);
+    const status = changes.find((change) => change.status !== null)?.status?.[1];
     // Work another work item's or ticket's event caused, such as a session the queue started when one ended, is worded from its own changes.
     const other = event.workItemId !== null ? event.workItemId !== workItemId : event.ticketId !== null && event.ticketId !== this.history.ticket.id;
     // The event that ended the reporting work item is about another ticket, so this ticket's entry names only the release (PRD R85).
     const ended = workItemId === null && this.handledEnded(detail);
     const foreign = other && detail['childTicketId'] !== this.history.ticket.id && !ended;
-    const fact = foreign || ended ? null : (event.fact ?? loggedFact(event, detail, this.history.ticket, { workItemId, change: sessionChange, state }));
+    const fact = foreign || ended ? null : (event.fact ?? loggedFact(event, detail, this.history.ticket, { workItemId, change: sessionChange?.logged ?? undefined, state }));
     const entry = ended
       ? { ...base, ...this.handledEndedHeadline(skip) }
       : { ...base, ...(foreign ? { refused: null } : fact !== null ? this.fact(event, fact, workItemId, skip) : this.headline(event, detail, skip)) };
     // The change lines, then any lines the headline added after them.
-    const lines = [...changes.flatMap((change) => this.changeLines(change, skip)), ...entry.lines];
+    const lines = [...changes.flatMap((change) => change.lines(skip)), ...entry.lines];
 
     for (const change of changes) {
-      if (change.entity === 'session' && change.sessionId !== null && 'state' in change.fields) {
-        this.states.set(change.sessionId, str(change.fields['state']![1]));
+      if (change.entity === 'session' && change.sessionId !== null && change.state !== null) {
+        this.states.set(change.sessionId, str(change.state[1]));
       }
     }
 
@@ -624,7 +801,7 @@ class Builder {
       this.stageSessions.set(entry.key, event.sessionId);
     }
 
-    entry.stateChange = (event.type === 'marker' || event.type === 'state-observed' || event.type === 'roster') && changes.length === 1 && sessionChange !== undefined && state !== 'ended' && !('shortId' in sessionChange.fields);
+    entry.stateChange = (event.type === 'marker' || event.type === 'state-observed' || event.type === 'roster') && sessionChange !== undefined && changes.length === sessionChanges.length && state !== 'ended' && !forked;
     entry.tone =
       entry.refused !== null || status === 'failed' || (state === 'failed' && entry.tone !== 'warning')
         ? 'error'
@@ -639,7 +816,7 @@ class Builder {
   }
 
   /** A source's changes belong to the ticket; the server's go with the row they changed, such as a session it started from the queue. */
-  categoryOf(event: HistoryEvent, changes: HistoryChange[]): Category {
+  categoryOf(event: HistoryEvent, changes: Shown[]): Category {
     const entity = changes[0]?.entity;
 
     if (event.actor === 'source') {
@@ -790,28 +967,25 @@ class Builder {
  * Time each work item spent waiting for the operator, from its logged changes: a status that needs them, or a session waiting for an answer.
  * Overlapping waits count once; an open wait runs to `now`. Waits before the log began are unknown.
  */
-function waitingTimes(history: TicketHistory, now: number): Map<number, number> {
+function waitingTimes(history: TicketHistory, builder: Builder, now: number): Map<number, number> {
   const spans = new Map<number, [number, number][]>();
   const open = new Map<string, { workItemId: number; start: number }>();
 
   for (const event of history.events) {
-    for (const change of event.changes) {
-      const status = change.entity === 'workItem' ? change.fields['status'] : undefined;
-      const state = change.entity === 'session' ? change.fields['state'] : undefined;
-
-      if (change.workItemId === null || (status === undefined && state === undefined)) {
+    for (const { workItemId, sessionId, status, state } of builder.shown(event)) {
+      if (workItemId === null || (status === null && state === null)) {
         continue;
       }
 
-      const key = status === undefined ? `s${change.sessionId}` : `w${change.workItemId}`;
-      const waiting = status === undefined ? state![1] === 'waiting' : NEEDS_YOU.has(str(status[1]));
+      const key = status === null ? `s${sessionId}` : `w${workItemId}`;
+      const waiting = status === null ? state![1] === 'waiting' : NEEDS_YOU.has(str(status[1]));
       const started = open.get(key);
 
       if (started !== undefined && !waiting) {
         spans.set(started.workItemId, [...(spans.get(started.workItemId) ?? []), [started.start, event.at]]);
         open.delete(key);
       } else if (started === undefined && waiting) {
-        open.set(key, { workItemId: change.workItemId, start: event.at });
+        open.set(key, { workItemId, start: event.at });
       }
     }
   }
@@ -849,10 +1023,10 @@ export function historyView(history: TicketHistory, now: number, providers: Hist
   const byItem = new Map<number | null, Entry[]>();
 
   for (const event of history.events) {
-    const groups = new Map<number | null, HistoryChange[]>();
+    const groups = new Map<number | null, Shown[]>();
     const owner = (id: number | null) => (id !== null && items.has(id) ? id : null);
 
-    for (const change of event.changes) {
+    for (const change of builder.shown(event)) {
       const key = owner(change.workItemId ?? event.workItemId);
       groups.set(key, [...(groups.get(key) ?? []), change]);
     }
@@ -870,7 +1044,7 @@ export function historyView(history: TicketHistory, now: number, providers: Hist
     byItem.set(item.id, withStates(byItem.get(item.id) ?? [], item.states, item.id, builder));
   }
 
-  const waiting = waitingTimes(history, now);
+  const waiting = waitingTimes(history, builder, now);
   const sections: Section[] = history.workItems.map((item) => {
     // A moved ticket's ad-hoc work item is its first, because an ad-hoc ticket has one (PRD R83).
     const playbook = item.playbook ?? (builtInSource(ticket.source)?.originLabels === true || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? ADHOC_SECTIONS[adhocLabel(item, ticket)] : 'No playbook yet');

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MIGRATIONS, Store } from '../../db/store.js';
-import { legacyDb, withScopeColumns } from '../../db/test/legacyDb.js';
+import { legacyDb, withScopeColumns, loggedHistory } from '../../db/test/legacyDb.js';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
 import { failedAtTriage } from '../../list/group.js';
@@ -188,7 +188,7 @@ describe('sessions', () => {
 
       const after = new Harness({ ...options, store: open(path), sessions: 4 });
 
-      expect([1, 2, 3, 4].map((id) => after.store.ticketHistory(id))).toEqual(history);
+      expect([1, 2, 3, 4].map((id) => after.store.ticketHistory(id))).toEqual(history.map((one) => loggedHistory(one!)));
       expect(after.store.sessions.doneChecks().map((check) => check.sessionId)).toEqual([waiting.session, approval.session]);
       expect([waiting, approval, marked, stopped].map(({ session }) => after.store.sessions.session(session)!.outcomeDetail)).toEqual([null, null, null, MESSAGES.stopped]);
 

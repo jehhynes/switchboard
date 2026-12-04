@@ -13,7 +13,7 @@ import { AccessQueries } from './access.js';
 import { PageStateQueries } from './pageState.js';
 import { SessionQueries } from './sessions.js';
 import { WorkQueries } from './work.js';
-import type { ChangeLog, LoggedColumns } from './work.js';
+import type { Change, ChangeRecorder } from './changes.js';
 
 export const MIGRATIONS = [
   `CREATE TABLE tickets (
@@ -990,44 +990,21 @@ export const MIGRATIONS = [
   CREATE INDEX repliesByOrd ON replies (ord);
   CREATE INDEX statesBySession ON states (sessionId, seq);
   CREATE INDEX statesByWorkItem ON states (workItemId, seq);`,
+  // Each change an event made that History shows, as the write that made it recorded it (PRD R59); `changes` keeps the rows earlier servers
+  // logged. A change belongs to one ticket, so an event that changed several, such as a poll, is found from each.
+  `CREATE TABLE eventChanges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    eventId INTEGER NOT NULL,
+    write INTEGER NOT NULL,
+    ticketId INTEGER NOT NULL,
+    workItemId INTEGER,
+    change TEXT NOT NULL
+  );
+  CREATE INDEX eventChangesByTicket ON eventChanges (ticketId);
+  CREATE INDEX eventChangesByWorkItem ON eventChanges (workItemId);`,
 ];
 
-/** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */
-function loggedValue(table: string, key: string, value: unknown, columns: LoggedColumns): unknown {
-  if (value === null || value === undefined) {
-    return null;
-  }
-
-  if (OMITTED.has(key)) {
-    return true;
-  }
-
-  const column = columns[key];
-  const converted = column === undefined ? value : column.read(value, table, key);
-
-  return typeof converted === 'string' && converted.length > LOGGED_TEXT ? `${converted.slice(0, LOGGED_TEXT)}…` : converted;
-}
-
-/** Logged fields that differ between two stored rows; `before` null for an insert. */
-function diff(table: string, before: StoredRow | null, after: StoredRow, columns: LoggedColumns): Record<string, [unknown, unknown]> {
-  const fields: Record<string, [unknown, unknown]> = {};
-
-  for (const [key, value] of Object.entries(after)) {
-    if (key === 'id' || UNLOGGED[table]!.has(key)) {
-      continue;
-    }
-
-    const old = before === null ? null : (before[key] ?? null);
-
-    if (old !== (value ?? null)) {
-      fields[key] = [loggedValue(table, key, old, columns), loggedValue(table, key, value, columns)];
-    }
-  }
-
-  return fields;
-}
-
-/** Clips the long texts of an event's detail. */
+/** Clips the long texts of an event's detail, fact or change. */
 function loggedDetail(detail: object | null): string | null {
   if (detail === null) {
     return null;
@@ -1056,11 +1033,12 @@ export interface EventRecord {
   detail: Record<string, unknown> | null;
 }
 
-export type ChangeEntity = 'ticket' | 'workItem' | 'session' | 'triage' | 'worktree' | 'link' | 'paste';
-
-/** One row an event wrote. `fields` maps each changed field to its old and new value; an insert's old values are null. */
-export interface HistoryChange {
-  entity: ChangeEntity;
+/**
+ * One row an event wrote, as servers before recorded changes logged it. `fields` maps each changed field to its old and new value; an insert's
+ * old values are null.
+ */
+export interface LoggedChange {
+  entity: 'ticket' | 'workItem' | 'session' | 'triage' | 'worktree' | 'link' | 'paste';
   entityId: string;
   op: 'insert' | 'update' | 'delete';
   workItemId: number | null;
@@ -1073,8 +1051,10 @@ export interface HistoryEvent extends EventRecord {
   refused: string | null;
   /** The fact the event's transition recorded; null for an event logged before facts, or by a transition that records none yet. */
   fact: HistoryFact | null;
-  /** Only the changes to this ticket's rows. */
-  changes: HistoryChange[];
+  /** Only the changes to this ticket's rows, one list for each write that made them. */
+  changes: Change[][];
+  /** Only the rows of this ticket an earlier server logged for the event; empty for an event whose changes are recorded. */
+  logged: LoggedChange[];
 }
 
 /** Everything recorded about a ticket, for History (PRD R59). */
@@ -1098,37 +1078,7 @@ export interface TicketHistory {
   revision: string;
 }
 
-/** Fields that change on every poll or status change; their change alone is not activity, and the event's time already says when. */
-const UNLOGGED: Record<string, ReadonlySet<string>> = {
-  // The snooze event's detail holds its comment (PRD R49).
-  tickets: new Set(['lastPolledAt', 'sortAt', 'arrivedAt', 'snoozeComment']),
-  // The start or pick event's detail holds the guidance (PRD R77).
-  workItems: new Set(['statusAt', 'runStartedAt', 'arrivedAt', 'queuedAt', 'readyAt', 'orderAt', 'guidance', 'reportedPrompt']),
-  // The question report's event names the question; its ID and its clearing are bookkeeping. A fork's nativeSessionId change names what it retired.
-  // The register event names an external session, and its end already shows when it was cleared.
-  // The session-started event names a Code Mode session; its launch and last process tree are bookkeeping (PRD R93, R95).
-  // The register event names a registered session, and the resume that holds it says whether it runs without Code Mode (PRD R81).
-  sessions: new Set(['stateAt', 'turnAt', 'releasing', 'question', 'retiredIds', 'external', 'codeMode', 'launchId', 'lastTree', 'promptless', 'instructionsHash', 'instructionsCompactionId', 'rateLimit', 'registered', 'withoutCodeMode']),
-  triages: new Set(),
-  worktrees: new Set(),
-  links: new Set(['reportedAt']),
-  pastes: new Set(['reportedAt']),
-};
-
-/** Prompts and contexts: the log records that they changed, as `true`, not their text. */
-const OMITTED = new Set(['taskPrompt', 'context']);
-
-const ENTITIES: Record<string, ChangeEntity> = {
-  tickets: 'ticket',
-  workItems: 'workItem',
-  sessions: 'session',
-  triages: 'triage',
-  worktrees: 'worktree',
-  links: 'link',
-  pastes: 'paste',
-};
-
-/** Longest text kept in a logged field or event detail. */
+/** Longest text kept in a recorded change, fact or event detail. */
 const LOGGED_TEXT = 2000;
 
 /** All database access. The server is the only process that opens the database. */
@@ -1150,7 +1100,7 @@ export class Store {
   readonly operations: OperationQueries;
   /** Each schedule's last check (architecture.md § Store). */
   readonly schedules: ScheduleStateQueries;
-  /** The event whose writes are logged; its ID is null until it is stored. */
+  /** The event whose changes are recorded; its ID is null until it is stored. */
   #event: (EventRecord & { id: number | null }) | null = null;
 
   private constructor(db: DatabaseSync) {
@@ -1158,13 +1108,13 @@ export class Store {
     this.access = new AccessQueries(db);
     this.pageState = new PageStateQueries(db);
 
-    const log: ChangeLog = {
-      logging: () => this.#event !== null,
-      write: (table, columns, op, before, after) => this.#log(table, op, before, after, columns),
+    const recorder: ChangeRecorder = {
+      recording: () => this.#event !== null,
+      record: (changes) => this.#record(changes),
     };
 
-    this.work = new WorkQueries(db, log);
-    this.sessions = new SessionQueries(db, log);
+    this.work = new WorkQueries(db, recorder);
+    this.sessions = new SessionQueries(db, recorder);
     this.conversations = new ConversationQueries(db, this.sessions);
     this.handled = new HandledAssignmentQueries(db);
     this.operations = new OperationQueries(db);
@@ -1264,7 +1214,7 @@ export class Store {
     }
   }
 
-  /** Starts logging writes under `record` (PRD R59). An event is stored on its first logged write, or at once with `logWithoutChanges`. */
+  /** Starts recording changes under `record` (PRD R59). An event is stored on its first recorded change, or at once with `logWithoutChanges`. */
   beginEvent(record: EventRecord, { logWithoutChanges = false }: { logWithoutChanges?: boolean } = {}): void {
     this.#event = { ...record, id: null };
 
@@ -1306,7 +1256,7 @@ export class Store {
     }
   }
 
-  /** Whether the current event is stored: it wrote a logged change, or is logged without one. */
+  /** Whether the current event is stored: it recorded a change, or is logged without one. */
   eventLogged(): boolean {
     return this.#event?.id != null;
   }
@@ -1343,41 +1293,19 @@ export class Store {
     }
   }
 
-  /** The ticket, work item and session a row belongs to. */
-  #owner(table: string, row: StoredRow): { ticketId: number; workItemId: number | null; sessionId: string | null } {
-    const ticketOf = (workItemId: unknown) => this.work.workItem(workItemId as number)!.ticketId;
-
-    switch (table) {
-      case 'tickets':
-        return { ticketId: row['id'] as number, workItemId: null, sessionId: null };
-      case 'workItems':
-        return { ticketId: row['ticketId'] as number, workItemId: row['id'] as number, sessionId: null };
-      case 'sessions':
-        return { ticketId: ticketOf(row['workItemId']), workItemId: row['workItemId'] as number, sessionId: row['id'] as string };
-      case 'pastes':
-        return { ticketId: ticketOf(row['workItemId']), workItemId: row['workItemId'] as number, sessionId: null };
-      default:
-        return { ticketId: row['ticketId'] as number, workItemId: (row['workItemId'] as number | undefined) ?? null, sessionId: null };
-    }
-  }
-
-  /** Logs one write of the current event; an update of unlogged fields only is not activity. Rows are as stored, read by the table's `columns`. */
-  #log(table: string, op: HistoryChange['op'], before: StoredRow | null, after: StoredRow | null, columns: LoggedColumns): void {
-    if (this.#event === null) {
+  /** Records changes of the current event; outside an event there is nothing to record. */
+  #record(changes: readonly Change[]): void {
+    if (this.#event === null || changes.length === 0) {
       return;
     }
 
-    const fields = after === null ? {} : diff(table, before, after, columns);
+    const eventId = this.#eventId();
+    const write = (this.#db.prepare('SELECT COALESCE(MAX(write), 0) + 1 AS write FROM eventChanges WHERE eventId = ?').get(eventId) as StoredRow)['write'] as number;
 
-    if (op === 'update' && Object.keys(fields).length === 0) {
-      return;
+    for (const change of changes) {
+      this.#insertRaw('eventChanges', { eventId, write, ticketId: change.ticketId, workItemId: change.workItemId, change: loggedDetail(change) });
+      this.#bump(change.ticketId);
     }
-
-    const row = after ?? before!;
-    const owner = this.#owner(table, row);
-
-    this.#insertRaw('changes', { eventId: this.#eventId(), ...owner, entity: ENTITIES[table]!, entityId: String(row['id']), op, fields: JSON.stringify(fields) });
-    this.#bump(owner.ticketId);
   }
 
   #insertRaw(table: string, values: Record<string, SQLInputValue>): number {
@@ -1394,6 +1322,7 @@ export class Store {
   deleteBareTicket(id: number): void {
     this.work.deleteBareTicket(id);
     this.#db.prepare('DELETE FROM changes WHERE ticketId = ?').run(id);
+    this.#db.prepare('DELETE FROM eventChanges WHERE ticketId = ?').run(id);
     this.#db.prepare('DELETE FROM events WHERE ticketId = ?').run(id);
     this.#db.prepare('DELETE FROM historyRevisions WHERE ticketId = ?').run(id);
   }
@@ -1409,8 +1338,11 @@ export class Store {
       .prepare("DELETE FROM changes WHERE workItemId = :id OR (entity = 'triage' AND CAST(entityId AS INTEGER) IN (SELECT value FROM json_each(:triageIds)))")
       .run({ id, triageIds });
     this.#db
+      .prepare("DELETE FROM eventChanges WHERE workItemId = :id OR json_extract(change, '$.triageId') IN (SELECT value FROM json_each(:triageIds))")
+      .run({ id, triageIds });
+    this.#db
       .prepare(
-        'DELETE FROM events WHERE (workItemId = :id OR json_extract(detail, \'$.triageId\') IN (SELECT value FROM json_each(:triageIds))) AND id NOT IN (SELECT eventId FROM changes)',
+        'DELETE FROM events WHERE (workItemId = :id OR json_extract(detail, \'$.triageId\') IN (SELECT value FROM json_each(:triageIds))) AND id NOT IN (SELECT eventId FROM changes) AND id NOT IN (SELECT eventId FROM eventChanges)',
       )
       .run({ id, triageIds });
 
@@ -1470,24 +1402,35 @@ export class Store {
       // The states the store keeps, oldest first (architecture.md § States).
       states: this.conversations.workItemStates(item.id),
     }));
-    const changes = new Map<number, HistoryChange[]>();
+    const logged = new Map<number, LoggedChange[]>();
 
     for (const row of this.#db.prepare('SELECT * FROM changes WHERE ticketId = ? ORDER BY id').all(ticketId) as StoredRow[]) {
-      const change: HistoryChange = {
-        entity: row['entity'] as ChangeEntity,
+      const change: LoggedChange = {
+        entity: row['entity'] as LoggedChange['entity'],
         entityId: row['entityId'] as string,
-        op: row['op'] as HistoryChange['op'],
+        op: row['op'] as LoggedChange['op'],
         workItemId: row['workItemId'] as number | null,
         sessionId: row['sessionId'] as string | null,
-        fields: JSON.parse(row['fields'] as string) as HistoryChange['fields'],
+        fields: JSON.parse(row['fields'] as string) as LoggedChange['fields'],
       };
 
-      changes.set(row['eventId'] as number, [...(changes.get(row['eventId'] as number) ?? []), change]);
+      logged.set(row['eventId'] as number, [...(logged.get(row['eventId'] as number) ?? []), change]);
+    }
+
+    const changes = new Map<number, Map<number, Change[]>>();
+
+    for (const row of this.#db.prepare('SELECT eventId, write, change FROM eventChanges WHERE ticketId = ? ORDER BY id').all(ticketId) as StoredRow[]) {
+      const writes = changes.get(row['eventId'] as number) ?? new Map<number, Change[]>();
+
+      writes.set(row['write'] as number, [...(writes.get(row['write'] as number) ?? []), JSON.parse(row['change'] as string) as Change]);
+      changes.set(row['eventId'] as number, writes);
     }
 
     const events = (
       this.#db
-        .prepare('SELECT * FROM events WHERE ticketId = :ticketId OR id IN (SELECT eventId FROM changes WHERE ticketId = :ticketId) ORDER BY at, id')
+        .prepare(
+          'SELECT * FROM events WHERE ticketId = :ticketId OR id IN (SELECT eventId FROM changes WHERE ticketId = :ticketId) OR id IN (SELECT eventId FROM eventChanges WHERE ticketId = :ticketId) ORDER BY at, id',
+        )
         .all({ ticketId }) as StoredRow[]
     ).map(
       (row): HistoryEvent => ({
@@ -1501,7 +1444,8 @@ export class Store {
         detail: row['detail'] === null ? null : (JSON.parse(row['detail'] as string) as Record<string, unknown>),
         refused: row['refused'] as string | null,
         fact: row['fact'] === null ? null : (JSON.parse(row['fact'] as string) as HistoryFact),
-        changes: changes.get(row['id'] as number) ?? [],
+        changes: [...(changes.get(row['id'] as number)?.values() ?? [])],
+        logged: logged.get(row['id'] as number) ?? [],
       }),
     );
 

@@ -1,4 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
+import type { Change } from '../changes.js';
+import type { LoggedChange, TicketHistory } from '../store.js';
 
 /**
  * Opens a database file for a test to write an older schema and its rows into, before Store.open upgrades it. Each statement of a
@@ -10,6 +12,110 @@ export function legacyDb(path: string): DatabaseSync {
 
   db.exec('PRAGMA synchronous = OFF; PRAGMA journal_mode = MEMORY');
   return db;
+}
+
+/** A recorded change as the row an earlier server logged for it: the row's entity, ID and operation, and the fields the change names. */
+export function loggedChange(change: Change): LoggedChange {
+  const row = (entity: LoggedChange['entity'], entityId: unknown, op: LoggedChange['op'], fields: LoggedChange['fields']): LoggedChange => ({
+    entity,
+    entityId: String(entityId),
+    op,
+    workItemId: change.workItemId,
+    sessionId: change.sessionId,
+    fields,
+  });
+  const ticket = (fields: LoggedChange['fields']) => row('ticket', change.ticketId, 'update', fields);
+  const item = (fields: LoggedChange['fields']) => row('workItem', change.workItemId, 'update', fields);
+  const session = (fields: LoggedChange['fields']) => row('session', change.sessionId, 'update', fields);
+
+  switch (change.type) {
+    case 'ticket-added':
+      return row('ticket', change.ticketId, 'insert', { assigned: [null, change.assigned], pool: [null, change.pool], blockers: [null, change.blockers] });
+    case 'assigned':
+      return ticket({ assigned: [!change.assigned, change.assigned] });
+    case 'pool':
+      return ticket({ pool: [!change.pool, change.pool] });
+    case 'title':
+      return ticket({ title: [change.from, change.to] });
+    case 'blockers':
+      return ticket({ blockers: [change.from, change.to] });
+    case 'snoozed':
+      return ticket({ ...(change.snoozed === null ? {} : { snoozed: [!change.snoozed, change.snoozed] }), snoozedUntil: [null, change.until] });
+    case 'handled':
+      return ticket({ handledAssignmentKey: [null, change.key] });
+    case 'source-id':
+      return ticket({ sourceId: [null, change.sourceId] });
+    case 'work-item-added':
+      return row('workItem', change.workItemId, 'insert', { status: [null, change.status], playbook: [null, change.playbook] });
+    case 'status':
+      return item({ status: [change.from, change.to], ...(change.doneReason === null ? {} : { doneReason: [null, change.doneReason] }) });
+    case 'error':
+      return item({ error: [null, change.error] });
+    case 'warning':
+      return item({ warning: [null, change.warning] });
+    case 'playbook':
+      return item({ playbook: [change.from, change.to] });
+    case 'unassigned':
+      return item({ unassignedAt: [null, change.unassigned ? 1 : null] });
+    case 'task-prompt':
+      return item({ taskPrompt: [null, change.written ? true : null] });
+    case 'session-added':
+      return row('session', change.sessionId, 'insert', { kind: [null, change.kind], cwd: [null, change.cwd], state: [null, change.state] });
+    case 'session-state':
+      return session({ ...(change.state === null ? {} : { state: change.state }), ...(change.detail === null ? {} : { stateDetail: change.detail }) });
+    case 'outcome':
+      return session({ ...(change.outcome === null ? {} : { outcome: change.outcome }), ...(change.detail === null ? {} : { outcomeDetail: [null, change.detail] }) });
+    case 'released':
+      return session({ released: [!change.released, change.released] });
+    case 'short-id':
+      return session({ shortId: [change.from, change.to] });
+    case 'triage-added':
+      return row('triage', change.triageId, 'insert', {});
+    case 'triage-attached':
+      return row('triage', change.triageId, 'update', { workItemId: [null, change.workItemId] });
+    case 'triage-chose':
+      return row('triage', change.triageId, 'update', { playbook: [null, change.playbook] });
+    case 'triage-error':
+      return row('triage', change.triageId, 'update', { error: [null, change.error] });
+    case 'triage-discarded':
+      return row('triage', change.triageId, 'delete', {});
+    case 'worktree-added':
+      return row('worktree', change.ticketId, 'insert', { path: [null, change.path], branch: [null, change.branch] });
+    case 'worktree-moved':
+      return row('worktree', change.ticketId, 'update', { path: [null, change.path] });
+    case 'link-added':
+      return row('link', change.ticketId, 'insert', { label: [null, change.label] });
+    case 'link-renamed':
+      return row('link', change.ticketId, 'update', { label: [change.from, change.to] });
+    case 'paste-added':
+      return row('paste', change.workItemId, 'insert', { label: [null, change.label] });
+    case 'paste-replaced':
+      return row('paste', change.workItemId, 'update', { file: [null, change.file] });
+    case 'field':
+      return row(change.entity, change.entity === 'ticket' ? change.ticketId : change.entity === 'session' ? change.sessionId : change.workItemId, 'update', { [change.field]: [change.from, change.to] });
+  }
+}
+
+/** A History as an earlier server read it from the same writes: each recorded change as the row it logged. */
+export function loggedHistory(history: TicketHistory): TicketHistory {
+  return { ...history, events: history.events.map((event) => ({ ...event, changes: [], logged: [...event.logged, ...event.changes.flat().map(loggedChange)] })) };
+}
+
+/**
+ * Returns a database the current schema wrote to the schema before events recorded their changes: each recorded change as the row an earlier
+ * server logged for it (`loggedChange`), which migrations before it read, and no `eventChanges` table.
+ */
+export function withoutRecordedChanges(db: DatabaseSync): void {
+  const insert = db.prepare('INSERT INTO changes (eventId, ticketId, workItemId, sessionId, entity, entityId, op, fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+
+  for (const { eventId, change } of db.prepare('SELECT eventId, change FROM eventChanges ORDER BY id').all() as { eventId: number; change: string }[]) {
+    const recorded = JSON.parse(change) as Change;
+    const logged = loggedChange(recorded);
+
+    insert.run(eventId, recorded.ticketId, recorded.workItemId, recorded.sessionId, logged.entity, logged.entityId, logged.op, JSON.stringify(logged.fields));
+  }
+
+  db.exec('DROP TABLE eventChanges;');
 }
 
 /**
@@ -34,9 +140,11 @@ const CASCADING: Readonly<Record<string, 'no action' | 'none'>> = {
 
 /**
  * Returns a database the current schema wrote to the schema before a work item's and a session's rows went with them through foreign keys:
- * each such table rebuilt with its earlier references, keeping its rows, rowids, indexes and AUTOINCREMENT counter.
+ * each such table rebuilt with its earlier references, keeping its rows, rowids, indexes and AUTOINCREMENT counter; and no recorded changes,
+ * which came later.
  */
 export function withoutOwnedCascades(db: DatabaseSync): void {
+  withoutRecordedChanges(db);
   db.exec('PRAGMA foreign_keys = OFF');
 
   for (const [table, before] of Object.entries(CASCADING)) {

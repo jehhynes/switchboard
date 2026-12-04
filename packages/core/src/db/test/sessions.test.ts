@@ -4,7 +4,7 @@ import type { StoredRow } from '../columns.js';
 import type { Session, SessionLimit } from '../../model.js';
 import { decodeSession, SessionQueries } from '../sessions.js';
 import { MIGRATIONS } from '../store.js';
-import type { ChangeLog, LoggedColumns } from '../work.js';
+import type { Change, ChangeRecorder } from '../changes.js';
 
 const LIMIT: SessionLimit = { kind: 'usage', window: 'five_hour', resetsAt: 50, exact: true, cli: false, message: null, since: 10, at: 10, launchId: null, attempts: 1, nextAt: 51 };
 
@@ -98,18 +98,18 @@ describe('decodeSession', () => {
   });
 });
 
-/** A log that records each write it is given, logging while `on` is set. */
-function recordingLog(): ChangeLog & { on: boolean; writes: Array<{ table: string; op: string; before: StoredRow | null; after: StoredRow | null; columns: LoggedColumns }> } {
-  const log = {
+/** A recorder that keeps each change it is given, recording while `on` is set. */
+function recorder(): ChangeRecorder & { on: boolean; changes: Change[] } {
+  const kept = {
     on: true,
-    writes: [] as Array<{ table: string; op: string; before: StoredRow | null; after: StoredRow | null; columns: LoggedColumns }>,
-    logging: () => log.on,
-    write: (table: string, columns: LoggedColumns, op: string, before: StoredRow | null, after: StoredRow | null) => {
-      log.writes.push({ table, op, before, after, columns });
+    changes: [] as Change[],
+    recording: () => kept.on,
+    record: (changes: readonly Change[]) => {
+      kept.changes.push(...changes);
     },
   };
 
-  return log;
+  return kept;
 }
 
 describe('SessionQueries', () => {
@@ -127,7 +127,7 @@ describe('SessionQueries', () => {
   });
 
   it('keeps sessions in a database given only its connection and a log', () => {
-    const sessions = new SessionQueries(db, recordingLog());
+    const sessions = new SessionQueries(db, recorder());
 
     sessions.insertSession(NEW_SESSION);
     sessions.insertSession({ ...NEW_SESSION, id: 's2', workItemId: 2, startedAt: 5 });
@@ -159,26 +159,35 @@ describe('SessionQueries', () => {
     expect(sessions.nativeSessionIds()).toEqual(new Set(['n0', 'n1', 'n2', 'n3']));
   });
 
-  it('logs each session write with its stored row and the columns that read it, and an update only while logging', () => {
-    const log = recordingLog();
+  it("records each session write's changes with the session's work item and ticket, and only while recording", () => {
+    const log = recorder();
     const sessions = new SessionQueries(db, log);
+    const owner = { ticketId: 1, workItemId: 1, sessionId: 's1' };
 
     sessions.insertSession(NEW_SESSION);
-    expect(log.writes).toHaveLength(1);
-    expect(log.writes[0]).toMatchObject({ table: 'sessions', op: 'insert', before: null, after: { id: 's1', released: 0, reports: 'done,link' } });
-    expect(log.writes[0]!.columns['reports']!.read('done,link', 'sessions', 'reports')).toEqual(['done', 'link']);
+    expect(log.changes).toEqual([{ ...owner, type: 'session-added', kind: NEW_SESSION.kind, cwd: NEW_SESSION.cwd, state: NEW_SESSION.state }]);
 
-    sessions.updateSession('s1', { released: true });
-    expect(log.writes[1]).toMatchObject({ table: 'sessions', op: 'update', before: { released: 0 }, after: { released: 1 } });
+    sessions.updateSession('s1', { released: true, state: 'waiting', stateDetail: 'Which branch?', shortId: 'abc', turnAt: 9 });
+    expect(log.changes.slice(1)).toEqual([
+      { ...owner, type: 'short-id', from: NEW_SESSION.shortId, to: 'abc' },
+      { ...owner, type: 'session-state', state: [NEW_SESSION.state, 'waiting'], detail: [NEW_SESSION.stateDetail, 'Which branch?'] },
+      { ...owner, type: 'released', released: true },
+    ]);
+
+    // A detail changed alone keeps the state; a write that changes nothing History shows records nothing.
+    sessions.updateSession('s1', { stateDetail: 'Which file?' });
+    sessions.updateSession('s1', { turnAt: 10, releasing: true });
+    expect(log.changes.slice(4)).toEqual([{ ...owner, type: 'session-state', state: null, detail: ['Which branch?', 'Which file?'] }]);
 
     log.on = false;
     sessions.updateSession('s1', { released: false });
-    expect(log.writes).toHaveLength(2);
+    sessions.insertSession({ ...NEW_SESSION, id: 's2' });
+    expect(log.changes).toHaveLength(5);
     expect(sessions.session('s1')!.released).toBe(false);
   });
 
   it("ends its states' turn when a session leaves its turn, and not while it stays in one", () => {
-    const sessions = new SessionQueries(db, recordingLog());
+    const sessions = new SessionQueries(db, recorder());
     const turnEnded = () => db.prepare("SELECT turnEnded FROM states WHERE id = 'st1'").get()!['turnEnded'];
 
     sessions.insertSession(NEW_SESSION);
@@ -191,14 +200,14 @@ describe('SessionQueries', () => {
   });
 
   it('refuses an update of a session that is not stored, and a field the table has no column for', () => {
-    const sessions = new SessionQueries(db, recordingLog());
+    const sessions = new SessionQueries(db, recorder());
 
     expect(() => sessions.updateSession('s9', { state: 'idle' })).toThrow('No sessions row with id s9.');
     expect(() => sessions.updateSession('s9', { colour: 'red' } as Partial<Session>)).toThrow('The sessions table has no column colour.');
   });
 
   it('fails reading a stored session that does not hold one, rather than returning it', () => {
-    const sessions = new SessionQueries(db, recordingLog());
+    const sessions = new SessionQueries(db, recorder());
 
     sessions.insertSession(NEW_SESSION);
     db.exec("UPDATE sessions SET question = '\"Which branch?\"'");
@@ -207,7 +216,7 @@ describe('SessionQueries', () => {
   });
 
   it.each(['state', 'execution'])('fails reading a stored session whose %s holds a value outside its type, naming the value', (column) => {
-    const sessions = new SessionQueries(db, recordingLog());
+    const sessions = new SessionQueries(db, recorder());
 
     sessions.insertSession(NEW_SESSION);
     db.exec(`UPDATE sessions SET ${column} = 'paused'`);

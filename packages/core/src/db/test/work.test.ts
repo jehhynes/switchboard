@@ -4,7 +4,7 @@ import type { StoredRow } from '../columns.js';
 import { MIGRATIONS } from '../store.js';
 import { decodeApproval, decodeComment, decodeDoneSearchEntry, decodeLink, decodePaste, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../work.js';
 import type { NewTicket, NewWorkItem } from '../../transitions/domain.js';
-import type { ChangeLog, LoggedColumns } from '../work.js';
+import type { Change, ChangeRecorder } from '../changes.js';
 import type { ApprovalState } from '../../model.js';
 
 const TICKET_ROW = {
@@ -230,18 +230,18 @@ describe('work row decoders', () => {
   });
 });
 
-/** A log that records each write it is given, logging while `on` is set. */
-function recordingLog(): ChangeLog & { on: boolean; writes: Array<{ table: string; op: string; before: StoredRow | null; after: StoredRow | null; columns: LoggedColumns }> } {
-  const log = {
+/** A recorder that keeps each change it is given, recording while `on` is set. */
+function recorder(): ChangeRecorder & { on: boolean; changes: Change[] } {
+  const kept = {
     on: true,
-    writes: [] as Array<{ table: string; op: string; before: StoredRow | null; after: StoredRow | null; columns: LoggedColumns }>,
-    logging: () => log.on,
-    write: (table: string, columns: LoggedColumns, op: string, before: StoredRow | null, after: StoredRow | null) => {
-      log.writes.push({ table, op, before, after, columns });
+    changes: [] as Change[],
+    recording: () => kept.on,
+    record: (changes: readonly Change[]) => {
+      kept.changes.push(...changes);
     },
   };
 
-  return log;
+  return kept;
 }
 
 describe('WorkQueries', () => {
@@ -257,7 +257,7 @@ describe('WorkQueries', () => {
   });
 
   it('keeps tickets in a database given only its connection and a log', () => {
-    const work = new WorkQueries(db, recordingLog());
+    const work = new WorkQueries(db, recorder());
     const ticket = work.insertTicket(NEW_TICKET);
 
     work.insertTicket({ ...NEW_TICKET, sourceKey: '8', url: 'https://example.com/acme/app/8', assigned: false, pool: true, sortAt: 1 });
@@ -283,7 +283,7 @@ describe('WorkQueries', () => {
   });
 
   it("finds a schedule's ticket by its name in its own stored source, and lists every ad-hoc key in use (PRD R6, R82, R83)", () => {
-    const work = new WorkQueries(db, recordingLog());
+    const work = new WorkQueries(db, recorder());
     const schedule = work.insertTicket({ ...NEW_TICKET, source: 'schedule', sourceKey: 'nightly', url: '' });
     const moved = work.insertTicket({ ...NEW_TICKET, source: 'adhoc', sourceKey: '4', url: '' });
 
@@ -298,7 +298,7 @@ describe('WorkQueries', () => {
   });
 
   it('keeps work items in a database given only its connection and a log', () => {
-    const work = new WorkQueries(db, recordingLog());
+    const work = new WorkQueries(db, recorder());
     const ticket = work.insertTicket(NEW_TICKET);
     const parent = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
     const child = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, parentId: parent.id, status: 'finished', readyAt: 12 });
@@ -319,8 +319,8 @@ describe('WorkQueries', () => {
     ]);
   });
 
-  it('keeps triages in a database given only its connection, and logs their writes and deletion', () => {
-    const log = recordingLog();
+  it('keeps triages in a database given only its connection, and records their changes and deletion', () => {
+    const log = recorder();
     const work = new WorkQueries(db, log);
     const ticket = work.insertTicket(NEW_TICKET);
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
@@ -328,7 +328,12 @@ describe('WorkQueries', () => {
     const pool = work.insertTriage({ ...base, workItemId: null, startedAt: 5 });
     const attached = work.insertTriage({ ...base, workItemId: item.id, startedAt: 3 });
 
+    expect(log.changes.slice(-2)).toEqual([
+      { ticketId: ticket.id, workItemId: null, sessionId: null, type: 'triage-added', triageId: pool.id },
+      { ticketId: ticket.id, workItemId: item.id, sessionId: null, type: 'triage-added', triageId: attached.id },
+    ]);
     work.updateTriage(attached.id, { endedAt: 4, playbook: 'dev:fix', immediacy: 'URGENT' });
+    expect(log.changes.at(-1)).toEqual({ ticketId: ticket.id, workItemId: item.id, sessionId: null, type: 'triage-chose', triageId: attached.id, playbook: 'dev:fix' });
 
     expect(work.triage(attached.id)).toEqual({ ...attached, endedAt: 4, playbook: 'dev:fix', immediacy: 'URGENT' });
     expect(work.triage(99)).toBeNull();
@@ -337,28 +342,32 @@ describe('WorkQueries', () => {
     expect(work.triagesForTicket(ticket.id).map((one) => one.id)).toEqual([attached.id, pool.id]);
     expect(work.runningTriages().map((one) => one.id)).toEqual([pool.id]);
 
-    log.writes.length = 0;
+    log.changes.length = 0;
     work.deleteTriage(pool.id);
     work.deleteTriage(pool.id);
     expect(work.triage(pool.id)).toBeNull();
-    expect(log.writes).toEqual([expect.objectContaining({ table: 'triages', op: 'delete', before: expect.objectContaining({ id: pool.id, startedAt: 5 }), after: null })]);
+    expect(log.changes).toEqual([{ ticketId: ticket.id, workItemId: null, sessionId: null, type: 'triage-discarded', triageId: pool.id }]);
   });
 
-  it('links the worktree of a ticket in a database given only its connection, logging the first link as an insert and a relink as an update', () => {
-    const log = recordingLog();
+  it('links the worktree of a ticket in a database given only its connection, recording the first link as added and a relink as moved', () => {
+    const log = recorder();
     const work = new WorkQueries(db, log);
     const ticket = work.insertTicket(NEW_TICKET);
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
 
-    log.writes.length = 0;
+    log.changes.length = 0;
     work.linkWorktree({ ticketId: ticket.id, path: 'D:/acme/app-7', branch: 'fix-7', linkedBy: 'convention' });
     work.linkWorktree({ ticketId: ticket.id, path: 'D:/acme/app-7b', branch: null, linkedBy: 'report' });
 
     expect(work.worktreeFor(ticket.id)).toEqual({ id: expect.any(Number), ticketId: ticket.id, path: 'D:/acme/app-7b', branch: null, linkedBy: 'report' });
     expect(work.worktreeFor(99)).toBeNull();
-    expect(log.writes.map((one) => [one.table, one.op, one.before?.['path'] ?? null, one.after?.['path']])).toEqual([
-      ['worktrees', 'insert', null, 'D:/acme/app-7'],
-      ['worktrees', 'update', 'D:/acme/app-7', 'D:/acme/app-7b'],
+    const owner = { ticketId: ticket.id, workItemId: null, sessionId: null };
+
+    expect(log.changes).toEqual([
+      { ...owner, type: 'worktree-added', path: 'D:/acme/app-7', branch: 'fix-7' },
+      { ...owner, type: 'worktree-moved', path: 'D:/acme/app-7b' },
+      { ...owner, type: 'field', entity: 'worktree', field: 'branch', from: 'fix-7', to: null },
+      { ...owner, type: 'field', entity: 'worktree', field: 'linkedBy', from: 'convention', to: 'report' },
     ]);
     expect(work.workItemAtWorktree('d:\\acme\\app-7b\\', 'win32')).toEqual({ id: item.id, title: 'Fix the app' });
     expect(work.workItemAtWorktree('D:/acme/app-7b/', 'linux')).toEqual({ id: item.id, title: 'Fix the app' });
@@ -366,12 +375,12 @@ describe('WorkQueries', () => {
   });
 
   it('keeps links in a database given only its connection: a repeated target replaces its label and stays unmentioned once reported', () => {
-    const log = recordingLog();
+    const log = recorder();
     const work = new WorkQueries(db, log);
     const ticket = work.insertTicket(NEW_TICKET);
     const target = 'https://example.com/acme/app/pull/8';
 
-    log.writes.length = 0;
+    log.changes.length = 0;
     work.addLink({ ticketId: ticket.id, label: 'Mentioned', target, reportedAt: 1, mentioned: true });
     work.addLink({ ticketId: ticket.id, label: 'PR', target, reportedAt: 2, mentioned: false });
     work.addLink({ ticketId: ticket.id, label: 'PR again', target, reportedAt: 3, mentioned: true });
@@ -381,21 +390,22 @@ describe('WorkQueries', () => {
       { id: expect.any(Number), ticketId: ticket.id, label: 'PR again', target, reportedAt: 3, mentioned: false },
       { id: expect.any(Number), ticketId: ticket.id, label: 'Issue', target: 'https://example.com/acme/app/6', reportedAt: 4, mentioned: false },
     ]);
-    expect(log.writes.map((one) => [one.table, one.op, one.after?.['label']])).toEqual([
-      ['links', 'insert', 'Mentioned'],
-      ['links', 'update', 'PR'],
-      ['links', 'update', 'PR again'],
-      ['links', 'insert', 'Issue'],
+    expect(log.changes.map((one) => [one.type, 'label' in one ? one.label : 'to' in one ? one.to : null])).toEqual([
+      ['link-added', 'Mentioned'],
+      ['link-renamed', 'PR'],
+      ['field', false],
+      ['link-renamed', 'PR again'],
+      ['link-added', 'Issue'],
     ]);
   });
 
   it('keeps pastes in a database given only its connection: a repeated label replaces its file and keeps its place', () => {
-    const log = recordingLog();
+    const log = recorder();
     const work = new WorkQueries(db, log);
     const ticket = work.insertTicket(NEW_TICKET);
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
 
-    log.writes.length = 0;
+    log.changes.length = 0;
     work.setPaste({ workItemId: item.id, label: 'Customer reply', file: 'D:/acme/reply-1.md', reportedAt: 1 });
     work.setPaste({ workItemId: item.id, label: 'Note', file: 'D:/acme/note.md', reportedAt: 2 });
     work.setPaste({ workItemId: item.id, label: 'Customer reply', file: 'D:/acme/reply-2.md', reportedAt: 3 });
@@ -404,20 +414,22 @@ describe('WorkQueries', () => {
       ['Customer reply', 'D:/acme/reply-2.md', 3],
       ['Note', 'D:/acme/note.md', 2],
     ]);
-    expect(log.writes.map((one) => [one.table, one.op])).toEqual([
-      ['pastes', 'insert'],
-      ['pastes', 'insert'],
-      ['pastes', 'update'],
+    const owner = { ticketId: ticket.id, workItemId: item.id, sessionId: null };
+
+    expect(log.changes).toEqual([
+      { ...owner, type: 'paste-added', label: 'Customer reply' },
+      { ...owner, type: 'paste-added', label: 'Note' },
+      { ...owner, type: 'paste-replaced', file: 'D:/acme/reply-2.md' },
     ]);
   });
 
   it('keeps comments in a database given only its connection, oldest first and outside the log', () => {
-    const log = recordingLog();
+    const log = recorder();
     const work = new WorkQueries(db, log);
     const ticket = work.insertTicket(NEW_TICKET);
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
 
-    log.writes.length = 0;
+    log.changes.length = 0;
     work.addComment({ workItemId: item.id, at: 5, text: 'Ask Ada first.' });
     work.addComment({ workItemId: item.id, at: 6, text: 'Ben agreed.' });
 
@@ -426,18 +438,18 @@ describe('WorkQueries', () => {
       { id: expect.any(Number), workItemId: item.id, at: 6, text: 'Ben agreed.' },
     ]);
     expect(work.commentsFor(99)).toEqual([]);
-    expect(log.writes).toEqual([]);
+    expect(log.changes).toEqual([]);
   });
 
   it('keeps an approval per work item in a database given only its connection, a newer one replacing it, outside the log', () => {
-    const log = recordingLog();
+    const log = recorder();
     const work = new WorkQueries(db, log);
     const ticket = work.insertTicket(NEW_TICKET);
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
     const other = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
     const approval = { workItemId: item.id, prompt: '/publish', summary: 'Post the reply', draft: 'D:/acme/reply.md', state: 'none' as const };
 
-    log.writes.length = 0;
+    log.changes.length = 0;
     work.setApproval(approval);
     work.setApprovalState(item.id, 'pending');
     expect(work.approval(item.id)).toEqual({ ...approval, state: 'pending' });
@@ -452,11 +464,11 @@ describe('WorkQueries', () => {
     for (const stale of ['gone', 'waiting', 'approved', 'idle']) {
       expect(() => work.setApprovalState(item.id, stale as ApprovalState)).toThrow(/CHECK constraint/);
     }
-    expect(log.writes).toEqual([]);
+    expect(log.changes).toEqual([]);
   });
 
   it('deletes a work item with its triages, pastes, comments and approval, leaving its children no parent, and nothing else of the ticket', () => {
-    const log = recordingLog();
+    const log = recorder();
     const work = new WorkQueries(db, log);
     const ticket = work.insertTicket(NEW_TICKET);
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
@@ -469,7 +481,7 @@ describe('WorkQueries', () => {
     work.addComment({ workItemId: item.id, at: 2, text: 'Ask Ada first.' });
     work.setApproval({ workItemId: item.id, prompt: '/publish', summary: null, draft: null, state: 'pending' });
     work.addLink({ ticketId: ticket.id, label: 'PR', target: 'https://example.com/acme/app/pull/8', reportedAt: 3, mentioned: false });
-    log.writes.length = 0;
+    log.changes.length = 0;
 
     work.deleteWorkItem(item.id);
 
@@ -481,11 +493,11 @@ describe('WorkQueries', () => {
     expect(work.approval(item.id)).toBeNull();
     expect(work.poolTriages(ticket.id).map((one) => one.id)).toEqual([pool.id]);
     expect(work.linksFor(ticket.id)).toHaveLength(1);
-    expect(log.writes).toEqual([]);
+    expect(log.changes).toEqual([]);
   });
 
   it('deletes a bare ticket, and refuses one with a work item, triage, worktree, link or handled assignment, deleting nothing', () => {
-    const work = new WorkQueries(db, recordingLog());
+    const work = new WorkQueries(db, recorder());
     const bare = work.insertTicket(NEW_TICKET);
     const handled = work.insertTicket({ ...NEW_TICKET, sourceKey: '8', handledAssignmentKey: 'a1' });
     const linked = work.insertTicket({ ...NEW_TICKET, sourceKey: '9' });
@@ -500,33 +512,72 @@ describe('WorkQueries', () => {
     expect(work.ticket(bare.id)).toBeNull();
   });
 
-  it('logs each ticket write with its stored row and the columns that read it, and an update only while logging', () => {
-    const log = recordingLog();
+  it("records each ticket write's changes in its columns' order, and only while recording", () => {
+    const log = recorder();
     const work = new WorkQueries(db, log);
     const ticket = work.insertTicket(NEW_TICKET);
+    const owner = { ticketId: ticket.id, workItemId: null, sessionId: null };
+    const blocker = { url: 'https://example.com/acme/app/5', ref: '#5', title: 'Counter' };
 
-    expect(log.writes).toHaveLength(1);
-    expect(log.writes[0]).toMatchObject({ table: 'tickets', op: 'insert', before: null, after: { id: ticket.id, assigned: 1, blockers: '[]' } });
-    expect(log.writes[0]!.columns['assigned']!.read(1, 'tickets', 'assigned')).toBe(true);
+    expect(log.changes).toEqual([{ ...owner, type: 'ticket-added', assigned: true, pool: false, blockers: [] }]);
 
-    work.updateTicket(ticket.id, { assigned: false });
-    expect(log.writes[1]).toMatchObject({ table: 'tickets', op: 'update', before: { assigned: 1 }, after: { assigned: 0 } });
+    work.updateTicket(ticket.id, { assigned: false, pool: true, title: 'Fix the app now', blockers: [blocker], snoozed: true, snoozedUntil: 50, url: 'https://example.com/acme/app/8', lastPolledAt: 6 });
+    expect(log.changes.slice(1)).toEqual([
+      { ...owner, type: 'title', from: 'Fix the app', to: 'Fix the app now' },
+      { ...owner, type: 'field', entity: 'ticket', field: 'url', from: 'https://example.com/acme/app/7', to: 'https://example.com/acme/app/8' },
+      { ...owner, type: 'assigned', assigned: false },
+      { ...owner, type: 'pool', pool: true },
+      { ...owner, type: 'snoozed', snoozed: true, until: 50 },
+      { ...owner, type: 'blockers', from: [], to: [blocker] },
+    ]);
+
+    // The same blockers again, or a poll's time alone, change nothing History shows.
+    work.updateTicket(ticket.id, { blockers: [{ ...blocker }], lastPolledAt: 7, sortAt: 8 });
+    expect(log.changes).toHaveLength(7);
 
     log.on = false;
     work.updateTicket(ticket.id, { assigned: true });
-    expect(log.writes).toHaveLength(2);
+    work.insertTicket({ ...NEW_TICKET, sourceKey: '8' });
+    expect(log.changes).toHaveLength(7);
     expect(work.ticket(ticket.id)!.assigned).toBe(true);
   });
 
+  it("records each work item write's changes, a done status with the reason the same write set", () => {
+    const log = recorder();
+    const work = new WorkQueries(db, log);
+    const ticket = work.insertTicket(NEW_TICKET);
+    const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
+    const owner = { ticketId: ticket.id, workItemId: item.id, sessionId: null };
+
+    work.updateWorkItem(item.id, { status: 'failed', error: 'Bad', statusAt: 11 });
+    work.updateWorkItem(item.id, { status: 'done', doneReason: 'operator', doneAt: 12, error: null, titleOrigin: 'generated' });
+    work.updateWorkItem(item.id, { status: 'unstarted', taskPrompt: 'Fix it', unassignedAt: 13, playbook: 'dev:other', orderAt: 3 });
+    work.updateWorkItem(item.id, { status: 'done' });
+
+    expect(log.changes.slice(1)).toEqual([
+      { ...owner, type: 'work-item-added', status: 'unstarted', playbook: 'dev:fix' },
+      { ...owner, type: 'status', from: 'unstarted', to: 'failed', doneReason: null },
+      { ...owner, type: 'error', error: 'Bad' },
+      { ...owner, type: 'status', from: 'failed', to: 'done', doneReason: 'operator' },
+      { ...owner, type: 'error', error: null },
+      { ...owner, type: 'field', entity: 'workItem', field: 'titleOrigin', from: null, to: 'generated' },
+      { ...owner, type: 'playbook', from: 'dev:fix', to: 'dev:other' },
+      { ...owner, type: 'status', from: 'done', to: 'unstarted', doneReason: null },
+      { ...owner, type: 'task-prompt', written: true },
+      { ...owner, type: 'unassigned', unassigned: true },
+      { ...owner, type: 'status', from: 'unstarted', to: 'done', doneReason: null },
+    ]);
+  });
+
   it('refuses an update of a ticket that is not stored, and a field the table has no column for', () => {
-    const work = new WorkQueries(db, recordingLog());
+    const work = new WorkQueries(db, recorder());
 
     expect(() => work.updateTicket(9, { title: 'Gone' })).toThrow('No tickets row with id 9.');
     expect(() => work.updateTicket(9, { colour: 'red' } as Partial<NewTicket>)).toThrow('The tickets table has no column colour.');
   });
 
   it('refuses an update of a work item that is not stored, and fails reading a stored work item that does not hold one', () => {
-    const work = new WorkQueries(db, recordingLog());
+    const work = new WorkQueries(db, recorder());
     const ticket = work.insertTicket(NEW_TICKET);
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
 
@@ -537,7 +588,7 @@ describe('WorkQueries', () => {
   });
 
   it('fails reading a stored ticket that does not hold one, rather than returning it', () => {
-    const work = new WorkQueries(db, recordingLog());
+    const work = new WorkQueries(db, recorder());
     const ticket = work.insertTicket(NEW_TICKET);
 
     db.exec('UPDATE tickets SET assigned = 2');
@@ -554,7 +605,7 @@ describe('WorkQueries', () => {
     ['worktrees', 'linkedBy'],
     ['approvals', 'state'],
   ])('fails reading a %s row whose %s holds a value outside its type, naming the value', (table, column) => {
-    const work = new WorkQueries(db, recordingLog());
+    const work = new WorkQueries(db, recorder());
     const ticket = work.insertTicket(NEW_TICKET);
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
     const triage = work.insertTriage({ ticketId: ticket.id, workItemId: item.id, context: null, playbook: null, model: null, startedAt: 3, endedAt: null, error: null, immediacy: null, severity: null, focus: null });

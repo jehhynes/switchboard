@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS, MESSAGES, Store, handle, parsePlaybook, reportTools } from '@switchboard/core';
-import type { FlowEvent, HistoryChange, HistoryEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
+import type { Change, FlowEvent, LoggedChange, HistoryEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT } from '@switchboard/claude';
 import { describe, expect, it } from 'vitest';
 import { durationText, historyView, outcomeText, sessionOpen, timeText } from '../history.js';
@@ -299,7 +299,7 @@ describe('History model', () => {
   it('marks reconstructed entries, and opens a session in Claude unless it runs in its background process', () => {
     const run = approvedRun();
     const history = run.history();
-    const fact: HistoryEvent = { id: 0, at: T0 - MINUTE, type: 'reconstructed', actor: 'server', ticketId: 1, workItemId: 1, sessionId: null, detail: { fact: 'stage', stage: 'old stage' }, refused: null, fact: null, changes: [] };
+    const fact: HistoryEvent = { id: 0, at: T0 - MINUTE, type: 'reconstructed', actor: 'server', ticketId: 1, workItemId: 1, sessionId: null, detail: { fact: 'stage', stage: 'old stage' }, refused: null, fact: null, changes: [], logged: [] };
     const view = historyView({ ...history, events: [fact, ...history.events] }, run.now, HISTORY_PROVIDERS);
     const session = history.workItems[0]!.sessions[0]!;
 
@@ -361,8 +361,8 @@ describe('History model', () => {
   it('words every event, report and reconstructed fact, and every logged field', () => {
     const base = approvedRun().history();
     let id = 100;
-    const change = (entity: HistoryChange['entity'], op: HistoryChange['op'], fields: HistoryChange['fields'], patch: Partial<HistoryChange> = {}): HistoryChange => ({ entity, entityId: '1', op, workItemId: 1, sessionId: null, fields, ...patch });
-    const event = (type: string, actor: HistoryEvent['actor'], detail: Record<string, unknown> | null, changes: HistoryChange[] = [], sessionId: string | null = 's1'): HistoryEvent => ({ id: ++id, at: T0, type, actor, ticketId: 1, workItemId: 1, sessionId, detail, refused: null, fact: null, changes });
+    const change = (entity: LoggedChange['entity'], op: LoggedChange['op'], fields: LoggedChange['fields'], patch: Partial<LoggedChange> = {}): LoggedChange => ({ entity, entityId: '1', op, workItemId: 1, sessionId: null, fields, ...patch });
+    const event = (type: string, actor: HistoryEvent['actor'], detail: Record<string, unknown> | null, changes: LoggedChange[] = [], sessionId: string | null = 's1'): HistoryEvent => ({ id: ++id, at: T0, type, actor, ticketId: 1, workItemId: 1, sessionId, detail, refused: null, fact: null, changes: [], logged: changes });
     const cases: [HistoryEvent, Partial<Entry>][] = [
       [event('report', 'session', { kind: 'worktree', path: 'D:/wt/77' }, [change('worktree', 'insert', { path: [null, 'D:/wt/77'] }, { workItemId: null })]), { text: 'Reported the worktree D:/wt/77', lines: [] }],
       [event('report', 'session', { kind: 'done', assigned: true }), { text: 'Reported done, but the ticket is still assigned to you', tone: 'warning' }],
@@ -488,9 +488,173 @@ describe('History model', () => {
     }
   });
 
+  it('words every change an event recorded, leaving out what its headline says', () => {
+    const base = approvedRun().history();
+    let id = 100;
+    const ticket = { ticketId: 1, workItemId: null, sessionId: null };
+    const item = { ticketId: 1, workItemId: 1, sessionId: null };
+    const session = { ticketId: 1, workItemId: 1, sessionId: 's1' };
+    const event = (type: string, changes: Change[], detail: Record<string, unknown> | null = null): HistoryEvent => ({ id: ++id, at: T0, type, actor: 'server', ticketId: null, workItemId: null, sessionId: null, detail, refused: null, fact: null, changes: [changes], logged: [] });
+    const entry = (one: HistoryEvent) => historyView({ ...base, events: [one] }, T0, HISTORY_PROVIDERS).sections[0]!.entries[0]!;
+    const blocker = { url: 'https://github.com/o/r/issues/12', ref: '#12', title: 'A' };
+
+    expect(
+      historyView(
+        {
+          ...base,
+          workItems: [],
+          events: [
+            event('poll', [
+              { ...ticket, type: 'ticket-added', assigned: false, pool: true, blockers: [blocker] },
+              { ...ticket, type: 'assigned', assigned: true },
+              { ...ticket, type: 'pool', pool: false },
+              { ...ticket, type: 'title', from: 'A', to: 'B' },
+              { ...ticket, type: 'field', entity: 'ticket', field: 'url', from: 'https://x/1', to: null },
+              { ...ticket, type: 'blockers', from: [blocker], to: [] },
+              { ...ticket, type: 'snoozed', snoozed: true, until: null },
+              { ...ticket, type: 'snoozed', snoozed: true, until: T0 + MINUTE },
+              { ...ticket, type: 'snoozed', snoozed: null, until: T0 + 2 * MINUTE },
+              { ...ticket, type: 'snoozed', snoozed: false, until: null },
+              { ...ticket, type: 'handled', key: 'I:A' },
+              { ...ticket, type: 'handled', key: null },
+              { ...ticket, type: 'source-id', sourceId: 'task' },
+              { ...ticket, type: 'worktree-added', path: 'D:/wt/77', branch: '77-fix' },
+              { ...ticket, type: 'worktree-moved', path: 'D:/wt/78' },
+              { ...ticket, type: 'field', entity: 'worktree', field: 'branch', from: '77-fix', to: null },
+              { ...ticket, type: 'link-added', label: 'PR' },
+              { ...ticket, type: 'link-renamed', from: 'PR', to: 'Pull request' },
+              { ...ticket, type: 'triage-added', triageId: 3 },
+              { ...ticket, type: 'triage-discarded', triageId: 3 },
+            ]),
+          ],
+        },
+        T0,
+        HISTORY_PROVIDERS,
+      ).sections[0]!.entries[0],
+    ).toMatchObject({
+      text: 'Switchboard first saw the ticket, in the pool',
+      category: 'ticket',
+      lines: [
+        'Blocker: #12',
+        'Assigned to you',
+        'Left the pool',
+        'Title: A → B',
+        'url: https://x/1 → —',
+        'No open blockers',
+        'Snoozed indefinitely',
+        `Snoozed until ${timeText(T0 + MINUTE)}`,
+        'Snooze ended',
+        'Assignment already handled by another session',
+        'Assignment no longer handled by another session',
+        'Worktree linked: D:/wt/77 (77-fix)',
+        'Worktree: D:/wt/78',
+        'branch: 77-fix → —',
+        'Link added: PR',
+        'Link renamed: PR → Pull request',
+        'Pool triage started',
+        'Pool triage discarded',
+      ],
+    });
+    expect(
+      entry(
+        event('tick', [
+          { ...item, type: 'work-item-added', status: 'queued', playbook: 'dev:question' },
+          { ...item, type: 'status', from: 'queued', to: 'running', doneReason: null },
+          { ...item, type: 'playbook', from: null, to: 'dev:question' },
+          { ...item, type: 'playbook', from: 'dev:question', to: 'dev:other' },
+          { ...item, type: 'error', error: 'Bad\n thing' },
+          { ...item, type: 'error', error: null },
+          { ...item, type: 'warning', warning: 'Odd' },
+          { ...item, type: 'unassigned', unassigned: true },
+          { ...item, type: 'unassigned', unassigned: false },
+          { ...item, type: 'task-prompt', written: true },
+          { ...item, type: 'task-prompt', written: false },
+          { ...item, type: 'field', entity: 'workItem', field: 'titleOrigin', from: null, to: 'generated' },
+          { ...item, type: 'paste-added', label: 'Reply' },
+          { ...item, type: 'paste-replaced', file: 'D:/r2.md' },
+          { ...item, type: 'triage-added', triageId: 1 },
+          { ...item, type: 'triage-attached', triageId: 2 },
+          { ...item, type: 'triage-chose', triageId: 1, playbook: 'dev:x' },
+          { ...item, type: 'triage-error', triageId: 1, error: 'Timed out' },
+          { ...item, type: 'status', from: 'running', to: 'done', doneReason: 'operator' },
+          { ...item, type: 'status', from: 'done', to: 'failed', doneReason: null },
+        ]),
+      ),
+    ).toMatchObject({
+      text: 'Work item created: Queued, dev:question',
+      category: 'session',
+      lines: [
+        'Status: Queued → Running',
+        'Playbook: dev:question',
+        'Playbook: dev:question → dev:other',
+        'Error: Bad thing',
+        'Warning: Odd',
+        'Stopped being yours while a session was active',
+        'Assigned to you again',
+        'Task prompt written',
+        'titleOrigin: — → generated',
+        'Draft added: Reply',
+        'Draft replaced: D:/r2.md',
+        'Triage started',
+        'Pool triage attached to the work item',
+        'Triage chose dev:x',
+        'Triage error: Timed out',
+        'Done: marked done',
+        'Status: Done → Failed',
+      ],
+    });
+    expect(
+      entry(
+        event('tick', [
+          { ...session, type: 'session-added', kind: 'setup', cwd: 'D:/git/widgets', state: 'starting' },
+          { ...session, type: 'session-state', state: ['running', 'waiting'], detail: [null, 'Why?'] },
+          { ...session, type: 'session-state', state: ['waiting', 'idle'], detail: null },
+          { ...session, type: 'outcome', outcome: [null, 'stopped'], detail: 'Stopped by you.' },
+          { ...session, type: 'outcome', outcome: null, detail: 'Later.' },
+          { ...session, type: 'released', released: true },
+          { ...session, type: 'released', released: false },
+          { ...session, type: 'short-id', from: null, to: 'abc12345' },
+          { ...session, type: 'field', entity: 'session', field: 'reports', from: ['done'], to: ['done', 'link'] },
+        ]),
+      ),
+    ).toMatchObject({
+      text: 'Setup session starting in D:/git/widgets',
+      lines: ['session abc12345: running → waiting, Why?', 'session abc12345: waiting → idle', 'Outcome: stopped, Stopped by you.', 'Background process released', 'reports: done → done,link'],
+    });
+
+    // A headline that says every field leaves out every line but a session's start; one that says a field leaves out that field's line.
+    const worktree = event('report', [{ ...ticket, type: 'worktree-added', path: 'D:/wt/77', branch: null }, { ...session, type: 'session-added', kind: 'task', cwd: 'D:/wt/77', state: 'starting' }], { kind: 'worktree', path: 'D:/wt/77' });
+    const playbook = event('report', [{ ...item, type: 'playbook', from: 'dev:question', to: 'dev:review' }, { ...item, type: 'status', from: 'running', to: 'queued', doneReason: null }], { kind: 'playbook', playbook: 'dev:review' });
+
+    const sections = historyView({ ...base, events: [worktree] }, T0, HISTORY_PROVIDERS).sections;
+
+    expect(sections.find((section) => section.key === 'ticket')!.entries[0]).toMatchObject({ text: 'Reported the worktree D:/wt/77', lines: [] });
+    expect(sections[0]!.entries[0]).toMatchObject({ text: 'Reported the worktree D:/wt/77', lines: ['Task session starting in D:/wt/77'] });
+    expect(entry(playbook)).toMatchObject({ text: 'Handed the work to dev:review', lines: ['Status: Running → Queued'] });
+  });
+
+  it("collapses a session's state changed alone, and tones an entry by the status or state it changed to", () => {
+    const base = approvedRun().history();
+    const session = { ticketId: 1, workItemId: 1, sessionId: 's1' };
+    // Each list is one store write's changes.
+    const roster = (...changes: Change[][]): Entry =>
+      historyView({ ...base, events: [{ id: 900, at: T0, type: 'roster', actor: 'server', ticketId: null, workItemId: null, sessionId: null, detail: null, refused: null, fact: null, changes, logged: [] }] }, T0, HISTORY_PROVIDERS).sections[0]!.entries[0]!;
+    const idle: Change = { ...session, type: 'session-state', state: ['running', 'idle'], detail: null };
+
+    expect(roster([idle])).toMatchObject({ text: 'session abc12345: running → idle', stateChange: true, tone: null });
+    expect(roster([idle, { ...session, type: 'released', released: true }])).toMatchObject({ stateChange: true });
+    expect(roster([{ ...session, type: 'released', released: true }], [idle])).toMatchObject({ stateChange: false });
+    expect(roster([idle], [{ ...session, workItemId: 1, sessionId: null, type: 'status', from: 'running', to: 'finished', doneReason: null }])).toMatchObject({ stateChange: false, tone: 'accent' });
+    expect(roster([{ ...session, type: 'session-state', state: ['idle', 'ended'], detail: null }])).toMatchObject({ stateChange: false });
+    expect(roster([idle, { ...session, type: 'short-id', from: 'abc12345', to: 'fff00000' }])).toMatchObject({ stateChange: false });
+    expect(roster([{ ...session, type: 'session-state', state: ['running', 'waiting'], detail: [null, 'Why?'] }])).toMatchObject({ tone: 'warning', stateChange: true });
+    expect(roster([{ ...session, type: 'session-state', state: ['running', 'failed'], detail: null }])).toMatchObject({ tone: 'error' });
+    expect(roster([{ ...session, sessionId: null, type: 'status', from: 'running', to: 'blocked', doneReason: null }])).toMatchObject({ tone: 'warning', stateChange: false });
+  });
+
   it('words the ticket section: first sight, assignment, the pool, a title change and snoozes', () => {
     const base = approvedRun().history();
-    const fields = (value: HistoryChange['fields'], op: HistoryChange['op'] = 'update'): HistoryChange => ({ entity: 'ticket', entityId: '1', op, workItemId: null, sessionId: null, fields: value });
+    const fields = (value: LoggedChange['fields'], op: LoggedChange['op'] = 'update'): LoggedChange => ({ entity: 'ticket', entityId: '1', op, workItemId: null, sessionId: null, fields: value });
     const poll: HistoryEvent = {
       id: 500,
       at: T0,
@@ -502,7 +666,8 @@ describe('History model', () => {
       detail: { source: 'github' },
       refused: null,
       fact: null,
-      changes: [fields({ pool: [null, true] }, 'insert'), fields({ assigned: [true, false], pool: [false, true], title: ['A', 'B'] }), fields({ snoozed: [false, true], snoozedUntil: [null, null] }), fields({ snoozed: [true, false] }), fields({ pool: [true, false] })],
+      changes: [],
+      logged: [fields({ pool: [null, true] }, 'insert'), fields({ assigned: [true, false], pool: [false, true], title: ['A', 'B'] }), fields({ snoozed: [false, true], snoozedUntil: [null, null] }), fields({ snoozed: [true, false] }), fields({ pool: [true, false] })],
     };
     const ticket = historyView({ ...base, workItems: [], events: [poll] }, T0, HISTORY_PROVIDERS).sections[0]!;
 
@@ -512,7 +677,7 @@ describe('History model', () => {
 
   it("words the ticket's open blockers: at first sight, as they change, and once none is open (PRD R90)", () => {
     const base = approvedRun().history();
-    const fields = (value: HistoryChange['fields'], op: HistoryChange['op'] = 'update'): HistoryChange => ({ entity: 'ticket', entityId: '1', op, workItemId: null, sessionId: null, fields: value });
+    const fields = (value: LoggedChange['fields'], op: LoggedChange['op'] = 'update'): LoggedChange => ({ entity: 'ticket', entityId: '1', op, workItemId: null, sessionId: null, fields: value });
     const twelve = { url: 'https://github.com/o/r/issues/12', ref: '#12', title: 'A' };
     const docs = { url: 'https://github.com/o/docs/issues/7', ref: 'o/docs#7', title: 'B' };
     const poll: HistoryEvent = {
@@ -526,9 +691,10 @@ describe('History model', () => {
       detail: { source: 'github' },
       refused: null,
       fact: null,
-      changes: [fields({ assigned: [null, true], blockers: [null, [twelve]] }, 'insert'), fields({ blockers: [[twelve], [twelve, docs]] }), fields({ blockers: [[twelve, docs], []] })],
+      changes: [],
+      logged: [fields({ assigned: [null, true], blockers: [null, [twelve]] }, 'insert'), fields({ blockers: [[twelve], [twelve, docs]] }), fields({ blockers: [[twelve, docs], []] })],
     };
-    const unblocked: HistoryEvent = { ...poll, id: 501, changes: [fields({ assigned: [null, true], blockers: [null, []] }, 'insert')] };
+    const unblocked: HistoryEvent = { ...poll, id: 501, logged: [fields({ assigned: [null, true], blockers: [null, []] }, 'insert')] };
 
     expect(historyView({ ...base, workItems: [], events: [poll] }, T0, HISTORY_PROVIDERS).sections[0]!.entries[0]).toMatchObject({
       text: 'Switchboard first saw the ticket, assigned to you',
@@ -564,7 +730,7 @@ describe('History model', () => {
 
   it('keeps the waiting state of a session from before the log began when only its question changes', () => {
     const base = approvedRun().history();
-    const started: HistoryEvent = { id: 1, at: T0, type: 'reconstructed', actor: 'server', ticketId: 1, workItemId: 1, sessionId: 's1', detail: { fact: 'sessionStarted', kind: 'task', state: 'waiting' }, refused: null, fact: null, changes: [] };
+    const started: HistoryEvent = { id: 1, at: T0, type: 'reconstructed', actor: 'server', ticketId: 1, workItemId: 1, sessionId: 's1', detail: { fact: 'sessionStarted', kind: 'task', state: 'waiting' }, refused: null, fact: null, changes: [], logged: [] };
     const asked: HistoryEvent = {
       id: 2,
       at: T0 + MINUTE,
@@ -576,7 +742,8 @@ describe('History model', () => {
       detail: null,
       refused: null,
       fact: null,
-      changes: [{ entity: 'session', entityId: 's1', op: 'update', workItemId: 1, sessionId: 's1', fields: { stateDetail: ['Old?', 'New?'] } }],
+      changes: [],
+      logged: [{ entity: 'session', entityId: 's1', op: 'update', workItemId: 1, sessionId: 's1', fields: { stateDetail: ['Old?', 'New?'] } }],
     };
     const entries = historyView({ ...base, events: [started, asked] }, T0, HISTORY_PROVIDERS).sections[0]!.entries;
 
@@ -596,7 +763,8 @@ describe('History model', () => {
       detail: { reason: 'release' },
       refused: null,
       fact: null,
-      changes: [
+      changes: [],
+      logged: [
         { entity: 'workItem', entityId: '1', op: 'update', workItemId: 1, sessionId: null, fields: { status: ['queued', 'running'] } },
         { entity: 'session', entityId: 's5', op: 'insert', workItemId: 1, sessionId: 's5', fields: { kind: [null, 'task'], cwd: [null, 'D:/git/widgets'], state: [null, 'starting'] } },
       ],

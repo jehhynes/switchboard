@@ -704,9 +704,9 @@ describe('Store', () => {
     store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle' });
     store.endEvent();
 
-    const changes = store.ticketHistory(1)!.events.flatMap((event) => event.changes);
+    const changes = store.ticketHistory(1)!.events.flatMap((event) => event.changes.flat());
 
-    expect(changes.map((change) => Object.keys(change.fields))).toEqual([['state']]);
+    expect(changes.map((change) => change.type)).toEqual(['session-state']);
     store.close();
 
     const reopened = Store.open(path);
@@ -736,10 +736,10 @@ describe('Store', () => {
   it('refuses a database from a newer schema', () => {
     const path = join(dir, 'newer.db');
     const raw = legacyDb(path);
-    raw.exec('PRAGMA user_version = 99');
+    raw.exec(`PRAGMA user_version = ${MIGRATIONS.length + 1}`);
     raw.close();
 
-    expect(() => Store.open(path)).toThrow(`The database is schema version 99, newer than this server supports (${MIGRATIONS.length}).`);
+    expect(() => Store.open(path)).toThrow(`The database is schema version ${MIGRATIONS.length + 1}, newer than this server supports (${MIGRATIONS.length}).`);
   });
 
   it('gives a version 14 work item no parent, and lists the work items a parent created', () => {

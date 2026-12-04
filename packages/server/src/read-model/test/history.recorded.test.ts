@@ -1,4 +1,5 @@
-import type { FlowEvent, HistoryEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
+import { readFileSync } from 'node:fs';
+import type { FlowEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_SETTINGS, MESSAGES, Store, handle, parsePlaybook, reportTools } from '@switchboard/core';
@@ -51,18 +52,14 @@ class Run {
     this.now += MINUTE;
   }
 
-  /** `withoutFacts`: as a server before typed facts logged the same events. */
-  views({ withoutFacts = false }: { withoutFacts?: boolean } = {}): unknown[] {
+  views(): unknown[] {
     const views: unknown[] = [];
 
     for (let id = 1; this.store.ticketHistory(id) !== null; id++) {
       const history = JSON.parse(JSON.stringify(this.store.ticketHistory(id))) as TicketHistory;
-      // Servers before facts kept a poll's handled-assignment releases in its detail.
-      const old = (event: HistoryEvent): HistoryEvent => ({ ...event, fact: null, detail: event.fact?.type === 'handled-released' ? { ...event.detail, assignmentChanges: event.fact.released } : event.detail });
-      const logged = withoutFacts ? { ...history, events: history.events.map(old) } : history;
 
       // The log began when the store was created, at the real time.
-      views.push({ ...historyView(logged, this.now, HISTORY_PROVIDERS), recordedSince: null });
+      views.push({ ...historyView(history, this.now, HISTORY_PROVIDERS), recordedSince: null });
     }
 
     return views;
@@ -448,10 +445,13 @@ describe('History of recorded runs', () => {
   });
 
   it('reads the same for those runs logged before facts', async () => {
-    const old = { withoutFacts: true };
-    const runs = { work: workRun().views(old), approval: approvalRun().views(old), handoff: handoffRun().views(old), triage: triageRun().views(old), pool: poolRun().views(old), handled: handledRun().views(old), doneCheck: doneCheckRun().views(old) };
-    const commands = { session: sessionRun().views(old), adhoc: adhocRun().views(old), schedule: scheduleRun().views(old) };
-    const observations = { observation: observationRun().views(old), handledEnd: handledEndRun().views(old) };
+    // Each run's History as a server before facts and recorded changes logged it: no facts, a poll's handled-assignment releases in its detail,
+    // and each row it wrote as a logged change.
+    const logged = JSON.parse(readFileSync(new URL('./fixtures/history-logged.json', import.meta.url), 'utf8')) as { nows: Record<string, number>; runs: Record<string, TicketHistory[]> };
+    const views = (run: string) => logged.runs[run]!.map((history) => historyView(history, logged.nows[run]!, HISTORY_PROVIDERS));
+    const runs = { work: views('work'), approval: views('approval'), handoff: views('handoff'), triage: views('triage'), pool: views('pool'), handled: views('handled'), doneCheck: views('doneCheck') };
+    const commands = { session: views('session'), adhoc: views('adhoc'), schedule: views('schedule') };
+    const observations = { observation: views('observation'), handledEnd: views('handledEnd') };
 
     await expect(`${JSON.stringify(runs, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-runs.json');
     await expect(`${JSON.stringify(commands, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-commands.json');

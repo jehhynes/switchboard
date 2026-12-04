@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { legacyDb, withHubActor } from './legacyDb.js';
+import { legacyDb, withHubActor, loggedHistory } from './legacyDb.js';
 import { recordRefusal } from '../../transitions/flow.js';
 import { MIGRATIONS, Store } from '../store.js';
 import type { HistoryEvent } from '../store.js';
@@ -11,6 +11,11 @@ import { Harness, MINUTE, T0, issue, settings } from '../../transitions/test/flo
 /** The ticket's logged events as `type/actor`. */
 function types(events: HistoryEvent[]): string[] {
   return events.map((event) => `${event.type}/${event.actor}`);
+}
+
+/** The types of the changes an event recorded, in the order its writes made them. */
+function changes(event: HistoryEvent): string[] {
+  return event.changes.flat().map((change) => change.type);
 }
 
 function history(h: Harness, ticketId = 1) {
@@ -55,29 +60,22 @@ describe('activity log', () => {
       'report/session',
       'approve/operator',
     ]);
-    expect(events[0]!.changes.map((change) => `${change.entity}:${change.op}`)).toEqual(['ticket:insert', 'workItem:insert', 'triage:insert']);
+    expect(changes(events[0]!)).toEqual(['ticket-added', 'work-item-added', 'triage-added']);
     expect(events[1]).toMatchObject({ workItemId: 1, detail: { triageId: 1, playbook: 'dev:question', model: 'claude-sonnet-5' } });
-    // The triage context and task prompt are logged as changed, not by their text.
-    expect(events[1]!.changes.find((change) => change.entity === 'triage')!.fields['context']).toEqual([null, true]);
+    // The triage context and task prompt are recorded as changed, not by their text.
+    expect(JSON.stringify(events[1]!.changes)).not.toContain('"context"');
     expect(events[2]).toMatchObject({ at: T0 + MINUTE, ticketId: 1, workItemId: 1 });
-    expect(events[2]!.changes.map((change) => `${change.entity}:${Object.keys(change.fields).join(',')}`)).toEqual([
-      'workItem:status',
-      'workItem:taskPrompt',
-      'session:workItemId,kind,provider,nativeSessionId,cwd,state,startedAt,released,reports',
-      'workItem:status',
-    ]);
-    expect(events[2]!.changes.find((change) => change.entity === 'workItem' && 'taskPrompt' in change.fields)!.fields['taskPrompt']).toEqual([null, true]);
+    expect(events[2]!.changes.map((write) => write.map((change) => change.type))).toEqual([['status'], ['task-prompt'], ['session-added'], ['status']]);
+    expect(events[2]!.changes.flat().find((change) => change.type === 'task-prompt')).toMatchObject({ workItemId: 1, written: true });
     // A stage sets a state, which the activity log leaves to the report itself.
-    expect(events[4]).toMatchObject({ detail: { kind: 'stage', stage: 'researching' }, changes: [] });
-    expect(events[5]).toMatchObject({ detail: { kind: 'stage', stage: 'researching' }, changes: [] });
-    expect(events[6]!.changes).toEqual([
-      { entity: 'session', entityId: sessionId, op: 'update', workItemId: 1, sessionId, fields: { state: ['running', 'waiting'], stateDetail: [null, 'Which branch?'] } },
-    ]);
+    expect(events[4]).toMatchObject({ detail: { kind: 'stage', stage: 'researching' }, changes: [], logged: [] });
+    expect(events[5]).toMatchObject({ detail: { kind: 'stage', stage: 'researching' }, changes: [], logged: [] });
+    expect(events[6]!.changes).toEqual([[{ type: 'session-state', ticketId: 1, workItemId: 1, sessionId, state: ['running', 'waiting'], detail: [null, 'Which branch?'] }]]);
     // The approval prompt is left out of the report's detail.
     expect(events[8]!.detail).toEqual({ kind: 'approval', summary: 'Post the answer', report: 'D:/draft.md' });
     // The approval is a record outside the log; the report's fact keeps its summary and draft, and the log the status it set.
     expect(events[8]!.fact).toEqual({ type: 'report', report: { kind: 'approval', summary: 'Post the answer', report: 'D:/draft.md' } });
-    expect(events[8]!.changes.map((change) => change.fields)).toEqual([{ status: ['running', 'awaiting-approval'] }]);
+    expect(events[8]!.changes).toEqual([[{ type: 'status', ticketId: 1, workItemId: 1, sessionId: null, from: 'running', to: 'awaiting-approval', doneReason: null }]]);
   });
 
   it('logs nothing for a poll or roster read that changes no logged field', () => {
@@ -104,8 +102,8 @@ describe('activity log', () => {
 
     expect(types(events)).toEqual(['snooze/operator', 'wake/server', 'poll/source']);
     expect(events[0]).toMatchObject({ detail: { until: T0 + 10 * MINUTE } });
-    expect(events[1]!.changes[0]!.fields).toEqual({ snoozed: [true, false], snoozedUntil: [T0 + 10 * MINUTE, null] });
-    expect(events[2]!.changes[0]!.fields).toEqual({ title: ['Issue 1', 'Renamed'] });
+    expect(events[1]!.changes).toEqual([[{ type: 'snoozed', ticketId: 1, workItemId: null, sessionId: null, snoozed: false, until: null }]]);
+    expect(events[2]!.changes).toEqual([[{ type: 'title', ticketId: 1, workItemId: null, sessionId: null, from: 'Issue 1', to: 'Renamed' }]]);
   });
 
   it('logs a refused operator action with its reason, and stores no refusal that names no ticket', () => {
@@ -142,8 +140,8 @@ describe('activity log', () => {
 
     const events = history(h).events.slice(-4);
 
-    expect(events.map((event) => event.changes.map((change) => `${change.entity}:${change.op}`))).toEqual([['link:insert'], [], ['link:update'], ['worktree:insert']]);
-    expect(events[2]!.changes[0]!.fields).toEqual({ label: ['PR', 'Pull request'] });
+    expect(events.map(changes)).toEqual([['link-added'], [], ['link-renamed'], ['worktree-added']]);
+    expect(events[2]!.changes[0]![0]).toMatchObject({ from: 'PR', to: 'Pull request' });
     expect(events[3]).toMatchObject({ type: 'worktree-found', actor: 'server', ticketId: 1, detail: { path: 'D:/wt/1', branch: '1-fix' } });
   });
 
@@ -159,7 +157,7 @@ describe('activity log', () => {
     expect(parent).toMatchObject({ type: 'report', ticketId: 1, detail: { kind: 'task', repo: null, title: null, childTicketId: 2, childRef: '#1', childTitle: 'Fix the flaky test' }, changes: [] });
     expect(parent.detail).not.toHaveProperty('prompt');
     expect(child.map((event) => event.id)).toEqual([parent.id]);
-    expect(child[0]!.changes.map((change) => `${change.entity}:${change.op}`)).toEqual(['ticket:insert', 'workItem:insert']);
+    expect(changes(child[0]!)).toEqual(['ticket-added', 'work-item-added']);
   });
 
   it('removes the activity of a work item deleted when its ticket leaves, including its pool triage, and changes the revision (PRD R10)', () => {
@@ -179,7 +177,7 @@ describe('activity log', () => {
 
     expect(after.revision).not.toBe(before);
     expect(after.workItems).toEqual([]);
-    expect(after.events.flatMap((event) => event.changes.map((change) => change.entity))).toEqual(['ticket', 'ticket', 'ticket']);
+    expect(after.events.flatMap(changes)).toEqual(['ticket-added', 'assigned', 'pool', 'assigned']);
     // The pick names only the ticket, so the operator's request stays though the work item it made is gone.
     expect(types(after.events)).toEqual(['poll/source', 'pick/operator', 'poll/source', 'poll/source']);
   });
@@ -194,7 +192,7 @@ describe('activity log', () => {
 
     expect(h.store.work.workItem(1)).toBeNull();
     expect(history(h).revision).not.toBe(before);
-    expect(history(h).events.flatMap((event) => event.changes.map((change) => change.entity))).toEqual(['ticket', 'ticket']);
+    expect(history(h).events.flatMap(changes)).toEqual(['ticket-added', 'assigned']);
   });
 
   it('records when the log began, and reconstructs the facts older rows still hold on migration', () => {
@@ -260,7 +258,7 @@ describe('activity log', () => {
 
       const store = Store.open(path);
 
-      expect(store.ticketHistory(1)).toEqual(before);
+      expect(store.ticketHistory(1)).toEqual(loggedHistory(before));
       store.close();
 
       const after = legacyDb(path);
