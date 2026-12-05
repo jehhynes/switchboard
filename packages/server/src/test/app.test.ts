@@ -251,6 +251,24 @@ describe('session provider metadata', () => {
     expect(ids).not.toContain('claude-in-codex');
   });
 
+  it('offers Claude no model that settings.json names for it but Codex owns (PRD R122)', async () => {
+    const claude = join(temp.home, 'claude.exe');
+    writeFileSync(claude, '', { mode: 0o755 });
+    writeSettings({
+      sessions: { installHooks: false, claudePath: claude, codexPath: join(temp.home, 'missing', 'codex.exe') },
+      triage: { model: ' gpt-5 ' },
+      playbooks: { 'dev:develop': { description: 'Develop', model: 'gpt-5.1-codex', template: 'Develop.' }, 'dev:review': { description: 'Review', model: 'claude-review', template: 'Review.' } },
+    });
+    const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    closers.push(() => app.close());
+
+    const reply = (await routeOf(app, PROVIDER_LIST.path)({})) as { body: { modelChoices: Record<string, { id: string }[]> } };
+    const ids = reply.body.modelChoices['claude']!.map((one) => one.id);
+
+    expect(ids).toContain('claude-review');
+    expect(ids.filter((id) => id.startsWith('gpt-'))).toEqual([]);
+  });
+
   it('says which providers it looked for when it finds none', async () => {
     writeSettings({ sessions: { installHooks: false, claudePath: join(temp.home, 'missing', 'claude.exe'), codexPath: join(temp.home, 'missing', 'codex.exe') } });
     const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });

@@ -1,4 +1,4 @@
-import type { Exec, FlowEvent, LogLevel, PermissionMode, ProviderDeclaration, ProviderDeclarations, ProviderKind, ProviderValues, RepeatedLog, Session } from '@switchboard/core';
+import type { Exec, FlowEvent, LogLevel, PermissionMode, ProviderDeclaration, ProviderKind, ProviderValues, RepeatedLog, Session } from '@switchboard/core';
 import type { ConversationProvider } from './adapter.js';
 import type { TitleReader } from './fileTail.js';
 
@@ -63,8 +63,6 @@ export interface ProviderPorts<Holder> {
   nodePath(): string;
   /** Whether Install hooks is on. */
   hooks(): boolean;
-  /** The other registered providers, so a provider can tell a model another one owns. */
-  others(): ProviderDeclarations;
   /** Whether the server has finished its startup and not begun to stop; a provider's timers and watches act only then. */
   running(): boolean;
   /** The idle limit after which a session the server keeps is released (`--code-mode-idle-ms`). */
@@ -87,8 +85,6 @@ export interface ProviderPorts<Holder> {
   };
   /** The work item's key, `<source> <source key>`, which the holder lists with a terminal; null for a work item that is gone. */
   workItemKey(workItemId: number): string | null;
-  /** The holder's label for a session's terminal: its name and its native ID. */
-  label(session: Session): string;
   /** What a resume of the session starts with; null when no work item holds it. */
   resumeLaunch(session: Session): ResumeLaunch | null;
   /** The session's report contract and its conversation rules. */

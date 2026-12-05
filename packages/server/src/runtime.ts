@@ -294,12 +294,6 @@ export class Runtime {
     const { store } = this.deps;
     const lanes = this.lanes;
     const latest = (session: Session) => store.sessions.sessionsFor(session.workItemId).at(-1)?.id === session.id;
-    const named = (session: Session): string | null => {
-      const item = store.work.workItem(session.workItemId);
-      const ticket = item === null ? null : store.work.ticket(item.ticketId);
-
-      return item === null || ticket === null ? null : sessionName(session.kind, item, ticket);
-    };
 
     return {
       osHome: this.deps.osHome,
@@ -309,7 +303,6 @@ export class Runtime {
       values: () => providerValues(this.config.settings.sessions, contribution.settings),
       nodePath: () => this.config.settings.sessions.nodePath,
       hooks: () => this.config.settings.sessions.installHooks,
-      others: () => this.deps.providers.filter(([other]) => other !== id),
       running: () => this.started && !this.stopped,
       idleMs: this.deps.codeModeIdleMs ?? IDLE_MS,
       sessions: {
@@ -331,7 +324,6 @@ export class Runtime {
 
         return ticket === null ? null : `${ticket.source} ${ticket.sourceKey}`;
       },
-      label: (session) => `${named(session) ?? 'switchboard'} ${session.nativeSessionId ?? ''}`,
       // What a held session's resume starts with from its work item, as its start had them; null when no work item holds it.
       resumeLaunch: (session) => {
         const item = store.work.workItem(session.workItemId);

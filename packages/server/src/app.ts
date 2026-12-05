@@ -606,8 +606,12 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       const registered = runtime.providers.all();
       const found = await Promise.all(registered.map(([, kind]) => kind.available(providerValues(settings.sessions, kind.settings))));
       const installed = registered.filter((_, index) => found[index]);
-      // The other models settings.json names that may be a provider's: the triage model, and those of the task playbooks run in it.
-      const named = (id: string) => [settings.triage.model, ...[...playbooks.values()].flatMap((one) => (one.kind === 'task' && (one.provider ?? settings.sessions.provider) === id ? [one.model ?? ''] : []))];
+      // The other models settings.json names that may be a provider's: the triage model, and those of the task playbooks run in it, unless
+      // another registered provider owns the model.
+      const named = (id: string) =>
+        [settings.triage.model, ...[...playbooks.values()].flatMap((one) => (one.kind === 'task' && (one.provider ?? settings.sessions.provider) === id ? [one.model ?? ''] : []))].filter(
+          (model) => !registered.some(([other, kind]) => other !== id && kind.ownsModel(model.trim())),
+        );
       const models = await Promise.all(installed.map(([id, kind]) => kind.models(providerValues(settings.sessions, kind.settings), named(id))));
 
       return {

@@ -232,7 +232,7 @@ export interface ProviderKind extends ProviderDeclaration {
   available(settings: ProviderValues): Promise<boolean>;
   /**
    * Its configured model, '' for its CLI's default, and the New session form's choices (PRD R122); `named` holds the other models settings.json
-   * names that may be its own: the triage model and its task playbooks' models.
+   * names that may be its own: the triage model and its task playbooks' models, without those another registered provider owns.
    */
   models(settings: ProviderValues, named: readonly string[]): Promise<{ configured: string; choices: ModelChoice[] }>;
   /** Triage in its CLI (PRD R18). */

@@ -240,7 +240,7 @@ function createCodex(ports: ProviderPorts<HolderLookup>, options: CodexOptions):
     limitFound: (sessionId, limit) => ports.send({ type: 'limit-found', sessionId, limit }),
     now: ports.now,
   });
-  const consoles = new CodexTerminals({ holder: ports.holder, session: sessions.session, label: ports.label, workItemKey: ports.workItemKey, codexPath, codexHome, env, hasTurns: (session) => runner.hasTurns(session.nativeSessionId!), afterEnd: lanes.afterEnd, log: ports.log });
+  const consoles = new CodexTerminals({ holder: ports.holder, session: sessions.session, label: (session) => ports.resumeLaunch(session)?.label ?? `switchboard ${session.nativeSessionId ?? ''}`, workItemKey: ports.workItemKey, codexPath, codexHome, env, hasTurns: (session) => runner.hasTurns(session.nativeSessionId!), afterEnd: lanes.afterEnd, log: ports.log });
   const thread = options.thread ?? runner;
 
   return codexProvider({

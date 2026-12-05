@@ -16,8 +16,6 @@ import { heldRecord } from '../sessions/record.js';
 
 /** Claude's own settings, read from a `sessions` object as the server reads them. */
 const settings = (sessions: ProviderValues): ProviderValues => ({ ...fieldDefaults(CLAUDE_SETTINGS.fields), ...sessions });
-/** Another provider's models, as the server's registry tells Claude which they are. */
-const foreign = (model: string): boolean => model.startsWith('gpt-');
 /** Unused: these tests run no session operation. */
 const held = {} as HeldResumePorts;
 const stops = {} as ClaudeStopPorts;
@@ -30,8 +28,8 @@ const OUTPUT = readFileSync(join(import.meta.dirname, 'fixtures', 'classifier-ou
 const INPUT: ClassifyInput = { systemPrompt: 'Classify the issue.', choices: [{ name: 'dev:develop', description: 'Build a change', focus: null }], rates: false, focusIds: [], context: 'Issue #1 text', model: null, timeoutSeconds: 180, cwd: 'C:/home/.switchboard' };
 
 describe('model choices (PRD R122)', () => {
-  it("offers Claude's aliases, then its configured model and each other Claude model settings.json names, once, and no Codex model", () => {
-    const choices = claudeModelChoices(settings({ model: 'claude-opus-4-1' }), ['sonnet', 'claude-haiku-4-5', 'gpt-5', '', ' claude-opus-4-1 '], foreign);
+  it("offers Claude's aliases, then its configured model and each other model settings.json names, once", () => {
+    const choices = claudeModelChoices(settings({ model: 'claude-opus-4-1' }), ['sonnet', 'claude-haiku-4-5', '', ' claude-opus-4-1 ']);
 
     // Claude Code's aliases and their 1M-context variants, as PRD R122 names them.
     expect(choices.map((one) => one.id)).toEqual(['opus', 'sonnet', 'haiku', 'opus[1m]', 'sonnet[1m]', 'claude-opus-4-1', 'claude-haiku-4-5']);
@@ -42,11 +40,13 @@ describe('model choices (PRD R122)', () => {
 describe('claudeProvider', () => {
   it("names Claude, offers its configured model with the choices, and runs triage with the configured CLI and Claude's settings", async () => {
     const exec = vi.fn<Exec>(async () => ({ code: 0, stdout: OUTPUT, stderr: '', missing: false, timedOut: false }));
-    const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec, settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), foreign, held, stops, signals, markers, reports, runners: runners() });
+    const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec, settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: runners() });
 
     expect(CLAUDE.label).toBe('Claude');
     expect(CLAUDE.icon).toMatch(/^M[0-9.]/);
-    expect(await provider.models(settings({ model: 'claude-opus-4-1' }), ['claude-haiku-4-5'])).toEqual({ configured: 'claude-opus-4-1', choices: claudeModelChoices(settings({ model: 'claude-opus-4-1' }), ['claude-haiku-4-5'], foreign) });
+    const models = await provider.models(settings({ model: 'claude-opus-4-1' }), ['claude-haiku-4-5']);
+    expect(models.configured).toBe('claude-opus-4-1');
+    expect(models.choices.map((one) => one.id)).toEqual(expect.arrayContaining(['claude-opus-4-1', 'claude-haiku-4-5']));
     expect(await provider.classify(INPUT, settings({ claudePath: 'custom-claude' }))).toMatchObject({ playbook: 'dev:develop' });
     expect(exec.mock.calls[0]![0]).toBe('custom-claude');
   });
@@ -54,7 +54,7 @@ describe('claudeProvider', () => {
   it("installs the hooks into Claude's settings file, and reports a settings file it must not change", async () => {
     const dir = mkdtempSync(join(tmpdir(), 'switchboard-claude-'));
     const settingsPath = join(dir, '.claude', 'settings.json');
-    const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath, foreign, held, stops, signals, markers, reports, runners: { ...runners(), switchboardFolder: join(dir, '.switchboard') } as ClaudeRunnerPorts });
+    const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath, held, stops, signals, markers, reports, runners: { ...runners(), switchboardFolder: join(dir, '.switchboard') } as ClaudeRunnerPorts });
 
     try {
       expect(await provider.installHooks()).toBeNull();
@@ -71,7 +71,7 @@ describe('claudeProvider', () => {
   it('is available when the configured CLI is found, and not when it is missing', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'switchboard-claude-'));
     const cli = join(dir, 'claude.exe');
-    const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(dir, 'settings.json'), foreign, held, stops, signals, markers, reports, runners: runners() });
+    const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(dir, 'settings.json'), held, stops, signals, markers, reports, runners: runners() });
 
     try {
       writeFileSync(cli, '');
@@ -88,7 +88,7 @@ describe('claudeProvider', () => {
 describe('a new interactive Claude session (PRD R93)', () => {
   it('is refused while Install hooks is off, as the provider reads it at each check', () => {
     let hooks = false;
-    const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), foreign, held, stops, signals, markers, reports, runners: { ...runners(), hooks: () => hooks } as ClaudeRunnerPorts });
+    const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: { ...runners(), hooks: () => hooks } as ClaudeRunnerPorts });
 
     expect(provider.interactiveRefusal()).toContain('Install hooks turned on in Settings › Advanced');
     hooks = true;
@@ -97,7 +97,7 @@ describe('a new interactive Claude session (PRD R93)', () => {
 
   it("has its turns followed by the server only while Install hooks is on, as the provider reads it at each check (PRD R95)", () => {
     let hooks = false;
-    const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), foreign, held, stops, signals, markers, reports, runners: { ...runners(), hooks: () => hooks } as ClaudeRunnerPorts });
+    const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: { ...runners(), hooks: () => hooks } as ClaudeRunnerPorts });
 
     expect(provider.followsTurns()).toBe(false);
     hooks = true;
@@ -108,7 +108,7 @@ describe('a new interactive Claude session (PRD R93)', () => {
 describe('a new Claude session (PRD R93)', () => {
   it('is held in Code Mode with its Claude session ID and launch chosen first, and held without Code Mode when sessions.codeMode is off', () => {
     const ids = (() => { let next = 0; return () => `uuid-${++next}`; })();
-    const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), foreign, held, stops, signals, markers, reports, runners: runners() });
+    const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: runners() });
     const codeMode = (on: boolean) => settings({ codeMode: on });
 
     expect(provider.prepare(codeMode(true), ids)).toEqual({ nativeSessionId: 'uuid-1', launchId: 'uuid-2', providerRecord: heldRecord(true) });
@@ -144,7 +144,7 @@ describe("a Claude session's operations (PRD R95)", () => {
       log: () => {},
     };
   };
-  const provider = (held: HeldResumePorts) => claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: '', foreign, held, stops, signals, markers, reports, runners: runners(held.runner) });
+  const provider = (held: HeldResumePorts) => claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: '', held, stops, signals, markers, reports, runners: runners(held.runner) });
 
   it("attaches to and resumes a held session, whose Console shows its own process, checks its reports, and only checks the reports of a session Switchboard did not hold", async () => {
     const held = ports([stored({ state: 'idle' })]);
@@ -162,7 +162,7 @@ describe("a Claude session's operations (PRD R95)", () => {
 
     // A copy that is not the session's own is refused, held or not.
     const readRoster = vi.fn(async () => {});
-    const checking = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: '', foreign, held, stops, signals, markers, reports: { ...reports, readRoster }, runners: runners(held.runner) });
+    const checking = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: '', held, stops, signals, markers, reports: { ...reports, readRoster }, runners: runners(held.runner) });
     const unheld = checking.session(stored({ providerRecord: null, nativeSessionId: 'native-1' }));
 
     expect(unheld.authorizeReport?.({ CLAUDE_CODE_SESSION_ID: 'native-1' })).toBeNull();

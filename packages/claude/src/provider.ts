@@ -39,13 +39,13 @@ const ICON =
 
 /**
  * Claude's choices: its aliases, then its configured model and each other model settings.json names (`named`: the triage model and the models of
- * task playbooks run in Claude) that `foreign` does not give to another provider.
+ * task playbooks run in Claude, which no other provider owns).
  */
-export function claudeModelChoices(settings: ProviderValues, named: readonly string[], foreign: (model: string) => boolean): ModelChoice[] {
+export function claudeModelChoices(settings: ProviderValues, named: readonly string[]): ModelChoice[] {
   const ids = [...CLAUDE_ALIASES];
 
   for (const model of [claudeSettings(settings).model, ...named].map((one) => one.trim())) {
-    if (model !== '' && !foreign(model) && !ids.includes(model)) {
+    if (model !== '' && !ids.includes(model)) {
       ids.push(model);
     }
   }
@@ -127,16 +127,15 @@ export interface ClaudeProvider extends ProviderRuntime {
 }
 
 /**
- * Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get, `foreign` whether another
- * registered provider owns a model, `held` the ports that attaching to and resuming its held sessions use, and `stops` those that stopping and
- * releasing its sessions use, `signals` those reading its sessions, markers, transcript limits and the holder's loss use, `markers` those
- * watching and pruning its markers use, `reports` those its report authorization and session-start hook use, `runners` what its Code Mode
- * runner is built from, and `conversation` where its conversation adapter finds Claude's files; each part takes the runner from here.
+ * Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get, `held` the ports that attaching
+ * to and resuming its held sessions use, and `stops` those that stopping and releasing its sessions use, `signals` those reading its sessions,
+ * markers, transcript limits and the holder's loss use, `markers` those watching and pruning its markers use, `reports` those its report
+ * authorization and session-start hook use, `runners` what its Code Mode runner is built from, and `conversation` where its conversation adapter
+ * finds Claude's files; each part takes the runner from here.
  */
 export function claudeProvider(deps: {
   exec: Exec;
   settingsPath: string;
-  foreign: (model: string) => boolean;
   held: Omit<HeldResumePorts, 'runner'>;
   stops: Omit<ClaudeStopPorts, 'held'>;
   signals: Omit<ClaudeSignalPorts, 'held' | 'transcripts'>;
@@ -183,7 +182,7 @@ export function claudeProvider(deps: {
     readMarkers: () => signals.read(),
     titles,
     available: (settings) => onPath(claudeSettings(settings).claudePath),
-    models: async (settings, named) => ({ configured: claudeSettings(settings).model, choices: claudeModelChoices(settings, named, deps.foreign) }),
+    models: async (settings, named) => ({ configured: claudeSettings(settings).model, choices: claudeModelChoices(settings, named) }),
     classify: (input, settings) => classify({ ...input, claudePath: claudeSettings(settings).claudePath, settingsPath: deps.settingsPath }, deps.exec),
     prepare: claudeLaunch,
     conversation: ({ changed, ...ports }) => new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, claudeUsage: usage }, changed),
@@ -238,7 +237,6 @@ function claudePorts(ports: ProviderPorts<HolderLookup>, options: ClaudeOptions)
   return {
     exec: ports.exec,
     settingsPath,
-    foreign: (model) => ports.others().some(([, other]) => other.ownsModel(model)),
     held: { holder: ports.holder, holderRecord: ports.holderRecord, session: sessions.session, launch: ports.resumeLaunch, lanes, hooks: ports.hooks, readRoster: ports.readRoster, guard: ports.guard, send: ports.send, run: (work) => ports.run(RESUMING, work), log: ports.log },
     stops: { session: sessions.session, lanes, idleMs: ports.idleMs, now: ports.now, log: ports.log },
     signals: { started: sessions.started, active: sessions.active, session: sessions.session, repeated: ports.repeated, readRoster: ports.readRoster, onHolderGone: ports.onHolderGone, screen: ports.terminals.screen, send: ports.send, now: ports.now, log: ports.log },
