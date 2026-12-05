@@ -21,7 +21,7 @@
     "packages/core": 1,
     "packages/holder": 0,
     "packages/protocol": 0,
-    "packages/server": 3,
+    "packages/server": 2,
     "packages/web": 5
   }
 }

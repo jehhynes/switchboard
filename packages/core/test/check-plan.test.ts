@@ -100,7 +100,7 @@ describe('checkPlan in this repository', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/holder/src/index.ts']).touched);
 
-    expect([...plan.affected].sort()).toEqual(['@switchboard/claude', '@switchboard/core', '@switchboard/holder', '@switchboard/server', '@switchboard/server-app']);
+    expect([...plan.affected].sort()).toEqual(['@switchboard/claude', '@switchboard/codex', '@switchboard/core', '@switchboard/holder', '@switchboard/server', '@switchboard/server-app']);
   });
 
   it('refuses an unknown workspace', () => {

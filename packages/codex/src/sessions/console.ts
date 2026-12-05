@@ -1,9 +1,9 @@
-import type { LogLevel } from '@switchboard/core';
 import { join } from 'node:path';
-import type { Session } from '@switchboard/core';
+import type { LogLevel, Session } from '@switchboard/core';
 import { cliEnvironment, executableDirOnPath, executableFile } from '@switchboard/core';
 import { HolderError } from '@switchboard/holder';
 import type { HolderLookup } from '@switchboard/holder';
+import { isThread } from '../view.js';
 
 /** The size a Codex terminal starts at; the first console that types resizes it to its own. */
 const COLS = 120;
@@ -40,7 +40,7 @@ export function controlSocket(codexHome: string): string {
 
 /** Why a session can have no Codex terminal, or null: only a live app-server session with a thread can. */
 export function noCodexTerminal(session: Session): string | null {
-  if (session.execution !== 'app-server' || session.nativeSessionId === null) {
+  if (!isThread(session) || session.nativeSessionId === null) {
     return 'This session has no Codex thread.';
   }
 

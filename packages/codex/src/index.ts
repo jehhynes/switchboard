@@ -16,3 +16,4 @@ export * from './view.js';
 export * from './app-server/threadResume.js';
 export * from './app-server/threadStop.js';
 export * from './sessions/terminal.js';
+export * from './sessions/console.js';

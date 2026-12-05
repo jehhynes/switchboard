@@ -3,7 +3,7 @@ import type { HolderAccess, HolderLookup } from '@switchboard/holder';
 import type { Session } from '@switchboard/core';
 import { HolderError } from '@switchboard/holder';
 import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
-import { CodexTerminals, NO_FIRST_TURN, controlSocket, noCodexTerminal } from '../codexTerminal.js';
+import { CodexTerminals, NO_FIRST_TURN, controlSocket, noCodexTerminal } from '../console.js';
 
 const codex = (patch: Partial<Session> = {}): Session =>
   ({ id: 's1', workItemId: 1, kind: 'task', execution: 'app-server', codeMode: false, nativeSessionId: 'thread-1', launchId: 'L1', state: 'idle', released: false, releasing: false, cwd: 'D:/git/widgets', ...patch }) as unknown as Session;
