@@ -92,7 +92,7 @@ export function isStoppableSession(session: ShownSession | null): session is Sho
  * any wait of a session the server holds (PRD R95).
  */
 export function waitsInTerminal(session: ShownSession | null): boolean {
-  return session?.view.waitsOn === 'start-prompt' || session?.view.waitsOn === 'permission' || (session?.view.noMessages === null && session.state === 'waiting');
+  return session?.view.waitsOn === 'start-prompt' || session?.view.waitsOn === 'permission' || (session?.view.held === true && session.state === 'waiting');
 }
 
 /** Character caps for the texts sessions report; the contract asks for less, and a longer text is cut here with its whole in the tooltip. */
@@ -405,7 +405,7 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
 
   // A session Switchboard does not hold, such as one an earlier server ran outside the holder, has nothing to continue; its blocked setup shows the
   // reset until it passes, for Retry.
-  if (session.view.noMessages !== null) {
+  if (!session.view.held) {
     return session.kind !== 'setup' || limit.resetsAt === null || limit.resetsAt <= now || item.status !== 'blocked' ? [] : [{ text: `${limitWord(limit)} · resets ${limitTime(limit.resetsAt, now)}`, title: [...lines, 'Retry setup after the reset.'].join('\n') }];
   }
 

@@ -93,6 +93,15 @@ describe('a new interactive Claude session (PRD R93)', () => {
     hooks = true;
     expect(provider.interactiveRefusal()).toBeNull();
   });
+
+  it("has its turns followed by the server only while Install hooks is on, as the provider reads it at each check (PRD R95)", () => {
+    let hooks = false;
+    const provider = claudeProvider({ exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), foreign, held, stops, signals, markers, reports, runners: { ...runners(), hooks: () => hooks } as ClaudeRunnerPorts });
+
+    expect(provider.followsTurns()).toBe(false);
+    hooks = true;
+    expect(provider.followsTurns()).toBe(true);
+  });
 });
 
 describe('a new Claude session (PRD R93)', () => {

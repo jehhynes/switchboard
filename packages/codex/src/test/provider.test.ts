@@ -145,6 +145,13 @@ describe('a new Codex session (PRD R107)', () => {
     expect(provider.prepare(settings(''), () => 'uuid-1')).toEqual({ launchId: 'uuid-1', fields: { execution: 'app-server' } });
     expect(codexLaunch(() => 'uuid-2')).toEqual({ launchId: 'uuid-2', fields: { execution: 'app-server' } });
   });
+
+  it('starts, and has its turns followed from the app-server, without Switchboard hooks', () => {
+    const provider = codexProvider({ exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners() });
+
+    expect(provider.interactiveRefusal()).toBeNull();
+    expect(provider.followsTurns()).toBe(true);
+  });
 });
 
 describe("a Codex session's operations (PRD R107)", () => {

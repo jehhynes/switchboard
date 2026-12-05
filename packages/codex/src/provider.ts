@@ -170,6 +170,7 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
     reconcile: (sessions) => codexReconcile(sessions, thread),
     // A thread's state comes from the app-server, not from its hooks, so hooks being off refuses nothing.
     interactiveRefusal: () => null,
+    followsTurns: () => true,
     open: () => {},
     close: () => {},
     installHooks: () => installCodexHooks({ codexPath, nodePath, switchboardFolder, codexHome: deps.codexHome, env: deps.env, ...(trust === undefined ? {} : { trust }) }),

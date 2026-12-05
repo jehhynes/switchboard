@@ -195,7 +195,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     (row) => {
       const item = itemOf(row);
       const session = item === null ? null : activeSession(item);
-      const heldStart = session?.state === 'starting' && session.view.noMessages === null;
+      const heldStart = session?.state === 'starting' && session.view.held;
 
       return item === null || (session?.state === 'starting' && !heldStart) ? null : { label: 'Delete', icon: 'trash', group: 'asking', confirm: deleteConfirm(item, heldStart || isStoppableSession(session)) };
     },

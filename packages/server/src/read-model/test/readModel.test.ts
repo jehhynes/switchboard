@@ -454,7 +454,7 @@ describe('readModel', () => {
 
     const { console: _console, ...view } = shown.view;
 
-    return session({ ...patch, view: { ...view, noMessages: 'Not held.', noConsole: 'Not held.' } });
+    return session({ ...patch, view: { ...view, held: false, noMessages: 'Not held.', noConsole: 'Not held.' } });
   };
 
   it("matches the recorded page rows, header, notices, held sessions and the extension's board cards", async () => {

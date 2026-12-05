@@ -32,6 +32,7 @@ export function codexView(session: Session): ProviderSessionView {
     waitsOn: session.state !== 'waiting' ? null : session.stateDetail === PERMISSION_PROMPT ? 'permission' : 'question',
     // The page's cards answer its approvals and questions (PRD R107).
     pending: [],
+    held: appServer,
     noMessages: appServer ? null : NOT_THREAD,
     noConsole: thread ? null : appServer ? 'This Codex session has no thread yet, so it has no console.' : NOT_THREAD,
   };

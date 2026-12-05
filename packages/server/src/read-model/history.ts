@@ -371,7 +371,7 @@ export function sessionOpen(session: Session, shown: ProviderSessionView): Entry
   }
 
   // A session Switchboard never held opens nowhere.
-  return session.nativeSessionId === null || shown.noMessages !== null ? null : { type: 'open', sessionId: session.nativeSessionId, cwd: session.cwd, provider: session.provider, session: session.id, workItemId: session.workItemId };
+  return session.nativeSessionId === null || !shown.held ? null : { type: 'open', sessionId: session.nativeSessionId, cwd: session.cwd, provider: session.provider, session: session.id, workItemId: session.workItemId };
 }
 
 /** A link to open a reported URL or file. */

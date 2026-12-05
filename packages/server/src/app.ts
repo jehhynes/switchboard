@@ -419,7 +419,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       ['codex', runtime.codexTitles],
     ]),
     input,
-    tracked: (session) => runtime.providers.get(session.provider)?.interactiveRefusal() == null,
+    tracked: (session) => runtime.providers.get(session.provider)?.followsTurns() ?? true,
     now: deps.now,
     newId: randomUUID,
     resume: (sessionId) => {

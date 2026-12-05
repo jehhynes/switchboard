@@ -139,8 +139,8 @@ export function stateView(state: ConversationState, session: Session | null, sho
 }
 
 /**
- * `session` as the page's composer and dropdown show it, from `shown`, its provider's view of it; `tracked`: the server follows its turns now, which
- * its provider refuses interactive sessions without, as Claude while Install hooks is off.
+ * `session` as the page's composer and dropdown show it, from `shown`, its provider's view of it; `tracked`: the server follows its turns now
+ * (`ProviderKind.followsTurns`).
  */
 export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, tracked: boolean): Omit<SessionView, 'context'> {
   const state = session.state === 'failed' ? 'idle' : session.state;
@@ -185,7 +185,7 @@ function artifactChange(change: { artifact: Artifact } | { path: string; removed
 function limitOf(session: Session, shown: ProviderSessionView): { until: number; retry: boolean; throttle?: boolean } | null {
   const limit = session.rateLimit;
 
-  if (limit == null || !waitsOnLimit(session) || shown.noMessages !== null) {
+  if (limit == null || !waitsOnLimit(session) || !shown.held) {
     return null;
   }
 
@@ -261,7 +261,7 @@ export interface ConversationServiceDeps {
   /** Each provider's reader of the names its CLI gives sessions, by the provider's ID (architecture.md § Web page, Earlier sessions). */
   titles: ReadonlyMap<string, TitleReader>;
   input: HeldInput;
-  /** Whether the server follows the session's turns now; its provider refuses interactive sessions otherwise (`ProviderKind.interactiveRefusal`). */
+  /** Whether the server follows the session's turns now (`ProviderKind.followsTurns`). */
   tracked(session: Session): boolean;
   now(): number;
   /** Waits between screen reads while a prompt's cursor moves; a timer by default. */

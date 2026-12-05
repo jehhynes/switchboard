@@ -579,6 +579,17 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
     expect(limitTexts(item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'idle' })] }), NOW)).toEqual([]);
   });
 
+  it("reads whether Switchboard holds the session from its view's held fact, not from whether it takes messages", () => {
+    const shown = (held: boolean, noMessages: string | null) => {
+      const stored = session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: limit });
+
+      return item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: limit, view: { ...stored.view, held, noMessages } })] });
+    };
+
+    expect(limitTexts(shown(true, 'Not now.'), NOW)).toHaveLength(1);
+    expect(limitTexts(shown(false, null), NOW)).toEqual([]);
+  });
+
   it('tells the operator to retry a setup blocked at a limit after the reset', () => {
     const setup = item(1, { status: 'blocked', error: SETUP_AT_LIMIT, sessions: [session({ kind: 'setup', provider: 'codex', state: 'ended', released: true, rateLimit: limit })] });
 

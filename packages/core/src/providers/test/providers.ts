@@ -37,6 +37,7 @@ const stubView = (session: Session): ProviderSessionView => ({
   messageResumes: false,
   waitsOn: session.state === 'waiting' ? 'question' : null,
   pending: [],
+  held: true,
   noMessages: null,
   noConsole: null,
 });

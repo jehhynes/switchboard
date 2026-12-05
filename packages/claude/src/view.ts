@@ -27,6 +27,7 @@ export function claudeView(session: Session): ProviderSessionView {
     messageResumes: false,
     waitsOn,
     pending: prompt === null ? [] : [{ shape: 'terminal-prompt', asks: prompt }],
+    held,
     noMessages: held ? null : NOT_HELD,
     noConsole: held ? null : NOT_HELD,
   };

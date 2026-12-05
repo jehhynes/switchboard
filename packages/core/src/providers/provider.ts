@@ -107,10 +107,9 @@ export interface ProviderSessionView {
   waitsOn: WaitKind | null;
   /** What it waits on the operator to answer now. */
   pending: readonly PendingInteraction[];
-  /**
-   * Why the page never sends it a message, such as one Switchboard never held; null for a session Switchboard holds, which it types into, stops
-   * in every active state and continues after a usage limit (PRD R95, R107, R111).
-   */
+  /** Switchboard holds it: it types into it, stops it in every active state and continues it after a usage limit (PRD R95, R107, R111). */
+  held: boolean;
+  /** Why the page never sends it a message, such as one Switchboard never held; null when it takes messages. */
   noMessages: string | null;
   /** Why the page has no console for it; null when it has one. */
   noConsole: string | null;
@@ -143,7 +142,7 @@ export function sessionViewOf(providers: ProviderDeclarations, session: Session)
 
   const unknown = `Switchboard has no provider ${session.provider}, so this session takes no messages here.`;
 
-  return { displayId: session.shortId, messageResumes: false, waitsOn: session.state === 'waiting' ? 'question' : null, pending: [], noMessages: unknown, noConsole: `Switchboard has no provider ${session.provider}, so this session has no console here.` };
+  return { displayId: session.shortId, messageResumes: false, waitsOn: session.state === 'waiting' ? 'question' : null, pending: [], held: false, noMessages: unknown, noConsole: `Switchboard has no provider ${session.provider}, so this session has no console here.` };
 }
 
 /** Why a message or resume cannot reach a session (architecture.md § Typing a message). */
@@ -250,6 +249,8 @@ export interface ProviderKind extends ProviderDeclaration {
   installHooks(): Promise<string | null>;
   /** Why an interactive session cannot start in it now, such as while Install hooks is off; null when it can. */
   interactiveRefusal(): string | null;
+  /** Whether the server follows its sessions' turns now, without which their conversation is read-only, as Claude's while Install hooks is off. */
+  followsTurns(): boolean;
   instructions: ProviderInstructions;
   /**
    * What its session-start hook gives `session`, the session of it the hook's native ID names, again after a compaction or a resume (PRD R23);

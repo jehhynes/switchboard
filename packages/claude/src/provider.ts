@@ -183,6 +183,8 @@ export function claudeProvider(deps: {
       }
     },
     interactiveRefusal: () => (holder.hooks() ? null : NEEDS_HOOKS),
+    // Its turns are read from its hooks' markers (PRD R95).
+    followsTurns: () => holder.hooks(),
     instructions: CLAUDE_INSTRUCTIONS,
     restore: (session, source) => reports.restore(session, source),
   };

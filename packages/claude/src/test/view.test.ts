@@ -14,7 +14,7 @@ function session(patch: Partial<Session> = {}): Session {
 describe("a Claude session's view (PRD R93, R95)", () => {
   it('gives a held session its console with an attach, and takes messages in its terminal, not by resuming', () => {
     expect(claudeView(session())).toEqual({
-      displayId: 'native-1', console: { ...CLAUDE_TERMINAL, attach: { mode: 'Code Mode' } }, messageResumes: false, waitsOn: null, pending: [], noMessages: null, noConsole: null,
+      displayId: 'native-1', console: { ...CLAUDE_TERMINAL, attach: { mode: 'Code Mode' } }, messageResumes: false, waitsOn: null, pending: [], held: true, noMessages: null, noConsole: null,
     });
   });
 
@@ -26,7 +26,7 @@ describe("a Claude session's view (PRD R93, R95)", () => {
     for (const state of ['ended', 'idle'] as const) {
       const view = claudeView(session({ codeMode: false, launchId: null, state }));
 
-      expect(view).toMatchObject({ noMessages: NOT_HELD, noConsole: NOT_HELD, pending: [] });
+      expect(view).toMatchObject({ held: false, noMessages: NOT_HELD, noConsole: NOT_HELD, pending: [] });
       expect(view).not.toHaveProperty('console');
     }
   });

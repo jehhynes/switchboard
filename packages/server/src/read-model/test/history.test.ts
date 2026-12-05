@@ -312,6 +312,9 @@ describe('History model', () => {
     expect(sessionOpen({ ...session, state: 'ended', released: true }, HISTORY_PROVIDERS.view({ ...session, state: 'ended', released: true }))).toBeNull();
     expect(sessionOpen({ ...session, state: 'ended', nativeSessionId: null }, HISTORY_PROVIDERS.view({ ...session, state: 'ended', nativeSessionId: null }))).toBeNull();
     expect(sessionOpen({ ...session, state: 'idle', released: true, releasing: true }, HISTORY_PROVIDERS.view({ ...session, state: 'idle', released: true, releasing: true }))).toBeNull();
+    // Whether it opens follows the view's held fact, not whether the session takes messages.
+    const ended = { ...session, state: 'ended' as const, released: true };
+    expect(sessionOpen(ended, { ...HISTORY_PROVIDERS.view(ended), held: true, noMessages: 'Not now.' })).toMatchObject({ type: 'open', sessionId: ended.nativeSessionId });
   });
 
   it('says a Code Mode session started in Code Mode, and opens it in its attach terminal by its Switchboard session ID in every state (PRD R59, R95)', () => {
