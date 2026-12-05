@@ -1,3 +1,4 @@
+import { BUILT_IN_PROVIDERS } from '../runtime.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
@@ -103,7 +104,7 @@ export function writeSettings(settings: unknown): void {
 
 export async function start(log: (line: string) => void = () => {}) {
   // A settings file the server cannot use leaves the default installHooks on, so the Codex hooks' trust exchange is stubbed too.
-  const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log, deps: { exec: noCli, codex: fakeCodex().codex } });
+  const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, providers: BUILT_IN_PROVIDERS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log, deps: { exec: noCli, codex: fakeCodex().codex } });
   closers.push(() => app.close());
 
   return app;

@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { builtInSource, reportTools, sessionFolderKey, serverBundlePath, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
 import { providerValues, SESSION_ENDED, sessionViewOf, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
-import type { LogLevel, CodeHost, FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
+import type { LogLevel, CodeHost, FlowEvent, ProviderDeclarations, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { Activity } from './activity.js';
 import { DoneSearch } from './read-model/doneSearch.js';
@@ -19,7 +19,7 @@ import { STOP_WORK_MS } from './lifecycle/serve.js';
 import type { ServerApp } from './lifecycle/serve.js';
 import { doneOr, handleArtifact, handleFileRoute, handleRoute, handleUpload } from './routes/http.js';
 import type { PageBrowser, ReplyTo, RouteHandler, RouteReply } from './routes/http.js';
-import { BUILT_IN_PROVIDERS, Runtime } from './runtime.js';
+import { Runtime } from './runtime.js';
 import type { RuntimeDeps } from './runtime.js';
 import { ConversationService, claudePaths } from './conversation/conversation.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
@@ -98,6 +98,8 @@ export interface AppOptions {
   linkKinds: LinkKinds;
   /** The work item actions, in menu order, which the composition root lists. */
   workActions: WorkActions;
+  /** The providers, in registration order, which the composition root lists and gives its snapshot worker too. */
+  providers: ProviderDeclarations;
   /** The folder holding settings.json; the Switchboard folder when left out. */
   configDir?: string;
   log(line: string, level?: LogLevel): void;
@@ -117,13 +119,14 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const store = Store.open(join(switchboardFolder, 'switchboard.db'));
   const activity = new Activity();
   const plugins = new PluginRegistry(options.home, undefined, options.sourcePlugins);
-  const providers = BUILT_IN_PROVIDERS;
+  const providers = options.providers;
   const read = readSettingsText(configDir);
   await plugins.use(filePluginPaths(read, providers) ?? []);
   let config = configOf(read, providers, undefined, store.work.defaultRepositories(), plugins.current);
   const codeHosts = options.codeHosts(() => config.settings.sources);
   const deps: RuntimeDeps = {
     home: options.home,
+    providers,
     configDir,
     store,
     exec: spawnExec,
@@ -208,7 +211,16 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
   readRemote(config.settings.web);
 
-  const runtime = new Runtime(deps, config);
+  let runtime: Runtime;
+
+  try {
+    runtime = new Runtime(deps, config);
+  } catch (error) {
+    // Nothing started yet holds the store, such as a provider the root declares that the runtime cannot build.
+    store.close();
+    throw error;
+  }
+
   const launch = options.launch ?? launcher();
   const notifier = systemNotifier(deps.log);
   const claudeRoot = dirname(deps.claudeSettings).replaceAll('\\', '/');

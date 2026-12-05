@@ -29,7 +29,7 @@ const REPORT_TOOLS = reportTools();
  * the copy that runs the command.
  */
 function callerEnvironment(): Record<string, string> {
-  const names = BUILT_IN_PROVIDERS.flatMap(([, provider]) => provider.environment ?? []);
+  const names = PROVIDERS.flatMap(([, provider]) => provider.environment ?? []);
 
   return Object.fromEntries(names.flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : [])));
 }
@@ -740,7 +740,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   const configDir = loaded.dir;
-  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, home, configDir, log, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: (sources) => [githubCodeHost(sources)], ...(codeModeIdle === null ? {} : { codeModeIdleMs: Number(codeModeIdle) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
+  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, providers: PROVIDERS, home, configDir, log, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: (sources) => [githubCodeHost(sources)], ...(codeModeIdle === null ? {} : { codeModeIdleMs: Number(codeModeIdle) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
 
   if ('existing' in result) {
     log(`server: a second start found the server already running on port ${result.existing.port}; it exited`, 'debug');
@@ -797,10 +797,12 @@ dropColourOverrides(process.env);
 const LINK_KINDS = linkKindRegistry(githubLinkKinds);
 // The work item actions, in menu order, for the server and its snapshot worker.
 const WORK_ACTIONS = workActionRegistry(BUILT_IN_ACTIONS);
+// The providers, in registration order, for the server and its snapshot worker.
+const PROVIDERS = BUILT_IN_PROVIDERS;
 
 // The server runs its own bundle again as its snapshot worker (architecture.md § Server lifecycle).
 if (isSnapshotWorker()) {
-  runSnapshotWorker(BUILT_IN_PROVIDERS, LINK_KINDS, WORK_ACTIONS);
+  runSnapshotWorker(PROVIDERS, LINK_KINDS, WORK_ACTIONS);
 } else {
   void main(process.argv.slice(2))
     .then((code) => {

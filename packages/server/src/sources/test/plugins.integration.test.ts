@@ -1,3 +1,4 @@
+import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -49,6 +50,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
   const app = await createServerApp({
     linkKinds: LINK_KINDS,
     workActions: WORK_ACTIONS,
+    providers: BUILT_IN_PROVIDERS,
     codeHosts: () => [],
     home: temp.home, sourcePlugins: [], log: () => {},
     deps: {

@@ -398,6 +398,7 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
   const runtime = new Runtime(
     {
       home: home,
+      providers: BUILT_IN_PROVIDERS,
       store,
       exec: cli.exec,
       git: cli.git,

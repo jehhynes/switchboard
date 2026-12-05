@@ -1,3 +1,4 @@
+import { BUILT_IN_PROVIDERS } from '../runtime.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -29,7 +30,7 @@ describe('stopping the server', () => {
       close.call(this);
     });
 
-    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, snapshotWorker: WORKER });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, providers: BUILT_IN_PROVIDERS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, snapshotWorker: WORKER });
 
     // A change asks the worker for a build, which is still running when the stop begins.
     app.runtime.send({ type: 'adhoc', prompt: 'Build it', repoRoot: 'D:/scratch', start: false });

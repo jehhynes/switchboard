@@ -56,6 +56,8 @@ export const BUILT_IN_PROVIDERS: ProviderDeclarations = [
 export interface RuntimeDeps {
   /** The operator's home directory; the Switchboard folder is `<home>/.switchboard`. */
   home: string;
+  /** The providers the composition root registers, in order, which the snapshot worker takes too; each must be one the runtime builds. */
+  providers: ProviderDeclarations;
   /** The folder holding settings.json. */
   configDir: string;
   store: Store;
@@ -294,8 +296,21 @@ export class Runtime {
     const runners = { claudePath, nodePath, switchboardFolder: this.switchboardFolder, hooks, holder: (start: boolean) => this.holder.find(start), workItemKey: (id: number) => this.workItemKey(id), now: deps.now, sleep: deps.sleep, ...(deps.codeModeIdleMs === undefined ? {} : { idleMs: deps.codeModeIdleMs }), ...(deps.makeArtifactsDir === undefined ? {} : { makeArtifactsDir: deps.makeArtifactsDir }) };
     const claude = claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops, signals, markers: { switchboardFolder: this.switchboardFolder, nativeSessionIds: () => deps.store.sessions.nativeSessionIds(), ...(deps.markerPruneMs === undefined ? {} : { pruneMs: deps.markerPruneMs }), log: deps.log }, reports, runners: { ...runners, held: deps.runners?.codeMode } });
 
-    this.providers.add('claude', claude);
-    this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, reads: { repeated: this.repeated }, consoles: this.codexTerminals, instructions, runners: { thread, codexPath, nodePath, switchboardFolder: this.switchboardFolder, ...(codex.trust === undefined ? {} : { trust: codex.trust }) } }));
+    const built: Record<string, ProviderKind> = {
+      claude,
+      codex: codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, reads: { repeated: this.repeated }, consoles: this.codexTerminals, instructions, runners: { thread, codexPath, nodePath, switchboardFolder: this.switchboardFolder, ...(codex.trust === undefined ? {} : { trust: codex.trust }) } }),
+    };
+
+    // The root's declarations are the ones registered, so the main thread shows and checks what the snapshot worker does.
+    for (const [id, declaration] of deps.providers) {
+      const kind = built[id];
+
+      if (kind === undefined) {
+        throw new Error(`Switchboard has no implementation of the provider ${id}.`);
+      }
+
+      this.providers.add(id, { ...kind, ...declaration });
+    }
     this.starts = new SessionStarts({ providers: this.providers, sessions: deps.store.sessions, work: deps.store.work, send: (event) => this.send(event), stopped: () => this.stopped, changed: () => this.changed(), log: deps.log });
     this.held = new HeldSessions({
       holder: this.holder,
@@ -517,7 +532,7 @@ export class Runtime {
     this.send({ type: 'tick' });
 
     for (const [, provider] of this.providers.all()) {
-      provider.wake?.();
+      provider.wake();
     }
 
     this.track('a session is being continued after its usage limit', () => this.continueLimited());
@@ -553,7 +568,13 @@ export class Runtime {
     const { nodePath, claudePath, codexPath } = this.config.settings.sessions;
     const envs = new Map<string, { agents: string[]; env: Record<string, string> }>();
 
-    for (const [agent, env] of [['Claude Code', executableDirOnPath(claudePath)], ['Codex', executableDirOnPath(codexPath)]] as const) {
+    // A root that registers one provider has no path setting for the other.
+    for (const [agent, path] of [['Claude Code', claudePath], ['Codex', codexPath]] as const) {
+      if (typeof path !== 'string') {
+        continue;
+      }
+
+      const env = executableDirOnPath(path);
       const key = JSON.stringify(env);
       envs.set(key, { agents: [...(envs.get(key)?.agents ?? []), agent], env });
     }
@@ -944,7 +965,7 @@ export class Runtime {
    */
   contract(nativeSessionId: string, source: 'compact' | 'resume' = 'compact'): string | null {
     const session = this.deps.store.sessions.sessionByNativeId(nativeSessionId);
-    const restored = session === null ? null : (this.providers.get(session.provider)?.restore?.(session, source) ?? null);
+    const restored = session === null ? null : (this.providers.get(session.provider)?.restore(session, source) ?? null);
 
     if (restored !== null) {
       this.deps.log(`session ${restored.session.id}: ${source === 'resume' ? "resumed; the session hook supplied Switchboard's conversation rules" : 'context compacted; the session hook supplied the report instructions again'}`, 'debug');
