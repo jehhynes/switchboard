@@ -159,16 +159,18 @@ describe("a Codex session's operations (PRD R107)", () => {
     expect(provider.session(stored({}))).toEqual({});
   });
 
-  it("opens and closes an app-server session's Console terminal without the session", async () => {
+  it("opens and closes an app-server session's Console terminal, a client of the thread, without the session", async () => {
     const terminals = { ensure: vi.fn(async () => {}), end: vi.fn(async () => {}), unended: vi.fn(() => []) };
     const provider = codexProvider({ exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles: terminals, instructions, runners: runners() });
-    const ops = provider.session(stored({ state: 'idle', execution: 'app-server' }));
+    const terminal = provider.session(stored({ state: 'idle', execution: 'app-server' })).terminal?.();
 
-    await ops.openConsole?.();
-    await ops.closeConsole?.();
-    expect(terminals.ensure).toHaveBeenCalledWith('s1');
-    expect(terminals.end).toHaveBeenCalledWith('s1');
-    expect(provider.session(stored({ state: 'idle' })).openConsole).toBeUndefined();
+    if (terminal?.kind !== 'client') throw new Error(`A thread's Console terminal is a client, not ${JSON.stringify(terminal)}.`);
+    await terminal.open();
+    expect(terminals.ensure.mock.calls).toEqual([['s1']]);
+    expect(terminals.end).not.toHaveBeenCalled();
+    await terminal.close();
+    expect(terminals.end.mock.calls).toEqual([['s1']]);
+    expect(provider.session(stored({ state: 'idle' })).terminal).toBeUndefined();
   });
 });
 

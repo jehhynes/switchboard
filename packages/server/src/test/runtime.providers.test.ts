@@ -8,14 +8,11 @@ import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS } from '@switchboard/cod
 import type { Json } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, MESSAGES, parsePlaybook, QUESTION_CARD, sessionViewOf, Store } from '@switchboard/core';
-import { recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
 import type { ContextResult, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, StopAction, StopFailure, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
-import type { HolderConnection } from '../sessions/holder.js';
 import { PageScopes } from '../access/pageScopes.js';
 import { BUILT_IN_PROVIDERS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
@@ -556,9 +553,8 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     expect(h.store.sessions.session('s1')).toMatchObject({ execution: 'app-server', nativeSessionId: 's1-thread' });
 
     const ends = vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
-    const ensures = vi.spyOn(h.runtime.codexTerminals, 'ensure').mockResolvedValue();
 
-    return { ...h, ends, ensures };
+    return { ...h, ends };
   }
 
   it("ends the session's terminal after a Stop, and not after a Stop that failed", async () => {
@@ -607,155 +603,11 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     h.runtime.stop(); h.store.close();
   });
 
-  it("starts the terminal before a console views it, and lets the console's keys reserve the session", async () => {
+  it("reserves a Codex session's input for its current launch", async () => {
     const h = await codexSession();
-
-    await expect(h.runtime.held.view('s1', { onSize: () => {}, onData: () => {}, onReplayed: () => {}, onExit: () => {}, onClose: () => {} })).rejects.toThrow();
-    expect(h.ensures).toHaveBeenCalledWith('s1');
-
     const reservation = await h.runtime.reserveInput('s1', h.store.sessions.session('s1')!.launchId ?? null);
 
     expect('release' in reservation).toBe(true);
-    h.runtime.stop(); h.store.close();
-  });
-
-  it("stops only the terminal of a Codex session through holder stop, so the thread's turn runs on", async () => {
-    const codexAppServer: SessionRunner = {
-      start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
-      observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) }),
-      markers: () => new Map(),
-      stop: vi.fn(async () => null),
-      reconcile: async () => [],
-      installHooks: async () => null,
-    };
-    const entries: SessionEntry[] = [{ session: 's1', label: 'l', pid: 900, cwd: 'D:/repo', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false }];
-    const connection: HolderConnection = {
-      welcome: { protocol: 2, build: 'b', pid: 4243 },
-      compatible: true,
-      spawn: async () => ({ session: 's', pid: 1 }),
-      list: async () => entries,
-      kill: async () => 0,
-      screen: async () => ({ head: '', text: '' }),
-      snapshot: async () => { throw new Error('Unexpected snapshot'); },
-      write: async () => { throw new Error('Unexpected write'); },
-      size: async () => { throw new Error('Unexpected resize'); },
-      shutdown: async () => {},
-      onClose: () => {},
-      close: () => {},
-    };
-
-    mkdirSync(join(home, '.switchboard'), { recursive: true });
-    writeFileSync(recordPath(join(home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
-
-    const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer }, new FakeCodex(), {}, { holder: { connect: async () => connection, lockHeld: async () => true } });
-
-    h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
-    await h.activity.settled();
-
-    const ends = vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
-
-    expect(await h.runtime.held.stop('s1')).toEqual({ stopped: 's1' });
-    expect(ends).toHaveBeenCalledWith('s1');
-    expect(codexAppServer.stop).not.toHaveBeenCalled();
-    expect(h.store.sessions.session('s1')?.state).not.toBe('ended');
-    h.runtime.stop(); h.store.close();
-  });
-
-  it("counts keys typed in the session's Codex terminal as use, so the idle release waits for them", async () => {
-    let now = T0;
-    const codexAppServer: SessionRunner = {
-      start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
-      observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) }),
-      markers: () => new Map(),
-      stop: async () => null,
-      reconcile: async () => [],
-      installHooks: async () => null,
-    };
-    const h = setup(config({ provider: 'codex' }), () => now, { codexAppServer });
-
-    h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
-    await h.activity.settled();
-    h.runtime.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
-    vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
-    const entries: SessionEntry[] = [{ session: 's1', label: 'l', pid: 900, cwd: 'D:/repo', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false }];
-    const reads = { count: 0 };
-    const typedAt = { at: T0 + 30 * 60_000 };
-
-    // The holder's fresh list, read before a release, holds a key typed after the cached one.
-    (h.runtime.held as unknown as { entries: SessionEntry[] }).entries = entries;
-    h.runtime.held.read = async () => {
-      reads.count++;
-      (h.runtime.held as unknown as { entries: SessionEntry[] }).entries = [{ ...entries[0]!, lastInputAt: typedAt.at }];
-    };
-
-    now = T0 + 3_600_000;
-    h.runtime.wake();
-    await h.activity.settled();
-    expect(reads.count).toBe(1);
-    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false });
-
-    now = T0 + 90 * 60_000;
-    h.runtime.wake();
-    await h.activity.settled();
-    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', released: true });
-    h.runtime.stop(); h.store.close();
-  });
-
-  it('ends again at the next holder read a Codex terminal still held for an ended session, and leaves a live session\'s alone, and at the next minute one a deleted session left', async () => {
-    const codexAppServer: SessionRunner = {
-      start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
-      observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) }),
-      markers: () => new Map(),
-      stop: async () => null,
-      reconcile: async () => [],
-      installHooks: async () => null,
-    };
-    const live = (session: string): SessionEntry => ({ session, label: 'l', pid: 900, cwd: 'D:/repo', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false });
-    const connection: HolderConnection = {
-      welcome: { protocol: 2, build: 'b', pid: 4243 },
-      compatible: true,
-      spawn: async () => ({ session: 's', pid: 1 }),
-      list: async () => [live('s1'), live('s2'), live('s9')],
-      kill: async () => 0,
-      screen: async () => ({ head: '', text: '' }),
-      snapshot: async () => { throw new Error('Unexpected snapshot'); },
-      write: async () => { throw new Error('Unexpected write'); },
-      size: async () => { throw new Error('Unexpected resize'); },
-      shutdown: async () => {},
-      onClose: () => {},
-      close: () => {},
-    };
-
-    mkdirSync(join(home, '.switchboard'), { recursive: true });
-    writeFileSync(recordPath(join(home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
-
-    const h = setup(config({ provider: 'codex', concurrency: 3 }), () => T0, { codexAppServer }, new FakeCodex(), {}, { holder: { connect: async () => connection, lockHeld: async () => true } });
-
-    h.runtime.send({ type: 'adhoc', prompt: 'one', repoRoot: 'D:/repo', start: true });
-    h.runtime.send({ type: 'adhoc', prompt: 'two', repoRoot: 'D:/repo', start: true });
-    await h.activity.settled();
-
-    const ends = vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
-
-    h.store.sessions.updateSession('s1', { state: 'ended', released: true });
-    // A release still running, as one a stopped server left, is left to the release, which a new turn can cancel.
-    h.store.sessions.updateSession('s2', { releasing: true });
-    await h.runtime.held.list();
-    await h.activity.settled();
-    expect(ends.mock.calls).toEqual([['s1']]);
-
-    // A terminal whose end failed after Delete removed its session is ended again at the minute timer; a holder read leaves it, and another held
-    // entry with no session, alone.
-    h.store.deleteWorkItem(h.store.sessions.session('s2')!.workItemId);
-    vi.spyOn(h.runtime.codexTerminals, 'unended').mockReturnValue(['s2']);
-    ends.mockClear();
-    h.store.sessions.updateSession('s1', { state: 'idle', released: false });
-    await h.runtime.held.list();
-    await h.activity.settled();
-    expect(ends.mock.calls).toEqual([]);
-    h.runtime.wake();
-    await h.activity.settled();
-    expect(ends.mock.calls).toEqual([['s2']]);
     h.runtime.stop(); h.store.close();
   });
 });

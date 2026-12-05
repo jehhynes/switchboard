@@ -167,6 +167,13 @@ export interface StopTarget {
   data?: unknown;
 }
 
+/**
+ * The terminal the web page's Console shows for a session, held in the terminal holder under the session's ID (PRD R95, R107): the session's own
+ * process, which ends with the session and starts again only when it resumes, or a second client of the session, which ends without it. A client
+ * starts when a console asks for it (`open`, which rejects with why not) and `close` ends it, if the holder holds it.
+ */
+export type SessionTerminal = { kind: 'session' } | { kind: 'client'; open(): Promise<void>; close(): Promise<void> };
+
 /** What the server can do with one session through its provider; an operation the session cannot do is left out. */
 export interface SessionOps {
   /** The terminal holder session the attach client joins, resumed first when it has ended (PRD R95). */
@@ -175,10 +182,8 @@ export interface SessionOps {
   resume?(): Promise<string | null>;
   /** A client outside Switchboard resumed the ended session, as Open in terminal does, so Switchboard follows it (PRD R107). */
   resumedElsewhere?(): void;
-  /** Starts the terminal the Console shows for the session when the holder holds no live one; rejects with why not (PRD R107). */
-  openConsole?(): Promise<void>;
-  /** Ends the session's Console terminal, if the holder holds one, without ending the session. */
-  closeConsole?(): Promise<void>;
+  /** The terminal the Console shows for the session; none for a session the terminal holder never holds. */
+  terminal?(): SessionTerminal;
   /**
    * Why a report from the caller whose variables `environment` holds is refused, such as one from a copy that is not the session's current one;
    * null to take it. Every caller may report for a session without it.

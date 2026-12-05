@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { HolderClient, HolderError, parseClientMessage, recordPath } from '@switchboard/holder';
 import type { SessionEntry, TerminalOwner } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
-import type { Session, SessionOps, Ticket, WorkItem } from '@switchboard/core';
+import type { Session, SessionOps, SessionTerminal, Ticket, WorkItem } from '@switchboard/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Activity } from '../../activity.js';
 import { HeldSessions } from '../heldSessions.js';
@@ -53,15 +53,28 @@ function connection(entries: SessionEntry[], build = 'b'): HolderConnection {
   };
 }
 
-/** A provider's session operations written as a class, as a provider registered at run time may write them: `closeConsole` reads `this`. */
+/**
+ * A provider's session operations written as a class, as a provider registered at run time may write them, whose session's Console terminal is a
+ * client of the session: `terminal` reads `this`.
+ */
 class ConsoleOps implements SessionOps {
+  readonly opened: string[] = [];
   readonly closed: string[] = [];
 
   constructor(private readonly sessionId: string) {}
 
-  closeConsole(): Promise<void> {
-    this.closed.push(this.sessionId);
-    return Promise.resolve();
+  terminal(): SessionTerminal {
+    return {
+      kind: 'client',
+      open: () => {
+        this.opened.push(this.sessionId);
+        return Promise.resolve();
+      },
+      close: () => {
+        this.closed.push(this.sessionId);
+        return Promise.resolve();
+      },
+    };
   }
 }
 
@@ -517,16 +530,75 @@ describe('a Console terminal through its provider (PRD R107)', () => {
     expect(h.flowStops).toEqual([]);
   });
 
-  it("ends again the Console terminal of an ended session that the holder still lists, through the provider's own operations", async () => {
-    const ops = new ConsoleOps('s1');
-    const h = harness([session({ state: 'ended' })]);
+  it("ends again the Console terminal of an ended or released session that the holder still lists, through the provider's own operations", async () => {
+    const h = harness([session({ state: 'ended' }), session({ id: 's2', workItemId: 2, state: 'idle', released: true }), session({ id: 's3', workItemId: 3, state: 'idle', releasing: true }), session({ id: 's4', workItemId: 4, state: 'idle' })]);
+    const ops = ['s1', 's2', 's3', 's4'].map((id) => new ConsoleOps(id));
 
-    h.ops.set('s1', ops);
-    h.entries.push(entry('s1'));
+    ops.forEach((one, index) => h.ops.set(`s${index + 1}`, one));
+    h.entries.push(entry('s1'), entry('s2'), entry('s3'), entry('s4'));
     await h.held.read();
     await Promise.all(h.tracked.map((one) => one.done));
-    expect(h.tracked.map((one) => one.reason)).toEqual(['end']);
+    expect(h.tracked.map((one) => one.reason)).toEqual(['end', 'end']);
+    // A session still releasing is left to its release, which a new turn can cancel, and a live session keeps its terminal.
+    expect(ops.flatMap((one) => one.closed)).toEqual(['s1', 's2']);
+  });
+
+  it("ends no terminal of an ended session whose Console shows the session's own process, which the holder lists as an orphan", async () => {
+    const h = harness([session({ state: 'ended' })]);
+
+    h.ops.set('s1', { terminal: () => ({ kind: 'session' }) });
+    h.entries.push(entry('s1'));
+    await h.held.read();
+    expect(h.tracked).toEqual([]);
+    expect(h.held.sessions()).toMatchObject([{ session: 's1', orphan: true }]);
+  });
+
+  it("starts a session's Console terminal before the console views it, and starts none for a terminal that is the session's own process", async () => {
+    const handlers = { onSize: () => undefined, onData: () => undefined, onReplayed: () => undefined, onExit: () => undefined, onClose: () => undefined };
+    const ops = new ConsoleOps('s1');
+    const h = harness([session({ state: 'idle' }), session({ id: 's2', workItemId: 2 })]);
+    let found = 0;
+
+    h.ops.set('s1', ops);
+    h.ops.set('s2', { terminal: () => ({ kind: 'session' }) });
+    h.link.found = { gone: true };
+    h.deps.holder.find = async () => {
+      found++;
+      expect(ops.opened).toEqual(['s1']);
+      return h.link.found;
+    };
+
+    await expect(h.held.view('s1', handlers)).rejects.toThrow('The terminal holder is not running, so the session has no console. Resume the session to see it.');
+    expect(found).toBe(1);
+    await expect(h.held.view('s2', handlers)).rejects.toThrow('The terminal holder is not running');
+    expect(ops.opened).toEqual(['s1']);
+  });
+
+  it('refuses the view with why when the Console terminal does not start', async () => {
+    const h = harness([session({ state: 'idle' })]);
+
+    h.ops.set('s1', { terminal: () => ({ kind: 'client', open: () => Promise.reject(new Error('The session has ended. Resume it to send a message.')), close: async () => {} }) });
+    await expect(h.held.view('s1', { onSize: () => undefined, onData: () => undefined, onReplayed: () => undefined, onExit: () => undefined, onClose: () => undefined })).rejects.toThrow('The session has ended. Resume it to send a message.');
+  });
+
+  it('stops a Console terminal in a holder restart without resuming it, and resumes the sessions whose own process the holder held', async () => {
+    const h = harness([session({}), session({ id: 's2', workItemId: 2 })]);
+    const ops = new ConsoleOps('s1');
+    const attached: string[] = [];
+
+    h.link.connected = connection(h.entries);
+    h.link.installed = 'cccccccccccccccc';
+    h.ops.set('s1', ops);
+    h.ops.set('s2', { terminal: () => ({ kind: 'session' }), attach: async () => (attached.push('s2'), { port: 4100, token: TOKEN, session: 's2' }) });
+    h.entries.push(entry('s1'), entry('s2'));
+    h.link.restart = async () => ({ holder: h.link.connected! });
+
+    expect(h.held.restart()).toBeNull();
+    await Promise.all(h.tracked.map((one) => one.done));
     expect(ops.closed).toEqual(['s1']);
+    expect(h.flowStops).toEqual(['s2']);
+    expect(attached).toEqual(['s2']);
+    expect(h.held.state()?.restart).toMatchObject({ state: 'done', resumed: 1, failed: [] });
   });
 });
 

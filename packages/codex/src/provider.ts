@@ -100,11 +100,15 @@ export interface CodexConsoles {
   unended(): readonly string[];
 }
 
-/** What the server can do with a Codex thread: resume it (PRD R107) and open its Console terminal, which ends without the session. */
+/** What the server can do with a Codex thread: resume it (PRD R107) and open its Console terminal, a client of the thread that ends without it. */
 export function codexSession(session: Session, threads: Pick<ThreadResume, 'resume' | 'resumedElsewhere'>, consoles: Pick<CodexConsoles, 'ensure' | 'end'>): SessionOps {
   return !isThread(session)
     ? {}
-    : { resume: () => threads.resume(session.id), resumedElsewhere: () => threads.resumedElsewhere(session.id), openConsole: () => consoles.ensure(session.id), closeConsole: () => consoles.end(session.id) };
+    : {
+        resume: () => threads.resume(session.id),
+        resumedElsewhere: () => threads.resumedElsewhere(session.id),
+        terminal: () => ({ kind: 'client', open: () => consoles.ensure(session.id), close: () => consoles.end(session.id) }),
+      };
 }
 
 /** The session's report contract and its conversation rules. */

@@ -147,7 +147,7 @@ export class HeldSessions {
           const stored = store.sessions.session(one.session);
 
           // A Console terminal ends without its session, and the console starts it again, so it needs no resume.
-          if (!one.orphan && stored?.state !== 'ended' && (stored === null || this.deps.ops(stored).closeConsole === undefined) && !keys.has(one.session)) {
+          if (!one.orphan && stored?.state !== 'ended' && (stored === null || this.deps.ops(stored).terminal?.().kind !== 'client') && !keys.has(one.session)) {
             keys.set(one.session, one.key);
           }
         }
@@ -227,10 +227,11 @@ export class HeldSessions {
    */
   async view(session: string, handlers: HeldViewHandlers): Promise<{ close(): void }> {
     const stored = this.deps.store.sessions.session(session);
+    const terminal = stored === null ? undefined : this.deps.ops(stored).terminal?.();
 
     // A session's Console terminal starts the first time a console asks for it, or again after it exited.
-    if (stored !== null) {
-      await this.deps.ops(stored).openConsole?.();
+    if (terminal?.kind === 'client') {
+      await terminal.open();
     }
 
     const found = await this.deps.holder.find(false);
@@ -331,10 +332,10 @@ export class HeldSessions {
     // loaded, so it is ended again; a session still releasing is left to its release, which a new turn can cancel.
     for (const entry of entries.filter((one) => one.exitedAt === null && !this.deps.lanes.ending(one.session))) {
       const session = this.deps.store.sessions.session(entry.session);
-      const ops = session === null || !(session.state === 'ended' || session.released) ? null : this.deps.ops(session);
+      const terminal = session === null || !(session.state === 'ended' || session.released) ? undefined : this.deps.ops(session).terminal?.();
 
-      if (ops?.closeConsole !== undefined) {
-        this.deps.track('end', () => ops.closeConsole!());
+      if (terminal?.kind === 'client') {
+        this.deps.track('end', () => terminal.close());
       }
     }
 
@@ -434,11 +435,11 @@ export class HeldSessions {
     }
 
     const session = store.sessions.session(found.session);
-    const ops = session === null ? null : this.deps.ops(session);
+    const terminal = session === null ? undefined : this.deps.ops(session).terminal?.();
 
     // A session's held Console terminal is only a view of it, which ends without stopping the session's turn.
-    if (ops?.closeConsole !== undefined) {
-      await ops.closeConsole();
+    if (terminal?.kind === 'client') {
+      await terminal.close();
       await this.read();
 
       return { stopped: session!.id };

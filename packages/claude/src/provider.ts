@@ -58,7 +58,7 @@ export const NEEDS_HOOKS = 'Claude sessions need Install hooks turned on in Sett
 
 /**
  * What the server can do with a Claude session: each refuses a report from a copy that is not its own, and a held one attaches and resumes in the
- * terminal holder (PRD R93, R95); one an earlier server did not hold takes nothing else.
+ * terminal holder (PRD R93, R95), where its Console shows the session's own process; one an earlier server did not hold takes nothing else.
  */
 export function claudeSession(session: Session, held: Pick<HeldResume, 'attach'>, reports: Pick<ClaudeReports, 'authorize'>): SessionOps {
   const authorizeReport = (environment: Readonly<Record<string, string>>) => reports.authorize(session, environment);
@@ -77,6 +77,7 @@ export function claudeSession(session: Session, held: Pick<HeldResume, 'attach'>
 
       return 'refused' in result ? result.refused : null;
     },
+    terminal: () => ({ kind: 'session' }),
   };
 }
 

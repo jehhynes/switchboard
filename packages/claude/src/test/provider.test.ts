@@ -136,12 +136,13 @@ describe("a Claude session's operations (PRD R95)", () => {
   };
   const provider = (held: HeldResumePorts) => claudeProvider({ exec: vi.fn<Exec>(), settingsPath: '', foreign, held, stops, signals, markers, reports, runners: runners(held.runner) });
 
-  it('attaches to and resumes a held session, checks its reports, and only checks the reports of a session Switchboard did not hold', async () => {
+  it("attaches to and resumes a held session, whose Console shows its own process, checks its reports, and only checks the reports of a session Switchboard did not hold", async () => {
     const held = ports([stored({ state: 'idle' })]);
     const claude = provider(held);
     const ops = claude.session(stored({ state: 'idle' }));
 
-    expect(Object.keys(ops).sort()).toEqual(['attach', 'authorizeReport', 'resume']);
+    expect(Object.keys(ops).sort()).toEqual(['attach', 'authorizeReport', 'resume', 'terminal']);
+    expect(ops.terminal?.()).toEqual({ kind: 'session' });
     expect(await ops.attach?.()).toEqual({ port: 4100, token: 't', session: 's1' });
     expect(held.reserved).toEqual(['s1']);
     expect(await ops.resume?.()).toBeNull();
