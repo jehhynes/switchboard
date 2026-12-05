@@ -104,7 +104,6 @@ describe('parseZohoConfig', () => {
     expect(parseZohoConfig({ ...REQUIRED, agentId: '1' })).toEqual({ error: 'sources.zoho.orgId must be set to the Desk organization ID, as a string.', key: 'orgId' });
     expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: 8000000000000000001 })).toEqual({ error: 'sources.zoho.agentId must be set to your Zoho agent ID, as a string.', key: 'agentId' });
     expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', credentialsPath: 'x' })).toEqual({ error: 'sources.zoho.credentialsPath is not a setting.', key: 'credentialsPath' });
-    expect(parseZohoConfig({ orgId: '1', agentId: '1', escalationValue: 'x' }, 'desk')).toEqual({ error: 'sources.desk.escalationValue is now scopeValue.', key: 'escalationValue' });
     for (const key of ['tokenCommand', 'scopeField', 'scopeValue'] as const) {
       expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', [key]: undefined })).toEqual({ error: `sources.zoho.${key} must be a non-empty string.`, key });
     }

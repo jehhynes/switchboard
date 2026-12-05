@@ -45,9 +45,6 @@ export const ZOHO_FIELDS: readonly Field[] = [
 const KEYS = new Set(ZOHO_FIELDS.map((field) => field.key));
 const DEFAULTS: Readonly<Record<string, unknown>> = Object.fromEntries(ZOHO_FIELDS.flatMap((field) => (field.default === undefined ? [] : [[field.key, field.default]])));
 
-/** Keys renamed when scope stopped having built-in values. */
-const RENAMED: Record<string, string> = { escalationField: 'scopeField', escalationValue: 'scopeValue' };
-
 const ID = /^\d+$/;
 
 const strings = (value: unknown, pattern = /./): value is string[] => Array.isArray(value) && value.every((entry) => typeof entry === 'string' && pattern.test(entry));
@@ -56,12 +53,6 @@ const strings = (value: unknown, pattern = /./): value is string[] => Array.isAr
 export function parseZohoConfig(options: Record<string, unknown>, name = 'zoho'): ConfigResult {
   const path = `sources.${name}`;
   const issue = (key: string, message: string): ConfigResult => ({ error: `${path}.${message}`, key });
-  const renamed = Object.keys(options).find((key) => RENAMED[key] !== undefined);
-
-  if (renamed !== undefined) {
-    return issue(renamed, `${renamed} is now ${RENAMED[renamed]}.`);
-  }
-
   const unknown = Object.keys(options).filter((key) => !KEYS.has(key));
 
   if (unknown.length > 0) {
