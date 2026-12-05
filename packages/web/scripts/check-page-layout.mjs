@@ -629,6 +629,8 @@ const measure = `(() => {
         fixedCut: [...strip.querySelectorAll(':scope > .tab > .tab-label')].filter((label) => shown(label) && label.scrollWidth > label.clientWidth + 0.5).map((label) => label.textContent),
         cut: [...strip.querySelectorAll('.tab-label')].filter((label) => !shown(label) || label.getBoundingClientRect().width < Math.min(43.5, label.scrollWidth - 0.5)).map((label) => label.textContent),
         past: tabs.filter((tab) => { const box = tab.getBoundingClientRect(); return box.left < edge.left - 0.5 || box.right > edge.right + 0.5; }).map(name),
+        // The strip's and each passing tab's bounds (left,right,top,bottom), printed with a failure to tell a strip still being fitted from one laid out wrong.
+        bounds: (() => { const at = (box) => [box.left, box.right, box.top, box.bottom].map((one) => Math.round(one * 100) / 100).join(','); return { strip: at(edge), past: tabs.filter((tab) => { const box = tab.getBoundingClientRect(); return box.left < edge.left - 0.5 || box.right > edge.right + 0.5; }).map((tab) => name(tab) + ' ' + at(tab.getBoundingClientRect())) }; })(),
         // Each pair of unselected tabs side by side: the contrast of the line between them against each tab's fill, and of their fills
         // against each other; and, for the report, the chosen tab's fill and top edge against the strip, and each tab's label against its fill.
         ...(() => {
@@ -1548,7 +1550,7 @@ function failures(view, size, m) {
   for (const strip of m.strips) {
     if (strip.cut.length > 0) out.push('a tab strip hides or cuts below five characters the labels ' + strip.cut.slice(0, 4).join(', '));
     if (strip.fixedCut.length > 0) out.push('a tab strip cuts the fixed tabs\' labels ' + strip.fixedCut.join(', '));
-    if (strip.past.length > 0) out.push('a tab passes its strip: ' + strip.past.slice(0, 4).join(', '));
+    if (strip.past.length > 0) out.push('a tab passes its strip: ' + strip.past.slice(0, 4).join(', ') + ' (strip ' + strip.bounds.strip + ', past it ' + strip.bounds.past.join('; ') + ')');
   }
   // The desktop's column ends its strip with the maximize button, which the check above holds inside the strip.
   if (size.device === 'desktop' && (view === 'tabs' || view.startsWith('mic-max-')) && !m.strips.some((strip) => strip.maximize)) out.push('the column\'s strip shows no maximize button');
@@ -1876,7 +1878,7 @@ try {
         // The diff viewer loads its modules and draws each file's header after the tab opens.
         if (view === 'diffs') await evaluate('new Promise((done) => { const end = Date.now() + 10000; const wait = () => (document.querySelector(".diff-chevron") || Date.now() > end ? setTimeout(done, 300) : setTimeout(wait, 100)); wait(); })');
         // A shot's view is measured once it has settled (screenshot-environment.mjs), as a loaded machine can still be fitting a strip or loading the diff viewer.
-        await settle(evaluate);
+        let viewSettled = await settle(evaluate);
         // The file viewer counts a wrapped line it has not measured as one row, and a loaded machine can leave lines below the fold unmeasured,
         // which makes the content's estimated height shorter and the scroll bar's thumb longer. A shot scrolls each file view to its end and
         // back, so it draws and measures them first.
@@ -1886,7 +1888,7 @@ try {
         if (shots !== null && (await evaluate(scrollFileViews(true)))) {
           await settle(evaluate);
           await evaluate(scrollFileViews(false));
-          await settle(evaluate);
+          viewSettled = await settle(evaluate);
           fileScroll.push('after the pass ' + (await evaluate(FILE_VIEW_SCROLL)));
         }
         const m = await evaluate(measure);
@@ -2364,6 +2366,10 @@ try {
         console.log((found.length === 0 ? 'ok   ' : 'FAIL ') + name);
         found.forEach((one) => console.log('     ' + one));
         if (fileScroll.length > 0) console.log('     file view scroll (top/height/view px): ' + fileScroll.join(', '));
+        // A tab past its strip once failed in 1 of 13 runs while the shot after it matched: how the view settled before it was measured.
+        if (found.some((one) => one.includes('a tab passes its strip'))) {
+          console.log('     settle before the measure ' + (viewSettled === undefined ? 'not run (no --shots)' : JSON.stringify(viewSettled)));
+        }
         failed += found.length === 0 ? 0 : 1;
       }
     }
