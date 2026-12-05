@@ -3,7 +3,8 @@ import type { FlowEvent, Session, SessionRunner } from '@switchboard/core';
 import type { HolderLookup, SessionEntry } from '@switchboard/holder';
 import { HOOKS_REQUIRED } from '../codeMode.js';
 import { ATTACH_RESERVATION_MS, HeldResume } from '../heldResume.js';
-import type { HeldResumePorts, ResumeLaunch } from '../heldResume.js';
+import type { ResumeLaunch } from '@switchboard/conversation';
+import type { HeldResumePorts } from '../heldResume.js';
 import { NOT_HELD } from '../../view.js';
 
 const HOLDER = { port: 4100, token: 'holder-token', session: 's1' };

@@ -62,7 +62,7 @@ function codex(...stored: Session[]) {
     idleMs: IDLE_MS,
     now: () => clock.now,
   };
-  const provider = codexProvider({ conversation: {} as never, exec: vi.fn(), appServer: { request: vi.fn() as never }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops, reads: {} as CodexReadPorts, consoles, instructions: {} as CodexInstructionPorts, runners: { thread } as unknown as CodexRunnerPorts });
+  const provider = codexProvider({ conversation: {} as never, exec: vi.fn(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops, reads: {} as CodexReadPorts, consoles, instructions: {} as CodexInstructionPorts, runners: { thread } as unknown as CodexRunnerPorts, titles: { title: () => null } });
   const stop = (action: StopAction) => provider.stop(action, async (failure) => void (order.push('settled'), settled.push(failure)));
 
   return { provider, stop, sessions, ends, settled, events, tracked, order, listed, fresh, clock, unended, consoles, thread };

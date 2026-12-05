@@ -20,6 +20,8 @@ export interface MarkerWatchPorts {
   nativeSessionIds(): Set<string>;
   /** Reads the markers and sends what changed. */
   read(): void;
+  /** Whether the timers and the watch read and prune now; while not, a marker written waits for the next timed read. */
+  active(): boolean;
   /** How often the prune runs after the start; `MARKER_PRUNE_MS` by default, shorter in tests. */
   pruneMs?: number;
   log(line: string, level?: 'warn'): void;
@@ -36,7 +38,7 @@ export class MarkerWatch {
   constructor(private readonly ports: MarkerWatchPorts) {}
 
   open(): void {
-    this.#timers.push(setInterval(() => this.ports.read(), MARKER_MS), setInterval(() => this.prune(), this.ports.pruneMs ?? MARKER_PRUNE_MS));
+    this.#timers.push(setInterval(() => this.ports.active() && this.ports.read(), MARKER_MS), setInterval(() => this.ports.active() && this.prune(), this.ports.pruneMs ?? MARKER_PRUNE_MS));
     this.prune();
     this.#watch();
   }
@@ -111,7 +113,10 @@ export class MarkerWatch {
 
         this.#read ??= setTimeout(() => {
           this.#read = null;
-          this.ports.read();
+
+          if (this.ports.active()) {
+            this.ports.read();
+          }
         }, MARKER_SETTLE_MS);
       });
       watcher.on('error', (error) => watcher === this.#watcher && rearm(error.message));

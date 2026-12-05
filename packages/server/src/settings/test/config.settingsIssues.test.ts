@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Issue, SourcePlugin } from '@switchboard/core';
 import { checkErrors, loadConfig, sourceOptionsError } from '../config.js';
-import { BUILT_IN_PROVIDERS } from '../../runtime.js';
+import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { pluginSet } from '../../sources/plugins.js';
 import { tempHome } from '../../test/helpers.js';
 

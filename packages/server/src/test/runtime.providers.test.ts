@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { CLAUDE_INSTRUCTIONS, conversationRules, markerState, projectSlug, readMarkers } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
-import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CodexConversationAdapter } from '@switchboard/codex';
+import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CodexConversationAdapter, CodexTerminals } from '@switchboard/codex';
 import type { Json } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, MESSAGES, parsePlaybook, QUESTION_CARD, sessionViewOf, Store } from '@switchboard/core';
@@ -14,7 +14,8 @@ import type { ContextResult, Playbook, PolledTicket, PollResult, Session, Sessio
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { BUILT_IN_PROVIDERS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { BUILT_IN_PROVIDERS } from './providers.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
@@ -270,14 +271,16 @@ describe('ticket reports (PRD R83)', () => {
 
 describe('Codex app-server resume (PRD R107)', () => {
   async function stopped(cfg = config({ provider: 'codex' })) {
-    const h = setup(cfg);
+    // A Codex client the test answers, which no request leaves.
+    const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
+    const h = setup(cfg, () => T0, { appServer });
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     const started = h.store.sessions.session('s1')!;
     expect(started).toMatchObject({ execution: 'app-server' });
     h.runtime.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'operator' });
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
-    return { ...h, started };
+    return { ...h, started, appServer };
   }
 
   it("gives a Codex session Codex's question report, contract paragraph and conversation rules (PRD R70)", async () => {
@@ -293,14 +296,55 @@ describe('Codex app-server resume (PRD R107)', () => {
     expect(contract).toContain(`${CODEX_INSTRUCTIONS.rules.ask}\n\n## Dictated messages`);
     expect(contract).not.toContain(CLAUDE_INSTRUCTIONS.ask);
     expect(contract).not.toContain(CLAUDE_INSTRUCTIONS.rules.ask);
-    expect(h.runtime.codexAppServer.deps.instructions({ contract: 'C', cwd: session.cwd, workItemId: session.workItemId, provider: 'codex' } as StartAction)).toContain(CODEX_INSTRUCTIONS.rules.ask);
+    h.runtime.stop(); h.store.close();
+  });
+
+  it("starts a Codex thread with Codex's contract and conversation rules as its developer instructions (PRD R70)", async () => {
+    const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
+    const starts: Json[] = [];
+    vi.spyOn(appServer, 'request').mockImplementation(async (method, params = {}) => {
+      if (method === 'thread/start') {
+        starts.push(params);
+        return { thread: { id: 'thread-1' } };
+      }
+      return {};
+    });
+    const h = setup(config({ provider: 'codex' }), () => T0, { appServer, codexAppServer: undefined });
+    h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: home, start: true });
+    await h.activity.settled();
+
+    expect(h.store.sessions.session('s1')).toMatchObject({ nativeSessionId: 'thread-1' });
+    expect(starts).toHaveLength(1);
+    expect(starts[0]!['developerInstructions']).toContain(CODEX_INSTRUCTIONS.rules.ask);
+    expect(starts[0]!['developerInstructions']).not.toContain(CLAUDE_INSTRUCTIONS.rules.ask);
+    h.runtime.stop(); h.store.close();
+  });
+
+  it("gives Codex's conversation adapter the Codex session of a thread when a later Claude session has the same native ID", async () => {
+    const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
+    const listen = vi.spyOn(appServer, 'listen');
+    const h = setup(config({ provider: 'codex' }), () => T0, { appServer });
+    h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    await h.activity.settled();
+    const thread = h.store.sessions.session('s1')!;
+    h.runtime.send({ type: 'adhoc', prompt: 'Other', repoRoot: 'D:/repo', start: false });
+    const other = h.store.work.workItemsForTicket(h.store.work.tickets('adhoc').at(-1)!.id)[0]!;
+    h.store.sessions.insertSession({ ...thread, id: 'claude-1', workItemId: other.id, provider: 'claude', execution: null, startedAt: T0 + 1 });
+    const titles: Array<[number, string]> = [];
+    const unexpected = () => { throw new Error('Unexpected call'); };
+
+    h.runtime.conversations({ store: h.store, changed: () => {}, sink: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', providerTitle: (workItemId, title) => titles.push([workItemId, title]), requestsChanged: () => {}, log: () => {} });
+    for (const [listener] of listen.mock.calls) listener({ method: 'thread/name/updated', params: { threadId: thread.nativeSessionId!, threadName: 'Named in Codex' } });
+
+    expect(h.store.sessions.sessionByNativeId(thread.nativeSessionId!)!.id).toBe('claude-1');
+    expect(titles).toEqual([[thread.workItemId, 'Named in Codex']]);
     h.runtime.stop(); h.store.close();
   });
 
   it('resumes an ended thread once with the start options, and holds it again under a new launch', async () => {
     const h = await stopped(config({ provider: 'codex', codex: { permissionMode: 'plan', model: 'gpt-test' } }));
     const resumes: Json[] = [];
-    vi.spyOn(h.runtime.appServer, 'request').mockImplementation(async (method, params = {}) => {
+    vi.spyOn(h.appServer, 'request').mockImplementation(async (method, params = {}) => {
       if (method === 'thread/resume') resumes.push(params);
       return {};
     });
@@ -318,7 +362,7 @@ describe('Codex app-server resume (PRD R107)', () => {
 
   it('leaves the session ended with why when Codex refuses, and follows a resume another Codex client made', async () => {
     const h = await stopped();
-    const configure = vi.spyOn(h.runtime.codexAppServer, 'configure').mockRejectedValueOnce(new Error('thread not found'));
+    const configure = vi.spyOn(AppServerRunner.prototype, 'configure').mockRejectedValueOnce(new Error('thread not found'));
     expect(await resume(h, 's1')).toContain('thread not found');
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
     configure.mockResolvedValue();
@@ -383,7 +427,7 @@ describe('Codex sessions with a release pending (architecture.md § Codex runner
     const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: () => {}, now: () => T0 });
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
-    vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
+    vi.spyOn(CodexTerminals.prototype, 'end').mockResolvedValue();
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
     await h.activity.settled();
     h.runtime.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
@@ -459,7 +503,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
       now: () => T0,
       newId: () => 'n',
       log: () => {},
-      adapters: (_changed, sink) => new Map([['codex', new CodexConversationAdapter({ appServer, runner: codexAppServer, store: h.store, sink, now: () => T0, log: () => {}, requestsChanged: () => service.sessionsChanged() })]]),
+      adapters: (_changed, sink) => new Map([['codex', new CodexConversationAdapter({ appServer, runner: codexAppServer, store: h.store, sessionByNativeId: (id) => h.store.sessions.sessionByNativeId(id, 'codex'), sink, now: () => T0, log: () => {}, requestsChanged: () => service.sessionsChanged() })]]),
     });
     h.runtime.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
@@ -551,7 +595,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ execution: 'app-server', nativeSessionId: 's1-thread' });
 
-    const ends = vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
+    const ends = vi.spyOn(CodexTerminals.prototype, 'end').mockResolvedValue();
 
     return { ...h, ends };
   }

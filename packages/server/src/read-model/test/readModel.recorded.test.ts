@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { parsePlaybooks, parseSettings } from '@switchboard/core';
-import { BUILT_IN_PROVIDERS } from '../../runtime.js';
+import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { pageHeader, pageList, readModel } from '../readModel.js';
 import { DoneSearch } from '../doneSearch.js';
 import { buildSnapshot } from '../snapshot.js';

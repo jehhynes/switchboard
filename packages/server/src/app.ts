@@ -1,14 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, watch, writeFileSync } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { homedir } from 'node:os';
-import { claudePaths, ClaudeTitles, claudeSettingsPath, spawnExec } from '@switchboard/claude';
-import { builtInSource, reportTools, sessionFolderKey, serverBundlePath, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
+import { builtInSource, reportTools, spawnExec, sessionFolderKey, serverBundlePath, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
 import { providerValues, SESSION_ENDED, sessionViewOf, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
-import type { LogLevel, CodeHost, FlowEvent, ProviderDeclarations, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
-import type { LinkKinds } from '@switchboard/core/linkKinds';
-import type { TitleReader } from '@switchboard/conversation';
+import type { LogLevel, CodeHost, FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
+import type { Contributions } from './contributions.js';
 import { Activity } from './activity.js';
 import { DoneSearch } from './read-model/doneSearch.js';
 import { readModel } from './read-model/readModel.js';
@@ -39,7 +37,6 @@ import { labelSessions } from './log/logLabels.js';
 import { listedRow, pageHeader, pageList } from './read-model/readModel.js';
 import { PageAccess, type RemoteAccess } from './access/pageAccess.js';
 import { pageReportOf } from './work-item-actions/pageOpens.js';
-import type { WorkActions } from './work-item-actions/workActions.js';
 import { launcher } from './launch.js';
 import type { Launcher } from './launch.js';
 import { pageAsset } from './install/pageAssets.js';
@@ -94,12 +91,8 @@ export interface AppOptions {
   home: string;
   sourcePlugins: readonly SourcePlugin[];
   codeHosts(sources: () => Record<string, SourceSettings>): readonly CodeHost[];
-  /** The link kinds, in the order a URL is tried, which the composition root lists. */
-  linkKinds: LinkKinds;
-  /** The work item actions, in menu order, which the composition root lists. */
-  workActions: WorkActions;
-  /** The providers, in registration order, which the composition root lists and gives its snapshot worker too. */
-  providers: ProviderDeclarations;
+  /** The providers, link kinds and work item actions the composition root registers, which it gives its snapshot worker too. */
+  contributions: Contributions;
   /** The folder holding settings.json; the Switchboard folder when left out. */
   configDir?: string;
   log(line: string, level?: LogLevel): void;
@@ -119,7 +112,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const store = Store.open(join(switchboardFolder, 'switchboard.db'));
   const activity = new Activity();
   const plugins = new PluginRegistry(options.home, undefined, options.sourcePlugins);
-  const providers = options.providers;
+  const { providers, linkKinds, workActions } = options.contributions;
   const read = readSettingsText(configDir);
   await plugins.use(filePluginPaths(read, providers) ?? []);
   let config = configOf(read, providers, undefined, store.work.defaultRepositories(), plugins.current);
@@ -131,15 +124,14 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     store,
     exec: spawnExec,
     git: nodeGit,
-    makeSource: (name, settings) => plugins.makeSource(name, settings, options.linkKinds),
+    makeSource: (name, settings) => plugins.makeSource(name, settings, linkKinds),
     kindInfo: (kind) => plugins.kindInfo(kind),
     now: Date.now,
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     newSessionId: () => randomUUID().slice(0, 8),
     reports: reportTools(),
-    claudeSettings: claudeSettingsPath(homedir(), process.env),
-    // Codex reads CODEX_HOME when the operator set it, else ~/.codex.
-    codex: { codexHome: process.env['CODEX_HOME'] || join(homedir(), '.codex'), env: {} },
+    osHome: homedir(),
+    env: process.env,
     log: (line, level) => options.log(labelSessions(line, (id) => store.sessions.session(id)?.workItemId ?? null), level),
     activity,
     ...(options.codeModeIdleMs === undefined ? {} : { codeModeIdleMs: options.codeModeIdleMs }),
@@ -216,14 +208,13 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   try {
     runtime = new Runtime(deps, config);
   } catch (error) {
-    // Nothing started yet holds the store, such as a provider the root declares that the runtime cannot build.
+    // Nothing started yet holds the store: the runtime closes the providers it built before it failed.
     store.close();
     throw error;
   }
 
   const launch = options.launch ?? launcher();
   const notifier = systemNotifier(deps.log);
-  const claudeRoot = dirname(deps.claudeSettings).replaceAll('\\', '/');
 
   /** The local web page's URL, which a system notification's click opens; the server's, once it attaches it. */
   let pageUrl = (): Promise<string> => Promise.resolve(`http://127.0.0.1:${config.settings.web.port}/page/`);
@@ -303,16 +294,16 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) },
     windows,
   });
-  const doneSearch = new DoneSearch(runtime.providers.all(), options.linkKinds, options.workActions);
+  const doneSearch = new DoneSearch(runtime.providers.all(), linkKinds, workActions);
   const builder = new SnapshotBuilder({
     inputs: () => runtime.snapshotInputs(),
     inThread: (inputs) => {
       const snapshot = buildSnapshot(store, inputs, runtime.providers.all());
 
-      return { snapshot, model: readModel(snapshot, inputs.now, windows, options.linkKinds, options.workActions) };
+      return { snapshot, model: readModel(snapshot, inputs.now, windows, linkKinds, workActions) };
     },
     onBuilt: (built) => published(built),
-    worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(switchboardFolder, 'switchboard.db'), windows, providers: runtime.providers.all().map(([id]) => id) } },
+    worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(switchboardFolder, 'switchboard.db'), windows } },
     now: deps.now,
     log: deps.log,
   });
@@ -367,7 +358,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     isPage: (key) => scopes.isPage(key),
     scope: (key) => scopes.scope(key),
     codeHosts,
-    pullLink: (workItemId) => pullLinkOf(options.linkKinds, store.work, workItemId),
+    pullLink: (workItemId) => pullLinkOf(linkKinds, store.work, workItemId),
     workItemAt: (path) => store.work.workItemAtWorktree(path),
   });
   const pageTree = new PageTree({ isPage: (key) => scopes.isPage(key), scope: (key) => scopes.scope(key), folders: (scope) => explorerFolders(explorer, scope) });
@@ -382,7 +373,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     size: (session, cols, rows) => runtime.held.size(session, cols, rows),
     log: deps.log,
   });
-  const claude = claudePaths(claudeRoot, homedir(), Boolean(process.env['CLAUDE_CONFIG_DIR']));
   const providerTitle = (workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void => {
     runtime.send({ type: 'conversation-title', workItemId, text: title, origin });
   };
@@ -412,10 +402,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       );
     },
     viewSettings: () => viewSettings(),
-    titles: new Map<string, TitleReader>([
-      ['claude', new ClaudeTitles({ projectsDir: claude.projectsDir, now: deps.now })],
-      ['codex', runtime.codexTitles],
-    ]),
+    titles: runtime.titles(),
     input,
     tracked: (session) => runtime.providers.get(session.provider)?.followsTurns() ?? true,
     now: deps.now,
@@ -540,7 +527,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }
   };
   const views = (): Built => (builder.inThread && builder.dirty ? builder.buildNow() : (builder.latest() ?? builder.buildNow()));
-  const rowCommands = listedRowCommands({ pageScopes: scopes, views, workActions: options.workActions, send: (event) => runtime.send(event).refused, launch, windows, log: deps.log });
+  const rowCommands = listedRowCommands({ pageScopes: scopes, views, workActions, send: (event) => runtime.send(event).refused, launch, windows, log: deps.log });
 
   /** The bell's notices: the read model's. */
   function allNotices(built: Built): Notice[] {

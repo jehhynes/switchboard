@@ -1,8 +1,12 @@
-import { BUILT_IN_PROVIDERS } from '../runtime.js';
+import { BUILT_IN_PROVIDERS } from './providers.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
+import { claude } from '@switchboard/claude';
 import type { Exec } from '@switchboard/claude';
+import { codex } from '@switchboard/codex';
+import type { SessionRunner } from '@switchboard/core';
+import type { Contributions } from '../contributions.js';
 import { Store } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../app.js';
@@ -70,11 +74,14 @@ export const noCli: Exec = async (file, args) => {
 };
 
 /**
- * Fakes for Codex: an app-server start gives the session a thread at once, and the hooks' trust exchange answers trusted, so no test starts a
- * real `codex` (testing.md § Codex app-server).
+ * The built-in providers with fakes for Codex: an app-server start gives the session a thread at once, and the hooks' trust exchange answers
+ * trusted, so no test starts a real `codex` (testing.md § Codex app-server); `runner`, when given, runs Claude's held sessions.
  */
-export function fakeCodex(): { runners: NonNullable<RuntimeDeps['runners']>; codex: NonNullable<RuntimeDeps['codex']> } {
-  return { runners: { codexAppServer: appServerRunner() }, codex: { codexHome: join(temp.home, '.codex'), env: {}, trust: async () => null } };
+export function fakeProviders(runner?: SessionRunner): Contributions['providers'] {
+  return [
+    ['claude', claude(runner === undefined ? {} : { runner })],
+    ['codex', codex({ thread: appServerRunner(), trust: async () => null })],
+  ];
 }
 
 /**
@@ -104,7 +111,7 @@ export function writeSettings(settings: unknown): void {
 
 export async function start(log: (line: string) => void = () => {}) {
   // A settings file the server cannot use leaves the default installHooks on, so the Codex hooks' trust exchange is stubbed too.
-  const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, providers: BUILT_IN_PROVIDERS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log, deps: { exec: noCli, codex: fakeCodex().codex } });
+  const app = await createServerApp({ contributions: { providers: fakeProviders(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log, deps: { exec: noCli } });
   closers.push(() => app.close());
 
   return app;

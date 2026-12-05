@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { checkErrors, loadConfig } from '../config.js';
-import { BUILT_IN_PROVIDERS } from '../../runtime.js';
+import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { tempHome } from '../../test/helpers.js';
 
 /**

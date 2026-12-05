@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { CODE_MODE_ON, conversationRules, markerState, projectSlug, readMarkers } from '@switchboard/claude';
 import { describeGithub, GithubSource, parseGithubConfig } from '@switchboard/github';
+import { claude } from '@switchboard/claude';
 import type { ClaudeProvider, Exec, ExecResult } from '@switchboard/claude';
+import { codex } from '@switchboard/codex';
+import type { AppServer } from '@switchboard/codex';
+import type { Contributions } from '../contributions.js';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, reportTools, sessionViewOf, Store } from '@switchboard/core';
 import { HolderError, PROTOCOL, recordPath } from '@switchboard/holder';
 import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
@@ -16,7 +20,8 @@ import type { Config } from '../settings/config.js';
 import type { Git } from '../git/command.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, BUILT_IN_PROVIDERS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { BUILT_IN_PROVIDERS } from './providers.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { Activity } from '../activity.js';
 import { attachSession } from '../sessions/sessionOps.js';
@@ -33,12 +38,18 @@ export const T0 = Date.UTC(2026, 9, 3, 12);
 export const claudeCopy = (nativeSessionId: string) => ({ CLAUDE_CODE_SESSION_ID: nativeSessionId });
 
 export let home: string;
+/** The runtimes `setup` built, whose providers' timers and watches run from then until they are closed. */
+const built: Runtime[] = [];
 
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'switchboard-runtime-'));
 });
 
 afterEach(() => {
+  for (const runtime of built.splice(0)) {
+    runtime.close();
+  }
+
   rmSync(home, { recursive: true, force: true });
 });
 
@@ -209,16 +220,10 @@ export class FakeCodex {
   /** When set, each trust call waits here for its answer instead of answering `trustError`. */
   heldTrust: ((answer: string | null) => void)[] | null = null;
 
-  deps(): NonNullable<RuntimeDeps['codex']> {
-    return {
-      codexHome: join(home, '.codex'),
-      env: {},
-      trust: async () => {
-        this.trustCalls += 1;
-        return this.heldTrust === null ? this.trustError : new Promise((answer) => this.heldTrust!.push(answer));
-      },
-    };
-  }
+  trust = async (): Promise<string | null> => {
+    this.trustCalls += 1;
+    return this.heldTrust === null ? this.trustError : new Promise((answer) => this.heldTrust!.push(answer));
+  };
 }
 
 /** Writes the marker Claude's hook writes for a held session's process, which carries its launch (PRD R93); `fields` adds or replaces fields. */
@@ -363,13 +368,28 @@ export class FakeHolder implements HolderConnection {
   close(): void {}
 }
 
-/** A null `codex` leaves the runtime to build its own Codex runner. */
 /** Has the runtime's Claude provider read the hook markers, as its timer and watch do. */
 export function readMarkersOf(runtime: Runtime): void {
-  (runtime.providers.get('claude') as ClaudeProvider).readMarkers();
+  (runtime.providers.get('claude') as unknown as ClaudeProvider).readMarkers();
 }
 
-export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['runners'], codex: FakeCodex | null = new FakeCodex(), named: Record<string, FakeSource> = {}, extra: Partial<RuntimeDeps> = {}) {
+/** Fakes for the providers' runners, Claude's held (Code Mode) runner and Codex's app-server one, and a Codex client a test watches; each provider builds its own otherwise. */
+export interface FakeRunners {
+  codeMode?: SessionRunner;
+  /** Codex's app-server runner; undefined has Codex build its own, a fake when left out. */
+  codexAppServer?: SessionRunner | undefined;
+  appServer?: AppServer;
+}
+
+/** The built-in providers, with `runners` and the fake Codex trust in place of what they build; Codex's app-server runner is a fake unless `runners` gives another. */
+export function testProviders(runners: FakeRunners = {}, fake: FakeCodex | null = null, markerPruneMs?: number): Contributions['providers'] {
+  return [
+    ['claude', claude({ makeArtifactsDir: () => {}, ...(runners.codeMode === undefined ? {} : { runner: runners.codeMode }), ...(markerPruneMs === undefined ? {} : { pruneMs: markerPruneMs }) })],
+    ['codex', codex({ ...(!('codexAppServer' in runners) ? { thread: appServerRunner() } : runners.codexAppServer === undefined ? {} : { thread: runners.codexAppServer }), ...(fake === null ? {} : { trust: fake.trust }), ...(runners.appServer === undefined ? {} : { appServer: runners.appServer }) })],
+  ];
+}
+
+export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, codex: FakeCodex | null = new FakeCodex(), named: Record<string, FakeSource> = {}, extra: Partial<RuntimeDeps> = {}) {
   let slept = 0;
   const clock = () => now() + slept;
   const store = migrated.open();
@@ -398,7 +418,9 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
   const runtime = new Runtime(
     {
       home: home,
-      providers: BUILT_IN_PROVIDERS,
+      providers: testProviders(runners, codex),
+      osHome: home,
+      env: {},
       store,
       exec: cli.exec,
       git: cli.git,
@@ -413,19 +435,16 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
       },
       newSessionId: () => `s${++ids}`,
       reports: reportTools(),
-      claudeSettings: join(home, '.claude', 'settings.json'),
       configDir: join(home, 'cfg'),
       log: (line) => logs.push(line),
-      runners: { codexAppServer: appServerRunner(), ...runners },
-      ...(codex === null ? {} : { codex: codex.deps() }),
       holder: { connect: async () => holder, lockHeld: async () => true },
-      makeArtifactsDir: () => {},
       activity,
       ...extra,
     },
     cfg,
   );
 
+  built.push(runtime);
   return { store, cli, source, runtime, logs, late, recheck, codex, activity, holder };
 }
 

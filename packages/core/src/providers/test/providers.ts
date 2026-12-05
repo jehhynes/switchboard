@@ -45,6 +45,7 @@ export const STUB_PROVIDERS: ProviderDeclarations = [
     {
       label: 'Acme',
       icon: '',
+      program: { name: 'Acme', setting: 'acmePath' },
       ownsModel: (model) => model.startsWith('acme-'),
       view: stubView,
       limitContinues: null,
@@ -65,6 +66,7 @@ export const STUB_PROVIDERS: ProviderDeclarations = [
     {
       label: 'Beta',
       icon: '',
+      program: { name: 'Beta', setting: 'betaPath' },
       ownsModel: (model) => model.startsWith('beta-'),
       view: stubView,
       limitContinues: null,

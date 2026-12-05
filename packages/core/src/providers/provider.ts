@@ -132,6 +132,8 @@ export interface ProviderDeclaration {
   limitContinues: string | null;
   /** The variables of its sessions' shells that the report command sends to the server, by which it tells the copy that ran it; none when it tells none. */
   environment?: readonly string[];
+  /** Its CLI's name, and the key of its setting that holds the CLI's path, whose folder starts the PATH its sessions get. */
+  program: { name: string; setting: string };
 }
 
 /** The registered providers' declarations, by ID, in registration order; the first is the default `sessions.provider`. */
@@ -224,9 +226,7 @@ export interface ProviderKind extends ProviderDeclaration {
    * failed read leaves its sessions as they are (PRD R93, R94, R95). A turn end carries the limit it ended at (architecture.md § Rate limits).
    */
   observe(sessions: Session[]): Promise<Observations>;
-  /** Starts its own timers and watches, such as of hook markers, with the server's. */
-  open(): void;
-  /** Stops what `open` started; a read in progress then changes nothing. */
+  /** Stops the timers and watches it started and closes its connections, once no operation of the server uses them; never ends a session. */
   close(): void;
   /** Whether the server finds its CLI. */
   available(settings: ProviderValues): Promise<boolean>;

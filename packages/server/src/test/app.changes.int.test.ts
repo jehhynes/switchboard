@@ -1,4 +1,4 @@
-import { BUILT_IN_PROVIDERS } from '../runtime.js';
+import { BUILT_IN_PROVIDERS } from './providers.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
 import type { ChangesList } from '@switchboard/protocol';
@@ -100,7 +100,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
     };
 
     writeSettings({ sessions: { installHooks: false } });
-    const app = await createServerApp({ home: temp.home, log: () => {}, sourcePlugins: [], codeHosts: () => [host], linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, providers: BUILT_IN_PROVIDERS, deps: { exec: noCli } });
+    const app = await createServerApp({ home: temp.home, log: () => {}, sourcePlugins: [], codeHosts: () => [host], contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, deps: { exec: noCli } });
     closers.push(() => app.close());
     runningSession(app, repo.root);
     const item = app.runtime.snapshot().workItems[0]!;

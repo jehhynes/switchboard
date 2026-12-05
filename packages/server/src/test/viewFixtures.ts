@@ -1,6 +1,6 @@
 import { sessionViewOf } from '@switchboard/core';
 import type { Approval, Session as StoredSession } from '@switchboard/core';
-import { BUILT_IN_PROVIDERS } from '../runtime.js';
+import { BUILT_IN_PROVIDERS } from './providers.js';
 import type { PoolView, Snapshot, WorkItemView } from '../runtime.js';
 import type { HistoryProviders } from '../read-model/history.js';
 import { PROVIDER_LABELS, PROVIDERS } from './helpers.js';

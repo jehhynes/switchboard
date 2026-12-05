@@ -1,7 +1,6 @@
 import { join } from 'node:path';
-import { observeRunners, onPath } from '@switchboard/core';
-import type { Exec, ModelChoice, ProviderDeclaration, ProviderKind, Reconciled, RepeatedLog, Restored, Session, SessionLaunch, SessionOps, SessionRunner, StopTarget } from '@switchboard/core';
-import type { AppServer } from './app-server/appServer.js';
+import { artifactsDir, observeRunners, onPath } from '@switchboard/core';
+import type { Exec, ModelChoice, ProviderDeclaration, Reconciled, RepeatedLog, Restored, Session, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget } from '@switchboard/core';
 import { ThreadResume } from './app-server/threadResume.js';
 import type { ThreadResumePorts } from './app-server/threadResume.js';
 import { CodexStop } from './app-server/threadStop.js';
@@ -12,7 +11,13 @@ import { CODEX_SETTINGS, codexOwnsModel, codexSettings } from './settings.js';
 import { codexView, isThread } from './view.js';
 import { installCodexHooks } from './hooks/install.js';
 import type { CodexHookDeps } from './hooks/install.js';
-import type { ConversationProvider } from '@switchboard/conversation';
+import { conversationRules } from '@switchboard/conversation';
+import type { ProviderContribution, ProviderPorts, ProviderRuntime, TitleReader } from '@switchboard/conversation';
+import type { HolderLookup } from '@switchboard/holder';
+import { AppServer } from './app-server/appServer.js';
+import { AppServerRunner } from './app-server/appServerRunner.js';
+import { CodexTerminals } from './sessions/console.js';
+import { CodexTitles } from './conversation/titles.js';
 import { CodexConversationAdapter } from './conversation/adapter.js';
 import type { CodexConversationDeps } from './conversation/adapter.js';
 
@@ -126,7 +131,7 @@ export function codexRestore(session: Session, ports: CodexInstructionPorts): Re
 }
 
 /** Codex as the server knows it before running it. */
-export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView, limitContinues: null };
+export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, program: { name: 'Codex', setting: 'codexPath' }, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView, limitContinues: null };
 
 /** The warning of a read of Codex sessions that keeps failing. */
 export interface CodexReadPorts {
@@ -140,7 +145,7 @@ export interface CodexReadPorts {
  * `runners` what its runners are built from, and `conversation` the app-server connection and runner its conversation adapter reads threads
  * through; each part takes the runners from here. The model list is asked once per server start; a failed or slow answer is asked again next time (PRD R122).
  */
-export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; instructions: CodexInstructionPorts; runners: CodexRunnerPorts; conversation: Pick<CodexConversationDeps, 'appServer' | 'runner'> }): ProviderKind & ConversationProvider {
+export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request' | 'close'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; instructions: CodexInstructionPorts; runners: CodexRunnerPorts; conversation: Pick<CodexConversationDeps, 'appServer' | 'runner' | 'sessionByNativeId'>; titles: TitleReader }): ProviderRuntime {
   const { thread, codexPath, nodePath, switchboardFolder, trust } = deps.runners;
   const threads = new ThreadResume(deps.threads);
   const stops = new CodexStop({ ...deps.stops, consoles: deps.consoles, thread });
@@ -158,7 +163,6 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
   };
 
   return {
-    ...CODEX,
     session: (session) => codexSession(session, threads, deps.consoles),
     localRoots: async () => [],
     stopTarget: codexStopTarget,
@@ -176,10 +180,81 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
     // A thread's state comes from the app-server, not from its hooks, so hooks being off refuses nothing.
     interactiveRefusal: () => null,
     followsTurns: () => true,
-    open: () => {},
-    close: () => {},
+    // Leaves the daemon and its threads running.
+    close: () => deps.appServer.close(),
+    titles: deps.titles,
     installHooks: () => installCodexHooks({ codexPath, nodePath, switchboardFolder, codexHome: deps.codexHome, env: deps.env, ...(trust === undefined ? {} : { trust }) }),
     instructions: CODEX_INSTRUCTIONS,
     restore: (session) => codexRestore(session, deps.instructions),
   };
+}
+
+/** What a test gives Codex's contribution in place of what it builds: the runner its sessions start in, the trust exchange, the daemon client. */
+export interface CodexOptions {
+  thread?: CodexRunnerPorts['thread'];
+  trust?: CodexHookDeps['trust'];
+  appServer?: AppServer;
+}
+
+/** What a Codex thread starts with as its instructions: the session's report contract, then the conversation rules with Codex's lines. */
+function codexStartInstructions(action: Pick<StartAction, 'contract' | 'cwd' | 'workItemId'>): string {
+  return `${action.contract}\n\n${conversationRules(artifactsDir(action.cwd, action.workItemId), CODEX_INSTRUCTIONS.rules)}`;
+}
+
+const RESUMING = 'a session is being attached or resumed';
+const ENDING = 'a session is being ended';
+
+/**
+ * Codex as the composition root registers it: its declaration, and its parts built from the server's ports around one connection to Codex's
+ * daemon in its home (`CODEX_HOME`, else `~/.codex`).
+ */
+export function codex(options: CodexOptions = {}): ProviderContribution<HolderLookup> {
+  return { ...CODEX, create: (ports) => createCodex(ports, options) };
+}
+
+function createCodex(ports: ProviderPorts<HolderLookup>, options: CodexOptions): ProviderRuntime {
+  const { sessions, lanes } = ports;
+  const codexHome = ports.env['CODEX_HOME'] || join(ports.osHome, '.codex');
+  const env = {};
+  const codexPath = () => codexSettings(ports.values()).codexPath;
+  const instructions = { contract: ports.contract, rules: ports.rules };
+  const appServer = options.appServer ?? new AppServer({ codexPath, codexHome, env, log: ports.log });
+  const runner = new AppServerRunner({
+    appServer,
+    session: sessions.session,
+    sessions: sessions.started,
+    sessionByNative: sessions.byNativeId,
+    canRevive: sessions.revivable,
+    currentInstructions: (session) => codexRestore(session, instructions)?.text ?? '',
+    resumeOptions: (session) => {
+      const settings = codexSettings(ports.values());
+
+      return ports.resumeLaunch(session) ?? { permissionMode: settings.permissionMode, model: settings.model || null };
+    },
+    instructionsDelivered: (id, instructionsHash, instructionsCompactionId) => sessions.update(id, { instructionsHash, instructionsCompactionId }),
+    log: ports.log,
+    created: (id, threadId) => sessions.update(id, { nativeSessionId: threadId, shortId: threadId }),
+    instructions: codexStartInstructions,
+    state: (sessionId, state, detail, limit) => ports.send({ type: 'state-observed', sessionId, state, detail, ...(limit === undefined ? {} : { limit }) }),
+    limitFound: (sessionId, limit) => ports.send({ type: 'limit-found', sessionId, limit }),
+    now: ports.now,
+  });
+  const consoles = new CodexTerminals({ holder: ports.holder, session: sessions.session, label: ports.label, workItemKey: ports.workItemKey, codexPath, codexHome, env, hasTurns: (session) => runner.hasTurns(session.nativeSessionId!), ending: lanes.endOf, log: ports.log });
+  const ends = { ending: lanes.ending, endOf: lanes.endOf, end: lanes.end };
+  const thread = options.thread ?? runner;
+
+  return codexProvider({
+    exec: ports.exec,
+    appServer,
+    codexHome,
+    env,
+    threads: { session: sessions.session, latest: sessions.latest, lanes, runner, send: ports.send, run: (work) => ports.run(RESUMING, work), track: (work) => ports.track(RESUMING, work), log: ports.log },
+    stops: { session: sessions.session, activeSessions: sessions.active, lanes: ends, typedAt: ports.terminals.typedAt, readHolder: ports.terminals.read, send: ports.send, track: (reason, work) => ports.track(reason === 'end' ? ENDING : 'the session roster is being read', work), idleMs: ports.idleMs, now: ports.now },
+    reads: { repeated: ports.repeated },
+    consoles,
+    instructions,
+    runners: { thread, codexPath, nodePath: ports.nodePath, switchboardFolder: ports.switchboardFolder, ...(options.trust === undefined ? {} : { trust: options.trust }) },
+    conversation: { appServer, runner, sessionByNativeId: sessions.byNativeId },
+    titles: new CodexTitles({ codexHome }),
+  });
 }

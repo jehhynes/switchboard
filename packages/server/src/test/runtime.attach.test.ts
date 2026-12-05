@@ -37,12 +37,13 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     async function attaching(codeMode: SessionRunner, cfg = config({ installHooks: true })) {
       const clock = { now: T0 };
       const entries: SessionEntry[] = [held('s1')];
+      const kills: string[] = [];
       const connection: HolderConnection = {
         welcome: { protocol: 2, build: 'b', pid: 4243 },
         compatible: true,
         spawn: async () => ({ session: 's', pid: 1 }),
         list: async () => entries,
-        kill: async () => 0,
+        kill: async (session) => (kills.push(session), 0),
         screen: async () => ({ head: '', text: '' }),
         snapshot: async () => { throw new Error('Unexpected snapshot'); },
         write: async () => { throw new Error('Unexpected write'); },
@@ -61,7 +62,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       await context.activity.settled();
       context.store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1' });
 
-      return { ...context, clock, entries };
+      return { ...context, clock, entries, kills };
     }
 
     /** The session's process has exited and the flow has ended it. */
@@ -376,6 +377,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       await spawned.promise;
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended', launchId: 'launch-stored' });
       context.runtime.stop();
+      context.runtime.close();
 
       const restarted = new Runtime(context.runtime['deps'], context.runtime['config']);
 
@@ -386,6 +388,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         expect(context.logs).toContain('session s1 is live in the terminal holder under launch launch-stored; holding it again');
       } finally {
         restarted.stop();
+        restarted.close();
       }
     });
 
@@ -748,6 +751,12 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
             throw new Error('no holder');
           }
 
+          // An orphan's process ends in the holder, as no session's runner holds it.
+          connection.holder.kill = async (session) => {
+            order.push(`kill ${session}`);
+            context.entries.splice(context.entries.findIndex((entry) => entry.session === session), 1);
+            return 0;
+          };
           holder.restart = async () => {
             order.push('restart');
             return connection;
@@ -759,7 +768,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
           expect(context.runtime.snapshot().holder?.restart).toEqual({ state: 'running', at: T0 });
           await context.activity.settled();
 
-          expect(order).toEqual(['stop o1', 'stop s1', 'stop s2', 'restart']);
+          expect(order).toEqual(['kill o1', 'stop s1', 'stop s2', 'restart']);
           expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', launchId: 's1-new' });
           // No terminal attaches, so nothing defers the resumed session's end.
           expect(context.runtime['lanes'].reserved('s1')).toBe(false);
@@ -777,7 +786,8 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         context.entries.push({ ...held('o1'), label: label('gh 7', 'n') });
 
         expect(await context.runtime.held.stop('o1')).toEqual({ stopped: 'o1' });
-        expect(codeMode.stops).toEqual(['o1']);
+        expect(context.kills).toEqual(['o1']);
+        expect(codeMode.stops).toEqual([]);
         expect(context.logs).toContain(`stopped orphaned held session o1: ${label('gh 7', 'n')}`);
         expect(context.store.sessions.session('s1')).toMatchObject({ state: 'running' });
         context.runtime.stop();

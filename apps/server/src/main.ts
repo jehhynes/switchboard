@@ -1,14 +1,17 @@
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { answers, serverBundlePath, serverLogPath, lockAddress, logLine, reportTools, reportUsage, switchboardFolderOf, usageLine } from '@switchboard/core';
+import { claude } from '@switchboard/claude';
+import { codex } from '@switchboard/codex';
 import { githubCodeHost, githubPlugin } from '@switchboard/github';
 import { zohoPlugin } from '@switchboard/zoho';
 import type { SourcePlugin, LogLevel } from '@switchboard/core';
+import type { Contributions } from '@switchboard/server';
 import { linkKindRegistry } from '@switchboard/core/linkKinds';
 import { githubLinkKinds } from '@switchboard/github/links';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { ATTACH_TIMEOUT_MS, BUILT_IN_ACTIONS, BUILT_IN_PROVIDERS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, claimBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody, workActionRegistry } from '@switchboard/server';
+import { ATTACH_TIMEOUT_MS, BUILT_IN_ACTIONS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, claimBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody, workActionRegistry } from '@switchboard/server';
 
 declare const __SWITCHBOARD_VERSION__: string | undefined;
 
@@ -29,7 +32,7 @@ const REPORT_TOOLS = reportTools();
  * the copy that runs the command.
  */
 function callerEnvironment(): Record<string, string> {
-  const names = PROVIDERS.flatMap(([, provider]) => provider.environment ?? []);
+  const names = CONTRIBUTIONS.providers.flatMap(([, provider]) => provider.environment ?? []);
 
   return Object.fromEntries(names.flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : [])));
 }
@@ -740,7 +743,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   const configDir = loaded.dir;
-  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, providers: PROVIDERS, home, configDir, log, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: (sources) => [githubCodeHost(sources)], ...(codeModeIdle === null ? {} : { codeModeIdleMs: Number(codeModeIdle) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
+  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ contributions: CONTRIBUTIONS, home, configDir, log, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: (sources) => [githubCodeHost(sources)], ...(codeModeIdle === null ? {} : { codeModeIdleMs: Number(codeModeIdle) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
 
   if ('existing' in result) {
     log(`server: a second start found the server already running on port ${result.existing.port}; it exited`, 'debug');
@@ -793,16 +796,12 @@ process.on('unhandledRejection', (error) => {
 // Every server.js command, the supervisor and `start` included, so nothing it starts inherits them (mechanics M149).
 dropColourOverrides(process.env);
 
-// The link kinds, in the order a URL is tried, for the server and its snapshot worker.
-const LINK_KINDS = linkKindRegistry(githubLinkKinds);
-// The work item actions, in menu order, for the server and its snapshot worker.
-const WORK_ACTIONS = workActionRegistry(BUILT_IN_ACTIONS);
-// The providers, in registration order, for the server and its snapshot worker.
-const PROVIDERS = BUILT_IN_PROVIDERS;
+// The providers, link kinds and work item actions, for the server and its snapshot worker.
+const CONTRIBUTIONS: Contributions = { providers: [['claude', claude()], ['codex', codex()]], linkKinds: linkKindRegistry(githubLinkKinds), workActions: workActionRegistry(BUILT_IN_ACTIONS) };
 
 // The server runs its own bundle again as its snapshot worker (architecture.md § Server lifecycle).
 if (isSnapshotWorker()) {
-  runSnapshotWorker(PROVIDERS, LINK_KINDS, WORK_ACTIONS);
+  runSnapshotWorker(CONTRIBUTIONS);
 } else {
   void main(process.argv.slice(2))
     .then((code) => {

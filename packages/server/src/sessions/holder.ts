@@ -105,6 +105,24 @@ export class HolderLink {
     return this.#starting;
   }
 
+  /** Ends the holder's process of `session`, if a holder runs and holds it; why not when the holder cannot be reached or refuses. */
+  async kill(session: string): Promise<{ error: string } | null> {
+    const found = await this.find(false);
+
+    if (!('holder' in found)) {
+      return 'gone' in found ? null : found;
+    }
+
+    try {
+      await found.holder.kill(session);
+      return null;
+    } catch (error) {
+      const message = (error as Error).message;
+
+      return message === `No session ${session} is held.` ? null : { error: message };
+    }
+  }
+
   /** The port and token of the holder this link is connected to, which an attach client uses; null while none answered. */
   record(): { port: number; token: string } | null {
     return this.#client === null || this.#answered === null ? null : { port: this.#answered.port, token: this.#answered.token };

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, providerValues } from '@switchboard/core';
 import type { ClassifyInput, Exec, ProviderValues, Session, SessionSettings } from '@switchboard/core';
-import { claudeLaunch, claudeModelChoices, claudeProvider, claudeReconcile, claudeStopTarget } from '../provider.js';
+import { CLAUDE, claudeLaunch, claudeModelChoices, claudeProvider, claudeReconcile, claudeStopTarget } from '../provider.js';
 import { CLAUDE_SETTINGS } from '../settings.js';
 import type { ClaudeRunnerPorts } from '../provider.js';
 import type { HeldResumePorts } from '../sessions/heldResume.js';
@@ -43,8 +43,8 @@ describe('claudeProvider', () => {
     const exec = vi.fn<Exec>(async () => ({ code: 0, stdout: OUTPUT, stderr: '', missing: false, timedOut: false }));
     const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec, settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), foreign, held, stops, signals, markers, reports, runners: runners() });
 
-    expect(provider.label).toBe('Claude');
-    expect(provider.icon).toMatch(/^M[0-9.]/);
+    expect(CLAUDE.label).toBe('Claude');
+    expect(CLAUDE.icon).toMatch(/^M[0-9.]/);
     expect(await provider.models(settings({ model: 'claude-opus-4-1' }), ['claude-haiku-4-5'])).toEqual({ configured: 'claude-opus-4-1', choices: claudeModelChoices(settings({ model: 'claude-opus-4-1' }), ['claude-haiku-4-5'], foreign) });
     expect(await provider.classify(INPUT, settings({ claudePath: 'custom-claude' }))).toMatchObject({ playbook: 'dev:develop' });
     expect(exec.mock.calls[0]![0]).toBe('custom-claude');

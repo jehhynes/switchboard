@@ -2,16 +2,9 @@ import type { LogLevel } from '@switchboard/core';
 import { RepeatedLog } from '@switchboard/core';
 import type { SourceIcon } from '@switchboard/core';
 import { randomUUID } from 'node:crypto';
-import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { CLAUDE, claudePaths, claudeProvider, CODE_MODE_IDLE_MS } from '@switchboard/claude';
-import type { ClaudeReportPorts, ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, ResumeLaunch } from '@switchboard/claude';
-import { CODEX, codexProvider, AppServer, AppServerRunner, CodexTerminals, CodexTitles } from '@switchboard/codex';
-import type { CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
-import type { Exec } from '@switchboard/claude';
-import type { FlowAction, FlowEvent, FlowResult, HandledWork, IdentityChange, ObservedSession, Observations, PermissionMode, Session, SessionRunner, SessionState, Source, SourceSettings, StopAction, StopFailure, Store, Ticket, Triage, Worktree } from '@switchboard/core';
+import type { Exec, FlowAction, FlowEvent, FlowResult, HandledWork, IdentityChange, ObservedSession, Observations, Session, SessionState, Source, SourceSettings, StopAction, StopFailure, Store, Ticket } from '@switchboard/core';
 import { keptFields } from '@switchboard/core';
-import type { AttachResult, ProviderDeclarations, ProviderKind, ProviderValues, Registry, ReportReaders, ReportTool, Restored, SessionOps } from '@switchboard/core';
+import type { ProviderDeclaration, ProviderKind, ProviderValues, Registry, ReportReaders, ReportTool, SessionOps } from '@switchboard/core';
 import { activeSession, artifactsDir, awaitsRecheck, MESSAGES, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, providerValues, recordRefusal, registry, SESSION_ENDED, sessionName, sessionViewOf, sessionContract, switchboardFolderOf, triageModel } from '@switchboard/core';
 import { ignorePaused } from './activity.js';
 import type { Activity } from './activity.js';
@@ -19,7 +12,9 @@ import type { Config } from './settings/config.js';
 import { reportedWorktree } from './git/worktrees.js';
 import type { Git } from './git/command.js';
 import { conversationRules } from '@switchboard/conversation';
-import type { ConversationAdapter, ConversationPorts, ConversationProvider } from '@switchboard/conversation';
+import type { ConversationAdapter, ConversationPorts, ProviderPorts, ProviderRuntime, ResumeLaunch, SessionLanesPort, TitleReader } from '@switchboard/conversation';
+import type { HolderLookup } from '@switchboard/holder';
+import type { Contributions } from './contributions.js';
 import { questionIndex } from './conversation/questions.js';
 import { HolderLink } from './sessions/holder.js';
 import { HeldSessions } from './sessions/heldSessions.js';
@@ -48,17 +43,17 @@ const NODE_CHECK_TIMEOUT_MS = 10_000;
 export const SESSION_RELAUNCHED = 'The session restarted while you typed. Send the message again.';
 /** What each flow action is doing, as a restart onto a new build names it while it waits (architecture.md § Server lifecycle). */
 const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': ENDING };
-/** The built-in providers' declarations, which settings.json is checked against; the runtime registers each by its ID (PRD R22). */
-export const BUILT_IN_PROVIDERS: ProviderDeclarations = [
-  ['claude', CLAUDE],
-  ['codex', CODEX],
-];
+/** How long a session the server keeps stays idle before it is released, unless `--code-mode-idle-ms` sets another limit (PRD R95, R107). */
+const IDLE_MS = 60 * 60_000;
 
 export interface RuntimeDeps {
   /** The operator's home directory; the Switchboard folder is `<home>/.switchboard`. */
   home: string;
-  /** The providers the composition root registers, in order, which the snapshot worker takes too; each must be one the runtime builds. */
-  providers: ProviderDeclarations;
+  /** The providers the composition root registers, in order, which the snapshot worker takes too. */
+  providers: Contributions['providers'];
+  /** The operator's home folder and the server's environment, where the providers' CLIs keep their own files. */
+  osHome: string;
+  env: Readonly<Record<string, string | undefined>>;
   /** The folder holding settings.json. */
   configDir: string;
   store: Store;
@@ -73,26 +68,13 @@ export interface RuntimeDeps {
   newSessionId(): string;
   /** The report tools: the reports the server takes, their checks and transitions (PRD R23). */
   reports: Registry<ReportTool>;
-  /** Claude's settings.json, where the hooks are installed: the operator's profile's even when the Switchboard folder is overridden. */
-  claudeSettings: string;
-  /**
-   * Codex's home (`CODEX_HOME` or `~/.codex`) and the variables Codex runs need; defaults for tests that run no Codex session. `trust` stands in
-   * for Codex's trust of the hook commands in tests.
-   */
-  codex?: { codexHome: string; env: Record<string, string>; trust?: (commands: ReadonlySet<string>) => Promise<string | null> };
-  /** Fake runners for tests: Claude's held (Code Mode) runner and Codex's app-server one; each is built from the fields above otherwise. */
-  runners?: { codeMode?: SessionRunner; codexAppServer?: SessionRunner };
   /** Whether a process runs; a stub for tests. */
   alive?(pid: number): boolean;
   log(line: string, level?: LogLevel): void;
   /** The Code Mode idle limit, shorter than the default for tests and live acceptance (`--code-mode-idle-ms`). */
   codeModeIdleMs?: number;
-  /** How often Claude's marker prune runs after start; its default otherwise, shorter in tests. */
-  markerPruneMs?: number;
   /** Stubs for the holder link's connection, lock check and start, for tests. */
   holder?: Partial<Pick<HolderLinkDeps, 'connect' | 'lockHeld' | 'launch' | 'killTree'>>;
-  /** Makes a work item's artifact folder before its held session starts; a stub for tests, whose session folders do not exist. */
-  makeArtifactsDir?(dir: string): void;
   /** The server's running operations, which the restart onto a new build waits for; each operation the runtime starts runs under it. */
   activity: Activity;
 }
@@ -109,14 +91,8 @@ export function processAlive(pid: number): boolean {
 
 /** Runs the core: turns timers, source reads, CLI results and requests into events, and runs the actions they decide. */
 export class Runtime {
-  readonly appServer: AppServer;
   /** The providers a session can run in, by ID, in display order (PRD R22). */
-  readonly providers: Registry<ProviderKind & ConversationProvider> = registry();
-  readonly codexAppServer: AppServerRunner;
-  /** The names Codex gives its threads (architecture.md § Web page, Earlier sessions). */
-  readonly codexTitles: CodexTitles;
-  /** Codex's terminal app held per app-server session for the web page's console (architecture.md § Codex runner). */
-  readonly codexTerminals: CodexTerminals;
+  readonly providers: Registry<ProviderKind & ProviderRuntime> = registry();
   /** The sources the operator turned on, their polls and their reads. */
   readonly sources: SourcesService;
   private config: Config;
@@ -133,7 +109,8 @@ export class Runtime {
   private conversation: ConversationReader = { read: () => {}, catchUp: () => null };
   /** The roster and wake timers. */
   private timers: NodeJS.Timeout[] = [];
-  /** Set by `stop`, so a pending recheck does not read a source after the store closes. */
+  /** Set by `start`, once the startup's recovery is done, and by `stop`, so a pending recheck does not read a source after the store closes. */
+  private started = false;
   private stopped = false;
   /** Session ID and token of each done report with a second read scheduled, so a startup scan and a report do not schedule two. */
   private readonly rechecks = new Set<number>();
@@ -175,156 +152,32 @@ export class Runtime {
     questionIndex(deps.store);
     this.holder = new HolderLink({ switchboardFolder: this.switchboardFolder, nodePath: () => this.config.settings.sessions.nodePath, log: (line, level) => deps.log(line, level), now: deps.now, sleep: deps.sleep, gone: () => this.holderGone.forEach((listener) => listener()), ...deps.holder });
 
-    const hooks = () => this.config.settings.sessions.installHooks;
-    const codex = deps.codex ?? { codexHome: join(deps.home, '.codex'), env: {} };
-    this.codexTitles = new CodexTitles({ codexHome: codex.codexHome });
-    const claudePath = () => this.config.settings.sessions.claudePath;
-    const nodePath = () => this.config.settings.sessions.nodePath;
-    const codexPath = () => this.config.settings.sessions.codexPath;
-
     this.lanes = new SessionLanes({ activity: deps.activity, now: deps.now });
-    this.appServer = new AppServer({ codexPath, codexHome: codex.codexHome, env: codex.env, log: deps.log });
-    this.codexAppServer = new AppServerRunner({
-      appServer: this.appServer,
-      session: id => deps.store.sessions.session(id),
-      sessions: () => deps.store.sessions.startedSessions(),
-      sessionByNative: id => deps.store.sessions.sessionByNativeId(id),
-      canRevive: session => deps.store.work.workItem(session.workItemId)?.status !== 'done' && deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id === session.id,
-      currentInstructions: session => this.contract(session.nativeSessionId!, 'resume') ?? '',
-      resumeOptions: session => {
-        const item = deps.store.work.workItem(session.workItemId);
-        const playbook = item?.playbook == null ? null : (this.config.playbooks.get(item.playbook) ?? null);
-        const options = launchOptions(this.config.settings, playbook, session.kind, this.providers.get(session.provider)?.settings);
-        return item?.model != null && playbook === null ? { ...options, model: item.model } : options;
-      },
-      instructionsDelivered: (id, hash, compactionId) => { if (deps.store.sessions.session(id) !== null) deps.store.sessions.updateSession(id, { instructionsHash: hash, instructionsCompactionId: compactionId }); },
-      log: deps.log,
-      created: (id, threadId) => { if (deps.store.sessions.session(id) !== null) deps.store.sessions.updateSession(id, { nativeSessionId: threadId, shortId: threadId }); },
-      instructions: action => `${action.contract}\n\n${conversationRules(artifactsDir(action.cwd, action.workItemId), this.providers.get(action.provider)?.instructions.rules)}`,
-      state: (sessionId, state, detail, limit) => { this.send({ type: 'state-observed', sessionId, state, detail, ...(limit === undefined ? {} : { limit }) }); },
-      limitFound: (sessionId, limit) => { this.send({ type: 'limit-found', sessionId, limit }); },
-      now: deps.now,
-    });
 
-    this.codexTerminals = new CodexTerminals({
-      holder: (start) => this.holder.find(start),
-      session: (id) => deps.store.sessions.session(id),
-      label: (session) => {
-        const item = deps.store.work.workItem(session.workItemId);
-        const ticket = item === null ? null : deps.store.work.ticket(item.ticketId);
-
-        return `${item === null || ticket === null ? 'switchboard' : sessionName(session.kind, item, ticket)} ${session.nativeSessionId ?? ''}`;
-      },
-      workItemKey: (id) => this.workItemKey(id),
-      codexPath,
-      codexHome: codex.codexHome,
-      env: codex.env,
-      hasTurns: (session) => this.codexAppServer.hasTurns(session.nativeSessionId!),
-      ending: (id) => this.lanes.endOf(id),
-      log: deps.log,
-    });
-
-    const thread = deps.runners?.codexAppServer ?? this.codexAppServer;
-
-    const latest = (session: Session) => deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id === session.id;
-    const resuming = <T>(work: () => Promise<T>) => deps.activity.run('a session is being attached or resumed', work);
-    const held: Omit<HeldResumePorts, 'runner'> = {
-      holder: (start) => this.holder.find(start),
-      holderRecord: () => this.holder.record(),
-      session: (id) => deps.store.sessions.session(id),
-      launch: (session) => this.resumeLaunch(session),
-      lanes: this.lanes,
-      hooks,
-      readRoster: () => this.readRoster(),
-      guard: (sessionId, pids) => {
-        if (pids === null) {
-          this.guarded.delete(sessionId);
-        } else {
-          this.guarded.set(sessionId, pids);
-          this.changed();
+    // Each provider's parts are built from the same ports; the root's contributions are the ones registered, so the main thread shows and checks what the snapshot worker does.
+    try {
+      for (const [id, contribution] of deps.providers) {
+        if (this.providers.get(id) !== undefined) {
+          throw new Error(`The provider ${id} is registered twice.`);
         }
-      },
-      send: (event) => this.send(event),
-      run: resuming,
-      log: deps.log,
-    };
-    const threads: ThreadResumePorts = {
-      session: (id) => deps.store.sessions.session(id),
-      latest,
-      lanes: this.lanes,
-      runner: this.codexAppServer,
-      send: (event) => this.send(event),
-      run: resuming,
-      track: (work) => this.track('a session is being attached or resumed', work),
-      log: deps.log,
-    };
 
-    const idleMs = deps.codeModeIdleMs ?? CODE_MODE_IDLE_MS;
-    const ends = { ending: (id: string) => this.lanes.ending(id), endOf: (id: string) => this.lanes.endOf(id), end: (id: string, work: () => Promise<void>) => this.lanes.end(id, ENDING, work) };
-    const claudeStops: Omit<ClaudeStopPorts, 'held'> = {
-      session: (id) => deps.store.sessions.session(id),
-      lanes: { ...ends, reserved: (id) => this.lanes.reserved(id), isTyping: (id) => this.lanes.isTyping(id) },
-      idleMs,
-      now: deps.now,
-      log: deps.log,
-    };
-    const codexStops: Omit<CodexStopPorts, 'consoles' | 'thread'> = {
-      session: (id) => deps.store.sessions.session(id),
-      activeSessions: () => deps.store.sessions.activeSessions(),
-      lanes: ends,
-      typedAt: (id) => this.held.live(id)?.lastInputAt,
-      readHolder: () => this.held.read(),
-      send: (event) => this.send(event),
-      track: (reason, work) => this.track(reason === 'end' ? ENDING : 'the session roster is being read', work),
-      idleMs,
-      now: deps.now,
-    };
-
-    const signals: Omit<ClaudeSignalPorts, 'held'> = {
-      started: () => deps.store.sessions.startedSessions(),
-      active: () => deps.store.sessions.activeSessions(),
-      session: (id) => deps.store.sessions.session(id),
-      repeated: this.repeated,
-      projects: join(dirname(deps.claudeSettings), 'projects'),
-      readRoster: () => this.readRoster(),
-      onHolderGone: (listener) => this.holderGone.add(listener),
-      screen: (sessionId) => this.held.screen(sessionId, 0),
-      send: (event) => this.send(event),
-      now: deps.now,
-      log: deps.log,
-    };
-
-    const instructions = { contract: (session: Session) => this.sessionContract(session), rules: (session: Session) => this.rules(session) };
-    const reports: ClaudeReportPorts = { ...instructions, readRoster: () => this.readRoster() };
-
-    const runners = { claudePath, nodePath, switchboardFolder: this.switchboardFolder, hooks, holder: (start: boolean) => this.holder.find(start), workItemKey: (id: number) => this.workItemKey(id), now: deps.now, sleep: deps.sleep, ...(deps.codeModeIdleMs === undefined ? {} : { idleMs: deps.codeModeIdleMs }), ...(deps.makeArtifactsDir === undefined ? {} : { makeArtifactsDir: deps.makeArtifactsDir }) };
-    const claude = claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops, signals, markers: { switchboardFolder: this.switchboardFolder, nativeSessionIds: () => deps.store.sessions.nativeSessionIds(), ...(deps.markerPruneMs === undefined ? {} : { pruneMs: deps.markerPruneMs }), log: deps.log }, reports, runners: { ...runners, held: deps.runners?.codeMode }, conversation: claudePaths(dirname(deps.claudeSettings).replaceAll('\\', '/'), homedir(), Boolean(process.env['CLAUDE_CONFIG_DIR'])) });
-
-    const built: Record<string, ProviderKind & ConversationProvider> = {
-      claude,
-      codex: codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, reads: { repeated: this.repeated }, consoles: this.codexTerminals, instructions, runners: { thread, codexPath, nodePath, switchboardFolder: this.switchboardFolder, ...(codex.trust === undefined ? {} : { trust: codex.trust }) }, conversation: { appServer: this.appServer, runner: this.codexAppServer } }),
-    };
-
-    // The root's declarations are the ones registered, so the main thread shows and checks what the snapshot worker does.
-    for (const [id, declaration] of deps.providers) {
-      const kind = built[id];
-
-      if (kind === undefined) {
-        throw new Error(`Switchboard has no implementation of the provider ${id}.`);
+        this.providers.add(id, { ...contribution, ...contribution.create(this.providerPorts(id, contribution)) });
       }
-
-      this.providers.add(id, { ...kind, ...declaration });
+    } catch (error) {
+      // The providers built before the failure have started their timers and watches.
+      this.close();
+      throw error;
     }
     this.starts = new SessionStarts({ providers: this.providers, sessions: deps.store.sessions, work: deps.store.work, send: (event) => this.send(event), stopped: () => this.stopped, changed: () => this.changed(), log: deps.log });
     this.held = new HeldSessions({
       holder: this.holder,
       switchboardFolder: this.switchboardFolder,
-      nodePath,
+      nodePath: () => this.config.settings.sessions.nodePath,
       store: deps.store,
       lanes: this.lanes,
       ops: (session) => this.sessionOps(session),
       stop: (session) => this.send({ type: 'stop', workItemId: session.workItemId, sessionId: session.id }).refused,
-      orphans: claude.orphans,
+      orphans: { stop: (target) => this.holder.kill(target.sessionId) },
       track: (reason, work) => this.track(reason === 'end' ? ENDING : 'the terminal holder is restarting', work),
       changed: () => this.changed(),
       now: deps.now,
@@ -512,7 +365,8 @@ export class Runtime {
     this.config = config;
 
     // Hook commands name the Node.js, and a provider's trust may need its CLI; each change, and turning hooks on or off, applies without a server restart.
-    const paths = after.nodePath !== before.nodePath || after.claudePath !== before.claudePath || after.codexPath !== before.codexPath;
+    const programs = (sessions: typeof after) => JSON.stringify([sessions.nodePath, ...this.providers.all().map(([, kind]) => providerValues(sessions, kind.settings)[kind.program.setting])]);
+    const paths = programs(after) !== programs(before);
 
     if (paths) {
       this.track('Node.js is being checked', () => this.checkNode());
@@ -569,16 +423,12 @@ export class Runtime {
    */
   private async checkNode(): Promise<void> {
     const check = ++this.nodeChecks;
-    const { nodePath, claudePath, codexPath } = this.config.settings.sessions;
+    const { nodePath } = this.config.settings.sessions;
     const envs = new Map<string, { agents: string[]; env: Record<string, string> }>();
 
-    // A root that registers one provider has no path setting for the other.
-    for (const [agent, path] of [['Claude Code', claudePath], ['Codex', codexPath]] as const) {
-      if (typeof path !== 'string') {
-        continue;
-      }
-
-      const env = executableDirOnPath(path);
+    for (const [, { program, settings }] of this.providers.all()) {
+      const agent = program.name;
+      const env = executableDirOnPath(String(providerValues(this.config.settings.sessions, settings)[program.setting]));
       const key = JSON.stringify(env);
       envs.set(key, { agents: [...(envs.get(key)?.agents ?? []), agent], env });
     }
@@ -632,16 +482,12 @@ export class Runtime {
   }
 
   start(): void {
+    this.started = true;
     this.timers.push(setInterval(() => void this.readRoster(), ROSTER_MS), setInterval(() => this.wake(), WAKE_MS));
-
-    for (const [, provider] of this.providers.all()) {
-      provider.open();
-    }
-
     this.sources.start();
   }
 
-  /** Stops the timers and the providers' own, and has running operations end without acting on what they read. */
+  /** Stops the timers, and has running operations end without acting on what they read. */
   stop(): void {
     this.stopped = true;
     this.sources.stop();
@@ -649,16 +495,15 @@ export class Runtime {
     for (const timer of this.timers.splice(0)) {
       clearInterval(timer);
     }
+  }
 
+  /** Closes the providers, with their own timers and connections, and the connection to the terminal holder, once no operation uses them. */
+  close(): void {
     for (const [, provider] of this.providers.all()) {
       provider.close();
     }
-  }
 
-  /** Closes the connections to the terminal holder and the Codex app server, once no operation uses them. */
-  close(): void {
     this.holder.close();
-    this.appServer.close();
   }
 
   /** True while any session may be running, so the server stays up for its reports (PRD R43). */
@@ -1191,6 +1036,11 @@ export class Runtime {
     return ticket === null ? null : `${ticket.source} ${ticket.sourceKey}`;
   }
 
+  /** Each registered provider's reader of the titles its CLI gives sessions, by provider ID. */
+  titles(): ReadonlyMap<string, TitleReader> {
+    return new Map(this.providers.all().map(([id, kind]) => [id, kind.titles]));
+  }
+
   /** Each registered provider's conversation adapter, by provider ID; a session of a provider not registered has none. */
   conversations(ports: ConversationPorts): ReadonlyMap<string, ConversationAdapter> {
     return new Map(this.providers.all().map(([id, kind]) => [id, kind.conversation(ports)]));
@@ -1199,6 +1049,79 @@ export class Runtime {
   /** The operations the session's provider can run on it now; none for a provider that is not registered. */
   sessionOps(session: Session): SessionOps {
     return this.providers.get(session.provider)?.session(session) ?? {};
+  }
+
+  /** The session lanes as providers use them: an end they run is named as the server's own ends are. */
+  private get lanePorts(): SessionLanesPort {
+    const lanes = this.lanes;
+
+    return {
+      ending: (id) => lanes.ending(id), endOf: (id) => lanes.endOf(id), afterEnd: (id) => lanes.afterEnd(id), end: (id, work) => lanes.end(id, ENDING, work),
+      isResuming: (id) => lanes.isResuming(id), resume: (id, work) => lanes.resume(id, work), reserve: (id, ms) => lanes.reserve(id, ms), unreserve: (id) => lanes.unreserve(id),
+      reserved: (id) => lanes.reserved(id), isTyping: (id) => lanes.isTyping(id),
+    };
+  }
+
+  /** What the server gives the provider registered as `id`: its own settings and native IDs, and the server's parts each provider's share. */
+  private providerPorts(id: string, contribution: ProviderDeclaration): ProviderPorts<HolderLookup> {
+    const { store } = this.deps;
+    const latest = (session: Session) => store.sessions.sessionsFor(session.workItemId).at(-1)?.id === session.id;
+
+    return {
+      osHome: this.deps.osHome,
+      env: this.deps.env,
+      switchboardFolder: this.switchboardFolder,
+      exec: this.deps.exec,
+      values: () => providerValues(this.config.settings.sessions, contribution.settings),
+      nodePath: () => this.config.settings.sessions.nodePath,
+      hooks: () => this.config.settings.sessions.installHooks,
+      others: () => this.deps.providers.filter(([other]) => other !== id),
+      running: () => this.started && !this.stopped,
+      idleMs: this.deps.codeModeIdleMs ?? IDLE_MS,
+      sessions: {
+        session: (sessionId) => store.sessions.session(sessionId),
+        started: () => store.sessions.startedSessions(),
+        active: () => store.sessions.activeSessions(),
+        byNativeId: (nativeSessionId) => store.sessions.sessionByNativeId(nativeSessionId, id),
+        nativeIds: () => store.sessions.nativeSessionIds(),
+        latest,
+        revivable: (session) => store.work.workItem(session.workItemId)?.status !== 'done' && latest(session),
+        update: (sessionId, fields) => {
+          if (store.sessions.session(sessionId) !== null) store.sessions.updateSession(sessionId, fields);
+        },
+      },
+      workItemKey: (workItemId) => this.workItemKey(workItemId),
+      label: (session) => {
+        const item = store.work.workItem(session.workItemId);
+        const ticket = item === null ? null : store.work.ticket(item.ticketId);
+
+        return `${item === null || ticket === null ? 'switchboard' : sessionName(session.kind, item, ticket)} ${session.nativeSessionId ?? ''}`;
+      },
+      resumeLaunch: (session) => this.resumeLaunch(session),
+      contract: (session) => this.sessionContract(session),
+      rules: (session) => this.rules(session),
+      holder: (start) => this.holder.find(start),
+      holderRecord: () => this.holder.record(),
+      onHolderGone: (listener) => this.holderGone.add(listener),
+      terminals: { screen: (sessionId) => this.held.screen(sessionId, 0), typedAt: (sessionId) => this.held.live(sessionId)?.lastInputAt, read: () => this.held.read() },
+      lanes: this.lanePorts,
+      guard: (sessionId, pids) => {
+        if (pids === null) {
+          this.guarded.delete(sessionId);
+        } else {
+          this.guarded.set(sessionId, pids);
+          this.changed();
+        }
+      },
+      readRoster: () => this.readRoster(),
+      send: (event) => void this.send(event),
+      run: (reason, work) => this.deps.activity.run(reason, work),
+      track: (reason, work) => this.track(reason, work),
+      repeated: this.repeated,
+      now: this.deps.now,
+      sleep: this.deps.sleep,
+      log: this.deps.log,
+    };
   }
 
   /** What a held session's resume starts with from its work item, as its start had them; null when no work item holds it. */

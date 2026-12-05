@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFi
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { MARKER_MS, MARKER_WATCH_RETRY_MS, conversationRules, markerState, projectSlug, readMarkers } from '@switchboard/claude';
+import { MARKER_MS, MARKER_SETTLE_MS, MARKER_WATCH_RETRY_MS, conversationRules, markerState, projectSlug, readMarkers } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store } from '@switchboard/core';
@@ -18,9 +18,10 @@ import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
 import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
+import type { Contributions } from '../contributions.js';
 import { doneSince } from '../read-model/rows.js';
 import { questionIndex } from '../conversation/questions.js';
-import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, fakeRunner, FakeCodex, writeMarker, readMarkersOf } from './runtimeFixtures.js';
+import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, testProviders, fakeRunner, FakeCodex, writeMarker, readMarkersOf } from './runtimeFixtures.js';
 import { appServerRunner, busyWith, until } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { WORK_ACTIONS } from './workActions.js';
@@ -607,11 +608,12 @@ describe('Runtime', () => {
     expect(runtime.hasActiveSessions()).toBe(false);
   });
 
-  it('deletes week-old markers of sessions the store does not hold at start, and logs how many', async () => {
-    const { store, source, runtime, activity, logs } = setup(config({ installHooks: true }));
+  it('deletes week-old markers of sessions the store does not hold when the server is built, and logs how many', async () => {
+    const { store, source, runtime, activity } = setup(config({ installHooks: true }));
     source.result = { tickets: [issue('8')] };
     await runtime.sources.poll('github');
     await activity.settled();
+    runtime.close();
     const native = store.sessions.session('s1')!.nativeSessionId!;
     const dir = join(home, '.switchboard', 'activity');
     mkdirSync(dir, { recursive: true });
@@ -622,24 +624,22 @@ describe('Runtime', () => {
     }
     writeFileSync(join(dir, 'fresh.json'), JSON.stringify({ sessionId: 'fresh', event: 'Stop' }));
 
-    runtime.start();
-    runtime.stop();
+    // A server built on the same store prunes as it registers Claude.
+    const { logs } = setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { store });
 
     expect(readdirSync(dir).sort()).toEqual([`${native}.json`, 'fresh.json'].sort());
     expect(logs).toContain('removed 2 activity markers a week old of sessions the store does not hold');
 
     // Nothing to remove logs nothing.
-    const count = logs.length;
-    runtime.start();
-    runtime.stop();
-    expect(logs.length).toBe(count);
+    const again = setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { store });
+    expect(again.logs.filter((line) => line.startsWith('removed'))).toEqual([]);
   });
 
   it('deletes week-old markers of unknown sessions again on its timer, also after the poll timers restart', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] });
     try {
       // A prune every second, so the second passes run no 5 s marker or 30 s roster timer.
-      const { runtime, logs } = setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { markerPruneMs: 1_000 });
+      const { runtime, logs } = setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { providers: testProviders({}, new FakeCodex(), 1_000) });
       const dir = join(home, '.switchboard', 'activity');
       const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
       const stale = (id: string) => {
@@ -681,6 +681,40 @@ describe('Runtime', () => {
     } finally {
       runtime.stop();
     }
+  });
+
+  it('takes no marker change before it starts or once it stops, so the startup recovers only work an earlier server left', async () => {
+    const { store, source, runtime, activity } = setup(config({ installHooks: true }));
+    source.result = { tickets: [issue('8')] };
+    await runtime.sources.poll('github');
+    await activity.settled();
+    const unchanged = () => new Promise((resolve) => setTimeout(resolve, MARKER_SETTLE_MS * 6));
+
+    writeMarker(store.sessions.session('s1')!, { event: 'PermissionRequest' });
+    await unchanged();
+    expect(store.sessions.session('s1')?.state).toBe('running');
+
+    runtime.start();
+    writeMarker(store.sessions.session('s1')!, { event: 'PermissionRequest' });
+    await vi.waitFor(() => expect(store.sessions.session('s1')?.state).toBe('waiting'), { timeout: MARKER_MS / 2 });
+
+    runtime.stop();
+    writeMarker(store.sessions.session('s1')!, { event: 'PostToolUse', toolName: 'AskUserQuestion' });
+    await unchanged();
+    expect(store.sessions.session('s1')?.state).toBe('waiting');
+  });
+
+  it('closes the providers it built when a later one cannot be registered, such as an ID registered twice', () => {
+    const closed: string[] = [];
+    const recorded = ([id, contribution]: Contributions['providers'][number]) =>
+      [id, { ...contribution, create: (ports: Parameters<typeof contribution.create>[0]) => {
+        const provider = contribution.create(ports);
+        return { ...provider, close: () => (closed.push(id), provider.close()) };
+      } }] as const;
+    const [claude, codex] = testProviders();
+
+    expect(() => setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { providers: [recorded(claude!), recorded(codex!), recorded(claude!)] })).toThrow('The provider claude is registered twice.');
+    expect(closed).toEqual(['claude', 'codex']);
   });
 
   it('watches the activity folder again after it is removed', async () => {

@@ -1,4 +1,4 @@
-import { BUILT_IN_PROVIDERS } from '../../runtime.js';
+import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -6,7 +6,7 @@ import type { PolledTicket } from '@switchboard/core';
 import { createServerApp } from '../../app.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
 import type { PageListGroup } from '../../read-model/readModel.js';
-import { closers, fakeCodex, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
+import { closers, fakeProviders, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
 import { until } from '../../test/helpers.js';
 import { PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -48,13 +48,10 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
   writeSettings(settings);
   const contexts: string[] = [];
   const app = await createServerApp({
-    linkKinds: LINK_KINDS,
-    workActions: WORK_ACTIONS,
-    providers: BUILT_IN_PROVIDERS,
+    contributions: { providers: fakeProviders(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS },
     codeHosts: () => [],
     home: temp.home, sourcePlugins: [], log: () => {},
     deps: {
-      codex: fakeCodex().codex,
       exec: async (file, args, options) => {
         if (args[0] !== '-p') return noCli(file, args, options);
         contexts.push(options.stdin ?? '');

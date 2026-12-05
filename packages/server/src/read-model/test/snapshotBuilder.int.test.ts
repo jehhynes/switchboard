@@ -1,17 +1,15 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readModel } from '../readModel.js';
-import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { buildSnapshot } from '../snapshot.js';
 import { SnapshotBuilder } from '../snapshotBuilder.js';
 import type { Built } from '../snapshotBuilder.js';
 import { inputs, storeWithItem, T0, until } from './snapshotFixtures.js';
-import { LINK_KINDS } from '../../test/linkKinds.js';
-import { WORK_ACTIONS } from '../../test/workActions.js';
+import { testRoot } from '../../test/roots.js';
 
-const WORKER = resolve(import.meta.dirname, '../../../dist/read-model/snapshotWorkerMain.js');
+const { script: WORKER, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS } } = await testRoot('builtInRoot.mjs');
 
 let dir: string;
 
@@ -39,7 +37,7 @@ describe('SnapshotBuilder', () => {
         throw new Error('built on the main thread');
       },
       onBuilt: (one) => built.push(one),
-      worker: { script: WORKER, data: { kind: 'snapshot', db: path, windows: 'C:/w', providers: ['claude', 'codex'] } },
+      worker: { script: WORKER, data: { kind: 'snapshot', db: path, windows: 'C:/w' } },
       now: Date.now,
       log: (line) => logs.push(line),
     });
@@ -66,7 +64,7 @@ describe('SnapshotBuilder', () => {
       inputs,
       inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: () => undefined,
-      worker: { script: WORKER, data: { kind: 'snapshot', db: join(dir, 'absent', 'x.db'), windows: 'C:/w', providers: ['claude', 'codex'] } },
+      worker: { script: WORKER, data: { kind: 'snapshot', db: join(dir, 'absent', 'x.db'), windows: 'C:/w' } },
       now: Date.now,
       log: (line) => logs.push(line),
     });

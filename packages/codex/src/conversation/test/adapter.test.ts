@@ -60,6 +60,7 @@ function setup(sessions: Session[] = [thread()]) {
     appServer: appServer as unknown as AppServer,
     runner: runner as unknown as AppServerRunner,
     store: store as unknown as Store,
+    sessionByNativeId: store.sessions.sessionByNativeId,
     sink,
     now: () => now,
     log: (line) => logs.push(line),

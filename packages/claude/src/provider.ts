@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path';
 import { onPath } from '@switchboard/core';
-import type { Exec, ModelChoice, ProviderDeclaration, ProviderKind, ProviderValues, Reconciled, Session, SessionLaunch, SessionOps, SessionRunner, StopTarget } from '@switchboard/core';
+import type { Exec, ModelChoice, ProviderDeclaration, ProviderValues, Reconciled, Session, SessionLaunch, SessionOps, SessionRunner, StopTarget } from '@switchboard/core';
 import { HeldResume } from './sessions/heldResume.js';
 import type { HeldResumePorts } from './sessions/heldResume.js';
 import { ClaudeStop } from './sessions/heldStop.js';
@@ -20,9 +20,11 @@ import { CodeModeRunner } from './sessions/codeMode.js';
 import type { CodeModeRunnerDeps } from './sessions/codeMode.js';
 import { findTranscript } from './sessions/transcript.js';
 import { readRoster } from './sessions/roster.js';
-import { installHooks } from './hooks/install.js';
-import type { ConversationProvider } from '@switchboard/conversation';
-import { ClaudeConversationAdapter } from './conversation/adapter.js';
+import { claudeSettingsPath, installHooks } from './hooks/install.js';
+import type { ProviderContribution, ProviderPorts, ProviderRuntime } from '@switchboard/conversation';
+import type { HolderLookup } from '@switchboard/holder';
+import { ClaudeTitles } from './conversation/titles.js';
+import { ClaudeConversationAdapter, claudePaths } from './conversation/adapter.js';
 import type { ClaudeConversationDeps } from './conversation/adapter.js';
 import { claudeUsageOnce, readUsage } from './usage/usage.js';
 
@@ -91,7 +93,7 @@ export function claudeStopTarget(session: Session): StopTarget | null {
 }
 
 /** Claude Code as the server knows it before running it. */
-export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView, limitContinues: 'Claude Code continues on its own', environment: [SESSION_VARIABLE] };
+export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, program: { name: 'Claude Code', setting: 'claudePath' }, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView, limitContinues: 'Claude Code continues on its own', environment: [SESSION_VARIABLE] };
 
 /** What Claude's Code Mode runner is built from. */
 export interface ClaudeRunnerPorts extends Pick<CodeModeRunnerDeps, 'claudePath' | 'switchboardFolder' | 'hooks' | 'holder' | 'now' | 'sleep' | 'idleMs' | 'makeArtifactsDir' | 'workItemKey'> {
@@ -115,11 +117,10 @@ export async function claudeReconcile(sessions: Session[], runner: Pick<SessionR
   return starting.length === 0 ? [] : runner.reconcile(starting);
 }
 
-/** Claude Code as a provider, which also reads its hook markers when asked, as its own timer and watch do. */
-export interface ClaudeProvider extends ProviderKind, ConversationProvider {
+/** Claude Code as a provider, which also reads its hook markers when asked, as its own timer and watch do once `open` starts them. */
+export interface ClaudeProvider extends ProviderRuntime {
   readMarkers(): void;
-  /** The Code Mode runner, which ends the holder's processes no session holds as it ends a held session's. */
-  orphans: Pick<SessionRunner, 'stop'>;
+  open(): void;
 }
 
 /**
@@ -161,9 +162,9 @@ export function claudeProvider(deps: {
   const signals = new ClaudeSignals({ ...deps.signals, held: runner });
   const markers = new MarkerWatch({ ...deps.markers, read: () => signals.read() });
   const usage = claudeUsageOnce(() => readUsage(holder.claudePath(), deps.settingsPath, deps.exec));
+  const titles = new ClaudeTitles({ projectsDir: deps.conversation.projectsDir, now: holder.now });
 
   return {
-    ...CLAUDE,
     localRoots: (session) => scratchpadRoots(session),
     session: (session) => claudeSession(session, held, reports),
     stopTarget: claudeStopTarget,
@@ -174,7 +175,7 @@ export function claudeProvider(deps: {
     open: () => markers.open(),
     close: () => markers.close(),
     readMarkers: () => signals.read(),
-    orphans: runner,
+    titles,
     available: (settings) => onPath(claudeSettings(settings).claudePath),
     models: async (settings, named) => ({ configured: claudeSettings(settings).model, choices: claudeModelChoices(settings, named, deps.foreign) }),
     classify: (input, settings) => classify({ ...input, claudePath: claudeSettings(settings).claudePath, settingsPath: deps.settingsPath }, deps.exec),
@@ -194,5 +195,62 @@ export function claudeProvider(deps: {
     followsTurns: () => holder.hooks(),
     instructions: CLAUDE_INSTRUCTIONS,
     restore: (session, source) => reports.restore(session, source),
+  };
+}
+
+/** What a test gives Claude's contribution in place of what it builds: its Code Mode runner, the marker prune interval, the artifact folder maker. */
+export interface ClaudeOptions {
+  runner?: SessionRunner;
+  pruneMs?: number;
+  makeArtifactsDir?(dir: string): void;
+}
+
+/**
+ * Claude Code as the composition root registers it: its declaration, and its parts built from the server's ports, with its marker watch started.
+ * Its files are in the operator's profile (`CLAUDE_CONFIG_DIR`, else `~/.claude`) even when the Switchboard folder is elsewhere.
+ */
+export function claude(options: ClaudeOptions = {}): ProviderContribution<HolderLookup> {
+  return {
+    ...CLAUDE,
+    create: (ports) => {
+      const provider = claudeProvider(claudePorts(ports, options));
+
+      provider.open();
+      return provider;
+    },
+  };
+}
+
+const RESUMING = 'a session is being attached or resumed';
+
+/** Claude's parts' ports from the server's. */
+function claudePorts(ports: ProviderPorts<HolderLookup>, options: ClaudeOptions): Parameters<typeof claudeProvider>[0] {
+  const settingsPath = claudeSettingsPath(ports.osHome, ports.env);
+  const claudeRoot = dirname(settingsPath).replaceAll('\\', '/');
+  const { sessions, lanes } = ports;
+
+  return {
+    exec: ports.exec,
+    settingsPath,
+    foreign: (model) => ports.others().some(([, other]) => other.ownsModel(model)),
+    held: { holder: ports.holder, holderRecord: ports.holderRecord, session: sessions.session, launch: ports.resumeLaunch, lanes, hooks: ports.hooks, readRoster: ports.readRoster, guard: ports.guard, send: ports.send, run: (work) => ports.run(RESUMING, work), log: ports.log },
+    stops: { session: sessions.session, lanes, idleMs: ports.idleMs, now: ports.now, log: ports.log },
+    signals: { started: sessions.started, active: sessions.active, session: sessions.session, repeated: ports.repeated, projects: join(dirname(settingsPath), 'projects'), readRoster: ports.readRoster, onHolderGone: ports.onHolderGone, screen: ports.terminals.screen, send: ports.send, now: ports.now, log: ports.log },
+    markers: { switchboardFolder: ports.switchboardFolder, nativeSessionIds: sessions.nativeIds, active: ports.running, ...(options.pruneMs === undefined ? {} : { pruneMs: options.pruneMs }), log: ports.log },
+    reports: { contract: ports.contract, rules: ports.rules, readRoster: ports.readRoster },
+    runners: {
+      claudePath: () => claudeSettings(ports.values()).claudePath,
+      nodePath: ports.nodePath,
+      switchboardFolder: ports.switchboardFolder,
+      hooks: ports.hooks,
+      holder: ports.holder,
+      workItemKey: ports.workItemKey,
+      now: ports.now,
+      sleep: ports.sleep,
+      idleMs: ports.idleMs,
+      ...(options.makeArtifactsDir === undefined ? {} : { makeArtifactsDir: options.makeArtifactsDir }),
+      held: options.runner,
+    },
+    conversation: claudePaths(claudeRoot, ports.osHome, Boolean(ports.env['CLAUDE_CONFIG_DIR'])),
   };
 }

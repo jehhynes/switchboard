@@ -10,7 +10,7 @@ import { SessionConversation } from '@switchboard/claude';
 import type { UsageWindow } from '@switchboard/protocol';
 import { PageScopes } from '../../access/pageScopes.js';
 import type { WorkItemView } from '../../read-model/snapshot.js';
-import { BUILT_IN_PROVIDERS } from '../../runtime.js';
+import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
 import { SERVICE_PROVIDERS } from '../../test/helpers.js';

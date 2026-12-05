@@ -81,6 +81,7 @@ export class SessionQueries {
   readonly #statements: Statements;
   readonly #session: StatementSync;
   readonly #sessionByNativeId: StatementSync;
+  readonly #providerSessionByNativeId: StatementSync;
   readonly #sessionsFor: StatementSync;
   readonly #activeSessions: StatementSync;
   readonly #startedSessions: StatementSync;
@@ -98,6 +99,7 @@ export class SessionQueries {
     this.#ticketOf = db.prepare('SELECT ticketId FROM workItems WHERE id = ?');
     this.#session = db.prepare('SELECT * FROM sessions WHERE id = ?');
     this.#sessionByNativeId = db.prepare('SELECT * FROM sessions WHERE nativeSessionId = ? ORDER BY startedAt DESC, rowid DESC LIMIT 1');
+    this.#providerSessionByNativeId = db.prepare('SELECT * FROM sessions WHERE nativeSessionId = ? AND provider = ? ORDER BY startedAt DESC, rowid DESC LIMIT 1');
     this.#sessionsFor = db.prepare('SELECT * FROM sessions WHERE workItemId = ? ORDER BY startedAt, rowid');
     this.#activeSessions = db.prepare("SELECT * FROM sessions WHERE state <> 'ended' ORDER BY startedAt, rowid");
     this.#startedSessions = db.prepare('SELECT * FROM sessions WHERE shortId IS NOT NULL ORDER BY startedAt, rowid');
@@ -137,9 +139,9 @@ export class SessionQueries {
     return row === undefined ? null : decodeSession(row);
   }
 
-  /** The latest session with this Claude session ID. */
-  sessionByNativeId(nativeSessionId: string): Session | null {
-    const row = this.#sessionByNativeId.get(nativeSessionId);
+  /** The latest session with this native session ID, of `provider` alone when given. */
+  sessionByNativeId(nativeSessionId: string, provider?: string): Session | null {
+    const row = provider === undefined ? this.#sessionByNativeId.get(nativeSessionId) : this.#providerSessionByNativeId.get(nativeSessionId, provider);
 
     return row === undefined ? null : decodeSession(row);
   }

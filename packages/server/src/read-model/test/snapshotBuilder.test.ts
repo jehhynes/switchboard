@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readModel } from '../readModel.js';
-import { BUILT_IN_PROVIDERS } from '../../runtime.js';
+import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { buildSnapshot } from '../snapshot.js';
 import { SnapshotBuilder } from '../snapshotBuilder.js';
 import type { Built } from '../snapshotBuilder.js';
@@ -82,7 +82,7 @@ describe('SnapshotBuilder', () => {
       inputs,
       inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => built.push(one),
-      worker: { script: join(dir, 'missing.js'), data: { kind: 'snapshot', db: join(dir, 'missing.db'), windows: 'C:/w', providers: ['claude', 'codex'] } },
+      worker: { script: join(dir, 'missing.js'), data: { kind: 'snapshot', db: join(dir, 'missing.db'), windows: 'C:/w' } },
       now: Date.now,
       log: (line) => logs.push(line),
     });
@@ -108,7 +108,7 @@ describe('SnapshotBuilder', () => {
       inputs,
       inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => built.push(one),
-      worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w', providers: ['claude', 'codex'] } },
+      worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,
       log: () => undefined,
     });
@@ -140,7 +140,7 @@ describe('SnapshotBuilder', () => {
       inputs: () => (reads++, inputs()),
       inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => built.push(one),
-      worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w', providers: ['claude', 'codex'] } },
+      worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,
       log: () => undefined,
     });
@@ -186,7 +186,7 @@ describe('SnapshotBuilder', () => {
       inputs: () => (reads++, { ...inputs(), fail } as ReturnType<typeof inputs>),
       inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => built.push(one),
-      worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w', providers: ['claude', 'codex'] } },
+      worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,
       log: (line, level) => logs.push(`${level}: ${line}`),
     });

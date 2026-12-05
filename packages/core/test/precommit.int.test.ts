@@ -56,7 +56,7 @@ describe('the pre-commit hook with only workspace files staged', gitTimeout, () 
 
     expect(status).toBe(1);
     expect(output).toContain(`pre-commit: the inventory of implementation names, ${INVENTORY}, does not match`);
-    expect(output).toContain('packages/web/src/a.ts imports @switchboard/claude; only a composition root (apps/server, packages/server/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package');
+    expect(output).toContain('packages/web/src/a.ts imports @switchboard/claude; only a composition root (apps/server, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package');
   });
 
   it('fails on the raised count when a staged workspace file compares with an implementation name', () => {

@@ -49,10 +49,10 @@ describe('checkNames', () => {
     write('packages/web/src/a.ts', "import type { Gh } from '@switchboard/github';\nimport { claudeFile } from '@switchboard/claude';\nexport const isClaude = (provider: string) => provider === 'claude';\n");
 
     expect(checkNames(root)).toEqual([
-      'packages/core/src/c.ts imports @switchboard/claude; only a composition root (apps/server, packages/server/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
-      'packages/web/src/a.ts imports @switchboard/github; only a composition root (apps/server, packages/server/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
-      'packages/web/src/b.ts imports @switchboard/claude; only a composition root (apps/server, packages/server/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
-      'packages/web/src/d.js imports @switchboard/zoho; only a composition root (apps/server, packages/server/src/read-model/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
+      'packages/core/src/c.ts imports @switchboard/claude; only a composition root (apps/server, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
+      'packages/web/src/a.ts imports @switchboard/github; only a composition root (apps/server, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
+      'packages/web/src/b.ts imports @switchboard/claude; only a composition root (apps/server, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
+      'packages/web/src/d.js imports @switchboard/zoho; only a composition root (apps/server, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package',
     ]);
   });
 

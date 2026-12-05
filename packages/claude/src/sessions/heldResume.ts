@@ -1,24 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import type { AttachResult, FlowEvent, PermissionMode, Session, SessionRunner } from '@switchboard/core';
+import type { AttachResult, FlowEvent, Session, SessionRunner } from '@switchboard/core';
+import type { ResumeLaunch } from '@switchboard/conversation';
 import { HOOKS_REQUIRED } from './codeMode.js';
 import { NOT_HELD } from '../view.js';
 import type { HolderLookup } from '@switchboard/holder';
 
 /** How long `POST /attach` defers a held session's end for its client to connect (architecture.md § Code Mode sessions). */
 export const ATTACH_RESERVATION_MS = 15_000;
-
-/** What a resume starts the session with from its work item, as its start had them. */
-export interface ResumeLaunch {
-  permissionMode: PermissionMode;
-  /** The work item's model, or the default one. */
-  model: string | null;
-  /** The holder's label for the session. */
-  label: string;
-  /** The session's report contract. */
-  contract: string;
-  /** The session's name, which a promptless session's fresh start takes; empty for an interactive work item. */
-  name: string;
-}
 
 /** The ports attaching to and resuming a held Claude session use. */
 export interface HeldResumePorts {

@@ -1,13 +1,5 @@
 {
-  "imports": {
-    "packages/server/src/app.ts": [
-      "@switchboard/claude"
-    ],
-    "packages/server/src/runtime.ts": [
-      "@switchboard/claude",
-      "@switchboard/codex"
-    ]
-  },
+  "imports": {},
   "counts": {
     "extensions/chrome": 0,
     "extensions/firefox": 0,

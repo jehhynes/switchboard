@@ -1,4 +1,4 @@
-import { BUILT_IN_PROVIDERS } from '../runtime.js';
+import { BUILT_IN_PROVIDERS } from './providers.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../app.js';
 import { ClaudeConversationAdapter } from '@switchboard/claude';
 import { busyWith, until } from './helpers.js';
-import { fakeCodex, noCli, temp, toggleSource, writeSettings } from './appFixtures.js';
+import { fakeProviders, noCli, temp, toggleSource, writeSettings } from './appFixtures.js';
 import { deferred, fakeRunner, issue } from './runtimeFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
@@ -77,7 +77,7 @@ describe('stopping the server', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
     const lines: string[] = [];
     const poll = deferred();
-    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, providers: BUILT_IN_PROVIDERS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli, makeSource: () => ({ source: gatedSource(poll.promise, new Promise(() => {})) }) } });
+    const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli, makeSource: () => ({ source: gatedSource(poll.promise, new Promise(() => {})) }) } });
 
     await toggleSource(app, { name: 'github', enabled: true });
     expect(busyWith(app.activity)).toEqual(['a source is being read']);
@@ -104,7 +104,7 @@ describe('stopping the server', () => {
     const poll = vi.spyOn(ClaudeConversationAdapter.prototype, 'poll').mockImplementation(() => read.promise);
 
     try {
-      const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, providers: BUILT_IN_PROVIDERS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli } });
+      const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli } });
 
       await until(() => (busyWith(app.activity).includes('conversations are being read') ? true : null));
 
@@ -120,7 +120,7 @@ describe('stopping the server', () => {
       expect(closes).toBe(1);
       expect(lines.filter((line) => line.includes('stopped after waiting'))).toEqual([]);
 
-      const stuck = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, providers: BUILT_IN_PROVIDERS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli } });
+      const stuck = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli } });
 
       const stuckRead = deferred();
 
@@ -153,7 +153,7 @@ describe('stopping the server', () => {
   it('waits for a running triage, which the next server runs again', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '', triagePlaybook: 'triage:github' } }, playbooks: { 'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' }, 'dev:develop': { description: 'Build it', template: 'Build.' } } });
     const context = deferred();
-    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, providers: BUILT_IN_PROVIDERS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: gatedSource(Promise.resolve(), context.promise) }) } });
+    const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: gatedSource(Promise.resolve(), context.promise) }) } });
 
     await toggleSource(app, { name: 'github', enabled: true });
     await until(() => (busyWith(app.activity).includes('a triage is running') ? true : null));
@@ -187,7 +187,7 @@ describe('stopping the server', () => {
         return { shortId: `${action.sessionId}-short`, nativeSessionId: `${action.sessionId}-native` };
       },
     });
-    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, providers: BUILT_IN_PROVIDERS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: { codeMode: runner }, codex: fakeCodex().codex } });
+    const app = await createServerApp({ contributions: { providers: fakeProviders(runner), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     app.runtime.send({ type: 'adhoc', prompt: 'Build it', repoRoot: 'D:/scratch', start: true });
     await until(() => (busyWith(app.activity).includes('a session is starting') ? true : null));
@@ -213,7 +213,7 @@ describe('stopping the server', () => {
 
   it('applies no settings reload whose plugin import was running when the stop began, and reads no store after the close', async () => {
     writeSettings({ sessions: { installHooks: false } });
-    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, providers: BUILT_IN_PROVIDERS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     const gate = deferred();
     const shared = globalThis as { acmeImporting?: boolean; acmeGate?: Promise<void> };
 
@@ -239,7 +239,7 @@ describe('stopping the server', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
     const lines: string[] = [];
     const poll = deferred();
-    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, providers: BUILT_IN_PROVIDERS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli, makeSource: () => ({ source: gatedSource(poll.promise, new Promise(() => {})) }) } });
+    const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli, makeSource: () => ({ source: gatedSource(poll.promise, new Promise(() => {})) }) } });
 
     await toggleSource(app, { name: 'github', enabled: true });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

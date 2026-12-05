@@ -14,6 +14,8 @@ export interface CodexConversationDeps {
   appServer: AppServer;
   runner: AppServerRunner;
   store: Store;
+  /** The latest Codex session with the thread ID, so an event never reaches another provider's session with the same native ID. */
+  sessionByNativeId(threadId: string): Session | null;
   /** Where the session's conversation items go; asked once per session. */
   sink(session: Session): ConversationSink;
   now(): number;
@@ -197,7 +199,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #event(event: Json): void {
     if (!['item/started', 'item/completed', 'serverRequest/resolved', 'turn/completed', 'thread/tokenUsage/updated', 'thread/settings/updated', 'thread/name/updated'].includes(String(event['method'])) && event['id'] === undefined) return;
     const params = object(event['params']);
-    const session = typeof params['threadId'] === 'string' ? this.deps.store.sessions.sessionByNativeId(params['threadId']) : null;
+    const session = typeof params['threadId'] === 'string' ? this.deps.sessionByNativeId(params['threadId']) : null;
     if (session === null || !this.supports(session) || session.state === 'ended') return;
     if (event['method'] === 'thread/name/updated' && typeof params['threadName'] === 'string') {
       this.deps.providerTitle?.(session.workItemId, params['threadName'], 'provider-manual');

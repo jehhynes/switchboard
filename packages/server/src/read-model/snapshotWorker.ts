@@ -1,9 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import type { MessagePort } from 'node:worker_threads';
 import { Store } from '@switchboard/core';
-import type { ProviderDeclarations } from '@switchboard/core';
-import type { LinkKinds } from '@switchboard/core/linkKinds';
-import type { WorkActions } from '../work-item-actions/workActions.js';
+import type { Contributions } from '../contributions.js';
 import { readModel } from './readModel.js';
 import { buildSnapshot } from './snapshot.js';
 import type { SnapshotInputs } from './snapshot.js';
@@ -15,11 +13,6 @@ export interface SnapshotWorkerData {
   db: string;
   /** The folder of the item windows' workspace files, which the read model names. */
   windows: string;
-  /**
-   * The IDs of the providers the server registers, in order. Declarations hold functions, so the worker finds each among the ones its script
-   * registers, which are the declarations the composition root picks them from.
-   */
-  providers: readonly string[];
 }
 
 export interface SnapshotRequest {
@@ -31,12 +24,10 @@ export interface SnapshotRequest {
 export type SnapshotReply = { id: number; snapshot: string; model: string } | { id: number; error: string };
 
 /**
- * Answers each request on the port with a snapshot built from a read-only store and the inputs it carries, its sessions shown by the providers
- * `data` names among `declarations`, its links named by `linkKinds` and its rows offering `actions`. Throws for a provider `declarations` lacks,
- * so the server builds on the main thread instead of showing that provider's sessions differently.
+ * Answers each request on the port with a snapshot built from a read-only store and the inputs it carries, its sessions shown by `providers`,
+ * its links named by `linkKinds` and its rows offering `actions`: the contributions the composition root gives the server too.
  */
-export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, data: SnapshotWorkerData, declarations: ProviderDeclarations, linkKinds: LinkKinds, actions: WorkActions): void {
-  const providers = data.providers.map((id) => declarations.find(([one]) => one === id) ?? missing(id));
+export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, data: SnapshotWorkerData, { providers, linkKinds, workActions: actions }: Contributions): void {
   let store: Store | null = null;
 
   port.on('message', (request: SnapshotRequest) => {
@@ -54,16 +45,13 @@ export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, da
   });
 }
 
-function missing(id: string): never {
-  throw new Error(`The snapshot worker has no provider ${id}.`);
-}
-
 /** Whether this thread is the server's snapshot worker, which the server bundle runs as its own worker script. */
 export function isSnapshotWorker(): boolean {
   return parentPort !== null && (workerData as Partial<SnapshotWorkerData> | null)?.kind === 'snapshot';
 }
 
-/** The snapshot worker's entry, with the provider declarations the server's providers are found among, and its link kinds and work item actions. */
-export function runSnapshotWorker(declarations: ProviderDeclarations, linkKinds: LinkKinds, actions: WorkActions): void {
-  serveSnapshots(parentPort!, workerData as SnapshotWorkerData, declarations, linkKinds, actions);
+/** The snapshot worker's entry, with the contributions of the composition root that runs it. */
+export function runSnapshotWorker(contributions: Contributions): void {
+  serveSnapshots(parentPort!, workerData as SnapshotWorkerData, contributions);
 }
+

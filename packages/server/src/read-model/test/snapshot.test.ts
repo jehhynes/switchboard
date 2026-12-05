@@ -9,7 +9,7 @@ import { sessionView, stateView } from '../../conversation/conversation.js';
 import { pageList, readModel } from '../readModel.js';
 import { historyView, sessionOpen } from '../history.js';
 import { limitTexts, startPromptText } from '../rows.js';
-import { BUILT_IN_PROVIDERS } from '../../runtime.js';
+import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { buildSnapshot } from '../snapshot.js';
 import { inputs, T0 } from './snapshotFixtures.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
