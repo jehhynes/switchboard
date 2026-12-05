@@ -134,7 +134,7 @@ describe("a Claude session's operations (PRD R95)", () => {
       holderRecord: () => ({ port: 4100, token: 't' }),
       session: (id) => sessions.find((one) => one.id === id) ?? null,
       launch: unused,
-      lanes: { ending: () => false, afterEnd: unused, isResuming: () => false, resume: unused, reserve: (id) => void reserved.push(id), unreserve: () => {} },
+      lanes: { ending: () => false, afterEnd: async () => {}, resumeInFlight: () => false, resume: unused, reserve: (id) => void reserved.push(id), unreserve: () => {} },
       runner: { leftovers: unused, resumeHeld: unused, newLaunchId: unused, stop: unused },
       hooks: () => true,
       readRoster: unused,

@@ -1,12 +1,16 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FlowEvent, LogLevel, ProviderKind, Reconciled, Registry, Session, SessionQueries, StartAction, StartResult, StopFailure, WorkQueries } from '@switchboard/core';
+import type { FlowEvent, LogLevel, ProviderKind, Reconciled, Registry, Session, SessionQueries, StartAction, StartResult, StopFailure, StopTarget, WorkQueries } from '@switchboard/core';
+import type { SessionOperation } from '@switchboard/conversation';
+import type { SessionLanes } from './lanes.js';
 
 /** What starting sessions and settling the starts a stopped server left reach. */
 export interface SessionStartsDeps {
   providers: Pick<Registry<ProviderKind>, 'get' | 'all'>;
   sessions: Pick<SessionQueries, 'session' | 'activeSessions'>;
   work: Pick<WorkQueries, 'updateWorkItem'>;
+  /** Each session's lane, which a start runs in. */
+  lanes: Pick<SessionLanes, 'run'>;
   send(event: FlowEvent): void;
   /** Whether the server stopped, so a result that arrives after it changes nothing. */
   stopped(): boolean;
@@ -88,7 +92,10 @@ export class SessionStarts {
     }
   }
 
-  /** Runs a start the flow decided, and sends what came of it. */
+  /**
+   * Runs a start the flow decided in the session's lane, and sends what came of it. A start past its deadline is left unsettled, as one its provider
+   * could not confirm, for the roster reads to settle (PRD R43).
+   */
   async start(action: StartAction): Promise<void> {
     const failed = (message: string) => this.deps.send({ type: 'session-start-failed', sessionId: action.sessionId, message });
 
@@ -104,10 +111,20 @@ export class SessionStarts {
       return failed(`The session could not start: ${action.provider} is not a provider.`);
     }
 
+    return this.deps.lanes.run(action.sessionId, 'start', (operation) => this.#start(action, provider, operation), (deadlineMs) => this.#late(action, deadlineMs));
+  }
+
+  async #start(action: StartAction, provider: ProviderKind, operation: SessionOperation): Promise<void> {
     const session = this.deps.sessions.session(action.sessionId);
 
     if (session === null) {
       this.deps.log(`session ${action.sessionId} was not started: its work item was deleted first`, 'warn');
+      return;
+    }
+
+    // A stop the lane ran first, as one admitted ahead of the start, leaves no start to run.
+    if (session.state !== 'starting' || (session.launchId ?? null) !== (action.launchId ?? null)) {
+      this.deps.log(`session ${action.sessionId} was not started: it ${session.state === 'ended' ? 'ended' : 'changed'} first`, 'warn');
       return;
     }
 
@@ -122,13 +139,24 @@ export class SessionStarts {
       result = { error: `The session could not start: ${error instanceof Error ? error.message : String(error)}` };
     }
 
-    if ('error' in result) {
-      return failed(result.error);
+    const now = this.deps.sessions.session(action.sessionId);
+
+    // A later operation past the deadline, such as Delete's stop, or a roster read's settling of the start decided the session meanwhile, so what
+    // the start reports changes nothing; what it started is ended unless the session runs.
+    if (!operation.current() || (now !== null && now.state !== 'starting')) {
+      if ('error' in result || (now !== null && now.state !== 'ended')) {
+        this.deps.log(`session ${action.sessionId} finished starting after it was decided; its start was ignored`, 'warn');
+        return;
+      }
+
+      return this.#end(provider, target, action, result.shortId, 'finished starting after it ended');
     }
 
-    const deleted = this.deps.sessions.session(action.sessionId) === null;
+    if ('error' in result) {
+      return this.deps.send({ type: 'session-start-failed', sessionId: action.sessionId, message: result.error });
+    }
 
-    if (result.pending !== undefined && !deleted) {
+    if (result.pending !== undefined && now !== null) {
       this.#unsettled.set(action.sessionId, null);
       this.deps.work.updateWorkItem(action.workItemId, { error: result.pending });
       this.deps.changed();
@@ -136,10 +164,8 @@ export class SessionStarts {
     }
 
     // Delete during a start removes the row while the session starts, so it is ended here (PRD R120, R95).
-    if (deleted) {
-      const ended = async (failure: StopFailure | null) => this.deps.log(`session ${action.sessionId} started after its work item was deleted; ${failure === null ? 'ended it' : `ending it failed, so it may still be running: ${failure.error}`}`, 'warn');
-
-      return target === null ? ended({ error: 'its provider gives nothing to stop it by' }) : provider.stop({ type: 'stop-session', ...target, shortId: result.shortId, reason: 'operator' }, ended);
+    if (now === null) {
+      return this.#end(provider, target, action, result.shortId, 'started after its work item was deleted');
     }
 
     this.deps.send({
@@ -150,5 +176,25 @@ export class SessionStarts {
       ...(result.startPrompt === undefined ? {} : { startPrompt: result.startPrompt }),
       ...(result.launchId === undefined ? {} : { launchId: result.launchId }),
     });
+  }
+
+  /** Ends what a start started for a session that no longer wants it, by the stop target read before the start. */
+  #end(provider: ProviderKind, target: StopTarget | null, action: StartAction, shortId: string, why: string): Promise<void> {
+    const ended = async (failure: StopFailure | null) => this.deps.log(`session ${action.sessionId} ${why}; ${failure === null ? 'ended it' : `ending it failed, so it may still be running: ${failure.error}`}`, 'warn');
+
+    return target === null ? ended({ error: 'its provider gives nothing to stop it by' }) : provider.stop({ type: 'stop-session', ...target, shortId, reason: 'operator' }, ended);
+  }
+
+  /** A start past its deadline may have run, so it stays starting, unsettled, for the roster reads to ask its provider about (PRD R43). */
+  #late(action: StartAction, deadlineMs: number): void {
+    const why = `The start did not finish within ${deadlineMs / 1000} seconds; Switchboard checks it again at each roster read.`;
+
+    this.deps.log(`session ${action.sessionId}: ${why}`, 'warn');
+
+    if (this.deps.sessions.session(action.sessionId)?.state === 'starting') {
+      this.#unsettled.set(action.sessionId, null);
+      this.deps.work.updateWorkItem(action.workItemId, { error: why });
+      this.deps.changed();
+    }
   }
 }

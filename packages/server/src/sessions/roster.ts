@@ -4,7 +4,7 @@ import { ignorePaused } from '../activity.js';
 import type { Activity, Track } from '../activity.js';
 import type { SourcesService } from '../sources/service.js';
 import type { HeldSessions } from './heldSessions.js';
-import { ENDING } from './lanes.js';
+import { ENDING, ENDS } from './lanes.js';
 import type { SessionLanes } from './lanes.js';
 import type { SessionStarts } from './sessionStarts.js';
 
@@ -17,7 +17,7 @@ export interface RosterDeps {
   work: Pick<WorkQueries, 'workItem' | 'ticket'>;
   providers: Pick<Registry<Pick<ProviderKind, 'observe' | 'stopTarget'>>, 'get' | 'all'>;
   starts: Pick<SessionStarts, 'retry' | 'reconcile'>;
-  lanes: Pick<SessionLanes, 'isResuming' | 'ending'>;
+  lanes: Pick<SessionLanes, 'resumeInFlight' | 'pending'>;
   held: Pick<HeldSessions, 'read' | 'idleRead'>;
   sources: Pick<SourcesService, 'findWorktrees'>;
   activity: Pick<Activity, 'run'>;
@@ -113,7 +113,7 @@ export class Roster {
     if (this.deps.stopped()) return;
 
     // A session being resumed has no launch the read could tell its new process by, so the read leaves it to the next one (PRD R95).
-    const sessions = store.startedSessions().filter((session) => !lanes.isResuming(session.id));
+    const sessions = store.startedSessions().filter((session) => !lanes.resumeInFlight(session.id));
 
     if (sessions.length === 0) {
       return;
@@ -169,7 +169,7 @@ export class Roster {
       const now = store.session(session.id);
 
       // A session that ended during the read, as by Stop, was read live before its end, so the read says nothing about it.
-      if (lanes.isResuming(session.id) || (now?.launchId ?? null) !== launches.get(session.id) || (now?.state === 'ended' && !endedBefore.has(session.id))) {
+      if (lanes.resumeInFlight(session.id) || (now?.launchId ?? null) !== launches.get(session.id) || (now?.state === 'ended' && !endedBefore.has(session.id))) {
         stale.add(session.id);
       }
     }
@@ -203,7 +203,7 @@ export class Roster {
     const due = this.releasesRead ? new Set(idle.filter((id) => !stale.has(id))) : null;
     this.releasesRead = true;
     for (const session of store.activeSessions()) {
-      const target = session.releasing && !session.released && (due?.has(session.id) ?? true) && !lanes.ending(session.id) ? this.deps.providers.get(session.provider)?.stopTarget(session) : null;
+      const target = session.releasing && !session.released && (due?.has(session.id) ?? true) && !lanes.pending(session.id, ENDS) ? this.deps.providers.get(session.provider)?.stopTarget(session) : null;
       if (target != null) this.deps.track(ENDING, () => this.deps.stop({ type: 'stop-session', ...target, reason: 'release' }));
     }
   }

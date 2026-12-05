@@ -23,10 +23,9 @@ function session(patch: Partial<Session> = {}): Session {
 
 type Activity = Awaited<ReturnType<NonNullable<SessionRunner['heldActivity']>>>;
 
-/** Claude as a provider over one stored session, with lanes that hold each session's end as the server's do. */
+/** Claude as a provider over one stored session, with the attach and input reservations a test sets. */
 function claude(stored: Session | null, activity: Activity = { clients: 0, lastInputAt: null, lastOutputAt: null }) {
   const sessions = new Map(stored === null ? [] : [[stored.id, stored]]);
-  const ends = new Map<string, Promise<void>>();
   const settled: Array<StopFailure | null> = [];
   const logs: string[] = [];
   const reserved = new Set<string>();
@@ -40,16 +39,6 @@ function claude(stored: Session | null, activity: Activity = { clients: 0, lastI
   const stops: ClaudeStopPorts = {
     session: (id) => sessions.get(id) ?? null,
     lanes: {
-      ending: (id) => ends.has(id),
-      endOf: (id) => ends.get(id),
-      end: (id, work) => {
-        const end = work().finally(() => {
-          if (ends.get(id) === end) ends.delete(id);
-        });
-
-        ends.set(id, end);
-        return end;
-      },
       reserved: (id) => reserved.has(id),
       isTyping: (id) => typing.has(id),
     },
@@ -61,7 +50,7 @@ function claude(stored: Session | null, activity: Activity = { clients: 0, lastI
   const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn(), settingsPath: '', foreign: () => false, held: {} as HeldResumePorts, stops, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts, markers: {} as Omit<MarkerWatchPorts, 'read'>, reports: {} as ClaudeReportPorts, runners: { held } as unknown as ClaudeRunnerPorts });
   const stop = (action: StopAction) => provider.stop(action, async (failure) => void settled.push(failure));
 
-  return { provider, stop, sessions, ends, settled, logs, reserved, typing, markers, held };
+  return { provider, stop, sessions, settled, logs, reserved, typing, markers, held };
 }
 
 /** The stop action the flow sends for the stored session, with what Claude's stop target gives. */
@@ -101,22 +90,6 @@ describe("Claude's stop (PRD R40, R95, R120)", () => {
     await c.stop({ type: 'stop-session', sessionId: 's1', provider: 'claude', shortId: 'native-1', reason: 'operator', leftovers: true });
     expect(c.held.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'native-1', lastTree: tree }, 'operator');
     expect(c.settled).toEqual([null]);
-  });
-
-  it('runs a stop as the end an attach waits for, after an end already running, and reports it within that end', async () => {
-    const held = session();
-    const c = claude(held);
-    let finish!: () => void;
-
-    c.ends.set('s1', new Promise<void>((done) => (finish = done)));
-
-    const stopping = c.stop(action(held));
-
-    await vi.waitFor(() => expect(c.settled).toEqual([null]));
-    expect(c.ends.has('s1')).toBe(true);
-    finish();
-    await stopping;
-    expect(c.ends.has('s1')).toBe(false);
   });
 });
 
@@ -164,7 +137,7 @@ describe("Claude's release (PRD R95)", () => {
     expect(r.logs).toEqual(['end of held session s1 deferred: it was active within the idle limit']);
   });
 
-  it('skips the end when the session no longer waits to end, its marker shows a new turn, or another end runs', async () => {
+  it('skips the end when the session no longer waits to end or its marker shows a new turn', async () => {
     const live = session();
     const c = claude(live);
 
@@ -178,13 +151,7 @@ describe("Claude's release (PRD R95)", () => {
     await m.stop(action(releasing, 'release'));
     expect(m.logs).toEqual(['end of held session s1 skipped: its last marker is not a turn end']);
 
-    const e = claude(releasing);
-
-    e.ends.set('s1', new Promise(() => {}));
-    await e.stop(action(releasing, 'release'));
-    expect(e.held.heldActivity).not.toHaveBeenCalled();
-
-    for (const one of [c, m, e]) {
+    for (const one of [c, m]) {
       expect(one.held.stop).not.toHaveBeenCalled();
       expect(one.settled).toEqual([]);
     }

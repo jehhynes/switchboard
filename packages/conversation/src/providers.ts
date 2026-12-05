@@ -15,15 +15,30 @@ export interface ResumeLaunch {
   name: string;
 }
 
-/** The server's end and resume in progress per session, and what defers an end: an attach about to connect, or a message being typed. */
+/** An operation running in its session's lane. */
+export interface SessionOperation {
+  /** Whether its result still applies: it has not passed its deadline, or no later operation of the session has started since. */
+  current(): boolean;
+}
+
+/**
+ * The server's lane per session, which orders its start, resume, stop and release (target-architecture.md § 8.3), and what defers a held
+ * session's release: an attach about to connect, or a message being typed.
+ */
 export interface SessionLanesPort {
+  /**
+   * Runs a resume of the session once the operations admitted before it end. Past its deadline the call answers with `late(deadline)`, and with
+   * `stopped()` when a Stop of the session takes the lane from it; `work` applies its own result only while `current()`.
+   */
+  resume<T>(sessionId: string, work: (operation: SessionOperation) => Promise<T>, late: (deadlineMs: number) => T, stopped: () => T): Promise<T>;
+  /** Whether a stop or release of the session runs or waits. */
   ending(sessionId: string): boolean;
-  endOf(sessionId: string): Promise<void> | undefined;
+  /** Resolves once no stop or release of the session runs or waits. */
   afterEnd(sessionId: string): Promise<void>;
-  /** Runs the session's end as the one attaches and resumes wait for, until it and any it joined finish. */
-  end(sessionId: string, work: () => Promise<void>): Promise<void>;
-  isResuming(sessionId: string): boolean;
-  resume<T>(sessionId: string, work: () => Promise<T>): Promise<T>;
+  /** Whether a resume of the session runs now. */
+  resuming(sessionId: string): boolean;
+  /** Whether a resume of the session runs now, or one a Stop took the lane from still runs and ends what it started itself. */
+  resumeInFlight(sessionId: string): boolean;
   reserve(sessionId: string, ms: number): void;
   unreserve(sessionId: string): void;
   reserved(sessionId: string): boolean;

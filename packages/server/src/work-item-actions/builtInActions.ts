@@ -173,8 +173,9 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     (row) => {
       const item = itemOf(row);
       const session = item === null ? null : activeSession(item);
-      // A session a message resumes is one Switchboard reaches in every state, so Stop ends it while it starts or after a release too.
-      const stops = item !== null && (isStoppableSession(session) || session?.view.messageResumes === true || (session === null && (item.leftovers?.length ?? 0) > 0));
+      // A session a message resumes is one Switchboard reaches in every state, so Stop ends it while it starts or after a release too, and an
+      // ended session while the server resumes it.
+      const stops = item !== null && (isStoppableSession(session) || session?.view.messageResumes === true || (session === null && ((item.leftovers?.length ?? 0) > 0 || item.resuming === true)));
 
       return stops ? { label: 'Stop session', icon: 'debug-stop', group: 'work', form: form({ question: `Stop the session for ${row.ticket}?`, detail: "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.", action: 'Stop session', danger: true }) } : null;
     },

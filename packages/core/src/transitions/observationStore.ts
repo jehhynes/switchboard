@@ -296,9 +296,12 @@ export function applyLimitsDue(store: ObservationStore, context: ObservationCont
   }
 }
 
-/** Loads Stop's records, asking each session's provider what stops it, and adds the stop it asks for to the event's actions; returns the refusal, or null. */
-export function applyStop(store: ObservationStore, context: ObservationContext, event: StopEvent): string | null {
-  const candidate = (session: Session | null | undefined): StopCandidate | null => (session == null ? null : { session, target: context.stopTarget(session) });
+/**
+ * Loads Stop's records, asking each session's provider what stops it and the server whether it resumes it now and whether its resume guard found
+ * leftovers, and adds the stop it asks for to the event's actions; returns the refusal, or null.
+ */
+export function applyStop(store: ObservationStore, context: ObservationContext, event: StopEvent, server: { resuming(sessionId: string): boolean; guarded(sessionId: string): boolean }): string | null {
+  const candidate = (session: Session | null | undefined): StopCandidate | null => (session == null ? null : { session, target: context.stopTarget(session), resuming: server.resuming(session.id), guarded: server.guarded(session.id) });
   const item = store.work.workItem(event.workItemId);
   const outcome = stop({ item, latest: item === null ? null : candidate(store.sessions.sessionsFor(item.id).at(-1)), named: event.sessionId === undefined ? null : candidate(store.sessions.session(event.sessionId)) }, event);
 

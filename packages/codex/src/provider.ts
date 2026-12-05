@@ -240,8 +240,7 @@ function createCodex(ports: ProviderPorts<HolderLookup>, options: CodexOptions):
     limitFound: (sessionId, limit) => ports.send({ type: 'limit-found', sessionId, limit }),
     now: ports.now,
   });
-  const consoles = new CodexTerminals({ holder: ports.holder, session: sessions.session, label: ports.label, workItemKey: ports.workItemKey, codexPath, codexHome, env, hasTurns: (session) => runner.hasTurns(session.nativeSessionId!), ending: lanes.endOf, log: ports.log });
-  const ends = { ending: lanes.ending, endOf: lanes.endOf, end: lanes.end };
+  const consoles = new CodexTerminals({ holder: ports.holder, session: sessions.session, label: ports.label, workItemKey: ports.workItemKey, codexPath, codexHome, env, hasTurns: (session) => runner.hasTurns(session.nativeSessionId!), afterEnd: lanes.afterEnd, log: ports.log });
   const thread = options.thread ?? runner;
 
   return codexProvider({
@@ -250,7 +249,7 @@ function createCodex(ports: ProviderPorts<HolderLookup>, options: CodexOptions):
     codexHome,
     env,
     threads: { session: sessions.session, latest: sessions.latest, lanes, runner, send: ports.send, run: (work) => ports.run(RESUMING, work), track: (work) => ports.track(RESUMING, work), log: ports.log },
-    stops: { session: sessions.session, activeSessions: sessions.active, lanes: ends, typedAt: ports.terminals.typedAt, readHolder: ports.terminals.read, send: ports.send, track: (reason, work) => ports.track(reason === 'end' ? ENDING : 'the session roster is being read', work), idleMs: ports.idleMs, now: ports.now },
+    stops: { session: sessions.session, activeSessions: sessions.active, lanes, typedAt: ports.terminals.typedAt, readHolder: ports.terminals.read, send: ports.send, track: (reason, work) => ports.track(reason === 'end' ? ENDING : 'the session roster is being read', work), idleMs: ports.idleMs, now: ports.now },
     reads: { repeated: ports.repeated },
     consoles,
     instructions,

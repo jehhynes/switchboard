@@ -8,7 +8,7 @@ import { findHeld, heldFromHolder, isClientTerminal, ownerOf } from './held.js';
 import type { HeldSession, HolderRestartState, HolderState } from './held.js';
 import { olderHolder } from './holderCli.js';
 import type { HolderLink } from './holder.js';
-import { ENDING } from './lanes.js';
+import { ENDS } from './lanes.js';
 import type { SessionLanes } from './lanes.js';
 
 /** Why a held session cannot be typed into: its holder is from an older build; `stopAll` is the command that replaces it (`server.js holder stop --all`). */
@@ -19,6 +19,9 @@ export function holderCannotType(stopAll: string): string {
 export function holderCannotView(stopAll: string): string {
   return `The terminal holder is from an older build and cannot show the session's console here. Open the session in a terminal. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
 }
+
+/** What a typed message waits for: an end, stop or resume of the session. */
+const ENDS_AND_RESUMES = [...ENDS, 'resume'] as const;
 
 /** Why a message cannot be typed into a session (architecture.md § Typing a message). */
 export const SESSION_RELAUNCHED = 'The session restarted while you typed. Send the message again.';
@@ -40,7 +43,7 @@ export interface HeldSessionsDeps {
   /** Read each time, so a change to `sessions.nodePath` applies to the command the refusals name. */
   nodePath(): string;
   store: { sessions: Pick<Store['sessions'], 'session'>; work: Pick<Store['work'], 'workItem' | 'ticket'> };
-  lanes: Pick<SessionLanes, 'ending' | 'afterEnd' | 'end' | 'isResuming' | 'resumeOf' | 'unreserve' | 'typing'>;
+  lanes: Pick<SessionLanes, 'run' | 'pending' | 'settled' | 'resuming' | 'unreserve' | 'typing'>;
   /** The operations the session's provider can run on it now. */
   ops(session: Session): SessionOps;
   /** Stops an active session through the flow, as Stop does; why not, or null. */
@@ -357,7 +360,7 @@ export class HeldSessions {
 
     // A client terminal whose end failed, or that a stopped server left, may keep its ended session running, as a Codex terminal keeps its thread
     // loaded, so it is ended again; a session still releasing is left to its release.
-    for (const one of entries.map(heldFromHolder).filter((held) => held.exitedAt === null && isClientTerminal(held) && !this.deps.lanes.ending(held.session))) {
+    for (const one of entries.map(heldFromHolder).filter((held) => held.exitedAt === null && isClientTerminal(held) && !this.deps.lanes.pending(held.session, ENDS))) {
       const session = this.deps.store.sessions.session(one.session);
       const terminal = session === null || !(session.state === 'ended' || session.released) ? undefined : this.deps.ops(session).terminal?.();
 
@@ -402,20 +405,7 @@ export class HeldSessions {
   async reserve(sessionId: string, launch: string | null): Promise<{ release(): void } | { refused: string }> {
     const lanes = this.deps.lanes;
 
-    for (;;) {
-      // Checked again once the wait ends, since another end can start during it.
-      while (lanes.ending(sessionId)) {
-        await lanes.afterEnd(sessionId);
-      }
-
-      const resume = lanes.resumeOf(sessionId);
-
-      if (resume === undefined) {
-        break;
-      }
-
-      await resume.catch(() => undefined);
-    }
+    await lanes.settled(sessionId, ENDS_AND_RESUMES);
 
     const session = this.deps.store.sessions.session(sessionId);
 
@@ -454,7 +444,7 @@ export class HeldSessions {
       const own = heldFromHolder(entry);
       const session = entry.owner === null ? null : store.sessions.session(entry.owner.session);
       const active = session !== null && session.state !== 'ended';
-      const orphan = entry.exitedAt === null && !active && !(entry.owner !== null && this.deps.lanes.isResuming(entry.owner.session));
+      const orphan = entry.exitedAt === null && !active && !(entry.owner !== null && this.deps.lanes.resuming(entry.owner.session));
 
       // A terminal of no stored session names its work item while the store still holds it.
       if (session === null) {
@@ -494,26 +484,14 @@ export class HeldSessions {
    */
   async stop(id: string): Promise<{ stopped: string } | { refused: string; status: 404 | 409 }> {
     const store = this.deps.store;
-    let found: ReturnType<typeof findHeld<HeldSession>>;
 
-    for (;;) {
-      await this.read();
-      found = findHeld(this.sessions(), id, (entry) => {
-        const owner = ownerOf(entry);
+    await this.read();
 
-        return owner === null ? [] : (store.sessions.session(owner)?.retiredIds ?? []);
-      });
+    const found = findHeld(this.sessions(), id, (entry) => {
+      const owner = ownerOf(entry);
 
-      const owner = 'refused' in found ? null : ownerOf(found);
-      const resume = owner === null ? undefined : this.deps.lanes.resumeOf(owner);
-
-      // A session whose resume spawn runs is still ended in the store, so the stop waits for the resume and then stops it through the flow.
-      if (resume === undefined) {
-        break;
-      }
-
-      await resume;
-    }
+      return owner === null ? [] : (store.sessions.session(owner)?.retiredIds ?? []);
+    });
 
     if ('refused' in found) {
       return found;
@@ -538,15 +516,31 @@ export class HeldSessions {
       return this.entries.some((entry) => entry.session === found.terminal && entry.exitedAt === null) ? { refused: `Stop of held terminal ${found.terminal} failed; it is still held.`, status: 409 } : { stopped: found.session };
     }
 
-    if (!client && session !== null && session.state !== 'ended') {
+    // A session the server is resuming is still ended in the store; the flow stops it as a live one, taking the lane from the resume.
+    const resuming = session !== null && session.state === 'ended' && this.deps.lanes.resuming(session.id);
+
+    if (!client && session !== null && (session.state !== 'ended' || resuming)) {
       const refused = this.deps.stop(session);
 
       if (refused !== null) {
         return { refused, status: 409 };
       }
 
-      while (this.deps.lanes.ending(session.id)) {
-        await this.deps.lanes.afterEnd(session.id);
+      await this.deps.lanes.settled(session.id, ENDS);
+
+      const error = (): string | null => store.work.workItem(session.workItemId)?.error ?? null;
+
+      // A resumed session stays ended either way, and Delete may remove it, so its stop is told by whether the holder still runs its terminal.
+      if (resuming) {
+        await this.read();
+
+        if (this.error !== null) {
+          return { refused: `Stop of held session ${session.id} was sent, but the terminal holder's list could not be read to confirm it: ${this.error}`, status: 409 };
+        }
+
+        return this.entries.some((entry) => entry.session === found.terminal && entry.exitedAt === null)
+          ? { refused: error()?.startsWith('Stop failed') ? error()! : `Stop of held session ${session.id} failed; it is still held.`, status: 409 }
+          : { stopped: session.id };
       }
 
       const after = store.sessions.session(session.id);
@@ -555,21 +549,13 @@ export class HeldSessions {
         return { stopped: session.id };
       }
 
-      const error = store.work.workItem(session.workItemId)?.error ?? null;
+      const failed = error();
 
-      return { refused: error?.startsWith('Stop failed') ? error : `Stop of held session ${session.id} failed; it is still held.`, status: 409 };
+      return { refused: failed?.startsWith('Stop failed') ? failed : `Stop of held session ${session.id} failed; it is still held.`, status: 409 };
     }
-
-    const stopping = this.deps.kill(found.terminal);
 
     // An attach of the session waits for the kill of its own process, as for any stop of a held session.
-    if (!client && owner !== null) {
-      await this.deps.lanes.end(found.session, ENDING, async () => {
-        await stopping;
-      });
-    }
-
-    const failure = await stopping;
+    const failure = !client && owner !== null ? await this.deps.lanes.run(found.session, 'stop', () => this.deps.kill(found.terminal), (deadlineMs) => ({ error: `no answer within ${deadlineMs / 1000} seconds; it may still run.` })) : await this.deps.kill(found.terminal);
 
     if (failure !== null) {
       return { refused: `Stop failed: ${failure.error}`, status: 409 };

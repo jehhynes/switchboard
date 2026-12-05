@@ -42,10 +42,22 @@ describe('Stop (PRD R40, R94, R95)', () => {
     expect(stop({ item: { id: 4 }, latest: candidate('s2'), named: null }, named)).toEqual(refused);
   });
 
+  it('stops an ended session the server is resuming as an active one, by its IDs when its provider gives no target, and only while it resumes', () => {
+    const resuming = { ...candidate('s2', { state: 'ended' }, null), resuming: true };
+
+    expect(stop({ item: { id: 4 }, latest: resuming, named: null }, STOP)).toEqual({ changes: { stop: { type: 'stop-session', sessionId: 's2', provider: 'acme', shortId: 'short-s2', reason: 'operator', resuming: true } } });
+    expect(stop({ item: { id: 4 }, latest: candidate('s3'), named: { ...candidate('s2', { state: 'ended' }, null), resuming: true } }, { ...STOP, sessionId: 's2' })).toMatchObject({ changes: { stop: { sessionId: 's2', resuming: true } } });
+    // A live session's stop is a stop of a live one, whatever the server says of a resume.
+    expect(stop({ item: { id: 4 }, latest: { ...candidate('s3'), resuming: true }, named: null }, STOP)).not.toHaveProperty('changes.stop.resuming');
+    expect(stop({ item: { id: 4 }, latest: { ...resuming, resuming: false }, named: null }, STOP)).toEqual({ refused: 'The work item has no active session.' });
+  });
+
   it("ends the processes an ended session's last run left, and refuses with no active session or no work item", () => {
     const tree = [{ pid: 12, created: '2026-10-03T12:00:00Z' }];
 
-    expect(stop({ item: { id: 4 }, latest: candidate('s2', { state: 'ended', lastTree: tree }), named: null }, STOP)).toMatchObject({ changes: { stop: { sessionId: 's2', leftovers: true } } });
+    expect(stop({ item: { id: 4 }, latest: { ...candidate('s2', { state: 'ended', lastTree: tree }), guarded: true }, named: null }, STOP)).toMatchObject({ changes: { stop: { sessionId: 's2', leftovers: true } } });
+    // Without the resume guard's finding the row offers no such Stop, and none is accepted: the tree alone may be stale.
+    expect(stop({ item: { id: 4 }, latest: candidate('s2', { state: 'ended', lastTree: tree }), named: null }, STOP)).toEqual({ refused: 'The work item has no active session.' });
     expect(stop({ item: { id: 4 }, latest: candidate('s2', { state: 'ended', lastTree: [] }), named: null }, STOP)).toEqual({ refused: 'The work item has no active session.' });
     expect(stop({ item: { id: 4 }, latest: null, named: null }, STOP)).toEqual({ refused: 'The work item has no active session.' });
     expect(stop({ item: null, latest: null, named: null }, STOP)).toEqual({ refused: 'Unknown work item 4.' });
@@ -84,6 +96,21 @@ describe('a stop result (PRD R40, R93, R95)', () => {
     expect(stopSucceeded({ session: session(), item: item(), approval: null }, { ...SUCCEEDED, shortId: 'older' }, NOW)).toEqual({ changes: [] });
     expect(stopSucceeded({ session: session({ state: 'ended' }), item: null, approval: null }, { ...SUCCEEDED, leftovers: true }, NOW)).toEqual({ changes: [{ type: 'session', sessionId: 's1', patch: { lastTree: null } }] });
     expect(stopSucceeded({ session: null, item: null, approval: null }, SUCCEEDED, NOW)).toEqual({ refused: 'Unknown session s1.' });
+  });
+
+  it('settles a stop that ended a resume of the ended session as a stop of the resumed one, which reported done or not', () => {
+    const ended = session({ state: 'ended', outcome: 'failed' });
+
+    expect(stopSucceeded({ session: ended, item: item({ status: 'finished' }), approval: null }, { ...SUCCEEDED, resuming: true }, NOW)).toEqual({
+      changes: [
+        { type: 'session', sessionId: 's1', patch: ENDED },
+        { type: 'work', item: item({ status: 'finished' }), step: { type: 'status', patch: { status: 'blocked', error: 'Stopped by you.' } } },
+      ],
+    });
+    expect(stopSucceeded({ session: session({ state: 'ended', outcome: null }), item: item(), approval: null }, { ...SUCCEEDED, resuming: true }, NOW)).toMatchObject({ changes: [{ patch: { outcome: 'stopped', outcomeDetail: 'Stopped by you.' } }, {}] });
+    // Its end applied when it ended, so a done session's is not applied again.
+    expect(stopSucceeded({ session: session({ state: 'ended', outcome: 'done' }), item: item(), approval: null }, { ...SUCCEEDED, resuming: true }, NOW)).toEqual({ changes: [] });
+    expect(stopFailed({ session: ended, item: item() }, { ...FAILED, resuming: true })).toEqual({ changes: [{ type: 'work', item: item(), step: { type: 'patch', patch: { error: 'Stop failed: no such pane' } } }] });
   });
 
   it("shows a failed stop on the work item and keeps a failed release's session held", () => {

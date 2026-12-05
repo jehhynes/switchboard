@@ -17,10 +17,10 @@ function session(patch: Partial<Session> = {}): Session {
   };
 }
 
-/** Codex as a provider over stored sessions, with lanes that hold each session's end as the server's do, and a holder list of typed-in terminals. */
+/** Codex as a provider over stored sessions, with the ends a test marks running, and a holder list of typed-in terminals. */
 function codex(...stored: Session[]) {
   const sessions = new Map(stored.map((one) => [one.id, one]));
-  const ends = new Map<string, Promise<void>>();
+  const ends = new Set<string>();
   const settled: Array<StopFailure | null> = [];
   const events: FlowEvent[] = [];
   const tracked: Array<Promise<void>> = [];
@@ -42,15 +42,6 @@ function codex(...stored: Session[]) {
     activeSessions: () => [...sessions.values()].filter((one) => one.state !== 'ended'),
     lanes: {
       ending: (id) => ends.has(id),
-      endOf: (id) => ends.get(id),
-      end: (id, work) => {
-        const end = work().finally(() => {
-          if (ends.get(id) === end) ends.delete(id);
-        });
-
-        ends.set(id, end);
-        return end;
-      },
     },
     thread,
     typedAt: (id) => (listed.has(id) ? listed.get(id) : undefined),
@@ -72,7 +63,7 @@ function codex(...stored: Session[]) {
 const action = (stored: Session, reason: StopAction['reason'] = 'operator'): StopAction => ({ type: 'stop-session', ...codexStopTarget(stored)!, reason });
 
 describe("Codex's stop (PRD R40, R107, R120)", () => {
-  it("leaves the thread, then ends its Console terminal and reports the stop, as the end a resume waits for", async () => {
+  it('leaves the thread, then ends its Console terminal and reports the stop', async () => {
     const live = session();
     const c = codex(live);
 
@@ -80,18 +71,6 @@ describe("Codex's stop (PRD R40, R107, R120)", () => {
     expect(c.thread.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'thread-1' }, 'operator');
     expect(c.order).toEqual(['thread s1', 'console s1', 'settled']);
     expect(c.settled).toEqual([null]);
-
-    let finish!: () => void;
-
-    c.ends.set('s1', new Promise<void>((done) => (finish = done)));
-
-    const stopping = c.stop(action(live));
-
-    await vi.waitFor(() => expect(c.settled).toHaveLength(2));
-    expect(c.ends.has('s1')).toBe(true);
-    finish();
-    await stopping;
-    expect(c.ends.has('s1')).toBe(false);
   });
 
   it('settles the stop of a session an earlier server ran with codex exec at once, sending its ID to no thread', async () => {
@@ -153,7 +132,7 @@ describe("Codex's release on the minute timer (PRD R107)", () => {
     const c = codex(session());
 
     c.unended.push('s1', 'gone', 'ending');
-    c.ends.set('ending', new Promise(() => {}));
+    c.ends.add('ending');
     c.provider.wake?.();
     await Promise.all(c.tracked);
     expect(c.consoles.end.mock.calls).toEqual([['gone']]);

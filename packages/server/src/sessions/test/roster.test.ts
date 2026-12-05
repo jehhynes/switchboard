@@ -21,7 +21,7 @@ function roster(stored: Map<string, Session>, observe: (sessions: Session[]) => 
     work: { workItem: () => null, ticket: () => null },
     providers,
     starts: { retry: () => null, reconcile: async () => [] },
-    lanes: { isResuming: () => false, ending: () => false },
+    lanes: { resumeInFlight: () => false, pending: () => false },
     held: { read: async () => {}, idleRead: () => {} },
     sources: { findWorktrees: async () => {} },
     activity: new Activity(),

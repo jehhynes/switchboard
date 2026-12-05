@@ -3,7 +3,8 @@ import type { FlowAction, FlowEvent, FlowResult, LogLevel, Playbook, ProviderKin
 import { handle, providerValues, QUESTION_CARD, recordRefusal, sessionViewOf } from '@switchboard/core';
 import type { Activity, Track } from '../activity.js';
 import { questionIndex } from '../conversation/questions.js';
-import { ENDING } from '../sessions/lanes.js';
+import { ENDING, ENDS } from '../sessions/lanes.js';
+import type { SessionLanes } from '../sessions/lanes.js';
 import type { SessionStarts } from '../sessions/sessionStarts.js';
 import type { TriageRunner } from '../triage/triageRunner.js';
 
@@ -31,10 +32,14 @@ export interface FlowRunnerDeps {
   reportCommand(): string;
   triage: Pick<TriageRunner, 'run'>;
   starts: Pick<SessionStarts, 'start'>;
+  /** Each session's lane, which a stop or release runs in. */
+  lanes: Pick<SessionLanes, 'run' | 'pending' | 'resuming'>;
   /** Links worktrees setup sessions created without reporting them, before a stop's result decides a setup (PRD R25). */
   findSetupWorktrees(): Promise<void>;
   /** Clears the leftover pids the resume guard refused an attach for, once a leftover stop succeeded (PRD R95). */
   unguard(sessionId: string): void;
+  /** Whether the resume guard holds leftover pids for the session, which Stop ends (PRD R95). */
+  guarded(sessionId: string): boolean;
   activity: Pick<Activity, 'whenResumed'>;
   track: Track;
   /** Whether the server stopped, so a conversation read that ends later applies nothing. */
@@ -104,16 +109,40 @@ export class FlowRunner {
         return this.deps.triage.run(action);
       case 'start-session':
         return this.deps.starts.start(action);
-      case 'stop-session': {
-        const provider = this.deps.providers.get(action.provider);
-
-        if (provider === undefined) {
-          return this.settleStop(action, { error: `${action.provider} is not a provider.` });
-        }
-
-        return provider.stop(action, (failure) => this.settleStop(action, failure));
-      }
+      case 'stop-session':
+        return this.stop(action);
     }
+  }
+
+  /**
+   * Runs a stop or release in the session's lane, a stop ahead of the operations waiting there. A release while an end runs or waits is left to
+   * it. A stop past its deadline fails as one that may not have ended the session; its late result applies only while no later operation started.
+   */
+  private stop(action: StopAction): Promise<void> {
+    const provider = this.deps.providers.get(action.provider);
+
+    if (provider === undefined) {
+      return this.settleStop(action, { error: `${action.provider} is not a provider.` });
+    }
+
+    if (action.reason === 'release' && this.deps.lanes.pending(action.sessionId, ENDS)) {
+      return Promise.resolve();
+    }
+
+    return this.deps.lanes.run(
+      action.sessionId,
+      action.reason === 'release' ? 'release' : 'stop',
+      (operation) => {
+        // A start that ran first in the lane gave the session the IDs its stop targets; a session Delete removed keeps the target read before.
+        const session = this.deps.store.sessions.session(action.sessionId);
+        const target = session === null ? null : provider.stopTarget(session);
+        const run: StopAction = target === null ? action : { ...action, ...target };
+        const ignored = () => this.deps.log(`${action.reason === 'release' ? 'release' : 'stop'} of session ${action.sessionId} finished after a later operation started; its result was ignored`, 'warn');
+
+        return provider.stop(run, (failure) => (operation.current() ? this.settleStop(run, failure, () => operation.current() || (ignored(), false)) : Promise.resolve(ignored())));
+      },
+      (deadlineMs) => this.settleStop(action, { error: `no answer within ${deadlineMs / 1000} seconds, so the session may still be running.` }),
+    );
   }
 
   /**
@@ -200,6 +229,8 @@ export class FlowRunner {
         providerSettings: (provider) => providers.get(provider)?.settings,
         instructions: (provider) => providers.get(provider)?.instructions,
         questionCard: (sessionId) => questionCardOpen(store, sessionId),
+        resuming: (sessionId) => this.deps.lanes.resuming(sessionId),
+        guarded: (sessionId) => this.deps.guarded(sessionId),
       });
 
       if (handled.refused === null) {
@@ -226,9 +257,10 @@ export class FlowRunner {
     return result;
   }
 
-  /** Reports a stop's or release's result to the flow, once its provider has one. */
-  private async settleStop(action: StopAction, failure: StopFailure | null): Promise<void> {
-    const { leftovers } = action;
+  /** Reports a stop's or release's result to the flow, once its provider has one, while `current` says it still applies. */
+  private async settleStop(action: StopAction, failure: StopFailure | null, current: () => boolean = () => true): Promise<void> {
+    const { leftovers, resuming } = action;
+    const marks = { ...(leftovers === true ? { leftovers: true as const } : {}), ...(resuming === true ? { resuming: true as const } : {}) };
 
     if (failure?.cancelled === true) {
       this.send({ type: 'release-cancelled', sessionId: action.sessionId });
@@ -241,6 +273,11 @@ export class FlowRunner {
       }
 
       await this.deps.findSetupWorktrees();
+
+      // A later operation of the session may have started during the read.
+      if (!current()) {
+        return;
+      }
     } else if (this.deps.store.sessions.session(action.sessionId) === null) {
       // Delete removed the session row, so the flow has nowhere to show the failure (PRD R120).
       this.deps.log(`stop of deleted session ${action.sessionId} (${action.shortId}) failed; it may still be running: ${failure.error}`, 'warn');
@@ -248,8 +285,8 @@ export class FlowRunner {
 
     this.send(
       failure === null
-        ? { type: 'stop-succeeded', sessionId: action.sessionId, reason: action.reason, shortId: action.shortId, ...(leftovers === true ? { leftovers: true as const } : {}) }
-        : { type: 'stop-failed', sessionId: action.sessionId, reason: action.reason, message: failure.error, shortId: action.shortId, ...(leftovers === true ? { leftovers: true as const } : {}) },
+        ? { type: 'stop-succeeded', sessionId: action.sessionId, reason: action.reason, shortId: action.shortId, ...marks }
+        : { type: 'stop-failed', sessionId: action.sessionId, reason: action.reason, message: failure.error, shortId: action.shortId, ...marks },
     );
   }
 }

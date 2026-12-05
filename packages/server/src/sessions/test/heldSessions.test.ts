@@ -8,11 +8,10 @@ import type { SessionEntry, TerminalOwner } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import type { Session, SessionOps, SessionTerminal, Ticket, WorkItem } from '@switchboard/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Activity } from '../../activity.js';
 import { HeldSessions } from '../heldSessions.js';
 import type { HeldSessionsDeps } from '../heldSessions.js';
 import type { HolderConnection, HolderFound, HolderRestart } from '../holder.js';
-import { ENDING, SessionLanes } from '../lanes.js';
+import { SessionLanes } from '../lanes.js';
 
 const T0 = Date.UTC(2026, 0, 1);
 const TOKEN = 'holder-token';
@@ -96,7 +95,7 @@ function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
   const entries: SessionEntry[] = [];
   const stored = new Map(sessions.map((one) => [one.id, one]));
   const items = new Map<number, WorkItem>(sessions.map((one) => [one.workItemId, { id: one.workItemId, ticketId: one.workItemId, error: null } as WorkItem]));
-  const lanes = new SessionLanes({ activity: new Activity(), now: () => T0 });
+  const lanes = new SessionLanes({ now: () => T0 });
   const logs: string[] = [];
   const tracked: Array<{ reason: string; done: Promise<void> }> = [];
   const flowStops: string[] = [];
@@ -120,11 +119,11 @@ function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
     ops: (one) => ops.get(one.id) ?? { terminal: () => ({ kind: 'session', id: one.id }) },
     stop: (one) => {
       flowStops.push(one.id);
-      void lanes.end(one.id, ENDING, async () => {
+      void lanes.run(one.id, 'stop', async () => {
         await new Promise((done) => setImmediate(done));
         exit(one.id);
         stored.set(one.id, { ...one, state: 'ended' });
-      });
+      }, () => {});
       return null;
     },
     kill: async (terminal) => {
@@ -332,10 +331,10 @@ describe('held sessions (PRD R94)', () => {
 
     // The flow's stop fails: the session stays running and its work item names why.
     h.deps.stop = (one) => {
-      void h.lanes.end(one.id, ENDING, async () => {
+      void h.lanes.run(one.id, 'stop', async () => {
         await new Promise((done) => setImmediate(done));
         h.items.set(one.workItemId, { ...h.items.get(one.workItemId)!, error: 'Stop failed: The process did not exit.' });
-      });
+      }, () => {});
       return null;
     };
     h.deps.kill = async () => ({ error: 'The process did not exit.' });
@@ -382,38 +381,71 @@ describe('held sessions (PRD R94)', () => {
     expect(await h.held.stop('aaaabbbb')).toEqual({ refused: 'No held session aaaabbbb.', status: 404 });
   });
 
-  it('waits for a resume in progress, then stops the resumed session through the flow', async () => {
+  it('stops a session whose resume runs through the flow at once, and reports the stop by whether its terminal still runs', async () => {
     const h = harness([session({ state: 'ended', released: true })]);
     let spawned = (): void => {};
 
     // The resume spawned the session's process and is still running, so the store still has the session ended.
     h.entries.push(entry('s1'));
-    void h.lanes.resume('s1', async () => {
+    const resume = h.lanes.run('s1', 'resume', async () => {
       await new Promise<void>((done) => (spawned = done));
-      h.stored.set('s1', session({}));
-    });
+      return 'resumed';
+    }, () => 'late', () => 'stopped');
 
-    const resumeOf = h.lanes.resumeOf.bind(h.lanes);
-    const asked = new Promise<void>((done) => {
-      h.lanes.resumeOf = (id) => {
-        done();
-        return resumeOf(id);
-      };
-    });
-    const stop = h.held.stop('s1');
-
-    await asked;
-    await new Promise((done) => setImmediate(done));
-    expect(h.flowStops).toEqual([]);
-    expect(h.kills).toEqual([]);
     // A session whose resume spawn runs is no orphan, though the store still has it ended.
+    await h.held.list();
     expect(h.held.sessions().map((one) => [one.session, one.orphan])).toEqual([['s1', false]]);
-    spawned();
 
-    expect(await stop).toEqual({ stopped: 's1' });
+    expect(await h.held.stop('s1')).toEqual({ stopped: 's1' });
     expect(h.flowStops).toEqual(['s1']);
     expect(h.kills).toEqual([]);
+    expect(await resume).toBe('stopped');
     expect(h.logs.some((line) => line.startsWith('stopped orphaned held session'))).toBe(false);
+    spawned();
+  });
+
+  it('refuses a stop of a resuming session whose terminal still runs after the flow stopped it', async () => {
+    const h = harness([session({ state: 'ended', released: true })]);
+
+    h.entries.push(entry('s1'));
+    void h.lanes.run('s1', 'resume', () => new Promise<string>(() => {}), () => 'late', () => 'stopped');
+    // The provider's stop failed, so the flow put why on the work item and the terminal runs on.
+    h.deps.stop = (one) => {
+      h.flowStops.push(one.id);
+      void h.lanes.run(one.id, 'stop', async () => {
+        h.items.set(one.workItemId, { ...h.items.get(one.workItemId)!, error: 'Stop failed: no such pane' });
+      }, () => {});
+      return null;
+    };
+
+    expect(await h.held.stop('s1')).toEqual({ refused: 'Stop failed: no such pane', status: 409 });
+  });
+
+  it("judges a resuming session's stop by the holder's list, not by a Delete that removed it, and says so when the list cannot be read", async () => {
+    const h = harness([session({ state: 'ended', released: true })]);
+    const holder = h.link.found as { holder: HolderConnection };
+
+    h.entries.push(entry('s1'));
+    void h.lanes.run('s1', 'resume', () => new Promise<string>(() => {}), () => 'late', () => 'stopped');
+    // Delete removed the session during a stop that failed, and the holder still runs its terminal.
+    h.deps.stop = (one) => {
+      void h.lanes.run(one.id, 'stop', async () => void h.stored.delete(one.id), () => {});
+      return null;
+    };
+
+    expect(await h.held.stop('s1')).toEqual({ refused: 'Stop of held session s1 failed; it is still held.', status: 409 });
+
+    h.stored.set('s1', session({ state: 'ended', released: true }));
+    void h.lanes.run('s1', 'resume', () => new Promise<string>(() => {}), () => 'late', () => 'stopped');
+    // The stop ended the terminal, but the holder's list fails after it.
+    h.deps.stop = (one) => {
+      void h.lanes.run(one.id, 'stop', async () => {
+        holder.holder = { ...holder.holder, list: async () => { throw new Error('connection reset'); } };
+      }, () => {});
+      return null;
+    };
+
+    expect(await h.held.stop('s1')).toEqual({ refused: "Stop of held session s1 was sent, but the terminal holder's list could not be read to confirm it: connection reset", status: 409 });
   });
 });
 

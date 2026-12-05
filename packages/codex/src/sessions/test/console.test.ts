@@ -57,7 +57,9 @@ function setup() {
     codexHome: 'D:\\cxh',
     env: { EXTRA: '1' },
     hasTurns: async () => turns,
-    ending: (id) => ends.get(id),
+    afterEnd: async (id) => {
+      while (ends.has(id)) await ends.get(id);
+    },
     log: (line) => logs.push(line),
     environment: { PATH: 'C:/bin', VSCODE_PID: '1', ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: '--x', HOME: 'C:/Users/me' },
     platform: 'win32',

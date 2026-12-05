@@ -85,6 +85,8 @@ export class Harness {
   readonly #providers = builtInSessions(() => this.settings.sessions.installHooks);
   /** Sessions whose conversation holds an unanswered question card, as the server reads it (PRD R103). */
   readonly questionCards = new Set<string>();
+  /** The sessions the server's resume guard holds leftover pids for. */
+  readonly guarded = new Set<string>();
 
   /**
    * `store`: one opened from a file, such as a migrated database; an in-memory one by default. `sessions`: how many sessions an earlier harness
@@ -111,7 +113,7 @@ export class Harness {
 
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (provider) => this.prepare(provider), providerRefusal: (provider) => (this.#providers[provider] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (provider) => this.#providers[provider]?.interactiveRefusal() ?? null, stopTarget: (session) => this.#providers[session.provider]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(PROVIDERS, session), providerSettings, instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (provider) => this.prepare(provider), providerRefusal: (provider) => (this.#providers[provider] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (provider) => this.#providers[provider]?.interactiveRefusal() ?? null, stopTarget: (session) => this.#providers[session.provider]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(PROVIDERS, session), providerSettings, instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id) }),
     );
   }
 

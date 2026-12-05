@@ -26,8 +26,8 @@ export interface CodexTerminalsDeps {
   env: Record<string, string>;
   /** Whether the thread has a turn, which a terminal needs to join it (mechanics M108). */
   hasTurns(session: Session): Promise<boolean>;
-  /** Whether an end of the session is running now, which a start waits for. */
-  ending(sessionId: string): Promise<void> | undefined;
+  /** Resolves once no stop or release of the session runs or waits, which a start waits for. */
+  afterEnd(sessionId: string): Promise<void>;
   log(line: string, level?: LogLevel): void;
   environment?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
@@ -74,9 +74,7 @@ export class CodexTerminals {
   async ensure(sessionId: string): Promise<void> {
     // A Stop, release or Delete still running ends the session, so no terminal starts for it. Waited for outside the queue, since the end itself
     // queues behind a start; an end asked for after this is queued after the start and ends what it started.
-    for (let end = this.deps.ending(sessionId); end !== undefined; end = this.deps.ending(sessionId)) {
-      await end.catch(() => undefined);
-    }
+    await this.deps.afterEnd(sessionId);
 
     return this.#queued(sessionId, () => this.#ensure(sessionId));
   }

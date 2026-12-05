@@ -33,6 +33,8 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
   const reserved = new Map<string, number>();
   const resuming = new Set<string>();
   let end: Promise<void> | null = null;
+  // The session's lane runs one resume at a time, in the order asked.
+  let lane: Promise<unknown> = Promise.resolve();
   let lookup: HolderLookup = { holder: { list: async () => entries, spawn: async () => ({ session: 's', pid: 1 }), kill: async () => 0, screen: async () => ({ head: '', text: '' }) } };
   const resumes: Array<Parameters<NonNullable<SessionRunner['resumeHeld']>>> = [];
   const runner = {
@@ -56,15 +58,20 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
           await end;
         }
       },
-      isResuming: (id) => resuming.has(id),
-      resume: async (id, work) => {
-        resuming.add(id);
+      resumeInFlight: (id) => resuming.has(id),
+      resume: (id, work) => {
+        const run = lane.then(async () => {
+          resuming.add(id);
 
-        try {
-          return await work();
-        } finally {
-          resuming.delete(id);
-        }
+          try {
+            return await work({ current: () => true });
+          } finally {
+            resuming.delete(id);
+          }
+        });
+
+        lane = run.catch(() => undefined);
+        return run;
       },
       reserve: (id, ms) => reserved.set(id, ms),
       unreserve: (id) => reserved.delete(id),
@@ -116,7 +123,13 @@ describe('HeldResume attach (PRD R95)', () => {
   it("resumes an ended session with its work item's launch under a launch stored before the spawn, once for attaches made together", async () => {
     const h = ports(session());
     const held = new HeldResume(h.ports);
+    const resume = h.runner.resumeHeld.getMockImplementation()!;
 
+    // The holder lists the resumed process live, which the second attach finds once the first one's resume ends.
+    h.runner.resumeHeld.mockImplementation(async (...args) => {
+      h.entries.push(entry('s1'));
+      return resume(...args);
+    });
     expect(await Promise.all([held.attach('s1'), held.attach('s1')])).toEqual([HOLDER, HOLDER]);
     expect(h.resumes).toEqual([[expect.objectContaining({ id: 's1' }), 'auto', 'haiku', 'Task 1 native-1', 'launch-2', undefined]]);
     expect(h.events).toEqual([{ type: 'resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'resumed', sessionId: 's1', launchId: 'launch-2' }]);

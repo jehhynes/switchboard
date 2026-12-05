@@ -1,49 +1,212 @@
 import { describe, expect, it } from 'vitest';
-import { Activity } from '../../activity.js';
-import { SessionLanes } from '../lanes.js';
+import type { SessionOperation } from '@switchboard/conversation';
+import { ENDS, SessionLanes } from '../lanes.js';
+import type { OperationKind } from '../lanes.js';
 
-function lanes(clock = { now: 1_000 }) {
-  const activity = new Activity();
+function lanes(clock = { now: 1_000 }, deadlines: Partial<Record<OperationKind, number>> = {}) {
+  const changes: boolean[] = [];
+  const own: SessionLanes = new SessionLanes({ now: () => clock.now, deadlines, changed: () => changes.push(own.resuming('s1')) });
 
-  return { lanes: new SessionLanes({ activity, now: () => clock.now }), activity, clock };
+  return { lanes: own, clock, changes };
 }
 
-describe('SessionLanes (PRD R95)', () => {
-  it('waits for every end of a session, the one it joined included, and runs each as an operation a restart waits for', async () => {
-    const { lanes: own, activity } = lanes();
-    let first = (): void => undefined;
-    let second = (): void => undefined;
+/** An operation the test ends, recording when it began and the handle the lane gave it. */
+function held() {
+  let finish!: (value: string) => void;
+  let fail!: (error: Error) => void;
+  const operation: { began: boolean; handle: SessionOperation | null } = { began: false, handle: null };
+  const work = (handle: SessionOperation) => {
+    operation.began = true;
+    operation.handle = handle;
+    return new Promise<string>((resolve, reject) => {
+      finish = resolve;
+      fail = reject;
+    });
+  };
 
-    void own.end('s1', 'a session is being ended', () => new Promise<void>((done) => (first = done)));
+  return { operation, work, finish: (value: string) => finish(value), fail: (error: Error) => fail(error) };
+}
 
-    const earlier = own.endOf('s1');
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+/** A deadline callback for an operation the test ends long before its deadline. */
+const unused = (): never => undefined as never;
 
-    void own.end('s1', 'a session is being ended', () => Promise.all([earlier, new Promise<void>((done) => (second = done))]).then(() => {}));
-    expect(activity.pause().busy).toEqual(['a session is being ended']);
+describe('SessionLanes (target-architecture.md § 8.3)', () => {
+  it("runs one session's operations one at a time in the order asked, and another session's beside them", async () => {
+    const { lanes: own } = lanes();
+    const start = held();
+    const resume = held();
+    const other = held();
+    const order: string[] = [];
+    const first = own.run('s1', 'start', start.work, unused).then((value) => order.push(value));
+    const second = own.run('s1', 'resume', resume.work, unused).then((value) => order.push(value));
 
-    let after = false;
-    const waited = own.afterEnd('s1').then(() => (after = true));
-
-    first();
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(after).toBe(false);
-    expect(own.ending('s1')).toBe(true);
-    second();
-    await waited;
-    expect(own.ending('s1')).toBe(false);
+    void own.run('s2', 'stop', other.work, unused);
+    await tick();
+    expect([start.operation.began, resume.operation.began, other.operation.began]).toEqual([true, false, true]);
+    expect(own.pending('s1', ['resume'])).toBe(true);
+    expect(own.resuming('s1')).toBe(false);
+    start.finish('start');
+    await first;
+    await tick();
+    expect(resume.operation.began).toBe(true);
+    expect(own.resuming('s1')).toBe(true);
+    resume.finish('resume');
+    await second;
+    expect(order).toEqual(['start', 'resume']);
+    expect(own.pending('s1', ['start', 'resume', 'stop', 'release'])).toBe(false);
+    expect(own.resuming('s1')).toBe(false);
   });
 
-  it('marks a resume before its first step and clears it when it fails', async () => {
+  it('admits a stop ahead of the waiting operations that are not stops, after the stops already waiting', async () => {
     const { lanes: own } = lanes();
+    const begun: string[] = [];
+    const running = held();
+    const finishers = new Map<string, () => void>();
+    const op = (name: string, kind: OperationKind) =>
+      own.run('s1', kind, () => {
+        begun.push(name);
+        return new Promise<void>((resolve) => finishers.set(name, resolve));
+      }, unused);
+
+    void own.run('s1', 'start', running.work, unused);
+    const all = [op('resume', 'resume'), op('release', 'release'), op('stop 1', 'stop'), op('stop 2', 'stop')];
+
+    await tick();
+    running.finish('start');
+
+    for (const name of ['stop 1', 'stop 2', 'resume', 'release']) {
+      await tick();
+      expect(begun.at(-1)).toBe(name);
+      finishers.get(name)!();
+    }
+
+    await Promise.all(all);
+    expect(begun).toEqual(['stop 1', 'stop 2', 'resume', 'release']);
+  });
+
+  it('answers an operation past its deadline as its caller says and runs the next one; its late result is ignored once a later one started', async () => {
+    const { lanes: own } = lanes({ now: 1_000 }, { resume: 5 });
+    const resume = held();
+    const stop = held();
+    const answered = own.run('s1', 'resume', resume.work, (deadline) => `late after ${deadline} ms`);
+    const stopped = own.run('s1', 'stop', stop.work, unused);
+
+    expect(await answered).toBe('late after 5 ms');
+    await tick();
+    expect(stop.operation.began).toBe(true);
+    expect(resume.operation.handle!.current()).toBe(false);
+    expect(stop.operation.handle!.current()).toBe(true);
+    stop.finish('stopped');
+    expect(await stopped).toBe('stopped');
+    // The late resume keeps the session's count after the lane emptied, so a later operation still makes it stale.
+    resume.finish('resumed');
+    await tick();
+    expect(resume.operation.handle!.current()).toBe(false);
+  });
+
+  it('records what a deadline says before the next operation starts', async () => {
+    const { lanes: own } = lanes({ now: 1_000 }, { resume: 5 });
+    const hung = held();
+    let recorded = false;
     let seen: boolean | null = null;
 
-    await expect(own.resume('s1', async () => {
-      seen = own.isResuming('s1');
-      throw new Error('spawn failed');
-    })).rejects.toThrow('spawn failed');
+    void own.run('s1', 'resume', hung.work, () => void (recorded = true));
+    await own.run('s1', 'resume', async () => void (seen = recorded), unused);
     expect(seen).toBe(true);
-    expect(own.isResuming('s1')).toBe(false);
-    expect(own.resumeOf('s1')).toBeUndefined();
+  });
+
+  it('lets a stop take the lane at once from a running resume that gives `stopped`, but not from one that gives none', async () => {
+    const { lanes: own, changes } = lanes();
+    const resume = held();
+    const stop = held();
+    const answered = own.run('s1', 'resume', resume.work, unused, () => 'stopped');
+
+    expect(own.resumingIds()).toEqual(['s1']);
+    void own.run('s1', 'stop', stop.work, unused);
+    expect(await answered).toBe('stopped');
+    expect(stop.operation.began).toBe(true);
+    expect(resume.operation.handle!.current()).toBe(false);
+    // Told when the resume starts and when the stop takes the lane from it, so a second Stop finds no resume to end.
+    expect(changes).toEqual([true, false]);
+    expect(own.resuming('s1')).toBe(false);
+    expect(own.resumingIds()).toEqual([]);
+    // The stopped resume still runs, and ends what it started itself, so it stays in flight until it ends, after the stop too.
+    stop.finish('done');
+    await tick();
+    expect(own.resumeInFlight('s1')).toBe(true);
+    resume.finish('resumed');
+    await tick();
+    expect(own.resumeInFlight('s1')).toBe(false);
+    expect(changes).toEqual([true, false]);
+
+    const start = held();
+    const other = held();
+
+    void own.run('s2', 'start', start.work, unused);
+    void own.run('s2', 'stop', other.work, unused);
+    await tick();
+    expect(other.operation.began).toBe(false);
+  });
+
+  it('keeps the late result of an operation past its deadline current while no later operation of the session started', async () => {
+    const { lanes: own } = lanes({ now: 1_000 }, { start: 5 });
+    const start = held();
+
+    expect(await own.run('s1', 'start', start.work, () => 'unsettled')).toBe('unsettled');
+    expect(start.operation.handle!.current()).toBe(true);
+    expect(own.pending('s1', ['start'])).toBe(false);
+
+    const other = held();
+
+    void own.run('s2', 'stop', other.work, unused);
+    await tick();
+    expect(start.operation.handle!.current()).toBe(true);
+
+    const next = held();
+
+    void own.run('s1', 'resume', next.work, unused);
+    await tick();
+    expect(start.operation.handle!.current()).toBe(false);
+  });
+
+  it('goes on with the next operation after one that fails, and passes its failure to its caller', async () => {
+    const { lanes: own } = lanes();
+    const failing = held();
+    const next = held();
+    const failed = own.run('s1', 'start', failing.work, unused);
+    const after = own.run('s1', 'stop', next.work, unused);
+
+    failing.fail(new Error('spawn failed'));
+    await expect(failed).rejects.toThrow('spawn failed');
+    await tick();
+    expect(next.operation.began).toBe(true);
+    next.finish('stopped');
+    expect(await after).toBe('stopped');
+  });
+
+  it('resolves `settled` once no operation of the kinds asked runs or waits, an end admitted during the wait included', async () => {
+    const { lanes: own } = lanes();
+    const first = held();
+    const second = held();
+    const resume = held();
+    let settled = false;
+
+    void own.run('s1', 'stop', first.work, unused);
+
+    const waited = own.settled('s1', ENDS).then(() => (settled = true));
+
+    void own.run('s1', 'release', second.work, unused);
+    expect(await Promise.race([own.settled('s1', ['resume']).then(() => 'no resume'), tick().then(() => 'waited')])).toBe('no resume');
+    first.finish('one');
+    await tick();
+    expect(settled).toBe(false);
+    expect(own.pending('s1', ENDS)).toBe(true);
+    void own.run('s1', 'resume', resume.work, unused);
+    second.finish('two');
+    await waited;
+    expect(own.pending('s1', ENDS)).toBe(false);
+    expect(own.pending('s1', ['resume'])).toBe(true);
   });
 
   it('defers an end while an attach reservation lasts, and drops expired ones', () => {

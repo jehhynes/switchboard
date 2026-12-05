@@ -99,6 +99,10 @@ export interface FlowContext extends StartConfig {
   stopTarget(session: Session): StopTarget | null;
   /** Whether the session's conversation holds a question card no message has answered yet (PRD R103); none without it. */
   questionCard?(sessionId: string): boolean;
+  /** Whether the server is resuming the ended session now, so Stop ends what the resume starts; none without it. */
+  resuming?(sessionId: string): boolean;
+  /** Whether the resume guard last found processes the ended session's last run left (PRD R95), which Stop ends; none without it. */
+  guarded?(sessionId: string): boolean;
 }
 
 export interface FlowResult {
@@ -264,7 +268,7 @@ class Flow {
       case 'retry':
         return refuseWith(applyRetry(store, writes, event));
       case 'stop':
-        return refuseWith(applyStop(store, writes, event));
+        return refuseWith(applyStop(store, writes, event, { resuming: (sessionId) => context.resuming?.(sessionId) === true, guarded: (sessionId) => context.guarded?.(sessionId) === true }));
       case 'delete': {
         const deleted = applyDelete(store, store, (session) => context.stopTarget(session), event);
         if ('refused' in deleted) throw new Refusal(deleted.refused);

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AttachResult, FlowEvent, Session, SessionRunner } from '@switchboard/core';
-import type { ResumeLaunch } from '@switchboard/conversation';
+import type { ResumeLaunch, SessionLanesPort, SessionOperation } from '@switchboard/conversation';
 import { HOOKS_REQUIRED } from './codeMode.js';
 import { NOT_HELD } from '../view.js';
 import type { HolderLookup } from '@switchboard/holder';
@@ -18,15 +18,8 @@ export interface HeldResumePorts {
   session(id: string): Session | null;
   /** What a resume of the session starts with; null when no work item holds it. */
   launch(session: Session): ResumeLaunch | null;
-  /** The server's end and resume in progress per session, and the attach reservations that defer an end. */
-  lanes: {
-    ending(sessionId: string): boolean;
-    afterEnd(sessionId: string): Promise<void>;
-    isResuming(sessionId: string): boolean;
-    resume<T>(sessionId: string, work: () => Promise<T>): Promise<T>;
-    reserve(sessionId: string, ms: number): void;
-    unreserve(sessionId: string): void;
-  };
+  /** The session's lane, which a resume runs in, the ends running or waiting there, and the attach reservations that defer an end. */
+  lanes: Pick<SessionLanesPort, 'resume' | 'ending' | 'afterEnd' | 'resumeInFlight' | 'reserve' | 'unreserve'>;
   /** The Code Mode runner, which resumes, checks leftovers and ends held processes. */
   runner: Pick<SessionRunner, 'leftovers' | 'resumeHeld' | 'newLaunchId' | 'stop'>;
   hooks(): boolean;
@@ -41,29 +34,19 @@ export interface HeldResumePorts {
   log(line: string, level?: 'warn'): void;
 }
 
+/** A resume that found the session no longer ended under the launch the attach decided on, so the attach decides again. */
+const AGAIN = Symbol('again');
+
 /**
  * Attaches to and resumes held Claude sessions (architecture.md § Code Mode sessions): an attach takes a reservation that defers the session's
- * end until the client connects, waits for an end in progress, and refuses a resume while processes of the session's last run still run.
- * Concurrent attaches of one session share one attempt, so it is resumed once.
+ * end until the client connects, waits for an end in progress, and refuses a resume while processes of the session's last run still run. The
+ * resume runs in the session's lane, so concurrent attaches resume it once: a later one finds it live.
  */
 export class HeldResume {
-  /** The attach in flight per session, which concurrent attaches share. */
-  readonly #attaching = new Map<string, Promise<AttachResult>>();
-
   constructor(private readonly ports: HeldResumePorts) {}
 
   attach(sessionId: string): Promise<AttachResult> {
-    const running = this.#attaching.get(sessionId);
-
-    if (running !== undefined) {
-      return running;
-    }
-
-    const attempt = this.ports.run(() => this.#attachOnce(sessionId)).finally(() => this.#attaching.delete(sessionId));
-
-    this.#attaching.set(sessionId, attempt);
-
-    return attempt;
+    return this.ports.run(() => this.#attachOnce(sessionId));
   }
 
   async #attachOnce(sessionId: string): Promise<AttachResult> {
@@ -101,9 +84,7 @@ export class HeldResume {
 
     // An end or stop of the session can start during any wait below, so each decision is taken again once none is pending.
     for (;;) {
-      while (lanes.ending(sessionId)) {
-        await lanes.afterEnd(sessionId);
-      }
+      await lanes.afterEnd(sessionId);
 
       const found = await this.ports.holder(true);
 
@@ -165,11 +146,18 @@ export class HeldResume {
         return refuse(`Session ${name} still has ${left.length} ${left.length === 1 ? 'process' : 'processes'} from its previous run (${left.length === 1 ? 'pid' : 'pids'} ${pids}). Stop them or wait for them to end.`);
       }
 
+      // None of the processes the guard found last time still runs, so the row no longer offers to stop them.
+      this.ports.guard(sessionId, null);
+
       if (lanes.ending(sessionId)) {
         continue;
       }
 
-      return this.#resume(session, name, answer, refuse);
+      const resumed = await this.#resume(session, name, answer, refuse);
+
+      if (resumed !== AGAIN) {
+        return resumed;
+      }
     }
   }
 
@@ -180,15 +168,21 @@ export class HeldResume {
   revive(sessionId: string): void {
     const session = this.ports.session(sessionId);
 
-    if (session !== null && isHeld(session) && session.state === 'ended' && session.launchId != null && !this.ports.lanes.isResuming(sessionId)) {
+    if (session !== null && isHeld(session) && session.state === 'ended' && session.launchId != null && !this.ports.lanes.resumeInFlight(sessionId)) {
       this.ports.log(`session ${sessionId} is live in the terminal holder under launch ${session.launchId}; holding it again`);
       this.ports.guard(sessionId, null);
       this.ports.send({ type: 'resumed', sessionId, launchId: session.launchId });
     }
   }
 
-  /** Spawns the ended session again; roster reads leave it alone meanwhile, since they cannot tell its new process from its old launch. */
-  async #resume(session: Session, name: string, answer: () => AttachResult, refuse: (refused: string, status?: 404 | 409) => AttachResult): Promise<AttachResult> {
+  /**
+   * Spawns the ended session again in its lane; roster reads leave it alone meanwhile, since they cannot tell its new process from its old launch.
+   * At the spawn the session must still be ended under the launch the attach decided on, or the attach decides again. A spawn past its deadline
+   * holds the session again under its new launch, as one the holder did not confirm, for the next roster read to decide. A Stop takes the lane
+   * from the resume at once. A late result applies only while no later operation of the session started, and what it started is ended when the
+   * session ended meanwhile.
+   */
+  async #resume(session: Session, name: string, answer: () => AttachResult, refuse: (refused: string, status?: 404 | 409) => AttachResult): Promise<AttachResult | typeof AGAIN> {
     const sessionId = session.id;
     const launch = this.ports.launch(session);
 
@@ -196,21 +190,24 @@ export class HeldResume {
       return refuse(`No work item holds session ${name}.`, 404);
     }
 
-    return this.ports.lanes.resume(sessionId, async () => {
-      // Stored before the spawn, so a server that stops during it finds the live process under this launch.
-      const launchId = this.ports.runner.newLaunchId?.() ?? randomUUID();
-      this.ports.send({ type: 'resuming', sessionId, launchId });
-
-      // A roster read may have found it running again meanwhile, so the flow did not hold it.
+    let spawning: string | null = null;
+    let late = false;
+    const resume = async (operation: SessionOperation): Promise<AttachResult | typeof AGAIN> => {
       const held = this.ports.session(sessionId);
 
       if (held === null) {
         return refuse(`No session ${sessionId}.`, 404);
       }
 
-      if (held.state !== 'ended') {
-        return refuse(`Session ${name} changed while it resumed; try again.`);
+      // A resume or a roster read may have held it again since the attach decided, or an end ended it under another launch.
+      if (held.state !== 'ended' || held.launchId !== session.launchId) {
+        return AGAIN;
       }
+
+      // Stored before the spawn, so a server that stops during it finds the live process under this launch.
+      const launchId = this.ports.runner.newLaunchId?.() ?? randomUUID();
+      spawning = launchId;
+      this.ports.send({ type: 'resuming', sessionId, launchId });
 
       const resumed = this.ports.runner.resumeHeld === undefined
         ? { error: 'The Code Mode runner cannot resume sessions.' }
@@ -228,13 +225,20 @@ export class HeldResume {
         return refuse(resumed.error);
       }
 
-      // Delete during the spawn leaves the new process no session to hold it, so it is ended.
       const after = this.ports.session(sessionId);
+      // Past its deadline the spawn held the session again under this launch already.
+      const ours = after !== null && (after.state === 'ended' || (late && after.launchId === launchId));
 
-      if (after === null || after.state !== 'ended') {
-        const failure = await this.ports.runner.stop({ sessionId, shortId: session.shortId }, 'operator');
+      // Delete during the spawn, or a later operation, such as Stop after the deadline, leaves the new process no session to hold it, so it is ended.
+      if (!operation.current() || !ours) {
+        // A newer resume's launch, stored before its spawn, owns the session's terminal, so its process is left to it.
+        if (after === null || (after.state === 'ended' && after.launchId === launchId)) {
+          const failure = await this.ports.runner.stop({ sessionId, shortId: session.shortId }, 'operator');
 
-        this.ports.log(`session ${sessionId} changed while it resumed; ${failure === null ? 'ended the resumed process' : `ending the resumed process failed, so it may still be running: ${failure.error}`}`, 'warn');
+          this.ports.log(`session ${sessionId} changed while it resumed; ${failure === null ? 'ended the resumed process' : `ending the resumed process failed, so it may still be running: ${failure.error}`}`, 'warn');
+        } else {
+          this.ports.log(`session ${sessionId} finished resuming after it changed; its resume was ignored`, 'warn');
+        }
 
         return after === null ? refuse(`No session ${sessionId}.`, 404) : refuse(`Session ${name} changed while it resumed; try again.`);
       }
@@ -249,6 +253,20 @@ export class HeldResume {
       this.ports.send({ type: 'resumed', sessionId, launchId: resumed.launchId });
 
       return answer();
-    });
+    };
+
+    return this.ports.lanes.resume(sessionId, resume, (deadlineMs) => {
+      const why = `The resume did not finish within ${deadlineMs / 1000} seconds`;
+
+      if (spawning === null) {
+        return refuse(`${why}; try again.`);
+      }
+
+      late = true;
+      this.ports.log(`session ${sessionId}: ${why}, so the next roster read decides whether it runs`, 'warn');
+      this.ports.send({ type: 'resumed', sessionId, launchId: spawning });
+
+      return refuse(`${why}; it may still start. Try again in a moment.`);
+    }, () => refuse(`Session ${name} was stopped while it resumed.`));
   }
 }

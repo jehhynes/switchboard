@@ -817,7 +817,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     runtime.stop();
   });
 
-  it('ends a Code Mode session that finishes starting after Delete removed its work item', async () => {
+  it("ends a Code Mode session that finishes starting after Delete removed its work item, Delete's stop waiting in the lane for the start", async () => {
     let started = () => {};
     const codeMode = fakeRunner();
     const { runtime, activity, store, logs } = setup(config(), () => T0, { codeMode });
@@ -829,13 +829,93 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const start = runtime.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, providerRecord: heldRecord(true) });
 
     expect(runtime.flow.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
-    await activity.settled();
+    await new Promise((resolve) => setImmediate(resolve));
+    // Delete's stop waits for the start, so it ends what the start started rather than a process not spawned yet.
+    expect(codeMode.stops).toEqual([]);
     started();
     await start;
+    await activity.settled();
 
     expect(store.sessions.session('s9')).toBeNull();
     expect(codeMode.stops).toEqual(['s9', 's9']);
     expect(logs).toContain('session s9 started after its work item was deleted; ended it');
+    runtime.stop();
+  });
+
+  it('keeps a start past its deadline starting with why for the roster reads, and runs a Stop admitted meanwhile before its late result, which then ends what it started', async () => {
+    const started = deferred();
+    const codeMode = fakeRunner();
+    const start = codeMode.start;
+    const { runtime, activity, store, logs } = setup(config(), () => T0, { codeMode }, undefined, {}, { deadlines: { start: 5 } });
+
+    codeMode.start = async (action) => {
+      await started.promise;
+      return start(action);
+    };
+    runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+    await activity.settled();
+
+    const why = 'The start did not finish within 0.005 seconds; Switchboard checks it again at each roster read.';
+
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'starting' });
+    expect(store.work.workItem(1)!.error).toBe(why);
+    expect(logs).toContain(`session s1: ${why}`);
+
+    expect(runtime.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+    await activity.settled();
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped' });
+    expect(codeMode.stops).toEqual(['s1']);
+
+    started.resolve();
+    await vi.waitFor(() => expect(codeMode.stops).toEqual(['s1', 's1']));
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped' });
+    expect(logs).toContain('session s1 finished starting after it ended; ended it');
+    runtime.stop();
+  });
+
+  it('stops a session Stop asked for during its start by the IDs the start gave it, once the start finishes', async () => {
+    const started = deferred();
+    const codeMode = fakeRunner();
+    const start = codeMode.start;
+    const { runtime, activity, store } = setup(config(), () => T0, { codeMode });
+
+    codeMode.start = async (action) => {
+      await started.promise;
+      return start(action);
+    };
+    runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(runtime.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+    started.resolve();
+    await activity.settled();
+
+    expect(codeMode.stops).toEqual(['s1']);
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped', shortId: 's1-short' });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
+    runtime.stop();
+  });
+
+  it("applies the roster's observations of a session while its Stop hangs, and the Stop's result once it comes", async () => {
+    const stopped = deferred();
+    const codeMode = fakeRunner();
+    const { runtime, activity, store } = setup(config(), () => T0, { codeMode });
+
+    runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+    await activity.settled();
+    codeMode.stop = async (target) => {
+      await stopped.promise;
+      codeMode.stops.push(target.sessionId);
+      return null;
+    };
+    expect(runtime.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+    codeMode.observe = async (sessions) => ({ sessions: sessions.map((one) => ({ sessionId: one.id, state: 'waiting' as const, detail: 'Allow Bash?' })) });
+
+    await runtime.roster.read();
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'waiting', stateDetail: 'Allow Bash?' });
+    stopped.resolve();
+    await activity.settled();
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped' });
+    expect(codeMode.stops).toEqual(['s1']);
     runtime.stop();
   });
 
@@ -860,7 +940,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     finish.resolve();
     await vi.waitFor(() => expect(logs).toContain('session s1 started after its work item was deleted; ended it'));
 
-    // Delete's stop, which has no thread to end yet, then the stop once the start returns the thread.
+    // The start's own stop once it returns the thread, then Delete's stop, which waited in the session's lane.
     expect(codexAppServer.stops).toEqual(['s1', 's1']);
     runtime.stop();
   });

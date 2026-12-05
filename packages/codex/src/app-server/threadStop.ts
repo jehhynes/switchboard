@@ -6,12 +6,9 @@ export interface CodexStopPorts {
   session(id: string): Session | null;
   /** The sessions that have not ended. */
   activeSessions(): Session[];
-  /** The server's end in progress per session, which a resume waits for. */
+  /** The server's lanes: whether a stop or release of a session runs or waits. */
   lanes: {
     ending(sessionId: string): boolean;
-    endOf(sessionId: string): Promise<void> | undefined;
-    /** Runs the session's end as the one resumes wait for, until it and any it joined finish. */
-    end(sessionId: string, work: () => Promise<void>): Promise<void>;
   };
   /** The app-server runner, which interrupts and leaves threads. */
   thread: Pick<SessionRunner, 'stop'>;
@@ -34,13 +31,13 @@ export interface CodexStopPorts {
 }
 
 /**
- * Stops and releases Codex sessions (PRD R39, R40, R107, R120): an app-server thread as the one end a resume waits for, with its Console terminal,
- * and a thread idle past the limit.
+ * Stops and releases Codex sessions (PRD R39, R40, R107, R120): an app-server thread, in the session's lane, which the server runs it in, with its
+ * Console terminal, and a thread idle past the limit.
  */
 export class CodexStop {
   constructor(private readonly ports: CodexStopPorts) {}
 
-  stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void> {
+  async stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void> {
     const session = this.ports.session(action.sessionId);
 
     // A session an earlier server ran with codex exec has no process left, and its ID must not reach the daemon.
@@ -48,15 +45,6 @@ export class CodexStop {
       return settle(null);
     }
 
-    // A resume of the thread waits for every stop of it until its result reaches the flow.
-    const earlier = this.ports.lanes.endOf(action.sessionId);
-
-    return this.ports.lanes.end(action.sessionId, async () => {
-      await Promise.all([earlier, this.#stopThread(action, settle)]);
-    });
-  }
-
-  async #stopThread(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void> {
     const failure = await this.ports.thread.stop({ sessionId: action.sessionId, shortId: action.shortId }, action.reason);
 
     // A Codex terminal is a subscriber of the thread, which keeps a released thread loaded in the daemon, so it ends with the session; a cancelled

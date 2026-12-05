@@ -24,6 +24,8 @@ export interface SnapshotInputs {
   holder: HolderState | null;
   /** The pids the resume guard last found per session (PRD R95). */
   guarded: Array<[string, number[]]>;
+  /** The ended sessions the server is resuming now, which Stop ends (target-architecture.md § 8.3). */
+  resuming: string[];
   nodeError: string | null;
   hookErrors: Record<string, string | null>;
   sourceErrors: Record<string, string>;
@@ -77,6 +79,8 @@ export interface WorkItemView extends WorkItem {
   limitContinues: string | null;
   /** The pids that last kept the latest session, an ended Code Mode session, from resuming, which Stop ends (PRD R95); absent otherwise. */
   leftovers?: number[];
+  /** The server is resuming the latest session, an ended one, which Stop ends; absent otherwise. */
+  resuming?: true;
 }
 
 /** A pool ticket the operator may pick, with its pool triage (PRD R47). */
@@ -158,6 +162,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
   const { settings } = inputs;
   const playbooks = new Map(inputs.playbooks);
   const guarded = new Map(inputs.guarded);
+  const resuming = new Set(inputs.resuming);
   const providerLabels = Object.fromEntries(inputs.providers.map(({ id, label }) => [id, label]));
   const parents = new Map(store.work.workItemsAmong(items.flatMap((item) => (item.parentId === null ? [] : [item.parentId]))).map((parent) => [parent.id, parent]));
   const ids = items.map((item) => item.id);
@@ -207,6 +212,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
       focus: effectiveFocus(own, ticket.url),
       sessions: stored.map((session) => ({ ...shown(session), view: sessionViewOf(providers, session) })),
       ...leftoversOf(stored.at(-1)),
+      ...(stored.at(-1)?.state === 'ended' && resuming.has(stored.at(-1)!.id) ? { resuming: true as const } : {}),
       worktree: worktrees.get(item.ticketId) ?? null,
       links: links.get(item.ticketId) ?? [],
       comments: comments.get(item.id) ?? [],

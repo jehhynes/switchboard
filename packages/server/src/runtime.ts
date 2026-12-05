@@ -15,7 +15,8 @@ import type { HolderLinkDeps } from './sessions/holder.js';
 import { HeldSessions } from './sessions/heldSessions.js';
 import { HookInstalls } from './sessions/hookInstalls.js';
 import { LimitContinue } from './sessions/limitContinue.js';
-import { ENDING, SessionLanes } from './sessions/lanes.js';
+import { ENDING, ENDS, SessionLanes } from './sessions/lanes.js';
+import type { OperationKind } from './sessions/lanes.js';
 import { ReportService } from './sessions/reportService.js';
 import { Roster, ROSTER_MS } from './sessions/roster.js';
 import { SessionStarts } from './sessions/sessionStarts.js';
@@ -62,6 +63,8 @@ export interface RuntimeDeps {
   holder?: Partial<Pick<HolderLinkDeps, 'connect' | 'lockHeld' | 'launch' | 'killTree'>>;
   /** The server's running operations, which the restart onto a new build waits for; each operation the runtime starts runs under it. */
   activity: Activity;
+  /** Shorter deadlines for the operations in a session's lane, for tests. */
+  deadlines?: Partial<Record<OperationKind, number>>;
 }
 
 /** Builds and connects the server's session services, starts their timers and stops and closes them in turn. */
@@ -92,7 +95,7 @@ export class Runtime {
   private readonly starts: SessionStarts;
   /** The terminal holder of this Switchboard folder, connected on first use (PRD R94). */
   private readonly holder: HolderLink;
-  /** Each session's end and resume that run now, and the attach and input reservations that defer a held session's end (PRD R95). */
+  /** Each session's lane of starts, resumes, stops and releases, and the attach and input reservations that defer a held session's end (PRD R95). */
   private readonly lanes: SessionLanes;
   /** What a lookup that finds no terminal holder tells, as the providers holding sessions in it asked. */
   private readonly holderGone = new Set<() => void>();
@@ -116,7 +119,7 @@ export class Runtime {
     // Made now, so retention carries unresolved questions from the first item it deletes (`QuestionIndex`).
     questionIndex(store);
     this.holder = new HolderLink({ switchboardFolder, nodePath, log: (line, level) => deps.log(line, level), now: deps.now, sleep: deps.sleep, gone: () => this.holderGone.forEach((listener) => listener()), ...deps.holder });
-    this.lanes = new SessionLanes({ activity: deps.activity, now: deps.now });
+    this.lanes = new SessionLanes({ now: deps.now, deadlines: deps.deadlines, changed: () => this.changed() });
     // Built before the other services, so a provider that fails changes nothing they would write. Each provider's parts are built from the same ports; the root's contributions are the ones registered, so the main thread shows and checks what the snapshot worker does.
     try {
       for (const [id, contribution] of deps.providers) {
@@ -147,7 +150,7 @@ export class Runtime {
       log: deps.log,
     });
     this.sources = new SourcesService({ config: () => this.config, store, makeSource: deps.makeSource, git: deps.git, activity: deps.activity, send, enabledChanged: () => this.wake(), sleep: deps.sleep, log: deps.log });
-    this.starts = new SessionStarts({ providers: this.providers, sessions: store.sessions, work: store.work, send, stopped, changed, log: deps.log });
+    this.starts = new SessionStarts({ providers: this.providers, sessions: store.sessions, work: store.work, lanes: this.lanes, send, stopped, changed, log: deps.log });
     this.reports = new ReportService({ sessions: store.sessions, work: store.work, reports: deps.reports, providers: this.providers, sources: this.sources, starts: this.starts, git: deps.git, nodePath, switchboardFolder, send, refuse: (event, message) => this.flow.refuse(event, message), stopped, sleep: deps.sleep, log: deps.log });
     this.roster = new Roster({ sessions: store.sessions, work: store.work, providers: this.providers, starts: this.starts, lanes: this.lanes, held: this.held, sources: this.sources, activity: deps.activity, track: this.track, send, stop: (action) => this.flow.run(action), stopped, log: deps.log });
     this.flow = new FlowRunner({
@@ -158,8 +161,10 @@ export class Runtime {
       reportCommand: () => this.reports.reportCommand(),
       triage: new TriageRunner({ sources: this.sources, providers: this.providers, sessions: () => this.config.settings.sessions, cwd: switchboardFolder, send, stopped, now: deps.now, log: deps.log }),
       starts: this.starts,
+      lanes: this.lanes,
       findSetupWorktrees: () => this.roster.findSetupWorktrees(),
       unguard: (sessionId) => this.held.guard(sessionId, null),
+      guarded: (sessionId) => this.held.guarded().some(([id]) => id === sessionId),
       activity: deps.activity,
       track: this.track,
       stopped,
@@ -268,6 +273,7 @@ export class Runtime {
       held: this.held.sessions(),
       holder: this.held.state(),
       guarded: this.held.guarded(),
+      resuming: this.lanes.resumingIds(),
       ...this.hooks.errors(),
       kinds: Object.fromEntries(Object.values(settings.sources).map(({ kind }) => [kind, this.deps.kindInfo?.(kind) ?? { label: kind }])),
       keyLabels: this.deps.keyLabels?.() ?? {},
@@ -347,11 +353,10 @@ export class Runtime {
       holderRecord: () => this.holder.record(),
       onHolderGone: (listener) => this.holderGone.add(listener),
       terminals: { screen: (sessionId) => this.held.screen(sessionId, 0), typedAt: (sessionId) => this.held.live(sessionId)?.lastInputAt, read: () => this.held.read() },
-      // The session lanes as providers use them: an end they run is named as the server's own ends are.
+      // The session lanes as providers use them: a resume runs in the session's lane, and an end is a stop or release running or waiting there.
       lanes: {
-        ending: (id) => lanes.ending(id), endOf: (id) => lanes.endOf(id), afterEnd: (id) => lanes.afterEnd(id), end: (id, work) => lanes.end(id, ENDING, work),
-        isResuming: (id) => lanes.isResuming(id), resume: (id, work) => lanes.resume(id, work), reserve: (id, ms) => lanes.reserve(id, ms), unreserve: (id) => lanes.unreserve(id),
-        reserved: (id) => lanes.reserved(id), isTyping: (id) => lanes.isTyping(id),
+        resume: (id, work, late, stopped) => lanes.run(id, 'resume', work, late, stopped), ending: (id) => lanes.pending(id, ENDS), afterEnd: (id) => lanes.settled(id, ENDS),
+        resuming: (id) => lanes.resuming(id), resumeInFlight: (id) => lanes.resumeInFlight(id), reserve: (id, ms) => lanes.reserve(id, ms), unreserve: (id) => lanes.unreserve(id), reserved: (id) => lanes.reserved(id), isTyping: (id) => lanes.isTyping(id),
       },
       guard: (sessionId, pids) => this.held.guard(sessionId, pids),
       readRoster: () => this.roster.read(),

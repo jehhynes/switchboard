@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { registry } from '@switchboard/core';
 import type { FlowEvent, ProviderKind, Reconciled, Session, StartAction, StartResult, StopFailure } from '@switchboard/core';
+import { SessionLanes } from '../lanes.js';
 import { SessionStarts } from '../sessionStarts.js';
 
 const session = (id: string, patch: Partial<Session> = {}): Session => ({ id, workItemId: 1, provider: 'acme', state: 'starting', shortId: null, ...patch }) as Session;
@@ -28,7 +29,7 @@ function provider(patch: Partial<ProviderKind> = {}) {
 }
 
 /** SessionStarts over stored sessions and the providers given, recording what it sends, logs and writes. */
-function starts(stored: Session[], providers: Record<string, ReturnType<typeof provider>['kind']>) {
+function starts(stored: Session[], providers: Record<string, ReturnType<typeof provider>['kind']>, lanes = new SessionLanes({ now: () => 0 })) {
   const sessions = new Map(stored.map((one) => [one.id, one]));
   const sent: FlowEvent[] = [];
   const logs: string[] = [];
@@ -42,13 +43,14 @@ function starts(stored: Session[], providers: Record<string, ReturnType<typeof p
     providers: registered,
     sessions: { session: (id) => sessions.get(id) ?? null, activeSessions: () => [...sessions.values()].filter((one) => one.state !== 'ended') },
     work: { updateWorkItem: (id, patch) => void errors.push([id, patch]) },
+    lanes,
     send: (event) => void sent.push(event),
     stopped: () => state.stopped,
     changed: () => {},
     log: (line) => void logs.push(line),
   });
 
-  return { subject, sessions, sent, logs, errors, state };
+  return { subject, sessions, sent, logs, errors, state, lanes };
 }
 
 describe('SessionStarts.start (PRD R22, R41, R120)', () => {
@@ -103,6 +105,83 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
 
     expect(acme.stops).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'acme', shortId: 'short-1', reason: 'operator' }]);
     expect(logs.at(-1)).toBe('session s1 started after its work item was deleted; ended it');
+    expect(sent).toEqual([]);
+  });
+
+  it('starts nothing for a session a stop the lane ran first ended, or that another launch replaced', async () => {
+    const acme = provider();
+    const { subject, logs } = starts([session('s1', { state: 'ended' }), session('s2', { launchId: 'launch-2' })], { acme: acme.kind });
+
+    await subject.start(action());
+    await subject.start(action({ sessionId: 's2', launchId: 'launch-1' }));
+    expect(acme.kind.start).not.toHaveBeenCalled();
+    expect(logs).toEqual(['session s1 was not started: it ended first', 'session s2 was not started: it changed first']);
+  });
+
+  it('runs a stop of the session only after its start, so the stop ends what the start started', async () => {
+    let finish: (result: StartResult) => void = () => {};
+    const acme = provider({ start: vi.fn(() => new Promise<StartResult>((done) => (finish = done))) });
+    const { subject, sent, lanes } = starts([session('s1')], { acme: acme.kind });
+    const seen: FlowEvent[][] = [];
+    const started = subject.start(action());
+    const stopped = lanes.run('s1', 'stop', async () => void seen.push([...sent]), () => {});
+
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(seen).toEqual([]);
+    finish({ shortId: 'short-1', nativeSessionId: 'native-1' });
+    await Promise.all([started, stopped]);
+    // The stop saw the start's result already sent.
+    expect(seen).toEqual([[{ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'short-1' }]]);
+  });
+
+  it('leaves a start past its deadline unsettled with why, and applies its late result while no later operation started (PRD R43)', async () => {
+    let finish: (result: StartResult) => void = () => {};
+    const acme = provider({ start: vi.fn(() => new Promise<StartResult>((done) => (finish = done))) });
+    const { subject, sent, errors, logs } = starts([session('s1')], { acme: acme.kind }, new SessionLanes({ now: () => 0, deadlines: { start: 5 } }));
+    const why = 'The start did not finish within 0.005 seconds; Switchboard checks it again at each roster read.';
+
+    await subject.start(action());
+    expect(subject.unsettled('s1')).toBe(true);
+    expect(errors).toEqual([[1, { error: why }]]);
+    expect(logs).toEqual([`session s1: ${why}`]);
+    finish({ shortId: 'short-1', nativeSessionId: 'native-1' });
+    await vi.waitFor(() => expect(sent).toEqual([{ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'short-1' }]));
+  });
+
+  it('ignores the late result of a start past its deadline once a later operation started, ending what it started when the session ended', async () => {
+    const finishers: Array<(result: StartResult) => void> = [];
+    const acme = provider({ start: vi.fn(() => new Promise<StartResult>((done) => finishers.push(done))) });
+    const lanes = new SessionLanes({ now: () => 0, deadlines: { start: 5 } });
+    const { subject, sessions, sent, logs } = starts([session('s1'), session('s2')], { acme: acme.kind }, lanes);
+
+    await subject.start(action());
+    await subject.start(action({ sessionId: 's2' }));
+    // Stop ended s1 after the deadline; s2 runs again under another operation.
+    await lanes.run('s1', 'stop', async () => void sessions.set('s1', session('s1', { state: 'ended' })), () => {});
+    await lanes.run('s2', 'resume', async () => {}, () => {});
+    finishers[0]!({ shortId: 'short-1', nativeSessionId: 'native-1' });
+    finishers[1]!({ shortId: 'short-2', nativeSessionId: 'native-2' });
+
+    await vi.waitFor(() => expect(logs).toContain('session s2 finished starting after it was decided; its start was ignored'));
+    await vi.waitFor(() => expect(acme.stops).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'acme', shortId: 'short-1', reason: 'operator' }]));
+    expect(logs).toContain('session s1 finished starting after it ended; ended it');
+    expect(sent).toEqual([]);
+  });
+
+  it('ends what a late start started when a roster read failed the start meanwhile, and ignores a late result for a session it started', async () => {
+    const finishers: Array<(result: StartResult) => void> = [];
+    const acme = provider({ start: vi.fn(() => new Promise<StartResult>((done) => finishers.push(done))) });
+    const { subject, sessions, sent, logs } = starts([session('s1'), session('s2')], { acme: acme.kind }, new SessionLanes({ now: () => 0, deadlines: { start: 5 } }));
+
+    await subject.start(action());
+    await subject.start(action({ sessionId: 's2' }));
+    sessions.set('s1', session('s1', { state: 'ended' }));
+    sessions.set('s2', session('s2', { state: 'running', shortId: 'short-2' }));
+    finishers[0]!({ shortId: 'short-1', nativeSessionId: 'native-1' });
+    finishers[1]!({ error: 'No such model.' });
+
+    await vi.waitFor(() => expect(acme.stops).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'acme', shortId: 'short-1', reason: 'operator' }]));
+    await vi.waitFor(() => expect(logs).toContain('session s2 finished starting after it was decided; its start was ignored'));
     expect(sent).toEqual([]);
   });
 

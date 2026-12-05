@@ -7,12 +7,8 @@ export const INPUT_SETTLE_MS = 60_000;
 /** The ports stopping and releasing Claude sessions use. */
 export interface ClaudeStopPorts {
   session(id: string): Session | null;
-  /** The server's end in progress per session, and what defers a held session's end: an attach about to connect, or a message being typed. */
+  /** What defers a held session's end: an attach about to connect, or a message being typed. */
   lanes: {
-    ending(sessionId: string): boolean;
-    endOf(sessionId: string): Promise<void> | undefined;
-    /** Runs the session's end as the one attaches and resumes wait for, until it and any it joined finish. */
-    end(sessionId: string, work: () => Promise<void>): Promise<void>;
     reserved(sessionId: string): boolean;
     isTyping(sessionId: string): boolean;
   };
@@ -25,8 +21,8 @@ export interface ClaudeStopPorts {
 }
 
 /**
- * Stops and releases held Claude sessions in the terminal holder (PRD R40, R95, R120), each as the one end an attach waits for until its result
- * reaches the flow, and a release only once nothing defers it. Leftovers are processes of an ended held session's last run.
+ * Stops and releases held Claude sessions in the terminal holder (PRD R40, R95, R120), each in the session's lane, which the server runs it in, a
+ * release only once nothing defers it. Leftovers are processes of an ended held session's last run.
  */
 export class ClaudeStop {
   /** Held sessions whose end waits for an attached terminal, logged once each. */
@@ -34,27 +30,12 @@ export class ClaudeStop {
 
   constructor(private readonly ports: ClaudeStopPorts) {}
 
-  stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void> {
-    const { lanes } = this.ports;
-
-    if (action.reason === 'release') {
-      if (lanes.ending(action.sessionId)) {
-        return Promise.resolve();
-      }
-
-      return lanes.end(action.sessionId, async () => {
-        if (await this.#endsNow(action)) {
-          await this.#run(action, settle);
-        }
-      });
+  async stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void> {
+    if (action.reason === 'release' && !(await this.#endsNow(action))) {
+      return;
     }
 
-    // An attach waits for every stop of a held session, operator stops included, until its result reaches the flow.
-    const earlier = lanes.endOf(action.sessionId);
-
-    return lanes.end(action.sessionId, async () => {
-      await Promise.all([earlier, this.#run(action, settle)]);
-    });
+    await this.#run(action, settle);
   }
 
   async #run(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void> {

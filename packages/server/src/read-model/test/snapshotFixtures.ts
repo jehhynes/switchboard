@@ -18,6 +18,7 @@ export const inputs = (): SnapshotInputs => ({
   held: [],
   holder: null,
   guarded: [],
+  resuming: [],
   nodeError: null,
   hookErrors: { claude: null, codex: null },
   sourceErrors: {},

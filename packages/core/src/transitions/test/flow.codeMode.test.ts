@@ -467,10 +467,13 @@ describe('Code Mode attach and the resume guard (PRD R95)', () => {
     expect(h.store.sessions.session(id)).toMatchObject({ state: 'running', launchId: 'launch-1' });
   });
 
-  it("stops the processes an ended session's last run left, and clears its tree once they have ended", () => {
+  it("stops the processes an ended session's last run left while the resume guard holds them, and clears its tree once they have ended", () => {
     const h = new Harness();
     const id = ended(h);
 
+    // The row offers this Stop only once the resume guard found the processes still running.
+    expect(h.send({ type: 'stop', workItemId: 1 }).refused).toBe('The work item has no active session.');
+    h.guarded.add(id);
     expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: id, provider: 'claude', shortId: `${id}-short`, reason: 'operator', leftovers: true }]);
     h.act({ type: 'stop-succeeded', sessionId: id, reason: 'operator', shortId: `${id}-short`, leftovers: true });
     expect(h.store.sessions.session(id)).toMatchObject({ state: 'ended', lastTree: null, outcome: 'failed' });
@@ -482,6 +485,7 @@ describe('Code Mode attach and the resume guard (PRD R95)', () => {
     const h = new Harness();
     const id = ended(h);
 
+    h.guarded.add(id);
     h.act({ type: 'stop', workItemId: 1 });
     h.act({ type: 'stop-failed', sessionId: id, reason: 'operator', message: 'Process 100 could not be ended: Access is denied.', shortId: `${id}-short`, leftovers: true });
     expect(h.item(1).error).toBe('Stop failed: Process 100 could not be ended: Access is denied.');
