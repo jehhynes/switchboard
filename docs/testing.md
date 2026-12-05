@@ -89,6 +89,86 @@ Do not test type declarations, pass-through property bags, or simple settings re
 
 Keep decisions in packages, and the list's rules in the server's read model (`readModel`), so the web page only draws them. VS Code, which Open in VS Code starts, and the terminal apps themselves are not covered by automated tests; the arguments and environment the server passes them are, against fakes, and the operator's live use checks the rest.
 
+## What only a browser check catches
+
+jsdom has no layout, scrolling, fonts or service worker, so a Vitest test can make only the browser checks' assertions about the page's state, markup, classes, requests and decisions. This lists, for each check, which of its assertions a Vitest test also makes, each shown to fail when the page code it guards is broken, and which only the browser check makes, with the requirement each guards. Keep running a browser check for a change that can affect an assertion only it makes. check:shell, check:fade and check:offline also fail on an undeclared answer in their own scenarios; the web tests' setup fails a test on the same warning over the unit tests' fixtures, not the checks' ([Fixtures and isolation](#fixtures-and-isolation)).
+
+### check:fade
+
+| Assertion | Also made by |
+|---|---|
+| Details that run less than 1.5 lines past their third line show in full, with no fade | [replyFade.test.ts](../packages/web/src/conversation/test/replyFade.test.ts), [main.cards.test.ts](../packages/web/src/test/main.cards.test.ts) |
+| A folded reply keeps at least two lines, a bold label, heading or list first included, before the fade | [replyFade.test.ts](../packages/web/src/conversation/test/replyFade.test.ts) |
+| The fade has no Show more text, and a click on it opens the reply for good | [page.test.ts](../packages/web/src/test/page.test.ts), [main.cards.test.ts](../packages/web/src/test/main.cards.test.ts) |
+| The newest reply shows whole until a newer reply comes, then folds | [page.test.ts](../packages/web/src/test/page.test.ts), [main.cards.test.ts](../packages/web/src/test/main.cards.test.ts) |
+| Lines measured on a real layout: opening or folding moves none of the lines shown, and the lines kept are whole | Browser only (R96) |
+| A reply shown in full has no pointer cursor | Browser only (R96) |
+
+### check:offline
+
+| Assertion | Also made by |
+|---|---|
+| The service worker counts a 502 as no answer and serves the page when a navigation races a restart | [sw.test.ts](../packages/web/src/pwa/test/sw.test.ts) |
+| The boot screen says the server is not reachable, shows a failed boot, retries a stylesheet that failed and says when the page loaded incomplete | [boot.test.ts](../packages/web/src/pwa/test/boot.test.ts), [main.open.test.ts](../packages/web/src/test/main.open.test.ts) |
+| A short drop shows nothing; past the grace period the banner shows, the composer is off and the list and panel are marked stale | [connection.test.ts](../packages/web/src/connection/test/connection.test.ts), [main.open.test.ts](../packages/web/src/test/main.open.test.ts) |
+| A send whose answer was lost is tried again with the same opId, and the composer is empty once it went | [main.open.test.ts](../packages/web/src/test/main.open.test.ts) |
+| An unsent draft is kept over a restart and a reload | [main.lateAnswers.test.ts](../packages/web/src/test/main.lateAnswers.test.ts) |
+| Update ready shows for another build and the page never reloads by itself; Signed out shows when the key is refused; the watchdog reconnects a silent stream | [connection.test.ts](../packages/web/src/connection/test/connection.test.ts), [main.open.test.ts](../packages/web/src/test/main.open.test.ts), [main.phone.test.ts](../packages/web/src/test/main.phone.test.ts) |
+| A failed open shows its error in the work item's place under its title, without the previous conversation | [main.phone.test.ts](../packages/web/src/test/main.phone.test.ts) |
+| History opened from the Actions menu is selected and named in the address; a reload and a start with no hash come back to the work item, on Chat on a phone | [main.reload.test.ts](../packages/web/src/test/main.reload.test.ts) |
+| The icon fonts that failed during an outage are asked for again once the page is live again, once each time and from their stylesheet | [fonts.test.ts](../packages/web/src/pwa/test/fonts.test.ts), [main.open.test.ts](../packages/web/src/test/main.open.test.ts) |
+| The fonts asked for again load, and the tabs go back to their widths | Browser only (R124) |
+| The incomplete page's Reload page reloads it | Browser only (R124); jsdom cannot navigate |
+| A real service worker, network and clock: a hung start paints within 4.5 s; over a slow network with a 3 s flap a message goes once, no banner shows and nothing reloads | Browser only (R124) |
+| Settings closes on Escape after the page is live again | Browser only (R54); Vitest tests Escape on a dialog, not after a reconnect |
+| The open work item's columns do not move while it opens; the list and panel are drawn dimmed; the theme's colours hold after a stylesheet retry | Browser only (R124, R109) |
+| Update ready sits clear of the last item and on top of Settings; Signed out covers the work items | Browser only (R116, R124) |
+| The boot screen's colours follow the system's scheme | Browser only (R124); [index.test.ts](../packages/web/src/pwa/test/index.test.ts) checks its CSS text |
+
+### check:console
+
+Every assertion is about xterm.js's layout, so all are browser only (R109): the pane holds no more than it shows, xterm.js's scrollbar is the only scroller apart from the touch keys bar, the screen stays left of the scrollbar and the pane's edge and above its bottom, the viewport is as tall as the screen, and the scrollbar ends with the screen.
+
+### check:shell
+
+| Assertion | Also made by |
+|---|---|
+| The phone's layout on the iPhone in both orientations and the tablet's on the iPad | [layout.test.ts](../packages/web/src/shell/test/layout.test.ts) |
+| History has no tab until asked for, opens from the Actions menu with its close mark, and closed leaves Chat selected, or Changes in the desktop's column | [history.test.ts](../packages/web/src/history/test/history.test.ts), [main.tabs.test.ts](../packages/web/src/test/main.tabs.test.ts) |
+| Unread dots on a tab, on More and on an artifact tab, artifacts seen once shown, and the maximize button | [tabs.test.ts](../packages/web/src/tabs/test/tabs.test.ts), [main.tabs.test.ts](../packages/web/src/test/main.tabs.test.ts), [main.layout.test.ts](../packages/web/src/test/main.layout.test.ts) |
+| A press on another tab with More open closes More and chooses that tab; a pressed link tab is selected | [main.tabs.test.ts](../packages/web/src/test/main.tabs.test.ts), [main.links.test.ts](../packages/web/src/test/main.links.test.ts), [iframeBrowser.test.ts](../packages/web/src/tabs/test/iframeBrowser.test.ts) |
+| The header's main control is named by its label | [main.list.test.ts](../packages/web/src/test/main.list.test.ts) |
+| Show commit dates in the Changes tab's menu; the Files tree marks exactly its ignored rows | [changesTree.test.ts](../packages/web/src/changes/test/changesTree.test.ts), [repositoryTree.test.ts](../packages/web/src/files/test/repositoryTree.test.ts) |
+| The questions-waiting chip; a card's first Back disabled | [main.cards.test.ts](../packages/web/src/test/main.cards.test.ts), [questionCard.test.ts](../packages/conversation/src/questions/test/questionCard.test.ts) |
+| A reply's task list has boxes, all disabled | [markdown.test.ts](../packages/web/src/markdown/test/markdown.test.ts) |
+| Settings' switch rows, section headings and the bar showing only after an edit | [settings.test.tsx](../packages/web/src/settings/test/settings.test.tsx) |
+| Opening a work item shows placeholder lines and bubbles | [main.open.test.ts](../packages/web/src/test/main.open.test.ts) |
+| A row's questions icon on line 1; group counts, zero included | [page.test.ts](../packages/web/src/test/page.test.ts) |
+| A key's source logo in place of its label, the label kept in its own part, and a playbook's tooltip naming it whole | [page.test.ts](../packages/web/src/test/page.test.ts) |
+| Link pills are links, out of Tab order on rows that are not the list's Tab stop or once dropped, and a focused pill that drops hands the focus to its row | [main.keyboard.test.ts](../packages/web/src/test/main.keyboard.test.ts) |
+| The row menu opens in place; menus show their scroll marks | [main.keyboard.test.ts](../packages/web/src/test/main.keyboard.test.ts), [main.cards.test.ts](../packages/web/src/test/main.cards.test.ts) |
+| The mic keeps the composer; the viewport holds while a text field has the focus | [main.redraw.test.ts](../packages/web/src/test/main.redraw.test.ts), [viewportHold.test.ts](../packages/web/src/shell/test/viewportHold.test.ts) |
+| The bell shows with an action notice, counting them, its notices closed until it is pressed and then listed; a one-time notice shows its text in the toast | [listHeader.test.ts](../packages/web/src/list/test/listHeader.test.ts) |
+| Each dialog has a dismiss control, and its text box is given a taller height for more text, up to its cap | [dialog.test.tsx](../packages/web/src/dialogs/test/dialog.test.tsx) |
+| The document is the viewport, nothing passes it, and drags scroll only scrollers | Browser only (R109, R115); [page.phone.test.ts](../packages/web/src/test/page.phone.test.ts) checks the overscroll and touch-action rules as CSS text |
+| Each top bar alone in its box at the top, with no band above it and the bars' colour in WebKit's top-edge test | Browser only (R115) |
+| Line 2 on one line at each width: what is cut and where, text or icon alone at 300 px, a key's label hidden from view, the last pill dropped first, the key never left out, pills changing with the width with no redraw, and the same paint when the list is sent again | Browser only (R27) |
+| The tab strips at every size: labels not cut, no tab past its strip, seams between tabs, and the unread dot's place, ring and width; at 1920 px the column narrowed a pixel at a time | Browser only (R109) |
+| The conversation's header on one line with its title at least 80 px, the phone's row heights, and a code block's Copy beside its code | Browser only (R109, R115) |
+| The opening placeholder's lines and bubbles inside their column and lined up with a reply's text | Browser only (R109) |
+| History's title and group headings' sizes, its pinned state under the title and on a phone's first screen, its end clear of the home indicator | Browser only (R59) |
+| History's and the Changes tree's search fields at least 160 px wide and uncovered | Browser only (R59, R118) |
+| The Files tree's ignored rows in VS Code's ignored colour and no other row in it | Browser only (R118) |
+| Settings' type sizes, no sideways scroll and the bar's height | Browser only (R54) |
+| The mic's pane and press | Browser only (R109) |
+| Menus, the context meter's menu and the bell's dropdown inside the viewport, More's menu on top | Browser only (R109, R114) |
+| The hourglass drawn from the extra icons' font | Browser only (R111); [icons.test.ts](../packages/web/test/icons.test.ts) checks the font's build |
+| The questions chip's and cards' geometry, contrast, edges and options | Browser only (R103) |
+| Each dialog inside the viewport, its title bar's height and its backdrop over the page; its text box growing to its cap, scrolling there and the dialog staying in view | Browser only (R109, R49, R87) |
+| Touch targets of 44 px, or 32 px with 4 px clear, no overlaps and no press beyond a control's box, a task list's enabled box included; a card's step dots at least 24 px | Browser only (operator decisions 2026-11-26 and 2026-11-27) |
+| Names from the accessibility tree for icon-only controls | Partly: Vitest checks the `aria-label`s, not what the browser computes |
+| Group counts' colours and contrast | Browser only (R27) |
+
 ## Appearance baseline
 
 `npm run appearance --workspace @switchboard/web` ([appearance.mjs](../packages/web/scripts/appearance.mjs)) runs check-page-layout.mjs, check-page-layout.mjs's History cases (`--history-case ended`, `turn`, `waiting` and `filter`), check-connection-recovery.mjs, check-reply-fade.mjs and check-console.mjs with `--shots`, against their own fake servers, never a running server, and compares every screenshot against a baseline. The runs ([appearance-runs.mjs](../packages/web/scripts/appearance-runs.mjs)) capture at once, and a run can be split into parts that capture at once too: each part has its own browser, profile folder, fake server on a port the system picks and log (`<run>.<part>.log` beside the run's folder), and a run's parts share its shots folder. Each check waits for its browser to exit or close before it removes the profile folder, and reports a browser that fails to start as a failed check and still removes the folder; on Windows it first ends the browser's whole process tree, since the browser's child processes hold the folder's files after the browser itself is killed ([browser-process.mjs](../packages/web/scripts/browser-process.mjs)); a folder it still cannot remove is left with a warning naming it, and does not fail the check. The shell run captures each scheme at each size in a part of its own (check-page-layout.mjs's `--schemes` and `--sizes`), and the offline run its scenarios apart from the sizes scenario; a full run takes about 6 minutes, about 2 of them hashing and comparing the shots. The set covers both themes at the iPhone's portrait and landscape sizes, the iPad's and the 1800 and 1920 px desktops: the list and its narrow widths, a conversation, an empty one, opening, each tab, the menus, the dialogs, every Settings page, the Zoho Desk and a plugin source's page, the New playbook and New schedule forms, and on a phone the Sources and Schedules lists, crowded tabs, diffs, each file kind each way it opens, the bell's notices, embedded link tabs on the desktop, with a stub for the browser extension's messaging that answers it embeds them (the page is not in the extension's window, so the tab shows its toolbar, not the website), offline, signed out and Update ready at each size, and, on a phone in dark, a failed boot and opening on three widths; and the console's pane with its output, in both themes.

@@ -641,6 +641,33 @@ describe('drawing', () => {
     expect(bare.querySelector('.ticket')!.getAttribute('title')).toBe('gh 2');
   });
 
+  it("shows each key's source logo, GitHub's, Zoho's or a plugin's, before its number, keeps its label for screen readers, and names the playbook whole in its tooltip", () => {
+    const root = document.createElement('div');
+    const icons = { wiki: { viewBox: '0 0 16 16', path: 'M1 3h14v10H1z', color: '#2f6fb0' } };
+    const rows = [
+      listRow(1, { ticket: 'gh 21517', ticketNumber: '21517', playbook: 'dev:review-with-a-long-name' }),
+      listRow(2, { ticket: 'zd 7', ticketNumber: '7', sourceKind: 'zoho', playbook: 'triage' }),
+      listRow(3, { ticket: 'wiki 7', ticketNumber: '7', sourceKind: 'wiki' }),
+    ];
+
+    root.innerHTML = html(renderList([listGroup('progress', rows)], null, new Set(), false, null, new Map(), false, null, icons));
+
+    // The label before the number is a part of its own, which page.css hides from view, as the logo stands for it.
+    const logos = ['github', 'zoho', 'wiki'];
+
+    expect([...root.querySelectorAll('.row-line .pill.ticket')].map((pill, index) => [pill.querySelector('.source-logo')!.classList.contains(logos[index]!), pill.querySelector('.key-label')?.textContent, pill.querySelector('.pill-text')!.textContent])).toEqual([
+      [true, 'gh ', 'gh 21517'],
+      [true, 'zd ', 'zd 7'],
+      [true, 'wiki ', 'wiki 7'],
+    ]);
+    // A playbook cut where line 2 is narrow keeps its whole name in its tooltip.
+    expect([...root.querySelectorAll('.row-line .playbook')].map((name) => [name.textContent, name.getAttribute('title')])).toEqual([
+      ['dev:review-with-a-long-name', 'dev:review-with-a-long-name'],
+      ['triage', 'triage'],
+      ['dev:build', 'dev:build'],
+    ]);
+  });
+
   it('collapses Done and Snoozed by default, still showing the selected row of a collapsed group, and says when there is nothing', () => {
     const root = document.createElement('div');
     const groups = [listGroup('progress', [listRow(1)]), listGroup('snoozed', [listRow(4)]), listGroup('done', [listRow(5), listRow(6)])];

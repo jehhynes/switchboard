@@ -189,6 +189,28 @@ it('keeps clipped link pills out of Tab order and restores them when they fit', 
   expect(pill.tabIndex).toBe(0);
 });
 
+it("keeps the link pills that fit out of Tab order on rows that are not the list's Tab stop, and gives a focused pill's focus to its row once it no longer fits", () => {
+  const links = [{ label: 'Spec', url: 'https://example.test/spec', kind: 'url' as const, badge: 'Spec', glyph: '\u{eb15}', color: null, mentioned: false }];
+  start([group('review', [row(1, { links }), row(2, { links })])]);
+  let top = 10;
+  for (const box of root.querySelectorAll<HTMLElement>('.row-links')) {
+    vi.spyOn(box, 'getBoundingClientRect').mockImplementation(() => ({ top: 10, bottom: 28, left: 0, right: 100, height: 18 }) as DOMRect);
+  }
+  for (const pill of root.querySelectorAll<HTMLElement>('.pill.link')) {
+    vi.spyOn(pill, 'getBoundingClientRect').mockImplementation(() => ({ top, bottom: top + 18, left: 0, right: 50, height: 18 }) as DOMRect);
+  }
+  const pill = (id: number): HTMLElement => el(`.row[data-row="item:${id}"] .pill.link`);
+  el('.row[data-row="item:1"]').focus();
+  window.dispatchEvent(new Event('resize'));
+  expect([pill(1).tabIndex, pill(2).tabIndex]).toEqual([0, -1]);
+  // The focused pill wraps below its line, where page.css leaves it out of view.
+  pill(1).focus();
+  top = 30;
+  window.dispatchEvent(new Event('resize'));
+  expect(pill(1).tabIndex).toBe(-1);
+  expect(document.activeElement).toBe(el('.row[data-row="item:1"]'));
+});
+
 it('makes the list one Tab stop, the row or heading last focused, with only that row\'s pills as stops, kept over redraws', () => {
   const links = [{ label: 'Notes', url: 'https://example.test/notes', kind: 'url' as const, badge: 'Notes', glyph: '\u{eb15}', color: null, mentioned: false }];
   const groups = [group('review', [row(1, { url: 'https://example.test/1', links }), row(2, { url: 'https://example.test/2', links })]), group('done', [row(3, { band: 'Today' })])];

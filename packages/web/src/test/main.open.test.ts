@@ -9,6 +9,11 @@ import { drawAtOnce } from './drawAtOnce.js';
 import { message, sendAnswer, reply, session, scope, listRow, listGroup, artifact, FakeSource, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
+// The icon fonts' reloader is fonts.test.ts's; here, when the page calls it.
+const reloadFonts = vi.hoisted(() => vi.fn());
+
+vi.mock('../pwa/fonts.js', () => ({ fontReloader: () => reloadFonts }));
+
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
   let root: HTMLElement;
@@ -358,4 +363,27 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it('loads the icon fonts that failed again each time the page is live again, after a short drop or an outage, and not while offline', async () => {
+    vi.useFakeTimers();
+    reloadFonts.mockClear();
+
+    const { page, source } = start();
+
+    hello(source);
+    expect(reloadFonts).toHaveBeenCalledTimes(1);
+    // A drop within the grace period, then the new stream's hello.
+    source.emit('error', {});
+    await vi.advanceTimersByTimeAsync(GRACE_MS - 100);
+    expect(reloadFonts).toHaveBeenCalledTimes(1);
+    hello(FakeSource.last!);
+    expect(reloadFonts).toHaveBeenCalledTimes(2);
+    // An outage: offline past the grace period, then live again.
+    FakeSource.last!.emit('error', {});
+    await vi.advanceTimersByTimeAsync(GRACE_MS * 3);
+    expect(root.querySelector('.conn-banner')).not.toBeNull();
+    expect(reloadFonts).toHaveBeenCalledTimes(2);
+    hello(FakeSource.last!);
+    expect(reloadFonts).toHaveBeenCalledTimes(3);
+    page.close();
+  });
 });
