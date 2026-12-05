@@ -4,12 +4,12 @@ import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switc
 import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, ProviderSessionView, Store } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
-import { ArtifactFolder, ConversationLog, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers } from '@switchboard/conversation';
+import { ArtifactFolder, ConversationLog, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, NotWritten, answerMessage, cardSteps, currentStep, messageTags, questionKey, resolveAnswers } from '@switchboard/conversation';
 import type { UsageWindow } from '@switchboard/conversation';
 import type { CardDraft, CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
 import type { MessageAnswer } from '@switchboard/core';
 import { carriedCards, dismissedAt, questionIndex } from './questions.js';
-import { promptInput, readPrompt, samePrompt, screenRows, TYPING_PAUSE_MS } from '@switchboard/conversation';
+import { TYPING_PAUSE_MS } from '@switchboard/conversation';
 import type { QuestionsView } from '@switchboard/protocol';
 import { ARTIFACT, HELLO, LIST, MESSAGE, NEEDS, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
 import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
@@ -25,7 +25,7 @@ import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND 
 import { operationKey, record, repeated } from '../routes/operations.js';
 import type { ReplyTo } from '../routes/http.js';
 import type { StreamEvent } from '@switchboard/core/event';
-import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, PromptKey, ReadHeldScreen, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
+import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, PromptKey, ReadHeldScreen, ScreenPrompt, SlashCommand, PromptScreen, TerminalPrompts } from '@switchboard/conversation';
 import { SESSION_RELAUNCHED } from '../runtime.js';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
@@ -413,10 +413,10 @@ export class ConversationService {
 
     if (session === null) { giveBack({delivery:'not-sent',error:RESTARTED_UNTYPED}); return; }
     // The input box holds the message as it was typed, with its tags; messages typed as one, joined.
-    const typed = messages.length === 1 ? typedText(message, session.codeMode === true) : joinMessages(messages.map((one) => typedText(one, session.codeMode === true)));
     const adapter = this.#adapter(session);
 
     if (adapter === undefined) return;
+    const typed = messages.length === 1 || adapter.joinMessages === undefined ? typedText(message, adapter) : adapter.joinMessages(messages.map((one) => typedText(one, adapter)));
     // The settling can clear the input box, so a server restart waits for it until each message has its outcome; one the paused server refuses stays
     // open for the next server.
     void this.deps.activity
@@ -1100,7 +1100,7 @@ export class ConversationService {
    * The prompt the page's session waits on in its terminal (architecture.md § Web page): the session, if it is the page's current Code Mode
    * session waiting on a question, a permission prompt or a start prompt, and the prompt its screen shows with the screen's rows, or why not.
    */
-  async #promptOf(pageKey: string, scopeGen: number, sessionId: string): Promise<{ refused: { status: 403 | 409; body: { error: string } } } | { session: Session; prompt: ScreenPrompt | null; rows: string[]; rev: number; keyAt: number | null }> {
+  async #promptOf(pageKey: string, scopeGen: number, sessionId: string): Promise<{ refused: { status: 403 | 409; body: { error: string } } } | ({ session: Session; prompts: TerminalPrompts } & PromptScreen)> {
     const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
 
     if (refused !== null) {
@@ -1108,8 +1108,9 @@ export class ConversationService {
     }
 
     const session = this.deps.store.sessions.session(sessionId);
+    const prompts = session === null ? undefined : this.#adapter(session)?.prompts;
 
-    if (session === null || session.codeMode !== true) {
+    if (session === null || prompts === undefined) {
       return { refused: { status: 409, body: { error: 'Only a Code Mode session shows its prompts on the page.' } } };
     }
 
@@ -1119,15 +1120,13 @@ export class ConversationService {
       return { refused: { status: 409, body: { error: 'The session is not waiting on a prompt.' } } };
     }
 
-    const snapshot = await this.deps.screen(session.id, 0).catch(() => null);
+    const screen = await prompts.read(session);
 
-    if (snapshot === null) {
+    if (screen === null) {
       return { refused: { status: 409, body: { error: 'The terminal holder did not show the screen. Answer in the terminal.' } } };
     }
 
-    const rows = await screenRows(snapshot);
-
-    return { session, prompt: readPrompt(rows), rows, rev: snapshot.rev, keyAt: snapshot.keyAt };
+    return { session, prompts, ...screen };
   }
 
   /**
@@ -1211,7 +1210,7 @@ export class ConversationService {
         return { status: 409, body: { error: 'A key was just typed in the terminal. Try again in a moment.' } };
       }
 
-      const input = promptInput(found.rows, key);
+      const input = found.prompts.keys(found.rows, key);
       const movedAt = this.deps.now();
 
       // Each key goes to a screen checked for it: the first to the one just read, each later arrow to a fresh read of the same prompt.
@@ -1256,7 +1255,7 @@ export class ConversationService {
       return { refused: 'A key was typed in the terminal while the page answered. Answer there, or try again here.' };
     }
 
-    return found.prompt === null || !samePrompt(found.prompt, shown) ? { refused: 'The terminal shows something else now. Answer there, or try again here.' } : { rev: found.rev };
+    return found.prompt === null || !found.prompts.same(found.prompt, shown) ? { refused: 'The terminal shows something else now. Answer there, or try again here.' } : { rev: found.rev };
   }
 
   /**
@@ -1279,7 +1278,7 @@ export class ConversationService {
         return { refused: 'A key was typed in the terminal while the page answered. Answer there, or try again here.' };
       }
 
-      if (found.prompt === null || !samePrompt(found.prompt, shown)) {
+      if (found.prompt === null || !found.prompts.same(found.prompt, shown)) {
         return { refused: 'The terminal shows something else now. Answer there, or try again here.' };
       }
 
@@ -1549,8 +1548,9 @@ export class ConversationService {
     if (showing !== null && left !== undefined) {
       this.#leftOpen.delete(showing);
 
-      // Only Claude's input types messages as one; another provider's sends each alone, whatever its paste time.
-      const joins = this.deps.store.sessions.session(showing)?.codeMode === true;
+      // Only a provider that types messages as one joins them; another sends each alone, whatever its paste time.
+      const session = this.deps.store.sessions.session(showing);
+      const joins = session !== null && this.#adapter(session)?.joinMessages !== undefined;
 
       for (const messages of joins ? pastedTogether(left) : left.map((message) => [message])) {
         this.#settleLeftOpen(messages);
@@ -2009,7 +2009,7 @@ export class ConversationService {
       launch,
       answers,
     };
-    const typed = dictated ? `${messageTags(true)}${session.codeMode === true ? pasteText(text) : text}` : text;
+    const typed = dictated ? `${messageTags(true)}${this.#adapter(session)?.pasteText?.(text) ?? text}` : text;
 
     this.deps.store.conversations.addMessage(added);
     if (pageKey !== null) {
@@ -2349,9 +2349,9 @@ export function pastedTogether(messages: readonly ConversationMessage[]): Conver
   return [...groups.values()].map((group) => [...group].sort((a, b) => a.ord - b.ord));
 }
 
-/** The text a message was typed as, with the tags Switchboard put before it (architecture.md § Dictation). */
-export function typedText(message: ConversationMessage, codeMode: boolean): string {
-  return message.origin === 'voice' ? `${messageTags(true)}${codeMode ? pasteText(message.text) : message.text}` : message.text;
+/** The text a message was typed as, with the tags Switchboard put before it (architecture.md § Dictation), as its provider's adapter types it. */
+export function typedText(message: ConversationMessage, adapter: Pick<ConversationAdapter, 'pasteText'> | undefined): string {
+  return message.origin === 'voice' ? `${messageTags(true)}${adapter?.pasteText?.(message.text) ?? message.text}` : message.text;
 }
 
 /** How many not-sent `opId`s the service remembers, for a `send` repeated after its message left the conversation. */

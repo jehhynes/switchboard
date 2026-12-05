@@ -2,6 +2,7 @@ import type { ConversationMessage, LogLevel, Session } from '@switchboard/core';
 import type { ConversationChange } from './log.js';
 import type { ContextDetails, ContextView } from './page/contextMeter.js';
 import type { SlashCommand } from './transcript/transcript.js';
+import type { PromptKey, ScreenPrompt } from './terminal/prompt.js';
 
 /** The server's hold on a session's input: it waits for an end, stop or resume in progress and defers a release while it is held. */
 export type Reservation = { release(): void } | { refused: string };
@@ -69,6 +70,25 @@ export interface HeldInput {
   cannotType(): string | null;
 }
 
+/** A session's screen read as a prompt: the prompt it shows, or null when it shows none, with the rows it was read from. */
+export interface PromptScreen {
+  prompt: ScreenPrompt | null;
+  rows: string[];
+  rev: number;
+  /** When a terminal last typed into the session, from the holder; null when none has. */
+  keyAt: number | null;
+}
+
+/** Reading and answering the prompts a provider's sessions show in their terminal; the server checks the page, holds the input and writes the keys. */
+export interface TerminalPrompts {
+  /** The session's screen as a prompt; null when the holder did not show it. */
+  read(session: Session): Promise<PromptScreen | null>;
+  /** The keys that press `key` on the prompt `rows` show, and whether Enter confirms it once the cursor is on that option. */
+  keys(rows: readonly string[], key: PromptKey): { keys: string[]; confirm: boolean };
+  /** Whether two reads show the same prompt, wherever its cursor is. */
+  same(one: ScreenPrompt, other: ScreenPrompt): boolean;
+}
+
 /** Provider mechanics only. The service owns scope checks, storage delivery, streams, unread and artifacts. */
 export interface ConversationAdapter {
   supports(session: Session): boolean;
@@ -91,4 +111,10 @@ export interface ConversationAdapter {
   /** The context meter's details, read when the page asks (architecture.md § Context meter), without the session's limit, which the server adds. */
   details?(session: Session): Omit<ContextDetails, 'limit'> | Promise<Omit<ContextDetails, 'limit'>>;
   answer?(session: Session, id: string, answer: unknown): Promise<void>;
+  /** A dictated message's text as the provider types it after the message's tags; the text as written without it. */
+  pasteText?(text: string): string;
+  /** Messages pasted together into one launch, as the provider types them as one text; without it each message is typed alone. */
+  joinMessages?(texts: readonly string[]): string;
+  /** The prompts its sessions show in their terminal, for a provider whose sessions ask there. */
+  prompts?: TerminalPrompts;
 }

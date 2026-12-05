@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { builtInSource, seconds, sessionName } from '@switchboard/core';
 import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
 import { findTranscript } from '@switchboard/claude';
-import { SessionCommands, SessionConversation, SessionInput, SNAPSHOT_SCROLLBACK, TranscriptContext, readSnapshot, stepsText, transcriptDetails } from '@switchboard/conversation';
-import type { ContextDetails, ContextView, ConversationAdapter, ConversationChanged, ConversationStore, DeliveryOutcome, HeldInput, InputSteps, ReadHeldScreen, ResolveGuard, SendGuard, SlashCommand, UsageWindow } from '@switchboard/conversation';
+import { joinMessages, pasteText, promptInput, readPrompt, samePrompt, screenRows, SessionCommands, SessionConversation, SessionInput, SNAPSHOT_SCROLLBACK, TranscriptContext, readSnapshot, stepsText, transcriptDetails } from '@switchboard/conversation';
+import type { ContextDetails, ContextView, ConversationAdapter, ConversationChanged, ConversationStore, DeliveryOutcome, HeldInput, InputSteps, ReadHeldScreen, ResolveGuard, SendGuard, SlashCommand, TerminalPrompts, UsageWindow } from '@switchboard/conversation';
 
 const SCREEN_AFTER_MS = 5_000;
 const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
@@ -95,6 +95,23 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     this.#ansiTheme = ansiTheme(deps.claudeConfig);
   }
   supports(session: Session): boolean { return session.codeMode === true; }
+  /** A dictated message's text escaped as the input box takes it, so its first character is never read as a command. */
+  pasteText(text: string): string { return pasteText(text); }
+  /** Claude Code's input box takes messages pasted together as one text. */
+  joinMessages(texts: readonly string[]): string { return joinMessages(texts); }
+  /** Permission prompts, questions and start prompts read from the session's screen (PRD R41). */
+  readonly prompts: TerminalPrompts = {
+    read: async (session) => {
+      const snapshot = await this.deps.screen(session.id, 0).catch(() => null);
+
+      if (snapshot === null) return null;
+      const rows = await screenRows(snapshot);
+
+      return { prompt: readPrompt(rows), rows, rev: snapshot.rev, keyAt: snapshot.keyAt };
+    },
+    keys: promptInput,
+    same: samePrompt,
+  };
   cannotSend(): string | null { return this.deps.input.cannotType(); }
   close(): void { this.#readers.clear(); this.#commands.clear(); this.#contexts.clear(); }
   context(session: Session): ContextView | null {
