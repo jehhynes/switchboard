@@ -16,6 +16,7 @@ import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
 import { heldRecord } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
+import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 // Every kind of session each consumer of a session's provider facts draws: rows, the read model, the console, the conversation view and History.
 // Recorded before those consumers asked the provider, so each reads the same after.
@@ -105,7 +106,7 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
     conversation: { hooks: sessionView(session, shown, true, true), withoutHooks: sessionView(session, shown, true, session.provider !== 'claude'), state: stateView(state, session, shown) },
     history: {
       open: sessionOpen(session, HISTORY_PROVIDERS.view(session)),
-      entries: historyView({ ...history, events: [started, ...history.events] }, T0, HISTORY_PROVIDERS).sections.flatMap((section) => section.entries.map(({ text, shortId, links }) => ({ text, shortId, links }))),
+      entries: historyView({ ...history, events: [started, ...history.events] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries.map(({ text, shortId, links }) => ({ text, shortId, links }))),
     },
   };
 }

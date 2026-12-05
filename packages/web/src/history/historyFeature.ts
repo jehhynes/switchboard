@@ -2,6 +2,7 @@
 // dialog. It owns the `history` slice; the page composes it from the inputs below and reaches it only through what it returns.
 import type { ComponentChild } from 'preact';
 import type { PageRow, ScopeView, StateView } from '@switchboard/protocol';
+import type { SourceIcon } from '@switchboard/core';
 import { TICKET_HISTORY } from '@switchboard/protocol/viewRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
@@ -35,6 +36,8 @@ export interface HistoryInputs {
   /** The open work item's row, its scope and the session state the page pins; null for none. */
   row(): PageRow | null;
   scope(): ScopeView | null;
+  /** The source kinds' declared logos by kind (list.tsx `sourceIcons`). */
+  icons(): Readonly<Record<string, SourceIcon>>;
   state(): StateView | null;
   now(): number;
   /** Whether this is this computer's page, which can open a folder in VS Code. */
@@ -122,6 +125,7 @@ export function historyFeature(inputs: HistoryInputs): History {
       key: row?.history?.key ?? row?.ticket ?? '',
       title: scope?.title ?? row?.title ?? '',
       sourceKind: row?.sourceKind ?? null,
+      sourceIcon: row === null ? undefined : inputs.icons()[row.sourceKind],
       playbook: row === null || row.playbook === '' ? null : row.playbook,
       status: row?.mark?.title ?? null,
       needsYou: needsYou(row),

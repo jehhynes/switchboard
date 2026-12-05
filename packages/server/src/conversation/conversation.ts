@@ -39,6 +39,7 @@ import { openFileSync } from '../files/openFile.js';
 import { realInsideSync, realPathSync, under } from '../files/realPath.js';
 import { writeUpload } from './uploads.js';
 import { CATEGORIES, historyView } from '../read-model/history.js';
+import type { KeyLabels } from '../read-model/rows.js';
 import { providerChoiceError } from '../new-session/newSession.js';
 import type { PageHeader, PageListGroup } from '../read-model/readModel.js';
 import { EARLIER_SESSION, GONE_ITEM, NOT_IN_SESSION, outOfScope, pageClosed, refusal } from '../access/pageScopes.js';
@@ -271,6 +272,8 @@ export interface ConversationServiceDeps {
   newId(): string;
   /** The report tools, whose History lines a ticket's History shows; the built-ins without it. */
   reports?: Registry<ReportTool>;
+  /** The registered source kinds' key labels, which name sources in History's keys (`keyLabelsOf`). */
+  keyLabels(): KeyLabels;
   /**
    * Starts a new session of the work item with `prompt`, the operator's first message, as New session in this work item… on the page does (architecture.md
    * § Web page): the session, or why it was refused. `made` runs with the session in the transaction that makes it.
@@ -1631,7 +1634,7 @@ export class ConversationService {
 
     const history = this.deps.store.ticketHistory(ticketId);
 
-    return history === null ? { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } } : { status: 200, body: { view: historyView(history, this.deps.now(), { view: (session) => this.deps.providerView(session), label: (id) => this.deps.providers().find((one) => one.id === id)?.label ?? id, limitContinues: (id) => this.deps.providers().find((one) => one.id === id)?.limitContinues ?? null }, this.deps.reports), categories: [...CATEGORIES] } };
+    return history === null ? { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } } : { status: 200, body: { view: historyView(history, this.deps.now(), { view: (session) => this.deps.providerView(session), label: (id) => this.deps.providers().find((one) => one.id === id)?.label ?? id, limitContinues: (id) => this.deps.providers().find((one) => one.id === id)?.limitContinues ?? null }, this.deps.keyLabels(), this.deps.reports), categories: [...CATEGORIES] } };
   }
 
 

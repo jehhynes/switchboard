@@ -7,7 +7,7 @@ import type { Approval, Comment, ConversationState, Link, Playbook, Provider, Qu
 import { builtInSource, effectiveFocus, defaultRepository, itemProvider, playbookChoices, taskPlaybook, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
 import type { HeldSession, HolderState } from '../sessions/held.js';
 import { doneSince } from './rows.js';
-import type { RepoKeys } from './rows.js';
+import type { KeyLabels, RepoKeys } from './rows.js';
 
 /** What the runtime holds in memory that a snapshot shows; structured-cloneable, so a worker can take it as one message. */
 export interface SnapshotInputs {
@@ -29,6 +29,8 @@ export interface SnapshotInputs {
   sourceErrors: Record<string, string>;
   /** Each source kind's plugin label. */
   kinds: Record<string, { label: string; icon?: SourceIcon }>;
+  /** The registered source kinds' key labels (`keyLabelsOf`). */
+  keyLabels: KeyLabels;
   /** The registered providers, in display order. */
   providers: ProviderDescriptor[];
   now: number;
@@ -121,8 +123,11 @@ export interface Snapshot {
 }
 
 
-/** Each source's default repository and label, and each other repository's short name: its label, else its name when no other owner shares it. */
-export function repoKeysOf(settings: Settings, stored: Readonly<Record<string, readonly string[]>>): RepoKeys {
+/**
+ * Each source's key label and default repository and label, and each other repository's short name: its label, else its name when no other
+ * owner shares it.
+ */
+export function repoKeysOf(settings: Settings, stored: Readonly<Record<string, readonly string[]>>, keyLabels: KeyLabels): RepoKeys {
   const labels: Record<string, string> = {};
 
   for (const source of Object.values(settings.sources)) {
@@ -136,7 +141,7 @@ export function repoKeysOf(settings: Settings, stored: Readonly<Record<string, r
   const count = (name: string) => repos.filter((repo) => nameOf(repo) === name).length;
   const prefixes = Object.fromEntries(repos.flatMap((repo) => (labels[repo] !== undefined ? [[repo, labels[repo]]] : count(nameOf(repo)) === 1 ? [[repo, nameOf(repo)]] : [])));
 
-  return { defaultRepositories: Object.fromEntries(Object.entries(settings.sources).map(([name, source]) => [name, defaultRepository(source)])), prefixes };
+  return { labels: keyLabels, defaultRepositories: Object.fromEntries(Object.entries(settings.sources).map(([name, source]) => [name, defaultRepository(source)])), prefixes };
 }
 
 
@@ -269,7 +274,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: P
       hooks: [inputs.nodeError, ...inputs.providers.map(({ id }) => inputs.hookErrors[id] ?? null)].filter((error) => error !== null).join(' ') || null,
       sources: { ...inputs.sourceErrors },
     },
-    repoKeys: repoKeysOf(settings, store.work.reposBySource()),
+    repoKeys: repoKeysOf(settings, store.work.reposBySource(), inputs.keyLabels),
     ...(held.length > 0 ? { held } : {}),
     ...(inputs.holder === null ? {} : { holder: inputs.holder }),
   };

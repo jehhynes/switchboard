@@ -18,6 +18,8 @@ import type { PageState } from '../../shell/pageState.js';
 import { stripTabs } from '../tabs.js';
 import type { StripKind, StripLayout, TabFit, TabView } from '../tabs.js';
 import type { Readable } from '../../shell/store.js';
+import type { SourceIcon } from '@switchboard/core';
+import { sourceIcons } from '../../list/list.js';
 
 /** What each kind of a strip reads, as a test gives it. */
 export interface StripInputs {
@@ -29,6 +31,8 @@ export interface StripInputs {
   browser: boolean;
   links?: ReadonlyArray<FrameLink> | undefined;
   link?: string | null | undefined;
+  /** The source kinds' declared logos by kind. */
+  icons?: Readonly<Record<string, SourceIcon>>;
   artifacts: readonly ArtifactView[];
   /** The artifact the Artifacts pane shows. */
   open: string | null;
@@ -48,7 +52,7 @@ export function inputKinds(inputs: StripInputs): StripKind[] {
     conversationStrip,
     ...(inputs.changes ? [changesStrip(() => inputs.changesView ?? newChanges()), filesStrip] : []),
     historyStrip({ open: () => inputs.history === true, unread: () => inputs.stateUnread }),
-    linksStrip({ links: () => inputs.links, link: () => inputs.link, browser: () => inputs.browser }),
+    linksStrip({ links: () => inputs.links, link: () => inputs.link, browser: () => inputs.browser, icons: () => inputs.icons ?? {} }),
     artifactsStrip({ artifacts: () => inputs.artifacts, open: () => inputs.open, closed: () => inputs.closed, unread: () => inputs.unread ?? new Set(), now: () => inputs.now ?? 0 }),
     fileStrip(() => inputs.files),
     consoleStrip(() => inputs.console),
@@ -91,6 +95,7 @@ export function drawnKinds(state: PageState, browser: boolean, strip: DrawnStrip
     browser,
     links: strip.links,
     link: strip.link,
+    icons: sourceIcons(state.header),
     artifacts: state.artifacts,
     open: strip.openArtifactPath,
     closed: strip.closedArtifactPaths ?? new Set(),

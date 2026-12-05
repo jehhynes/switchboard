@@ -44,6 +44,7 @@ describe('the link tabs (linksFeature.ts)', () => {
       enabled: () => now.enabled,
       connected: () => true,
       row: () => now.row,
+      icons: () => ({}),
       review: () => false,
       rowByKey: () => null,
       scope: () => scope,

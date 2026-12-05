@@ -6,7 +6,7 @@ import { html } from '../../test/html.js';
 import type { SearchView } from '../listHeader.js';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
-import { PROVIDERS, serverAnswer } from '../../test/pageFixtures.js';
+import { GITHUB_ICON, PROVIDERS, serverAnswer, ZOHO_ICON } from '../../test/pageFixtures.js';
 
 import { menuRows, FakeSource, listRow, listGroup, github, zoho, header, notice, orphans, closed, posts, answers, root, reloads, start, flush, click, review, hello } from './listHeaderFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -29,8 +29,18 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(buttons[0]!.title).toBe('gh: on\nClick to stop polling gh');
     expect(buttons[0]!.getAttribute('aria-pressed')).toBe('true');
     expect(buttons[1]!.getAttribute('aria-haspopup')).toBe('menu');
-    expect(buttons[0]!.querySelector('svg.source-logo.github:not(.off)')).not.toBeNull();
-    expect(buttons[1]!.querySelector('svg.source-logo.zoho.off')).not.toBeNull();
+    // A logo is its kind's declared path, filled or outlined, in its colour for each theme.
+    const logo = (button: HTMLElement) => button.querySelector<SVGElement>('svg.source-logo')!;
+    const paint = (button: HTMLElement) => ['fill', 'stroke', 'vector-effect'].map((name) => logo(button).querySelector('path')?.getAttribute(name) ?? null);
+
+    expect(logo(buttons[0]!).querySelector('path')?.getAttribute('d')).toBe(GITHUB_ICON.path);
+    expect(logo(buttons[0]!).getAttribute('viewBox')).toBe(GITHUB_ICON.viewBox);
+    expect(logo(buttons[0]!).getAttribute('class')).toBe('source-logo source-color');
+    expect(paint(buttons[0]!)).toEqual(['currentColor', null, null]);
+    expect([logo(buttons[0]!).style.getPropertyValue('--source-dark'), logo(buttons[0]!).style.getPropertyValue('--source-light')]).toEqual(['#f0f6fc', '#1f2328']);
+    expect(logo(buttons[1]!).querySelector('path')?.getAttribute('d')).toBe(ZOHO_ICON.path);
+    expect(logo(buttons[1]!).getAttribute('class')).toBe('source-logo source-color off');
+    expect(paint(buttons[1]!)).toEqual(['none', 'currentColor', 'non-scaling-stroke']);
     expect(buttons[2]!.querySelector('.codicon-plug.source-logo')).not.toBeNull();
     // No sources, no icons.
     host.innerHTML = html(renderListHeader(header({ sources: [] }), { menu: null, dialog: null, search: closed() }));
@@ -115,19 +125,21 @@ describe('the list header (architecture.md § Web page)', () => {
     const host = document.createElement('div');
 
     host.innerHTML = html(renderListHeader(header({ sources }), { menu: null, dialog: null, search: closed() }));
-    const svg = host.querySelector<SVGElement>('svg.source-logo.custom')!;
+    const svg = host.querySelector<SVGElement>('svg.source-logo')!;
     expect(svg.getAttribute('viewBox')).toBe(icon.viewBox);
     expect(svg.querySelector('path')?.getAttribute('d')).toBe(icon.path);
     expect(svg.querySelector('path')?.getAttribute('fill-rule')).toBe('evenodd');
-    expect(svg.style.getPropertyValue('--source-icon-color')).toBe(icon.color);
+    // One colour serves both themes.
+    expect([svg.style.getPropertyValue('--source-dark'), svg.style.getPropertyValue('--source-light')]).toEqual([icon.color, icon.color]);
+    expect(svg.getAttribute('class')).toBe('source-logo source-color wide');
     expect(svg.style.getPropertyValue('--source-icon-width')).toBe('24px');
     expect(svg.classList.contains('off')).toBe(false);
 
     host.innerHTML = html(renderListHeader(header({ sources: [{ ...sources[0]!, enabled: false }] }), { menu: null, dialog: null, search: closed() }));
-    expect(host.querySelector('svg.source-logo.custom.off path')?.getAttribute('d')).toBe(icon.path);
+    expect(host.querySelector('svg.source-logo.off path')?.getAttribute('d')).toBe(icon.path);
 
     host.innerHTML = html(renderMoreMenu(header({ sources: [{ ...sources[0]!, sources: [{ name: 'forum', enabled: false }] }] })));
-    expect(host.querySelector('svg.source-logo.custom.off path')?.getAttribute('d')).toBe(icon.path);
+    expect(host.querySelector('svg.source-logo.off path')?.getAttribute('d')).toBe(icon.path);
   });
 
   it("turns a kind's one source on or off with a click, opens a check menu for several that stays open, and shows a refusal in the toast", async () => {

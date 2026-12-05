@@ -9,6 +9,7 @@ import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
 import { heldRecord } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
+import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -82,7 +83,7 @@ describe('History model', () => {
     const event = { type: 'claim' as const, sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:opaque-event-id', release: false, assigned: false };
     run.send(event);
     run.send({ ...event, release: true });
-    const view = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_PROVIDERS);
+    const view = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS);
     const entries = view.sections.flatMap((section) => section.entries);
     expect(texts(entries)).toContain('Claimed the assignment');
     expect(texts(entries)).toContain('Released the claim');
@@ -95,7 +96,7 @@ describe('History model', () => {
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
     run.send({ type: 'claim', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: false });
     run.send({ type: 'mark-done', workItemId: 1 });
-    const entries = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_PROVIDERS).sections.flatMap((section) => section.entries);
+    const entries = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries);
     expect(texts(entries)).toEqual(['Claimed the assignment', 'Claim released when the reporting work item ended']);
   });
   it('words only the ticket entry as the release when the ended claim gives an assigned ticket a work item (PRD R85)', () => {
@@ -106,7 +107,7 @@ describe('History model', () => {
     run.send({ type: 'claim', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: true });
     run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
     run.send({ type: 'mark-done', workItemId: 1 });
-    const sections = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_PROVIDERS).sections;
+    const sections = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections;
     const ended = sections.flatMap((section) => section.entries).filter((entry) => entry.text === 'Claim released when the reporting work item ended');
     expect(ended).toHaveLength(1);
     expect(sections.find((section) => section.key === 'ticket')!.entries).toContain(ended[0]);
@@ -121,7 +122,7 @@ describe('History model', () => {
     tick(T0 + 61 * MINUTE);
     tick(T0 + 25 * 60 * MINUTE);
 
-    const view = historyView(JSON.parse(JSON.stringify(store.ticketHistory(1))) as TicketHistory, T0 + 25 * 60 * MINUTE, HISTORY_PROVIDERS);
+    const view = historyView(JSON.parse(JSON.stringify(store.ticketHistory(1))) as TicketHistory, T0 + 25 * 60 * MINUTE, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS);
 
     expect(view.sections[0]!.title).toBe('dev:question');
     expect(texts(view.sections[0]!.entries)).toEqual([`The schedule came due at ${timeText(T0 + 60 * MINUTE)}`]);
@@ -142,7 +143,7 @@ describe('History model', () => {
     tick(T0 + 3 * MINUTE, { cleanup: { ...cleanup, every: null, at: null } });
     tick(T0 + 4 * MINUTE, { cleanup: { ...cleanup, playbook: 'triage:github', at: 12 * 60 } });
 
-    const view = historyView(JSON.parse(JSON.stringify(store.ticketHistory(1))) as TicketHistory, T0 + 4 * MINUTE, HISTORY_PROVIDERS);
+    const view = historyView(JSON.parse(JSON.stringify(store.ticketHistory(1))) as TicketHistory, T0 + 4 * MINUTE, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS);
 
     // A title changed with the timing heads the entry, the timing under it.
     expect(view.sections.flatMap((section) => section.entries.map((entry) => [entry.text, ...entry.lines]))).toEqual([
@@ -158,17 +159,17 @@ describe('History model', () => {
     const run = new Run();
 
     run.send({ type: 'adhoc', prompt: 'Fix the <badge>', repoRoot: 'D:/git/widgets' });
-    expect(historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.prompt).toBe('Fix the <badge>');
+    expect(historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.prompt).toBe('Fix the <badge>');
 
     run.send({ type: 'start', workItemId: 1, prompt: 'Fix the <badge>\nin the inbox' });
-    const section = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!;
+    const section = historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!;
 
     expect(section.prompt).toBe('Fix the <badge>\nin the inbox');
     expect(section.entries.at(-1)).toMatchObject({ text: 'You started it with an edited prompt', detail: 'Fix the <badge>\nin the inbox' });
 
     run.send({ type: 'new-session', repoRoot: 'D:/git/widgets' });
-    expect(historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS).sections[0]!.prompt).toBeNull();
-    expect(historyView(approvedRun().history(), T0, HISTORY_PROVIDERS).sections[0]!.prompt).toBeNull();
+    expect(historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.prompt).toBeNull();
+    expect(historyView(approvedRun().history(), T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.prompt).toBeNull();
   });
 
   it('titles an ad-hoc section by how the work item was made (PRD R6, R68, R122)', () => {
@@ -178,12 +179,12 @@ describe('History model', () => {
     run.send({ type: 'new-session', repoRoot: 'D:/git/widgets' });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-9', shortId: 'feed1234' });
 
-    expect(historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.title).toBe('Ad-hoc prompt');
-    expect(historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS).sections[0]!.title).toBe('Session');
+    expect(historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.title).toBe('Ad-hoc prompt');
+    expect(historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.title).toBe('Session');
 
     // A ticket report keeps the section's origin, and its entry hides the ticket's own field changes (PRD R83).
     run.send({ type: 'ticket', sessionId: 's1', source: 'github', sourceKey: '115', ref: '#115', repo: '', title: 'Snapshot wrapper', url: 'https://github.com/o/r/issues/115', playbook: null });
-    const moved = historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS).sections[0]!;
+    const moved = historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!;
 
     expect(moved.title).toBe('Session');
     expect(moved.entries.at(-1)).toMatchObject({ text: 'Moved this work from widgets 2 to gh 115', lines: [] });
@@ -191,7 +192,7 @@ describe('History model', () => {
     // A later work item of the ticket, here with no playbook loaded to triage it, is not the moved one.
     run.send({ type: 'mark-done', workItemId: 2 });
     run.send({ type: 'poll', source: 'github', tickets: [{ ...ISSUE, sourceKey: '115', ref: '#115', repo: '', url: 'https://github.com/o/r/issues/115' }] });
-    const sections = historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS).sections;
+    const sections = historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections;
 
     expect(sections.map((section) => section.title)).toEqual(['No playbook yet', 'Session', 'Ticket']);
   });
@@ -211,7 +212,7 @@ describe('History model', () => {
     run.now += MINUTE;
     run.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
 
-    const entries = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries;
+    const entries = historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
 
     expect(texts(entries)).toEqual([
       'Work item created: Triaging',
@@ -231,7 +232,7 @@ describe('History model', () => {
     run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
     run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: 'claude-sonnet-5', stale: true });
 
-    const entries = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries;
+    const entries = historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
 
     expect(entries[1]!.lines.some((line) => line.startsWith('Error'))).toBe(false);
     expect(texts(entries)).toEqual([
@@ -242,7 +243,7 @@ describe('History model', () => {
 
   it('turns a run into a work item section of plain entries, with the ticket in its own section', () => {
     const run = approvedRun();
-    const view = historyView(run.history(), run.now, HISTORY_PROVIDERS);
+    const view = historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS);
     const [item, ticket] = view.sections;
 
     expect(view).toMatchObject({ key: 'gh 77', title: 'Inbox badge', reconstructed: false });
@@ -277,7 +278,7 @@ describe('History model', () => {
 
     run.send({ type: 'delete', workItemId: 1 });
 
-    const sections = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections;
+    const sections = historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections;
 
     expect(sections.map((section) => section.key)).toEqual(['ticket']);
     expect(sections[0]!.entries.at(-1)).toMatchObject({ text: 'You deleted a work item', icon: 'trash', category: 'you', lines: [], refused: null });
@@ -293,7 +294,7 @@ describe('History model', () => {
     run.send({ type: 'stop-failed', sessionId: 's1', reason: 'operator', message: 'claude stop exited 1' });
     run.send({ type: 'report', sessionId: 's1', report: { kind: 'link', label: 'PR 12', target: 'https://github.com/o/r/pull/12' } });
 
-    const [item, ticket] = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections;
+    const [item, ticket] = historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections;
     const refused = item!.entries.find((entry) => entry.refused !== null)!;
 
     expect(refused).toMatchObject({ text: 'You approved it', refused: 'The work item is not awaiting approval.', tone: 'error' });
@@ -306,7 +307,7 @@ describe('History model', () => {
     const run = approvedRun();
     const history = run.history();
     const fact: HistoryEvent = { id: 0, at: T0 - MINUTE, type: 'reconstructed', actor: 'server', ticketId: 1, workItemId: 1, sessionId: null, detail: { fact: 'stage', stage: 'old stage' }, refused: null, fact: null, changes: [], logged: [] };
-    const view = historyView({ ...history, events: [fact, ...history.events] }, run.now, HISTORY_PROVIDERS);
+    const view = historyView({ ...history, events: [fact, ...history.events] }, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS);
     const session = history.workItems[0]!.sessions[0]!;
 
     expect(view.reconstructed).toBe(true);
@@ -334,7 +335,7 @@ describe('History model', () => {
     run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: 'Which branch?' });
 
     const history = run.history();
-    const entries = historyView(history, run.now, HISTORY_PROVIDERS).sections[0]!.entries;
+    const entries = historyView(history, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
     // The page shows the session by its work item and Switchboard session ID.
     const open = { type: 'open', sessionId: 's1', cwd: 'D:/git/widgets', provider: 'claude', session: 's1', workItemId: 1 };
     const link = { label: 'Open in terminal', icon: 'terminal', title: 'Attach to Code Mode session abc12345 in a terminal', open };
@@ -343,9 +344,9 @@ describe('History model', () => {
     expect(entries.find((entry) => entry.text.startsWith('Session abc12345 started'))).toMatchObject({ text: 'Session abc12345 started in Code Mode', links: [link] });
     expect(entries.filter((entry) => entry.links.length > 0).map((entry) => entry.links)).toEqual([[link], [link]]);
     // The start of a session Switchboard did not hold keeps its wording, and so does one held without Code Mode, whose link names no Code Mode.
-    expect(texts(historyView(approvedRun().history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries)).toContain('Session abc12345 started');
+    expect(texts(historyView(approvedRun().history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries)).toContain('Session abc12345 started');
     run.store.sessions.updateSession('s1', { providerRecord: heldRecord(false) });
-    const plain = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries;
+    const plain = historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
     expect(plain.find((entry) => entry.text.startsWith('Session abc12345 started'))).toMatchObject({ text: 'Session abc12345 started', links: [{ ...link, title: 'Attach to session abc12345 in a terminal' }] });
 
     for (const state of ['starting', 'running', 'waiting', 'idle', 'ended'] as const) {
@@ -356,7 +357,7 @@ describe('History model', () => {
   it("opens a Codex thread in Codex, naming it by its thread ID's last 8 characters, and no session an earlier server ran with codex exec", () => {
     const history = approvedRun().history();
     const codex = (execution: 'app-server' | null) => ({ ...history, workItems: history.workItems.map((item) => ({ ...item, sessions: item.sessions.map((session) => ({ ...session, provider: 'codex' as const, shortId: '01a128b1-5384-7b62-a7be-64a4b4c611a9', state: 'ended' as const, released: true, providerRecord: execution === null ? null : threadRecord(null) })) })) });
-    const opens = (execution: 'app-server' | null) => historyView(codex(execution), T0, HISTORY_PROVIDERS).sections[0]!.entries.filter((entry) => entry.links.some((link) => link.label.startsWith('Open in')));
+    const opens = (execution: 'app-server' | null) => historyView(codex(execution), T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries.filter((entry) => entry.links.some((link) => link.label.startsWith('Open in')));
 
     expect(opens('app-server')[0]!.links[0]).toMatchObject({ label: 'Open in Codex', title: 'Open session b4c611a9 in Codex', open: { type: 'open', provider: 'codex' } });
     expect(opens(null)).toEqual([]);
@@ -483,7 +484,7 @@ describe('History model', () => {
     ];
 
     for (const [logged, expected] of cases) {
-      const entries = historyView({ ...base, events: [logged] }, T0, HISTORY_PROVIDERS).sections[0]!.entries;
+      const entries = historyView({ ...base, events: [logged] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
 
       expect(entries[0], JSON.stringify(logged.detail ?? logged.changes)).toMatchObject(expected);
     }
@@ -496,7 +497,7 @@ describe('History model', () => {
     const item = { ticketId: 1, workItemId: 1, sessionId: null };
     const session = { ticketId: 1, workItemId: 1, sessionId: 's1' };
     const event = (type: string, changes: Change[], detail: Record<string, unknown> | null = null): HistoryEvent => ({ id: ++id, at: T0, type, actor: 'server', ticketId: null, workItemId: null, sessionId: null, detail, refused: null, fact: null, changes: [changes], logged: [] });
-    const entry = (one: HistoryEvent) => historyView({ ...base, events: [one] }, T0, HISTORY_PROVIDERS).sections[0]!.entries[0]!;
+    const entry = (one: HistoryEvent) => historyView({ ...base, events: [one] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]!;
     const blocker = { url: 'https://github.com/o/r/issues/12', ref: '#12', title: 'A' };
 
     expect(
@@ -531,6 +532,7 @@ describe('History model', () => {
         },
         T0,
         HISTORY_PROVIDERS,
+        BUILT_IN_KEY_LABELS,
       ).sections[0]!.entries[0],
     ).toMatchObject({
       text: 'Switchboard first saw the ticket, in the pool',
@@ -623,7 +625,7 @@ describe('History model', () => {
     const worktree = event('report', [{ ...ticket, type: 'worktree-added', path: 'D:/wt/77', branch: null }, { ...session, type: 'session-added', kind: 'task', cwd: 'D:/wt/77', state: 'starting' }], { kind: 'worktree', path: 'D:/wt/77' });
     const playbook = event('report', [{ ...item, type: 'playbook', from: 'dev:question', to: 'dev:review' }, { ...item, type: 'status', from: 'running', to: 'queued', doneReason: null }], { kind: 'playbook', playbook: 'dev:review' });
 
-    const sections = historyView({ ...base, events: [worktree] }, T0, HISTORY_PROVIDERS).sections;
+    const sections = historyView({ ...base, events: [worktree] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections;
 
     expect(sections.find((section) => section.key === 'ticket')!.entries[0]).toMatchObject({ text: 'Reported the worktree D:/wt/77', lines: [] });
     expect(sections[0]!.entries[0]).toMatchObject({ text: 'Reported the worktree D:/wt/77', lines: ['Task session starting in D:/wt/77'] });
@@ -635,7 +637,7 @@ describe('History model', () => {
     const session = { ticketId: 1, workItemId: 1, sessionId: 's1' };
     // Each list is one store write's changes.
     const roster = (...changes: Change[][]): Entry =>
-      historyView({ ...base, events: [{ id: 900, at: T0, type: 'roster', actor: 'server', ticketId: null, workItemId: null, sessionId: null, detail: null, refused: null, fact: null, changes, logged: [] }] }, T0, HISTORY_PROVIDERS).sections[0]!.entries[0]!;
+      historyView({ ...base, events: [{ id: 900, at: T0, type: 'roster', actor: 'server', ticketId: null, workItemId: null, sessionId: null, detail: null, refused: null, fact: null, changes, logged: [] }] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]!;
     const idle: Change = { ...session, type: 'session-state', state: ['running', 'idle'], detail: null };
 
     expect(roster([idle])).toMatchObject({ text: 'session abc12345: running → idle', stateChange: true, tone: null });
@@ -666,7 +668,7 @@ describe('History model', () => {
       changes: [],
       logged: [fields({ pool: [null, true] }, 'insert'), fields({ assigned: [true, false], pool: [false, true], title: ['A', 'B'] }), fields({ snoozed: [false, true], snoozedUntil: [null, null] }), fields({ snoozed: [true, false] }), fields({ pool: [true, false], url: ['https://x/1', null] })],
     };
-    const ticket = historyView({ ...base, workItems: [], events: [poll] }, T0, HISTORY_PROVIDERS).sections[0]!;
+    const ticket = historyView({ ...base, workItems: [], events: [poll] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!;
 
     expect(ticket.key).toBe('ticket');
     expect(ticket.entries[0]).toMatchObject({ text: 'Switchboard first saw the ticket, in the pool', lines: ['No longer assigned to you', 'Entered the pool', 'Title: A → B', 'Snoozed indefinitely', 'Snooze ended', 'Left the pool', 'URL: https://x/1 → —'] });
@@ -693,11 +695,11 @@ describe('History model', () => {
     };
     const unblocked: HistoryEvent = { ...poll, id: 501, logged: [fields({ assigned: [null, true], blockers: [null, []] }, 'insert')] };
 
-    expect(historyView({ ...base, workItems: [], events: [poll] }, T0, HISTORY_PROVIDERS).sections[0]!.entries[0]).toMatchObject({
+    expect(historyView({ ...base, workItems: [], events: [poll] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]).toMatchObject({
       text: 'Switchboard first saw the ticket, assigned to you',
       lines: ['Blocker: #12', 'Blockers: #12, o/docs#7', 'No open blockers'],
     });
-    expect(historyView({ ...base, workItems: [], events: [unblocked] }, T0, HISTORY_PROVIDERS).sections[0]!.entries[0]).toMatchObject({ text: 'Switchboard first saw the ticket, assigned to you', lines: [] });
+    expect(historyView({ ...base, workItems: [], events: [unblocked] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]).toMatchObject({ text: 'Switchboard first saw the ticket, assigned to you', lines: [] });
   });
 
   it('shows a new question asked while the session was already waiting, with no session link while it runs in its background process', () => {
@@ -706,7 +708,7 @@ describe('History model', () => {
     run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: 'First question?' });
     run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: 'Second question?' });
 
-    const entries = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries.slice(-2);
+    const entries = historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries.slice(-2);
 
     expect(entries.map((entry) => [entry.text, entry.detail, entry.tone])).toEqual([
       ['Session abc12345 is waiting for you', 'First question?', 'warning'],
@@ -720,7 +722,7 @@ describe('History model', () => {
 
     run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: PERMISSION_PROMPT });
 
-    const entry = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries.at(-1)!;
+    const entry = historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries.at(-1)!;
 
     expect([entry.text, entry.detail, entry.icon, entry.tone]).toEqual(['Session abc12345 is waiting on a permission prompt', null, 'shield', 'warning']);
   });
@@ -742,7 +744,7 @@ describe('History model', () => {
       changes: [],
       logged: [{ entity: 'session', entityId: 's1', op: 'update', workItemId: 1, sessionId: 's1', fields: { stateDetail: ['Old?', 'New?'] } }],
     };
-    const entries = historyView({ ...base, events: [started, asked] }, T0, HISTORY_PROVIDERS).sections[0]!.entries;
+    const entries = historyView({ ...base, events: [started, asked] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
 
     expect(entries[1]).toMatchObject({ text: 'Session abc12345 is waiting for you', detail: 'New?', tone: 'warning' });
   });
@@ -766,12 +768,12 @@ describe('History model', () => {
         { entity: 'session', entityId: 's5', op: 'insert', workItemId: 1, sessionId: 's5', fields: { kind: [null, 'task'], cwd: [null, 'D:/git/widgets'], state: [null, 'starting'] } },
       ],
     };
-    const [entry] = historyView({ ...base, events: [other] }, T0, HISTORY_PROVIDERS).sections[0]!.entries;
+    const [entry] = historyView({ ...base, events: [other] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
 
     expect(entry).toMatchObject({ text: 'Status: Queued → Running', lines: ['Task session starting in D:/git/widgets'], category: 'session', refused: null });
 
     // An action on another ticket, such as restoring it, that starts this one from the queue is not credited to this ticket.
-    const restored = historyView({ ...base, events: [{ ...other, type: 'restore', actor: 'operator', workItemId: null, sessionId: null, detail: null }] }, T0, HISTORY_PROVIDERS).sections[0]!.entries[0];
+    const restored = historyView({ ...base, events: [{ ...other, type: 'restore', actor: 'operator', workItemId: null, sessionId: null, detail: null }] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0];
 
     expect(restored).toMatchObject({ text: 'Status: Queued → Running', category: 'session' });
   });
@@ -786,7 +788,7 @@ describe('History model', () => {
     // A refused stage report stored no state.
     run.send({ type: 'report', sessionId: 'missing', report: { kind: 'stage', stage: 'refused stage' } });
 
-    const entries = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries;
+    const entries = historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
     const states = entries.filter((entry) => entry.category === 'state');
 
     expect(states.map((entry) => [entry.text, entry.stateId, entry.body, entry.stage])).toEqual([
@@ -803,7 +805,7 @@ describe('History model', () => {
   it("words an event by the fact its transition recorded, and by its type and detail without one (target-architecture.md § 4.3)", () => {
     const base = approvedRun().history();
     const triaged = base.events.find((event) => event.type === 'triage-succeeded')!;
-    const entry = (event: HistoryEvent) => historyView({ ...base, events: [event] }, T0, HISTORY_PROVIDERS).sections[0]!.entries[0]!;
+    const entry = (event: HistoryEvent) => historyView({ ...base, events: [event] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]!;
 
     expect(triaged.fact).toEqual({ type: 'triaged', playbook: 'dev:question', immediacy: null, severity: null, model: 'claude-sonnet-5', stale: false });
     expect(entry({ ...triaged, fact: { type: 'triage-failed', error: 'Timed out.' } })).toMatchObject({ text: 'Triage failed', detail: 'Timed out.', tone: 'error', category: 'triage' });
@@ -814,7 +816,7 @@ describe('History model', () => {
     const base = approvedRun().history();
     const triaged = base.events.find((event) => event.type === 'triage-succeeded')!;
     const event = { ...triaged, detail: { playbook: 'dev:question' }, fact: { type: 'unknown-fact' } } as unknown as HistoryEvent;
-    const entries = historyView({ ...base, events: [event] }, T0, HISTORY_PROVIDERS).sections.flatMap((section) => section.entries);
+    const entries = historyView({ ...base, events: [event] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries);
 
     expect(entries).toEqual([expect.objectContaining({ text: 'Triage chose dev:question', category: 'triage' })]);
   });

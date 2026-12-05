@@ -18,7 +18,7 @@ import type { InfoNotice, Notice, PageNotice } from './notices.js';
 import { windowOf } from '../access/workspaces.js';
 import type { RowTarget } from './rowTarget.js';
 import { age, CAPS, clip, CONTROL_GLYPHS, doneBand, GROUP_EMPTY, GROUP_TITLES, linkContext, listGroups, playbookText, priorityTitle, queuedTime, rowTime, searchDescription, staleSince, startPromptText, stripeOf, ticketKey, shownKey, shownNumber, waitTexts, limitTexts, blockerTexts } from './rows.js';
-import type { RepoKeys, RowGroup } from './rows.js';
+import type { KeyLabels, RepoKeys, RowGroup } from './rows.js';
 import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
 
 /** A piece of a row's third line: its text, its tooltip, and `warning` or `error` to colour it. */
@@ -229,7 +229,7 @@ export function listedRow(model: Pick<ReadModel, 'groups'>, target: RowTarget): 
 }
 
 /** The row listed for `target` as its actions see it, from the snapshot the read model was built from; null when no group lists it. */
-export function actionRowOf(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapshot, 'workItems' | 'pool'>, target: RowTarget): ActionRow | null {
+export function actionRowOf(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapshot, 'workItems' | 'pool' | 'repoKeys'>, target: RowTarget): ActionRow | null {
   const group = model.groups.find((one) => listedRow({ groups: [one] }, target) !== null);
   const ticket = group === undefined ? null : listedRow({ groups: [group] }, target)!.ticket;
   const item = 'workItemId' in target ? snapshot.workItems.find((one) => one.id === target.workItemId) : undefined;
@@ -239,7 +239,7 @@ export function actionRowOf(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Sna
     return null;
   }
 
-  return item !== undefined ? { item, ticket, order: group.key === 'review' ? group.rows.map((row) => row.workItemId!) : null } : pool === undefined ? null : { pool, ticket };
+  return item !== undefined ? { item, ticket, order: group.key === 'review' ? group.rows.map((row) => row.workItemId!) : null, labels: snapshot.repoKeys.labels } : pool === undefined ? null : { pool, ticket };
 }
 
 /** What the search box matches in a row: the title, key, linked pull requests and issues, playbook, group and branch (PRD R63). */
@@ -252,7 +252,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
   const kind = snapshot.sourceStates.find((source) => source.name === entry.ticket.source)?.kind;
   const ticket = shownKey(entry.ticket, snapshot.repoKeys);
   const ticketNumber = shownNumber(entry.ticket, snapshot.repoKeys);
-  const offered = pageActions(offersOn(actions, 'status' in entry ? { item: entry, order, ticket } : { pool: entry, ticket }));
+  const offered = pageActions(offersOn(actions, 'status' in entry ? { item: entry, order, ticket, labels: snapshot.repoKeys.labels } : { pool: entry, ticket }));
   const lines = 'status' in entry ? itemLines(entry, now, order, snapshot.repoKeys) : poolLines(entry, now);
   const report = 'status' in entry && entry.status === 'awaiting-approval' ? (entry.approval?.draft ?? null) : null;
 
@@ -276,11 +276,11 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     dim: lines.dim,
     actions: offered,
     main: offered.find((one) => one.group === 'main')?.label ?? null,
-    opens: pageOpens('status' in entry ? windowOf(entry, windows) : null, report),
+    opens: pageOpens('status' in entry ? windowOf(entry, windows, snapshot.repoKeys.labels) : null, report),
     search: searchText(entry, group, snapshot, linkKinds),
     band,
     questions: 0,
-    history: { ticketId: entry.ticket.id, key: ticketKey(entry.ticket) },
+    history: { ticketId: entry.ticket.id, key: ticketKey(entry.ticket, snapshot.repoKeys.labels) },
   };
 }
 
@@ -289,7 +289,7 @@ function heldRow(snapshot: Snapshot, one: HeldSession, now: number, windows: str
   const owner = one.workItemId === null ? undefined : snapshot.workItems.find((entry) => entry.id === one.workItemId);
   const session = owner?.sessions.find((entry) => entry.id === one.session);
   // Only a session the server attaches to has an attach command: `server.js attach` takes no session in its own terminal.
-  const terminal = owner === undefined || session === undefined || one.orphan || session.view.console?.attach === undefined ? null : attachSessionTerminal(owner, session, windows);
+  const terminal = owner === undefined || session === undefined || one.orphan || session.view.console?.attach === undefined ? null : attachSessionTerminal(owner, session, windows, snapshot.repoKeys.labels);
 
   // The page names the work item by its key and title; `server.js holder list` keeps the key alone.
   return { session: one.session, item: owner === undefined ? item : `${item} · ${owner.ticket.title}`, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null, terminal };
@@ -441,10 +441,10 @@ function progress(item: WorkItemView, now: number): RowText[] {
 }
 
 /** A session's attach terminal, named by its Switchboard session ID (PRD R95). */
-function attachSessionTerminal(item: WorkItemView, session: WorkItemView['sessions'][number], windows: string): SessionTerminal {
+function attachSessionTerminal(item: WorkItemView, session: WorkItemView['sessions'][number], windows: string, labels: KeyLabels): SessionTerminal {
   // Named from the window of this session's folder, so an older held session keeps its terminal after a newer session starts elsewhere.
   const own = { ...item, sessions: item.sessions.slice(0, item.sessions.indexOf(session) + 1) };
-  const base = windowOf(own, windows)?.name ?? ticketKey(own.ticket).replace(/[^A-Za-z0-9._-]+/g, '-');
+  const base = windowOf(own, windows, labels)?.name ?? ticketKey(own.ticket, labels).replace(/[^A-Za-z0-9._-]+/g, '-');
   const name = `${base}-${session.id}`.replace(/[^A-Za-z0-9._-]+/g, '-');
 
   return { provider: session.provider, sessionId: session.id, cwd: session.cwd, args: ['attach', session.id], name, title: `${item.ticket.title} · sb:${name}`, handoff: null, active: false };

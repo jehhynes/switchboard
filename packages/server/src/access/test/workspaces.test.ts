@@ -9,6 +9,7 @@ import type { WorkItemView } from '../../read-model/snapshot.js';
 import { item, NOW, session, snapshot } from '../../test/viewFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
+import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.switchboard\\windows';
@@ -18,39 +19,39 @@ const row = (entry: WorkItemView): PageRow => readModel(snapshot([entry]), NOW, 
 describe('windowOf', () => {
 
   it('opens the latest session folder first, with the worktree second when the session ran elsewhere', () => {
-    expect(windowOf(item(7, { worktree, sessions: [session({ cwd: 'D:\\git\\widgets\\.worktrees\\107-fix\\' })] }), W)).toEqual({
+    expect(windowOf(item(7, { worktree, sessions: [session({ cwd: 'D:\\git\\widgets\\.worktrees\\107-fix\\' })] }), W, BUILT_IN_KEY_LABELS)).toEqual({
       name: 'gh-107-9a479b',
       title: 'Issue <7>',
       folders: ['D:\\git\\widgets\\.worktrees\\107-fix\\'],
       file: join(W, 'gh-107-9a479b.code-workspace'),
     });
-    expect(windowOf(item(7, { worktree, sessions: [session({ cwd: 'D:/git/widgets' })] }), W)).toEqual({
+    expect(windowOf(item(7, { worktree, sessions: [session({ cwd: 'D:/git/widgets' })] }), W, BUILT_IN_KEY_LABELS)).toEqual({
       name: 'gh-107-widgets-760e0e',
       title: 'Issue <7>',
       folders: ['D:/git/widgets', 'D:/git/widgets/.worktrees/107-fix'],
       file: join(W, 'gh-107-widgets-760e0e.code-workspace'),
     });
-    expect(windowOf(item(7, { worktree }), W)).toEqual({
+    expect(windowOf(item(7, { worktree }), W, BUILT_IN_KEY_LABELS)).toEqual({
       name: 'gh-107-9a479b',
       title: 'Issue <7>',
       folders: ['D:/git/widgets/.worktrees/107-fix'],
       file: join(W, 'gh-107-9a479b.code-workspace'),
     });
-    expect(windowOf(item(7, { sessions: [session({ cwd: 'D:/git/support' })], ticket: { ...item(7).ticket, source: 'zoho', sourceKey: '4521/a b' } }), W)).toEqual({
+    expect(windowOf(item(7, { sessions: [session({ cwd: 'D:/git/support' })], ticket: { ...item(7).ticket, source: 'zoho', sourceKey: '4521/a b' } }), W, BUILT_IN_KEY_LABELS)).toEqual({
       name: 'zoho-4521-a-b-support-d24afb',
       title: 'Issue <7>',
       folders: ['D:/git/support'],
       file: join(W, 'zoho-4521-a-b-support-d24afb.code-workspace'),
     });
-    expect(windowOf(item(7), W)).toBeNull();
+    expect(windowOf(item(7), W, BUILT_IN_KEY_LABELS)).toBeNull();
   });
 
   it('keeps the ad-hoc label and item window name of a work item a ticket report moved, and names the ticket by its new key (PRD R83)', () => {
     const adhoc = { ...item(7).ticket, source: 'adhoc', sourceKey: '3', url: '' };
     const moved = { ...item(7).ticket, source: 'github', sourceKey: '115', adhocKey: '3' };
     const ended = [session({ state: 'ended', cwd: 'D:/git/widgets' })];
-    const before = windowOf(item(7, { ticket: adhoc, sessions: ended }), W)!;
-    const after = windowOf(item(7, { ticket: moved, sessions: ended }), W)!;
+    const before = windowOf(item(7, { ticket: adhoc, sessions: ended }), W, BUILT_IN_KEY_LABELS)!;
+    const after = windowOf(item(7, { ticket: moved, sessions: ended }), W, BUILT_IN_KEY_LABELS)!;
 
     expect(row(item(7, { playbook: null, taskPrompt: null, ticket: moved, moved: true, focus: null })).playbook).toBe('registered');
     expect(row(item(7, { playbook: null, taskPrompt: null, ticket: moved, moved: true, focus: null })).ticket).toBe('gh 115');
@@ -62,8 +63,8 @@ describe('windowOf', () => {
   });
 
   it('gives each first folder its own name, so a window never changes its first folder', () => {
-    const names = ['D:/one/review', 'D:/two/review'].map((cwd) => windowOf(item(7, { sessions: [session({ cwd })] }), W)!.name);
-    const moved = windowOf(item(7, { worktree: { ...worktree, path: 'E:/wt/107-fix' } }), W)!.name;
+    const names = ['D:/one/review', 'D:/two/review'].map((cwd) => windowOf(item(7, { sessions: [session({ cwd })] }), W, BUILT_IN_KEY_LABELS)!.name);
+    const moved = windowOf(item(7, { worktree: { ...worktree, path: 'E:/wt/107-fix' } }), W, BUILT_IN_KEY_LABELS)!.name;
 
     expect(names[0]).toMatch(/^gh-107-review-[0-9a-f]{6}$/);
     expect(names[1]).toMatch(/^gh-107-review-[0-9a-f]{6}$/);

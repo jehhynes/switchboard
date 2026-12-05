@@ -1,5 +1,5 @@
 import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, reviewOrder, triageLabel, turnOf, waitsOnQuestion } from '@switchboard/core/group';
-import type { FlowEvent, TicketBlocker } from '@switchboard/core';
+import type { FlowEvent, SourcePlugin, TicketBlocker } from '@switchboard/core';
 import { builtInSource, folderKey } from '@switchboard/core/builtInSources';
 import { waitsOnLimit } from '@switchboard/core/limit';
 import { knownLinkView } from '@switchboard/core/linkKinds';
@@ -66,7 +66,7 @@ export type RowOperatorEvent =
   | (Omit<Extract<FlowEvent, { type: 'comment' }>, 'text'> & { text?: string });
 
 /** What Delete asks before it deletes the work item (PRD R120). */
-export function deleteConfirm(item: WorkItemView, stops: boolean): { question: string; detail: string; action: string } {
+export function deleteConfirm(item: WorkItemView, stops: boolean, keys: SourceKeys): { question: string; detail: string; action: string } {
   const builtIn = builtInSource(item.ticket.source);
   const detail = [
     stops ? 'Its running session is stopped.' : null,
@@ -74,7 +74,7 @@ export function deleteConfirm(item: WorkItemView, stops: boolean): { question: s
     builtIn === null ? 'The ticket gets a new work item only when it is assigned to you again.' : builtIn.nextWorkItem,
   ];
 
-  return { question: `Delete ${shownKey(item.ticket, undefined)}?`, detail: detail.filter((text) => text !== null).join(' '), action: 'Delete' };
+  return { question: `Delete ${shownKey(item.ticket, keys)}?`, detail: detail.filter((text) => text !== null).join(' '), action: 'Delete' };
 }
 
 type ShownSession = WorkItemView['sessions'][number];
@@ -269,22 +269,36 @@ export function playbookText(entry: WorkItemView | PoolView, namespaces: Record<
   return entry.triage !== null && entry.triage.endedAt === null ? triageLabel(entry.ticket.source, namespaces) : (entry.triage?.playbook ?? '');
 }
 
-const SOURCE_LABELS: Record<string, string> = { github: 'gh' };
+/**
+ * What starts a source's ticket keys in place of its name, by source name: the declared `keyLabel` of the kind a source is named after, such as
+ * `gh` for `github` (`keyLabelsOf`).
+ */
+export type KeyLabels = Readonly<Record<string, string>>;
 
-export function sourceLabel(source: string): string {
-  return SOURCE_LABELS[source] ?? source;
+/** Each registered source kind's key label, for the source named after the kind. */
+export function keyLabelsOf(plugins: readonly Pick<SourcePlugin, 'kind' | 'keyLabel'>[]): KeyLabels {
+  return Object.fromEntries(plugins.flatMap((plugin) => (plugin.keyLabel === undefined ? [] : [[plugin.kind, plugin.keyLabel]])));
+}
+
+export function sourceLabel(source: string, labels: KeyLabels): string {
+  return labels[source] ?? source;
 }
 
 /**
  * The ticket's source and stored key, such as `gh 18941` or `gh acme/widgets-dashboard#63`. It does not change with labels, so it names
  * item windows' workspace files; rows show {@link shownKey}.
  */
-export function ticketKey(ticket: { source: string; sourceKey: string; repoRoot?: string }): string {
-  return `${sourceLabel(ticket.source)} ${ticket.sourceKey}`;
+export function ticketKey(ticket: { source: string; sourceKey: string; repoRoot?: string }, labels: KeyLabels): string {
+  return `${sourceLabel(ticket.source, labels)} ${ticket.sourceKey}`;
 }
 
-/** How rows shorten repository keys (PRD R27), from the server's snapshot. */
-export interface RepoKeys {
+/** How keys name their source, without shortening repositories' keys. */
+export interface SourceKeys {
+  labels: KeyLabels;
+}
+
+/** How rows name sources and shorten repository keys (PRD R27), from the server's snapshot. */
+export interface RepoKeys extends SourceKeys {
   /** Each source's default repository, `owner/name` in lowercase, or empty. */
   defaultRepositories: Record<string, string>;
   /** Each other repository's short name: its label, such as `dash`, else its name when no other owner's repository shares it. */
@@ -300,7 +314,7 @@ export function issueKey(source: string, repo: string, number: string, keys: Rep
   const defaultRepository = sourceOfDefaultRepository(source, repo, keys, link);
   const prefix = keys.prefixes[repo];
 
-  return defaultRepository !== undefined ? `${sourceLabel(defaultRepository)} ${number}` : prefix === undefined ? `${repo}#${number}` : `${prefix} ${number}`;
+  return defaultRepository !== undefined ? `${sourceLabel(defaultRepository, keys.labels)} ${number}` : prefix === undefined ? `${repo}#${number}` : `${prefix} ${number}`;
 }
 
 /** The source whose label {@link issueKey} names an issue by, a GitHub source, or undefined where a prefix or `owner/name` names it. */
@@ -308,8 +322,8 @@ export function sourceOfDefaultRepository(source: string, repo: string, keys: Re
   return repo === (keys.defaultRepositories[source] ?? '') ? source : link ? Object.keys(keys.defaultRepositories).find((name) => repo !== '' && keys.defaultRepositories[name] === repo) : undefined;
 }
 
-/** The ticket's key as rows show it: {@link issueKey} for another repository's issue, else {@link ticketKey}. */
-export function shownKey(ticket: { source: string; sourceKey: string; repoRoot?: string }, keys: RepoKeys | undefined): string {
+/** The ticket's key as rows show it: {@link issueKey} for another repository's issue where `keys` shorten them, else {@link ticketKey}. */
+export function shownKey(ticket: { source: string; sourceKey: string; repoRoot?: string }, keys: SourceKeys | RepoKeys): string {
   const folder = folderKey(ticket);
 
   if (folder !== null) {
@@ -318,7 +332,7 @@ export function shownKey(ticket: { source: string; sourceKey: string; repoRoot?:
 
   const qualified = /^([\w.-]+\/[\w.-]+)#(\d+)$/.exec(ticket.sourceKey);
 
-  return qualified === null || keys === undefined ? ticketKey(ticket) : issueKey(ticket.source, qualified[1]!, qualified[2]!, keys);
+  return qualified === null || !('prefixes' in keys) ? ticketKey(ticket, keys.labels) : issueKey(ticket.source, qualified[1]!, qualified[2]!, keys);
 }
 
 /**

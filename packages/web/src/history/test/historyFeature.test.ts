@@ -33,6 +33,7 @@ describe('the History feature (historyFeature.ts)', () => {
       statesHost: document.createElement('div'),
       signal: page.signal,
       row: () => row,
+      icons: () => ({}),
       scope: () => scope,
       state: () => null,
       now: () => 0,

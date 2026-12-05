@@ -226,7 +226,8 @@ Sessions call report tools through `server.js report <tool> <session> …`, as t
 ```ts
 interface SourceKind {
   label: string;                         // list header, Settings
-  icon?: SourceIcon;                     // path data and colour; a plugin without one gets the plug mark (R5)
+  icon?: SourceIcon;                     // path data, fill or outline, colour per theme and key pill colour; a plugin without one gets the plug mark (R5)
+  keyLabel?: string;                     // what keys of the source named as the kind start with, such as `gh`; that name without it
   settings: SettingsSchema<unknown>;
   describe?(options: Record<string, unknown>): SourceIdentity; // default repository, repository labels, exclusive claims; none without it
   create(name: string, settings: unknown, ports: SourcePorts): Source;

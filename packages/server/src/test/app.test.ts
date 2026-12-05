@@ -1,3 +1,4 @@
+import { zohoPlugin } from '@switchboard/zoho';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS, TEST_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -585,12 +586,12 @@ describe('createServerApp', () => {
     const states = () => (app.runtime.snapshot() as { sourceStates: unknown }).sourceStates;
     const enabled = async () => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { enabled: Record<string, boolean> }).enabled;
 
-    expect(states()).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: false }]);
+    expect(states()).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: false }]);
     // sources.adhoc holds only the ad-hoc repo root, so it is no source to turn on (PRD R3).
     expect(await enabled()).toEqual({ zoho: false });
     expect(await toggleSource(app, { name: 'adhoc', kind: 'adhoc', enabled: true })).toEqual({ status: 409, body: { error: 'settings.json has no source named adhoc.' } });
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
-    expect(states()).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: true }]);
+    expect(states()).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: true }]);
     expect(await enabled()).toEqual({ zoho: true });
     expect(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8')).toBe(text);
 
@@ -601,7 +602,7 @@ describe('createServerApp', () => {
     // The state is kept in the store, so a new server starts the source again.
     const again = await start();
 
-    expect((again.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: true }]);
+    expect((again.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: true }]);
   });
 
   it("tells an open page's Settings to read again after a toggle, and not after a refused one", async () => {

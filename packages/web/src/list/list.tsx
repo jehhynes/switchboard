@@ -4,7 +4,7 @@ import { MARK_ICONS, SPINNING_MARKS } from '@switchboard/core/group';
 import { bandOpen, rowKey } from './listState.js';
 import type { PageGroup, PageHeader, PageRow } from '@switchboard/protocol';
 import type { DragView } from './reorder.js';
-import { hasSourceLogo, SourceLogo } from './listHeader.js';
+import { SourceLogo, themeColor } from './listHeader.js';
 import type { SourceIcon } from '@switchboard/core';
 import { WindowRows } from './windowRows.js';
 import { kept } from '../shell/island.js';
@@ -67,9 +67,9 @@ function Row({ row, selected, menu, menuPoint, pillsOpen, movable, drag, index, 
   const hasMenu = row.actions.length + row.opens.length + row.links.length > 0 || row.url !== '' || row.workItemId !== null;
   // Without the browser pane a pill with a link opens it instead of the row's click (PRD R52).
   const opens = (which: string): Record<string, string> => (pillsOpen ? { 'data-action': 'open-link', 'data-row': key, 'data-link': which } : {});
-  // The key's source logo, a plugin's own or a built-in one, stands for its label, such as `gh`, which is left in for screen readers.
+  // The key's source logo stands for its label, such as `gh`, which is left in for screen readers.
   const icon = icons[row.sourceKind];
-  const number = (icon !== undefined || hasSourceLogo(row.sourceKind)) && row.ticketNumber !== undefined && row.ticket.endsWith(row.ticketNumber) ? row.ticketNumber : null;
+  const number = icon !== undefined && row.ticketNumber !== undefined && row.ticket.endsWith(row.ticketNumber) ? row.ticketNumber : null;
   // The link pills and Returned, each with an icon it shrinks to where line 2 is narrow.
   // A link's name before its badge and a space, such as `gh ` of `gh 18941`, is read with it but hidden from view, as the link's icon stands for it.
   const pills: { classes: string; glyph: string; label?: string; text: string; title: string; opens?: Record<string, string>; style?: Record<string, string> | undefined }[] = [
@@ -102,7 +102,7 @@ function Row({ row, selected, menu, menuPoint, pillsOpen, movable, drag, index, 
         <span class="row-line">
           {row.comment === null ? null : <span class="codicon comment" role="img" title={row.comment.title} aria-label="Comments">{row.comment.glyph}</span>}
           {playbook}
-          <Pill classes={`ticket source-${row.sourceKind}`} logo={<SourceLogo kind={row.sourceKind} enabled={true} icon={icon} />} {...(number === null ? {} : { label: row.ticket.slice(0, -number.length) })} text={number ?? row.ticket} title={row.url === '' ? row.ticket : `${row.ticket}\n${row.url}`} opens={row.url === '' ? {} : opens('ticket')} />
+          <Pill classes={`ticket${icon?.keyColor === undefined ? '' : ' key-color'}`} style={icon?.keyColor === undefined ? undefined : themeColor('key', icon.keyColor)} logo={<SourceLogo enabled={true} icon={icon} />} {...(number === null ? {} : { label: row.ticket.slice(0, -number.length) })} text={number ?? row.ticket} title={row.url === '' ? row.ticket : `${row.ticket}\n${row.url}`} opens={row.url === '' ? {} : opens('ticket')} />
           {pills.length === 0 ? null : (
             <span class="row-links">
               {pills.map((pill) => (
@@ -132,7 +132,7 @@ const KeptRow = kept(Row);
 const NO_ICONS: Readonly<Record<string, SourceIcon>> = {};
 const iconsOf = new WeakMap<PageHeader, Record<string, SourceIcon>>();
 
-/** The source plugins' own logos by kind, from the list header's source icons; the same object for the same header, so rows are not drawn again. */
+/** The source kinds' declared logos by kind, from the list header's source groups; the same object for the same header, so rows are not drawn again. */
 export function sourceIcons(header: PageHeader | null): Readonly<Record<string, SourceIcon>> {
   if (header === null) {
     return NO_ICONS;
@@ -174,7 +174,7 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  * and a rule that opens or closes it (`bands`, else `OPEN_BANDS`); a closed band still shows the selected row, and a search opens every band.
  `selected` is the work item whose conversation is open, or is opening, or the key of the pool ticket's row the page shows in its place (`rowKey`), and only its row is drawn selected and `aria-current`; keyboard focus,
  * hover and an open row menu never move it, and the focus shows only as the focus ring (page.css). `drag` is a drag of a Ready for review row under way (reorder.ts): the dragged row and its drop line.
- * `icons` are the source plugins' own logos by kind (`sourceIcons`), which key pills show before the built-in ones.
+ * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and colour.
  */
 export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menu: { row: string; rows: ComponentChildren; point?: { x: number; y: number } } | null = null, bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, drag: DragView | null = null, icons: Readonly<Record<string, SourceIcon>> = {}): VNode | null {
   if (groups.every((group) => group.rows.length === 0)) {

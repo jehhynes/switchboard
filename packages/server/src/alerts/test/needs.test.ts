@@ -4,6 +4,7 @@ import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { PROVIDER_LABELS, PROVIDERS } from '../../test/helpers.js';
 import { approvalOf, session as shown } from '../../test/viewFixtures.js';
 import { heldRecord } from '@switchboard/claude';
+import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 const NOW = Date.UTC(2026, 9, 7, 12);
 
@@ -89,7 +90,7 @@ function snapshot(items: WorkItemView[]): Snapshot {
     namespaces: { github: 'dev' },
     configDir: 'C:\\Users\\me\\.switchboard',
     errors: { settings: null, playbooks: [], hooks: null, sources: {} },
-    repoKeys: { defaultRepositories: {}, prefixes: {} },
+    repoKeys: { labels: BUILT_IN_KEY_LABELS, defaultRepositories: {}, prefixes: {} },
   };
 }
 

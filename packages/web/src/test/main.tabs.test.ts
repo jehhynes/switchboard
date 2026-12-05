@@ -5,7 +5,7 @@ import { html } from './html.js';
 import { CHAT_MAX, CHAT_MIN, loadMermaid, SIDE_MAX, SIDE_MIN, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import type { DiffModule } from '../diff/types.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, serverAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, GITHUB_ICON, serverAnswer, ZOHO_ICON } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page in use', () => {
@@ -925,21 +925,25 @@ describe('the page in use', () => {
 
     const wiki = { viewBox: '0 0 20 16', path: 'M0 0h20v16H0z', color: '#d33', width: 20 };
 
-    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { links, ticketNumber: '1' }), listRow(2, { sourceKind: 'forum', ticket: 'forum 4', ticketNumber: '4' }), listRow(3, { sourceKind: 'zoho', ticket: 'zoho 7', ticketNumber: '7' }), listRow(4, { sourceKind: 'wiki', ticket: 'wiki 311', ticketNumber: '311' }), listRow(5, { ticket: 'dash 63' })])], null, new Set(), false, null, new Map(), false, null, { wiki }));
+    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { links, ticketNumber: '1' }), listRow(2, { sourceKind: 'forum', ticket: 'forum 4', ticketNumber: '4' }), listRow(3, { sourceKind: 'zoho', ticket: 'zoho 7', ticketNumber: '7' }), listRow(4, { sourceKind: 'wiki', ticket: 'wiki 311', ticketNumber: '311' }), listRow(5, { ticket: 'dash 63' })])], null, new Set(), false, null, new Map(), false, null, { github: GITHUB_ICON, zoho: ZOHO_ICON, wiki }));
 
     expect([...root.querySelectorAll('[data-work-item="1"] .row-links > .pill .codicon')].map((icon) => icon.textContent)).toEqual(Array(18).fill('\u{eb15}'));
     // A key with its source's logo shows its number after it, its label hidden from view but read with it; the pill's tooltip has the whole key.
     const key = (id: number) => root.querySelector(`[data-work-item="${id}"] .pill.ticket`)!;
     const shown = (id: number) => [key(id).firstElementChild!.getAttribute('class'), key(id).querySelector('.key-label')?.textContent ?? null, key(id).querySelector('.pill-text')!.textContent, key(id).getAttribute('title')];
 
-    expect(shown(1)).toEqual(['source-logo github', 'gh ', 'gh 1', 'gh 1']);
-    expect(shown(3)).toEqual(['source-logo zoho', 'zoho ', 'zoho 7', 'zoho 7']);
-    // A plugin's own logo, in its colour, for a source such as Wiki.
-    expect(shown(4)).toEqual(['source-logo wiki custom', 'wiki ', 'wiki 311', 'wiki 311']);
+    expect(shown(1)).toEqual(['source-logo source-color', 'gh ', 'gh 1', 'gh 1']);
+    expect(shown(3)).toEqual(['source-logo source-color', 'zoho ', 'zoho 7', 'zoho 7']);
+    expect(key(3).querySelector('svg path')!.getAttribute('d')).toBe(ZOHO_ICON.path);
+    // Each kind's declared logo, in its colour and width, for a source such as Wiki.
+    expect(shown(4)).toEqual(['source-logo source-color wide', 'wiki ', 'wiki 311', 'wiki 311']);
     expect(key(4).querySelector('svg path')!.getAttribute('d')).toBe('M0 0h20v16H0z');
     // A source with no logo shows the plug and its whole key, and a key another repository's prefix starts, which the server sends no number for, shows whole.
     expect(shown(2)).toEqual(['codicon codicon-plug source-logo', null, 'forum 4', 'forum 4']);
-    expect(shown(5)).toEqual(['source-logo github', null, 'dash 63', 'dash 63']);
+    expect(shown(5)).toEqual(['source-logo source-color', null, 'dash 63', 'dash 63']);
+    // A key takes its kind's declared key colour; a kind that declares none, or no logo, leaves its key plain.
+    expect([1, 2, 3, 4].map((id) => key(id).className)).toEqual(['pill ticket key-color', 'pill ticket', 'pill ticket key-color', 'pill ticket']);
+    expect((key(3) as HTMLElement).style.getPropertyValue('--key-dark')).toBe(ZOHO_ICON.keyColor!.dark);
     // No unseen fit boxes: the list's width alone decides what shows.
     expect(root.querySelector('.row-links-box, .row-links-shown, .row-links-fit, .row-links-fit-text')).toBeNull();
   });
@@ -967,7 +971,10 @@ describe('the page in use', () => {
     }
     const groups = [listGroup('progress', [listRow(1, { links: [{ kind: 'pr', badge: '21510', label: 'PR #21510', url: 'https://x/21510', glyph: '\u{ea64}', color: null, mentioned: false }, { kind: 'url', badge: 'Design notes', label: 'Design notes', url: 'https://x/notes', glyph: '\u{eb15}', color: null, mentioned: false }], returned: 2 })])];
 
-    hello(source, { groups });
+    // The key in its kind's declared colour, as the header the server sends with each list gives it.
+    const header = { notices: [], sources: [{ kind: 'github', icon: GITHUB_ICON, enabled: true, title: '', sources: [] }], repoRoots: [], schedules: [], providers: [] };
+
+    hello(source, { groups, header });
     await flush();
     await new Promise((done) => setTimeout(done, 20));
 
@@ -979,7 +986,7 @@ describe('the page in use', () => {
     watch.observe(root.querySelector('#list')!, { subtree: true, attributes: true, childList: true, characterData: true });
     // A busy server resends the same list with every session event.
     for (let again = 0; again < 5; again++) {
-      source.emit('list', { groups });
+      source.emit('list', { groups, header });
       await flush();
       await new Promise((done) => setTimeout(done, 20));
     }
@@ -989,7 +996,7 @@ describe('the page in use', () => {
     expect(line()).toBe(first);
     // Every pill whole, its text shown: the key's number, the PR's number, the link's label and Returned's count.
     expect([...root.querySelectorAll('[data-work-item="1"] .row-line > .pill, [data-work-item="1"] .row-links > .pill')].map((pill) => [pill.className, pill.querySelector('.pill-text')!.textContent])).toEqual([
-      ['pill ticket source-github', 'gh 1'],
+      ['pill ticket key-color', 'gh 1'],
       ['pill link pr', '21510'],
       ['pill link url', 'Design notes'],
       ['pill returned', '2'],

@@ -6,6 +6,7 @@ import type { RowOperatorEvent } from '../rows.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { heldRecord } from '@switchboard/claude';
+import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 describe('pageList', () => {
   const WINDOWS = 'C:/sb/windows';
@@ -35,7 +36,7 @@ describe('pageList', () => {
 
     expect([...page7.opens, ...page7.actions].map((one) => one.label)).not.toContain('Open in terminal');
     // Its actions see the listed work item with its key; a work item no group lists has no row to act on.
-    expect(actionRowOf(projection, view, { workItemId: 1 })).toEqual({ item: own, ticket: 'gh 101', order: null });
+    expect(actionRowOf(projection, view, { workItemId: 1 })).toEqual({ item: own, ticket: 'gh 101', labels: BUILT_IN_KEY_LABELS, order: null });
     expect(actionRowOf(projection, view, { workItemId: 77 })).toBeNull();
     // Each row in the read model's group, in its order, with its ordinary playbook.
     expect(list.map((group) => group.rows.map((row) => row.workItemId))).toEqual([[], [1, 4, 5], [], []]);

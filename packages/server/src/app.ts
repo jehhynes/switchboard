@@ -10,6 +10,7 @@ import type { Contributions } from './contributions.js';
 import { Activity } from './activity.js';
 import { DoneSearch } from './read-model/doneSearch.js';
 import { readModel } from './read-model/readModel.js';
+import { keyLabelsOf } from './read-model/rows.js';
 import { windowsDir } from './access/workspaces.js';
 import { checkIssues, configOf, filePluginPaths, pluginPaths, readSettingsFile, readSettingsText, saveSettings } from './settings/config.js';
 import { PluginRegistry } from './sources/plugins.js';
@@ -119,6 +120,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     git: nodeGit,
     makeSource: (name, settings) => plugins.makeSource(name, settings, linkKinds),
     kindInfo: (kind) => plugins.kindInfo(kind),
+    keyLabels: () => keyLabelsOf(plugins.current.all()),
     now: Date.now,
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     newSessionId: () => randomUUID().slice(0, 8),
@@ -285,7 +287,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // Each window sees only its own work item (architecture.md § Window scope); views are built off the main thread and published whole.
   const scopes = new PageScopes({
     store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) },
-    windows,
   });
   const doneSearch = new DoneSearch(runtime.providers.all(), linkKinds, workActions);
   const builder = new SnapshotBuilder({
@@ -379,6 +380,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const conversation: ConversationService = new ConversationService({
     activity,
     reports: deps.reports,
+    keyLabels: () => keyLabelsOf(plugins.current.all()),
     adapters: (changed, sink) => new Map(runtime.providers.all().map(([id, kind]) => [id, kind.conversation({
       store,
       changed,

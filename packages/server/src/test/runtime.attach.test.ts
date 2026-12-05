@@ -31,6 +31,7 @@ import { T0, home, config, fail, deferred, FakeCodex, setup, fakeRunner, attach 
 import { busyWith, until } from './helpers.js';
 import { Paused } from '../activity.js';
 import { heldRecord } from '@switchboard/claude';
+import { BUILT_IN_KEY_LABELS } from './sourcePlugins.js';
 
 describe('Code Mode sessions (PRD R93-R95)', () => {
   describe('attach (PRD R95)', () => {
@@ -492,7 +493,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       endIt(context);
       context.store.sessions.updateSession('s1', { lastTree: tree });
       expect(shown().leftovers).toBeUndefined();
-      const row = () => ({ item: shown(), order: null, ticket: shownKey(shown().ticket, undefined) });
+      const row = () => ({ item: shown(), order: null, labels: BUILT_IN_KEY_LABELS, ticket: shownKey(shown().ticket, { labels: BUILT_IN_KEY_LABELS }) });
 
       expect(offersOn(WORK_ACTIONS, row()).map((offer) => offer.label)).not.toContain('Stop session');
 

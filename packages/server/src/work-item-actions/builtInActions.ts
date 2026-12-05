@@ -220,7 +220,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       const session = item === null ? null : activeSession(item);
       const heldStart = session?.state === 'starting' && session.view.held;
 
-      return item === null || (session?.state === 'starting' && !heldStart) ? null : { label: 'Delete', icon: 'trash', group: 'asking', form: form({ ...deleteConfirm(item, heldStart || isStoppableSession(session)), danger: true }) };
+      return item === null || (session?.state === 'starting' && !heldStart) ? null : { label: 'Delete', icon: 'trash', group: 'asking', form: form({ ...deleteConfirm(item, heldStart || isStoppableSession(session), { labels: 'item' in row ? row.labels : {} }), danger: true }) };
     },
     onItem('delete'),
   ),

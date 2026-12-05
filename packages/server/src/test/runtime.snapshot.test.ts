@@ -426,7 +426,8 @@ describe('Runtime', () => {
       personal: { ...settings.sources['github']!, options: { repo: 'work-login/switchboard' }, identity: describeGithub({ repo: 'work-login/switchboard' }) },
     };
 
-    expect(repoKeysOf(settings, { github: ['acme/widgets', 'acme/widgets-test', 'alice/tools'], personal: ['work-login/switchboard', 'bob/tools'] })).toEqual({
+    expect(repoKeysOf(settings, { github: ['acme/widgets', 'acme/widgets-test', 'alice/tools'], personal: ['work-login/switchboard', 'bob/tools'] }, { github: 'gh' })).toEqual({
+      labels: { github: 'gh' },
       defaultRepositories: { github: 'acme/widgets', personal: 'work-login/switchboard' },
       prefixes: { 'acme/widgets-dashboard': 'dash', 'acme/widgets': 'widgets', 'acme/widgets-test': 'widgets-test', 'work-login/switchboard': 'switchboard' },
     });

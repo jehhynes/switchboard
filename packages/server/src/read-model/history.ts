@@ -12,6 +12,7 @@ import type { Registry } from '@switchboard/core/registry';
 import type { ReportTool } from '@switchboard/core/reports';
 import { timeAt } from '@switchboard/core/time';
 import { shownKey } from './rows.js';
+import type { KeyLabels } from './rows.js';
 
 /** The start of the outcome detail a done report waiting for the second read logged before its done check was a record (PRD R10), and its words. */
 const UNCONFIRMED_STORED = 'Waiting to read the ticket again';
@@ -395,6 +396,7 @@ class Builder {
     readonly history: TicketHistory,
     readonly reports: Registry<ReportTool>,
     readonly providers: HistoryProviders,
+    readonly labels: KeyLabels,
   ) {
     for (const item of history.workItems) {
       for (const session of item.sessions) {
@@ -888,7 +890,7 @@ class Builder {
       reports: this.reports,
       session: { name: this.sessionName(event.sessionId), mode: this.sessionMode(event.sessionId), continues: this.limitContinues(event.sessionId) },
       sessions: { name: (sessionId) => this.sessionName(sessionId), waitsOn: (sessionId, detail) => this.waitsOn(sessionId, detail), continues: (sessionId) => this.limitContinues(sessionId) },
-      key: (ticket) => shownKey(ticket, undefined),
+      key: (ticket) => shownKey(ticket, { labels: this.labels }),
     });
 
     if (line === undefined) return undefined;
@@ -1022,9 +1024,12 @@ function sessionTime(sessions: readonly Session[], now: number): number {
   return sessions.reduce((total, session) => total + (session.endedAt ?? now) - session.startedAt, 0);
 }
 
-/** The page model of a ticket's History (PRD R59): a header, then a section per work item, newest first, and one for the ticket. */
-export function historyView(history: TicketHistory, now: number, providers: HistoryProviders, reports: Registry<ReportTool> = reportTools()): HistoryView {
-  const builder = new Builder(history, reports, providers);
+/**
+ * The page model of a ticket's History (PRD R59): a header, then a section per work item, newest first, and one for the ticket; `labels` name
+ * the sources in its keys.
+ */
+export function historyView(history: TicketHistory, now: number, providers: HistoryProviders, labels: KeyLabels, reports: Registry<ReportTool> = reportTools()): HistoryView {
+  const builder = new Builder(history, reports, providers, labels);
   const { ticket } = history;
   const items = new Set(history.workItems.map((item) => item.id));
   const byItem = new Map<number | null, Entry[]>();
@@ -1121,7 +1126,7 @@ export function historyView(history: TicketHistory, now: number, providers: Hist
   links.push(...history.links.map((link) => targetLink(link.label, link.target)));
 
   return {
-    key: shownKey(ticket, undefined),
+    key: shownKey(ticket, { labels }),
     title: oneLine(ticket.title),
     url: ticket.url,
     repo: ticket.repoRoot === null || ticket.repoRoot === undefined || ticket.repoRoot === '' ? null : (ticket.repoRoot.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1) ?? null),

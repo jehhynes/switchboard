@@ -25,7 +25,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>) {
   for (const one of [first,second]) {
     store.work.insertTicket(one.ticket as never); store.work.insertWorkItem({ticketId:one.ticketId,playbook:null,status:'running',createdAt:1_000} as never); store.sessions.insertSession(one.sessions[0]!);
   }
-  const scopes=new PageScopes({store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) },windows:'C:/sb/windows',newKey:()=>`key-${++keys}`});
+  const scopes=new PageScopes({store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) },newKey:()=>`key-${++keys}`});
   scopes.update(snapshot([first,second]));
   const key=scopes.openPage();
   const other=scopes.openPage();

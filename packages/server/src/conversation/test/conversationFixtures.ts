@@ -28,6 +28,7 @@ import { migrated } from '../../test/migrated.js';
 import { claudeService } from '../../test/claudeService.js';
 import type { ClaudeServiceDeps } from '../../test/claudeService.js';
 import { heldRecord } from '@switchboard/claude';
+import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 export let dir: string;
 
@@ -47,8 +48,8 @@ export function world() {
   const done = item(1, { status: 'done', worktree: worktree('D:/w12'), sessions: [session({ id: 's1', workItemId: 1, cwd: 'D:/w12', state: 'ended' })] });
   const current = item(2, { ticketId: 1, ticket: { ...done.ticket }, worktree: worktree('D:/w12'), status: 'blocked', sessions: [session({ id: 's2', workItemId: 2, cwd: 'D:/w12', providerRecord: heldRecord(true), nativeSessionId: 'n2' })] });
   const other = item(3, { worktree: worktree('D:/w3'), sessions: [session({ id: 's3', workItemId: 3, cwd: 'D:/w3', providerRecord: heldRecord(true), nativeSessionId: 'n3' })] });
-  const file = windowOf(current, WINDOWS)!.file!;
-  const otherFile = windowOf(other, WINDOWS)!.file!;
+  const file = windowOf(current, WINDOWS, BUILT_IN_KEY_LABELS)!.file!;
+  const otherFile = windowOf(other, WINDOWS, BUILT_IN_KEY_LABELS)!.file!;
 
   return { done, current, other, file, otherFile, view: snapshot([done, current, other]) };
 }
@@ -149,7 +150,7 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ClaudeServiceDep
   const store = migrated.open();
   const view = world();
   let keys = 0;
-  const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });
+  const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
   const projects = join(dir, 'projects');
   const logs: string[] = [];
   let id = 0;

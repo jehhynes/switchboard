@@ -3,11 +3,13 @@ import { Store } from '@switchboard/core';
 import type { SnapshotInputs } from '../snapshot.js';
 import { PROVIDERS } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';
+import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 export const T0 = Date.UTC(2026, 10, 19, 12);
 
 export const inputs = (): SnapshotInputs => ({
   settings: DEFAULT_SETTINGS,
+  keyLabels: BUILT_IN_KEY_LABELS,
   playbooks: [],
   settingsError: null,
   playbookErrors: [],

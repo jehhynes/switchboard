@@ -39,6 +39,7 @@ import { claudeService } from '../../test/claudeService.js';
 import type { ClaudeServiceDeps } from '../../test/claudeService.js';
 import { heldRecord } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
+import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 describe('ConversationService artifacts', () => {
   /** World 2 and 3 as in `world`, with their sessions in this test's folder, so their artifact folders are real. */
@@ -48,10 +49,10 @@ describe('ConversationService artifacts', () => {
     const done = item(1, { status: 'done', worktree: worktree(w12), sessions: [session({ id: 's1', workItemId: 1, cwd: w12, state: 'ended' })] });
     const current = item(2, { ticketId: 1, ticket: { ...done.ticket }, worktree: worktree(w12), status: 'blocked', sessions: [session({ id: 's2', workItemId: 2, cwd: w12, providerRecord: heldRecord(true), nativeSessionId: 'n2' })] });
     const other = item(3, { worktree: worktree(w3), sessions: [session({ id: 's3', workItemId: 3, cwd: w3, providerRecord: heldRecord(true), nativeSessionId: 'n3' })] });
-    const view = { done, current, other, file: windowOf(current, WINDOWS)!.file!, otherFile: windowOf(other, WINDOWS)!.file!, view: snapshot([done, current, other]) };
+    const view = { done, current, other, file: windowOf(current, WINDOWS, BUILT_IN_KEY_LABELS)!.file!, otherFile: windowOf(other, WINDOWS, BUILT_IN_KEY_LABELS)!.file!, view: snapshot([done, current, other]) };
     const store = migrated.open();
     let keys = 0;
-    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
     const held = new FakeHeld();
     const logged: string[] = [];
     const tagged: Array<[string, string]> = [];
@@ -309,7 +310,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const store = migrated.open();
     const view = world();
     let keys = 0;
-    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
     const held = new FakeHeld();
     const focus: Array<[string, boolean]> = [];
     let id = 0;
@@ -795,7 +796,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     let signIn: string | null = 'sign-in';
     const store = migrated.open();
     const view = world();
-    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => 'pk' });
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => 'pk' });
     const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,

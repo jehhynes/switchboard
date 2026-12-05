@@ -5,7 +5,7 @@ import type { HistoryHead, HistoryOpen } from '../history.js';
 import { html } from '../../test/html.js';
 import type { HistoryCategory, HistoryEntry, HistoryView, PageGroup, PageRow, StateView } from '@switchboard/protocol';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
-import { resizeTo, serverAnswer } from '../../test/pageFixtures.js';
+import { GITHUB_ICON, resizeTo, serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
@@ -70,7 +70,7 @@ const view = (patch: Partial<HistoryView> = {}): HistoryView => ({
 });
 const open = (patch: Partial<HistoryOpen> = {}): HistoryOpen => ({ ticketId: 77, key: 'gh 77', view: view(), categories: CATEGORIES, error: null, ui: { ...EMPTY_HISTORY_UI }, ...patch });
 
-const HEAD: HistoryHead = { key: 'gh 77', title: 'Inbox badge from the row', sourceKind: 'github', playbook: 'dev:build', status: 'Running', needsYou: null, workItemId: 1, sessionId: 's1' };
+const HEAD: HistoryHead = { key: 'gh 77', title: 'Inbox badge from the row', sourceKind: 'github', sourceIcon: GITHUB_ICON, playbook: 'dev:build', status: 'Running', needsYou: null, workItemId: 1, sessionId: 's1' };
 const pinned = (patch: Partial<StateView> = {}): StateView => ({ id: 'st-1', sessionId: 's1', at: T0 - 4 * MINUTE, headline: '2/5 fixing tests', body: 'Two **left**.', stale: null, unread: true, shortId: 'abc12345', endedAt: null, ...patch });
 const draw = (o: HistoryOpen | null, state: StateView | null = null, head: Partial<HistoryHead> = {}, now = T0 + 25 * 60 * MINUTE, local = true): HTMLElement => {
   const root = document.createElement('div');
@@ -93,7 +93,7 @@ describe("the page's History (architecture.md § Web page)", () => {
     expect(root.querySelector('.hist-head')!.compareDocumentPosition(root.querySelector('.hist-now')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(texts(root, 'h2 .hist-group-title')).toEqual(['dev:build', 'Ticket']);
     expect(root.querySelector('.hist-key')?.textContent).toBe('gh 77');
-    expect(root.querySelector('.hist-key svg.source-logo.github')).not.toBeNull();
+    expect(root.querySelector('.hist-key svg.source-logo.source-color path')?.getAttribute('d')).toBe(GITHUB_ICON.path);
     expect(root.querySelector('.hist-repo')?.textContent).toBe('r');
     expect(texts(root, '.hist-meta > *')).toEqual(['Running', 'dev:build', 'Yours since 2026-10-07 09:00']);
     expect(root.querySelector('.hist-head-links button.hist-link')?.getAttribute('data-url')).toBe('https://github.com/o/r/issues/77');

@@ -1,6 +1,7 @@
 // The web page's History tab (architecture.md § Web page): the ticket's head, the session's state pinned at the head of one timeline, and the
 // ticket's activity with every state a session wrote (PRD R59, R98), from the views the server builds, drawn by the page's own code.
 import type { VNode } from 'preact';
+import type { SourceIcon } from '@switchboard/core';
 import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, HistoryView, PageRow, StateView } from '@switchboard/protocol';
 import { fullTime } from '../shell/formatTime.js';
 import { stripQuestionMarkup } from '../conversation/questionDisplay.js';
@@ -53,6 +54,8 @@ export interface HistoryHead {
   key: string;
   title: string;
   sourceKind: string | null;
+  /** The source kind's declared logo, undefined where it declares none. */
+  sourceIcon: SourceIcon | undefined;
   playbook: string | null;
   status: string | null;
   needsYou: string | null;
@@ -668,7 +671,7 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
       <header class="hist-head">
         <div class="hist-head-top">
           <span class="hist-key">
-            {head.sourceKind === null ? null : <SourceLogo kind={head.sourceKind} enabled={true} />}
+            {head.sourceKind === null ? null : <SourceLogo icon={head.sourceIcon} enabled={true} />}
             {key}
           </span>
           {view?.repo == null ? null : <span class="hist-repo">{view.repo}</span>}

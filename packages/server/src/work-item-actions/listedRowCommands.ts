@@ -16,7 +16,7 @@ import type { RowControl } from '@switchboard/core/rowRoutes';
 
 interface ListedRowCommandsDeps {
   pageScopes: RowCommandsDeps['pageScopes'];
-  views(): { model: Pick<ReadModel, 'groups'>; snapshot: Pick<Snapshot, 'workItems' | 'pool'> };
+  views(): { model: Pick<ReadModel, 'groups'>; snapshot: Pick<Snapshot, 'workItems' | 'pool' | 'repoKeys'> };
   workActions: WorkActions;
   send(event: FlowEvent): string | null;
   launch: Pick<Launcher, 'openCode' | 'openUrl'>;
@@ -58,7 +58,7 @@ export function listedRowCommands({ pageScopes, views, workActions, send, launch
     async rowCommand(workItemId) {
       const { model, snapshot } = views();
       const item = listedRow(model, { workItemId }) === null ? undefined : snapshot.workItems.find((one) => one.id === workItemId);
-      const window = item === undefined ? null : windowOf(item, windows);
+      const window = item === undefined ? null : windowOf(item, windows, snapshot.repoKeys.labels);
 
       if (item === undefined || window?.file == null) {
         return item === undefined ? 'This work item is no longer in the list.' : 'This work item can no longer do that.';

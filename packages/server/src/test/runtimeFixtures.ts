@@ -1,3 +1,4 @@
+import { BUILT_IN_KEY_LABELS } from './sourcePlugins.js';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -434,6 +435,7 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
       exec: cli.exec,
       git: cli.git,
       makeSource: (name, settings) => (named[name] !== undefined ? { source: named[name] } : settings.kind === 'github' ? { source: Object.assign(source, { defaultRepository: String(settings.options['repo']).toLowerCase() }) } : null),
+      keyLabels: () => BUILT_IN_KEY_LABELS,
       now: clock,
       sleep: (ms) => {
         if (ms === REPORT_CHECK_MS) return late.promise;
@@ -504,7 +506,7 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
   const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
     activity: context.activity,
     store,
-    pageScopes: new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: join(home, 'windows'), newKey: () => 'k' }),
+    pageScopes: new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => 'k' }),
     projectsDir: join(home, 'projects'),
     claudeConfig: join(home, '.claude.json'),
     screen: async () => null,

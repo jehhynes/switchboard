@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { FlowEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 import { MESSAGES, MIGRATIONS, Store, handle, parsePlaybook, providerValues, reportTools } from '@switchboard/core';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
@@ -64,7 +65,7 @@ class Run {
       const history = JSON.parse(JSON.stringify(this.store.ticketHistory(id))) as TicketHistory;
 
       // The log began when the store was created, at the real time.
-      views.push({ ...historyView(history, this.now, HISTORY_PROVIDERS), recordedSince: null });
+      views.push({ ...historyView(history, this.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS), recordedSince: null });
     }
 
     return views;
@@ -474,7 +475,7 @@ function upgradedViews(histories: RecordedHistory[], now: number): HistoryView[]
         const upgraded = store.ticketHistory(ticket.id)!;
         const sessions = new Map(upgraded.workItems.map((item) => [item.id, item.sessions]));
         const workItems = history.workItems.map((item) => ({ ...item, sessions: sessions.get(item.id)! }));
-        return historyView({ ...history, workItems, ticket: { ...ticket, claimKey: upgraded.ticket.claimKey ?? null }, events: upgraded.events }, now, HISTORY_PROVIDERS);
+        return historyView({ ...history, workItems, ticket: { ...ticket, claimKey: upgraded.ticket.claimKey ?? null }, events: upgraded.events }, now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS);
       });
     } finally {
       store.close();

@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { PAGE_ASSETS } from '../dist/index.js';
 import { launchBrowser, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
 import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
+import { GITHUB_ICON } from './source-icons.mjs';
 
 const SIZES = [
   { name: 'desktop', width: 1280, height: 900, scale: 1, mobile: false },
@@ -58,6 +59,8 @@ const replies = ${JSON.stringify(REPLIES)};
 const primary = ${JSON.stringify(PRIMARY)};
 const row = { workItemId: 1, ticketId: 1, title: 'Fix it', priority: null, time: null, ticket: 'gh 1', sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: null };
 const groups = [{ key: 'progress', title: 'In progress', glyph: '\u{ea70}', empty: null, rows: [row] }];
+// The list header's one source, whose kind's logo the key shows.
+const header = { notices: [], sources: [{ kind: 'github', label: 'GitHub', icon: ${JSON.stringify(GITHUB_ICON)}, enabled: true, title: 'GitHub', sources: [{ name: 'github', enabled: true }] }], repoRoots: [], schedules: [], providers: [] };
 const scope = { kind: 'page', key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
 const session = { id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null };
 const items = replies.flatMap((reply, i) => [
@@ -66,7 +69,7 @@ const items = replies.flatMap((reply, i) => [
 ]);
 history.replaceState(null, '', location.search + '#w=1');
 class FakeSource {
-  constructor() { this.listeners = {}; window.fakeSource = this; setTimeout(() => this.emit('hello', { key: 'pk', groups, scope, sessions: [session], items, more: false, state: null, artifacts: [], unread: 0, settings: { foldReplyDetails: true } }), 20); }
+  constructor() { this.listeners = {}; window.fakeSource = this; setTimeout(() => this.emit('hello', { key: 'pk', groups, header, scope, sessions: [session], items, more: false, state: null, artifacts: [], unread: 0, settings: { foldReplyDetails: true } }), 20); }
   addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
   removeEventListener() {}
   close() {}

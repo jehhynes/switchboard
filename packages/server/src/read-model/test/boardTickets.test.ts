@@ -5,6 +5,7 @@ import type { PoolView, Snapshot, WorkItemView } from '../../read-model/snapshot
 import type { ShownSession } from '../snapshot.js';
 import { session as shown } from '../../test/viewFixtures.js';
 import { PROVIDER_LABELS, PROVIDERS } from '../../test/helpers.js';
+import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 function ticket(id: number, source: string, url: string, snoozed = false): Ticket {
   return { id, source, sourceKey: String(id), ref: `#${id}`, number: String(id), repo: '', sourceId: null, title: `t${id}`, url, assigned: true, pool: false, snoozed, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '', adhocKey: null, blockers: [] };
@@ -27,7 +28,7 @@ function triage(playbook: string | null, endedAt: number | null, error: string |
 }
 
 function snapshot(workItems: WorkItemView[], pool: PoolView[], sources: string[]): Snapshot {
-  return { workItems, pool, playbooks: [], repoRoots: [], schedules: [], sources, sourceStates: [], namespaces: { github: 'dev', zoho: 'support' }, configDir: '', errors: { settings: null, playbooks: [], hooks: null, sources: {} }, providers: PROVIDERS, repoKeys: { defaultRepositories: {}, prefixes: {} } };
+  return { workItems, pool, playbooks: [], repoRoots: [], schedules: [], sources, sourceStates: [], namespaces: { github: 'dev', zoho: 'support' }, configDir: '', errors: { settings: null, playbooks: [], hooks: null, sources: {} }, providers: PROVIDERS, repoKeys: { labels: BUILT_IN_KEY_LABELS, defaultRepositories: {}, prefixes: {} } };
 }
 
 const issue = (n: number) => `https://github.com/o/r/issues/${n}`;

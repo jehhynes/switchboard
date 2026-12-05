@@ -1,9 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { SourceIcon } from '@switchboard/core';
 import { PROVIDER_SETTINGS } from '../settings/test/providerSettings.js';
 import type { ArtifactView, FormField, MessageView, PageForm, PageGroup, PageRow, ReplyView, SessionView } from '@switchboard/protocol';
 
 /** The server's provider descriptors, with stub marks. */
+/** Source kinds' logos as the server sends them in the header: a filled one with a key colour for each theme, and an outline in one colour. */
+export const GITHUB_ICON: SourceIcon = { viewBox: '0 0 24 24', path: 'M12 0a12 12 0 1 0 0 24Z', color: { dark: '#f0f6fc', light: '#1f2328' }, keyColor: { dark: '#f0f6fc', light: '#1f2328' } };
+export const ZOHO_ICON: SourceIcon = { viewBox: '11 2 28 35', path: 'M12 36 L15 18 L29.5 16Z', color: { dark: '#089949', light: '#07803c' }, outline: true, keyColor: { dark: '#089949', light: '#07803c' } };
+
 export const PROVIDERS = [
   { id: 'claude', label: 'Claude', icon: 'M1 1h22v22H1z' },
   { id: 'codex', label: 'Codex', icon: 'M2 2h20v20H2z' },

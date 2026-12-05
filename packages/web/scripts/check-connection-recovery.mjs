@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { launchBrowser, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
 import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
 import { checkWait } from './check-wait.mjs';
+import { GITHUB_ICON } from './source-icons.mjs';
 
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const shots = arg('--shots');
@@ -32,6 +33,8 @@ const now = Date.now();
 const row = (id, title) => ({ workItemId: id, ticketId: id, title, priority: null, time: null, ticket: 'gh ' + id, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: null });
 const titles = ['Fix the login redirect', 'Add the export button', 'Tidy the settings page'];
 const groups = [{ key: 'progress', title: 'In progress', glyph: '\u{ea70}', empty: null, rows: titles.map((title, index) => row(index + 1, title)) }];
+// The list header's one source, whose kind's logo the keys show.
+const header = { notices: [], sources: [{ kind: 'github', label: 'GitHub', icon: GITHUB_ICON, enabled: true, title: 'GitHub', sources: [{ name: 'github', enabled: true }] }], repoRoots: [], schedules: [], providers: [] };
 const scopeOf = (id) => ({ kind: 'page', key: 'k', folder: 'D:/w', title: titles[id - 1], scopeGen: id, workItem: { workItemId: id, title: titles[id - 1], sessionId: 's' + id, state: 'idle', conversation: 'full', unread: 0 }, workItemId: id, cwd: 'D:/w', sessionId: 's' + id });
 const session = (id) => ({ id: 's' + id, title: 'Task session', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null });
 const items = (id) => Array.from({ length: 30 }, (_, i) => [
@@ -57,7 +60,7 @@ let streamsOpened = 0;
 /** The scope the last select opened, which a read answers for. */
 let scopeGen = 0;
 const write = (res, type, data) => res.write('event: ' + type + '\ndata: ' + JSON.stringify({ type, ...data }) + '\n\n');
-const hello = (res, id) => write(res, 'hello', { key: res.key, groups, scope: id === null ? null : scopeOf(id), sessions: id === null ? [] : [session(id)], items: id === null ? [] : items(id), more: false, state: null, artifacts: [], unread: 0 });
+const hello = (res, id) => write(res, 'hello', { key: res.key, groups, header, scope: id === null ? null : scopeOf(id), sessions: id === null ? [] : [session(id)], items: id === null ? [] : items(id), more: false, state: null, artifacts: [], unread: 0 });
 const assetOf = (name) => Object.values(PAGE_ASSETS).find((one) => one.hashed === name) ?? (PAGE_ASSETS[name]?.hashed === undefined ? PAGE_ASSETS[name] : undefined);
 const httpServer = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Session, WorkItem } from '@switchboard/core';
 import { REFUSAL } from '@switchboard/core/route';
 import type { RefusalCode } from '@switchboard/core/route';
-import { windowOf } from './workspaces.js';
+import { windowFolders } from './workspaces.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 
 /** Why the server refuses a page key that no connected page holds, as after the page's stream ended or the server restarted (403). */
@@ -87,8 +87,6 @@ export interface PageScopesDeps {
     ticket(id: number): { title: string; repoRoot: string } | null;
     sessionsFor(workItemId: number): Array<Pick<Session, 'id' | 'cwd'>>;
   };
-  /** The folder of the work items' workspace files. */
-  windows: string;
   newKey?(): string;
 }
 
@@ -176,7 +174,7 @@ export class PageScopes {
     const shown = this.#snapshot?.workItems.find((one) => one.id === id);
 
     page.title = ticket?.title ?? page.title;
-    page.folder = (shown === undefined ? null : (windowOf(shown, this.deps.windows)?.folders[0] ?? null)) ?? ticket?.repoRoot ?? null;
+    page.folder = (shown === undefined ? null : (windowFolders(shown)?.[0] ?? null)) ?? ticket?.repoRoot ?? null;
   }
 
   /**

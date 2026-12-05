@@ -22,6 +22,7 @@ import { SessionStarts } from './sessions/sessionStarts.js';
 import { sessionOpsOf } from './sessions/sessionOps.js';
 import { buildSnapshot } from './read-model/snapshot.js';
 import type { Snapshot, SnapshotInputs } from './read-model/snapshot.js';
+import type { KeyLabels } from './read-model/rows.js';
 import { SourcesService } from './sources/service.js';
 import { TriageRunner } from './triage/triageRunner.js';
 
@@ -47,6 +48,8 @@ export interface RuntimeDeps {
   makeSource(name: string, settings: SourceSettings): { source: Source } | { error: string } | null;
   /** The source kind's plugin label; undefined for a kind with no plugin. */
   kindInfo?(kind: string): { label: string; icon?: SourceIcon } | undefined;
+  /** The registered source kinds' key labels (`keyLabelsOf`); none without it. */
+  keyLabels?(): KeyLabels;
   now(): number;
   sleep(ms: number): Promise<void>;
   newSessionId(): string;
@@ -267,6 +270,7 @@ export class Runtime {
       guarded: this.held.guarded(),
       ...this.hooks.errors(),
       kinds: Object.fromEntries(Object.values(settings.sources).map(({ kind }) => [kind, this.deps.kindInfo?.(kind) ?? { label: kind }])),
+      keyLabels: this.deps.keyLabels?.() ?? {},
       providers: this.providers.all().map(providerDescriptor),
       now: this.deps.now(),
       configDir: this.deps.configDir,

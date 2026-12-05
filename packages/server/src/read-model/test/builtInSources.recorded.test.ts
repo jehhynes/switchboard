@@ -12,6 +12,7 @@ import { windowOf } from '../../access/workspaces.js';
 import { inputs } from './snapshotFixtures.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
+import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 // The tickets of Switchboard's built-in sources, prompts (the ad-hoc source) and schedules, as rows, History, VS Code workspace names and
 // rendered prompts show them (PRD R6, R68, R81, R82, R83, R122, R126). Recorded before the built-in sources left `settings.sources`, so each
@@ -140,14 +141,14 @@ describe("built-in sources' tickets", () => {
       const history = JSON.parse(JSON.stringify(run.store.ticketHistory(ticket.id))) as TicketHistory;
 
       // The log began when the store was created, at the real time.
-      histories.push({ ...historyView(history, run.now, HISTORY_PROVIDERS), recordedSince: null });
+      histories.push({ ...historyView(history, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS), recordedSince: null });
     }
 
     const recorded = {
       tickets: tickets.map(({ id, source, sourceKey, ref, sourceId, adhocKey, repoRoot }) => ({ id, source, sourceKey, ref, sourceId, adhocKey, repoRoot })),
       repoRoots: snapshot.repoRoots,
       sourceStates: snapshot.sourceStates,
-      windows: snapshot.workItems.map((item) => ({ workItemId: item.id, window: windowOf(item, WINDOWS)?.name ?? null })),
+      windows: snapshot.workItems.map((item) => ({ workItemId: item.id, window: windowOf(item, WINDOWS, BUILT_IN_KEY_LABELS)?.name ?? null })),
       prompts: snapshot.workItems.map((item) => ({ workItemId: item.id, taskPrompt: run.store.work.workItem(item.id)!.taskPrompt })),
       histories,
     };

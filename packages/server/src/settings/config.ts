@@ -124,7 +124,8 @@ export function checkSources(settings: Settings, recorded: Readonly<Record<strin
   const sources: Record<string, SourceSettings> = {};
   const claims = new Map<string, string>();
   const labels = new Map<string, string>();
-  const names = new Set([...Object.keys(settings.sources), 'gh', ...BUILT_IN_SOURCES]);
+  // A key label, such as `gh`, starts its kind's keys, so no repository label may take one.
+  const names = new Set([...Object.keys(settings.sources), ...plugins.all().flatMap((plugin) => plugin.keyLabel ?? []), ...BUILT_IN_SOURCES]);
 
   for (const [name, source] of Object.entries(settings.sources)) {
     const path = `sources.${name}`;

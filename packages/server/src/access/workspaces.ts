@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { adhocIdentity, switchboardFolderOf } from '@switchboard/core';
 import { ticketKey } from '../read-model/rows.js';
+import type { KeyLabels } from '../read-model/rows.js';
 import type { WorkItemView } from '../read-model/snapshot.js';
 
 /**
@@ -67,24 +68,37 @@ export function writeWorkspaceFile(window: CodeWindow, written: Map<string, stri
  * The work item's window: the latest session's folder first, else the worktree, with the worktree second when the session ran
  * elsewhere; null with neither. The name is the ticket key, the first folder's name when that folder is not the worktree, and a hash of the first folder.
  */
-export function windowOf(item: WorkItemView, windows: string): CodeWindow | null {
-  const latest = item.sessions.at(-1);
-  const first = latest?.cwd ?? item.worktree?.path ?? null;
+export function windowOf(item: WorkItemView, windows: string, labels: KeyLabels): CodeWindow | null {
+  const folders = windowFolders(item);
+
+  if (folders === null) {
+    return null;
+  }
+
+  const first = folders[0]!;
+  const worktree = item.worktree?.path ?? null;
+  const inWorktree = worktree !== null && samePath(first, worktree);
+  // The hash names the first folder, so a window's first folder never changes: another folder, or a moved worktree, gets another window.
+  const hash = createHash('sha256').update(normalPath(first)).digest('hex').slice(0, 6);
+  // A ticket a ticket report moved keeps its ad-hoc name, so its open window is still found (PRD R83).
+  const named = ticketKey(item.ticket.adhocKey === null ? item.ticket : adhocIdentity(item.ticket.adhocKey), labels);
+  const key = `${named.replace(' ', '-')}${inWorktree ? '' : `-${folderName(first)}`}-${hash}`;
+  const name = key.replace(/[^A-Za-z0-9._-]+/g, '-');
+
+  return { name, title: item.ticket.title, folders, file: join(windows, `${name}.code-workspace`) };
+}
+
+/** The work item's window's folders (`windowOf`): the latest session's folder first, else the worktree, with the worktree second when the session ran elsewhere; null with neither. */
+export function windowFolders(item: WorkItemView): string[] | null {
+  const first = item.sessions.at(-1)?.cwd ?? item.worktree?.path ?? null;
 
   if (first === null || first === '') {
     return null;
   }
 
   const worktree = item.worktree?.path ?? null;
-  const inWorktree = worktree !== null && samePath(first, worktree);
-  // The hash names the first folder, so a window's first folder never changes: another folder, or a moved worktree, gets another window.
-  const hash = createHash('sha256').update(normalPath(first)).digest('hex').slice(0, 6);
-  // A ticket a ticket report moved keeps its ad-hoc name, so its open window is still found (PRD R83).
-  const named = ticketKey(item.ticket.adhocKey === null ? item.ticket : adhocIdentity(item.ticket.adhocKey));
-  const key = `${named.replace(' ', '-')}${inWorktree ? '' : `-${folderName(first)}`}-${hash}`;
-  const name = key.replace(/[^A-Za-z0-9._-]+/g, '-');
 
-  return { name, title: item.ticket.title, folders: worktree === null || inWorktree ? [first] : [first, worktree], file: join(windows, `${name}.code-workspace`) };
+  return worktree === null || samePath(first, worktree) ? [first] : [first, worktree];
 }
 
 function normalPath(path: string): string {

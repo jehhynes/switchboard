@@ -29,19 +29,20 @@ import { offersOn, runAction } from '../../work-item-actions/workActions.js';
 import type { ActionRow } from '../../work-item-actions/workActions.js';
 import { item, NOW, pool, session, snapshot, triage } from '../../test/viewFixtures.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
+import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 import { heldRecord } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
 
 describe('ad hoc key', () => {
   it('shows the folder name before the stored sequence', () => {
-    expect(shownKey({ source: 'adhoc', sourceKey: '12', repoRoot: 'D:/git/switchboard/' }, undefined)).toBe('switchboard 12');
-    expect(shownKey({ source: 'adhoc', sourceKey: '13', repoRoot: 'D:\\git\\support' }, undefined)).toBe('support 13');
+    expect(shownKey({ source: 'adhoc', sourceKey: '12', repoRoot: 'D:/git/switchboard/' }, { labels: BUILT_IN_KEY_LABELS })).toBe('switchboard 12');
+    expect(shownKey({ source: 'adhoc', sourceKey: '13', repoRoot: 'D:\\git\\support' }, { labels: BUILT_IN_KEY_LABELS })).toBe('support 13');
   });
 });
 
 describe('shownNumber', () => {
   it("drops only the source's own label from the shown key, never another repository's prefix or an ad hoc folder", () => {
-    const keys = { defaultRepositories: { github: 'o/r' }, prefixes: { 'acme/dash': 'dash' } };
+    const keys = { labels: BUILT_IN_KEY_LABELS, defaultRepositories: { github: 'o/r' }, prefixes: { 'acme/dash': 'dash' } };
 
     expect(shownNumber({ source: 'github', sourceKey: '18941' }, keys)).toBe('18941');
     expect(shownNumber({ source: 'github', sourceKey: 'o/r#5' }, keys)).toBe('5');
@@ -51,7 +52,7 @@ describe('shownNumber', () => {
     expect(shownNumber({ source: 'github', sourceKey: 'acme/other#63' }, keys)).toBeNull();
     expect(shownNumber({ source: 'adhoc', sourceKey: '12', repoRoot: 'D:/git/switchboard/' }, undefined)).toBeNull();
     // Another repository whose prefix is the source's label keeps its key whole.
-    const clash = { defaultRepositories: { github: 'o/r' }, prefixes: { 'acme/x': 'gh' } };
+    const clash = { labels: BUILT_IN_KEY_LABELS, defaultRepositories: { github: 'o/r' }, prefixes: { 'acme/x': 'gh' } };
 
     expect(shownKey({ source: 'github', sourceKey: 'acme/x#63' }, clash)).toBe('gh 63');
     expect(shownNumber({ source: 'github', sourceKey: 'acme/x#63' }, clash)).toBeNull();
@@ -60,7 +61,7 @@ describe('shownNumber', () => {
 });
 
 /** A work item's row, or a pool ticket's, outside Ready for review unless `order` gives its list order. */
-const rowOf = (entry: WorkItemView | PoolView, order: number[] | null = null): ActionRow => ('status' in entry ? { item: entry, order, ticket: shownKey(entry.ticket, undefined) } : { pool: entry, ticket: shownKey(entry.ticket, undefined) });
+const rowOf = (entry: WorkItemView | PoolView, order: number[] | null = null): ActionRow => ('status' in entry ? { item: entry, order, labels: BUILT_IN_KEY_LABELS, ticket: shownKey(entry.ticket, { labels: BUILT_IN_KEY_LABELS }) } : { pool: entry, ticket: shownKey(entry.ticket, { labels: BUILT_IN_KEY_LABELS }) });
 /** The built-in actions the row offers, in menu order within each group. */
 const offers = (entry: WorkItemView | PoolView, order: number[] | null = null) => offersOn(WORK_ACTIONS, rowOf(entry, order));
 const labels = (entry: WorkItemView | PoolView) => offers(entry).map((offer) => offer.label);

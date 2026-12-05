@@ -36,7 +36,11 @@ function parsePlugin(value: unknown): Result<SourcePlugin> {
   }
 
   if (plugin.icon !== undefined && !isIcon(plugin.icon)) {
-    return { error: 'its icon needs a numeric viewBox with positive dimensions, a path, and optional hex color, width from 1 to 64 and fillRule of nonzero or evenodd.' };
+    return { error: 'its icon needs a numeric viewBox with positive dimensions, a path, and optional color (hex, or {dark, light} in hex), width from 1 to 64, fillRule of nonzero or evenodd, outline true and keyColor ({dark, light} in hex).' };
+  }
+
+  if (plugin.keyLabel !== undefined && (typeof plugin.keyLabel !== 'string' || !/^\S+$/.test(plugin.keyLabel))) {
+    return { error: 'its keyLabel must be text without spaces.' };
   }
 
   if (plugin.fields !== undefined && (!Array.isArray(plugin.fields) || !plugin.fields.every(isField))) {
@@ -54,10 +58,15 @@ function isIcon(value: unknown): boolean {
 
   return box.length === 4 && parts.every((part) => /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(part)) && box.every(Number.isFinite) && box[2]! > 0 && box[3]! > 0 &&
     typeof icon['path'] === 'string' && icon['path'].trim() !== '' &&
-    (icon['color'] === undefined || (typeof icon['color'] === 'string' && /^#(?:[a-f0-9]{3}|[a-f0-9]{4}|[a-f0-9]{6}|[a-f0-9]{8})$/i.test(icon['color']))) &&
+    (icon['color'] === undefined || isHex(icon['color']) || isThemeColor(icon['color'])) &&
     (icon['width'] === undefined || (typeof icon['width'] === 'number' && Number.isFinite(icon['width']) && icon['width'] >= 1 && icon['width'] <= 64)) &&
-    (icon['fillRule'] === undefined || icon['fillRule'] === 'nonzero' || icon['fillRule'] === 'evenodd');
+    (icon['fillRule'] === undefined || icon['fillRule'] === 'nonzero' || icon['fillRule'] === 'evenodd') &&
+    (icon['outline'] === undefined || icon['outline'] === true) &&
+    (icon['keyColor'] === undefined || isThemeColor(icon['keyColor']));
 }
+
+const isHex = (value: unknown): boolean => typeof value === 'string' && /^#(?:[a-f0-9]{3}|[a-f0-9]{4}|[a-f0-9]{6}|[a-f0-9]{8})$/i.test(value);
+const isThemeColor = (value: unknown): boolean => typeof value === 'object' && value !== null && isHex((value as Record<string, unknown>)['dark']) && isHex((value as Record<string, unknown>)['light']);
 
 const FIELD_TYPES = new Set(['text', 'integer', 'boolean', 'list', 'map', 'path', 'select']);
 
@@ -96,6 +105,14 @@ function isField(value: unknown): boolean {
   );
 }
 
+/** Whether `plugin`'s keys would start as those of one of `others` do: by its key label, else its kind. */
+function keyClash(plugin: SourcePlugin, others: readonly SourcePlugin[]): boolean {
+  const starts = (one: SourcePlugin): string[] => [one.kind, ...(one.keyLabel === undefined ? [] : [one.keyLabel])];
+  const own = starts(plugin);
+
+  return others.some((other) => starts(other).some((start) => own.includes(start)));
+}
+
 /** The plugins one settings file names: the built-in ones, then those of `plugins`, and why each that failed did. */
 export interface PluginSet {
   get(kind: string): SourcePlugin | undefined;
@@ -115,6 +132,9 @@ export function pluginSet(loaded: ReadonlyArray<[string, Loaded]> = [], initial:
       errors.push(`plugins: ${path}: ${entry.error}`);
     } else if (plugins.get(entry.plugin.kind) !== undefined) {
       errors.push(`plugins: ${path}: another plugin has kind ${entry.plugin.kind}.`);
+    } else if (keyClash(entry.plugin, plugins.all().map(([, plugin]) => plugin))) {
+      // Keys start with the kind's key label, else its name, and name workspace files, so two kinds never start keys alike.
+      errors.push(`plugins: ${path}: another plugin's keys start with ${entry.plugin.keyLabel ?? entry.plugin.kind}.`);
     } else {
       plugins.add(entry.plugin.kind, entry.plugin);
     }

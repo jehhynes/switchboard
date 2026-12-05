@@ -69,6 +69,23 @@ describe('PluginRegistry', () => {
     expect(set.get('github')!.label).toBe('GitHub');
   });
 
+  it("refuses a kind whose keys would start as another kind's do: by its key label or its name", async () => {
+    const label = writePlugin('forum', plugin('forum', "keyLabel: 'gh',"));
+    const named = writePlugin('gh', plugin('gh'));
+    const tracker = writePlugin('tracker', plugin('tracker', "keyLabel: 'tk',"));
+    const again = writePlugin('board', plugin('board', "keyLabel: 'tk',"));
+    const kind = writePlugin('tk', plugin('tk'));
+    const set = await new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS).use([label, named, tracker, again, kind]);
+
+    expect(set.errors).toEqual([
+      `plugins: ${label}: another plugin's keys start with gh.`,
+      `plugins: ${named}: another plugin's keys start with gh.`,
+      `plugins: ${again}: another plugin's keys start with tk.`,
+      `plugins: ${kind}: another plugin's keys start with tk.`,
+    ]);
+    expect(set.all().map((entry) => entry.kind)).toEqual(['github', 'zoho', 'tracker']);
+  });
+
   it('imports a path once, and resolving a draft leaves the set in force alone', async () => {
     const imported: string[] = [];
     const registry = new PluginRegistry(temp.home, async (url) => {
@@ -104,8 +121,18 @@ describe('sourcePlugin', () => {
 
     expect(check(icon)).toBeNull();
     expect(check({ ...icon, color: '#357a', width: 24, fillRule: 'evenodd' })).toBeNull();
-    for (const value of [null, {}, { ...icon, viewBox: '0 0 0 24' }, { ...icon, viewBox: '0 0 0x10 24' }, { ...icon, viewBox: '0 0 Infinity 24' }, { ...icon, path: '' }, { ...icon, color: 'url(https://example.test/icon)' }, { ...icon, width: 0 }, { ...icon, width: 65 }, { ...icon, width: NaN }, { ...icon, fillRule: 'other' }]) {
+    for (const value of [null, {}, { ...icon, viewBox: '0 0 0 24' }, { ...icon, viewBox: '0 0 0x10 24' }, { ...icon, viewBox: '0 0 Infinity 24' }, { ...icon, path: '' }, { ...icon, color: 'url(https://example.test/icon)' }, { ...icon, width: 0 }, { ...icon, width: 65 }, { ...icon, width: NaN }, { ...icon, fillRule: 'other' }, { ...icon, color: { dark: '#fff' } }, { ...icon, color: { dark: '#fff', light: 'red' } }, { ...icon, outline: false }, { ...icon, keyColor: '#fff' }, { ...icon, keyColor: { dark: '#fff', light: '#zzz' } }]) {
       expect(check(value)).toMatch(/^its icon needs/);
+    }
+  });
+
+  it('accepts an outline icon with theme colors and a key label, and rejects a key label with spaces', () => {
+    const plugin = { kind: 'forum', label: 'Forum', optionsError: () => null, create: () => null };
+    const icon = { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z', color: { dark: '#ffffff', light: '#000' }, outline: true, keyColor: { dark: '#0a0', light: '#070' } };
+
+    expect(pluginError({ ...plugin, icon, keyLabel: 'fo' })).toBeNull();
+    for (const keyLabel of ['', 'f o', 7]) {
+      expect(pluginError({ ...plugin, keyLabel })).toBe('its keyLabel must be text without spaces.');
     }
   });
 

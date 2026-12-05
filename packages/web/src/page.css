@@ -18,12 +18,12 @@ textarea { overscroll-behavior: none; }
    colour, the deepest of the scheme as in VS Code's 2026 themes; the conversation and the bars take the side bar's, a step more moderate.
    In light the selected row takes #E4E6F1, Light Modern's selected activity bar item: 2026 Light's translucent selection is dark enough to
    bury the amber status stripe. The list's muted texts take the theme's description colour in both schemes, moved 30% towards the foreground on
-   the selected row, where 2026 Dark's description colour is 3.8:1. Zoho's green, the priority dot and a source's off mark are darker in light,
+   the selected row, where 2026 Dark's description colour is 3.8:1. The priority dot and a source's off mark are darker in light,
    to keep a mark's 3:1 on the selected row. The line between two tabs is the panel border in dark; in light, where 2026 Light's panel border
    (#F0F1F2) is 1.01:1 on the tab strip, it is #CBCCD1, 1.42:1 on the conversation's strip, more than dark's 1.31:1. */
-:root { --sb-github: #f0f6fc; --sb-source-off: #8C8C8C; --sb-zoho: #089949; --sb-priority: #e8820c; --sb-content: var(--vscode-editor-background); --sb-chrome: var(--vscode-sideBar-background); --sb-chat-background: var(--sb-chrome); --sb-bar-background: var(--sb-chrome); --sb-row-selected: var(--vscode-list-activeSelectionBackground); --sb-row-muted: var(--vscode-descriptionForeground); --sb-tab-shade: 25%; --sb-tab-divider: var(--vscode-panel-border); }
+:root { --sb-source-off: #8C8C8C; --sb-priority: #e8820c; --sb-content: var(--vscode-editor-background); --sb-chrome: var(--vscode-sideBar-background); --sb-chat-background: var(--sb-chrome); --sb-bar-background: var(--sb-chrome); --sb-row-selected: var(--vscode-list-activeSelectionBackground); --sb-row-muted: var(--vscode-descriptionForeground); --sb-tab-shade: 25%; --sb-tab-divider: var(--vscode-panel-border); }
 @media (prefers-color-scheme: light) {
-  :root { --sb-github: #1f2328; --sb-source-off: #6f6f6f; --sb-zoho: #07803c; --sb-priority: #b35c00; --sb-composer-background: var(--vscode-input-background); --sb-content: var(--vscode-editor-background); --sb-chrome: var(--vscode-sideBar-background); --sb-chat-background: var(--sb-chrome); --sb-bar-background: var(--sb-chrome); --sb-row-selected: #E4E6F1; --sb-tab-shade: 3.5%; --sb-tab-divider: #CBCCD1; }
+  :root { --sb-source-off: #6f6f6f; --sb-priority: #b35c00; --sb-composer-background: var(--vscode-input-background); --sb-content: var(--vscode-editor-background); --sb-chrome: var(--vscode-sideBar-background); --sb-chat-background: var(--sb-chrome); --sb-bar-background: var(--sb-chrome); --sb-row-selected: #E4E6F1; --sb-tab-shade: 3.5%; --sb-tab-divider: #CBCCD1; }
 }
 body { color: var(--vscode-foreground); background: var(--vscode-editor-background); font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); line-height: 1.5; }
 /* The band at the page's top (#safe-top, below): the status bar's inset, 0 under an iPhone's opaque status bar. Everything at the top starts
@@ -125,9 +125,11 @@ button:focus-visible, a:focus-visible, .tab:focus-visible { outline: 1px solid v
 .header-sources { display: flex; flex: none; }
 .list-header button.icon { flex: none; justify-content: center; min-width: 26px; height: 26px; }
 .source-logo { display: block; width: 16px; height: 16px; }
-svg.source-logo.github { color: var(--sb-github); }
-svg.source-logo.zoho { color: var(--sb-zoho); }
-svg.source-logo.custom { color: var(--source-icon-color); width: var(--source-icon-width); }
+/* A source kind's declared logo colour comes with it as --source-dark and --source-light, its width as --source-icon-width (listHeader.tsx, SourceLogo). */
+.source-color { --source-color: var(--source-dark); }
+@media (prefers-color-scheme: light) { .source-color { --source-color: var(--source-light); } }
+svg.source-logo.source-color { color: var(--source-color); }
+svg.source-logo.wide { width: var(--source-icon-width); }
 .source-logo.off, svg.source-logo.off { color: var(--sb-source-off); }
 .header-separator { flex: none; width: 1px; height: 16px; margin: 0 4px; background: var(--vscode-panel-border); }
 /* The search box and its range under the title row while the search is open (PRD R63). */
@@ -299,12 +301,12 @@ svg.source-logo.custom { color: var(--source-icon-color); width: var(--source-ic
 .row-line .playbook { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .row-line .namespace { color: var(--sb-row-muted); }
 /* Ticket keys, link badges and Returned as pills: 18 px tall with a 14 px icon and 12 px text, outlined with an 18% fill; the key in
-   its source's colour (GitHub's white or black, Zoho green), a pull request purple, a link the ticket's text names grey, Returned in the
+   its source kind's declared key colour, a pull request purple, a link the ticket's text names grey, Returned in the
    warning status colour with its text in the warning text colour; a pill that opens a link fills more under the pointer. */
 .row-line .pill { flex: none; display: inline-flex; position: relative; align-items: center; gap: 3px; box-sizing: border-box; height: 18px; overflow: hidden; white-space: nowrap; border: 1px solid var(--sb-row-muted); border-radius: 9px; padding: 0 6px; font-size: 12px; line-height: 16px; background: color-mix(in srgb, var(--vscode-foreground) 12%, transparent); color: var(--vscode-foreground); }
 .row-line .pill .codicon { flex: none; font-size: 14px; }
 .row-line .pill .source-logo { flex: none; width: 14px; height: 14px; }
-.row-line .pill svg.source-logo.custom { width: calc(var(--source-icon-width) * 14 / 16); }
+.row-line .pill svg.source-logo.wide { width: calc(var(--source-icon-width) * 14 / 16); }
 /* A key's source label, such as `gh`, which its logo stands for: hidden from view, read with its number. */
 .row-line .pill .key-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: pre; }
 /* A key takes at most 60% of line 2, so a long ad hoc key leaves the playbook its room: past that its text is cut with an ellipsis, and its
@@ -327,10 +329,11 @@ svg.source-logo.custom { color: var(--source-icon-color); width: var(--source-ic
 .row-line .row-links > .pill { margin-left: 6px; }
 .row-line .pill[data-action] { cursor: pointer; }
 .row-line .pill[data-action]:hover { background: color-mix(in srgb, var(--vscode-foreground) 20%, transparent); }
-.row-line .pill.ticket.source-github { border-color: var(--sb-github); background: color-mix(in srgb, var(--sb-github) 18%, transparent); }
-.row-line .pill.ticket.source-github[data-action]:hover { background: color-mix(in srgb, var(--sb-github) 32%, transparent); }
-.row-line .pill.ticket.source-zoho { border-color: var(--sb-zoho); background: color-mix(in srgb, var(--sb-zoho) 18%, transparent); }
-.row-line .pill.ticket.source-zoho[data-action]:hover { background: color-mix(in srgb, var(--sb-zoho) 32%, transparent); }
+/* A key's colour, its source kind's declared key colour for each theme, comes with it as --key-dark and --key-light (list.tsx). */
+.key-color { --key-color: var(--key-dark); }
+@media (prefers-color-scheme: light) { .key-color { --key-color: var(--key-light); } }
+.row-line .pill.ticket.key-color { border-color: var(--key-color); background: color-mix(in srgb, var(--key-color) 18%, transparent); }
+.row-line .pill.ticket.key-color[data-action]:hover { background: color-mix(in srgb, var(--key-color) 32%, transparent); }
 /* A link's colour, its kind's for each theme, comes with its view as --link-dark and --link-light (list.tsx, linkColor). */
 .link-color { --link-color: var(--link-dark); }
 @media (prefers-color-scheme: light) { .link-color { --link-color: var(--link-light); } }

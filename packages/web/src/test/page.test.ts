@@ -19,11 +19,11 @@ import { startPage } from '../main.js';
 import { DETAIL_MIN } from '../shell/layout.js';
 import type { MessageView, PageRow, ReplyView, SessionView, StateView } from '@switchboard/protocol';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, PROVIDERS, serverAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, GITHUB_ICON, PROVIDERS, serverAnswer, ZOHO_ICON } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 /** History with no ticket History: the head and the pinned state alone. */
-const renderState = (state: StateView | null, now: number) => renderHistory(null, state, now, { key: 'gh 1', title: 'Fix it', sourceKind: null, playbook: null, status: null, needsYou: null, workItemId: 1, sessionId: 's' });
+const renderState = (state: StateView | null, now: number) => renderHistory(null, state, now, { key: 'gh 1', title: 'Fix it', sourceKind: null, sourceIcon: undefined, playbook: null, status: null, needsYou: null, workItemId: 1, sessionId: 's' });
 
 
 
@@ -531,7 +531,7 @@ describe('drawing', () => {
       listGroup('unstarted', [], { empty: 'Nothing waits to be started.' }),
     ];
 
-    root.innerHTML = html(renderList(groups, 3, new Set()));
+    root.innerHTML = html(renderList(groups, 3, new Set(), false, null, new Map(), false, null, { github: GITHUB_ICON, zoho: ZOHO_ICON }));
 
     expect([...root.querySelectorAll('.group-head')].map((head) => [head.querySelector('.group-title')!.textContent, head.querySelector('.group-count')!.textContent, head.getAttribute('aria-expanded')])).toEqual([
       ['Ready for review', '2', 'true'],
@@ -549,17 +549,18 @@ describe('drawing', () => {
     // The mark by the shared icon name, the ticket key in its source's colour, the playbook's namespace muted.
     expect(first.querySelector('.mark')!.className).toBe('codicon codicon-eye mark');
     expect(first.querySelector('.mark')!.getAttribute('aria-label')).toBe('Review, then approve');
-    expect(first.querySelector('.pill')!.className).toBe('pill ticket source-github');
+    expect(first.querySelector('.pill')!.className).toBe('pill ticket key-color');
+    expect([(first.querySelector('.pill') as HTMLElement).style.getPropertyValue('--key-dark'), (first.querySelector('.pill') as HTMLElement).style.getPropertyValue('--key-light')]).toEqual(['#f0f6fc', '#1f2328']);
     // The ticket key has its source's logo to shrink to, hidden from screen readers, then its text, which stays its accessible name.
     expect([...first.querySelector('.pill')!.children].map((child) => [child.tagName.toLowerCase(), child.getAttribute('class'), child.getAttribute('aria-hidden'), child.textContent])).toEqual([
-      ['svg', 'source-logo github', 'true', ''],
+      ['svg', 'source-logo source-color', 'true', ''],
       ['span', 'pill-text', null, 'gh 1'],
     ]);
     expect(first.querySelector('.playbook')!.innerHTML).toBe('<span class="namespace">dev:</span>build');
     expect(root.querySelector('[data-work-item="2"]')!.className).toBe('row stripe-warning dim movable');
     expect(root.querySelectorAll('.voice-mark')).toHaveLength(0);
-    expect(root.querySelector('[data-work-item="2"] .pill')!.className).toBe('pill ticket source-zoho');
-    expect(root.querySelector('[data-work-item="2"] .pill .source-logo')!.getAttribute('class')).toBe('source-logo zoho');
+    expect(root.querySelector('[data-work-item="2"] .pill')!.className).toBe('pill ticket key-color');
+    expect(root.querySelector('[data-work-item="2"] .pill .source-logo path')!.getAttribute('d')).toBe(ZOHO_ICON.path);
     expect(root.querySelector('[data-work-item="2"] .playbook')!.innerHTML).toBe('triage');
     // A running mark spins; a failed one is marked for the error colour, and no mark takes a tone.
     expect(root.querySelector('[data-work-item="3"] .mark')!.className).toBe('codicon codicon-loading mark codicon-modifier-spin');
@@ -588,7 +589,7 @@ describe('drawing', () => {
     ];
     const full = listRow(1, { priority: 'Priority: P1', time: { text: '2h', title: 'In queue since 11:40' }, url: 'https://github.com/o/r/issues/1', links, returned: 2, comment: { glyph: '\u{ea6b}', title: 'Nov 20\nWaits on Sam' }, mark: { kind: 'limited', glyph: '\u{eba2}', title: 'Usage limit' }, details });
 
-    root.innerHTML = html(renderList([listGroup('progress', [full, listRow(2)])], null, new Set()));
+    root.innerHTML = html(renderList([listGroup('progress', [full, listRow(2)])], null, new Set(), false, null, new Map(), false, null, { github: GITHUB_ICON }));
 
     const row = root.querySelector<HTMLElement>('[data-work-item="1"]')!;
     const [head, line2, line3] = [...row.children] as HTMLElement[];
@@ -599,7 +600,7 @@ describe('drawing', () => {
     expect(head!.querySelector('.row-time')!.textContent).toBe('2h');
     expect(head!.querySelector('.row-time')!.getAttribute('title')).toBe('In queue since 11:40');
     // Line 2 in the row's order, each pill's whole name and URL in its tooltip.
-    expect([...line2!.children].map((child) => child.className)).toEqual(['codicon comment', 'playbook', 'pill ticket source-github', 'row-links']);
+    expect([...line2!.children].map((child) => child.className)).toEqual(['codicon comment', 'playbook', 'pill ticket key-color', 'row-links']);
     expect([...line2!.querySelectorAll('.row-links > .pill')].map((child) => child.className)).toEqual(['pill link pr link-color', 'pill link issue mentioned', 'pill returned']);
     // A link's colour for each scheme comes with its view; a link without one keeps the plain pill.
     expect([...line2!.querySelectorAll<HTMLElement>('.row-links .link')].map((pill) => [pill.style.getPropertyValue('--link-dark'), pill.style.getPropertyValue('--link-light')])).toEqual([
@@ -641,7 +642,7 @@ describe('drawing', () => {
 
   it("shows each key's source logo, GitHub's, Zoho's or a plugin's, before its number, keeps its label for screen readers, and names the playbook whole in its tooltip", () => {
     const root = document.createElement('div');
-    const icons = { wiki: { viewBox: '0 0 16 16', path: 'M1 3h14v10H1z', color: '#2f6fb0' } };
+    const icons = { github: GITHUB_ICON, zoho: ZOHO_ICON, wiki: { viewBox: '0 0 16 16', path: 'M1 3h14v10H1z', color: '#2f6fb0' } };
     const rows = [
       listRow(1, { ticket: 'gh 21517', ticketNumber: '21517', playbook: 'dev:review-with-a-long-name' }),
       listRow(2, { ticket: 'zd 7', ticketNumber: '7', sourceKind: 'zoho', playbook: 'triage' }),
@@ -651,9 +652,9 @@ describe('drawing', () => {
     root.innerHTML = html(renderList([listGroup('progress', rows)], null, new Set(), false, null, new Map(), false, null, icons));
 
     // The label before the number is a part of its own, which page.css hides from view, as the logo stands for it.
-    const logos = ['github', 'zoho', 'wiki'];
+    const logos = [icons.github.path, icons.zoho.path, icons.wiki.path];
 
-    expect([...root.querySelectorAll('.row-line .pill.ticket')].map((pill, index) => [pill.firstElementChild?.matches(`.source-logo.${logos[index]}`), pill.querySelector('.key-label')?.textContent, pill.querySelector('.pill-text')!.textContent])).toEqual([
+    expect([...root.querySelectorAll('.row-line .pill.ticket')].map((pill, index) => [pill.firstElementChild?.querySelector('path')?.getAttribute('d') === logos[index], pill.querySelector('.key-label')?.textContent, pill.querySelector('.pill-text')!.textContent])).toEqual([
       [true, 'gh ', 'gh 21517'],
       [true, 'zd ', 'zd 7'],
       [true, 'wiki ', 'wiki 7'],
@@ -1040,10 +1041,10 @@ describe("the list's CSS", () => {
     expect(one('.row-line .pill .codicon')).toContain('font-size: 14px');
     expect(one('.row-line .pill .source-logo')).toContain('width: 14px');
     expect(one('.row-line .pill .source-logo')).toContain('height: 14px');
-    expect(one('.row-line .pill svg.source-logo.custom')).toContain('width: calc(var(--source-icon-width) * 14 / 16)');
-    // A key takes at most 60% of the line, so the playbook keeps its room; GitHub's key in GitHub's colour, not the foreground.
+    expect(one('.row-line .pill svg.source-logo.wide')).toContain('width: calc(var(--source-icon-width) * 14 / 16)');
+    // A key takes at most 60% of the line, so the playbook keeps its room; a key in its kind's declared key colour, not the foreground.
     expect(one('.row-line .pill.ticket')).toContain('max-width: 60%');
-    expect(one('.row-line .pill.ticket.source-github')).toContain('border-color: var(--sb-github)');
+    expect(one('.row-line .pill.ticket.key-color')).toContain('border-color: var(--key-color)');
     // Marks in the foreground at 14 px, Failed in the error colour; the muted texts in the theme's description colour, in both schemes.
     expect(one('.row-details .mark')).toContain('font-size: 14px');
     expect(one('.row-details .mark')).not.toMatch(/(^|[ ;])color:/);

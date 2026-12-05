@@ -4,6 +4,7 @@ import { BUILT_IN_PROVIDERS } from './providers.js';
 import type { PoolView, Snapshot, WorkItemView } from '../read-model/snapshot.js';
 import type { HistoryProviders } from '../read-model/history.js';
 import { PROVIDER_LABELS, PROVIDERS } from './helpers.js';
+import { BUILT_IN_KEY_LABELS } from './sourcePlugins.js';
 
 // Fixtures for the rows and the read model, which build from a snapshot.
 
@@ -113,7 +114,7 @@ export function snapshot(items: WorkItemView[], patch: Partial<Snapshot> = {}): 
     namespaces: { github: 'dev', zoho: 'support', adhoc: '' },
     configDir: 'C:\\Users\\me\\.claude\\switchboard',
     errors: { settings: null, playbooks: [], hooks: null, sources: {} },
-    repoKeys: { defaultRepositories: { github: 'o/r' }, prefixes: {} },
+    repoKeys: { labels: BUILT_IN_KEY_LABELS, defaultRepositories: { github: 'o/r' }, prefixes: {} },
     providers: PROVIDERS,
     ...patch,
   };

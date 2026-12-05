@@ -5,6 +5,7 @@
 import type { PageRow, ScopeView } from '@switchboard/protocol';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
+import type { SourceIcon } from '@switchboard/core';
 import type { PageFeature } from '../shell/feature.js';
 import type { PageLayers } from '../shell/layers.js';
 import type { TabSetPart } from '../shell/route.js';
@@ -71,6 +72,8 @@ export interface LinksInputs {
   /** The open work item's row, and whether it is in Ready for review, whose link tabs open on its pull request. */
   row(): PageRow | null;
   review(): boolean;
+  /** The source kinds' declared logos by kind (list.tsx `sourceIcons`), which a ticket's link tab shows. */
+  icons(): Readonly<Record<string, SourceIcon>>;
   /** A row of the list by its key; null for one it does not have. */
   rowByKey(key: string): PageRow | null;
   /** The page's scope, and the work item it asks the server to show. */
@@ -321,6 +324,7 @@ export function linksFeature(inputs: LinksInputs): Links {
     links: () => (browserTab() ? iframe.tabs : undefined),
     link: () => iframe.selected,
     browser: () => showBrowser(),
+    icons: inputs.icons,
     iframe: () => iframe,
     draw: (pane) => {
       inputs.takePane(pane);
@@ -487,7 +491,7 @@ export function linksFeature(inputs: LinksInputs): Links {
     end: () => {
       poolKey = null;
     },
-    strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true }),
+    strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: inputs.icons }),
     draw: (pane, row) => {
       inputs.takePane(pane);
       iframe.draw(pane, row, false);

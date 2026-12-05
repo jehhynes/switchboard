@@ -15,6 +15,7 @@ import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { heldRecord } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
+import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.switchboard\\windows';
@@ -353,12 +354,12 @@ describe('readModel', () => {
       { id: 2, ticketId: 8, label: 'Issue', target: 'https://github.com/alice/tools/issues/6', reportedAt: NOW, mentioned: false },
       { id: 3, ticketId: 8, label: 'Issue', target: 'https://github.com/acme/widgets-dashboard/issues/7', reportedAt: NOW, mentioned: false },
     ];
-    const keys = { defaultRepositories: { github: 'acme/widgets' }, prefixes: { 'acme/widgets-dashboard': 'dash' } };
+    const keys = { labels: BUILT_IN_KEY_LABELS, defaultRepositories: { github: 'acme/widgets' }, prefixes: { 'acme/widgets-dashboard': 'dash' } };
     const shown = (repoKeys: typeof keys) => readModel(snapshot([dashboard], { repoKeys }), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
 
     expect(shown(keys)).toMatchObject({ ticket: 'dash 63', links: [{ label: 'gh 5', badge: '5' }, { label: 'alice/tools#6', badge: 'alice/tools#6' }, { label: 'dash 7', badge: 'dash 7' }] });
     // An issue in another GitHub source's default repository shows its number after GitHub's mark, that source's label read with it; a prefix that reads as a source's label stays.
-    const defaultRepositories = { defaultRepositories: { github: 'acme/widgets', personal: 'alice/tools' }, prefixes: { 'acme/widgets-dashboard': 'gh' } };
+    const defaultRepositories = { labels: BUILT_IN_KEY_LABELS, defaultRepositories: { github: 'acme/widgets', personal: 'alice/tools' }, prefixes: { 'acme/widgets-dashboard': 'gh' } };
     expect(shown(defaultRepositories).links.map((link) => [link.label, link.badge])).toEqual([['gh 5', '5'], ['personal 6', '6'], ['gh 7', 'gh 7']]);
     expect(shown(keys).search).toContain('dash 63 · gh 5 · alice/tools#6 · dash 7');
   });
@@ -501,7 +502,7 @@ describe('readModel', () => {
 describe('readModel held sessions (PRD R94)', () => {
   const entry = (patch: Partial<HeldSession> = {}): HeldSession => ({ terminal: 's1', session: 's1', role: 'agent', label: 'dev · gh 107 aaaa1111-native', workItemId: 7, key: 'gh 107', nativeSessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', state: 'idle', idleSince: NOW - 125 * 60_000, memoryBytes: 300 * 1024 * 1024, clients: 1, exitedAt: null, exitCode: null, orphan: false, ...patch });
   const owner = item(7, { sessions: [session({ providerRecord: heldRecord(true), state: 'idle' })] });
-  const base = windowOf(owner, W)!.name;
+  const base = windowOf(owner, W, BUILT_IN_KEY_LABELS)!.name;
 
   it('lists each held session with its columns, its work item by key and title, and the attach terminal of a session the store has', () => {
     expect(owner.ticket.title).not.toBe('');

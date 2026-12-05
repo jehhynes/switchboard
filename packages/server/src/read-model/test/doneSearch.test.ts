@@ -9,6 +9,7 @@ import { PROVIDERS } from '../../test/helpers.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { migrated } from '../../test/migrated.js';
+import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 const T0 = new Date(2026, 10, 20, 12).getTime();
 const DAY = 86_400_000;
@@ -24,6 +25,7 @@ afterEach(() => {
 
 const inputs = (now = T0): SnapshotInputs => ({
   settings: DEFAULT_SETTINGS,
+  keyLabels: BUILT_IN_KEY_LABELS,
   playbooks: [],
   settingsError: null,
   playbookErrors: [],

@@ -40,6 +40,10 @@ import { PAGE_ASSETS } from '../dist/index.js';
 import { launchBrowser, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
 import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
 import { checkWait } from './check-wait.mjs';
+import { GITHUB_ICON, ZOHO_ICON } from './source-icons.mjs';
+
+// The Wiki plugin's logo, a made-up mark.
+const WIKI_ICON = { viewBox: '0 0 16 16', path: 'M1 3h14v10H1z', color: '#2f6fb0' };
 import { exitAfterOutput, runParts } from './check-parts.mjs';
 
 const DIFF_DIR = fileURLToPath(new URL('../dist/diff/', import.meta.url));
@@ -239,7 +243,7 @@ const many = { ticket: 'gh 9', ticketNumber: '9', playbook: 'dev:x', links: ['1'
 // The sixth row's long ad hoc key, of a source with no logo, and a link with a long label; the seventh's key, longer than the line, beside a
 // comment icon and a long playbook. The narrow views leave out the first, fifth and seventh rows, so the list fits a phone's height on its side.
 const adhoc = { ticket: 'switchboard-worktrees 1234', ticketNumber: undefined, sourceKind: 'adhoc', links: [link('A very long design document title')] };
-// The header's sources: GitHub's and Zoho's logos are the page's own; the Wiki plugin gives its own, a made-up mark here.
+// The header's sources, each with its kind's declared logo: GitHub's and Zoho's as their plugins declare them, a made-up mark for the Wiki plugin.
 const source = (kind, label, icon) => ({ kind, label, ...(icon ? { icon } : {}), enabled: true, title: label, sources: [{ name: kind, enabled: true }] });
 // The bell's notices (architecture.md § Web page, List header): none on the list, one, or three with the dropdown open.
 const minutesAgo = (minutes) => now - minutes * 60000;
@@ -252,7 +256,7 @@ const providers = ${JSON.stringify(PROVIDERS)};
 const providersAnswer = { defaultProvider: 'claude', providers: [], installed: [], models: {}, modelChoices: {}, error: 'Neither Claude nor Codex is installed.' };
 // The New session form's starting places, none of them on this machine.
 const folderPlaces = { recent: [], repoRoots: [], worktrees: [], computer: [] };
-const header = { notices, sources: [source('github', 'GitHub'), source('zoho', 'Zoho Desk'), source('wiki', 'Wiki', { viewBox: '0 0 16 16', path: 'M1 3h14v10H1z', color: '#2f6fb0' })], repoRoots: [], schedules: [], providers };
+const header = { notices, sources: [source('github', 'GitHub', ${JSON.stringify(GITHUB_ICON)}), source('zoho', 'Zoho Desk', ${JSON.stringify(ZOHO_ICON)}), source('wiki', 'Wiki', ${JSON.stringify(WIKI_ICON)})], repoRoots: [], schedules: [], providers };
 // The other groups, in the list and conversation views only, so each group's count shows (architecture.md § Web page, Groups): Ready for
 // review and Blocked on you with a row each, Unstarted empty, and Snoozed and Done, which start closed, with one each.
 const everyGroup = view === 'list' || view === 'conversation';
@@ -582,7 +586,7 @@ const measure = `(() => {
       return { text: name.textContent, alone: icon !== null && icon.bottom <= box.top + 0.5, cut: name.scrollWidth > name.clientWidth + 0.5, past: box.right > edge.right + 0.5 || box.bottom > edge.bottom + 0.5, ellipsis: style.textOverflow === 'ellipsis' && style.whiteSpace === 'nowrap' && style.overflow === 'hidden', width: box.width, tooltip: name.title === name.textContent, textLines, fits: natural + beside <= edge.width - 0.5 };
     }),
     // Each key's and issue link's logo, and whether its source label shows, which its logo stands for.
-    keys: [...document.querySelectorAll('#list .row-line .pill.ticket, #list .row-line .pill.link.issue')].filter(shown).map((pill) => { const label = pill.querySelector('.key-label'); return { text: pill.querySelector('.pill-text').textContent, issue: pill.classList.contains('issue'), logo: pill.firstElementChild?.getAttribute('class') ?? null, label: label === null ? null : label.getBoundingClientRect().width > 1.5 }; }),
+    keys: [...document.querySelectorAll('#list .row-line .pill.ticket, #list .row-line .pill.link.issue')].filter(shown).map((pill) => { const label = pill.querySelector('.key-label'); return { text: pill.querySelector('.pill-text').textContent, issue: pill.classList.contains('issue'), logo: pill.querySelector(':scope > svg.source-logo path')?.getAttribute('d') ?? null, label: label === null ? null : label.getBoundingClientRect().width > 1.5 }; }),
     pills: [...document.querySelectorAll('#list .row-line:not(.row-details)')].filter(shown).flatMap((line, at) => {
       // The list has one Tab stop (main.ts, setListTabStop): focused, this row is it, and only its pills that show are keyboard stops.
       line.closest('.row').focus({ preventScroll: true });
@@ -1538,8 +1542,8 @@ function failures(view, size, m) {
   }
   if (m.line2 !== null) {
     if (!m.keys.some((key) => key.issue && key.text === 'gh 21517' && key.label === false)) out.push('no issue link on line 2 shows its number after GitHub\'s mark, its label read with it');
-    for (const logo of ['source-logo github', 'source-logo zoho', 'source-logo wiki custom']) {
-      if (!m.keys.some((key) => key.logo === logo && key.label === false)) out.push('no key on line 2 shows its number after the logo ' + logo);
+    for (const [kind, logo] of Object.entries({ github: GITHUB_ICON.path, zoho: ZOHO_ICON.path, wiki: WIKI_ICON.path })) {
+      if (!m.keys.some((key) => key.logo === logo && key.label === false)) out.push('no key on line 2 shows its number after the ' + kind + ' logo');
     }
   }
   // At 200 px a long playbook is cut with an ellipsis rather than wrapping.

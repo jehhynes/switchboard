@@ -13,6 +13,7 @@ import { frameLink } from '../tabs/iframeBrowser.js';
 import type { ComponentChild } from 'preact';
 import type { ArtifactView, SessionView } from '@switchboard/protocol';
 import { LINK_KINDS } from './linkKinds.js';
+import { ZOHO_ICON } from './pageFixtures.js';
 
 const css = PAGE_ASSETS['page.css']!.body;
 /** Room for `n` tabs of 100 px beside a 50 px More. */
@@ -85,9 +86,12 @@ describe('the tab strips', () => {
       frameLink(LINK_KINDS, 'https://example.com/', 'Docs'),
     ];
 
+    // Zoho declares a logo; the plug kind declares none.
+    const declared: PageState = { ...state, header: { notices: [], sources: [{ kind: 'zoho', icon: ZOHO_ICON, enabled: true, title: '', sources: [] }], repoRoots: [], schedules: [], providers: [] } };
+
     for (const strip of [
-      draw(drawTabs('browser', state, true, { links, link: links[0]!.url, openArtifactPath: null, menu: false, now: 0, changes }, true)),
-      draw(drawSideSwitch('browser', state, true, { links, link: links[0]!.url, openArtifactPath: null, menu: false, now: 0, changes }, true)),
+      draw(drawTabs('browser', declared, true, { links, link: links[0]!.url, openArtifactPath: null, menu: false, now: 0, changes }, true)),
+      draw(drawSideSwitch('browser', declared, true, { links, link: links[0]!.url, openArtifactPath: null, menu: false, now: 0, changes }, true)),
     ]) {
       const tabs = [...strip.querySelectorAll<HTMLElement>('.link-tab .tab-open')];
 
@@ -97,7 +101,7 @@ describe('the tab strips', () => {
       expect(tabs.map((tab) => [icon(tab).getAttribute('class'), icon(tab).dataset['glyph'] ?? null, icon(tab).style.getPropertyValue('--link-dark') || null, icon(tab).style.getPropertyValue('--link-light') || null, tab.querySelector('.tab-label')!.textContent])).toEqual([
         ['codicon link-icon link-color', '\u{ea84}', '#f0f6fc', '#1f2328', '#21602'],
         ['codicon link-icon link-color', '\u{ea64}', '#a371f7', '#8250df', '#22234'],
-        ['source-logo zoho link-icon', null, null, null, '4521'],
+        ['source-logo source-color link-icon', null, null, null, '4521'],
         ['codicon codicon-globe', null, null, null, '9'],
         ['codicon codicon-globe', null, null, null, 'Docs'],
       ]);
