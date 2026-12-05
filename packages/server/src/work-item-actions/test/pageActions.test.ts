@@ -31,15 +31,15 @@ describe('pageActions', () => {
     const unstarted = rowOf(item(1, { status: 'unstarted' }));
 
     expect(unstarted.actions.map((one) => one.label)).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(unstarted.actions.find((one) => one.action === 'delete')?.confirm).toEqual({ question: 'Delete gh 101?', detail: expect.stringContaining('Switchboard deletes the work item') as string, action: 'Delete' });
+    expect(unstarted.actions.find((one) => one.action === 'delete')?.form).toEqual({ question: 'Delete gh 101?', subtitle: null, detail: expect.stringContaining('Switchboard deletes the work item') as string, action: 'Delete', danger: true, fields: [] });
     expect(unstarted.actions.map((one) => one.group)).toEqual(['main', 'work', 'state', 'state', 'notes', 'asking']);
-    expect((rowOf(item(2, { status: 'awaiting-approval' }))).actions[0]).toEqual({ id: 'approve', label: 'Approve', action: 'approve', icon: 'check', group: 'main', confirm: null, input: null });
+    expect((rowOf(item(2, { status: 'awaiting-approval' }))).actions[0]).toEqual({ id: 'approve', label: 'Approve', action: 'approve', icon: 'check', group: 'main', form: null });
     expect((rowOf(item(3, { status: 'failed' }))).actions.map((one) => one.action)).toContain('retry');
 
     const running = rowOf(item(4, { status: 'running', sessions: [session({ id: 's4', workItemId: 4, codeMode: true, state: 'running' })] }));
     const stop = running.actions.find((one) => one.action === 'stop');
 
-    expect(stop?.confirm).toMatchObject({ action: 'Stop session', question: `Stop the session for ${running.ticket}?` });
+    expect(stop?.form).toMatchObject({ action: 'Stop session', question: `Stop the session for ${running.ticket}?`, danger: true, fields: [] });
     expect(running.actions.map((one) => one.action).at(-1)).toBe('delete');
   });
 
@@ -54,6 +54,14 @@ describe('pageActions', () => {
     expect(sendsOn(workItem, 'approve', { until: null, comment: null })).toEqual(none);
     expect(sendsOn(workItem, 'reopen', { until: null, comment: null })).toEqual(none);
     expect(sendsOn(workItem, 'acme-archive', { until: null, comment: null })).toEqual(none);
+  });
+
+  it("asks for Snooze's wake time and comment over the ticket's title, and takes the comment only when one is given (PRD R49)", () => {
+    const workItem = item(1, { status: 'unstarted' });
+    const snooze = rowOf(workItem).actions.find((one) => one.id === 'snooze')!;
+
+    expect(snooze.form).toEqual({ question: 'Snooze', subtitle: workItem.ticket.title, detail: null, action: 'Snooze', danger: false, fields: [{ kind: 'date', key: 'until', label: 'Wake on' }, { kind: 'text', key: 'comment', label: 'Comment', text: null, placeholder: 'Optional, such as what it waits for' }] });
+    expect(sendsOn(workItem, 'snooze', { until: null, comment: null, text: 'not a field' })).toEqual({ event: { type: 'snooze', ticketId: workItem.ticket.id, until: null } });
   });
 
   it('runs the same action by its ID after its label is reworded', () => {
@@ -111,10 +119,8 @@ describe('pageActions', () => {
     const row = rowOf(workItem);
     const guided = row.actions.find((one) => one.label === 'Start with guidance…')!;
 
-    // The page gets the question, never the field names.
-    expect(guided.input).toEqual({ question: 'Start with guidance', detail: expect.any(String), action: 'Start', text: null, choice: { label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] } });
-    expect(guided.input).not.toHaveProperty('field');
-    expect(guided.input?.choice).not.toHaveProperty('field');
+    // The page gets the form, never the event fields it sets.
+    expect(guided.form).toEqual({ question: 'Start with guidance', subtitle: null, detail: expect.any(String), action: 'Start', danger: false, fields: [{ kind: 'choice', key: 'choice', label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] }, { kind: 'text', key: 'text', label: null, text: null, placeholder: null }] });
     expect(sendsOn(workItem, 'start-with-guidance', { until: null, comment: null, text: '  Use the staging DB ', choice: 'dev:build' })).toEqual({ event: { type: 'start', workItemId: 1, guidance: 'Use the staging DB' } });
     expect(sendsOn(workItem, 'start-with-guidance', { until: null, comment: null, text: '', choice: 'dev:fix' })).toEqual({ event: { type: 'start', workItemId: 1, guidance: '', playbook: 'dev:fix' } });
     expect(sendsOn(workItem, 'start-with-guidance', { until: null, comment: null, text: '   ', choice: 'dev:build' })).toEqual({ refused: 'Type the guidance first.' });
@@ -126,7 +132,7 @@ describe('pageActions', () => {
     const prompted = (rowOf(adhocItem)).actions.find((one) => one.label === 'Start with prompt…')!;
 
     // An ad-hoc work item's own prompt is in the box, and its Start with prompt… is the row's main action (PRD R77).
-    expect(prompted.input?.text).toBe('Fix the build');
+    expect(prompted.form?.fields).toEqual([{ kind: 'text', key: 'text', label: null, text: 'Fix the build', placeholder: null }]);
     expect(prompted.group).toBe('main');
     expect(sendsOn(adhocItem, 'start-with-prompt', { until: null, comment: null, text: 'Fix the tests' })).toEqual({ event: { type: 'start', workItemId: 2, prompt: 'Fix the tests' } });
   });

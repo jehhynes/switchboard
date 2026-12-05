@@ -1,12 +1,11 @@
 import { applyEvent, EMPTY, pageTitle, rowLink, selectedRow, tabUrl, withEarlier } from './shell/pageState.js';
 import { commandQuery, mentionOf, mentionQuery, sentTexts } from './conversation/composerInput.js';
-import { snoozeChoices } from '@switchboard/core/snooze';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { PageState } from './shell/pageState.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from '@switchboard/conversation/menuPlace';
 import { webLink } from './markdown/markdown.js';
 import { bandOpen, collapsedGroups, GROUPS_KEY, rowKey } from './list/listState.js';
-import { firstSnoozeDay, inputReady, snoozeDateUntil } from './dialogs/dialogModel.js';
+import { formDialog, formReady, formSent, hasMainText } from './dialogs/dialogModel.js';
 import { renderMicButton } from '@switchboard/conversation/voiceControls';
 import { newView } from './shell/pageUiState.js';
 import type { CardDraft } from './conversation/cardDraft.js';
@@ -4220,8 +4219,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    // Ctrl+Enter goes ahead in an input dialog, whose box takes several lines.
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && view.dialog?.kind === 'input') {
+    // Ctrl+Enter goes ahead in a form with a main text box, which takes several lines.
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && view.dialog?.kind === 'form' && hasMainText(view.dialog.form)) {
       event.preventDefault();
       void dialogGo();
       return;
@@ -4613,8 +4612,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     });
   };
   /**
-   * A control of a row's menu, the header's for the open work item or a pool ticket's in the list: Snooze… opens its choices, one that asks first
-   * its question, one with an input its text, any other runs at once.
+   * A control of a row's menu, the header's for the open work item or a pool ticket's in the list: one with a form opens it, any other runs at
+   * once.
    */
   const chooseAction = (key: string, id: string): void => {
     const row = rowByKey(key);
@@ -4628,26 +4627,21 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    if (action.input !== null && action.input !== undefined) {
-      view.dialog = { kind: 'input', row: key, action, input: action.input, text: action.input.text ?? '', picked: action.input.choice?.value ?? '' };
-      draw();
-      dialogHost.querySelector<HTMLTextAreaElement>('.dialog-input')?.focus();
-      return;
-    }
-
-    if (action.action === 'snooze') {
-      view.dialog = { kind: 'snooze', row: key, action, title: row.title, choices: snoozeChoices(new Date(deps.now())), picked: '0', date: '', comment: '' };
-    } else if (action.confirm !== null) {
-      view.dialog = { kind: 'confirm', row: key, action };
-      draw();
-      // A control that asks first starts on Cancel, so Enter cancels it.
-      dialogHost.querySelector<HTMLElement>('.dialog-foot [data-action="dialog-cancel"]')?.focus();
-      return;
-    } else {
+    if (action.form === null) {
       void runAction(key, action, {});
+      draw();
+      return;
     }
 
+    view.dialog = formDialog(key, action, action.form, deps.now());
     draw();
+
+    // A form starts in its main text box; a confirmation starts on Cancel, so Enter cancels it.
+    if (hasMainText(action.form)) {
+      dialogHost.querySelector<HTMLTextAreaElement>('.dialog-input')?.focus();
+    } else if (action.form.fields.length === 0) {
+      dialogHost.querySelector<HTMLElement>('.dialog-foot [data-action="dialog-cancel"]')?.focus();
+    }
   };
   /** A row's VS Code control on the selected work item: the server opens its window in VS Code, or says why not. */
   const runCommand = async (): Promise<void> => {
@@ -4699,30 +4693,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    if (dialog.kind === 'confirm') {
-      await runAction(dialog.row, dialog.action, {});
-    } else if (dialog.kind === 'input') {
-      if (!inputReady(dialog)) {
-        dialogHost.querySelector<HTMLTextAreaElement>('.dialog-input')?.focus();
+    if (dialog.kind === 'form') {
+      const sent = formReady(dialog) ? formSent(dialog) : null;
+
+      // A form not given yet goes back to its text; a missing or early date, to its box.
+      if (sent === null) {
+        dialogHost.querySelector<HTMLElement>(formReady(dialog) ? '.dialog-date' : '.dialog-input')?.focus();
         return;
       }
 
-      const choice = dialog.input.choice !== null && dialog.picked !== dialog.input.choice.value ? dialog.picked : null;
-
-      await runAction(dialog.row, dialog.action, { text: dialog.text.trim(), ...(choice === null ? {} : { choice }) });
-    } else if (dialog.kind === 'snooze') {
-      const picked = dialog.picked;
-      const until = picked === 'date' ? snoozeDateUntil(dialog.date, dialog.choices) : (dialog.choices[Number(picked)]?.until ?? null);
-      const first = firstSnoozeDay(dialog.choices);
-
-      if (picked === 'date' && (until === null || first === null || dialog.date < first)) {
-        dialogHost.querySelector<HTMLInputElement>('.snooze-date')?.focus();
-        return;
-      }
-
-      const comment = dialog.comment.trim();
-
-      await runAction(dialog.row, dialog.action, { until, ...(comment === '' ? {} : { comment }) });
+      await runAction(dialog.row, dialog.action, sent);
     } else {
       view.dialog = null;
       draw();
@@ -4759,41 +4739,30 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   };
 
-  // The Snooze dialog keeps what the operator chose in the view, so a redraw while it is open changes nothing of it.
+  // A form keeps what the operator entered in the view, so a redraw while it is open changes nothing of it, and enables its button without a
+  // redraw under the caret.
   const keepDialog = (event: Event): void => {
-    const field = event.target as HTMLInputElement | HTMLTextAreaElement;
+    const field = event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
     const dialog = view.dialog;
+    const index = Number(field.dataset['field'] ?? NaN);
 
-    // An input dialog keeps its text and choice, and enables its button, without a redraw under the caret.
-    if (dialog?.kind === 'input') {
-      if (field.classList.contains('dialog-input')) {
-        dialog.text = field.value;
-      } else if (field.classList.contains('dialog-select')) {
-        dialog.picked = field.value;
-      }
-
-      const go = dialogHost.querySelector<HTMLButtonElement>('[data-action="dialog-go"]');
-
-      if (go !== null) {
-        go.disabled = view.acting || !inputReady(dialog);
-      }
-
+    if (dialog?.kind !== 'form' || !(index in dialog.values)) {
       return;
     }
 
-    if (dialog?.kind !== 'snooze') {
-      return;
-    }
-
-    if (field.name === 'snooze') {
-      dialog.picked = field.value;
-    } else if (field.classList.contains('snooze-date')) {
-      dialog.date = field.value;
+    if (field.type === 'date') {
+      dialog.day = field.value;
       // Picking a date chooses On.
-      dialog.picked = field.value === '' ? dialog.picked : 'date';
+      dialog.values[index] = field.value === '' ? dialog.values[index]! : 'date';
       draw();
-    } else if (field.classList.contains('snooze-comment')) {
-      dialog.comment = field.value;
+    } else {
+      dialog.values[index] = field.value;
+    }
+
+    const go = dialogHost.querySelector<HTMLButtonElement>('[data-action="dialog-go"]');
+
+    if (go !== null) {
+      go.disabled = view.acting || !formReady(dialog);
     }
   };
 

@@ -3,7 +3,7 @@ import { activeSession, groupOf, ownPrompt, retries } from '@switchboard/core/gr
 import { deleteConfirm, isStoppableSession, waitsInTerminal } from '../read-model/rows.js';
 import type { ControlIcon, RowOperatorEvent } from '../read-model/rows.js';
 import { workAction } from './workActions.js';
-import type { ActionForm, ActionOffer, ActionRow, PageActionExtra, WorkAction, WorkActionEntry } from './workActions.js';
+import type { ActionForm, ActionOffer, ActionRow, FormField, PageActionExtra, WorkActionEntry } from './workActions.js';
 
 /** The fields an action's input sets on its event. */
 type Fields = Record<string, string | number | null>;
@@ -32,47 +32,68 @@ function mainOf(row: ActionRow): string | null {
 }
 
 /**
- * The text an input form asks for, set as its field, and a changed choice as the choice's field; why not when neither is given or the choice is
- * not one offered. An action without a form takes nothing.
+ * The fields the page sent for the offer's form, each set as its event's field: a trimmed text, a labelled one only when not blank, a choice
+ * changed from the first, and a wake time. Why not when the choice is not one offered, or when no field is given: every text blank and every
+ * choice unchanged. An action without a form takes nothing.
  */
 function formInput(sent: PageActionExtra, offer: ActionOffer): { value: Fields } | { refused: string } {
-  const form = offer.input;
+  const fields = offer.form?.fields ?? [];
+  const value: Fields = {};
+  let given = fields.length === 0;
 
-  if (form === undefined) {
-    return { value: {} };
+  for (const field of fields) {
+    if (field.kind === 'date') {
+      value[field.sets] = sent.until;
+      given = true;
+    } else if (field.kind === 'choice') {
+      const choice = sent.choice ?? null;
+
+      if (choice !== null && choice !== field.value) {
+        if (!field.values.includes(choice)) {
+          return { refused: `Choose one of the offered ${field.label.toLowerCase()}s.` };
+        }
+
+        value[field.sets] = choice;
+        given = true;
+      }
+    } else {
+      const text = (sent[field.key] ?? '').trim();
+
+      if (text !== '' || field.label === null) {
+        value[field.sets] = text;
+      }
+
+      given ||= text !== '';
+    }
   }
 
-  const text = (sent.text ?? '').trim();
-  const choice = form.choice === undefined || sent.choice == null || sent.choice === form.choice.value ? null : sent.choice;
+  if (!given) {
+    const named = fields.find((field) => field.kind === 'text')?.sets ?? 'text';
 
-  if (choice !== null && !form.choice!.values.includes(choice)) {
-    return { refused: `Choose one of the offered ${form.choice!.label.toLowerCase()}s.` };
+    return { refused: `Type the ${named === 'text' ? 'comment' : named} first.` };
   }
 
-  if (text === '' && choice === null) {
-    return { refused: `Type the ${form.field === 'text' ? 'comment' : form.field} first.` };
-  }
-
-  return { value: { [form.field]: text, ...(choice === null ? {} : { [form.choice!.field]: choice }) } };
+  return { value };
 }
 
-/** Snooze's wake time, or null for until the ticket changes, and its comment when there is one (PRD R49). */
-function snoozeInput(sent: PageActionExtra): { value: Fields } {
-  return { value: { until: sent.until, ...(sent.comment === null ? {} : { comment: sent.comment }) } };
-}
+/** A form that asks `question` and goes ahead with `action`, with no subtitle, detail or fields unless given. */
+const form = (asks: Pick<ActionForm, 'question' | 'action'> & Partial<ActionForm>): ActionForm => ({ subtitle: null, detail: null, danger: false, fields: [], ...asks });
+
+/** A form's main text box, sent as `text`, set as `sets` and holding `text` at first. */
+const mainText = (sets: string, text: string | null = null): FormField => ({ kind: 'text', key: 'text', sets, label: null, text, placeholder: null });
 
 /**
  * An action that sends the flow `event` of the row it is offered on, with the fields its input sets; `offer` gives what the row shows, and the
  * event's type is what the page takes it for.
  */
-function flowAction(id: string, offer: (row: ActionRow) => Offered | null, event: (row: ActionRow) => RowOperatorEvent, input: WorkAction<Fields>['input'] = formInput): WorkActionEntry {
+function flowAction(id: string, offer: (row: ActionRow) => Offered | null, event: (row: ActionRow) => RowOperatorEvent): WorkActionEntry {
   return workAction<Fields>(id, {
     offer: (row) => {
       const offered = offer(row);
 
       return offered === null ? null : { ...offered, action: event(row).type, main: mainOf(row) === id };
     },
-    input,
+    input: formInput,
     run: (fields, row, ports) => ports.send({ ...event(row), ...fields } as RowOperatorEvent),
   });
 }
@@ -94,10 +115,14 @@ const startEvent = (row: ActionRow): RowOperatorEvent => ('item' in row ? { type
 
 /** Start with guidance…'s form: guidance that the task session's prompt ends with (PRD R77), and the playbook when there is another to choose (PRD R35). */
 function guidance(playbook: string | null, playbooks: string[]): ActionForm {
-  const choice = playbook !== null && playbooks.length > 1 ? { choice: { field: 'playbook', label: 'Playbook', value: playbook, values: playbooks } } : {};
+  const choice: FormField[] = playbook !== null && playbooks.length > 1 ? [{ kind: 'choice', key: 'choice', sets: 'playbook', label: 'Playbook', value: playbook, values: playbooks }] : [];
 
-  return { question: 'Start with guidance', detail: "Switchboard adds your guidance to the end of the session's prompt.", field: 'guidance', action: 'Start', ...choice };
+  return form({ question: 'Start with guidance', detail: "Switchboard adds your guidance to the end of the session's prompt.", action: 'Start', fields: [...choice, mainText('guidance')] });
 }
+
+/** Snooze…'s form over the ticket's title: the wake time and a comment, which the snoozed row shows (PRD R49). */
+const snoozeForm = (title: string): ActionForm =>
+  form({ question: 'Snooze', subtitle: title, action: 'Snooze', fields: [{ kind: 'date', key: 'until', sets: 'until', label: 'Wake on' }, { kind: 'text', key: 'comment', sets: 'comment', label: 'Comment', text: null, placeholder: 'Optional, such as what it waits for' }] });
 
 /** Whether a pool ticket's row offers Start: once triage chose a playbook, unless triage failed. */
 const picks = (row: ActionRow): boolean => mainOf(row) === 'start' && 'pool' in row;
@@ -125,10 +150,10 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       const item = itemOf(row);
 
       if (item !== null) {
-        return item.status === 'unstarted' && ownPrompt(item) === null ? { label: 'Start with guidance…', icon: 'comment', group: 'work', input: guidance(item.playbook, item.playbookChoices) } : null;
+        return item.status === 'unstarted' && ownPrompt(item) === null ? { label: 'Start with guidance…', icon: 'comment', group: 'work', form: guidance(item.playbook, item.playbookChoices) } : null;
       }
 
-      return picks(row) && 'pool' in row ? { label: 'Start with guidance…', icon: 'comment', group: 'work', input: guidance(row.pool.triage?.playbook ?? null, row.pool.playbookChoices) } : null;
+      return picks(row) && 'pool' in row ? { label: 'Start with guidance…', icon: 'comment', group: 'work', form: guidance(row.pool.triage?.playbook ?? null, row.pool.playbookChoices) } : null;
     },
     startEvent,
   ),
@@ -139,7 +164,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       const item = itemOf(row);
       const prompt = item?.status === 'unstarted' ? ownPrompt(item) : null;
 
-      return prompt === null ? null : { label: 'Start with prompt…', icon: 'edit', group: 'work', input: { question: 'Start with prompt', detail: 'The session runs this prompt. Switchboard keeps your changes for later starts.', field: 'prompt', action: 'Start', text: prompt } };
+      return prompt === null ? null : { label: 'Start with prompt…', icon: 'edit', group: 'work', form: form({ question: 'Start with prompt', detail: 'The session runs this prompt. Switchboard keeps your changes for later starts.', action: 'Start', fields: [mainText('prompt', prompt)] }) };
     },
     startEvent,
   ),
@@ -153,7 +178,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       // A session a message resumes is one Switchboard reaches in every state, so Stop ends it while it starts or after a release too.
       const stops = item !== null && (isStoppableSession(session) || session?.view.messageResumes === true || (session === null && (item.leftovers?.length ?? 0) > 0));
 
-      return stops ? { label: 'Stop session', icon: 'debug-stop', group: 'work', confirm: { question: `Stop the session for ${row.ticket}?`, detail: "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.", action: 'Stop session' } } : null;
+      return stops ? { label: 'Stop session', icon: 'debug-stop', group: 'work', form: form({ question: `Stop the session for ${row.ticket}?`, detail: "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.", action: 'Stop session', danger: true }) } : null;
     },
     onItem('stop'),
   ),
@@ -172,10 +197,10 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
   flowAction('mark-done', (row) => (itemOf(row) !== null && itemOf(row)!.status !== 'done' ? { label: 'Mark done', icon: 'pass', group: 'state' } : null), onItem('mark-done')),
   flowAction('reopen', (row) => (itemOf(row)?.status === 'done' && itemOf(row)!.reopenable ? { label: 'Reopen', icon: 'issue-reopened', group: 'state' } : null), onItem('reopen')),
   // Snooze… asks for the wake time and a comment; Unsnooze shows while snoozed, so a snoozed ticket can take a new wake time without waking first (PRD R49).
-  flowAction('snooze', (row) => (snoozes(row) ? { label: 'Snooze…', icon: 'clockface', group: 'state' } : null), (row) => ({ type: 'snooze', ticketId: ticketOf(row).id }), snoozeInput),
+  flowAction('snooze', (row) => (snoozes(row) ? { label: 'Snooze…', icon: 'clockface', group: 'state', form: snoozeForm(ticketOf(row).title) } : null), (row) => ({ type: 'snooze', ticketId: ticketOf(row).id })),
   flowAction('unsnooze', (row) => (snoozes(row) && ticketOf(row).snoozed ? { label: 'Unsnooze', icon: 'debug-restart', group: 'state' } : null), (row) => ({ type: 'restore', ticketId: ticketOf(row).id })),
   // A note on the work item, which its row shows in a tooltip on line 2 (PRD R87).
-  flowAction('comment', (row) => (itemOf(row) === null ? null : { label: 'Add comment…', icon: 'comment', group: 'notes', input: { question: 'Add comment', detail: 'Shown on the work item only; it is not sent to the ticket.', field: 'text', action: 'Add' } }), onItem('comment')),
+  flowAction('comment', (row) => (itemOf(row) === null ? null : { label: 'Add comment…', icon: 'comment', group: 'notes', form: form({ question: 'Add comment', detail: 'Shown on the work item only; it is not sent to the ticket.', action: 'Add', fields: [mainText('text')] }) }), onItem('comment')),
   // Ready for review's order, from the row's neighbours, and Reset position once the operator moved it (PRD R73).
   flowAction('move-to-top', (row) => (placeOf(row).index > 0 ? { label: 'Move to top', icon: 'arrow-circle-up', group: 'order' } : null), moveEvent(() => null)),
   flowAction('move-up', (row) => (placeOf(row).index > 0 ? { label: 'Move up', icon: 'arrow-up', group: 'order' } : null), moveEvent((index, order) => (index > 1 ? order[index - 2]! : null))),
@@ -197,7 +222,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       const session = item === null ? null : activeSession(item);
       const heldStart = session?.state === 'starting' && session.view.held;
 
-      return item === null || (session?.state === 'starting' && !heldStart) ? null : { label: 'Delete', icon: 'trash', group: 'asking', confirm: deleteConfirm(item, heldStart || isStoppableSession(session)) };
+      return item === null || (session?.state === 'starting' && !heldStart) ? null : { label: 'Delete', icon: 'trash', group: 'asking', form: form({ ...deleteConfirm(item, heldStart || isStoppableSession(session)), danger: true }) };
     },
     onItem('delete'),
   ),

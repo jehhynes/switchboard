@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, serverAnswer } from './pageFixtures.js';
+import { artifact, FakeSource, listGroup, listRow, mainText, message, pageForm, reply, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 /** The Move controls' IDs by their labels. */
@@ -55,7 +55,7 @@ describe('the page in use', () => {
 
   it("moves a dragged Ready for review row with row-move, drawing its drop line, without the release's click, and shows a refused move in the toast (PRD R73)", async () => {
     const { page, source } = start();
-    const move = (label: keyof typeof MOVES) => ({ id: MOVES[label], label, action: 'move' as const, icon: 'arrow-up', group: 'order' as const, confirm: null, input: null });
+    const move = (label: keyof typeof MOVES) => ({ id: MOVES[label], label, action: 'move' as const, icon: 'arrow-up', group: 'order' as const, form: null });
     const rect = (top: number, height: number) => ({ top, height, bottom: top + height, left: 0, right: 300, width: 300, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
 
     hello(source, { groups: [listGroup('review', [listRow(1, { actions: [move('Move down')] }), listRow(2), listRow(3, { actions: [move('Move up')] })]), listGroup('progress', [listRow(4)])] });
@@ -97,7 +97,7 @@ describe('the page in use', () => {
 
   it('moves the selected Ready for review row with Alt+Up and Alt+Down, not while typing, with other keys held, or for a row in another group (PRD R73)', async () => {
     const { page, source } = start();
-    const move = (label: keyof typeof MOVES) => ({ id: MOVES[label], label, action: 'move' as const, icon: 'arrow-up', group: 'order' as const, confirm: null, input: null });
+    const move = (label: keyof typeof MOVES) => ({ id: MOVES[label], label, action: 'move' as const, icon: 'arrow-up', group: 'order' as const, form: null });
     const press = (target: EventTarget, key: string, patch: KeyboardEventInit = {}) => target.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true, ...patch }));
     const moves = () => posts.filter((post) => post.url.endsWith('/row-action')).map((post) => [post.body['workItemId'], post.body['id']]);
 
@@ -137,12 +137,12 @@ describe('the page in use', () => {
   it("runs the selected work item's row actions from the header: the main button, Stop session and Delete after their question, Snooze with a choice, and Copy", async () => {
     const { page, source } = start();
     const actions = [
-      { id: 'approve' as const, label: 'Approve', action: 'approve', icon: 'check', group: 'main' as const, confirm: null, input: null },
-      { id: 'stop' as const, label: 'Stop session', action: 'stop', icon: 'debug-stop', group: 'work' as const, confirm: { question: 'Stop the session for gh 1?', detail: 'It stops.', action: 'Stop session' }, input: null },
-      { id: 'mark-done' as const, label: 'Mark done', action: 'mark-done', icon: 'pass', group: 'state' as const, confirm: null, input: null },
-      { id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null },
-      { id: 'move-up' as const, label: 'Move up', action: 'move', icon: 'arrow-up', group: 'order' as const, confirm: null, input: null },
-      { id: 'delete' as const, label: 'Delete', action: 'delete', icon: 'trash', group: 'asking' as const, confirm: { question: 'Delete gh 1?', detail: 'Gone.', action: 'Delete' }, input: null },
+      { id: 'approve' as const, label: 'Approve', action: 'approve', icon: 'check', group: 'main' as const, form: null },
+      { id: 'stop' as const, label: 'Stop session', action: 'stop', icon: 'debug-stop', group: 'work' as const, form: pageForm('Stop the session for gh 1?', 'Stop session', { detail: 'It stops.', danger: true }) },
+      { id: 'mark-done' as const, label: 'Mark done', action: 'mark-done', icon: 'pass', group: 'state' as const, form: null },
+      { id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, form: snoozeForm('Fix it') },
+      { id: 'move-up' as const, label: 'Move up', action: 'move', icon: 'arrow-up', group: 'order' as const, form: null },
+      { id: 'delete' as const, label: 'Delete', action: 'delete', icon: 'trash', group: 'asking' as const, form: pageForm('Delete gh 1?', 'Delete', { detail: 'Gone.', danger: true }) },
     ];
     const clipboard = vi.fn(async () => undefined);
 
@@ -197,8 +197,8 @@ describe('the page in use', () => {
     click('.actions-menu [data-id="snooze"]');
     expect(root.querySelector('.dialog-title')!.textContent).toBe('Snooze');
     expect(root.querySelector('.dialog-subtitle')!.textContent).toBe('Fix it');
-    const second = root.querySelectorAll<HTMLInputElement>('.dialog input[name="snooze"]')[1]!;
-    const note = root.querySelector<HTMLTextAreaElement>('.snooze-comment')!;
+    const second = root.querySelectorAll<HTMLInputElement>('.dialog input[type="radio"]')[1]!;
+    const note = root.querySelector<HTMLTextAreaElement>('.dialog-field-text')!;
 
     second.checked = true;
     second.dispatchEvent(new Event('change', { bubbles: true }));
@@ -206,8 +206,8 @@ describe('the page in use', () => {
     note.dispatchEvent(new Event('input', { bubbles: true }));
     // A stream event redraws the page; the choice and the comment stay.
     source.emit('list', { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions, main: 'Approve', pastes: ['Reply'] })])] });
-    expect(root.querySelectorAll<HTMLInputElement>('.dialog input[name="snooze"]')[1]!.checked).toBe(true);
-    expect(root.querySelector<HTMLTextAreaElement>('.snooze-comment')!.value).toBe('after the release');
+    expect(root.querySelectorAll<HTMLInputElement>('.dialog input[type="radio"]')[1]!.checked).toBe(true);
+    expect(root.querySelector<HTMLTextAreaElement>('.dialog-field-text')!.value).toBe('after the release');
     click('.dialog [data-action="dialog-go"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ id: 'snooze', until: expect.any(Number), comment: 'after the release' });
@@ -252,8 +252,8 @@ describe('the page in use', () => {
   it("runs a row's control by its ID whatever its label says, so a reworded label runs the same action", async () => {
     const { page, source } = start();
     const reworded = [
-      { id: 'approve' as const, label: 'Ship it', action: 'approve', icon: 'check', group: 'main' as const, confirm: null, input: null },
-      { id: 'mark-done' as const, label: 'Close out', action: 'mark-done', icon: 'pass', group: 'state' as const, confirm: null, input: null },
+      { id: 'approve' as const, label: 'Ship it', action: 'approve', icon: 'check', group: 'main' as const, form: null },
+      { id: 'mark-done' as const, label: 'Close out', action: 'mark-done', icon: 'pass', group: 'state' as const, form: null },
     ];
 
     hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions: reworded, main: 'Ship it' })])] });
@@ -269,9 +269,9 @@ describe('the page in use', () => {
   it("lists a pool ticket with a menu under its row instead of a conversation, and runs its Start, Start with guidance and Snooze through pool-action", async () => {
     const { page, source, opened } = start();
     const actions = [
-      { id: 'start' as const, label: 'Start', action: 'pick', icon: 'play', group: 'main' as const, confirm: null, input: null },
-      { id: 'start-with-guidance' as const, label: 'Start with guidance…', action: 'pick', icon: 'comment', group: 'work' as const, confirm: null, input: { question: 'Start with guidance', detail: 'It ends the prompt.', action: 'Start', text: null, choice: null } },
-      { id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null },
+      { id: 'start' as const, label: 'Start', action: 'pick', icon: 'play', group: 'main' as const, form: null },
+      { id: 'start-with-guidance' as const, label: 'Start with guidance…', action: 'pick', icon: 'comment', group: 'work' as const, form: pageForm('Start with guidance', 'Start', { detail: 'It ends the prompt.', fields: [mainText()] }) },
+      { id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, form: snoozeForm('Pool ticket') },
     ];
     const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'gh 9', url: 'https://github.com/o/r/issues/9', actions, main: 'Start' });
 

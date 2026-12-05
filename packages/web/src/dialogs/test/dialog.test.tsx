@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { snoozeChoices } from '@switchboard/core/snooze';
-import type { PageAction } from '@switchboard/protocol';
+import type { PageAction, PageForm } from '@switchboard/protocol';
 import { grow } from '../grow.js';
 import { renderDialog } from '../dialog.js';
-import type { Dialog } from '../dialogModel.js';
+import { formDialog } from '../dialogModel.js';
+import { mainText, pageForm, snoozeForm } from '../../test/pageFixtures.js';
 import { ModalFrame } from '../modalFrame.js';
 import { renderHeaderDialog } from '../../list/listHeader.js';
 import type { HeaderDialog } from '../../list/listHeader.js';
@@ -59,8 +59,8 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
 
   it("offers Snooze's wake times, then On with its date, then Never, each a label with its detail under the legend Wake on", () => {
     // Monday 5 October 2026, 9:54.
-    const choices = snoozeChoices(new Date(2026, 9, 5, 9, 54));
-    const dialog: Dialog = { kind: 'snooze', row: 'item:1', action: { id: 'snooze', label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state', confirm: null, input: null }, title: 'Fix it', choices, picked: '0', date: '', comment: '' };
+    const form = snoozeForm('Fix it');
+    const dialog = formDialog('item:1', { id: 'snooze', label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state', form }, form, new Date(2026, 9, 5, 9, 54).getTime());
 
     draw(renderDialog(dialog, false));
     expect(host.querySelector('.dialog-title')?.textContent).toBe('Snooze');
@@ -70,21 +70,27 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
     expect(texts('.dialog-card > .dialog-choice')).toContain('NeverUntil you unsnooze it');
     expect(texts('.dialog-card > .dialog-choice')[0]).toBe('TomorrowTue, Oct 6, 6:00 AM');
     // Never sends no wake time: its radio is the choice whose until is null.
-    expect(choices[Number(host.querySelector<HTMLInputElement>('.dialog-card > .dialog-choice:last-child input')!.value)]!.until).toBeNull();
-    expect(host.querySelector('.dialog-choice .snooze-date')?.closest('.dialog-choice')?.textContent).toBe('On');
+    expect(dialog.days[Number(host.querySelector<HTMLInputElement>('.dialog-card > .dialog-choice:last-child input')!.value)]!.until).toBeNull();
+    expect(host.querySelector('.dialog-choice .dialog-date')?.closest('.dialog-choice')?.textContent).toBe('On');
+    expect(host.querySelector('.dialog-date')?.getAttribute('aria-label')).toBe('Snooze end date');
+    // The comment is a labelled box after the wake time, and the form has no main box to send with Ctrl+Enter.
+    expect(host.querySelector('.dialog-field textarea.dialog-field-text')?.closest('.dialog-field')?.querySelector('.dialog-label')?.textContent).toBe('Comment');
+    expect(host.querySelector('.dialog-input, .dialog-note, .dialog-detail')).toBeNull();
     // A form keeps its footer Cancel as its one dismiss control.
     expect(host.querySelector('.dialog-close')).toBeNull();
     expect(texts('.dialog-foot [data-dismiss]')).toEqual(['Cancel']);
     expect(host.querySelector('.dialog-foot .danger')).toBeNull();
   });
 
-  it('draws Delete and Stop session in the danger colour and other questions plainly, starting none with an X', () => {
-    const action = (name: PageAction['id'], label: string): PageAction => ({ id: name, label, action: name, icon: 'trash', group: 'state', confirm: { question: `${label} Fix it?`, detail: 'It goes for good.', action: label }, input: null });
+  it('draws a confirmation as its question and detail, its button in the danger colour only when its form says so, starting none with an X', () => {
+    const action = (form: PageForm): PageAction => ({ id: 'acme-purge', label: 'Purge', action: 'acme-purge', icon: 'trash', group: 'state', form });
 
-    for (const [name, label, danger] of [['delete', 'Delete', true], ['stop', 'Stop session', true], ['mark-done', 'Mark done', false]] as const) {
-      draw(renderDialog({ kind: 'confirm', row: 'item:1', action: action(name, label) }, false));
-      expect([label, host.querySelector('[data-action="dialog-go"]')?.classList.contains('danger')]).toEqual([label, danger]);
-      expect(host.querySelector('.dialog-close')).toBeNull();
+    for (const danger of [true, false]) {
+      const form = pageForm('Purge Fix it?', 'Purge', { detail: 'It goes for good.', danger });
+
+      draw(renderDialog(formDialog('item:1', action(form), form, 0), false));
+      expect([host.querySelector('.dialog-title')?.textContent, texts('.dialog-detail'), texts('[data-action="dialog-go"]'), host.querySelector('[data-action="dialog-go"]')?.classList.contains('danger')]).toEqual(['Purge Fix it?', ['It goes for good.'], ['Purge'], danger]);
+      expect(host.querySelector('.dialog-body textarea, .dialog-body input, .dialog-body select, .dialog-close')).toBeNull();
     }
   });
 
@@ -93,10 +99,12 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
     expect(host.querySelector('.dialog-head .dialog-close')).not.toBeNull();
     expect(texts('.dialog-foot [data-dismiss]')).toEqual(['Close']);
     expect(host.querySelector<HTMLTextAreaElement>('textarea.dialog-text')?.value).toBe('The draft');
-    const input = { question: 'Add a comment', detail: 'Shown in History.', action: 'Add comment', text: null, choice: null };
+    const form = pageForm('Add a comment', 'Add comment', { detail: 'Shown in History.', fields: [mainText()] });
 
-    draw(renderDialog({ kind: 'input', row: 'item:1', action: { id: 'comment', label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes', confirm: null, input }, input, text: '', picked: '' }, false));
+    draw(renderDialog(formDialog('item:1', { id: 'comment', label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes', form }, form, 0), false));
     expect(host.querySelector('textarea.dialog-input')?.getAttribute('rows')).toBe('3');
+    expect(host.querySelector('textarea.dialog-input')?.getAttribute('aria-label')).toBe('Add a comment');
+    expect(texts('.dialog-note')).toEqual(['Ctrl+Enter to add comment.']);
     expect(host.querySelector('.dialog-close')).toBeNull();
   });
 

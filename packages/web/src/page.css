@@ -1001,14 +1001,14 @@ button.actions:hover { background: var(--vscode-toolbar-hoverBackground); }
 .dialog-card > .dialog-choice { min-height: 36px; padding: 0 12px; }
 .dialog-choice-label { flex: none; }
 .dialog-choice-detail { flex: 1; min-width: 0; text-align: right; color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; }
-.dialog-choice .snooze-date { margin-left: auto; }
+.dialog-choice .dialog-date { margin-left: auto; }
 .dialog textarea, .dialog input[type="date"] { box-sizing: border-box; min-height: 28px; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); border-radius: 4px; padding: 4px 8px; }
 .dialog :is(textarea, input, select):focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 /* A dialog's text boxes grow with their text (grow.tsx) up to their max-height, then scroll. */
 .dialog textarea { display: block; width: 100%; resize: none; overflow-y: auto; overscroll-behavior: contain; line-height: 1.4; }
 .dialog textarea.dialog-input { max-height: 40vh; }
 .dialog textarea.dialog-input.tall, .dialog textarea.dialog-text { max-height: 60vh; }
-.dialog textarea.snooze-comment, .dialog textarea.dialog-prompt { max-height: 30vh; }
+.dialog textarea.dialog-field-text, .dialog textarea.dialog-prompt { max-height: 30vh; }
 .dialog-text { font-family: var(--vscode-editor-font-family, monospace); }
 .dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .dialog-button { min-height: 28px; padding: 0 14px; font: inherit; border: 1px solid var(--vscode-button-border, transparent); border-radius: 4px; cursor: pointer; }

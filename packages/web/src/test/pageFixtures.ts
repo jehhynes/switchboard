@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PROVIDER_SETTINGS } from '../settings/test/providerSettings.js';
-import type { ArtifactView, MessageView, PageGroup, PageRow, ReplyView, SessionView } from '@switchboard/protocol';
+import type { ArtifactView, FormField, MessageView, PageForm, PageGroup, PageRow, ReplyView, SessionView } from '@switchboard/protocol';
 
 /** The server's provider descriptors, with stub marks. */
 export const PROVIDERS = [
@@ -15,6 +15,12 @@ export const reply = (id: string, ord: number, patch: Partial<ReplyView> = {}): 
 export const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, background: null, limit: null, context: null, ...patch });
 export const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
 export const listRow = (workItemId: number, patch: Partial<PageRow> = {}): PageRow => ({ workItemId, ticketId: null, title: `Item ${workItemId}`, priority: null, time: null, ticket: `gh ${workItemId}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null, ...patch });
+/** A form asking `question` that goes ahead with `action`, as the server sends it. */
+export const pageForm = (question: string, action: string, patch: Partial<PageForm> = {}): PageForm => ({ question, subtitle: null, detail: null, action, danger: false, fields: [], ...patch });
+/** A form's main text box, holding `text` at first. */
+export const mainText = (text: string | null = null): FormField => ({ kind: 'text', key: 'text', label: null, text, placeholder: null });
+/** Snooze…'s form over the row titled `title`, as the server sends it (builtInActions.ts). */
+export const snoozeForm = (title: string): PageForm => pageForm('Snooze', 'Snooze', { subtitle: title, fields: [{ kind: 'date', key: 'until', label: 'Wake on' }, { kind: 'text', key: 'comment', label: 'Comment', text: null, placeholder: 'Optional, such as what it waits for' }] });
 export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });
 export const artifact = (path: string, type: ArtifactView['type'], ext: string): ArtifactView => ({ path, owner: 'chat', kind: 'page', title: path, ext, type, updatedAt: 1_500 });
 /** History's filter chips, as the server lists them (packages/server/src/read-model/history.ts CATEGORIES). */

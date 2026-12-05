@@ -5,7 +5,7 @@ import { parseQuestions } from '@switchboard/conversation/questions';
 import { html } from './html.js';
 import { COMMENT_SETTLE_MS, loadMermaid, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
+import { artifact, FakeSource, listGroup, listRow, message, reply, resizeTo, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page in use', () => {
@@ -537,7 +537,7 @@ describe('the page in use', () => {
   it("closes the page's menus, not its sheets, when its window loses the focus, as to a press in a website's frame", async () => {
     const { page, source } = start();
     const asked = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2';
-    const actions = [{ id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null }];
+    const actions = [{ id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, form: snoozeForm('Fix it') }];
     const blur = () => window.dispatchEvent(new Event('blur'));
 
     hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions })])], items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
@@ -576,7 +576,7 @@ describe('the page in use', () => {
 
   it('sizes a menu to the room below its button, marks the edges it has rows past as it scrolls, and keeps its scroll over a redraw', () => {
     const { page, source } = start();
-    const actions = [{ id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null }];
+    const actions = [{ id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, form: snoozeForm('Fix it') }];
     const rect = (top: number, height: number) => ({ left: 300, right: 340, top, bottom: top + height, width: 40, height, x: 300, y: top, toJSON: () => ({}) }) as DOMRect;
     const isMenu = (node: Element) => node.classList.contains('actions-menu');
 

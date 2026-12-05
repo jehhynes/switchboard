@@ -39,12 +39,14 @@
             "action": "stop",
             "icon": "debug-stop",
             "group": "work",
-            "confirm": {
-              "question": "Stop the session for gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
               "action": "Stop session"
-            },
-            "input": null
+            }
           },
           {
             "id": "mark-done",
@@ -52,8 +54,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -61,8 +62,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -70,13 +90,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -85,12 +113,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -178,8 +208,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -187,8 +216,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -196,13 +244,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -211,12 +267,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -304,12 +362,14 @@
             "action": "stop",
             "icon": "debug-stop",
             "group": "work",
-            "confirm": {
-              "question": "Stop the session for gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
               "action": "Stop session"
-            },
-            "input": null
+            }
           },
           {
             "id": "mark-done",
@@ -317,8 +377,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -326,8 +385,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -335,13 +413,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -350,12 +436,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -443,12 +531,14 @@
             "action": "stop",
             "icon": "debug-stop",
             "group": "work",
-            "confirm": {
-              "question": "Stop the session for gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
               "action": "Stop session"
-            },
-            "input": null
+            }
           },
           {
             "id": "mark-done",
@@ -456,8 +546,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -465,8 +554,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -474,13 +582,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -489,12 +605,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -582,12 +700,14 @@
             "action": "stop",
             "icon": "debug-stop",
             "group": "work",
-            "confirm": {
-              "question": "Stop the session for gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
               "action": "Stop session"
-            },
-            "input": null
+            }
           },
           {
             "id": "mark-done",
@@ -595,8 +715,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -604,8 +723,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -613,13 +751,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -628,12 +774,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -721,12 +869,14 @@
             "action": "stop",
             "icon": "debug-stop",
             "group": "work",
-            "confirm": {
-              "question": "Stop the session for gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
               "action": "Stop session"
-            },
-            "input": null
+            }
           },
           {
             "id": "mark-done",
@@ -734,8 +884,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -743,8 +892,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -752,13 +920,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -767,12 +943,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -860,8 +1038,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -869,8 +1046,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -878,13 +1074,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -893,12 +1097,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -986,12 +1192,14 @@
             "action": "stop",
             "icon": "debug-stop",
             "group": "work",
-            "confirm": {
-              "question": "Stop the session for gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
               "action": "Stop session"
-            },
-            "input": null
+            }
           },
           {
             "id": "mark-done",
@@ -999,8 +1207,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -1008,8 +1215,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -1017,13 +1243,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -1032,12 +1266,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -1125,8 +1361,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -1134,8 +1369,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -1143,13 +1397,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -1158,12 +1420,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -1251,12 +1515,14 @@
             "action": "stop",
             "icon": "debug-stop",
             "group": "work",
-            "confirm": {
-              "question": "Stop the session for gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
               "action": "Stop session"
-            },
-            "input": null
+            }
           },
           {
             "id": "mark-done",
@@ -1264,8 +1530,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -1273,8 +1538,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -1282,13 +1566,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -1297,12 +1589,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -1378,8 +1672,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -1387,8 +1680,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -1396,13 +1708,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -1411,12 +1731,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -1492,8 +1814,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -1501,8 +1822,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -1510,13 +1850,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -1525,12 +1873,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -1606,12 +1956,14 @@
             "action": "stop",
             "icon": "debug-stop",
             "group": "work",
-            "confirm": {
-              "question": "Stop the session for gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
               "action": "Stop session"
-            },
-            "input": null
+            }
           },
           {
             "id": "mark-done",
@@ -1619,8 +1971,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -1628,8 +1979,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -1637,13 +2007,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -1652,12 +2030,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -1733,12 +2113,14 @@
             "action": "stop",
             "icon": "debug-stop",
             "group": "work",
-            "confirm": {
-              "question": "Stop the session for gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
               "action": "Stop session"
-            },
-            "input": null
+            }
           },
           {
             "id": "mark-done",
@@ -1746,8 +2128,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -1755,8 +2136,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -1764,13 +2164,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -1779,12 +2187,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -1860,8 +2270,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -1869,8 +2278,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -1878,13 +2306,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -1893,12 +2329,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -1974,12 +2412,14 @@
             "action": "stop",
             "icon": "debug-stop",
             "group": "work",
-            "confirm": {
-              "question": "Stop the session for gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
               "action": "Stop session"
-            },
-            "input": null
+            }
           },
           {
             "id": "mark-done",
@@ -1987,8 +2427,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -1996,8 +2435,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -2005,13 +2463,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -2020,12 +2486,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -2101,12 +2569,14 @@
             "action": "stop",
             "icon": "debug-stop",
             "group": "work",
-            "confirm": {
-              "question": "Stop the session for gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
               "action": "Stop session"
-            },
-            "input": null
+            }
           },
           {
             "id": "mark-done",
@@ -2114,8 +2584,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -2123,8 +2592,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -2132,13 +2620,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -2147,12 +2643,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -2228,12 +2726,14 @@
             "action": "stop",
             "icon": "debug-stop",
             "group": "work",
-            "confirm": {
-              "question": "Stop the session for gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
               "action": "Stop session"
-            },
-            "input": null
+            }
           },
           {
             "id": "mark-done",
@@ -2241,8 +2741,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -2250,8 +2749,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -2259,13 +2777,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -2274,12 +2800,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -2355,12 +2883,14 @@
             "action": "stop",
             "icon": "debug-stop",
             "group": "work",
-            "confirm": {
-              "question": "Stop the session for gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
               "action": "Stop session"
-            },
-            "input": null
+            }
           },
           {
             "id": "mark-done",
@@ -2368,8 +2898,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -2377,8 +2906,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -2386,13 +2934,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -2401,12 +2957,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -2482,8 +3040,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -2491,8 +3048,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -2500,13 +3076,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -2515,12 +3099,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -2596,8 +3182,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -2605,8 +3190,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -2614,13 +3218,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -2629,12 +3241,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -2710,12 +3324,14 @@
             "action": "stop",
             "icon": "debug-stop",
             "group": "work",
-            "confirm": {
-              "question": "Stop the session for gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
               "action": "Stop session"
-            },
-            "input": null
+            }
           },
           {
             "id": "mark-done",
@@ -2723,8 +3339,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -2732,8 +3347,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -2741,13 +3375,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -2756,12 +3398,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,
@@ -2837,8 +3481,7 @@
             "action": "mark-done",
             "icon": "pass",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": null
           },
           {
             "id": "snooze",
@@ -2846,8 +3489,27 @@
             "action": "snooze",
             "icon": "clockface",
             "group": "state",
-            "confirm": null,
-            "input": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "date",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
           },
           {
             "id": "comment",
@@ -2855,13 +3517,21 @@
             "action": "comment",
             "icon": "comment",
             "group": "notes",
-            "confirm": null,
-            "input": {
-              "question": "Add comment",
+            "form": {
+              "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "action": "Add",
-              "text": null,
-              "choice": null
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
             }
           },
           {
@@ -2870,12 +3540,14 @@
             "action": "delete",
             "icon": "trash",
             "group": "asking",
-            "confirm": {
-              "question": "Delete gh 7?",
+            "form": {
+              "subtitle": null,
               "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
               "action": "Delete"
-            },
-            "input": null
+            }
           }
         ],
         "main": null,

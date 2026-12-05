@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, serverAnswer } from './pageFixtures.js';
+import { artifact, FakeSource, listGroup, listRow, mainText, message, pageForm, reply, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page in use', () => {
@@ -52,7 +52,7 @@ describe('the page in use', () => {
 
   it("keeps a row's sheet modal: Snooze starts on its first choice, the page under it is inert, and closing it from Cancel or an Escape on the page's body gives the focus back to Actions", async () => {
     const { page, source } = start();
-    const actions = [{ id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null }];
+    const actions = [{ id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, form: snoozeForm('Fix it') }];
     // A press, as a pointer gives one, and the click after it; Safari's press does not focus a button.
     const press = (selector: string) => {
       root.querySelector(selector)!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
@@ -67,7 +67,7 @@ describe('the page in use', () => {
     snooze();
     expect(root.querySelector('.dialog-title')!.textContent).toBe('Snooze');
     expect(root.querySelector('.dialog-subtitle')!.textContent).toBe('Fix it');
-    expect(document.activeElement).toBe(root.querySelector('.dialog input[name="snooze"]'));
+    expect(document.activeElement).toBe(root.querySelector('.dialog input[type="radio"]'));
     expect(root.querySelector('#head')!.closest('[inert]')).not.toBeNull();
     expect(root.querySelector('.side')!.closest('[inert]')).not.toBeNull();
     expect(root.querySelector('.dialog')!.closest('[inert]')).toBeNull();
@@ -85,6 +85,37 @@ describe('the page in use', () => {
     expect(document.activeElement).toBe(root.querySelector('button.actions'));
     page.close();
   });
+  it('chooses On when a date is picked in Snooze, keeps the dialog on its date box for a date before tomorrow, and sends a later date at 6am (PRD R49)', async () => {
+    // Monday 5 October 2026, 9:54.
+    const { page, source } = start(undefined, { now: () => new Date(2026, 9, 5, 9, 54).getTime() });
+    const actions = [{ id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, form: snoozeForm('Fix it') }];
+    const pick = (day: string) => {
+      const box = root.querySelector<HTMLInputElement>('.dialog .dialog-date')!;
+
+      box.value = day;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions })])] });
+    click('button.actions');
+    click('.actions-menu [data-id="snooze"]');
+    expect(root.querySelector<HTMLInputElement>('.dialog .dialog-date')!.min).toBe('2026-10-06');
+    pick('2026-10-05');
+    expect(root.querySelector<HTMLInputElement>('.dialog input[type="radio"][value="date"]')!.checked).toBe(true);
+    posts = [];
+    click('.dialog [data-action="dialog-go"]');
+    await flush();
+    expect(posts).toEqual([]);
+    expect(document.activeElement).toBe(root.querySelector('.dialog .dialog-date'));
+    pick('2026-10-20');
+    click('.dialog [data-action="dialog-go"]');
+    await flush();
+    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ workItemId: 1, id: 'snooze', until: new Date(2026, 9, 20, 6).getTime() });
+    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).not.toHaveProperty('comment');
+    expect(root.querySelector('.dialog')).toBeNull();
+    page.close();
+  });
+
   it('opens a Copy submenu of the labels for several drafts, copies the one chosen with "Copied <label>.", and shows a draft the clipboard refused to copy by hand', async () => {
     const { page, source } = start();
     let allowed = true;
@@ -127,9 +158,9 @@ describe('the page in use', () => {
 
   it("asks for a control's text in an input sheet, with its choice, and sends the text and a changed choice by the control's ID", async () => {
     const { page, source } = start();
-    const guided = { id: 'start-with-guidance' as const, label: 'Start with guidance…', action: 'start', icon: 'comment', group: 'work' as const, confirm: null, input: { question: 'Start with guidance', detail: 'It ends the prompt.', action: 'Start', text: null, choice: { label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] } } };
-    const prompted = { id: 'start-with-prompt' as const, label: 'Start with prompt…', action: 'start', icon: 'edit', group: 'main' as const, confirm: null, input: { question: 'Start with prompt', detail: 'The session runs it.', action: 'Start', text: 'Fix the build', choice: null } };
-    const comment = { id: 'comment' as const, label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, confirm: null, input: { question: 'Add comment', detail: 'Kept here.', action: 'Add', text: null, choice: null } };
+    const guided = { id: 'start-with-guidance' as const, label: 'Start with guidance…', action: 'start', icon: 'comment', group: 'work' as const, form: pageForm('Start with guidance', 'Start', { detail: 'It ends the prompt.', fields: [{ kind: 'choice' as const, key: 'choice' as const, label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] }, mainText()] }) };
+    const prompted = { id: 'start-with-prompt' as const, label: 'Start with prompt…', action: 'start', icon: 'edit', group: 'main' as const, form: pageForm('Start with prompt', 'Start', { detail: 'The session runs it.', fields: [mainText('Fix the build')] }) };
+    const comment = { id: 'comment' as const, label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, form: pageForm('Add comment', 'Add', { detail: 'Kept here.', fields: [mainText()] }) };
     const type = (selector: string, value: string) => {
       const field = root.querySelector<HTMLTextAreaElement | HTMLSelectElement>(selector)!;
 
@@ -190,9 +221,9 @@ describe('the page in use', () => {
 
   it('draws an action the page does not know in its menu group and sends it by its ID, as it does a built-in one', async () => {
     const { page, source } = start();
-    const done = { id: 'mark-done', label: 'Mark done', action: 'mark-done', icon: 'pass', group: 'state' as const, confirm: null, input: null };
-    const archive = { id: 'acme-archive', label: 'Archive…', action: 'acme-archive', icon: 'archive', group: 'state' as const, confirm: null, input: { question: 'Archive', detail: 'Why it waits.', action: 'Archive', text: null, choice: null } };
-    const comment = { id: 'comment', label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, confirm: null, input: { question: 'Add comment', detail: 'Kept here.', action: 'Add', text: null, choice: null } };
+    const done = { id: 'mark-done', label: 'Mark done', action: 'mark-done', icon: 'pass', group: 'state' as const, form: null };
+    const archive = { id: 'acme-archive', label: 'Archive…', action: 'acme-archive', icon: 'archive', group: 'state' as const, form: pageForm('Archive', 'Archive', { detail: 'Why it waits.', fields: [mainText()] }) };
+    const comment = { id: 'comment', label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, form: pageForm('Add comment', 'Add', { detail: 'Kept here.', fields: [mainText()] }) };
 
     answers['/row-action'] = { status: 200, body: { done: true } };
     hello(source, { groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [done, archive, comment] })])] });

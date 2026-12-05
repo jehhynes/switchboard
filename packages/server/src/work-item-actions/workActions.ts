@@ -16,24 +16,28 @@ export type ActionRow = { item: WorkItemView; order: number[] | null; ticket: st
 /** The groups of the row menu an offer goes in; the row's main action goes first, in its own group. */
 export type ActionGroup = 'work' | 'state' | 'notes' | 'order' | 'asking';
 
-export interface InputChoice {
-  field: string;
-  label: string;
-  value: string;
-  values: string[];
-}
+/**
+ * A field of an action's form, which the page sends as `key` and the action sets as its event's `sets`:
+ * - `text`: a text box with `text` at first; without a label it is the form's main box, which the question names and Ctrl+Enter sends.
+ * - `choice`: one of `values`, `value` chosen at first.
+ * - `date`: a wake time: a day from now, a picked date, or null for none (PRD R49).
+ */
+export type FormField =
+  | { kind: 'text'; key: 'text' | 'comment'; sets: string; label: string | null; text: string | null; placeholder: string | null }
+  | { kind: 'choice'; key: 'choice'; sets: string; label: string; value: string; values: string[] }
+  | { kind: 'date'; key: 'until'; sets: string; label: string };
 
 /**
- * The text the page asks for before it runs an action, set as the action's `field`, with the label of the button that goes ahead and `text` in
- * the box at first; with `choice`, the page also offers `values`, `value` selected, and sets a changed choice as `choice.field`.
+ * What the page asks before it runs an action: `question` over the row's title or a detail, its fields, and the button that goes ahead, drawn
+ * in the danger colour when the action cannot be undone. A form without fields is a confirmation.
  */
 export interface ActionForm {
   question: string;
-  detail: string;
-  field: string;
+  subtitle: string | null;
+  detail: string | null;
   action: string;
-  text?: string;
-  choice?: InputChoice;
+  danger: boolean;
+  fields: FormField[];
 }
 
 /** An action as one row offers it. */
@@ -41,17 +45,15 @@ export interface ActionOffer {
   label: string;
   /** Its codicon's name. */
   icon: string;
-  /** What the page takes it for, such as `snooze`, whose wake time it asks for, or `delete`, whose button it draws as destructive. */
+  /** Its event's type. */
   action: string;
   group: ActionGroup;
   /** The row's main action, shown as its button, unless it asks first. */
   main: boolean;
-  /** A question the page asks before it runs the action, with its detail and the label of the button that goes ahead. */
-  confirm?: { question: string; detail: string; action: string };
-  input?: ActionForm;
+  form?: ActionForm;
 }
 
-/** What the page sends with an action: Snooze's wake time and comment, and the text and choice its form asks for. */
+/** What the page sends with an action: its form's fields by their keys. */
 export interface PageActionExtra {
   until: number | null;
   comment: string | null;

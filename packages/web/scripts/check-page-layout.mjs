@@ -203,22 +203,24 @@ localStorage.removeItem('switchboard.route');
 if (view === 'attachments') localStorage.setItem('switchboard.attachments', JSON.stringify({ 1: [{ name: 'dialer-registration-log.txt', path: 'D:/w/.uploads/a.txt', image: false }, { name: 'screenshot.png', path: 'D:/w/.uploads/b.png', image: true }] })); else localStorage.removeItem('switchboard.attachments');
 sessionStorage.removeItem('switchboard.scroll');
 const now = Date.now();
-const row = (id, title, patch = {}) => ({ workItemId: id, ticketId: id, title, priority: null, time: null, ticket: 'gh ' + id, ticketNumber: String(id), sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null, ...patch });
+// Snooze…'s form names the row's title, as the server's does.
+const snoozeForm = (title) => ({ question: 'Snooze', subtitle: title, detail: null, action: 'Snooze', danger: false, fields: [{ kind: 'date', key: 'until', label: 'Wake on' }, { kind: 'text', key: 'comment', label: 'Comment', text: null, placeholder: 'Optional, such as what it waits for' }] });
+const row = (id, title, patch = {}) => ({ workItemId: id, ticketId: id, title, priority: null, time: null, ticket: 'gh ' + id, ticketNumber: String(id), sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, main: null, pastes: [], search: '', opens: [], band: null, history: null, ...patch, actions: (patch.actions ?? []).map((one) => (one.id === 'snooze' ? { ...one, form: snoozeForm(title) } : one)) });
 // Line 3 with a state's headline (architecture.md § States): one dimmed as of the last turn, one current, so the lists are as tall as a running list.
 const state = (text, tone) => ({ text, title: null, tone });
-const remove = { id: 'delete', label: 'Delete', action: 'delete', icon: 'trash', group: 'state', confirm: { question: 'Delete Fix it?', detail: 'It goes for good.', action: 'delete' }, input: null };
+const remove = { id: 'delete', label: 'Delete', action: 'delete', icon: 'trash', group: 'state', form: { question: 'Delete Fix it?', subtitle: null, detail: 'It goes for good.', action: 'delete', danger: true, fields: [] } };
 // The open work item's main control, which the header draws beside Actions: its icon alone on a phone.
-const approve = { id: 'approve', label: 'Approve', action: 'approve', icon: 'check', group: 'main', confirm: null, input: null };
+const approve = { id: 'approve', label: 'Approve', action: 'approve', icon: 'check', group: 'main', form: null };
 // The menu views' work item offers as much as a real one awaiting approval, so its Actions and row menus are as long: on a phone on its side
 // taller than the room, so they scroll, and on a phone held upright and an iPad not.
-const control = (label, action, icon, group) => ({ id: action, label, action, icon, group, confirm: null, input: null });
-const asking = (label, action, icon) => ({ ...control(label, action, icon, 'asking'), confirm: { question: label + ' Fix it?', detail: 'It cannot be undone.', action } });
+const control = (label, action, icon, group) => ({ id: action, label, action, icon, group, form: null });
+const asking = (label, action, icon) => ({ ...control(label, action, icon, 'asking'), form: { question: label + ' Fix it?', subtitle: null, detail: 'It cannot be undone.', action, danger: true, fields: [] } });
 // The modal views' work item offers Snooze… and an input dialog beside Delete.
-const comment = { ...control('Add comment…', 'comment', 'comment', 'notes'), input: { question: 'Add a comment to Fix it', detail: 'The comment shows in the tooltip of the row and in History.', action: 'Add comment', text: null, choice: null } };
+const comment = { ...control('Add comment…', 'comment', 'comment', 'notes'), form: { question: 'Add a comment to Fix it', subtitle: null, detail: 'The comment shows in the tooltip of the row and in History.', action: 'Add comment', danger: false, fields: [{ kind: 'text', key: 'text', label: null, text: null, placeholder: null }] } };
 const inPlace = ${JSON.stringify(IN_PLACE)}.includes(view);
 const modalActions = ['snooze', 'comment'].includes(view) ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), comment, remove] } : inPlace ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), control('Mark done', 'mark-done', 'pass', 'state'), comment, remove] } : {};
 const crowdedMenu = view?.endsWith('-menu') ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), control('Mark done', 'mark-done', 'pass', 'state'), control('Add comment…', 'comment', 'comment', 'notes'), asking('Stop session', 'stop', 'debug-stop'), { ...remove, group: 'asking' }], pastes: ['report', 'comment'], opens: [{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'file', file: 'D:/w/report.md' }], url: 'https://github.com/o/r/issues/1' } : {};
-const snooze = { id: 'snooze', label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state', confirm: null, input: null };
+const snooze = { id: 'snooze', label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state', form: null };
 // The links view's work item has a GitHub issue, a pull request and a web page, each an embedded link tab.
 const linked = view === 'links' ? { url: 'https://github.com/acme/app/issues/1', links: [{ label: 'PR #2', url: 'https://github.com/acme/app/pull/2', kind: 'pr', badge: '2', glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false }, { label: 'Design notes', url: 'https://example.com/notes', kind: 'url', badge: 'Design notes', glyph: '\u{eb15}', color: null, mentioned: false }] } : {};
 // The links view turns embedded link tabs on, with a stub for the browser extension's messaging that answers it embeds them; the page is

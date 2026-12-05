@@ -1,23 +1,16 @@
-import type { ActionGroup, ActionOffer } from './workActions.js';
+import type { ActionForm, ActionGroup, ActionOffer, FormField } from './workActions.js';
 
 /** The groups of the row menu (`MenuOf`), in its order, with a separator between them; what the row opens comes before `asking`. */
 export type PageActionGroup = 'main' | ActionGroup;
 
-/** The text a control asks for before it runs, without the action fields it fills, which stay in the server: the row's input dialog. */
-export interface PageInput {
-  question: string;
-  detail: string;
-  /** The label of the button that goes ahead. */
-  action: string;
-  /** The text the box starts with, such as Start with prompt…'s prompt; null for an empty box. */
-  text: string | null;
-  /** A choice beside the text, such as Start with guidance…'s playbook, `value` chosen at first; null for none. */
-  choice: { label: string; value: string; values: string[] } | null;
-}
+/** An action's form as the page draws it, without the event fields it sets, which stay in the server. */
+export type PageForm = Omit<ActionForm, 'fields'> & { fields: Array<DistributiveOmit<FormField, 'sets'>> };
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 /**
- * One control the page offers: its ID, which names it in `row-action`, its label, what the page takes it for, its codicon, its group in the row
- * menu, what the page asks first, and the text it asks for.
+ * One control the page offers: its ID, which names it in `row-action`, its label, its event's type, its codicon, its group in the row menu, and
+ * the form it asks first.
  */
 export interface PageAction {
   id: string;
@@ -25,8 +18,7 @@ export interface PageAction {
   action: string;
   icon: string;
   group: PageActionGroup;
-  confirm: { question: string; detail: string; action: string } | null;
-  input: PageInput | null;
+  form: PageForm | null;
 }
 
 const ORDER: PageActionGroup[] = ['main', 'work', 'state', 'notes', 'order', 'asking'];
@@ -37,13 +29,14 @@ const ORDER: PageActionGroup[] = ['main', 'work', 'state', 'notes', 'order', 'as
  * the actions are registered.
  */
 export function pageActions(controls: readonly (ActionOffer & { id: string })[]): PageAction[] {
-  const main = controls.find((offer) => offer.main && offer.confirm === undefined);
+  const main = controls.find((offer) => offer.main && offer.form?.fields.length !== 0); // a confirmation has no fields
 
   return controls
     .map((offer): PageAction => {
-      const input = offer.input === undefined ? null : { question: offer.input.question, detail: offer.input.detail, action: offer.input.action, text: offer.input.text ?? null, choice: offer.input.choice === undefined ? null : { label: offer.input.choice.label, value: offer.input.choice.value, values: [...offer.input.choice.values] } };
+      const form = offer.form === undefined ? null : { ...offer.form, fields: offer.form.fields.map(({ sets: _sets, ...field }) => field) };
 
-      return { id: offer.id, label: offer.label, action: offer.action, icon: offer.icon, group: offer === main ? 'main' : offer.group, confirm: offer.confirm ?? null, input };
+      return { id: offer.id, label: offer.label, action: offer.action, icon: offer.icon, group: offer === main ? 'main' : offer.group, form };
     })
     .sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group));
 }
+

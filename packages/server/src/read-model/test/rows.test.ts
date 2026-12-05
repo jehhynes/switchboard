@@ -131,22 +131,22 @@ describe('the built-in work item actions', () => {
       action: 'start',
       group: 'work',
       main: false,
-      input: { question: 'Start with guidance', detail: "Switchboard adds your guidance to the end of the session's prompt.", field: 'guidance', action: 'Start' },
+      form: { question: 'Start with guidance', subtitle: null, detail: "Switchboard adds your guidance to the end of the session's prompt.", action: 'Start', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'guidance', label: null, text: null, placeholder: null }] },
     });
     expect(sends(rowOf(unstarted), 'start-with-guidance', { text: ' Be brief. ' })).toEqual({ type: 'start', workItemId: 7, guidance: 'Be brief.' });
     expect(sends(rowOf(unstarted), 'start-with-guidance')).toBe('Type the guidance first.');
     expect(mainOf(unstarted)).toBe('Start');
-    expect(offers(unstarted).filter((offer) => offer.input !== undefined).map((offer) => offer.label)).toEqual(['Start with guidance…', 'Add comment…']);
+    expect(offers(unstarted).filter((offer) => (offer.form?.fields.length ?? 0) > 0).map((offer) => offer.label)).toEqual(['Start with guidance…', 'Snooze…', 'Add comment…']);
   });
 
   it("offers the playbook in Start with guidance… when there is another to choose, triage's selected (PRD R35)", () => {
-    const guided = (entry: WorkItemView) => offered(entry, 'start-with-guidance')!.input;
+    const guided = (entry: WorkItemView | PoolView) => offered(entry, 'start-with-guidance')!.form!.fields.find((field) => field.kind === 'choice');
 
-    expect(guided(item(7, { status: 'unstarted', playbookChoices: ['dev:develop', 'dev:other'] }))?.choice).toEqual({ field: 'playbook', label: 'Playbook', value: 'dev:develop', values: ['dev:develop', 'dev:other'] });
-    expect(guided(item(7, { status: 'unstarted', playbookChoices: ['dev:develop'] }))).not.toHaveProperty('choice');
+    expect(guided(item(7, { status: 'unstarted', playbookChoices: ['dev:develop', 'dev:other'] }))).toEqual({ kind: 'choice', key: 'choice', sets: 'playbook', label: 'Playbook', value: 'dev:develop', values: ['dev:develop', 'dev:other'] });
+    expect(guided(item(7, { status: 'unstarted', playbookChoices: ['dev:develop'] }))).toBeUndefined();
     const choosing = pool(3, { playbookChoices: ['dev:develop', 'dev:other'] });
 
-    expect(offered(choosing, 'start-with-guidance')!.input?.choice).toMatchObject({ value: 'dev:develop', values: ['dev:develop', 'dev:other'] });
+    expect(guided(choosing)).toMatchObject({ value: 'dev:develop', values: ['dev:develop', 'dev:other'] });
     expect(sends(rowOf(choosing), 'start-with-guidance', { choice: 'dev:other' })).toEqual({ type: 'pick', ticketId: 3, guidance: '', playbook: 'dev:other' });
     expect(sends(rowOf(choosing), 'start-with-guidance', { text: 'Go', choice: 'dev:unknown' })).toBe('Choose one of the offered playbooks.');
   });
@@ -161,7 +161,7 @@ describe('the built-in work item actions', () => {
       action: 'start',
       group: 'work',
       main: true,
-      input: { question: 'Start with prompt', detail: 'The session runs this prompt. Switchboard keeps your changes for later starts.', field: 'prompt', action: 'Start', text: 'Write hello.txt' },
+      form: { question: 'Start with prompt', subtitle: null, detail: 'The session runs this prompt. Switchboard keeps your changes for later starts.', action: 'Start', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'prompt', label: null, text: 'Write hello.txt', placeholder: null }] },
     });
     expect(labels(adhoc)).not.toContain('Start with guidance…');
     expect(labels(adhoc)).toContain('Start');
@@ -180,16 +180,16 @@ describe('the built-in work item actions', () => {
       action: 'comment',
       group: 'notes',
       main: false,
-      input: { question: 'Add comment', detail: 'Shown on the work item only; it is not sent to the ticket.', field: 'text', action: 'Add' },
+      form: { question: 'Add comment', subtitle: null, detail: 'Shown on the work item only; it is not sent to the ticket.', action: 'Add', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'text', label: null, text: null, placeholder: null }] },
     });
   });
 
   it('asks before Delete, naming the session it stops, and offers no Delete while a session starts (PRD R120)', () => {
-    const confirm = (entry: WorkItemView) => offered(entry, 'delete')?.confirm ?? null;
+    const confirm = (entry: WorkItemView) => offered(entry, 'delete')?.form ?? null;
     const kept = "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.";
     const returns = 'The ticket gets a new work item only when it is assigned to you again.';
 
-    expect(confirm(item(7, { sessions: [session()] }))).toEqual({ question: 'Delete gh 107?', detail: `Its running session is stopped. ${kept} ${returns}`, action: 'Delete' });
+    expect(confirm(item(7, { sessions: [session()] }))).toEqual({ question: 'Delete gh 107?', subtitle: null, detail: `Its running session is stopped. ${kept} ${returns}`, action: 'Delete', danger: true, fields: [] });
     expect(confirm(item(7, { sessions: [session({ state: 'idle', released: true })] }))?.detail).toBe(`${kept} ${returns}`);
     expect(confirm(item(7, { status: 'done', sessions: [session({ state: 'ended' })] }))?.detail).toBe(`${kept} ${returns}`);
     expect(confirm(item(7, { status: 'failed', ticket: { ...item(7).ticket, source: 'adhoc' } }))?.detail).toBe(kept);
@@ -239,7 +239,7 @@ describe('Codex sessions (PRD R22)', () => {
     expect(mainOf(item(7, { sessions: [codex({ state: 'waiting' })] }))).toBeNull();
     expect(mainOf(waiting)).toBeNull();
     expect(labels(waiting)).not.toContain('Open in Codex');
-    expect(offered(item(7, { sessions: [codex({ state: 'ended' })] }), 'delete')?.confirm?.detail).toContain("its worktree and Codex's session files stay");
+    expect(offered(item(7, { sessions: [codex({ state: 'ended' })] }), 'delete')?.form?.detail).toContain("its worktree and Codex's session files stay");
   });
 
   it("shows no terminal prompt, and none of Claude's words, while an app-server thread waits on an approval, which the page's card answers", () => {
@@ -264,7 +264,7 @@ describe('Code Mode sessions (PRD R95)', () => {
     const remove = offered(starting, 'delete');
 
     expect(sends(rowOf(starting), 'delete')).toEqual({ type: 'delete', workItemId: 7 });
-    expect(remove?.confirm?.detail).toMatch(/^Its running session is stopped\. /);
+    expect(remove?.form?.detail).toMatch(/^Its running session is stopped\. /);
     expect(labels(item(7, { sessions: [session({ state: 'starting', shortId: null })] }))).not.toContain('Delete');
   });
 
@@ -398,7 +398,7 @@ describe('the pool actions', () => {
     expect(shown(pool(3, { ticket: { ...pool(3).ticket, snoozed: true } }))).toEqual(['Start', ['Start', 'Start with guidance…', 'Snooze…', 'Unsnooze']]);
     expect(sends(rowOf(pool(3, { ticket: { ...pool(3).ticket, snoozed: true } })), 'unsnooze')).toEqual({ type: 'restore', ticketId: 3 });
     expect(sends(rowOf(pool(3)), 'start')).toEqual({ type: 'pick', ticketId: 3 });
-    expect(offers(pool(3))[1]).toMatchObject({ id: 'start-with-guidance', action: 'pick', input: { field: 'guidance', action: 'Start' } });
+    expect(offers(pool(3))[1]).toMatchObject({ id: 'start-with-guidance', action: 'pick', form: { action: 'Start', fields: [{ sets: 'guidance' }] } });
   });
 });
 

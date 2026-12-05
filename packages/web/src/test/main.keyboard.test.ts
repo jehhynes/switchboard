@@ -3,7 +3,7 @@ import type { PageGroup, PageRow } from '@switchboard/protocol';
 import { startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { PAGE_ASSETS } from '@switchboard/web';
-import { serverAnswer } from './pageFixtures.js';
+import { mainText, pageForm, serverAnswer, snoozeForm } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 const css = PAGE_ASSETS['page.css']!.body;
@@ -59,7 +59,7 @@ beforeEach(() => {
 afterEach(() => { close?.(); vi.restoreAllMocks(); });
 
 it('selects only when a scope-bound menu control is chosen, waits for its matching scope and never acts on the old work item', async () => {
-  const action = { id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'state' as const, confirm: null, input: null };
+  const action = { id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'state' as const, form: null };
   const source = start([group('review', [row(1, { actions: [action] }), row(2, { actions: [action], url: 'https://example.test/2' })])]);
   const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
@@ -79,9 +79,9 @@ it('acts on a row-menu control in place with the phone list still shown', async 
   window.innerWidth = 375;
   history.replaceState(null, '', '#list');
   const actions = [
-    { id: 'mark-done' as const, label: 'Mark done', action: 'mark-done', icon: 'check', group: 'state' as const, confirm: null, input: null },
-    { id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null },
-    { id: 'comment' as const, label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, confirm: null, input: { question: 'Add a comment', detail: '', action: 'Add comment', text: null, choice: null } },
+    { id: 'mark-done' as const, label: 'Mark done', action: 'mark-done', icon: 'check', group: 'state' as const, form: null },
+    { id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, form: snoozeForm('Item 2') },
+    { id: 'comment' as const, label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, form: pageForm('Add a comment', 'Add comment', { detail: '', fields: [mainText()] }) },
   ];
   const source = start([group('review', [row(1, { actions }), row(2, { actions, history: { ticketId: 2, key: 'gh 2' } })])]);
   const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
@@ -148,7 +148,7 @@ it('keeps the drawer open and shows a row-menu refusal in the toast', async () =
   window.innerWidth = 1024;
   localStorage.setItem('switchboard.listUnpinned', '1');
   history.replaceState(null, '', '#w=1');
-  const action = { id: 'mark-done' as const, label: 'Mark done', action: 'mark-done', icon: 'check', group: 'state' as const, confirm: null, input: null };
+  const action = { id: 'mark-done' as const, label: 'Mark done', action: 'mark-done', icon: 'check', group: 'state' as const, form: null };
   const source = start([group('review', [row(1, { actions: [action] }), row(2, { actions: [action] }), row(3, { actions: [action] })])]);
   const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
@@ -247,7 +247,7 @@ it('does not cycle F8 behind a list-header sheet', () => {
 });
 
 it.each(['Escape', 'reconnect'])('cancels a deferred control on %s before a matching scope can arrive', async (cancel) => {
-  const action = { id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'state' as const, confirm: null, input: null };
+  const action = { id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'state' as const, form: null };
   const source = start([group('review', [row(1, { actions: [action] })])]);
   key(el('.row'), 'ContextMenu');
   el('.row-menu [data-id="mark-done"]').click();
@@ -350,7 +350,7 @@ it('focuses a row without selecting it and leaves its link pills focusable', () 
 });
 
 it('opens a row menu whose first row is a write with nothing chosen, so Enter alone runs nothing', () => {
-  const done = { id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'main', confirm: null, input: null } as unknown as PageRow['actions'][number];
+  const done = { id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'main', form: null } as unknown as PageRow['actions'][number];
   start([group('progress', [row(1, { actions: [done] })])]);
   key(el('.row'), 'ContextMenu');
   expect(el('.row-menu .menu-row').dataset['id']).toBe('mark-done');
@@ -383,7 +383,7 @@ it.each(['ContextMenu', 'F10', 'right-click'])('opens a work-item menu with %s, 
 it('keeps a phone list and its menu shown without opening a conversation, and reports a refused menu control selection', async () => {
   window.innerWidth = 700;
   history.replaceState(null, '', '#list');
-  start([group('progress', [row(1, { url: 'https://example.test/1', actions: [{ id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'state', confirm: null, input: null }] })])]);
+  start([group('progress', [row(1, { url: 'https://example.test/1', actions: [{ id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'state', form: null }] })])]);
   refused = true;
   key(el('.row'), 'ContextMenu');
   expect(root.classList.contains('listing')).toBe(true);

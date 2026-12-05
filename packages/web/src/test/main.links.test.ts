@@ -828,7 +828,7 @@ describe('the page in use', () => {
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, toExtension: async () => ({ ok: true }),
     });
     const source = FakeSource.last!;
-    const actions = [{ id: 'start' as const, label: 'Start', action: 'pick', icon: 'play', group: 'main' as const, confirm: null, input: null }];
+    const actions = [{ id: 'start' as const, label: 'Start', action: 'pick', icon: 'play', group: 'main' as const, form: null }];
     const forum = { label: 'Forum', url: 'https://forum.example.com/t/9', kind: 'url' as const, badge: 'Forum', glyph: '\u{eb15}', color: null, mentioned: true };
     const ticket = 'https://desk.zoho.com/agent/ticket/9';
     const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'zoho 9', sourceKind: 'zoho', url: ticket, links: [forum], actions, main: 'Start' });
@@ -905,7 +905,7 @@ describe('the page in use', () => {
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false,
       extensionInstallable: () => true, toExtension: async () => ({ ok: true }),
     });
-    const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', url: 'https://desk.zoho.com/agent/ticket/9', actions: [{ id: 'start' as const, label: 'Start', action: 'pick', icon: 'play', group: 'main' as const, confirm: null, input: null }], main: 'Start' });
+    const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', url: 'https://desk.zoho.com/agent/ticket/9', actions: [{ id: 'start' as const, label: 'Start', action: 'pick', icon: 'play', group: 'main' as const, form: null }], main: 'Start' });
 
     // The ordinary page shows no website itself, only the extension's host does, so the row keeps its menu.
     hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })]), listGroup('unstarted', [pool])] }); await flush();

@@ -505,7 +505,7 @@ describe('createServerApp', () => {
     const ran: Array<{ ticket: string; text: string }> = [];
     // A plugin's action: offered on an unstarted work item only, it asks for a reason, and adds it as a comment through the flow.
     const archive = workAction<string>('acme-archive', {
-      offer: (row) => ('item' in row && row.item.status === 'unstarted' ? { label: 'Archive…', icon: 'archive', action: 'acme-archive', group: 'state', main: false, input: { question: 'Archive', detail: 'Why it waits.', field: 'reason', action: 'Archive' } } : null),
+      offer: (row) => ('item' in row && row.item.status === 'unstarted' ? { label: 'Archive…', icon: 'archive', action: 'acme-archive', group: 'state', main: false, form: { question: 'Archive', subtitle: null, detail: 'Why it waits.', action: 'Archive', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'reason', label: null, text: null, placeholder: null }] } } : null),
       input: (sent) => ((sent.text ?? '').trim() === '' ? { refused: 'Give a reason.' } : { value: sent.text!.trim() }),
       run: (text, row: ActionRow, ports) => {
         ran.push({ ticket: row.ticket, text });
@@ -529,8 +529,7 @@ describe('createServerApp', () => {
       action: 'acme-archive',
       icon: 'archive',
       group: 'state',
-      confirm: null,
-      input: { question: 'Archive', detail: 'Why it waits.', action: 'Archive', text: null, choice: null },
+      form: { question: 'Archive', subtitle: null, detail: 'Why it waits.', action: 'Archive', danger: false, fields: [{ kind: 'text', key: 'text', label: null, text: null, placeholder: null }] },
     });
     expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 })).toMatchObject({ status: 200 });
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a1', workItemId: 1, id: 'acme-archive', text: '  ' })).toEqual({ status: 409, body: { error: 'Give a reason.' } });

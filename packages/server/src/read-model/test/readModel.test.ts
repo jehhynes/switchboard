@@ -113,9 +113,9 @@ describe('readModel', () => {
 
     const second = view.groups.find((group) => group.key === 'review')!.rows[1]!;
     expect(second.actions.filter((action) => action.action === 'move')).toEqual([
-      { id: 'move-to-top', label: 'Move to top', icon: 'arrow-circle-up', action: 'move', group: 'order', confirm: null, input: null },
-      { id: 'move-up', label: 'Move up', icon: 'arrow-up', action: 'move', group: 'order', confirm: null, input: null },
-      { id: 'move-down', label: 'Move down', icon: 'arrow-down', action: 'move', group: 'order', confirm: null, input: null },
+      { id: 'move-to-top', label: 'Move to top', icon: 'arrow-circle-up', action: 'move', group: 'order', form: null },
+      { id: 'move-up', label: 'Move up', icon: 'arrow-up', action: 'move', group: 'order', form: null },
+      { id: 'move-down', label: 'Move down', icon: 'arrow-down', action: 'move', group: 'order', form: null },
     ]);
     expect(view.groups.find((group) => group.key === 'progress')!.rows[0]!.actions.some((action) => action.action === 'move')).toBe(false);
   });
@@ -246,17 +246,16 @@ describe('readModel', () => {
 
   it('gives a row only the actions the server runs, its main action first', () => {
     expect(row(item(7, { status: 'awaiting-approval', worktree, pastes: [{ id: 1, workItemId: 7, label: 'Reply', file: 'D:/r.md', reportedAt: NOW }] })).actions).toEqual([
-      { id: 'approve', label: 'Approve', icon: 'check', action: 'approve', group: 'main', confirm: null, input: null },
-      { id: 'mark-done', label: 'Mark done', icon: 'pass', action: 'mark-done', group: 'state', confirm: null, input: null },
-      { id: 'snooze', label: 'Snooze…', icon: 'clockface', action: 'snooze', group: 'state', confirm: null, input: null },
+      { id: 'approve', label: 'Approve', icon: 'check', action: 'approve', group: 'main', form: null },
+      { id: 'mark-done', label: 'Mark done', icon: 'pass', action: 'mark-done', group: 'state', form: null },
+      { id: 'snooze', label: 'Snooze…', icon: 'clockface', action: 'snooze', group: 'state', form: expect.objectContaining({ question: 'Snooze', fields: [expect.objectContaining({ kind: 'date' }), expect.objectContaining({ kind: 'text', key: 'comment' })] }) as unknown },
       {
         id: 'comment',
         label: 'Add comment…',
         icon: 'comment',
         action: 'comment',
         group: 'notes',
-        confirm: null,
-        input: { question: 'Add comment', detail: expect.stringContaining('it is not sent to the ticket.') as string, action: 'Add', text: null, choice: null },
+        form: { question: 'Add comment', subtitle: null, detail: expect.stringContaining('it is not sent to the ticket.') as string, action: 'Add', danger: false, fields: [{ kind: 'text', key: 'text', label: null, text: null, placeholder: null }] },
       },
       {
         id: 'delete',
@@ -264,8 +263,7 @@ describe('readModel', () => {
         icon: 'trash',
         action: 'delete',
         group: 'asking',
-        confirm: { question: 'Delete gh 107?', detail: expect.stringContaining('Switchboard deletes the work item') as string, action: 'Delete' },
-        input: null,
+        form: { question: 'Delete gh 107?', subtitle: null, detail: expect.stringContaining('Switchboard deletes the work item') as string, action: 'Delete', danger: true, fields: [] },
       },
     ]);
     expect(row(item(7, { sessions: [session()] })).actions.map((action) => action.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
@@ -307,7 +305,7 @@ describe('readModel', () => {
     expect(readModel(snapshot([failed]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['unstarted']);
     expect(row(failed)).toMatchObject({ mark: { kind: 'failed', glyph: '\u{ea87}' }, stripe: null });
     expect(row(failed).details).toEqual([{ text: 'Timed out.', title: null, tone: 'warning' }]);
-    expect(row(failed).actions[0]).toEqual({ id: 'retry', label: 'Retry', icon: 'refresh', action: 'retry', group: 'main', confirm: null, input: null });
+    expect(row(failed).actions[0]).toEqual({ id: 'retry', label: 'Retry', icon: 'refresh', action: 'retry', group: 'main', form: null });
 
     const started = item(7, { status: 'failed', error: 'Workspace not trusted', triage: triage() });
     expect(readModel(snapshot([started]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['blocked']);

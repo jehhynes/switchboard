@@ -356,9 +356,28 @@ export interface PageAction {
   icon: string;
   /** Its group in the row menu, which draws a separator between groups. */
   group: 'main' | 'work' | 'state' | 'notes' | 'order' | 'asking';
-  confirm: { question: string; detail: string; action: string } | null;
-  /** The text it asks for first, in an input dialog: the box's first text and a choice beside it, such as the playbook; null for none. */
-  input: { question: string; detail: string; action: string; text: string | null; choice: { label: string; value: string; values: string[] } | null } | null;
+  /** What the page asks before it runs the action; null to run it at once. */
+  form: PageForm | null;
+}
+
+/**
+ * A field of an action's form, sent as `key` with the action: a text box, without a label the form's main box, which its question names and
+ * Ctrl+Enter sends; a choice; or a wake time, a day from now, a picked date or none (PRD R49).
+ */
+export type FormField =
+  | { kind: 'text'; key: 'text' | 'comment'; label: string | null; text: string | null; placeholder: string | null }
+  | { kind: 'choice'; key: 'choice'; label: string; value: string; values: string[] }
+  | { kind: 'date'; key: 'until'; label: string };
+
+/** An action's form: its question over a subtitle or a detail, its fields, and the button that goes ahead; without fields, a confirmation. */
+export interface PageForm {
+  question: string;
+  subtitle: string | null;
+  detail: string | null;
+  action: string;
+  /** Whether the action cannot be undone, so its button is drawn in the danger colour. */
+  danger: boolean;
+  fields: FormField[];
 }
 
 /** One group of the page's list, in its order (PRD R27). */
