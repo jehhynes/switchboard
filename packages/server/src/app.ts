@@ -62,7 +62,7 @@ import { SETTINGS_RELOADED, NOTICE, SETTINGS, VIEWED } from '@switchboard/protoc
 import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 import { PAGE_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { newSessionRoutes } from './new-session/newSession.js';
-import { PAGE_FOCUS, PAGE_TRACE, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
+import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
@@ -655,11 +655,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleRoute(SELECT, async (input, { key }) => conversation.select(key, input)),
     handleRoute(SEEN, async (input, { key }) => conversation.seen(key, input)),
     handleRoute(PAGE_FOCUS, async (input, { key }) => conversation.pageFocus(key, input)),
-    // Temporary (mechanics.md M176, M177): a tap or a page shift traced on a touch screen, into the server's log.
-    handleRoute(PAGE_TRACE, async (input) => {
-      deps.log(`page trace: ${JSON.stringify(input).slice(0, 16000)}`);
-      return { status: 200, body: {} };
-    }),
     handleRoute(CONVERSATION_HISTORY, async (input, { key }) => conversation.history(key, input)),
     handleRoute(TICKET_HISTORY, async (input, { key }) => conversation.pageHistory(key, input)),
     handleRoute(PAGE_TABS, async (input, { key }) => conversation.pageTabs(key, input)),

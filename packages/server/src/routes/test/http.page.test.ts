@@ -19,7 +19,7 @@ import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from
 import { serverLogRoute } from '../../log/serverLogRoute.js';
 import type { LogName, LogTail } from '../../log/serverLog.js';
 import { FOLDERS, NEW_SESSION, PAGE_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
-import { PAGE_FOCUS, PAGE_TRACE, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
+import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
@@ -225,7 +225,7 @@ describe('the web page routes', () => {
       routes: [
         serverLogRoute(serverLog),
         handleRoute(PAGE_LIST, async () => ({ status: 200, body: { groups: [LISTED] } })),
-        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED, PAGE_SESSION, PAGE_TRACE].map((route: Route<unknown, unknown>) =>
+        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED, PAGE_SESSION].map((route: Route<unknown, unknown>) =>
           handleRoute(route, async (input, context) => {
             posted.push(input);
             contexts.push(context);
@@ -1865,7 +1865,7 @@ describe('the web page routes', () => {
     await until(() => (http.clients() === 0 ? true : null));
   });
 
-  it("answers New session in this work item…, the touch trace and the @ picker only for the page that owns the page key, and refuses another sign-in's key before the handler runs", async () => {
+  it("answers New session in this work item… and the @ picker only for the page that owns the page key, and refuses another sign-in's key before the handler runs", async () => {
     const { posted, contexts } = await serve();
     const here = `http://127.0.0.1:${http.port}`;
     const signIn = async () => {
@@ -1895,20 +1895,18 @@ describe('the web page routes', () => {
 
     // Ada's own page starts a session and is offered its files; each handler gets its parsed input and Ada's page key.
     expect((await post(PAGE_SESSION.path, ada, { pageKey: 'page-1', ...draft })).status).toBe(200);
-    expect((await post(PAGE_TRACE.path, ada, { pageKey: 'page-1', kind: 'tap', y: 40 })).status).toBe(200);
     expect(JSON.parse((await send(http.port, 'GET', `${PICKER_FILES.path}?pageKey=page-1&q=a`, { Cookie: ada })).body)).toEqual({ files: [{ path: 'a.ts', dir: false }] });
-    expect(posted.splice(0)).toEqual([draft, { pageKey: 'page-1', kind: 'tap', y: 40 }, { q: 'a' }]);
-    expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }, { key: 'page-1', remote: false }, { key: 'page-1', remote: false }]);
+    expect(posted.splice(0)).toEqual([draft, { q: 'a' }]);
+    expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }, { key: 'page-1', remote: false }]);
 
     // Ben is signed in too, but page-1 is Ada's page: he can neither start a session in what it shows, nor list its folder's files.
     const otherSignIn = { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' };
     const refusals = [
       await post(PAGE_SESSION.path, ben, { pageKey: 'page-1', ...draft }),
-      await post(PAGE_TRACE.path, ben, { pageKey: 'page-1', kind: 'tap' }),
       await send(http.port, 'GET', `${PICKER_FILES.path}?pageKey=page-1&q=a`, { Cookie: ben }),
     ];
 
-    expect(refusals.map((one) => [one.status, JSON.parse(one.body)])).toEqual([[403, otherSignIn], [403, otherSignIn], [403, otherSignIn]]);
+    expect(refusals.map((one) => [one.status, JSON.parse(one.body)])).toEqual([[403, otherSignIn], [403, otherSignIn]]);
 
     // A malformed draft is refused by the declaration before the handler runs.
     const malformed = await post(PAGE_SESSION.path, ada, { pageKey: 'page-1', ...draft, text: 7 });

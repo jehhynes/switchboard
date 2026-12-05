@@ -36,13 +36,12 @@ import { call, read } from './connection/call.js';
 import type { Called } from './connection/call.js';
 import type { Route as Declared } from '@switchboard/core/route';
 import { PAGE_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
-import { PAGE_FOCUS, PAGE_TRACE, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
+import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { PICKER_FILES, RESUME } from '@switchboard/core/sessionInputRoutes';
 import { COMMANDS, CONTEXT_DETAILS, SEND } from '@switchboard/protocol/sessionRoutes';
 import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
 import { REFUSAL } from '@switchboard/core/route';
-import { traceTouches } from './shell/touchTrace.js';
 import { pageLayers } from './shell/layers.js';
 import { fontReloader } from './pwa/fonts.js';
 import { Dictation, speechRecognition } from './conversation/dictation.js';
@@ -825,7 +824,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const callRetrying = <I extends Record<string, unknown>, O>(route: Declared<I, O>, build: () => NoInfer<I>, retryFor: number): Promise<Called<O, Answer>> =>
     call<I, O, Answer>((name, _first, { timeout }) => post(name, build, false, { timeout, retryFor }), route, build());
 
-  traceTouches((body) => void callRoute(PAGE_TRACE, body));
   // The list (listFeature.ts): its header's rows, row menus and controls, the drawer and a pool ticket's view in the work item's place.
   const listView: List = features.add(listFeature({
     root,
