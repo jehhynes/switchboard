@@ -899,9 +899,8 @@ export function sourceTitle(state: EditorState, name: string): string {
 }
 
 /**
- * A declared setting as the editor's field: a default shows in an empty field, or is a checkbox's state or a list's lines. An older plugin's
- * `placeholder` is both its default and what an empty field shows. A select's choices take their declared labels, with the one that leaves the
- * key unset first.
+ * A declared setting as the editor's field: a default shows in an empty field, or is a checkbox's state or a list's lines. A select's choices
+ * take their declared labels, with the one that leaves the key unset first.
  */
 function declaredField(entry: Declared, path: string): Field {
   // parseConfig leaves out a map, which the editor does not draw.
@@ -910,11 +909,11 @@ function declaredField(entry: Declared, path: string): Field {
   const given = entry.default;
 
   if (entry.type === 'boolean') {
-    return { ...field, fallback: typeof given === 'boolean' ? given : entry.placeholder === 'true' };
+    return { ...field, fallback: given === true };
   }
 
-  const shown = (typeof given === 'string' && given !== '') || typeof given === 'number' ? String(given) : entry.placeholder;
-  const hint = entry.hint ?? entry.placeholder;
+  const shown = (typeof given === 'string' && given !== '') || typeof given === 'number' ? String(given) : undefined;
+  const hint = entry.hint;
   const labels: Record<string, unknown> = isObject(entry.optionLabels) ? entry.optionLabels : {};
   const labelOf = (option: string): string => (typeof labels[option] === 'string' ? labels[option] : option);
   const unset = typeof labels[''] === 'string' ? [{ value: '', label: labels[''] }] : [];

@@ -40,7 +40,7 @@ function parsePlugin(value: unknown): Result<SourcePlugin> {
   }
 
   if (plugin.fields !== undefined && (!Array.isArray(plugin.fields) || !plugin.fields.every(isField))) {
-    return { error: 'its fields must each have a key, a label, a type of text, integer, boolean, list, map, path or select, and optional string help, hint and placeholder, a default of the field\'s type, boolean advanced, and for a select its options as strings.' };
+    return { error: 'its fields must each have a key, a label, a type of text, integer, boolean, list, map, path or select, and optional string help and hint, a default of the field\'s type, boolean advanced, and for a select its options as strings.' };
   }
 
   return { value: plugin as SourcePlugin };
@@ -89,7 +89,7 @@ function isField(value: unknown): boolean {
     field['key'] !== '' &&
     typeof field['label'] === 'string' &&
     FIELD_TYPES.has(field['type'] as string) &&
-    ['help', 'hint', 'placeholder'].every((key) => field[key] === undefined || typeof field[key] === 'string') &&
+    ['help', 'hint'].every((key) => field[key] === undefined || typeof field[key] === 'string') &&
     (field['default'] === undefined || isDefault(field['type'], field['default'])) &&
     (field['advanced'] === undefined || typeof field['advanced'] === 'boolean') &&
     (field['type'] !== 'select' || (Array.isArray(field['options']) && field['options'].every((option) => typeof option === 'string')))

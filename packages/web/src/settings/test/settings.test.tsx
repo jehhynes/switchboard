@@ -90,7 +90,7 @@ describe('the Settings model (settingsModel.ts)', () => {
   it('uses a plugin’s declared label and typed fields, skipping malformed descriptions', () => {
     const state = new EditorState(parseConfig(config({ sources: { helpdesk: { kind: 'forum' } } }, {
       sourceLabels: { forum: 'Community' },
-      sourceFields: { forum: [null, { key: 'bad', label: 'Bad', type: 'object' }, { key: 'userId', label: 'User', type: 'text', help: 'Your ID' }, { key: 'limit', label: 'Limit', type: 'integer', placeholder: '20', advanced: true }, { key: 'enabled', label: 'Enabled', type: 'boolean', placeholder: 'true' }, { key: 'names', label: 'Names', type: 'list' }, { key: 'bin', label: 'Program', type: 'path', default: 'forum' }, { key: 'mode', label: 'Mode', type: 'select', default: 'quiet', options: ['quiet', 'loud'] }] },
+      sourceFields: { forum: [null, { key: 'bad', label: 'Bad', type: 'object' }, { key: 'userId', label: 'User', type: 'text', help: 'Your ID' }, { key: 'limit', label: 'Limit', type: 'integer', default: 20, advanced: true }, { key: 'enabled', label: 'Enabled', type: 'boolean', default: true }, { key: 'names', label: 'Names', type: 'list' }, { key: 'bin', label: 'Program', type: 'path', default: 'forum' }, { key: 'mode', label: 'Mode', type: 'select', default: 'quiet', options: ['quiet', 'loud'] }] },
     })));
     expect(sourceTitle(state, 'helpdesk')).toBe('helpdesk (Community)');
     const sections = sourceFields(state, 'helpdesk');
