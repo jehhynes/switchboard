@@ -320,7 +320,7 @@ Every Codex session runs as a thread in Codex's app-server daemon (PRD R107): `A
 
 ### Codex hooks
 
-The Codex provider's `installHooks` (`installCodexHooks` in `packages/codex/src/hooks/install.ts`) installs Switchboard's contract hook on `SessionStart` in `<CODEX_HOME or ~/.codex>/hooks.json`, under the same rules as Claude's, and has `codex app-server` trust it, trusting only Switchboard's own entries; a change to `sessions.codexPath` or `sessions.nodePath` installs and trusts it again without a server restart. Codex threads take their state from native events, so Switchboard installs no activity hook, and the install removes the activity hook entries earlier servers added, which run `codex-hook.mjs` from a Switchboard folder with Node.js, because each would otherwise start Node.js on every hook event of every thread. Every Codex process the server starts gets `CODEX_HOME` as the server inherited it, else `~/.codex`, and runs `sessions.codexPath`.
+The Codex provider's `installHooks` (`installCodexHooks` in `packages/codex/src/hooks/install.ts`) installs Switchboard's contract hook on `SessionStart` in `<CODEX_HOME or ~/.codex>/hooks.json`, under the same rules as Claude's, and has `codex app-server` trust it, trusting only Switchboard's own entries; a change to `sessions.codexPath` or `sessions.nodePath` installs and trusts it again without a server restart. Codex threads take their state from native events, so Switchboard installs no activity hook. Every Codex process the server starts gets `CODEX_HOME` as the server inherited it, else `~/.codex`, and runs `sessions.codexPath`.
 
 ## Rate limits
 

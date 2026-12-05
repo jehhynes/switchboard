@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { codexHookCommand, planCodexHooks } from '../hooks.js';
 
 const CONTRACT = 'C:/Users/operator/.switchboard/contract.mjs';
-/** The activity hook an earlier server installed beside the contract hook. */
-const ACTIVITY = 'C:/Users/operator/.switchboard/codex-hook.mjs';
 
 describe('planCodexHooks', () => {
   const ours = (text: string) => JSON.parse(text) as { hooks: Record<string, { hooks: { command: string; timeout: number }[] }[]> };
@@ -45,32 +43,6 @@ describe('planCodexHooks', () => {
     expect(codexHookCommand(CONTRACT, node)).toBe(`${node} "${CONTRACT}"`);
     expect(ours(moved.text).hooks['SessionStart']).toEqual([contract(node)]);
     expect(planCodexHooks(moved.text, CONTRACT, node)).toEqual({ unchanged: true });
-  });
-
-  it("removes the activity hook entries an earlier server installed, from any Switchboard folder and with any Node.js, keeping the groups' other entries", () => {
-    const activity = (script: string, node = 'node', timeout = 5) => ({ type: 'command', command: `${node} "${script}"`, timeout });
-    const other = { type: 'command', command: 'node other.js' };
-    const file = {
-      hooks: {
-        SessionStart: [{ hooks: [activity(ACTIVITY)] }, contract()],
-        UserPromptSubmit: [{ hooks: [activity(ACTIVITY, 'C:/nodejs/node.exe')] }],
-        PreToolUse: [{ matcher: 'x', hooks: [other, activity('D:/acceptance/.switchboard/codex-hook.mjs')] }],
-        Stop: [{ hooks: [activity('C:\\Users\\operator\\.switchboard\\codex-hook.mjs', 'node', 3)] }],
-      },
-    };
-    const plan = planCodexHooks(JSON.stringify(file), CONTRACT, 'node') as { text: string };
-
-    expect(ours(plan.text).hooks).toEqual({ SessionStart: [contract()], PreToolUse: [{ matcher: 'x', hooks: [other] }] });
-    expect(planCodexHooks(plan.text, CONTRACT, 'node')).toEqual({ unchanged: true });
-  });
-
-  it("leaves the operator's entries that name the activity script but do not run it with Node.js, or that run a script of that name outside a Switchboard folder", () => {
-    const check = { type: 'command', command: `sha256sum "${ACTIVITY}"` };
-    const shell = { type: 'command', command: `bash -c node "${ACTIVITY}"` };
-    const elsewhere = { type: 'command', command: 'node "C:/tools/codex-hook.mjs"' };
-    const hooks = ours((planCodexHooks(JSON.stringify({ hooks: { Stop: [{ hooks: [check] }, { hooks: [shell] }, { hooks: [elsewhere] }] } }), CONTRACT, 'node') as { text: string }).text).hooks;
-
-    expect(hooks['Stop']).toEqual([{ hooks: [check] }, { hooks: [shell] }, { hooks: [elsewhere] }]);
   });
 
   it('removes the contract entry of another Switchboard folder whose server is gone, and keeps that of a Switchboard folder whose server runs', () => {

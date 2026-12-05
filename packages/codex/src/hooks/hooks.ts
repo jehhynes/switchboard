@@ -7,16 +7,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/**
- * Whether a hook entry is the activity hook earlier servers installed: Node.js running `codex-hook.mjs` from a Switchboard folder, which wrote
- * markers for threads no server runs now. The install removes it, or it would go on starting Node.js on every hook event of every thread.
- */
-function activityHook(hook: unknown): boolean {
-  const parts = isRecord(hook) && typeof hook['command'] === 'string' ? /^(\S+) "([^"]+)"$/.exec(hook['command']) : null;
-
-  return parts !== null && NODE_NAME.test(parts[1]!) && /\/\.switchboard\/codex-hook\.mjs$/.test(parts[2]!.replaceAll('\\', '/'));
-}
-
 function hookEntry(command: string, timeout: number): Record<string, unknown> {
   return { type: 'command', command, timeout };
 }
@@ -47,8 +37,8 @@ function otherFolder(hook: unknown, own: readonly string[]): string | null {
 /**
  * The hooks.json text with Switchboard's contract hook added, `{unchanged: true}` when it is there, or why the file is left alone.
  * Other hooks are kept as they are; an earlier Switchboard entry, found by its script, with another Node.js or other settings is replaced in place.
- * An entry that runs a script of another Switchboard folder whose server is gone (`stale`), and an activity hook entry (`activityHook`), is
- * removed, with its group when nothing else is left in it.
+ * An entry that runs a script of another Switchboard folder whose server is gone (`stale`) is removed, with its group when nothing else is left
+ * in it.
  */
 export function planCodexHooks(
   text: string | null,
@@ -80,10 +70,6 @@ export function planCodexHooks(
   const wanted: [string, string, string, number][] = [['SessionStart', contractPath, codexHookCommand(contractPath, nodePath), CONTRACT_TIMEOUT_SECONDS]];
   let changed = false;
   const isStale = (hook: unknown) => {
-    if (activityHook(hook)) {
-      return true;
-    }
-
     const switchboardFolder = otherFolder(hook, [contractPath]);
 
     return switchboardFolder !== null && stale(switchboardFolder);
