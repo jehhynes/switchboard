@@ -12,7 +12,6 @@ describe('parsePlaybook', () => {
       provider: 'codex',
       permissionMode: 'plan',
       model: 'opus',
-      workdir: 'repoRoot',
       reports: ['worktree', 'done'],
       returnOf: ['support:how-to'],
       focus: 'pr',
@@ -29,7 +28,6 @@ describe('parsePlaybook', () => {
         provider: 'codex',
         permissionMode: 'plan',
         model: 'opus',
-        workdir: 'repoRoot',
         reports: ['done', 'worktree'],
         approvalSends: false,
         returnOf: ['support:how-to'],
@@ -50,7 +48,6 @@ describe('parsePlaybook', () => {
         provider: null,
         permissionMode: null,
         model: null,
-        workdir: 'worktree',
         reports: [],
         approvalSends: false,
         returnOf: [],
@@ -64,7 +61,7 @@ describe('parsePlaybook', () => {
   });
 
   it('loads a triage playbook that sets keys only a task playbook uses, without them', () => {
-    const entry = { description: 'Triage', kind: 'triage', autoStart: true, requiresWorktree: true, provider: 'codex', permissionMode: 'plan', model: 'opus', workdir: 'repoRoot', template: 'Classify.' };
+    const entry = { description: 'Triage', kind: 'triage', autoStart: true, requiresWorktree: true, provider: 'codex', permissionMode: 'plan', model: 'opus', template: 'Classify.' };
 
     expect(parsePlaybook('triage:github', entry, PROVIDERS)).toEqual({ playbook: { name: 'triage:github', description: 'Triage', kind: 'triage', rates: false, template: 'Classify.' }, warnings: expect.any(Array) });
   });
@@ -79,7 +76,6 @@ describe('parsePlaybook', () => {
       provider: null,
       permissionMode: null,
       model: null,
-      workdir: 'worktree',
       reports: [],
       approvalSends: false,
       returnOf: [],
@@ -87,7 +83,7 @@ describe('parsePlaybook', () => {
       template: 'Develop.',
     };
     // @ts-expect-error rates is a triage playbook's field.
-    const rated: Playbook = { name: 'dev:develop', description: 'Develop', kind: 'task', autoStart: false, requiresWorktree: false, provider: null, permissionMode: null, model: null, workdir: 'worktree', reports: [], approvalSends: false, returnOf: [], focus: null, template: 'Develop.', rates: true };
+    const rated: Playbook = { name: 'dev:develop', description: 'Develop', kind: 'task', autoStart: false, requiresWorktree: false, provider: null, permissionMode: null, model: null, reports: [], approvalSends: false, returnOf: [], focus: null, template: 'Develop.', rates: true };
     // @ts-expect-error reports is a task playbook's field.
     const reporting: TriagePlaybook = { name: 'triage:github', description: 'Triage', kind: 'triage', rates: false, template: 'Classify.', reports: [] };
     const focusOf = (playbook: Playbook) =>
@@ -135,7 +131,6 @@ describe('parsePlaybook', () => {
     ['a bad permissionMode', 'dev:x', { description: 'x', permissionMode: 'yolo', template: 'body' }, 'permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.', 'permissionMode'],
     ['a bad provider', 'dev:x', { description: 'x', provider: 'gemini', template: 'body' }, 'provider must be one of claude, codex.', 'provider'],
     ['a Codex playbook in a mode that needs a person', 'dev:x', { description: 'x', provider: 'codex', permissionMode: 'acceptEdits', template: 'body' }, "A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.", null],
-    ['a bad workdir', 'dev:x', { description: 'x', workdir: 'home', template: 'body' }, 'workdir must be worktree or repoRoot.', 'workdir'],
     ['reports as a comma-separated string', 'dev:x', { description: 'x', reports: 'done, approval', template: 'body' }, 'reports must be a list of strings.', 'reports'],
     ['a report that is not a string', 'dev:x', { description: 'x', reports: ['done', 1], template: 'body' }, 'reports must be a list of strings.', 'reports'],
     ['an unknown report', 'dev:x', { description: 'x', reports: ['done', 'stage', 'blocked'], template: 'body' }, 'reports can list done, approval, worktree, playbook, not stage, blocked.', 'reports'],

@@ -44,8 +44,8 @@ function playbooks(): Map<string, Playbook> {
   const entries: Record<string, unknown> = {
     'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' },
     'dev:fix': { description: 'Fix a bug', autoStart: false, template: 'Fix {{ticket.source}} {{ticket.ref}}: {{ticket.title}}.' },
-    'ops:cleanup': { description: 'Remove finished worktrees', autoStart: true, workdir: 'repoRoot', reports: ['done'], template: '/cleanup-worktrees {{ticket.source}} {{ticket.sourceKey}} {{ticket.ref}}' },
-    'ops:review': { description: 'Review the week', autoStart: true, workdir: 'repoRoot', reports: ['done'], template: '/review {{ticket.source}}' },
+    'ops:cleanup': { description: 'Remove finished worktrees', autoStart: true, reports: ['done'], template: '/cleanup-worktrees {{ticket.source}} {{ticket.sourceKey}} {{ticket.ref}}' },
+    'ops:review': { description: 'Review the week', autoStart: true, reports: ['done'], template: '/review {{ticket.source}}' },
   };
 
   return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry, BUILT_IN_PROVIDERS) as { playbook: Playbook }).playbook]));

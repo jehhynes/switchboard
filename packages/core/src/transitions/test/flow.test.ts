@@ -477,6 +477,22 @@ describe('setup', () => {
     expect(h.status(1)).toBe('running');
   });
 
+  it('starts the task after a refused new session when resumed setup links a worktree', () => {
+    const h = new Harness();
+    const setup = toSetup(h);
+    h.act({ type: 'roster', sessions: [] });
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: MESSAGES.setupWithoutWorktree });
+
+    const request = h.send({ type: 'item-session', workItemId: 1, prompt: 'Continue.' });
+    expect(request.actions).toEqual([]);
+    h.act({ type: 'roster', sessions: [{ sessionId: setup, state: 'running', detail: null }] });
+    h.report(setup, { kind: 'worktree', path: 'D:/wt/1', branch: '15619-fix' });
+    const actions = h.act({ type: 'roster', sessions: [{ sessionId: setup, state: 'idle', detail: null }] });
+
+    expect(only(actions, 'start-session')).toMatchObject({ kind: 'task', cwd: 'D:/wt/1' });
+    expect(request.refused).toBe('This playbook requires a worktree. Retry to start setup.');
+  });
+
   it('leaves a work item that failed for another cause failed when its setup session resumes', () => {
     const h = new Harness();
     const setup = toSetup(h);
@@ -521,7 +537,7 @@ describe('setup', () => {
     expect(h.store.work.triagesFor(1)).toHaveLength(1);
   });
 
-  it('skips setup when the ticket already has a worktree, and workdir repoRoot ignores the worktree', () => {
+  it('starts in a linked worktree when required and in the repo root when it is optional', () => {
     const h = new Harness();
     h.poll(issue('1'), issue('2'));
     h.act({ type: 'worktree-found', source: 'github', sourceKey: '1', path: 'D:/wt/1', branch: '1-x' });

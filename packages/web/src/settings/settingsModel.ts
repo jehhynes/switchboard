@@ -395,7 +395,6 @@ export interface TaskPlaybookFields {
   requiresWorktree: boolean;
   permissionMode: string | null;
   model: string | null;
-  workdir: string;
   reports: string[];
   approvalSends: boolean;
   returnOf: string[];
@@ -422,7 +421,7 @@ export interface UnknownKindPlaybookFields {
 
 export type PlaybookFields = TaskPlaybookFields | TriagePlaybookFields | UnknownKindPlaybookFields;
 
-export const EMPTY_PLAYBOOK: TaskPlaybookFields = { description: '', kind: 'task', autoStart: false, requiresWorktree: false, permissionMode: null, model: null, workdir: 'worktree', reports: [], approvalSends: false, returnOf: [], template: '', provider: null, focus: null };
+export const EMPTY_PLAYBOOK: TaskPlaybookFields = { description: '', kind: 'task', autoStart: false, requiresWorktree: false, permissionMode: null, model: null, reports: [], approvalSends: false, returnOf: [], template: '', provider: null, focus: null };
 
 /** The New playbook page's namespace, name and playbook, and whether Create was pressed. */
 export interface NewPlaybook {
@@ -443,12 +442,11 @@ export const REPORT_FIELDS: ReadonlyArray<{ kind: string; label: string; help: s
 export const REPORT_KINDS = REPORT_FIELDS.map((report) => report.kind);
 
 export const AUTO_START_HELP = 'Start the session after triage, unless nothing is newer than the ticket’s earlier work item. When off, the work item waits in Unstarted for you to start it.';
-export const REQUIRES_WORKTREE_HELP = 'Run the source’s setup prompt first when the ticket has no worktree.';
+export const REQUIRES_WORKTREE_HELP = 'Run in the ticket’s worktree. If it has none, run the source’s setup prompt first. When off, run in the ticket’s repo root.';
 export const FOCUS_HELP = 'The page an item window opens for this playbook’s work, at the earliest comment there that asks for it.';
 export const RETURN_OF_HELP = 'One playbook per line, such as dev:review-pr for dev:review-pr-followup. Returned also counts the ticket’s earlier work items with these playbooks.';
 export const APPROVAL_SENDS_HELP = 'Approve posts or pushes the session’s work. When off, you send it yourself, such as by pasting a reply, and Approve finishes up.';
 export const RATES_HELP = 'Triage stores immediacy and severity, which these instructions must define. When off, it stores neither.';
-export const REPO_ROOT_HELP = 'The session always runs in the source’s repo root. When off, it runs in the ticket’s worktree, else the repo root.';
 
 /** Every field of its kind with its value, in one order, for reading one by key and comparing playbooks. */
 export function playbookJson(playbook: PlaybookFields): JsonObject {
@@ -467,7 +465,6 @@ export function playbookJson(playbook: PlaybookFields): JsonObject {
     requiresWorktree: playbook.requiresWorktree,
     permissionMode: playbook.permissionMode,
     model: playbook.model,
-    workdir: playbook.workdir,
     reports: [...playbook.reports],
     approvalSends: playbook.approvalSends,
     returnOf: [...playbook.returnOf],
@@ -491,10 +488,6 @@ export function playbookEntry(playbook: PlaybookFields): JsonObject {
   }
 
   const entry: JsonObject = { description: playbook.description, autoStart: playbook.autoStart, requiresWorktree: playbook.requiresWorktree };
-
-  if (playbook.workdir !== 'worktree') {
-    entry['workdir'] = playbook.workdir;
-  }
 
   if (playbook.reports.length > 0) {
     entry['reports'] = [...playbook.reports];
@@ -576,8 +569,6 @@ export function applyPlaybookField(playbook: PlaybookFields, key: string, input:
       return { ...playbook, model: orNull(input) };
     case 'returnOf':
       return { ...playbook, returnOf: [...new Set(input.split(/[\n,]/).map((line) => line.trim()).filter((line) => line !== ''))] };
-    case 'workdir':
-      return { ...playbook, workdir: input === 'repoRoot' ? 'repoRoot' : 'worktree' };
     default:
       return playbook;
   }
@@ -612,8 +603,6 @@ export function tableColumns(playbooks: readonly PlaybookFields[]): TableColumn[
         columns.push({ path: 'approvalSends', label: 'Sends', help: APPROVAL_SENDS_HELP, group: 'Reports' });
       }
     }
-
-    columns.push({ path: 'workdir', label: 'Repo root', help: REPO_ROOT_HELP, group: null });
   }
 
   if (kinds.has('triage')) {
@@ -638,10 +627,6 @@ export function tableCell(playbook: PlaybookFields, path: string): TableCell | n
     return null;
   }
 
-  if (path === 'workdir') {
-    return { checked: playbook.workdir === 'repoRoot', enabled: true };
-  }
-
   if (path === 'approvalSends') {
     return { checked: playbook.approvalSends, enabled: playbook.reports.includes('approval') };
   }
@@ -649,12 +634,8 @@ export function tableCell(playbook: PlaybookFields, path: string): TableCell | n
   return { checked: playbookFieldValue(playbook, path) === true, enabled: true };
 }
 
-/** A playbook with a table checkbox changed; Repo root sets the working directory. */
-export const applyPlaybookCell = (playbook: PlaybookFields, path: string, checked: boolean): PlaybookFields =>
-  path === 'workdir' ? applyPlaybookField(playbook, 'workdir', checked ? 'repoRoot' : 'worktree') : applyPlaybookField(playbook, path, '', checked);
-
 /** The keys of a playbook entry, which the server accepts and the page has fields for, in the order it writes them. */
-export const PLAYBOOK_KEYS = ['description', 'kind', 'autoStart', 'requiresWorktree', 'workdir', 'reports', 'approvalSends', 'returnOf', 'focus', 'rates', 'provider', 'permissionMode', 'model', 'template'];
+export const PLAYBOOK_KEYS = ['description', 'kind', 'autoStart', 'requiresWorktree', 'reports', 'approvalSends', 'returnOf', 'focus', 'rates', 'provider', 'permissionMode', 'model', 'template'];
 
 /**
  * An entry's fields, or null and why it cannot be read: it is not an object, has a key the server does not know, or a key has the wrong JSON
@@ -722,7 +703,6 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
     requiresWorktree: flag('requiresWorktree'),
     permissionMode: textOf('permissionMode'),
     model: textOf('model'),
-    workdir: textOf('workdir') ?? 'worktree',
     reports: list('reports'),
     approvalSends: flag('approvalSends'),
     returnOf: list('returnOf'),
@@ -793,16 +773,6 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
     fields.push({ path: 'approvalSends', label: 'Approve sends the work', kind: 'boolean', help: APPROVAL_SENDS_HELP });
   }
 
-  fields.push({
-    path: 'workdir',
-    label: 'Working directory',
-    kind: 'select',
-    help: '',
-    options: [
-      { value: 'worktree', label: 'The ticket’s worktree, else the repo root' },
-      { value: 'repoRoot', label: 'Always the source’s repo root' },
-    ],
-  });
   fields.push({
     path: 'provider',
     label: 'Agent',
@@ -1612,7 +1582,7 @@ export function playbookPageSections(state: EditorState, playbook: PlaybookField
     { heading: 'About', fields: of('description') },
     { heading: 'Start', fields: of('autoStart', 'requiresWorktree') },
     { heading: 'Reports', fields: pick((path) => path.startsWith('reports.') || path === 'approvalSends') },
-    { heading: 'Run as', fields: of('provider', 'permissionMode', 'model', 'workdir') },
+    { heading: 'Run as', fields: of('provider', 'permissionMode', 'model') },
     { heading: 'Prompt', fields: of('template') },
     { heading: 'Advanced', advanced: true, fields: of('kind', 'returnOf', 'focus') },
   ];

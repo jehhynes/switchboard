@@ -8,6 +8,7 @@ import { isRootPattern, repoOf, ticketRoot } from '../git/repo.js';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from '../settings/template.js';
 import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from './starts.js';
 import { HOLDER_STOPPED } from './observation.js';
+import { Refusal } from './domain.js';
 import { launchOptions, sessionReports, templateValues } from './sessionStart.js';
 import { endHeldSessions, fail, setStatus } from './statusStore.js';
 import type { StatusContext, StatusStore, StopSession } from './statusStore.js';
@@ -128,14 +129,19 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     return null;
   }
 
-  const worktree = store.work.worktreeFor(ticket.id);
+  const worktree = playbook?.requiresWorktree ? store.work.worktreeFor(ticket.id) : null;
   const resolved = ticketRoot(settings, ticket, store.work.reposBySource());
   const repoRoot = 'root' in resolved ? resolved.root : '';
   // A start after Approve runs the approved prompt, as does every later one (PRD R31).
   const approval = store.work.approval(item.id);
   const approved = approval !== null;
-  const kind: SessionKind = fresh === null && !approved && playbook?.requiresWorktree === true && worktree === null ? 'setup' : 'task';
-  const cwd = playbook?.workdir === 'repoRoot' ? repoRoot : (worktree?.path ?? repoRoot);
+  const kind: SessionKind = playbook?.requiresWorktree === true && worktree === null ? 'setup' : 'task';
+
+  if (kind === 'setup' && fresh !== null) {
+    throw new Refusal('This playbook requires a worktree. Retry to start setup.');
+  }
+
+  const cwd = worktree?.path ?? repoRoot;
 
   // A linked worktree does not lift a refusal: the root's repository may be ambiguous or not the ticket's.
   if (cwd === '' || 'error' in resolved) {

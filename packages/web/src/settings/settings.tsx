@@ -11,7 +11,7 @@ import { ModalFrame } from '../dialogs/modalFrame.js';
 import { isPhone } from '../shell/layout.js';
 import { copyAddress, PairAddress, QrCode, usedText } from './devicePairing.js';
 import type { Device, Pairing } from './devicePairing.js';
-import { applyPlaybookCell, configFolderHelp, applyPlaybookField, bar, clone, COMMON_SOURCE_KEYS, createEntry, EditorState, getAt, SESSIONS_PAGE, nav, navEntry, navPathTo, pageSections, pageView, playbookEntry, readField, readPlaybook, samePlaybook, setAt, sourceKind, typeNewName, withPlaybook } from './settingsModel.js';
+import { configFolderHelp, applyPlaybookField, bar, clone, COMMON_SOURCE_KEYS, createEntry, EditorState, getAt, SESSIONS_PAGE, nav, navEntry, navPathTo, pageSections, pageView, playbookEntry, readField, readPlaybook, samePlaybook, setAt, sourceKind, typeNewName, withPlaybook } from './settingsModel.js';
 import type { Field, FieldView, JsonObject, NamePart, NavEntry, NewNameView, PageButton, PageView, PlaybookFields, PlaybookTable, SectionView } from './settingsModel.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
@@ -291,7 +291,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
 
   /** A checkbox in a namespace page's table, for one of its playbooks. */
   const editCell = (name: string, path: string, checked: boolean): void => {
-    if (setPlaybook(name, (playbook) => applyPlaybookCell(playbook, path, checked))) {
+    if (setPlaybook(name, (playbook) => applyPlaybookField(playbook, path, '', checked))) {
       edited();
     }
   };

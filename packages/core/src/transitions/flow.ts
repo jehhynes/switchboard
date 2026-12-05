@@ -13,7 +13,7 @@ import type { RunScheduleEvent } from './schedule.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import type { Provider, Settings } from '../settings/settings.js';
 import type { Session, Ticket, WorkItem, WorkItemStatus } from '../model.js';
-import { UNSNOOZED } from './domain.js';
+import { Refusal, UNSNOOZED } from './domain.js';
 import type { Applied, Made } from './domain.js';
 import type { ApproveEvent } from './approval.js';
 import type { CommandFact } from './commandHistory.js';
@@ -145,8 +145,6 @@ export interface FlowResult {
   /** What the event made: the work item of a prompt, New session or Run now, or the session New session in this work item… started. */
   made?: Made;
 }
-
-class Refusal extends Error {}
 
 /** Start with prompt…'s trimmed prompt when it differs from the work item's stored one, else null (PRD R77). */
 function editedPrompt(store: Store, workItemId: number, prompt: string | null | undefined): string | null {

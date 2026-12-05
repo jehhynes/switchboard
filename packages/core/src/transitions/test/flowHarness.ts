@@ -22,7 +22,7 @@ const PLAYBOOKS: Record<string, unknown> = {
   'triage:zoho': { description: 'Zoho triage', kind: 'triage', rates: true, template: 'Triage the support case.' },
   'dev:develop': { description: 'Plan and build the change', autoStart: true, requiresWorktree: true, reports: ['done', 'worktree'], template: '/sb-plan {{ticket.sourceKey}}' },
   'dev:question': { description: 'Answer a question', permissionMode: 'plan', model: 'opus', reports: ['approval'], template: 'Answer {{ticket.title}}.\n{{ticket.context}}' },
-  'support:defect': { description: 'Research a defect', autoStart: true, workdir: 'repoRoot', reports: ['done'], template: 'Research {{ticket.sourceKey}} in {{ticket.url}}.' },
+  'support:defect': { description: 'Research a defect', autoStart: true, reports: ['done'], template: 'Research {{ticket.sourceKey}} in {{ticket.url}}.' },
 };
 
 export function playbooks(names: string[] = Object.keys(PLAYBOOKS), extra: Record<string, unknown> = {}): Map<string, Playbook> {

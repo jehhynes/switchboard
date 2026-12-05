@@ -30,8 +30,6 @@ export interface TaskPlaybook extends PlaybookBase {
   /** Null takes the provider's `sessions` setting. */
   permissionMode: PermissionMode | null;
   model: string | null;
-  /** `worktree`: the ticket's worktree when one exists, else the repo root. `repoRoot`: always the source's repo root. */
-  workdir: 'worktree' | 'repoRoot';
   /** Empty by default: the session's turn then ends finished, in Ready for review. */
   reports: string[];
   /** Approve sends the session's work, such as posting a reply or pushing a branch; the list marks the approval row `send`, else `review` (PRD R27). */
@@ -61,7 +59,7 @@ export interface PlaybookError {
 export type PlaybookResult = { playbook: Playbook; warnings?: Issue[] } | { error: string; key?: string };
 
 const SEGMENT = /^[a-z0-9][a-z0-9-]*$/;
-const TASK_KEYS = ['autoStart', 'requiresWorktree', 'provider', 'permissionMode', 'model', 'workdir', 'reports', 'approvalSends', 'returnOf', 'focus'];
+const TASK_KEYS = ['autoStart', 'requiresWorktree', 'provider', 'permissionMode', 'model', 'reports', 'approvalSends', 'returnOf', 'focus'];
 const KEYS = ['description', 'kind', 'rates', 'template', ...TASK_KEYS];
 
 type Json = Record<string, unknown>;
@@ -107,7 +105,7 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
     return { error: `Unknown keys: ${unknown.join(', ')}.` };
   }
 
-  const strings = Object.fromEntries(['description', 'kind', 'provider', 'permissionMode', 'model', 'workdir', 'focus', 'template'].map((key) => [key, text(value, key)]));
+  const strings = Object.fromEntries(['description', 'kind', 'provider', 'permissionMode', 'model', 'focus', 'template'].map((key) => [key, text(value, key)]));
   const flags = Object.fromEntries(['autoStart', 'requiresWorktree', 'rates', 'approvalSends'].map((key) => [key, flag(value, key)]));
   const lists = Object.fromEntries(['reports', 'returnOf'].map((key) => [key, list(value, key)]));
   const invalid = [...Object.values(strings), ...Object.values(flags), ...Object.values(lists)].find((field) => field !== null && typeof field === 'object' && 'error' in field);
@@ -121,7 +119,6 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
   const provider = strings['provider'] as string | null;
   const permissionMode = strings['permissionMode'] as string | null;
   const model = strings['model'] as string | null;
-  const workdir = (strings['workdir'] as string | null) ?? 'worktree';
   const focus = strings['focus'] as string | null;
   const template = (strings['template'] as string | null) ?? '';
   const [autoStart, requiresWorktree, rates, approvalSends] = ['autoStart', 'requiresWorktree', 'rates', 'approvalSends'].map((key) => flags[key] as boolean) as [boolean, boolean, boolean, boolean];
@@ -163,10 +160,6 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
     return {
       error: provider === null ? `sessions.provider runs this playbook in ${runs.label}, whose permissionMode must be one of ${own}.` : `A ${runs.label} playbook's permissionMode must be one of ${own}.`,
     };
-  }
-
-  if (workdir !== 'worktree' && workdir !== 'repoRoot') {
-    return { error: 'workdir must be worktree or repoRoot.', key: 'workdir' };
   }
 
   const unknownReports = reports.filter((entry) => !PLAYBOOK_REPORTS.includes(entry));
@@ -226,7 +219,6 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
       provider: provider as Provider | null,
       permissionMode: permissionMode as PermissionMode | null,
       model: model || null,
-      workdir,
       reports: PLAYBOOK_REPORTS.filter((entry) => reports.includes(entry)),
       approvalSends,
       returnOf,

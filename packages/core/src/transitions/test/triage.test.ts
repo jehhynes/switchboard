@@ -83,7 +83,7 @@ const FAILED_FACT: TriageFact = { type: 'triage-failed', error: 'The classifier 
 describe('start (PRD R18, R34)', () => {
   it('runs a triage playbook and warns at the path of each ignored task key', () => {
     const taskKeys = {
-      autoStart: true, requiresWorktree: false, provider: 'beta', permissionMode: 'bold', model: 'example', workdir: 'repoRoot',
+      autoStart: true, requiresWorktree: false, provider: 'beta', permissionMode: 'bold', model: 'example',
       reports: [], approvalSends: false, returnOf: [], focus: null,
     };
     const { playbooks, errors, warnings } = parsePlaybooks({

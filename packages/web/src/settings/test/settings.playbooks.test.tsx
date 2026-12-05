@@ -140,7 +140,7 @@ describe('Settings playbooks (architecture.md § Web page)', () => {
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev:build');
     // Start and Reports are sections of switch rows, each with its description; Kind, Return of and Focus page wait under Advanced.
     expect([...host.querySelectorAll('.settings-section-heading')].map((node) => (node.querySelector('.settings-toggle-label') ?? node).textContent)).toEqual(['About', 'Start', 'Reports', 'Run as', 'Prompt', 'Advanced']);
-    expect(texts('.settings-caption > :is(label, span):not(.settings-help)')).toEqual(['Description', 'Start automatically', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve sends the work', 'Agent', 'Permission mode', 'Model', 'Working directory', 'Prompt']);
+    expect(texts('.settings-caption > :is(label, span):not(.settings-help)')).toEqual(['Description', 'Start automatically', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve sends the work', 'Agent', 'Permission mode', 'Model', 'Prompt']);
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Return of, Focus page');
     expect(host.querySelector('.settings-check')).toBeNull();
     expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
@@ -248,7 +248,7 @@ describe('Settings playbooks (architecture.md § Web page)', () => {
     expect(entry('Sessions').querySelector('.settings-errors')).toBeNull();
   });
 
-  it("edits a namespace's playbooks in a table: Start, Reports with Sends only beside Approval, Repo root and Rates, with each row's dot and errors", async () => {
+  it("edits a namespace's playbooks in a table: Start, Reports with Sends only beside Approval, and Rates, with each row's dot and errors", async () => {
     answers['page-settings-check'] = (body) => ({ status: 200, body: { issues: getAt(body['settings'] as never, 'playbooks.dev:triage.rates') === undefined ? [{ path: 'playbooks.dev:triage.rates', message: 'playbooks.dev:triage: rates is off.', scope: 'playbook' }] : [] } });
     await open();
     entry('dev').click();
@@ -256,7 +256,7 @@ describe('Settings playbooks (architecture.md § Web page)', () => {
 
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev playbooks');
     expect(texts('.settings-table thead tr:first-child th')).toEqual(['', 'Start', 'Reports', '']);
-    expect(texts('.settings-table thead tr:last-child th')).toEqual(['Name', 'Auto', 'Needs worktree', 'Done', 'Approval', 'Sends', 'Worktree', 'Playbook', 'Repo root', 'Rates']);
+    expect(texts('.settings-table thead tr:last-child th')).toEqual(['Name', 'Auto', 'Needs worktree', 'Done', 'Approval', 'Sends', 'Worktree', 'Playbook', 'Rates']);
 
     const row = (name: string) => host.querySelector(`tbody[data-playbook="${name}"]`)!;
     const box = (name: string, label: string) => row(name).querySelector<HTMLInputElement>(`input[aria-label$=": ${label}"]`);
@@ -269,10 +269,10 @@ describe('Settings playbooks (architecture.md § Web page)', () => {
     await settle();
     expect(box('dev:build', 'Sends')!.checked).toBe(false);
     expect(box('dev:build', 'Sends')!.disabled).toBe(true);
-    box('dev:build', 'Repo root')!.click();
+    box('dev:build', 'Needs worktree')!.click();
     box('dev:triage', 'Rates')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(checked().playbooks['dev:build']).toMatchObject({ reports: ['done'], workdir: 'repoRoot' });
+    expect(checked().playbooks['dev:build']).toMatchObject({ reports: ['done'], requiresWorktree: true });
     expect(row('dev:build').querySelector('.settings-dirty')).not.toBeNull();
     expect(row('dev:triage').querySelector('.settings-field-error')?.textContent).toBe('rates is off.');
 

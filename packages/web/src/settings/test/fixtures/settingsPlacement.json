@@ -1910,11 +1910,6 @@
           "template": "Do",
           "rates": true
         },
-        "dev:e": {
-          "description": "E",
-          "template": "Do",
-          "workdir": "x"
-        },
         "dev:f": {
           "description": "F",
           "template": "Do",
@@ -2035,11 +2030,6 @@
         "scope": "playbook"
       },
       {
-        "path": "playbooks.dev:e.workdir",
-        "message": "playbooks.dev:e: workdir must be worktree or repoRoot.",
-        "scope": "playbook"
-      },
-      {
         "path": "playbooks.dev:f.reports",
         "message": "playbooks.dev:f: reports can list done, approval, worktree, playbook, not nope.",
         "scope": "playbook"
@@ -2146,10 +2136,6 @@
       {
         "message": "playbooks.dev:d: rates applies only to a triage playbook.",
         "playbook": "dev:d"
-      },
-      {
-        "message": "playbooks.dev:e: workdir must be worktree or repoRoot.",
-        "playbook": "dev:e"
       },
       {
         "message": "playbooks.dev:f: reports can list done, approval, worktree, playbook, not nope.",
@@ -2267,18 +2253,6 @@
         ],
         "message": null,
         "fields": []
-      },
-      "dev:e": {
-        "loose": [],
-        "message": null,
-        "fields": [
-          [
-            "workdir",
-            [
-              "workdir must be worktree or repoRoot."
-            ]
-          ]
-        ]
       },
       "dev:f": {
         "loose": [
@@ -2453,12 +2427,6 @@
           "dev:d",
           [
             "rates applies only to a triage playbook."
-          ]
-        ],
-        [
-          "dev:e",
-          [
-            "workdir must be worktree or repoRoot."
           ]
         ],
         [

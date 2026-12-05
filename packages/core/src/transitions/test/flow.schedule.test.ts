@@ -15,7 +15,7 @@ import { migrated } from '../../db/test/migrated.js';
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute).getTime();
 
 const OPS = {
-  'ops:cleanup': { description: 'Remove finished worktrees', autoStart: true, workdir: 'repoRoot', reports: ['done'], template: '/cleanup-worktrees' },
+  'ops:cleanup': { description: 'Remove finished worktrees', autoStart: true, reports: ['done'], template: '/cleanup-worktrees' },
   'ops:review': { description: 'Measure review outcomes', reports: ['done'], template: '/performance-self-review' },
 };
 

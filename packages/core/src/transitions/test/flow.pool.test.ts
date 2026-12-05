@@ -16,7 +16,7 @@ function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Ext
 
 const pollZoho = (h: Harness, ...tickets: PolledTicket[]) => h.act({ type: 'poll', source: 'zoho', tickets });
 
-const ZOHO_PLAYBOOKS = playbooks(undefined, { 'support:case': { description: 'A support case', autoStart: true, workdir: 'repoRoot', template: '/process-case {{ticket.ref}}' } });
+const ZOHO_PLAYBOOKS = playbooks(undefined, { 'support:case': { description: 'A support case', autoStart: true, template: '/process-case {{ticket.ref}}' } });
 
 describe('pool triage (PRD R47, R50)', () => {
   it('triages a ticket entering the pool, offering only its namespace, stores its rating, and creates no work item', () => {
@@ -131,7 +131,7 @@ describe('pool triage (PRD R47, R50)', () => {
 });
 
 describe('pick (PRD R48)', () => {
-  const MANUAL = playbooks(undefined, { 'support:case': { description: 'A support case', workdir: 'repoRoot', template: '/process-case {{ticket.ref}}' } });
+  const MANUAL = playbooks(undefined, { 'support:case': { description: 'A support case', template: '/process-case {{ticket.ref}}' } });
 
   function pooled(h: Harness, key = '500', playbook: string | null = 'support:case'): number {
     const triage = only(pollZoho(h, zoho(key, 'pool')), 'triage');

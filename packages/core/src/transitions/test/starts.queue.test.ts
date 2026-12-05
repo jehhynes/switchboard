@@ -3,7 +3,7 @@ import type { FlowAction } from '../flow.js';
 import { usedSlots, queueWaits } from '../starts.js';
 import { liveSessions, queueRecords, queuedItem } from '../startsStore.js';
 import { itemProvider } from '../flow.js';
-import { Harness, issue, settings } from './flowHarness.js';
+import { Harness, issue, playbooks, settings } from './flowHarness.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
   expect(actions.map((action) => action.type)).toEqual([type]);
@@ -58,6 +58,17 @@ describe('queueWaits', () => {
     expect(h.store.sessions.session(first)?.state).toBe('idle');
     expect(h.status(1)).toBe('running');
     expect(usedSlots(liveSessions(h.store))).toBe(1);
+  });
+
+  it('runs setup before the approved prompt when the playbook now requires a worktree', () => {
+    const { h, first } = approvalKeptOpen('idle');
+    h.playbooks = playbooks(undefined, { 'dev:question': { description: 'Answer a question', requiresWorktree: true, template: 'Answer.' } });
+    const setup = startReplacing(h.act({ type: 'approve', workItemId: 1 }), first);
+    expect(setup).toMatchObject({ kind: 'setup', prompt: '/init-worktree 1', cwd: 'D:/git/widgets' });
+    h.started(setup);
+    h.report(setup.sessionId, { kind: 'worktree', path: 'D:/wt/1', branch: '1-fix' });
+    const actions = h.act({ type: 'roster', sessions: [], checked: [setup.sessionId] });
+    expect(actions).toContainEqual(expect.objectContaining({ kind: 'task', prompt: '/publish', cwd: 'D:/wt/1' }));
   });
 
   it('settles the approved work item by its latest session while the earlier one stays open idle', () => {

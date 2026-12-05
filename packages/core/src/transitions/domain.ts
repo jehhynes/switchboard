@@ -20,6 +20,8 @@ export interface ScheduleState {
  */
 export type Outcome<Changes, Fact = never> = { refused: string } | ([Fact] extends [never] ? { changes: Changes } : { changes: Changes; fact: Fact });
 
+export class Refusal extends Error {}
+
 /** What an event made, for the command that sent it: the work item, and the session when the event started one in it. */
 export interface Made {
   workItemId: number;

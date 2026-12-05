@@ -145,7 +145,7 @@ describe('pick with guidance (PRD R48, R77)', () => {
   const zoho = (key: string): PolledTicket => ({ sourceKey: key, ref: `R${key}`, repo: '', sourceId: null, title: `Case ${key}`, url: `https://desk.example.test/${key}`, assigned: false, pool: true, sortAt: null, enteredAt: null });
 
   it("ends the picked work item's task prompt with the guidance", () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'support:case': { description: 'A support case', workdir: 'repoRoot', template: '/process-case {{ticket.ref}}' } }) });
+    const h = new Harness({ playbooks: playbooks(undefined, { 'support:case': { description: 'A support case', template: '/process-case {{ticket.ref}}' } }) });
     const triage = only(h.act({ type: 'poll', source: 'zoho', tickets: [zoho('500')] }), 'triage');
     h.act({ type: 'triage-succeeded', triageId: triage.triageId, context: 'ctx', playbook: 'support:case', immediacy: null, severity: null, model: null });
 
@@ -158,7 +158,7 @@ describe('pick with guidance (PRD R48, R77)', () => {
   });
 
   it('holds a pick of a pool ticket with an open blocker until a poll sees none (PRD R90)', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'support:case': { description: 'A support case', workdir: 'repoRoot', template: '/process-case {{ticket.ref}}' } }) });
+    const h = new Harness({ playbooks: playbooks(undefined, { 'support:case': { description: 'A support case', template: '/process-case {{ticket.ref}}' } }) });
     const blockers = [{ url: 'https://github.com/acme/widgets/issues/12', ref: 'acme/widgets#12', title: 'Issue 12' }];
     const triage = only(h.act({ type: 'poll', source: 'zoho', tickets: [{ ...zoho('500'), blockers }] }), 'triage');
     h.act({ type: 'triage-succeeded', triageId: triage.triageId, context: 'ctx', playbook: 'support:case', immediacy: null, severity: null, model: null });

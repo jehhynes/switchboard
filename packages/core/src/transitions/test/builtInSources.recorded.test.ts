@@ -8,7 +8,7 @@ import { Harness, issue, MINUTE, playbooks, settings } from './flowHarness.js';
 // Recorded before their transitions left the flow, so each writes the same after.
 
 const OPS = {
-  'ops:cleanup': { description: 'Remove finished worktrees', autoStart: true, workdir: 'repoRoot', reports: ['done'], template: '/cleanup-worktrees {{ticket.sourceKey}}' },
+  'ops:cleanup': { description: 'Remove finished worktrees', autoStart: true, reports: ['done'], template: '/cleanup-worktrees {{ticket.sourceKey}}' },
   'ops:review': { description: 'Measure review outcomes', reports: ['done'], template: '/performance-self-review' },
 };
 

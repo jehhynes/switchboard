@@ -640,6 +640,20 @@ describe('sessions', () => {
     expect(h.item(item).status).toBe('awaiting-approval');
   });
 
+  it('runs an ad-hoc task’s approved prompt in its chosen folder after it reports a worktree', () => {
+    const h = new Harness();
+    const repoRoot = 'D:/repo';
+    const session = h.started(only(h.act({ type: 'adhoc', prompt: 'Prepare the change', repoRoot, start: true }), 'start-session'));
+    h.report(session, { kind: 'worktree', path: 'D:/wt/change', branch: 'change' });
+    expect(h.store.work.worktreeFor(1)?.path).toBe('D:/wt/change');
+    h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
+
+    const approved = only(h.act({ type: 'approve', workItemId: 1 }), 'start-session');
+    expect(approved).toMatchObject({ prompt: '/publish', cwd: repoRoot });
+  });
+
   it('reopens an approved run that reported done as finished, so Approve is not offered again', () => {
     const h = new Harness();
     const { item, session } = running(h);

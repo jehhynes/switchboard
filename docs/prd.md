@@ -151,7 +151,7 @@ Switchboard is a local software factory for one developer. It ingests work assig
 - R13. Namespaces and playbooks are not built into Switchboard. Any playbook defined in configuration is valid, and triage chooses among them.
 - R14. A playbook owns a prompt template. Switchboard renders it with the ticket's fields, the triage context and the Switchboard session ID.
 - R15. Each playbook is configured to start its task session automatically after triage or to wait, `unstarted`, for the operator to start it. A work item whose triage found nothing new waits whatever its playbook says (R80).
-- R16. Each playbook states whether it requires a worktree to start, and where its session runs: in the ticket's worktree when one exists, or always in the ticket's repo root, as the `support` playbooks do. A playbook that requires no worktree and has no worktree yet starts in the repo root.
+- R16. A task playbook's `requiresWorktree` setting decides where its sessions run. When on, the work waits for a linked worktree and runs there. When off, sessions always run in the ticket's repo root, even when the ticket has a worktree.
 
 ### Sessions
 
@@ -168,7 +168,7 @@ Switchboard is a local software factory for one developer. It ingests work assig
   - A source that does not report activity, such as Zoho Desk, is not checked.
 - R19. When the chosen playbook requires a worktree and the ticket has none, a setup session runs after triage to create one, and the task session starts once the setup session finishes with a worktree linked: at its process's end, or at its turn's end for a session that keeps running, such as a held one (R95), unless the turn stopped at a limit (R111). A setup session that ended without a worktree because its process was gone, as at a logout, returns its work item to setup when the operator resumes it.
 - R20. The task session runs the rendered playbook prompt and handles the work item from start to finish.
-- R21. A session without a worktree runs in the ticket's repo root. A session that creates a worktree reports it, and Switchboard links it to the ticket.
+- R21. A session without a worktree runs in the ticket's repo root. A playbook that requires no worktree uses this root even when the ticket has a worktree (R16). A session that creates a worktree reports it, and Switchboard links it to the ticket.
   - A ticket's repo root is its own when it has one, as an ad-hoc or schedule ticket does, else the source's `repoRoot`, in which `{name}` and `{owner}` stand for the ticket's repository, such as `D:/git/{name}`. A `repoRoot` without `{name}` serves only the source's default repository, and a ticket in another repository fails to start with the reason. Two repositories that resolve to one folder both fail to start until the pattern adds `{owner}`.
   - Switchboard never clones a repository; a start in a folder that holds no clone fails, naming the repository and the folder, and a linked worktree does not lift a refused repo root.
   - Each ticket records its repository, which a playbook's template can name, with the issue number.

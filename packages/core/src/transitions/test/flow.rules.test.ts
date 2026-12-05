@@ -314,7 +314,7 @@ describe('ad-hoc', () => {
 
 describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
   function patterned(): Harness {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:repo': { description: 'Name the repository', autoStart: true, workdir: 'repoRoot', template: '{{ticket.repo}} {{ticket.number}} {{ticket.ref}} {{ticket.sourceKey}}' } }) });
+    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:repo': { description: 'Name the repository', autoStart: true, template: '{{ticket.repo}} {{ticket.number}} {{ticket.ref}} {{ticket.sourceKey}}' } }) });
     h.settings.sources['github'] = { ...h.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'Acme/Widgets' }, identity: defaultRepositoryIdentity('acme/widgets') };
     return h;
   }
@@ -386,7 +386,7 @@ describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
   });
 
   it('leaves {{ticket.repo}} and {{ticket.number}} empty for a ticket without a repository', () => {
-    const h = new Harness({ playbooks: playbooks(['triage:zoho'], { 'support:repo': { description: 'Name the repository', autoStart: true, workdir: 'repoRoot', template: '[{{ticket.repo}}][{{ticket.number}}]' } }) });
+    const h = new Harness({ playbooks: playbooks(['triage:zoho'], { 'support:repo': { description: 'Name the repository', autoStart: true, template: '[{{ticket.repo}}][{{ticket.number}}]' } }) });
     const [triage] = h.act({ type: 'poll', source: 'zoho', tickets: [{ ...issue('5'), ref: 'T5' }] });
     const [start] = h.triaged(triage, 'support:repo');
 

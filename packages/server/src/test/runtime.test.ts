@@ -225,7 +225,7 @@ describe('Runtime', () => {
     expect(store.work.triage(1)).toMatchObject({ playbook: 'dev:develop' });
     const { args } = holder.spawns[0]!;
     const native = args[args.indexOf('--session-id') + 1]!;
-    expect(store.sessions.session('s1')).toMatchObject({ shortId: native.slice(0, 8), nativeSessionId: native, state: 'running', cwd: 'D:/git/widgets-wt/7-fix' });
+    expect(store.sessions.session('s1')).toMatchObject({ shortId: native.slice(0, 8), nativeSessionId: native, state: 'running', cwd: 'D:/git/widgets' });
     expect(store.work.workItem(1)?.status).toBe('running');
     expect(store.work.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', branch: '7-fix', linkedBy: 'convention' });
     expect(cli.calls.find((call) => call[0] === 'git')).toEqual(['git', 'worktree', 'list', '--porcelain']);
