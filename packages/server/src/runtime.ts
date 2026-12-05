@@ -5,8 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { CLAUDE, claudeProvider, CODE_MODE_IDLE_MS } from '@switchboard/claude';
 import type { ClaudeReportPorts, ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, ResumeLaunch } from '@switchboard/claude';
-import { CODEX, codexProvider, AppServer, AppServerRunner, CodexTerminals } from '@switchboard/codex';
-import type { CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
+import { CODEX, codexProvider, AppServer, AppServerRunner, CodexConversationAdapter, CodexTerminals } from '@switchboard/codex';
+import type { CodexConversationDeps, CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, IdentityChange, ObservedSession, Observations, PermissionMode, Session, SessionRunner, SessionState, Source, SourceSettings, StopAction, StopFailure, Store, Ticket, Triage, Worktree } from '@switchboard/core';
 import { keptFields } from '@switchboard/core';
@@ -18,6 +18,7 @@ import type { Config } from './settings/config.js';
 import { reportedWorktree } from './git/worktrees.js';
 import type { Git } from './git/command.js';
 import { conversationRules } from '@switchboard/conversation';
+import type { ConversationAdapter } from '@switchboard/conversation';
 import { questionIndex } from './conversation/questions.js';
 import { HolderLink } from './sessions/holder.js';
 import { HeldSessions } from './sessions/heldSessions.js';
@@ -1186,6 +1187,11 @@ export class Runtime {
     const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
 
     return ticket === null ? null : `${ticket.source} ${ticket.sourceKey}`;
+  }
+
+  /** Codex's conversation adapter, which reads its threads through this server's app-server (architecture.md § Codex runner). */
+  codexConversation(deps: Omit<CodexConversationDeps, 'appServer' | 'runner'>): ConversationAdapter {
+    return new CodexConversationAdapter({ ...deps, appServer: this.appServer, runner: this.codexAppServer });
   }
 
   /** The operations the session's provider can run on it now; none for a provider that is not registered. */

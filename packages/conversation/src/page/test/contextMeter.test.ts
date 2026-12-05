@@ -2,11 +2,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { clockTime, codexContext, contextLevel, contextLines, renderContextMeter, timeAgo, tokens, windowName } from '../contextMeter.js';
+import { clockTime, contextLevel, contextLines, renderContextMeter, timeAgo, tokens, windowName } from '../contextMeter.js';
 import type { ContextDetails, ContextView } from '../contextMeter.js';
 
 /** A Claude Sonnet 4.6 session's context: a 200k window that compacts by itself at 167k (mechanics M105). */
 const sonnet = (used: number): ContextView => ({ used, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' });
+/** A context with a window and no auto-compact threshold, as Codex reports. */
+const windowOnly = (used: number, window: number | null): ContextView => ({ used, window, compactAt: null, model: null });
 /** A context of a model whose window is not known. */
 const unknownModel = (used: number, model: string): ContextView => ({ used, window: null, compactAt: null, model });
 
@@ -28,17 +30,17 @@ describe('contextLevel and contextLines', () => {
     expect(contextLevel(sonnet(100_000))).toBe('ok');
     expect(contextLevel(sonnet(133_600))).toBe('warn');
     expect(contextLevel(sonnet(158_650))).toBe('full');
-    // Codex gives no threshold, so the window counts.
-    expect(contextLevel(codexContext(200_000, 258_400))).toBe('ok');
-    expect(contextLevel(codexContext(210_000, 258_400))).toBe('warn');
-    expect(contextLevel(codexContext(210_000, null))).toBe('unknown');
+    // Without a threshold the window counts.
+    expect(contextLevel(windowOnly(200_000, 258_400))).toBe('ok');
+    expect(contextLevel(windowOnly(210_000, 258_400))).toBe('warn');
+    expect(contextLevel(windowOnly(210_000, null))).toBe('unknown');
     expect(contextLevel(null)).toBe('unknown');
   });
 
   it('says the size against the window, what is left until auto-compact, and to compact once it warns', () => {
     expect(contextLines(sonnet(124_000))).toEqual(['Context: 62% · 124k / 200k tokens', '26% left until auto-compact at about 167k.']);
     expect(contextLines(sonnet(150_000))).toEqual(['Context: 75% · 150k / 200k tokens', '10% left until auto-compact at about 167k.', 'Context is nearly full. Run /compact soon.']);
-    expect(contextLines(codexContext(62_000, 258_400))).toEqual(['Context: 24% · 62k / 258k tokens']);
+    expect(contextLines(windowOnly(62_000, 258_400))).toEqual(['Context: 24% · 62k / 258k tokens']);
     expect(contextLines(unknownModel(5_000, 'claude-next-9'))).toEqual(['Context: 5k tokens; the context window of claude-next-9 is unknown.']);
     expect(contextLines(null)).toEqual(["Context size unknown: it shows after the session's next reply."]);
     expect([tokens(950), tokens(1_499), tokens(967_000), tokens(1_000_000), tokens(1_250_000)]).toEqual(['950', '1k', '967k', '1M', '1.3M']);

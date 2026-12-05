@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "Codex runner and classifier: app-server threads, run records, hooks, hook trust and one-shot triage. Must not import vscode.",
+  "description": "Codex runner and classifier: app-server threads, run records, the conversation adapter, the Console terminal, hooks, hook trust and one-shot triage. Must not import vscode.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -21,6 +21,7 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
+    "@switchboard/conversation": "*",
     "@switchboard/core": "*",
     "@switchboard/holder": "*",
     "smol-toml": "1.9.0",

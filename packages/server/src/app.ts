@@ -25,7 +25,6 @@ import { ConversationService } from './conversation/conversation.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { PageConsole } from './sessions/console.js';
 import { attachSession } from './sessions/sessionOps.js';
-import { CodexConversationAdapter } from './conversation/codexConversation.js';
 import { buildSnapshot } from './read-model/snapshot.js';
 import type { Snapshot } from './read-model/snapshot.js';
 import { SnapshotBuilder } from './read-model/snapshotBuilder.js';
@@ -402,7 +401,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         providerTitle,
         log: deps.log,
       }, changed),
-      new CodexConversationAdapter({ appServer: runtime.appServer, runner: runtime.codexAppServer, store, sink, now: deps.now, log: deps.log, requestsChanged: () => conversation.sessionsChanged(), providerTitle }),
+      runtime.codexConversation({ store, sink, now: deps.now, log: deps.log, requestsChanged: () => conversation.sessionsChanged(), providerTitle }),
     ],
     store,
     pageScopes: scopes,

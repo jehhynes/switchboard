@@ -1,9 +1,11 @@
-import type { LogLevel } from '@switchboard/core';
-import type { ConversationMessage, Session, Store } from '@switchboard/core';
-import { AppServer, AppServerError, AppServerRunner, items, notMaterialized, object, settingsDifferences, threadSettings } from '@switchboard/codex';
-import type { Json, ThreadSettings } from '@switchboard/codex';
-import { codexContext } from '@switchboard/conversation';
+import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
 import type { ContextDetails, ContextParts, ContextView, ConversationAdapter, ConversationSink, DeliveryOutcome, NativeRequest, ResolveGuard, SendGuard, SlashCommand } from '@switchboard/conversation';
+import { AppServerError, object } from '../app-server/appServer.js';
+import type { AppServer, Json } from '../app-server/appServer.js';
+import { items, notMaterialized } from '../app-server/appServerRunner.js';
+import type { AppServerRunner } from '../app-server/appServerRunner.js';
+import { settingsDifferences, threadSettings } from '../app-server/threadSettings.js';
+import type { ThreadSettings } from '../app-server/threadSettings.js';
 
 const UNKNOWN = 'Codex did not confirm delivery. Switchboard will check its history; check the terminal before resending.';
 
@@ -311,6 +313,11 @@ export class CodexConversationAdapter implements ConversationAdapter {
     this.#skillPaths.set(session.id, new Map(skills.filter(s => s['enabled'] === true && typeof s['name'] === 'string' && typeof s['path'] === 'string').map(s => [String(s['name']), String(s['path'])])));
     this.#commands.set(session.id, [{ name: 'compact', description: 'Compact the conversation' }, ...skills.filter(s => s['enabled'] === true && typeof s['name'] === 'string').map(s => ({ name: String(s['name']), description: String(s['description'] ?? '') }))]);
   }
+}
+
+/** A Codex thread's context: the tokens of its latest request against the window Codex reports; Codex does not say when it compacts. */
+export function codexContext(used: number, window: number | null, model: string | null = null): ContextView {
+  return { used, window: window !== null && window > 0 ? window : null, compactAt: null, model };
 }
 
 /** A token-usage breakdown by kind: Codex counts the cached input inside `inputTokens` and the reasoning inside `outputTokens`. */

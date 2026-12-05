@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { sessionViewOf } from '@switchboard/core';
-import { AppServerError } from '@switchboard/codex';
+import { AppServerError, CodexConversationAdapter } from '@switchboard/codex';
 import type { AppServer, AppServerRunner, Json } from '@switchboard/codex';
-import { CodexConversationAdapter } from '../codexConversation.js';
 import { Activity } from '../../activity.js';
 import { sessionView } from '../conversation.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';

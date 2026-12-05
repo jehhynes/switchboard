@@ -3,9 +3,6 @@
     "packages/server/src/app.ts": [
       "@switchboard/claude"
     ],
-    "packages/server/src/conversation/codexConversation.ts": [
-      "@switchboard/codex"
-    ],
     "packages/server/src/conversation/sessionTitles.ts": [
       "@switchboard/claude"
     ],
@@ -21,7 +18,7 @@
     "packages/core": 1,
     "packages/holder": 0,
     "packages/protocol": 0,
-    "packages/server": 2,
+    "packages/server": 1,
     "packages/web": 5
   }
 }

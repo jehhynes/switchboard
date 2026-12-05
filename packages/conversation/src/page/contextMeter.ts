@@ -1,7 +1,7 @@
 /**
  * The composer's context meter (architecture.md § Context meter), drawn by the web page: a small ring that
  * fills with the share of the session's context in use, toward its auto-compact threshold, with the numbers in its tooltip and a Compact action
- * in its menu. Also a Codex thread's context size against its window. Imports only core's time formats, for browser bundles.
+ * in its menu. Imports only core's time formats, for browser bundles.
  */
 
 import { timeAgo, timeAt } from '@switchboard/core/time';
@@ -58,11 +58,6 @@ export type ContextDetailsState = { state: 'none' } | { state: 'loading' } | { s
 export const CONTEXT_WARN = 0.8;
 /** The share from which the ring turns to the error colour. */
 export const CONTEXT_FULL = 0.95;
-
-/** A Codex thread's context: the tokens of its latest request against the window Codex reports; Codex does not say when it compacts. */
-export function codexContext(used: number, window: number | null, model: string | null = null): ContextView {
-  return { used, window: window !== null && window > 0 ? window : null, compactAt: null, model };
-}
 
 /** How full the context is, 0 to 1, toward the auto-compact threshold where known, else the window; null with neither. */
 export function contextFill(view: ContextView): number | null {
