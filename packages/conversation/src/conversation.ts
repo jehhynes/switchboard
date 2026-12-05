@@ -1,58 +1,20 @@
-import type { LogLevel } from '@switchboard/core';
 import { createHash } from 'node:crypto';
-import type { ConversationMessage, ConversationQueries, ConversationReply, ConversationState, TranscriptCheckpoint } from '@switchboard/core';
+import type { ConversationMessage, TranscriptCheckpoint } from '@switchboard/core';
 import { ScreenHold } from './replies/screenHold.js';
-import type { HoldOptions, Via } from './replies/screenHold.js';
+import type { HoldOptions } from './replies/screenHold.js';
 import { ScreenReader } from './terminal/screenReader.js';
 import { pasteText } from './terminal/input.js';
 import { parseReply, stripAside } from './replies/tags.js';
 import { stripMessageTags } from './replies/messageTags.js';
 import { drawnKeysOf, keyOf } from './replies/replyMatching.js';
-import type { ArtifactTag } from './replies/tags.js';
 import { imageLines, imagePasted, parseLine, readHead, readLines, readLinesBefore, transcriptEnd } from './transcript/transcript.js';
 import type { TranscriptEntry } from './transcript/transcript.js';
 import type { ScreenRead } from './terminal/screen.js';
 import { ConversationLog } from './log.js';
+import type { ConversationDeps, Via } from './log.js';
 
-/** The conversation queries the conversation layer makes; the server passes the store's. */
-export type ConversationStore = Pick<
-  ConversationQueries,
-  | 'addMessage'
-  | 'updateMessage'
-  | 'message'
-  | 'replyOfApiMessage'
-  | 'setApiMessage'
-  | 'replyBlocks'
-  | 'messageByTranscriptUuid'
-  | 'provisionalMessages'
-  | 'typedAwaitingTranscript'
-  | 'placeLast'
-  | 'addReply'
-  | 'updateReply'
-  | 'reply'
-  | 'latestReplies'
-  | 'latestMessageId'
-  | 'hasTranscriptEntry'
-  | 'checkpoint'
-  | 'setCheckpoint'
-  | 'setState'
-  | 'state'
->;
-
-/** What changed in a session's conversation, for the windows that show it. */
-export type ConversationChange =
-  | { type: 'message'; message: ConversationMessage }
-  | { type: 'reply'; reply: ConversationReply }
-  | { type: 'state'; state: ConversationState }
-  /** A reply's transcript copy names files outside the artifact folder as artifacts (architecture.md § Artifacts); each tag sent once per reply. */
-  | { type: 'artifacts'; replyId: string; artifacts: ArtifactTag[] };
-
-export interface ConversationDeps {
-  store: ConversationStore;
-  now(): number;
-  newId(): string;
-  onChange(change: ConversationChange): void;
-  log(line: string, level?: LogLevel): void;
+/** What a Code Mode session's conversation reaches: the log's deps, how long a screen copy is held, and how much one transcript read holds. */
+export interface SessionConversationDeps extends ConversationDeps {
   hold?: HoldOptions;
   /** The most one transcript read holds at once; `READ_LINES_BYTES` by default. */
   readBytes?: number;
@@ -138,13 +100,15 @@ export class SessionConversation extends ConversationLog {
   #screenSize: string | null = null;
   #resizedAt: number | null = null;
   readonly #seen = new Set<string>();
+  readonly #readBytes: number | undefined;
 
   constructor(
     sessionId: string,
     workItemId: number | null,
-    deps: ConversationDeps,
+    deps: SessionConversationDeps,
   ) {
     super(sessionId, workItemId, deps);
+    this.#readBytes = deps.readBytes;
     this.#hold = new ScreenHold((text, at, aside, via, replaces) => this.publish(text, at, aside, via, replaces), deps.hold);
     this.#reader = new ScreenReader((text, aside, replaces) => this.#hold.screen(text, aside, replaces), deps.now);
 
@@ -204,7 +168,7 @@ export class SessionConversation extends ConversationLog {
 
   /** Reads and imports one segment of the lines after the checkpoint and returns the checkpoint past them, or null once nothing was read. */
   #readSegment(path: string, checkpoint: TranscriptCheckpoint): TranscriptCheckpoint | null {
-    const read = readLines(path, checkpoint.offset, this.deps.readBytes);
+    const read = readLines(path, checkpoint.offset, this.#readBytes);
 
     if (read === null || (read.lines.length === 0 && read.offset === checkpoint.offset)) {
       return null;

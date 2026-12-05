@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { storeOwners } from './owners.js';
 import { ConversationLog } from '../log.js';
-import type { ConversationChange } from '../conversation.js';
+import type { ConversationChange } from '../log.js';
 import { migrated } from './migrated.js';
 
 describe('ConversationLog native entries', () => {

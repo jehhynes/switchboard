@@ -1,3 +1,5 @@
+import type { Via } from '../log.js';
+
 /**
  * The transcript's copy of a reply is the one to publish: it has the raw Markdown and is never a screen caught mid-redraw. The screen shows a reply
  * first, so a reply read off it is held for up to `TRANSCRIPT_WAIT_MS` for its transcript copy, which is then published alone. One that does not
@@ -5,9 +7,6 @@
  * the transcript copy came a median 0.16 s after the screen's, 90% within 0.61 s and 5% over 9 s.
  */
 export const TRANSCRIPT_WAIT_MS = 300;
-
-/** Where a published copy came from. */
-export type Via = 'screen' | 'transcript';
 
 /**
  * Publishes a copy and returns its reply's ID: `replaces` names the reply a later copy of the same reply updates in place; `at` is when it was

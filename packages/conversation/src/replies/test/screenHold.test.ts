@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScreenHold } from '../screenHold.js';
-import type { Via } from '../screenHold.js';
+import type { Via } from '../../log.js';
 
 function hold(wait = 20) {
   const published: Array<{ text: string; via: Via; replaces: string | undefined }> = [];

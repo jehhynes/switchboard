@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { storeOwners } from './owners.js';
 import { COPIED_HEAD_BYTES, SessionConversation, TYPED_LATE_MS, UNCONFIRMED, typedTogether } from '../conversation.js';
 import { transcriptEnd } from '../transcript/transcript.js';
-import type { ConversationDeps } from '../conversation.js';
-import type { ConversationChange } from '../conversation.js';
+import type { ConversationDeps } from '../log.js';
+import type { ConversationChange } from '../log.js';
 import type { ScreenRead } from '../terminal/screen.js';
 import { migrated } from './migrated.js';
 

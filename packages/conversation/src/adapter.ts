@@ -1,5 +1,5 @@
 import type { ConversationMessage, LogLevel, Session } from '@switchboard/core';
-import type { ConversationChange } from './conversation.js';
+import type { ConversationChange } from './log.js';
 import type { ContextDetails, ContextView } from './page/contextMeter.js';
 import type { SlashCommand } from './transcript/transcript.js';
 
