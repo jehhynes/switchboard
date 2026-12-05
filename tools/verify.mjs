@@ -5,7 +5,8 @@
 // runs nothing; one with a passed ancestor checks only the workspaces changed since it and their
 // dependents, unless a file outside every workspace changed. `--force` checks
 // everything. `--full`, which GitHub Actions runs, builds, typechecks and runs
-// every workspace's tests, integration tests included, with coverage thresholds.
+// every workspace's tests, integration tests included, with coverage thresholds by
+// default. `--without-coverage=server|rest` selects a Windows test group without coverage.
 //
 // Checks run without the caller's GIT_* variables and fail if they changed the
 // repository's shared git config (tools/git-guard.mjs). It first fails on a name
@@ -27,6 +28,19 @@ import { checkKey, cleanTree, passed, passedAncestor, recordPass, verifiedFile, 
 const root = process.cwd();
 const full = process.argv.includes('--full');
 const force = process.argv.includes('--force');
+const coverageOptions = process.argv.filter((arg) => arg.startsWith('--without-coverage'));
+const [withoutCoverage] = coverageOptions;
+
+if (coverageOptions.length > 1) {
+  console.error('verify: pass --without-coverage only once.');
+  process.exit(1);
+}
+
+if (withoutCoverage !== undefined && (!full || !['--without-coverage=server', '--without-coverage=rest'].includes(withoutCoverage))) {
+  console.error('verify: use --without-coverage=server or --without-coverage=rest with --full.');
+  process.exit(1);
+}
+
 const key = checkKey(verifyProfile());
 const tree = full ? null : cleanTree(root, key);
 const verified = verifiedFile(root);
@@ -71,8 +85,8 @@ function stop(step, failed) {
   }
 }
 
-function npm(script) {
-  const result = spawnSync('npm', ['run', script], { stdio: 'inherit', shell: process.platform === 'win32', env: cleanGitEnv() });
+function npm(script, args = []) {
+  const result = spawnSync('npm', ['run', script, ...args], { stdio: 'inherit', shell: process.platform === 'win32', env: cleanGitEnv() });
 
   stop(`npm run ${script}`, result.status !== 0);
 }
@@ -115,7 +129,17 @@ if (full) {
   npm('build');
   const failed = await runChecks(workspaceJobs('typecheck', workspaces, root), { cwd: root, env: cleanGitEnv() });
   stop(failed.length > 0 ? failed.join(', ') : 'typecheck', failed.length > 0);
-  npm('test');
+  if (withoutCoverage === undefined) {
+    npm('test');
+  } else {
+    const serverOnly = withoutCoverage === '--without-coverage=server';
+    const testing = workspaces.filter((w) => w.scripts.test && (w.dir === 'packages/server') === serverOnly);
+    if (testing.length === 0) {
+      console.error(`verify: no workspace test scripts for ${withoutCoverage}.`);
+      process.exit(1);
+    }
+    npm('test', [...testing.flatMap((w) => ['--workspace', w.dir]), '--', '--coverage.enabled=false']);
+  }
   process.exit(0);
 }
 
