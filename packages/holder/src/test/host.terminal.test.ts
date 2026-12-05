@@ -230,16 +230,6 @@ describe('snapshot', () => {
     await raw.untilClosed();
     expect(raw.messages.at(-1)).toEqual({ type: 'error', message: 'Invalid snapshot message.' });
   });
-
-  it('is refused by the client, without a request, to a holder that does not name it', async () => {
-    const state = await started();
-    const client = await HolderClient.connect({ port: state.port, token: TOKEN });
-
-    client.welcome = { ...client.welcome, features: [] };
-    await expect(client.snapshot('s1', 0)).rejects.toThrow('The terminal holder does not serve snapshots; it is from an older build.');
-    expect(await client.list()).toEqual([]);
-    client.close();
-  });
 });
 
 describe('write', () => {
@@ -291,17 +281,6 @@ describe('write', () => {
     expect(raw.messages.at(-1)).toEqual({ type: 'error', message: 'Invalid write message.' });
   });
 
-  it('is refused by the client, without a request, to a holder that does not name it', async () => {
-    const state = await started();
-    const client = await HolderClient.connect({ port: state.port, token: TOKEN });
-
-    await client.spawn(spawnRequest('s1'));
-    client.welcome = { ...client.welcome, features: ['snapshot'] };
-    await expect(client.write('s1', 'x')).rejects.toThrow('The terminal holder cannot type into sessions; it is from an older build.');
-    expect(state.ptys[0]!.writes).toEqual([]);
-    client.close();
-  });
-
   it('writes with ifRev only while the screen is at the snapshot it names, so output or a key since refuses it', async () => {
     const state = await started();
     const client = await HolderClient.connect({ port: state.port, token: TOKEN });
@@ -331,18 +310,6 @@ describe('write', () => {
     await expect(client.write('s1', '3', false, before.rev)).rejects.toThrow('The terminal changed since its screen was read.');
     expect(state.ptys[0]!.writes).toEqual(['1', 'x']);
     raw.socket.destroy();
-    client.close();
-  });
-
-  it('is refused by the client with ifRev, without a request, to a holder that does not name checked-write, which would write anyway', async () => {
-    const state = await started();
-    const client = await HolderClient.connect({ port: state.port, token: TOKEN });
-
-    await client.spawn(spawnRequest('s1'));
-    client.welcome = { ...client.welcome, features: ['snapshot', 'write', 'view'] };
-    await expect(client.write('s1', 'x', false, 0)).rejects.toMatchObject({ message: 'The terminal holder cannot check the screen before it types; it is from an older build.', notSent: true });
-    expect(await client.write('s1', 'y')).toEqual({ rev: 1 });
-    expect(state.ptys[0]!.writes).toEqual(['y']);
     client.close();
   });
 });
@@ -456,10 +423,10 @@ describe('view', () => {
     client.close();
   });
 
-  it('is refused by the client to a holder that does not name it', async () => {
-    const state = await started({ protocol: 2 });
+  it('refuses a view on a holder of another protocol', async () => {
+    const state = await started({ protocol: 1 });
 
-    await expect(Viewer.open({ port: state.port, token: TOKEN, session: 's1', onSize: () => undefined, onData: () => undefined })).rejects.toThrow('The terminal holder speaks protocol 2, not 1.');
+    await expect(Viewer.open({ port: state.port, token: TOKEN, session: 's1', onSize: () => undefined, onData: () => undefined })).rejects.toThrow('The terminal holder speaks protocol 1, not 2.');
   });
 });
 
@@ -505,8 +472,6 @@ describe('size', () => {
     await expect(client.size('nope', 100, 30)).rejects.toMatchObject({ message: 'No session nope is held.', refused: true });
     state.ptys[0]!.exit(0);
     await expect(client.size('s1', 90, 30)).rejects.toThrow('Session s1 has ended.');
-    client.welcome = { ...client.welcome, features: ['snapshot', 'write'] };
-    await expect(client.size('s1', 90, 30)).rejects.toThrow('it is from an older build');
     client.close();
   });
 

@@ -1123,7 +1123,7 @@ export class ConversationService {
 
     const rows = await screenRows(snapshot);
 
-    return { session, prompt: readPrompt(rows), rows, rev: snapshot.rev, keyAt: snapshot.keyAt ?? null };
+    return { session, prompt: readPrompt(rows), rows, rev: snapshot.rev, keyAt: snapshot.keyAt };
   }
 
   /**

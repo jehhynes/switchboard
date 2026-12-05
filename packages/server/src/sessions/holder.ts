@@ -14,18 +14,15 @@ const POLL_MS = 100;
 
 /** The holder calls the server makes; `HolderClient` provides them. */
 export interface HolderConnection {
-  readonly welcome: { protocol: number; build: string; pid: number; features?: string[] };
+  readonly welcome: { protocol: number; build: string; pid: number };
   readonly compatible: boolean;
   spawn(request: SpawnRequest): Promise<{ session: string; pid: number }>;
   list(): Promise<SessionEntry[]>;
   kill(session: string): Promise<number | null>;
   screen(session: string): Promise<{ head: string; text: string }>;
-  /** Present on a holder client; call it only when `welcome.features` names `snapshot`. */
-  snapshot?(session: string, scrollback: number): Promise<{ data: string; cols: number; rows: number; rev: number; keyAt?: number | null }>;
-  /** Present on a holder client; call it only when `welcome.features` names `write`, and with `ifRev` only when it names `checked-write`. */
-  write?(session: string, data: string, key?: boolean, ifRev?: number): Promise<{ rev: number }>;
-  /** Present on a holder client; call it only when `welcome.features` names `view`. */
-  size?(session: string, cols: number, rows: number): Promise<{ rev: number }>;
+  snapshot(session: string, scrollback: number): Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null }>;
+  write(session: string, data: string, key?: boolean, ifRev?: number): Promise<{ rev: number }>;
+  size(session: string, cols: number, rows: number): Promise<{ rev: number }>;
   shutdown(): Promise<void>;
   onClose(listener: () => void): void;
   close(): void;
@@ -179,7 +176,7 @@ export class HolderLink {
     let refusal = typeof first === 'string' ? null : first;
 
     // It refuses while it holds a live session, as one whose spawn began before the list; that session goes back to the caller, never ended
-    // here. A holder from before starts were listed names a session still starting only in its refusal. A holder that refused is never ended: it is asked again until
+    // here. A holder that refused is never ended: it is asked again until
     // it accepts, and a retry it does not answer is no acceptance. Only a holder that does not answer the first request, or does not exit
     // after accepting, has its process tree ended below, so a hung holder can still be replaced.
     for (const until = this.deps.now() + STARTING_WAIT_MS; refusal !== null; ) {
@@ -193,7 +190,7 @@ export class HolderLink {
       }
 
       if (this.deps.now() >= until) {
-        return refusal.starting.length > 0 ? { live: refusal.starting } : { error: `The terminal holder did not exit: ${refusal.message}` };
+        return { error: `The terminal holder did not exit: ${refusal.message}` };
       }
 
       await this.deps.sleep(POLL_MS);
@@ -231,7 +228,7 @@ export class HolderLink {
   }
 
   /** Asks the holder to exit: `accepted`, `silent` when it did not answer within the client's request deadline, or its refusal. */
-  async #shutdown(old: HolderConnection): Promise<'accepted' | 'silent' | { message: string; starting: string[] }> {
+  async #shutdown(old: HolderConnection): Promise<'accepted' | 'silent' | { message: string }> {
     try {
       await old.shutdown();
 
@@ -242,7 +239,7 @@ export class HolderLink {
         return 'silent';
       }
 
-      return { message: (error as Error).message, starting: (error as { starting?: string[] }).starting ?? [] };
+      return { message: (error as Error).message };
     }
   }
 

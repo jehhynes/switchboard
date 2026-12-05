@@ -32,18 +32,21 @@ afterEach(async () => {
 const label = (key: string, native: string) => `switchboard · ad-hoc · ${key} ${native}`;
 
 function entry(session: string, exited = false): SessionEntry {
-  return { session, label: 'l', pid: 900, cwd: 'D:/git/widgets', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? T0 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null };
+  return { session, label: 'l', pid: 900, cwd: 'D:/git/widgets', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? T0 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null, starting: false, owner: null };
 }
 
-/** A holder connection that lists `entries`; `features` are the ones its welcome names. */
-function connection(entries: SessionEntry[], features?: string[], build = 'b'): HolderConnection {
+/** A holder connection that lists `entries`. */
+function connection(entries: SessionEntry[], build = 'b'): HolderConnection {
   return {
-    welcome: { protocol: 1, build, pid: 4243, ...(features === undefined ? {} : { features }) },
+    welcome: { protocol: 2, build, pid: 4243 },
     compatible: true,
     spawn: async () => ({ session: 's', pid: 1 }),
     list: async () => [...entries],
     kill: async () => 0,
     screen: async () => ({ head: '', text: '' }),
+    snapshot: async () => { throw new Error('Unexpected snapshot'); },
+    write: async () => { throw new Error('Unexpected write'); },
+    size: async () => { throw new Error('Unexpected resize'); },
     shutdown: async () => {},
     onClose: () => {},
     close: () => {},
@@ -130,15 +133,15 @@ describe('held sessions (PRD R94)', () => {
   it("lists the holder's sessions joined with the store, orphans first, and logs each orphan once", async () => {
     const h = harness([session({ nativeSessionId: CLAUDE })]);
 
-    h.entries.push({ ...entry('s1'), label: label('adhoc 1', 'old-native'), lastInputAt: T0 + 5, lastOutputAt: T0 + 9, clients: 2, memoryBytes: 300 * 1024 * 1024 }, { ...entry('gone-1'), label: label('gh 7', 'aaaabbbb-0000') });
+    h.entries.push({ ...entry('s1'), label: label('adhoc 1', 'old-native'), lastInputAt: T0 + 5, lastOutputAt: T0 + 9, clients: 2, memoryBytes: 300 * 1024 * 1024 }, { ...entry('gone-1'), label: 'Display text', owner: { session: 'gone-1', workItemId: 7, key: 'gh 7', nativeSessionId: 'aaaabbbb-0000', role: 'agent' } });
     await h.held.read();
     await h.held.read();
 
     expect(h.held.sessions()).toEqual([
-      { session: 'gone-1', label: label('gh 7', 'aaaabbbb-0000'), workItemId: null, key: 'gh 7', nativeSessionId: 'aaaabbbb-0000', cwd: 'D:/git/widgets', state: 'live', idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: true },
+      { session: 'gone-1', label: 'Display text', workItemId: null, key: 'gh 7', nativeSessionId: 'aaaabbbb-0000', cwd: 'D:/git/widgets', state: 'live', idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: true },
       { session: 's1', label: label('adhoc 1', 'old-native'), workItemId: 1, key: 'adhoc 1', nativeSessionId: CLAUDE, cwd: 'D:/git/widgets', state: 'running', idleSince: T0 + 9, memoryBytes: 300 * 1024 * 1024, clients: 2, exitedAt: null, exitCode: null, orphan: false },
     ]);
-    expect(h.logs.filter((line) => line.startsWith('held session'))).toEqual([`held session gone-1 has no work item: ${label('gh 7', 'aaaabbbb-0000')}`]);
+    expect(h.logs.filter((line) => line.startsWith('held session'))).toEqual(['held session gone-1 has no work item: Display text']);
   });
 
   it("shows the idle time the roster read measured for a known session, and the holder's own activity for an orphan (PRD R95)", async () => {
@@ -207,7 +210,7 @@ describe('held sessions (PRD R94)', () => {
       const h = harness([session({}), session({ id: 's2', workItemId: 2 })]);
       const attached: string[] = [];
 
-      h.link.connected = connection(h.entries, ['snapshot', 'write', 'view']);
+      h.link.connected = connection(h.entries);
       h.link.installed = INSTALLED;
 
       // An attach reserves the session for the terminal it expects, as Claude's resume does.
@@ -286,7 +289,7 @@ describe('held sessions (PRD R94)', () => {
       expect(h.held.restart()).toBe('No terminal holder is running.');
       expect(h.held.state()).toBeNull();
 
-      h.link.connected = connection(h.entries, ['snapshot', 'write', 'view', 'checked-write'], INSTALLED);
+      h.link.connected = connection(h.entries, INSTALLED);
       expect(h.held.state()).toEqual({ build: INSTALLED, installed: INSTALLED, older: false, restart: null });
       expect(h.held.restart()).toBe('The terminal holder already runs the installed build.');
       expect(h.tracked).toEqual([]);
@@ -317,7 +320,7 @@ describe('held sessions (PRD R94)', () => {
       return null;
     };
     h.deps.orphans.stop = async () => ({ error: 'The process did not exit.' });
-    h.entries.push(entry('s1'), { ...entry('o1'), label: label('gh 7', `${CLAUDE.slice(0, 8)}-other`) }, entry('x1', true));
+    h.entries.push(entry('s1'), { ...entry('o1'), owner: { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: `${CLAUDE.slice(0, 8)}-other`, role: 'agent' } }, entry('x1', true));
 
     expect(await h.held.stop('nope')).toEqual({ refused: 'No held session nope.', status: 404 });
     expect(await h.held.stop(CLAUDE.slice(0, 8))).toEqual({ refused: `${CLAUDE.slice(0, 8)} matches more than one held session: o1, s1.`, status: 409 });
@@ -340,8 +343,6 @@ describe('held sessions (PRD R94)', () => {
 
   it.each([
     ['a new holder', { label: 'display text', owner: { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: 'aaaabbbb-0000', role: 'agent' } as TerminalOwner }],
-    ['an older holder, which lists no owner', { label: label('gh 7', 'aaaabbbb-0000') }],
-    ['owner data with a field of the wrong type', { label: label('gh 7', 'aaaabbbb-0000'), owner: { session: 'o1', workItemId: 7, key: 7, nativeSessionId: 'other', role: 'agent' } as unknown as TerminalOwner }],
   ])('lists and stops an orphan from %s by its key and agent session ID', async (_name, fields) => {
     const h = harness([session({ nativeSessionId: CLAUDE })]);
 
@@ -400,11 +401,12 @@ describe('held sessions (PRD R94)', () => {
 describe("a held session in the page's console (architecture.md § Web page)", () => {
   const handlers = { onSize: () => undefined, onData: () => undefined, onReplayed: () => undefined, onExit: () => undefined, onClose: () => undefined };
 
-  it('types through the connected holder only when it serves write', async () => {
+  it('refuses to type through a holder of another protocol', async () => {
     const h = harness([session({})]);
 
     expect(h.held.cannotType()).toBeNull();
-    h.link.connected = connection(h.entries);
+    const holder = connection(h.entries);
+    h.link.connected = { ...holder, compatible: false, welcome: { ...holder.welcome, protocol: 1 } };
 
     const cannotType = h.held.cannotType();
 
@@ -413,10 +415,11 @@ describe("a held session in the page's console (architecture.md § Web page)", (
     await expect(h.held.write('s1', 'x')).rejects.toThrow(new NotWritten(cannotType!));
   });
 
-  it('shows a held session and resizes it only through a holder that serves view', async () => {
+  it('refuses to view or resize a session on a holder of another protocol', async () => {
     const h = harness([session({})]);
 
-    h.link.connected = connection(h.entries);
+    const holder = connection(h.entries);
+    h.link.connected = { ...holder, compatible: false, welcome: { ...holder.welcome, protocol: 1 } };
     h.link.found = { holder: h.link.connected };
     h.link.record = { port: 4100, token: TOKEN };
 
@@ -441,7 +444,7 @@ describe("a held session in the page's console (architecture.md § Web page)", (
           calls.push(message.type === 'hello' ? `hello ${message.token}` : `${message.type} ${message.session}`);
 
           if (message.type === 'hello') {
-            socket.write(JSON.stringify({ type: 'welcome', protocol: 1, build: 'b', pid: 4243, features: ['snapshot', 'write', 'view'] }) + '\n');
+            socket.write(JSON.stringify({ type: 'welcome', protocol: 2, build: 'b', pid: 4243 }) + '\n');
           } else if (message.type === 'view') {
             for (const line of [{ type: 'resized', cols: 80, rows: 24 }, { type: 'replay', data: 'screen' }, { type: 'replayed' }, { type: 'output', data: 'more' }, { type: 'exited', exitCode: 0 }]) {
               socket.write(JSON.stringify(line) + '\n');
@@ -457,7 +460,7 @@ describe("a held session in the page's console (architecture.md § Web page)", (
     await new Promise<void>((done) => fake.listen(0, '127.0.0.1', done));
 
     const holder: HolderConnection = {
-      ...connection(h.entries, ['snapshot', 'write', 'view']),
+      ...connection(h.entries),
       write: async (id, data, key, ifRev) => {
         calls.push(`write ${id} ${data} ${String(key)}${ifRev === undefined ? '' : ` if ${ifRev}`}`);
         return { rev: 1 };
@@ -489,14 +492,12 @@ describe("a held session in the page's console (architecture.md § Web page)", (
     await h.held.write('s1', 'k', true);
     expect(calls).toEqual([`hello ${TOKEN}`, 'view s1', 'size s1 100x30', 'write s1 k true']);
 
-    // A checked write goes unchecked to a holder from before checked-write, which would drop the check, and checked to one that serves it.
     await h.held.write('s1', 'p', false, 5);
-    Object.assign(holder.welcome, { features: ['snapshot', 'write', 'view', 'checked-write'] });
     await h.held.write('s1', 'q', false, 6);
-    expect(calls.slice(-2)).toEqual(['write s1 p undefined', 'write s1 q false if 6']);
+    expect(calls.slice(-2)).toEqual(['write s1 p false if 5', 'write s1 q false if 6']);
 
     // A write the client never sent delivered nothing; one whose connection closed after it was sent may have.
-    holder.write = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, undefined, true));
+    holder.write = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, true));
     await expect(h.held.write('s1', 'k')).rejects.toBeInstanceOf(NotWritten);
     holder.write = () => Promise.reject(new HolderError('The terminal holder closed the connection.'));
     await expect(h.held.write('s1', 'k')).rejects.not.toBeInstanceOf(NotWritten);
@@ -529,11 +530,8 @@ describe('a Console terminal through its provider (PRD R107)', () => {
   });
 });
 
-/**
- * A loopback holder that reads requests with the holder's own parser. `older` drops `owner` from a spawn and its list, as a holder from before
- * the field does, since its parser builds each message from the fields it knows.
- */
-async function loopbackHolder(older: boolean): Promise<{ port: number; kills: string[] }> {
+/** A loopback peer that keeps spawned sessions until killed. */
+async function loopbackHolder(): Promise<{ port: number; kills: string[] }> {
   const held = new Map<string, SessionEntry>();
   const kills: string[] = [];
   const socketServer = createServer((socket) => {
@@ -554,11 +552,10 @@ async function loopbackHolder(older: boolean): Promise<{ port: number; kills: st
         if ('error' in message) {
           reply({ type: 'error', message: message.error });
         } else if (message.type === 'hello') {
-          reply({ type: 'welcome', protocol: 1, build: 'b', pid: 4243, features: ['snapshot', 'write', 'view'] });
+          reply({ type: 'welcome', protocol: 2, build: 'b', pid: 4243 });
         } else if (message.type === 'spawn') {
-          const owner = older ? undefined : message.owner;
 
-          held.set(message.session, { session: message.session, label: message.label, ...(owner === undefined ? {} : { owner }), pid: 900, cwd: message.cwd, startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null });
+          held.set(message.session, { session: message.session, label: message.label, owner: message.owner ?? null, starting: false, pid: 900, cwd: message.cwd, startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null });
           reply({ type: 'spawned', re: message.id, session: message.session, pid: 900 });
         } else if (message.type === 'list') {
           reply({ type: 'sessions', re: message.id, sessions: [...held.values()] });
@@ -581,17 +578,13 @@ describe('orphans across holder and server versions (architecture.md § Visibili
   const NATIVE = 'aaaabbbb-0000-4000-8000-000000000000';
   const OWNER: TerminalOwner = { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: NATIVE, role: 'agent' };
 
-  it.each([
-    ['a new holder, from owner data alone', false, 'display text', OWNER],
-    ['an older holder, which drops owner data, from the label', true, `switchboard · ad-hoc · gh 7 ${NATIVE}`, OWNER],
-    ['a terminal an older server spawned without owner data, from the label', false, `switchboard · ad-hoc · gh 7 ${NATIVE}`, undefined],
-  ])('lists and stops an orphan with %s', async (_name, older, text, owner) => {
-    const loopback = await loopbackHolder(older);
+  it('lists and stops an orphan by the owner supplied with its spawn', async () => {
+    const loopback = await loopbackHolder();
     const spawner = await HolderClient.connect({ port: loopback.port, token: TOKEN });
     const client = await HolderClient.connect({ port: loopback.port, token: TOKEN });
     const h = harness();
 
-    await spawner.spawn({ session: 'o1', label: text, ...(owner === undefined ? {} : { owner }), file: 'claude', args: [], cwd: 'D:/acme', env: {}, cols: 80, rows: 24 });
+    await spawner.spawn({ session: 'o1', label: 'display text', owner: OWNER, file: 'claude', args: [], cwd: 'D:/acme', env: {}, cols: 80, rows: 24 });
     spawner.close();
     h.link.found = { holder: client };
     // The orphan stop ends the process in the holder, as Claude's held-session runner does.

@@ -26,17 +26,17 @@ describe('handshake', () => {
     const { port } = await started();
     const client = await HolderClient.connect({ port, token: TOKEN });
 
-    expect(client.welcome).toEqual({ protocol: 1, build: 'build-1', pid: 4242, features: ['snapshot', 'write', 'view', 'checked-write'] });
+    expect(client.welcome).toEqual({ protocol: 2, build: 'build-1', pid: 4242 });
     client.close();
   });
 
   it('allows only list, kill and shutdown, and no attach, to a holder of another protocol', async () => {
-    const state = await started({ protocol: 2 });
+    const state = await started({ protocol: 1 });
     const { port } = state;
     const current = await HolderClient.connect({ port, token: TOKEN });
 
     // A session the other version spawned, which this client can still list and stop.
-    current.welcome = { ...current.welcome, protocol: 1 };
+    current.welcome = { ...current.welcome, protocol: 2 };
     await current.spawn(spawnRequest('s1'));
     current.close();
 
@@ -44,11 +44,11 @@ describe('handshake', () => {
 
     expect(client.compatible).toBe(false);
     expect((await client.list()).map((entry) => entry.session)).toEqual(['s1']);
-    await expect(client.spawn(spawnRequest('s2'))).rejects.toThrow('The terminal holder speaks protocol 2, not 1.');
-    await expect(client.screen('s1')).rejects.toThrow('The terminal holder speaks protocol 2, not 1.');
+    await expect(client.spawn(spawnRequest('s2'))).rejects.toThrow('The terminal holder speaks protocol 1, not 2.');
+    await expect(client.screen('s1')).rejects.toThrow('The terminal holder speaks protocol 1, not 2.');
     expect(await client.kill('s1')).toBe(1);
     await client.shutdown();
-    await expect(Attachment.open({ port, token: TOKEN, session: 's1', cols: 80, rows: 24, onData: () => undefined })).rejects.toThrow('The terminal holder speaks protocol 2, not 1.');
+    await expect(Attachment.open({ port, token: TOKEN, session: 's1', cols: 80, rows: 24, onData: () => undefined })).rejects.toThrow('The terminal holder speaks protocol 1, not 2.');
     client.close();
   });
 
@@ -137,13 +137,13 @@ describe('sessions', () => {
     expect(await client.spawn(spawnRequest('s1'))).toEqual({ session: 's1', pid: 1000 });
     expect(state.ptys[0]).toMatchObject({ file: 'claude', args: ['--session-id', 's1'], options: { cwd: 'D:/work', env: { A: '1' }, cols: 100, rows: 30 } });
     expect(await client.list()).toEqual([
-      { session: 's1', label: 'label-s1', pid: 1000, cwd: 'D:/work', startedAt: 5000, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null },
+      { session: 's1', label: 'label-s1', pid: 1000, cwd: 'D:/work', startedAt: 5000, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false },
     ]);
     expect(state.live).toEqual([1]);
     client.close();
   });
 
-  it("lists a session's owner as its spawn gave it, a long key included, and none for a spawn without one, as an older server's", async () => {
+  it("lists a session's owner as its spawn gave it, a long key included, and none for a spawn without one", async () => {
     const state = await started();
     const client = await HolderClient.connect({ port: state.port, token: TOKEN });
     const owner = { session: 's1', workItemId: 7, key: `acme ${'k'.repeat(500)}`, nativeSessionId: 'n1', role: 'agent' };
@@ -154,8 +154,7 @@ describe('sessions', () => {
 
     const list = await client.list();
 
-    expect(list.map((entry) => [entry.session, entry.owner])).toEqual([['s1', owner], ['s2', undefined]]);
-    expect(list[1]).not.toHaveProperty('owner');
+    expect(list.map((entry) => [entry.session, entry.owner])).toEqual([['s1', owner], ['s2', null]]);
     client.close();
   });
 
@@ -330,7 +329,7 @@ describe('sessions', () => {
     const client = await HolderClient.connect({ port: state.port, token: TOKEN });
 
     await client.spawn(spawnRequest('s1'));
-    await expect(client.shutdown()).rejects.toMatchObject({ message: 'The terminal holder holds 1 live session.', starting: undefined });
+    await expect(client.shutdown()).rejects.toMatchObject({ message: 'The terminal holder holds 1 live session.' });
     expect(state.shutdowns).toBe(0);
     state.ptys[0]!.exit(0);
     await client.shutdown();
@@ -398,8 +397,7 @@ describe('sessions', () => {
       await until(() => expect(starts).toHaveLength(1));
       expect(state.host.live()).toBe(1);
       expect(state.live).toEqual([1]);
-      // Refused with the starting session named, for a server from before starts were listed.
-      await expect(client.shutdown()).rejects.toMatchObject({ message: 'The terminal holder is starting a session.', refused: true, starting: ['s1'] });
+      await expect(client.shutdown()).rejects.toMatchObject({ message: 'The terminal holder is starting a session.', refused: true });
       expect(state.shutdowns).toBe(0);
       starts[0]!.reject(new Error('The program did not start within 15 seconds.'));
       await expect(spawned).rejects.toThrow('could not be started: The program did not start within 15 seconds.');
@@ -409,7 +407,7 @@ describe('sessions', () => {
       client.close();
     });
 
-    it('names a program still starting in a refusal for live sessions too', async () => {
+    it('refuses shutdown for live sessions while another is starting', async () => {
       const { state, starts } = await later();
       const client = await HolderClient.connect({ port: state.port, token: TOKEN });
       const first = client.spawn(spawnRequest('a'));
@@ -421,7 +419,7 @@ describe('sessions', () => {
       const second = client.spawn(spawnRequest('b'));
 
       await until(() => expect(starts).toHaveLength(2));
-      await expect(client.shutdown()).rejects.toMatchObject({ message: 'The terminal holder holds 1 live session.', starting: ['b'] });
+      await expect(client.shutdown()).rejects.toMatchObject({ message: 'The terminal holder holds 1 live session.', refused: true });
       starts[1]!.resolve(starts[1]!.pty);
       await second;
       client.close();
@@ -448,7 +446,7 @@ describe('sessions', () => {
       starts[1]!.resolve(starts[1]!.pty);
       await again;
       expect(await client.list()).toMatchObject([{ session: 's1', pid: 2001, exitedAt: null }]);
-      expect((await client.list())[0]).not.toHaveProperty('starting');
+      expect((await client.list())[0]).toHaveProperty('starting', false);
       client.close();
     });
 
@@ -550,7 +548,7 @@ describe('sessions', () => {
   });
 
   it('marks a request to a holder of another protocol as not sent', async () => {
-    const other = await started({ protocol: 2 });
+    const other = await started({ protocol: 1 });
     const client = await HolderClient.connect({ port: other.port, token: TOKEN });
 
     await expect(client.spawn(spawnRequest('s1'))).rejects.toMatchObject({ refused: false, notSent: true });
@@ -582,7 +580,7 @@ describe('watch', () => {
       { type: 'detached', session: 's1', clients: 0 },
       { type: 'exited', session: 's1', exitCode: 7 },
     ]);
-    expect(unwatched.messages).toEqual([{ type: 'welcome', protocol: 1, build: 'build-1', pid: 4242, features: ['snapshot', 'write', 'view', 'checked-write'] }]);
+    expect(unwatched.messages).toEqual([{ type: 'welcome', protocol: 2, build: 'build-1', pid: 4242 }]);
     unwatched.socket.destroy();
     watcher.close();
     other.close();

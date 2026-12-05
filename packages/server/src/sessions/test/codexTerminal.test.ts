@@ -9,7 +9,7 @@ const codex = (patch: Partial<Session> = {}): Session =>
   ({ id: 's1', workItemId: 1, kind: 'task', execution: 'app-server', codeMode: false, nativeSessionId: 'thread-1', launchId: 'L1', state: 'idle', released: false, releasing: false, cwd: 'D:/git/widgets', ...patch }) as unknown as Session;
 
 const entry = (session: string, exited = false): SessionEntry =>
-  ({ session, label: 'l', pid: 7, cwd: 'D:/git/widgets', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? 1 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null }) as SessionEntry;
+  ({ session, label: 'l', pid: 7, cwd: 'D:/git/widgets', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? 1 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null, owner: null, starting: false }) as SessionEntry;
 
 function setup() {
   const sessions = new Map<string, Session>([['s1', codex()]]);
@@ -209,7 +209,7 @@ describe('Codex terminals in the holder', () => {
 
     // A spawn the client never sent started nothing either.
     holder.spawn = async () => {
-      throw new HolderError('The terminal holder closed the connection.', false, undefined, true);
+      throw new HolderError('The terminal holder closed the connection.', false, true);
     };
     await expect(t.terminals.ensure('s1')).rejects.toThrow('The terminal holder closed the connection.');
     expect(t.terminals.unended()).toEqual([]);

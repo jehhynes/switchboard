@@ -1,7 +1,7 @@
 /** The terminal holder's wire protocol: JSON lines in UTF-8 over loopback TCP. */
 
 /** Bumped for any change other than an added optional field. `hello`, `welcome`, `list`, `kill` and `shutdown` keep their shape in every protocol, so any client can list and stop the sessions of a holder of another version. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 /** A longer line from a client closes the connection. */
 export const MAX_LINE_BYTES = 1024 * 1024;
 /** The longest line a client accepts from the holder it authenticated: a `list` or `screen` reply can pass `MAX_LINE_BYTES`. */
@@ -20,15 +20,8 @@ export const SCROLLBACK_LINES = 10_000;
 /** The start of a session's output kept for start checks after it has scrolled away, in characters. */
 export const HEAD_CHARS = 64 * 1024;
 /**
- * Requests and fields added within this protocol, announced in `welcome.features`; a client sends one only to a holder that names it.
- * `checked-write` is `write`'s `ifRev`, which a holder from before it would drop and write anyway.
- */
-export const FEATURES = ['snapshot', 'write', 'view', 'checked-write'] as const;
-export type Feature = (typeof FEATURES)[number];
-
-/**
  * Whom a session's program serves, as the client that spawned it says; the holder keeps it and lists it without reading it. `role` is the
- * program's part in that session, such as its agent or a console of it. A session spawned by a client from before it has none.
+ * program's part in that session, such as its agent or a console of it. A session may have no owner.
  */
 export interface TerminalOwner {
   /** The Switchboard session. */
@@ -46,8 +39,7 @@ export interface SessionEntry {
   session: string;
   /** Display text; `owner` holds what the session belongs to. */
   label: string;
-  /** Absent for a session spawned without one, and from a holder from before it. */
-  owner?: TerminalOwner;
+  owner: TerminalOwner | null;
   pid: number;
   cwd: string;
   startedAt: number;
@@ -60,14 +52,13 @@ export interface SessionEntry {
   memoryBytes: number | null;
   /** A live session's process tree as last read, with creation times, so a later check can tell a reused PID; absent before the first read. */
   tree?: Array<{ pid: number; created: string }>;
-  /** The program is starting, so `pid` is 0 and it has no output yet; absent once it started, and from a holder that does not list starts. */
-  starting?: true;
+  /** The program is starting, so `pid` is 0 and it has no output yet. */
+  starting: boolean;
 }
 
 export interface SpawnRequest {
   session: string;
   label: string;
-  /** A holder from before it ignores it. */
   owner?: TerminalOwner;
   file: string;
   args: string[];
@@ -101,19 +92,18 @@ export type ClientMessage =
   | { type: 'resize'; cols: number; rows: number };
 
 export type HostMessage =
-  | { type: 'welcome'; protocol: number; build: string; pid: number; features?: string[] }
-  /** `starting`: a `shutdown` was refused only because these sessions' programs are starting; it is accepted once their starts end. */
-  | { type: 'error'; message: string; re?: number; starting?: string[] }
+  | { type: 'welcome'; protocol: number; build: string; pid: number }
+  | { type: 'error'; message: string; re?: number }
   | { type: 'spawned'; re: number; session: string; pid: number }
   | { type: 'sessions'; re: number; sessions: SessionEntry[] }
   | { type: 'killed'; re: number; session: string; exitCode: number | null }
   | { type: 'screen'; re: number; session: string; head: string; text: string }
   /**
    * The screen and `scrollback` lines above it serialized with their attributes; `rev` rises on every output, resize and input. `keyAt` is when
-   * an attached client last typed, which a `write` does not change; absent from a holder from before it. For an exited session it can hold
+   * a terminal client last typed. For an exited session it can hold
    * more scrollback than asked, never less: the holder keeps only a few sizes once the program has exited.
    */
-  | { type: 'snapshot'; re: number; session: string; data: string; cols: number; rows: number; rev: number; keyAt?: number | null }
+  | { type: 'snapshot'; re: number; session: string; data: string; cols: number; rows: number; rev: number; keyAt: number | null }
   /** The input of a `write` reached the program; `rev` is the revision after it. */
   | { type: 'written'; re: number; session: string; rev: number }
   /** The pseudo-terminal has the size a `size` asked for; `rev` is the revision after it. */

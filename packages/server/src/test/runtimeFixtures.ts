@@ -274,7 +274,8 @@ export class FakeHolder implements HolderConnection {
     this.entries.splice(0, this.entries.length, ...this.entries.filter((one) => one.session !== request.session), {
       session: request.session,
       label: request.label,
-      ...(request.owner === undefined ? {} : { owner: request.owner }),
+      owner: request.owner ?? null,
+      starting: false,
       pid,
       cwd: request.cwd,
       startedAt: at,
@@ -343,6 +344,18 @@ export class FakeHolder implements HolderConnection {
     }
 
     return { head: output, text: output };
+  }
+
+  async snapshot(): Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null }> {
+    throw new Error('Unexpected snapshot');
+  }
+
+  async write(): Promise<{ rev: number }> {
+    throw new Error('Unexpected write');
+  }
+
+  async size(): Promise<{ rev: number }> {
+    throw new Error('Unexpected resize');
   }
 
   async shutdown(): Promise<void> {}

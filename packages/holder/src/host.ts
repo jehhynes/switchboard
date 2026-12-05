@@ -6,7 +6,6 @@ import serializeAddon from '@xterm/addon-serialize';
 import {
   CLIENT_QUEUE_BYTES,
   EXIT_RETENTION_MS,
-  FEATURES,
   HEAD_CHARS,
   HELLO_DEADLINE_MS,
   CLOSE_GRACE_MS,
@@ -250,7 +249,7 @@ export class Host {
     const starting = [...this.#starting.values()].map(({ request, startedAt }): SessionEntry => ({
       session: request.session,
       label: request.label,
-      ...(request.owner === undefined ? {} : { owner: request.owner }),
+      owner: request.owner ?? null,
       pid: 0,
       cwd: request.cwd,
       startedAt,
@@ -266,7 +265,8 @@ export class Host {
     return [...held.map((one): SessionEntry => ({
       session: one.session,
       label: one.label,
-      ...(one.owner === undefined ? {} : { owner: one.owner }),
+      owner: one.owner ?? null,
+      starting: false,
       pid: one.pid,
       cwd: one.cwd,
       startedAt: one.startedAt,
@@ -374,7 +374,7 @@ export class Host {
       }
 
       connection.state = 'ready';
-      this.#send(connection, { type: 'welcome', protocol: this.#options.protocol ?? PROTOCOL, build: this.#options.build, pid: this.#options.pid ?? process.pid, features: [...FEATURES] });
+      this.#send(connection, { type: 'welcome', protocol: this.#options.protocol ?? PROTOCOL, build: this.#options.build, pid: this.#options.pid ?? process.pid });
       return;
     }
 
@@ -943,16 +943,14 @@ export class Host {
 
   #shutdown(connection: Connection, id: number): void {
     const live = this.live() - this.#starting.size;
-    // Every refusal names the starts, so the client can ask again once they end; a server from before starts were listed reads them only here.
-    const starting = this.#starting.size > 0 ? { starting: [...this.#starting.keys()] } : {};
 
     if (live > 0) {
-      this.#send(connection, { type: 'error', re: id, message: `The terminal holder holds ${live} live session${live === 1 ? '' : 's'}.`, ...starting });
+      this.#send(connection, { type: 'error', re: id, message: `The terminal holder holds ${live} live session${live === 1 ? '' : 's'}.` });
       return;
     }
 
     if (this.#starting.size > 0) {
-      this.#send(connection, { type: 'error', re: id, message: `The terminal holder is starting ${this.#starting.size === 1 ? 'a session' : `${this.#starting.size} sessions`}.`, ...starting });
+      this.#send(connection, { type: 'error', re: id, message: `The terminal holder is starting ${this.#starting.size === 1 ? 'a session' : `${this.#starting.size} sessions`}.` });
       return;
     }
 

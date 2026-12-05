@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { HolderError, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { findHeld, heldFromHolder, labelParts } from '../held.js';
+import { findHeld, heldFromHolder } from '../held.js';
 import type { HeldSession } from '../held.js';
 import { connectHolder, heldTable, idleText, runHolder } from '../holderCli.js';
 import type { HolderCliDeps, HolderControl } from '../holderCli.js';
@@ -15,7 +15,7 @@ const NOW = Date.UTC(2026, 10, 18, 12);
 const CLAUDE = '9273f594-1111-4222-8333-444455556666';
 
 function entry(session: string, fields: Partial<SessionEntry> = {}): SessionEntry {
-  return { session, label: `switchboard · ad-hoc · adhoc 1 ${CLAUDE}`, pid: 9, cwd: 'D:/git/acme', startedAt: NOW - 3 * 60_000, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, ...fields };
+  return { session, label: `switchboard · ad-hoc · adhoc 1 ${CLAUDE}`, pid: 9, cwd: 'D:/git/acme', startedAt: NOW - 3 * 60_000, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, starting: false, owner: { session, workItemId: 1, key: 'adhoc 1', nativeSessionId: CLAUDE, role: 'agent' }, ...fields };
 }
 
 function serverSession(session: string, fields: Partial<HeldSession> = {}): HeldSession {
@@ -24,8 +24,8 @@ function serverSession(session: string, fields: Partial<HeldSession> = {}): Held
 
 type Reply = Awaited<ReturnType<HolderCliDeps['post']>>;
 
-const CURRENT = { protocol: 1, build: 'aaaaaaaaaaaaaaaa', pid: 34000, features: ['snapshot', 'write', 'view', 'checked-write'] };
-const OLDER = { protocol: 1, build: '61663226176fa458', pid: 34000, features: ['snapshot'] };
+const CURRENT = { protocol: 2, build: 'aaaaaaaaaaaaaaaa', pid: 34000 };
+const OLDER = { protocol: 1, build: '61663226176fa458', pid: 34000 };
 
 /** A server that answers with `reply` (per path when a function), or none when it is a string, and a holder that lists `entries`, or none when null. */
 function cli(reply: Reply | ((path: string, body: unknown) => Reply), entries: SessionEntry[] | null, kill: (session: string) => Promise<number | null> = async () => 0, welcome = CURRENT, installed: string | null = CURRENT.build) {
@@ -81,14 +81,6 @@ function cli(reply: Reply | ((path: string, body: unknown) => Reply), entries: S
 }
 
 describe('held session IDs and labels', () => {
-  it('reads the work item key and Claude session ID from a label', () => {
-    expect(labelParts(`switchboard · dev:develop · gh 15619 ${CLAUDE}`)).toEqual({ key: 'gh 15619', nativeSessionId: CLAUDE });
-    expect(labelParts('adhoc 3 abc')).toEqual({ key: 'adhoc 3', nativeSessionId: 'abc' });
-    expect(labelParts('abc')).toEqual({ key: null, nativeSessionId: 'abc' });
-    expect(labelParts('')).toEqual({ key: null, nativeSessionId: null });
-    expect(labelParts('switchboard ·  abc')).toEqual({ key: null, nativeSessionId: 'abc' });
-  });
-
   it('finds a session by its Switchboard ID, Claude ID, a retired ID or 8 characters of one, never by a Switchboard ID prefix', () => {
     const held = [serverSession('s1', { nativeSessionId: CLAUDE }), serverSession('session-2', { nativeSessionId: 'aaaabbbb-2' })];
     const retired = (one: HeldSession) => (one.session === 's1' ? ['old-id'] : []);
@@ -168,25 +160,25 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
     expect(bad.state.err).toBe('Refused: status 400\n');
   });
 
-  it("stops through the holder while the server is down, by the Switchboard ID or the label's Claude ID or 8 characters of it", async () => {
+  it("stops through the holder while the server is down, by the Switchboard ID or the owner's Claude ID or 8 characters of it", async () => {
     for (const id of ['s1', CLAUDE, CLAUDE.slice(0, 8)]) {
-      const { state, run } = cli('The Switchboard server is not running', [entry('s1'), entry('s2', { label: 'switchboard · ad-hoc · adhoc 2 other' })]);
+      const { state, run } = cli('The Switchboard server is not running', [entry('s1'), entry('s2', { owner: null })]);
 
       expect(await run('stop', id)).toBe(0);
       expect(state).toMatchObject({ out: 'Stopped held session s1.\n', kills: ['s1'], closed: true });
     }
   });
 
-  it("lists and stops through the holder while the server is down by a session's owner data, and by its label when it has none", async () => {
+  it("lists and stops through the holder while the server is down by a session's owner data, and by the Switchboard ID without owner data", async () => {
     const OTHER = 'aaaabbbb-0000-4000-8000-000000000000';
     const owned = entry('s1', { label: 'display text', owner: { session: 's1', workItemId: 7, key: 'gh 7', nativeSessionId: OTHER, role: 'agent' } });
-    const { state, run } = cli('The Switchboard server is not running', [owned, entry('s2')]);
+    const { state, run } = cli('The Switchboard server is not running', [owned, entry('s2', { owner: null })]);
 
     expect(await run('list')).toBe(0);
-    expect(state.out.split('\n').slice(2, 4).map((line) => line.split(/ {2,}/).slice(0, 3))).toEqual([['gh 7', 's1', OTHER], ['adhoc 1', 's2', CLAUDE]]);
+    expect(state.out.split('\n').slice(2, 4).map((line) => line.split(/ {2,}/).slice(0, 3))).toEqual([['gh 7', 's1', OTHER], ['No work item', 's2', '-']]);
 
-    for (const [id, session] of [[OTHER.slice(0, 8), 's1'], [CLAUDE.slice(0, 8), 's2']] as const) {
-      const stopping = cli('The Switchboard server is not running', [owned, entry('s2')]);
+    for (const [id, session] of [[OTHER.slice(0, 8), 's1'], ['s2', 's2']] as const) {
+      const stopping = cli('The Switchboard server is not running', [owned, entry('s2', { owner: null })]);
 
       expect(await stopping.run('stop', id)).toBe(0);
       expect(stopping.state).toMatchObject({ out: `Stopped held session ${session}.\n`, kills: [session] });
@@ -194,7 +186,7 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
   });
 
   it('refuses through the holder an unknown ID, an ambiguous prefix, an exited session and a failed kill, and exits 2 when nothing answers', async () => {
-    const entries = [entry('s1'), entry('s2', { label: `x ${CLAUDE.slice(0, 8)}-other` }), entry('s3', { label: 'x done', exitedAt: NOW })];
+    const entries = [entry('s1'), entry('s2', { label: `x ${CLAUDE.slice(0, 8)}-other` }), entry('s3', { owner: null, exitedAt: NOW })];
     const cases: Array<[string, string]> = [
       ['nope', 'Refused: No held session nope.\n'],
       [CLAUDE.slice(0, 8), `Refused: ${CLAUDE.slice(0, 8)} matches more than one held session: s1, s2.\n`],
@@ -227,12 +219,6 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
       'Terminal holder: pid 34000, build 61663226176fa458, protocol 1; it is from an older build than the installed aaaaaaaaaaaaaaaa and cannot type into sessions, and `holder stop --all` ends it so the next session starts the installed build.\nNo held sessions.\n',
     );
 
-    const noView = cli({ status: 200, error: null, body: { sessions: [], holder: { ...CURRENT, features: ['snapshot', 'write'] } } }, null);
-
-    expect(await noView.run('list')).toBe(0);
-    expect(noView.state.out).toContain("it is from an older build and cannot show its sessions in the web page's console, and");
-    expect(noView.state.out).not.toContain('than the installed');
-
     const current = cli({ status: 200, error: null, body: { sessions: [], holder: CURRENT } }, null);
 
     expect(await current.run('list')).toBe(0);
@@ -250,14 +236,14 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
 
     expect(await fromServer.run('list')).toBe(0);
     expect(fromServer.state.out).toBe(
-      'Terminal holder: pid 34000, build bbbbbbbbbbbbbbbb, protocol 1; it is from an older build than the installed aaaaaaaaaaaaaaaa, and `holder stop --all` ends it so the next session starts the installed build.\nNo held sessions.\n',
+      'Terminal holder: pid 34000, build bbbbbbbbbbbbbbbb, protocol 2; it is from an older build than the installed aaaaaaaaaaaaaaaa, and `holder stop --all` ends it so the next session starts the installed build.\nNo held sessions.\n',
     );
 
     // A server from before `installed` sends none, so the CLI reads the Switchboard folder's.
     const local = cli({ status: 200, error: null, body: { sessions: [], holder: otherBuild } }, null);
 
     expect(await local.run('list')).toBe(0);
-    expect(local.state.out).toContain('build bbbbbbbbbbbbbbbb, protocol 1; it is from an older build than the installed aaaaaaaaaaaaaaaa,');
+    expect(local.state.out).toContain('build bbbbbbbbbbbbbbbb, protocol 2; it is from an older build than the installed aaaaaaaaaaaaaaaa,');
 
     const down = cli('The Switchboard server is not running', [], undefined, otherBuild);
 

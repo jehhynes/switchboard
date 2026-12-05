@@ -628,14 +628,17 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
       reconcile: async () => [],
       installHooks: async () => null,
     };
-    const entries: SessionEntry[] = [{ session: 's1', label: 'l', pid: 900, cwd: 'D:/repo', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null }];
+    const entries: SessionEntry[] = [{ session: 's1', label: 'l', pid: 900, cwd: 'D:/repo', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false }];
     const connection: HolderConnection = {
-      welcome: { protocol: 1, build: 'b', pid: 4243 },
+      welcome: { protocol: 2, build: 'b', pid: 4243 },
       compatible: true,
       spawn: async () => ({ session: 's', pid: 1 }),
       list: async () => entries,
       kill: async () => 0,
       screen: async () => ({ head: '', text: '' }),
+      snapshot: async () => { throw new Error('Unexpected snapshot'); },
+      write: async () => { throw new Error('Unexpected write'); },
+      size: async () => { throw new Error('Unexpected resize'); },
       shutdown: async () => {},
       onClose: () => {},
       close: () => {},
@@ -674,7 +677,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     await h.activity.settled();
     h.runtime.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
-    const entries: SessionEntry[] = [{ session: 's1', label: 'l', pid: 900, cwd: 'D:/repo', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null }];
+    const entries: SessionEntry[] = [{ session: 's1', label: 'l', pid: 900, cwd: 'D:/repo', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false }];
     const reads = { count: 0 };
     const typedAt = { at: T0 + 30 * 60_000 };
 
@@ -707,14 +710,17 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
       reconcile: async () => [],
       installHooks: async () => null,
     };
-    const live = (session: string): SessionEntry => ({ session, label: 'l', pid: 900, cwd: 'D:/repo', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null });
+    const live = (session: string): SessionEntry => ({ session, label: 'l', pid: 900, cwd: 'D:/repo', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false });
     const connection: HolderConnection = {
-      welcome: { protocol: 1, build: 'b', pid: 4243 },
+      welcome: { protocol: 2, build: 'b', pid: 4243 },
       compatible: true,
       spawn: async () => ({ session: 's', pid: 1 }),
       list: async () => [live('s1'), live('s2'), live('s9')],
       kill: async () => 0,
       screen: async () => ({ head: '', text: '' }),
+      snapshot: async () => { throw new Error('Unexpected snapshot'); },
+      write: async () => { throw new Error('Unexpected write'); },
+      size: async () => { throw new Error('Unexpected resize'); },
       shutdown: async () => {},
       onClose: () => {},
       close: () => {},
@@ -791,7 +797,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     const guards: Array<() => string | null> = [];
 
     // The holder's last key from an attached terminal, which the server's own typing never sets.
-    Object.assign(context.holder, { welcome: { ...context.holder.welcome, features: ['snapshot'] }, snapshot: async () => ({ data: '', cols: 80, rows: 24, rev: 1, keyAt: typed_.keyAt }) });
+    Object.assign(context.holder, { snapshot: async () => ({ data: '', cols: 80, rows: 24, rev: 1, keyAt: typed_.keyAt }) });
     await context.runtime.held.read();
     context.runtime.setConversationReader({ read: () => {}, catchUp: () => null, continueAfterLimit: (sessionId, text, guard) => (typed.push(`${sessionId}: ${text}`), guards.push(guard), null) });
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });

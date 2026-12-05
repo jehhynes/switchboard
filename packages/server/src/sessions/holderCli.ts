@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { FEATURES, HolderClient, PROTOCOL, parseHolderRecord, recordPath } from '@switchboard/holder';
+import { HolderClient, PROTOCOL, parseHolderRecord, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { findHeld, heldFromHolder, heldTexts } from './held.js';
 import type { HeldSession } from './held.js';
@@ -15,7 +15,6 @@ export interface HolderIdentity {
   protocol: number;
   build: string;
   pid: number;
-  features?: string[];
 }
 
 /**
@@ -82,17 +81,16 @@ export { killTree as killProcessTree } from '@switchboard/holder';
 
 /**
  * Whether a holder is from an older build (architecture.md § Terminal holder): its build is not the installed one, `installed`, null when none is
- * installed, or it lacks the protocol or a request this build sends. A build ID is a hash of the holder's own bundle, so it changes only when the
+ * installed, or it speaks another protocol. A build ID is a hash of the holder's own bundle, so it changes only when the
  * holder's code changes.
  */
 export function olderHolder(welcome: HolderIdentity, installed: string | null): boolean {
-  return (installed !== null && welcome.build !== installed) || welcome.protocol !== PROTOCOL || FEATURES.some((feature) => !(welcome.features ?? []).includes(feature));
+  return (installed !== null && welcome.build !== installed) || welcome.protocol !== PROTOCOL;
 }
 
 /** A line naming the holder, marked when it is from an older build, with what it cannot do. */
 export function holderLine(welcome: HolderIdentity, installed: string | null): string {
-  const features = welcome.protocol === PROTOCOL ? (welcome.features ?? []) : [];
-  const lacks = !features.includes('write') ? ' and cannot type into sessions' : !features.includes('view') ? " and cannot show its sessions in the web page's console" : '';
+  const lacks = welcome.protocol !== PROTOCOL ? ' and cannot type into sessions' : '';
   const than = installed !== null && installed !== welcome.build ? ` than the installed ${installed}` : '';
   const older = olderHolder(welcome, installed) ? `; it is from an older build${than}${lacks}, and \`holder stop --all\` ends it so the next session starts the installed build` : '';
 

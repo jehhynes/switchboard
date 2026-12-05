@@ -37,7 +37,7 @@ function signals(sessions: Session[], markers: { held?: Record<string, MarkerRea
   const logs: string[] = [];
   const gone: Array<() => void> = [];
   let now = NOW;
-  let screen: () => Promise<{ keyAt?: number | null } | null> = async () => null;
+  let screen: () => Promise<{ keyAt: number | null } | null> = async () => null;
   const warnings: string[] = [];
   const running: SessionRunner['observe'] = async (asked) => ({ sessions: asked.map((one): ObservedSession => ({ sessionId: one.id, state: 'running', detail: null })) });
   const ports: ClaudeSignalPorts = {
@@ -185,8 +185,6 @@ describe("Claude's signals (PRD R93, R94)", () => {
     s.screen(async () => ({ keyAt: null }));
     expect(await typed()).toEqual({ s1: null });
     s.screen(async () => null);
-    expect(await typed()).toEqual({});
-    s.screen(async () => ({}));
     expect(await typed()).toEqual({});
     s.screen(async () => Promise.reject(new Error('The holder did not answer.')));
     expect(await typed()).toEqual({});

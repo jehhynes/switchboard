@@ -9,8 +9,6 @@ export class HolderError extends Error {
     message: string,
     /** The holder answered the request with an error, so it did nothing; false when the connection failed or the answer did not come in time, and the request may have run. */
     readonly refused = false,
-    /** The sessions whose start made the holder refuse a `shutdown`, absent when something else did. */
-    readonly starting?: string[],
     /** The client never sent the request, as on a closed connection or to a holder that does not serve it, so the holder did nothing. */
     readonly notSent = false,
   ) {
@@ -26,8 +24,6 @@ export interface Welcome {
   protocol: number;
   build: string;
   pid: number;
-  /** Requests added within the protocol that this holder serves, such as `snapshot`; empty for a holder from before them. */
-  features: string[];
 }
 
 export interface ConnectOptions {
@@ -98,7 +94,7 @@ function open(options: ConnectOptions, onMessage: (message: HostMessage) => void
           }
 
           clearTimeout(timer);
-          welcome = { protocol: message.protocol, build: message.build, pid: message.pid, features: Array.isArray(message.features) ? message.features.filter((feature) => typeof feature === 'string') : [] };
+          welcome = { protocol: message.protocol, build: message.build, pid: message.pid };
           resolve({ socket, welcome });
         } else if (message.type === 'error' && message.re === undefined) {
           fail(new HolderError(message.message));
@@ -158,7 +154,10 @@ export class HolderClient {
   }
 
   async list(): Promise<SessionEntry[]> {
-    return (await this.#request({ type: 'list' }, 'sessions')).sessions;
+    const { sessions } = await this.#request({ type: 'list' }, 'sessions');
+
+    // List remains available for stopping sessions on an older holder.
+    return this.compatible ? sessions : sessions.map((entry) => ({ ...entry, owner: entry.owner ?? null, starting: entry.starting ?? false }));
   }
 
   /** Ends the session's process tree, once it has started when it is starting; resolves its exit code once it has exited. */
@@ -173,46 +172,20 @@ export class HolderClient {
     return { head: reply.head, text: reply.text };
   }
 
-  /**
-   * The screen and `scrollback` lines above it serialized with their attributes, its size and its revision. A holder that does not name
-   * `snapshot` in its features would close the connection on the request, so it is refused here.
-   */
+  /** The screen and scrollback serialized with their attributes, size and revision. */
   async snapshot(session: string, scrollback: number): Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null }> {
-    if (!this.welcome.features.includes('snapshot')) {
-      throw new HolderError('The terminal holder does not serve snapshots; it is from an older build.', false, undefined, true);
-    }
-
     const reply = await this.#request({ type: 'snapshot', session, scrollback }, 'snapshot');
 
-    return { data: reply.data, cols: reply.cols, rows: reply.rows, rev: reply.rev, keyAt: reply.keyAt ?? null };
+    return { data: reply.data, cols: reply.cols, rows: reply.rows, rev: reply.rev, keyAt: reply.keyAt };
   }
 
-  /**
-   * Types into the session without attaching, so its size and `clients` stay as they are; resolves the revision after the input. With `ifRev`,
-   * a snapshot's revision, the holder refuses the input once the screen has changed since. Refused here, without a request, by a holder that
-   * does not name `write`, or for `ifRev` `checked-write`, in its features.
-   */
+  /** Types without attaching. When ifRev is given, the holder refuses input if the screen revision changed. */
   async write(session: string, data: string, key = false, ifRev?: number): Promise<{ rev: number }> {
-    if (!this.welcome.features.includes('write')) {
-      throw new HolderError('The terminal holder cannot type into sessions; it is from an older build.', false, undefined, true);
-    }
-
-    if (ifRev !== undefined && !this.welcome.features.includes('checked-write')) {
-      throw new HolderError('The terminal holder cannot check the screen before it types; it is from an older build.', false, undefined, true);
-    }
-
     return { rev: (await this.#request({ type: 'write', session, data, ...(key ? { key: true } : {}), ...(ifRev === undefined ? {} : { ifRev }) }, 'written')).rev };
   }
 
-  /**
-   * Resizes the session's pseudo-terminal without attaching; resolves the revision after it. Refused here, without a request, by a holder that
-   * does not name `view` in its features.
-   */
+  /** Resizes the pseudo-terminal without attaching and returns its revision. */
   async size(session: string, cols: number, rows: number): Promise<{ rev: number }> {
-    if (!this.welcome.features.includes('view')) {
-      throw new HolderError('The terminal holder cannot resize a session for the web page; it is from an older build.', true, undefined, true);
-    }
-
     return { rev: (await this.#request({ type: 'size', session, cols, rows }, 'sized')).rev };
   }
 
@@ -242,11 +215,11 @@ export class HolderClient {
    */
   #request<T extends HostMessage['type']>(request: Request, expected: T, programMs = 0): Promise<Extract<HostMessage, { type: T }>> {
     if (this.#closed !== null) {
-      return Promise.reject(new HolderError(this.#closed.message, false, undefined, true));
+      return Promise.reject(new HolderError(this.#closed.message, false, true));
     }
 
     if (!this.compatible && request.type !== 'list' && request.type !== 'kill' && request.type !== 'shutdown') {
-      return Promise.reject(new HolderError(otherProtocol(this.welcome.protocol), false, undefined, true));
+      return Promise.reject(new HolderError(otherProtocol(this.welcome.protocol), false, true));
     }
 
     const id = this.#nextId++;
@@ -284,7 +257,7 @@ export class HolderClient {
       this.#pending.delete(message.re);
 
       if (message.type === 'error') {
-        pending?.reject(new HolderError(message.message, true, Array.isArray(message.starting) ? message.starting.filter((session) => typeof session === 'string') : undefined));
+        pending?.reject(new HolderError(message.message, true));
       } else {
         pending?.resolve(message);
       }
@@ -394,7 +367,7 @@ export class Viewer {
     this.#socket = socket;
   }
 
-  /** Rejects, refused, for a holder that does not name `view` in its features. */
+  /** Rejects, refused, for a holder of another protocol. */
   static async open(options: ViewOptions): Promise<Viewer> {
     let exited = false;
     const { socket, welcome } = await open(
@@ -414,9 +387,9 @@ export class Viewer {
       (error) => options.onClose?.(exited ? null : error),
     );
 
-    if (welcome.protocol !== PROTOCOL || !welcome.features.includes('view')) {
+    if (welcome.protocol !== PROTOCOL) {
       socket.destroy();
-      throw new HolderError(welcome.protocol !== PROTOCOL ? otherProtocol(welcome.protocol) : 'The terminal holder cannot show a session to the web page; it is from an older build.', true);
+      throw new HolderError(otherProtocol(welcome.protocol), true);
     }
 
     socket.write(encode({ type: 'view', session: options.session }));

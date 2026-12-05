@@ -331,7 +331,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
             throw new Error('The terminal holder is not connected.');
           }
 
-          return { ...screen, keyAt: screen.keyAt ?? null };
+          return screen;
         },
         write: (data) => this.deps.input.write(id, data),
         transcriptPath: () => transcriptOf(this.#readers.get(id), this.deps.projectsDir, this.deps.store.sessions.session(id)),

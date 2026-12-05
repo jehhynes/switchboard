@@ -6,9 +6,9 @@ export interface HeldSession {
   session: string;
   label: string;
   workItemId: number | null;
-  /** The work item's key, `<source> <source key>`, from the store, else from the holder's owner data or label. */
+  /** The work item's key, `<source> <source key>`, from the store, else from the holder's owner data. */
   key: string | null;
-  /** The Claude session ID: the store's current one, else the holder's owner data's or label's. */
+  /** The Claude session ID: the store's current one, else the holder's owner data's. */
   nativeSessionId: string | null;
   cwd: string;
   /** The session's state for an active session of the store, else the holder's own: `live` or `exited`. */
@@ -54,50 +54,14 @@ export function heldTexts(one: HeldSession, now: number): { item: string; native
   };
 }
 
-/**
- * The work item key and Claude session ID a label gives: a start's label is `<session name> <Claude session ID>`, and a session name ends with
- * the key after its last ` · `.
- */
-export function labelParts(label: string): { key: string | null; nativeSessionId: string | null } {
-  const space = label.lastIndexOf(' ');
-
-  if (space === -1) {
-    return { key: null, nativeSessionId: label === '' ? null : label };
-  }
-
-  const name = label.slice(0, space);
-  const dot = name.lastIndexOf(' · ');
-  const key = (dot === -1 ? name : name.slice(dot + 3)).trim();
-
-  return { key: key === '' ? null : key, nativeSessionId: label.slice(space + 1) || null };
-}
-
-/**
- * The work item key and agent session ID the holder lists for a session: its owner data, else, for a session spawned by an older server or listed
- * by an older holder, its label's (`labelParts`).
- */
-export function ownerParts(entry: Pick<SessionEntry, 'label' | 'owner'>): { key: string | null; nativeSessionId: string | null } {
-  const owner: unknown = entry.owner;
-
-  if (typeof owner === 'object' && owner !== null) {
-    const { key, nativeSessionId } = owner as Record<string, unknown>;
-    const textOrNull = (value: unknown): value is string | null => value === null || (typeof value === 'string' && value !== '');
-
-    if (textOrNull(key) && textOrNull(nativeSessionId)) {
-      return { key, nativeSessionId };
-    }
-  }
-
-  return labelParts(entry.label);
-}
-
 /** The holder's own view of a session, without the store, as `server.js holder list` shows it while the server is down. */
 export function heldFromHolder(entry: SessionEntry): HeldSession {
   return {
     session: entry.session,
     label: entry.label,
     workItemId: null,
-    ...ownerParts(entry),
+    key: entry.owner?.key ?? null,
+    nativeSessionId: entry.owner?.nativeSessionId ?? null,
     cwd: entry.cwd,
     state: entry.exitedAt === null ? 'live' : 'exited',
     idleSince: Math.max(entry.startedAt, entry.lastInputAt ?? 0, entry.lastOutputAt ?? 0),

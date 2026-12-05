@@ -76,7 +76,7 @@ export class HeldSessions {
   }
 
   /** The connected holder's `welcome`, for `POST /holder/list`; null while none is connected. */
-  holder(): { protocol: number; build: string; pid: number; features?: string[] } | null {
+  holder(): { protocol: number; build: string; pid: number } | null {
     return this.deps.holder.connected()?.welcome ?? null;
   }
 
@@ -205,19 +205,19 @@ export class HeldSessions {
 
   /**
    * A held session's screen with its attributes, for the conversation layer's screen copy (architecture.md § Conversation), through the
-   * connection the roster reads keep; null without one, or from a holder that does not serve snapshots. It never looks for or starts a holder.
+   * connection the roster reads keep; null without one, or from a holder of another protocol. It never looks for or starts a holder.
    */
-  async screen(session: string, scrollback: number): Promise<{ data: string; cols: number; rows: number; rev: number; keyAt?: number | null } | null> {
+  async screen(session: string, scrollback: number): Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null } | null> {
     const holder = this.deps.holder.connected();
 
-    return holder?.snapshot === undefined || !(holder.welcome.features ?? []).includes('snapshot') ? null : holder.snapshot(session, scrollback);
+    return holder === null || !holder.compatible ? null : holder.snapshot(session, scrollback);
   }
 
   /** Why the connected holder cannot type into its sessions, as one from an older build cannot; null when it can or none is connected, which a write then reports. */
   cannotType(): string | null {
     const holder = this.deps.holder.connected();
 
-    return holder === null || (holder.write !== undefined && (holder.welcome.features ?? []).includes('write')) ? null : holderCannotType(this.stopCommand);
+    return holder === null || holder.compatible ? null : holderCannotType(this.stopCommand);
   }
 
   /**
@@ -240,7 +240,7 @@ export class HeldSessions {
       throw new Error('The terminal holder is not running, so the session has no console. Resume the session to see it.');
     }
 
-    if (!found.holder.compatible || !(found.holder.welcome.features ?? []).includes('view')) {
+    if (!found.holder.compatible) {
       throw new Error(holderCannotView(this.stopCommand));
     }
 
@@ -259,7 +259,7 @@ export class HeldSessions {
   async size(session: string, cols: number, rows: number): Promise<void> {
     const holder = this.deps.holder.connected();
 
-    if (holder === null || holder.size === undefined || !(holder.welcome.features ?? []).includes('view')) {
+    if (holder === null || !holder.compatible) {
       throw new NotWritten(holder === null ? 'The terminal holder is not connected.' : holderCannotView(this.stopCommand));
     }
 
@@ -273,7 +273,7 @@ export class HeldSessions {
   /**
    * Types into a held session through the connection the roster reads keep (architecture.md § Typing a message); `key` marks a key typed in the
    * web page's console, which counts as a key typed in a terminal. With `ifRev`, a snapshot's revision, the holder refuses the input once the
-   * screen has changed since; a holder from before `checked-write` types it unchecked, as every write was before.
+   * screen has changed since.
    */
   async write(session: string, data: string, key = false, ifRev?: number): Promise<{ rev: number }> {
     const holder = this.deps.holder.connected();
@@ -282,14 +282,12 @@ export class HeldSessions {
       throw new NotWritten('The terminal holder is not connected.');
     }
 
-    if (holder.write === undefined || !(holder.welcome.features ?? []).includes('write')) {
+    if (!holder.compatible) {
       throw new NotWritten(holderCannotType(this.stopCommand));
     }
 
     try {
-      const checked = ifRev !== undefined && (holder.welcome.features ?? []).includes('checked-write') ? ifRev : undefined;
-
-      return await (checked !== undefined ? holder.write(session, data, key, checked) : key ? holder.write(session, data, true) : holder.write(session, data));
+      return await holder.write(session, data, key, ifRev);
     } catch (error) {
       // A refusal or a request never sent did nothing; a connection lost after the request may have delivered the input.
       throw error instanceof HolderError && (error.refused || error.notSent) ? new NotWritten(error.message) : error;

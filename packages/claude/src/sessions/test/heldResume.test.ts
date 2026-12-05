@@ -18,7 +18,7 @@ function session(patch: Partial<Session> = {}): Session {
 }
 
 function entry(id: string, exited = false): SessionEntry {
-  return { session: id, label: 'l', pid: 900, cwd: 'D:/git/widgets', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? 1 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null };
+  return { session: id, label: 'l', pid: 900, cwd: 'D:/git/widgets', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? 1 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null, owner: null, starting: false };
 }
 
 /** The ports over one stored session and a holder that lists `entries`; the flow's held events change the stored session as the flow does. */

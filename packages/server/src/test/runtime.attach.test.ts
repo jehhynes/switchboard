@@ -30,7 +30,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const HOLDER = { port: 4100, token: 'holder-token', session: 's1' };
 
     function held(session: string, exited = false): SessionEntry {
-      return { session, label: 'l', pid: 900, cwd: 'D:/git/widgets', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? T0 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null };
+      return { session, label: 'l', pid: 900, cwd: 'D:/git/widgets', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? T0 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null, owner: null, starting: false };
     }
 
     /** A held Code Mode session s1 and a holder whose list the test sets; `now` is settable. */
@@ -38,12 +38,15 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const clock = { now: T0 };
       const entries: SessionEntry[] = [held('s1')];
       const connection: HolderConnection = {
-        welcome: { protocol: 1, build: 'b', pid: 4243 },
+        welcome: { protocol: 2, build: 'b', pid: 4243 },
         compatible: true,
         spawn: async () => ({ session: 's', pid: 1 }),
         list: async () => entries,
         kill: async () => 0,
         screen: async () => ({ head: '', text: '' }),
+        snapshot: async () => { throw new Error('Unexpected snapshot'); },
+        write: async () => { throw new Error('Unexpected write'); },
+        size: async () => { throw new Error('Unexpected resize'); },
         shutdown: async () => {},
         onClose: () => {},
         close: () => {},

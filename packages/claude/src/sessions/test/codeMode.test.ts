@@ -311,7 +311,7 @@ class FakeHolder implements HolderAccess {
 }
 
 function entry(session: string, exited = false): SessionEntry {
-  return { session, label: 'l', pid: 100, cwd: 'D:/work', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? 5 : null, exitCode: exited ? 3 : null, clients: 0, memoryBytes: null };
+  return { session, label: 'l', pid: 100, cwd: 'D:/work', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? 5 : null, exitCode: exited ? 3 : null, clients: 0, memoryBytes: null, owner: null, starting: false };
 }
 
 const ACTION: StartAction = {
@@ -515,7 +515,7 @@ describe('CodeModeRunner.start', () => {
     // The client refuses every request on a closed connection without sending it, as when the holder is stopped while a session starts.
     holder.list = () => {
       reads += 1;
-      return Promise.reject(new HolderError('The terminal holder closed the connection.', false, undefined, true));
+      return Promise.reject(new HolderError('The terminal holder closed the connection.', false, true));
     };
 
     expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal holder did not confirm the start: The terminal holder closed the connection.' });
@@ -556,7 +556,7 @@ describe('CodeModeRunner.start', () => {
     expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal holder did not confirm the start: The connection to the terminal holder closed.' });
 
     // A spawn the client never sent, as on a connection already closed, started nothing.
-    holder.spawn = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, undefined, true));
+    holder.spawn = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, true));
     expect(await runner().start(ACTION)).toEqual({ error: 'The terminal holder closed the connection.' });
   });
 
@@ -868,7 +868,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     holder.spawn = () => Promise.reject(new HolderError('Session sb-1 is already held.', true));
     expect(await runner().resumeHeld(session(), 'auto', null, 'label', 'l2')).toEqual({ error: 'Session sb-1 is already held.' });
 
-    holder.spawn = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, undefined, true));
+    holder.spawn = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, true));
     expect(await runner().resumeHeld(session(), 'auto', null, 'label', 'l3')).toEqual({ error: 'The terminal holder closed the connection.' });
 
 
@@ -915,10 +915,10 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
 
   it('keeps a start pending when the holder lists it but its screen read is never sent, as from a holder of another protocol', async () => {
     holder.entries = [entry('sb-1')];
-    holder.screen = () => Promise.reject(new HolderError('The terminal holder speaks protocol 9, not 1.', false, undefined, true));
+    holder.screen = () => Promise.reject(new HolderError('The terminal holder speaks protocol 9, not 2.', false, true));
     clock = 5_000;
 
-    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'sb-1', pending: 'The terminal holder speaks protocol 9, not 1.' }]);
+    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'sb-1', pending: 'The terminal holder speaks protocol 9, not 2.' }]);
   });
 
   it('settles a starting session without Code Mode on its marker alone', async () => {

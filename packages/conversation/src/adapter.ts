@@ -58,7 +58,7 @@ export interface ConversationSink {
 }
 
 /** A screen read of a held session from the holder; null when the holder is not connected or does not serve snapshots. */
-export type ReadHeldScreen = (session: string, scrollback: number) => Promise<{ data: string; cols: number; rows: number; rev: number; keyAt?: number | null } | null>;
+export type ReadHeldScreen = (session: string, scrollback: number) => Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null } | null>;
 
 /** Typing into held sessions (architecture.md § Typing a message): the server's input reservation and the holder's `write`. */
 export interface HeldInput {

@@ -38,7 +38,7 @@ async function silentHolder(): Promise<{ port: number; requests: ClientMessage[]
         const message = JSON.parse(line) as ClientMessage;
 
         if (message.type === 'hello') {
-          socket.write(encode({ type: 'welcome', protocol: PROTOCOL, build: 'build-1', pid: 4242, features: ['snapshot', 'write', 'view'] }));
+          socket.write(encode({ type: 'welcome', protocol: PROTOCOL, build: 'build-1', pid: 4242 }));
         } else {
           requests.push(message);
         }
@@ -80,7 +80,7 @@ describe('HolderClient request deadlines', () => {
 
     const first = holder.requests[0] as { id: number };
     const listed = client.list();
-    const lateSession = { session: 's1', label: 'Terminal', pid: 1234, cwd: 'D:/work', startedAt: 1000, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null };
+    const lateSession = { session: 's1', label: 'Terminal', pid: 1234, cwd: 'D:/work', startedAt: 1000, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false };
 
     await until(() => holder.requests.length === 2);
     holder.reply({ type: 'sessions', re: first.id, sessions: [lateSession] });

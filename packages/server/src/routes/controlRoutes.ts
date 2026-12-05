@@ -101,7 +101,7 @@ export const ATTACH: ControlRoute<{ sessionId: string }, { port: number; token: 
 const heldId = expecting('Expected {id}.', objectOf<{ id: string }>({ id: nonEmpty }));
 
 /** What `server.js holder list` reads: the held sessions, the connected holder's `welcome`, the installed holder build and Held sessions' rows. */
-export type HolderList = { sessions: HeldSession[]; holder: { protocol: number; build: string; pid: number; features?: string[] } | null; installed: string | null; held: HeldView[] };
+export type HolderList = { sessions: HeldSession[]; holder: { protocol: number; build: string; pid: number } | null; installed: string | null; held: HeldView[] };
 
 /** `server.js holder list` (PRD R94): the held sessions, read from the holder again first. */
 export const HOLDER_LIST: ControlRoute<Record<string, never>, HolderList, 'POST'> = {

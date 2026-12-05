@@ -169,12 +169,15 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const logs: string[] = [];
     const connection = {
-      welcome: { protocol: 1, build: 'b', pid: 4243 },
+      welcome: { protocol: 2, build: 'b', pid: 4243 },
       compatible: true,
       spawn: async () => ({ session: 's', pid: 1 }),
-      list: async () => [{ session: 'held-1', label: 'l', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null }],
+      list: async () => [{ session: 'held-1', label: 'l', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false }],
       kill: async () => 0,
       screen: async () => ({ head: '', text: '' }),
+      snapshot: async () => { throw new Error('Unexpected snapshot'); },
+      write: async () => { throw new Error('Unexpected write'); },
+      size: async () => { throw new Error('Unexpected resize'); },
       shutdown: async () => {},
       onClose: () => {},
       close: () => {},
@@ -203,9 +206,9 @@ describe('createServerApp', () => {
   it('lists and stops held sessions through the server, refusing a request without the token, a bad body and an unknown ID (PRD R94)', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const kills: string[] = [];
-    const entry = { session: 'orphan-1', label: 'switchboard · ad-hoc · adhoc 9 9273f594-1111', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null };
+    const entry = { session: 'orphan-1', label: 'switchboard · ad-hoc · adhoc 9 9273f594-1111', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 'orphan-1', workItemId: 9, key: 'adhoc 9', nativeSessionId: '9273f594-1111', role: 'agent' }, starting: false };
     const connection = {
-      welcome: { protocol: 1, build: 'b', pid: 4243 },
+      welcome: { protocol: 2, build: 'b', pid: 4243 },
       compatible: true,
       spawn: async () => ({ session: 's', pid: 1 }),
       list: async () => (kills.length === 0 ? [entry] : []),
@@ -214,6 +217,9 @@ describe('createServerApp', () => {
         return 0;
       },
       screen: async () => ({ head: '', text: '' }),
+      snapshot: async () => { throw new Error('Unexpected snapshot'); },
+      write: async () => { throw new Error('Unexpected write'); },
+      size: async () => { throw new Error('Unexpected resize'); },
       shutdown: async () => {
         lock = false;
       },
@@ -258,9 +264,9 @@ describe('createServerApp', () => {
   it("answers Held sessions' page routes as the holder routes do, listing only the rows, and refuses a stale or malformed restart confirmation (PRD R94)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const kills: string[] = [];
-    const entry = { session: 'orphan-1', label: 'switchboard · ad-hoc · adhoc 9 9273f594-1111', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null };
+    const entry = { session: 'orphan-1', label: 'switchboard · ad-hoc · adhoc 9 9273f594-1111', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 'orphan-1', workItemId: 9, key: 'adhoc 9', nativeSessionId: '9273f594-1111', role: 'agent' }, starting: false };
     const connection = {
-      welcome: { protocol: 1, build: 'b', pid: 4243 },
+      welcome: { protocol: 2, build: 'b', pid: 4243 },
       compatible: true,
       spawn: async () => ({ session: 's', pid: 1 }),
       list: async () => (kills.length === 0 ? [entry] : []),
@@ -269,6 +275,9 @@ describe('createServerApp', () => {
         return 0;
       },
       screen: async () => ({ head: '', text: '' }),
+      snapshot: async () => { throw new Error('Unexpected snapshot'); },
+      write: async () => { throw new Error('Unexpected write'); },
+      size: async () => { throw new Error('Unexpected resize'); },
       shutdown: async () => {
         lock = false;
       },
@@ -307,14 +316,17 @@ describe('createServerApp', () => {
   it("runs server.js with sessions.nodePath as a Code Mode session's held terminal, and opens a held session's terminal in the terminal app (PRD R95)", async () => {
     writeSettings({ sessions: { installHooks: false, nodePath: '/opt/node/bin/node' }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const logs: string[] = [];
-    const entry = { session: 'held-1', label: 'l', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null };
+    const entry = { session: 'held-1', label: 'l', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false };
     const connection = {
-      welcome: { protocol: 1, build: 'b', pid: 4243 },
+      welcome: { protocol: 2, build: 'b', pid: 4243 },
       compatible: true,
       spawn: async () => ({ session: 's', pid: 1 }),
       list: async () => [entry],
       kill: async () => 0,
       screen: async () => ({ head: '', text: '' }),
+      snapshot: async () => { throw new Error('Unexpected snapshot'); },
+      write: async () => { throw new Error('Unexpected write'); },
+      size: async () => { throw new Error('Unexpected resize'); },
       shutdown: async () => {},
       onClose: () => {},
       close: () => {},
