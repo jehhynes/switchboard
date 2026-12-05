@@ -24,6 +24,7 @@ import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { PROVIDERS } from '../../test/helpers.js';
 import { declaredAnswers } from './sessionRouteCalls.js';
+import { migrated } from '../../test/migrated.js';
 
 export let dir: string;
 
@@ -142,7 +143,7 @@ export class FakeHeld {
 export const settled = (check: () => void) => vi.waitFor(check, { timeout: 15_000 });
 
 export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServiceDeps> = {}) {
-  const store = Store.open(':memory:');
+  const store = migrated.open();
   const view = world();
   let keys = 0;
   const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });

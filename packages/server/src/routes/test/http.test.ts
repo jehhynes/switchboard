@@ -1,5 +1,4 @@
 import { request } from 'node:http';
-import { Store } from '@switchboard/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Paused } from '../../activity.js';
 import { call } from '../../lifecycle/http.js';
@@ -8,6 +7,7 @@ import { handleRoute, listenHttp } from '../http.js';
 import { controlRoute } from './declared.js';
 import type { HttpServer, HttpServerOptions } from '../http.js';
 import { openStream, until } from '../../test/helpers.js';
+import { migrated } from '../../test/migrated.js';
 
 const identity = { server: 'switchboard', protocol: 1, version: '0.1.0', pid: 99 };
 
@@ -22,7 +22,7 @@ function withPage(opens: { count: number } = { count: 0 }): Pick<HttpServerOptio
   let keys = 0;
 
   return {
-    page: { access: new PageAccess(Store.open(':memory:').access), asset: () => null, opened: () => `key-${++keys}`, isPage: (key) => key.startsWith('key-') },
+    page: { access: new PageAccess(migrated.open().access), asset: () => null, opened: () => `key-${++keys}`, isPage: (key) => key.startsWith('key-') },
     conversation: (_key, write) => {
       opens.count++;
       write('event: hello\ndata: {}\n\n');

@@ -9,6 +9,7 @@ import type { SourceCommands } from '../domain.js';
 import { ADHOC_COMMANDS } from '../adhocStore.js';
 import type { RunScheduleEvent } from '../schedule.js';
 import { Harness, MINUTE, playbooks, settings } from './flowHarness.js';
+import { migrated } from '../../db/test/migrated.js';
 
 // Local times, because schedules run at their time where the operator is. Thursday 15 October 2026.
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute).getTime();
@@ -219,6 +220,9 @@ describe('schedules (PRD R82)', () => {
   it('catches up once, and runs no past time of a changed or re-added schedule, after the migration and a restart', () => {
     const dir = mkdtempSync(join(tmpdir(), 'switchboard-schedules-'));
     const path = join(dir, 'old.db');
+
+    migrated.write(path);
+
     const daily = (hour: number): ScheduleSettings => ({ playbook: 'ops:review', repoRoot: 'D:/git/research', every: 'day', day: null, at: hour * 60 });
     let store = Store.open(path);
 

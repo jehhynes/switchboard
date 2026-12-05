@@ -1,11 +1,12 @@
 import { mkdtempSync, rmSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { decodeExplorerFolder, decodePagePref, decodePageTabs, decodeViewedFile, PageStateQueries } from '../pageState.js';
-import { MIGRATIONS, Store } from '../store.js';
+import { Store } from '../store.js';
 import { ownersSql, storeOwners } from './owners.js';
+import { migrated } from './migrated.js';
 
 describe('page-state row decoders', () => {
   it('read tabs, a viewed tick, a learned folder and a choice', () => {
@@ -36,8 +37,7 @@ describe('PageStateQueries', () => {
   let db: DatabaseSync;
 
   beforeEach(() => {
-    db = new DatabaseSync(':memory:');
-    db.exec(MIGRATIONS.join(';'));
+    db = migrated.connect();
     db.exec(ownersSql([7, 8]));
   });
 
@@ -112,6 +112,9 @@ describe('Store.pageState', () => {
 
   it('reads page state through a read-only store and refuses to write it there', () => {
     const path = join(dir, 'page.db');
+
+    migrated.write(path);
+
     const store = Store.open(path);
 
     store.pageState.setPagePref('sample', 'browser');
@@ -125,7 +128,7 @@ describe('Store.pageState', () => {
   });
 
   it("drops a work item's tabs and viewed ticks when the store deletes the work item", () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
 
     storeOwners(store, [7]);
     store.pageState.setPageTabs(7, { tab: 'console', closed: [] });

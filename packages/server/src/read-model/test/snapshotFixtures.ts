@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS, Store } from '@switchboard/core';
 import type { SnapshotInputs } from '../snapshot.js';
 import { PROVIDERS } from '../../test/helpers.js';
+import { migrated } from '../../test/migrated.js';
 
 export const T0 = Date.UTC(2026, 10, 19, 12);
 
@@ -23,8 +24,13 @@ export const inputs = (): SnapshotInputs => ({
   configDir: 'C:/cfg',
 });
 
-export function storeWithItem(path: string): Store {
-  const store = Store.open(path);
+/** A store with one running work item: in memory, or in a new file at `path`. */
+export function storeWithItem(path?: string): Store {
+  if (path !== undefined) {
+    migrated.write(path);
+  }
+
+  const store = path === undefined ? migrated.open() : Store.open(path);
   const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', sourceId: null, title: 'Built in a worker', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' } as never);
 
   store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: T0 } as never);

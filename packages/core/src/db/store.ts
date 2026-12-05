@@ -1154,7 +1154,7 @@ export class Store {
     this.schedules = new ScheduleStateQueries(db);
   }
 
-  /** Opens or creates the database and applies pending migrations. Use `:memory:` in tests. */
+  /** Opens or creates the database and applies pending migrations. */
   static open(path: string): Store {
     // Loaded on first use, so importing core does not load SQLite or print its experimental warning.
     const { DatabaseSync: Database } = process.getBuiltinModule('node:sqlite');

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { serverRecordPath, parseServerRecord, Store, switchboardFolderOf } from '@switchboard/core';
+import { serverRecordPath, parseServerRecord, switchboardFolderOf } from '@switchboard/core';
 import type { BoardTicket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findServer } from '../discover.js';
@@ -16,6 +16,7 @@ import { runServer } from '../serve.js';
 import { readStopped } from '../supervise.js';
 import type { ServerApp, ServeResult, ServeOptions, Served } from '../serve.js';
 import { openStream, tempHome, until } from '../../test/helpers.js';
+import { migrated } from '../../test/migrated.js';
 
 export let home: string;
 export let remove: () => void;
@@ -44,7 +45,7 @@ afterEach(async () => {
 export function pageApp(overrides: Partial<ServerApp> = {}): ServerApp {
   return {
     busy: () => false,
-    page: { access: new PageAccess(Store.open(':memory:').access), asset: () => null, opened: () => 'key-1', isPage: (key) => key === 'key-1' },
+    page: { access: new PageAccess(migrated.open().access), asset: () => null, opened: () => 'key-1', isPage: (key) => key === 'key-1' },
     conversation: (_key, write) => {
       write('event: hello\ndata: {}\n\n');
       return { close: () => {} };

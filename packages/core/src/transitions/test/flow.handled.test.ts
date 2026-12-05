@@ -6,6 +6,7 @@ import { MIGRATIONS, Store } from '../../db/store.js';
 import type { TicketHistory } from '../../db/store.js';
 import { Harness, issue, MINUTE } from './flowHarness.js';
 import { legacyDb, withoutApprovalRecords, loggedHistory } from '../../db/test/legacyDb.js';
+import { migrated } from '../../db/test/migrated.js';
 
 function setup() {
   const h = new Harness();
@@ -179,6 +180,9 @@ describe('handled assignments', () => {
 
     try {
       const path = join(dir, 'old.db');
+
+      migrated.write(path);
+
       const before = new Harness({ store: open(path) });
       const sessionId = before.started(before.act({ type: 'adhoc', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo', start: true })[0]);
       const reporter = before.store.sessions.session(sessionId)!.workItemId;

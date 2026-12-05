@@ -5,6 +5,7 @@ import { Store } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
 import { DISMISSALS_KEPT, DISMISSED_PREF, INFO_SHOWN_MS, keptDismissals, noticeHash, Notices } from '../notices.js';
 import type { InfoNotice, Notice } from '../notices.js';
+import { migrated } from '../../test/migrated.js';
 
 const error: Notice = { id: 'settings', class: 'action', text: 'Settings: bad JSON', dismiss: null, action: { kind: 'settings', label: 'Open Settings' } };
 const older: Notice = { id: 'holder-older:b1', class: 'action', text: 'The terminal holder is out of date.', dismiss: 'kept' };
@@ -125,6 +126,9 @@ describe('keptDismissals', () => {
   it('keeps a dismissal in the store, so a server that opens it again hides the notice, and reads anything else there as none', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'switchboard-notices-')), 'switchboard.db');
     const deps = (store: Store) => ({ now: () => 0, ...keptDismissals(store.pageState), pages: () => [], signIn: () => null, send: () => {} });
+
+    migrated.write(path);
+
     const first = Store.open(path);
 
     expect(new Notices(deps(first)).dismiss([older], 'holder-older:b1')).toBeNull();

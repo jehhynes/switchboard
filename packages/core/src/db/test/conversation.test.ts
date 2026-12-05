@@ -1,10 +1,10 @@
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ConversationQueries, decodeCheckpoint, decodeDismissal, decodeExternalArtifact, decodeMessage, decodeReply, decodeState } from '../conversation.js';
 import type { ConversationMessage, ConversationReply } from '../../conversation/conversation.js';
 import type { Session } from '../../model.js';
-import { MIGRATIONS } from '../store.js';
 import { ownersSql } from './owners.js';
+import { migrated } from './migrated.js';
 
 const MESSAGE_ROW = {
   seq: 4,
@@ -97,8 +97,7 @@ describe('ConversationQueries', () => {
   let conversations: ConversationQueries;
 
   beforeEach(() => {
-    db = new DatabaseSync(':memory:');
-    db.exec(MIGRATIONS.join(';'));
+    db = migrated.connect();
     db.exec(ownersSql([1, 2], { s1: 1, s2: 2 }));
     sessions = new Map();
     conversations = new ConversationQueries(db, { session: (id) => (sessions.has(id) ? ({ ...sessions.get(id)! } as Session) : null) });

@@ -6,6 +6,7 @@ import { legacyDb } from './legacyDb.js';
 import { ownersSql, storeOwners } from './owners.js';
 import { CONVERSATION_RETENTION, MIGRATIONS, Store, TURN_SLACK_MS } from '../../index.js';
 import type { ConversationReply } from '../../index.js';
+import { migrated } from './migrated.js';
 
 const dirs: string[] = [];
 
@@ -24,7 +25,7 @@ const noPrimary = { primaryResponse: null } as const;
 
 describe('conversation store', () => {
   it('keeps the questions a message answered, null for one stored without them, and the dismissed questions until a message tells the session (PRD R103)', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
     const answers = [{ replyId: 'r1', slug: 'port-choice', letters: ['B'], other: '', via: 'card' as const }, { replyId: 'r1', slug: 'keep-route', letters: [], other: '', via: 'card' as const, dismissed: true }];
 
@@ -52,7 +53,7 @@ describe('conversation store', () => {
   });
 
   it('advances a session\'s conversation revision on each write to its items, dismissals or carried questions, and on no read (PRD R103)', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
     const revisions: string[] = [];
     const step = (write: () => void) => {
@@ -86,7 +87,7 @@ describe('conversation store', () => {
   });
 
   it('hands the items retention deletes to beforePrune, oldest first, and keeps carried questions until replaced (PRD R103)', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
     const pruned: string[][] = [];
 
@@ -110,7 +111,7 @@ describe('conversation store', () => {
   });
 
   it("keeps a reply's primary response, null for one without", () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
 
     store.conversations.addReply(reply('r1', 20, { primaryResponse: 'Done.' }));
@@ -121,7 +122,7 @@ describe('conversation store', () => {
   });
 
   it('keeps a dictated message\'s voice origin and matches voice messages as typed ones', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
 
     store.conversations.addMessage({ id: 'v1', sessionId: 's1', workItemId: 1, at: 10, origin: 'voice', text: 'fix the login flow', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'o', pastedAt: 12 });
@@ -132,7 +133,7 @@ describe('conversation store', () => {
   });
 
   it("keeps a session's statuses in the order read, updates one in place and keeps the newest CONVERSATION_RETENTION", () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
     const state = (id: string, sessionId = 's1', body: string | null = id) => store.conversations.setState({ id, sessionId, workItemId: 1, replyId: `r-${id}`, at: 10, headline: `h-${id}`, body });
 
@@ -162,7 +163,7 @@ describe('conversation store', () => {
   });
 
   it("stores a state current only during its session's turn, and ends it when the turn or the session ends", () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' } as never);
     const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: 0 } as never);
     const session = (id: string, state: 'running' | 'idle' | 'waiting', turnAt: number | null) =>
@@ -197,7 +198,7 @@ describe('conversation store', () => {
   });
 
   it('lists messages and replies in the order they were added, whatever their times, and pages older ones', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
 
     store.conversations.addReply(reply('r1', 30));
@@ -227,7 +228,7 @@ describe('conversation store', () => {
   });
 
   it('puts items not in the transcript yet after those in it, in the order first seen, and moves each to the end when its line is read', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
     const message = (id: string, provisional: boolean) => store.conversations.addMessage({ id, sessionId: 's1', workItemId: 1, at: 1, origin: 'terminal', text: id, transcriptUuid: null, provisional, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null });
     const ids = () => store.conversations.conversation('s1', null, 10).items.map((item) => item.id);
@@ -259,7 +260,7 @@ describe('conversation store', () => {
   });
 
   it('counts a withdrawn item as in the transcript, leaves withdrawn items out of a page before its limit, and finds the replies before one', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
     const ids = (withdrawn = true) => store.conversations.conversation('s1', null, 10, withdrawn).items.map((item) => item.id);
 
@@ -280,7 +281,7 @@ describe('conversation store', () => {
   });
 
   it(`keeps a session's newest ${CONVERSATION_RETENTION} items, and deletes a work item's conversation with it`, () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
 
     for (let at = 1; at <= CONVERSATION_RETENTION + 2; at++) {
@@ -309,7 +310,7 @@ describe('conversation store', () => {
   });
 
   it("drops a deleted work item's messages, replies, statuses and checkpoints", () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' } as never);
     const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: 0 } as never);
 
@@ -332,7 +333,7 @@ describe('conversation store', () => {
   });
 
   it('keeps a typed message with its delivery and opId, finds those still awaiting the transcript, and lists open ones after a restart', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
     const typed = { sessionId: 's1', workItemId: 1, origin: 'typed' as const, transcriptUuid: null, error: null, pastedAt: 1, provisional: true, withdrawn: false };
 
@@ -363,7 +364,7 @@ describe('conversation store', () => {
   });
 
   it('counts unread replies the timeline shows and the latest status, and marks each seen on its own', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
 
     store.conversations.addReply(reply('r1', 1));
@@ -534,6 +535,9 @@ describe('conversation store', () => {
     dirs.push(dir);
 
     const path = join(dir, 'switchboard.db');
+
+    migrated.write(path);
+
     const writer = Store.open(path);
 
     storeOwners(writer, [1], { s1: 1 });

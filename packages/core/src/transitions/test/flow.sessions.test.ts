@@ -11,6 +11,7 @@ import { usedSlots } from '../starts.js';
 import { liveSessions } from '../startsStore.js';
 import { Harness, T0, issue, playbooks, settings } from './flowHarness.js';
 import { CONTRACT, QUESTION_REPORTS, FINISH, BOTH, only } from './flowFixtures.js';
+import { migrated } from '../../db/test/migrated.js';
 
 describe('sessions', () => {
   it.each([true, false])('sets a pending-start warning and clears only its own warning on failure: %s', matching => {
@@ -157,6 +158,9 @@ describe('sessions', () => {
 
     try {
       const path = join(dir, 'old.db');
+
+      migrated.write(path);
+
       const options = { settings: settings({ sessions: { concurrency: 4 } }), playbooks: playbooks(undefined, { ...FINISH, ...BOTH }) };
       const before = new Harness({ ...options, store: open(path) });
       const waiting = running(before, '1', 'dev:finish');

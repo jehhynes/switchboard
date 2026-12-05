@@ -7,6 +7,7 @@ import { ownersSql, storeOwners } from './owners.js';
 import { legacyDb } from './legacyDb.js';
 import { MIGRATIONS, Store } from '../store.js';
 import { RECENT_FOLDER_COUNT } from '../pageState.js';
+import { migrated } from './migrated.js';
 
 describe('Store', () => {
   let dir: string;
@@ -391,7 +392,7 @@ describe('Store', () => {
   });
 
   it('lists ad-hoc keys with the moved ones, and deletes a ticket only when nothing is on it (PRD R83)', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const ticket = { ref: '', sourceId: null, title: 'T', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' };
     const bare = store.work.insertTicket({ ...ticket, source: 'github', sourceKey: '115' });
     const held = store.work.insertTicket({ ...ticket, source: 'github', sourceKey: '116' });
@@ -662,7 +663,7 @@ describe('Store', () => {
   });
 
   it('lists every native and retired ID of every session, ended ones too', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: 'k', ref: '#k', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: 1, lastPolledAt: null, repoRoot: '' } as never);
     const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: 1 } as never);
     const session = { workItemId: item.id, kind: 'task', provider: 'claude', shortId: null, cwd: 'C:/r', stateAt: 1, startedAt: 1, released: false } as const;
@@ -895,6 +896,9 @@ describe('Store', () => {
 
   it('keeps each source off until it is turned on, and keeps the latest state across reopening', () => {
     const path = join(dir, 'switchboard.db');
+
+    migrated.write(path);
+
     const store = Store.open(path);
 
     expect(store.enabledSources()).toEqual(new Set());
@@ -917,7 +921,7 @@ describe('Store', () => {
 
   it('finds the latest session with a Claude session ID', () => {
     const path = join(dir, 'native.db');
-    Store.open(path).close();
+    migrated.write(path);
     const raw = new DatabaseSync(path);
     raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '')");
     raw.exec("INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES (1, 1, 'running', 1, 1)");
@@ -936,7 +940,7 @@ describe('Store', () => {
   });
 
   it('rolls back a transaction that throws', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
 
     expect(() =>
       store.transaction(() => {
@@ -951,7 +955,7 @@ describe('Store', () => {
   });
 
   it('finds an assigned or pool ticket by URL ignoring case, and no ticket out of scope or without a URL', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const add = (sourceKey: string, url: string, assigned: boolean, pool: boolean) =>
       store.work.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: sourceKey, url, assigned, pool, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' }).id;
 
@@ -968,7 +972,7 @@ describe('Store', () => {
   });
 
   it('throws when an update matches no row', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
 
     expect(() => store.work.updateTicket(9, { title: 'x' })).toThrow('No tickets row with id 9.');
     expect(() => store.sessions.updateSession('nope', { released: true })).toThrow('No sessions row with id nope.');
@@ -977,7 +981,7 @@ describe('Store', () => {
   it('reads a ticket\'s history: work items newest first, each with its sessions and triages, and pool triages, without contexts or prompts (PRD R59)', () => {
     const path = join(dir, 'history.db');
 
-    Store.open(path).close();
+    migrated.write(path);
 
     const raw = new DatabaseSync(path);
     raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, ''), (2, 'github', '2', 'b', 'u', 1, '')");
@@ -1008,7 +1012,7 @@ describe('Store', () => {
   });
 
   it('replaces a ticket worktree link', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
 
     store.work.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/a', branch: '1-a', linkedBy: 'convention' });
@@ -1018,7 +1022,7 @@ describe('Store', () => {
   });
 
   it("finds the newest work item at a linked worktree's path", () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
     const item = (id: number) => ({ ticketId: ticket.id, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
 
@@ -1040,7 +1044,7 @@ describe('Store', () => {
   });
 
   it.skipIf(process.platform === 'win32')('tells apart worktree paths that differ only in case off Windows', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const ticket = (key: string, title: string) => store.work.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
     const item = (ticketId: number, id: number) => ({ ticketId, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
     const upper = ticket('1', 'Upper');
@@ -1055,7 +1059,7 @@ describe('Store', () => {
   });
 
   it('keeps one paste per label per work item, replacing its file in place (R60)', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const ticket = store.work.insertTicket({ source: 'zoho', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
     const item = (id: number) => ({ ticketId: ticket.id, playbook: 'support:defect', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
     const first = store.work.insertWorkItem(item(1));
@@ -1075,6 +1079,9 @@ describe('Store', () => {
 
   it("keeps a work item's web page tabs, replaces them whole, reads a malformed closed list as none, and drops them with the work item", () => {
     const path = join(dir, 'tabs.db');
+
+    migrated.write(path);
+
     const store = Store.open(path);
 
     storeOwners(store, [7, 8]);
@@ -1105,7 +1112,7 @@ describe('Store', () => {
   });
 
   it('keeps an external artifact\'s first ID and time with its latest title when named again, and removes it with its work item', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
 
     storeOwners(store, [7, 8]);
     expect(store.conversations.externalArtifacts(7)).toEqual([]);
@@ -1125,7 +1132,7 @@ describe('Store', () => {
   });
 
   it('keeps folders learned twice once per worktree and sorts them', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
 
     expect(store.pageState.explorerFolders('D:\\wt\\a')).toEqual([]);
     expect(store.pageState.addExplorerFolder('D:\\wt\\a', 'out/reports', 10)).toBe(true);
@@ -1181,7 +1188,7 @@ describe('Store', () => {
   });
 
   it('keeps the recent folders newest first, each once, up to RECENT_FOLDER_COUNT', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
     expect(store.pageState.recentFolders()).toEqual([]);
@@ -1197,7 +1204,7 @@ describe('Store', () => {
   });
 
   it("keeps a work item's viewed ticks by path at a content hash, clears one, and drops them with the work item", () => {
-    const store = Store.open(join(dir, 'viewed.db'));
+    const store = migrated.open();
 
     storeOwners(store, [7, 8]);
     expect(store.pageState.viewedFiles(7)).toEqual(new Map());
@@ -1224,7 +1231,7 @@ describe('Store', () => {
   });
 
   it('keeps web page sign-ins by hash, records their use, forgets one or all, and trims the stale and the oldest past the limit', () => {
-    const store = Store.open(join(dir, 'pages.db'));
+    const store = migrated.open();
 
     store.access.savePageSession('a', 100);
     store.access.savePageSession('b', 200);
@@ -1248,7 +1255,7 @@ describe('Store', () => {
   });
 
   it('keeps a paired device with its name, host and login, and a later use changes only when it was used', () => {
-    const store = Store.open(join(dir, 'devices.db'));
+    const store = migrated.open();
 
     store.access.savePageSession('p', 100, { label: 'Android · Chrome', host: 'pc.tailnet.ts.net', login: 'alex@example.com' });
     store.access.savePageSession('p', 900, { label: 'other', host: 'other.ts.net', login: 'mallory@example.com' });
@@ -1258,7 +1265,7 @@ describe('Store', () => {
   });
 
   it('renames a page session only from its current name', () => {
-    const store = Store.open(join(dir, 'rename.db'));
+    const store = migrated.open();
 
     store.access.savePageSession('p', 100);
     expect(store.access.renamePageSession('p', 'Windows · Edge', 'Mac · Safari')).toBe(false);

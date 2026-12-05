@@ -2,7 +2,7 @@ import type { FlowEvent, Playbook, Settings, Ticket, TicketHistory } from '@swit
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
-import { Store, handle, parsePlaybook, parseSettings, reportTools } from '@switchboard/core';
+import { handle, parsePlaybook, parseSettings, reportTools } from '@switchboard/core';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } from '@switchboard/claude';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { historyView } from '../history.js';
@@ -11,6 +11,7 @@ import { buildSnapshot } from '../snapshot.js';
 import { windowOf } from '../../access/workspaces.js';
 import { inputs } from './snapshotFixtures.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
+import { migrated } from '../../test/migrated.js';
 
 // The tickets of Switchboard's built-in sources, prompts (the ad-hoc source) and schedules, as rows, History, VS Code workspace names and
 // rendered prompts show them (PRD R6, R68, R81, R82, R83, R122, R126). Recorded before the built-in sources left `settings.sources`, so each
@@ -54,7 +55,7 @@ const ISSUE = { sourceKey: '50', ref: '#50', repo: '', sourceId: null, title: 'I
 
 /** Drives a real store through the flow with every kind of built-in source's ticket, two session slots. */
 class Run {
-  readonly store = Store.open(':memory:');
+  readonly store = migrated.open();
   now = T0;
   settings = settingsOf({ cleanup: DAILY, review: BY_HAND });
   #sessions = 0;

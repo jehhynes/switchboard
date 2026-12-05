@@ -2,12 +2,13 @@ import type { Playbook, Session, Settings, Store as StoreType, Ticket, WorkItem 
 import { describe, expect, it } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
-import { parsePlaybooks, parseSettings, Store } from '@switchboard/core';
+import { parsePlaybooks, parseSettings } from '@switchboard/core';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { pageHeader, pageList, readModel } from '../readModel.js';
 import { DoneSearch } from '../doneSearch.js';
 import { buildSnapshot } from '../snapshot.js';
 import { inputs } from './snapshotFixtures.js';
+import { migrated } from '../../test/migrated.js';
 
 // A store holding every kind of record a row shows, read into the page's rows, its header, the bell's notices, the held sessions window, the
 // extension's board cards and the list's search further back (PRD R27, R47, R51, R52, R60, R63, R67, R87, R94). Recorded before the rows were
@@ -51,7 +52,7 @@ function playbooks(): Array<[string, Playbook]> {
 type Seed = { store: StoreType; ticket(number: number, patch?: Partial<Ticket>): Ticket; item(ticket: Ticket, patch?: Partial<WorkItem>): WorkItem; session(item: WorkItem, id: string, patch?: Partial<Session>): void };
 
 function seed(): Seed {
-  const store = Store.open(':memory:');
+  const store = migrated.open();
 
   return {
     store,

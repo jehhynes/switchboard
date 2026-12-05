@@ -1,11 +1,8 @@
-import { copyFileSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { HistoryEvent, Session, Store as StoreType, WorkItemStatus } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
-import { sessionViewOf, Store } from '@switchboard/core';
+import { sessionViewOf } from '@switchboard/core';
 import { PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
 import { PERMISSION_PROMPT as CODEX_APPROVAL } from '@switchboard/codex';
 import { sessionView, stateView } from '../../conversation/conversation.js';
@@ -16,6 +13,7 @@ import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { buildSnapshot } from '../snapshot.js';
 import { inputs, T0 } from './snapshotFixtures.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
+import { migrated } from '../../test/migrated.js';
 
 // Every kind of session each consumer of a session's provider facts draws: rows, the read model, the console, the conversation view and History.
 // Recorded before those consumers asked the provider, so each reads the same after.
@@ -53,20 +51,8 @@ const VARIANTS: Record<string, { status: WorkItemStatus; session: Partial<Sessio
   'codex exec ended': { status: 'blocked', session: { provider: 'codex', nativeSessionId: THREAD, shortId: THREAD, released: true, state: 'ended', endedAt: T0 } },
 };
 
-// A database migrated once, which each case copies: migrating a new database per case was nearly all of this suite's time, enough to pass
-// Vitest's limit on a loaded machine.
-const folder = mkdtempSync(join(tmpdir(), 'session-views-'));
-const migrated = join(folder, 'migrated.db');
-let copies = 0;
-
-Store.open(migrated).close();
-
 function stored(patch: Partial<Session>, status: WorkItemStatus): { store: StoreType; session: Session } {
-  const file = join(folder, `case-${++copies}.db`);
-
-  copyFileSync(migrated, file);
-
-  const store = Store.open(file);
+  const store = migrated.open();
   const ticket = store.work.insertTicket({ source: 'github', sourceKey: '7', ref: '#7', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://example.com/acme/app/issues/7', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: 'D:/git/app' } as never);
   const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: 'dev:fix', status, createdAt: T0 } as never);
 

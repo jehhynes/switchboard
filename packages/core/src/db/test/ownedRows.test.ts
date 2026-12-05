@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MIGRATIONS, Store } from '../store.js';
 import { legacyDb } from './legacyDb.js';
+import { migrated } from './migrated.js';
 
 /** The tables whose rows a work item owns, each with the table its rows go with through a foreign key (target-architecture.md § 4.4). */
 const OWNED: Record<string, string[]> = {
@@ -160,9 +161,7 @@ describe('rows a work item owns', () => {
   });
 
   it('declares each owned table to go with its work item or session', () => {
-    const store = Store.open(join(dir, 'new.db'));
-
-    store.close();
+    migrated.write(join(dir, 'new.db'));
 
     const raw = new DatabaseSync(join(dir, 'new.db'), { readOnly: true });
     const cascades = Object.fromEntries(

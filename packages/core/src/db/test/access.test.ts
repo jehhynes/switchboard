@@ -1,10 +1,11 @@
 import { mkdtempSync, rmSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AccessQueries, decodePageSession } from '../access.js';
-import { MIGRATIONS, Store } from '../store.js';
+import { Store } from '../store.js';
+import { migrated } from './migrated.js';
 
 const ROW = { hash: 'h', createdAt: 100, usedAt: 200, label: 'Mac · Safari', host: null, login: null };
 
@@ -30,8 +31,7 @@ describe('AccessQueries', () => {
   let db: DatabaseSync;
 
   beforeEach(() => {
-    db = new DatabaseSync(':memory:');
-    db.exec(MIGRATIONS.join(';'));
+    db = migrated.connect();
   });
 
   afterEach(() => {
@@ -71,6 +71,9 @@ describe('Store.access', () => {
 
   it('reads sign-ins through a read-only store and refuses to write them there', () => {
     const path = join(dir, 'access.db');
+
+    migrated.write(path);
+
     const store = Store.open(path);
 
     store.access.savePageSession('p', 100);

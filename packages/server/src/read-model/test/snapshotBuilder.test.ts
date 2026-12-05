@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe('buildSnapshot', () => {
   it("carries the registered providers, and names each work item's provider: its latest session's, else the one it starts in", () => {
-    const store = storeWithItem(':memory:');
+    const store = storeWithItem();
     const codex = { ...inputs(), settings: { ...inputs().settings, sessions: { ...inputs().settings.sessions, provider: 'codex' } } };
 
     try {
@@ -43,7 +43,7 @@ describe('buildSnapshot', () => {
 
 describe('SnapshotBuilder', () => {
   it('builds once for changes that come together, and again for a change during a build', async () => {
-    const store = storeWithItem(':memory:');
+    const store = storeWithItem();
     const built: Built[] = [];
     let reads = 0;
     const builder = new SnapshotBuilder({
@@ -75,7 +75,7 @@ describe('SnapshotBuilder', () => {
   });
 
   it('builds on the main thread once its worker fails, and says so once', async () => {
-    const store = storeWithItem(':memory:');
+    const store = storeWithItem();
     const built: Built[] = [];
     const logs: string[] = [];
     const builder = new SnapshotBuilder({
@@ -97,7 +97,7 @@ describe('SnapshotBuilder', () => {
   });
 
   it('builds on the main thread a build a worker took and never answered, when the worker exits', async () => {
-    const store = storeWithItem(':memory:');
+    const store = storeWithItem();
     const script = join(dir, 'exits.cjs');
     const built: Built[] = [];
 
@@ -122,7 +122,7 @@ describe('SnapshotBuilder', () => {
   });
 
   it('never replaces a build made on demand with an older worker build that answers after it', async () => {
-    const store = storeWithItem(':memory:');
+    const store = storeWithItem();
     const script = join(dir, 'slow.cjs');
     const built: Built[] = [];
     let reads = 0;
@@ -166,7 +166,7 @@ describe('SnapshotBuilder', () => {
   });
 
   it('gives the windows a build made on demand when the worker build that began before it answers with an error', async () => {
-    const store = storeWithItem(':memory:');
+    const store = storeWithItem();
     const script = join(dir, 'fails.cjs');
     const built: Built[] = [];
     const logs: string[] = [];

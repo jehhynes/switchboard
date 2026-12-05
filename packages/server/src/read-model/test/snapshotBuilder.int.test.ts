@@ -60,7 +60,7 @@ describe('SnapshotBuilder', () => {
   });
 
   it('answers an unreadable store with the error, which the main thread logs, and builds on demand on the main thread', async () => {
-    const store = storeWithItem(':memory:');
+    const store = storeWithItem();
     const logs: string[] = [];
     const builder = new SnapshotBuilder({
       inputs,

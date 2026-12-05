@@ -10,6 +10,7 @@ import { DEFAULT_SETTINGS } from '../../settings/settings.js';
 import type { Settings, SourceIdentity } from '../../settings/settings.js';
 import { Store } from '../../db/store.js';
 import { BUILT_IN_SESSIONS, PROVIDERS, providerSettings } from '../../providers/test/providers.js';
+import { migrated } from '../../db/test/migrated.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12, 0, 0);
 export const MINUTE = 60_000;
@@ -85,7 +86,7 @@ export class Harness {
    * started in that store, so new session IDs follow theirs.
    */
   constructor(options: { settings?: Settings; playbooks?: Map<string, Playbook>; store?: Store; sessions?: number } = {}) {
-    this.store = options.store ?? Store.open(':memory:');
+    this.store = options.store ?? migrated.open();
     this.#sessions = options.sessions ?? 0;
     this.settings = options.settings ?? settings();
     this.playbooks = options.playbooks ?? playbooks();

@@ -7,6 +7,7 @@ import { POLL_FAILURES_SHOWN, REPORT_CHECK_MS, SourcesService } from '../service
 import type { SourceEvent } from '../service.js';
 import { busyWith } from '../../test/helpers.js';
 import { config, deferred, FakeCli, FakeSource, issue } from '../../test/runtimeFixtures.js';
+import { migrated } from '../../test/migrated.js';
 
 const stores: Store[] = [];
 
@@ -16,7 +17,7 @@ afterEach(() => {
 
 /** The sources service built from only its declared inputs: settings, an in-memory store, a fake source and git, and a recorder for the events it sends. */
 function setup(cfg: Config = config(), named: Record<string, FakeSource> = {}) {
-  const store = Store.open(':memory:');
+  const store = migrated.open();
   stores.push(store);
 
   for (const name of Object.keys(cfg.settings.sources)) {

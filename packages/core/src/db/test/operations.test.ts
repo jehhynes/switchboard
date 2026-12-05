@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { OPERATION_KEPT_MS } from '../operations.js';
 import { MIGRATIONS, Store } from '../store.js';
 import { legacyDb, withoutOperations } from './legacyDb.js';
+import { migrated } from './migrated.js';
 
 let dir: string;
 
@@ -20,7 +21,7 @@ describe('OperationQueries', () => {
   it('opens a database written before operations were kept and keeps one per sign-in, command and operation ID', () => {
     const path = join(dir, 'old.db');
 
-    Store.open(path).close();
+    migrated.write(path);
 
     const migration = MIGRATIONS.findIndex((one) => one.includes('CREATE TABLE operations'));
     const raw = legacyDb(path);

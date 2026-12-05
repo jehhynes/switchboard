@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, MESSAGES, Store, handle, parsePlaybook, reportTools } from '@switchboard/core';
+import { DEFAULT_SETTINGS, MESSAGES, handle, parsePlaybook, reportTools } from '@switchboard/core';
 import type { Change, FlowEvent, LoggedChange, HistoryEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT } from '@switchboard/claude';
 import { describe, expect, it } from 'vitest';
@@ -6,6 +6,7 @@ import { durationText, historyView, outcomeText, sessionOpen, timeText } from '.
 import type { Entry } from '../history.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
+import { migrated } from '../../test/migrated.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -28,7 +29,7 @@ const ISSUE = { sourceKey: '77', ref: '#77', repo: '', sourceId: null, title: 'I
 
 /** Drives a real store through the flow, so the history is what the server would return. */
 class Run {
-  readonly store = Store.open(':memory:');
+  readonly store = migrated.open();
   now = T0;
   #sessions = 0;
 
@@ -104,7 +105,7 @@ describe('History model', () => {
     expect(sections.filter((section) => section.key !== 'ticket').flatMap((section) => texts(section.entries))).not.toContain('The session that handled this assignment ended');
   });
   it('says when a schedule came due and when its open run kept it from making another (PRD R82)', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const settings: Settings = { ...SETTINGS, schedules: { cleanup: { playbook: 'dev:question', repoRoot: 'D:/git/widgets', every: 'day', day: null, at: 10 * 60 } } };
     const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', prepare: () => claudeLaunch(settings, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
 
@@ -120,7 +121,7 @@ describe('History model', () => {
   });
 
   it('says when a schedule changed, was removed from settings.json and came back (PRD R82)', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const cleanup = { playbook: 'dev:question', repoRoot: 'D:/git/widgets', every: 'day' as const, day: null, at: 10 * 60 };
     const tick = (now: number, schedules: Settings['schedules']) => {
       const settings: Settings = { ...SETTINGS, schedules };

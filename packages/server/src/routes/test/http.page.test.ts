@@ -38,6 +38,7 @@ import { localFileRoutes } from '../../files/localFileRoutes.js';
 import { ARTIFACT, LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/core/fileRoutes';
 import { item, session } from '../../test/viewFixtures.js';
 import { until } from '../../test/helpers.js';
+import { migrated } from '../../test/migrated.js';
 
 let dir: string;
 
@@ -136,7 +137,7 @@ describe('the web page routes', () => {
   let store: Store;
 
   beforeEach(() => {
-    store = Store.open(':memory:');
+    store = migrated.open();
   });
 
   afterEach(async () => {

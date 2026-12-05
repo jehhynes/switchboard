@@ -25,6 +25,7 @@ import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, claudeCopy, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession, sessionOwner, readMarkersOf } from './runtimeFixtures.js';
 import { busyWith } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
+import { migrated } from './migrated.js';
 
 describe('Code Mode sessions (PRD R93-R95)', () => {
   it('finishes the start check when the launch marker never arrives', async () => {
@@ -210,7 +211,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   });
 
   it('keeps a question open across more replies than one page and an unrelated message, until it is answered or withdrawn (PRD R103)', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     sessionOwner(store);
     const reply = (id: string, opening: string, at: number, kind: 'reply' | 'aside' = 'reply') => store.conversations.addReply({ id, sessionId: 's1', workItemId: 1, at, kind, answers: null, opening, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: id });
     const message = (id: string, text: string, at: number, answers: Array<{ replyId: string; slug: string; letters: string[]; other: string; via: 'card' | 'typed' | 'voice' }> | null = []) =>
@@ -243,6 +244,9 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
   it('keeps an unanswered question past the conversation\'s retention and a restart, until it is answered (PRD R103)', () => {
     const file = join(home, 'carry.db');
+
+    migrated.write(file);
+
     let store = Store.open(file);
     sessionOwner(store);
     let at = T0;
@@ -291,7 +295,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   });
 
   it('keeps the old rules for a card asked before the cutover: the next message settles it (PRD R103)', () => {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     sessionOwner(store);
 
     store.conversations.addReply({ id: 'old', sessionId: 's1', workItemId: 1, at: T0, kind: 'reply', answers: null, opening: '1. Which?\n   - A) One\n   - B) Two', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: 'old' });

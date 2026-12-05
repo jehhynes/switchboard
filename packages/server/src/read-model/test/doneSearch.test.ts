@@ -8,13 +8,14 @@ import type { SnapshotInputs } from '../snapshot.js';
 import { PROVIDERS } from '../../test/helpers.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
+import { migrated } from '../../test/migrated.js';
 
 const T0 = new Date(2026, 10, 20, 12).getTime();
 const DAY = 86_400_000;
 let store: Store;
 
 beforeEach(() => {
-  store = Store.open(':memory:');
+  store = migrated.open();
 });
 
 afterEach(() => {

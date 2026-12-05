@@ -1,10 +1,10 @@
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StoredRow } from '../columns.js';
 import type { Session, SessionLimit } from '../../model.js';
 import { decodeSession, SessionQueries } from '../sessions.js';
-import { MIGRATIONS } from '../store.js';
 import type { Change, ChangeRecorder } from '../changes.js';
+import { migrated } from './migrated.js';
 
 const LIMIT: SessionLimit = { kind: 'usage', window: 'five_hour', resetsAt: 50, exact: true, cli: false, message: null, since: 10, at: 10, launchId: null, attempts: 1, nextAt: 51 };
 
@@ -116,8 +116,7 @@ describe('SessionQueries', () => {
   let db: DatabaseSync;
 
   beforeEach(() => {
-    db = new DatabaseSync(':memory:');
-    db.exec(MIGRATIONS.join(';'));
+    db = migrated.connect();
     db.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'acme', '7', 'Fix the app', '', 1, '');
       INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1), (2, 1, 'running', 1);`);
   });

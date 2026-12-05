@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { BOARD_TICKETS, serverRecordPath, parseServerRecord, SETTINGS_CHECK, SNOOZE, SNOOZED, Store, switchboardFolderOf, UNSNOOZE } from '@switchboard/core';
+import { BOARD_TICKETS, serverRecordPath, parseServerRecord, SETTINGS_CHECK, SNOOZE, SNOOZED, switchboardFolderOf, UNSNOOZE } from '@switchboard/core';
 import type { BoardTicket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findServer } from '../discover.js';
@@ -20,6 +20,7 @@ import { readStopped } from '../supervise.js';
 import type { ServerApp, ServeResult, ServeOptions, Served } from '../serve.js';
 import { openStream, tempHome, until } from '../../test/helpers.js';
 import { home, running, pageApp, openPageStream, serve, served, writeStale, recordOnDisk } from './serveFixtures.js';
+import { migrated } from '../../test/migrated.js';
 
 describe('runServer', () => {
   it('writes a record that findServer accepts', async () => {
@@ -389,7 +390,7 @@ describe('runServer', () => {
     });
 
     it("serves the web page on the app's web.port unless the options name another port, and stops serving it when stopped", async () => {
-      const store = Store.open(':memory:');
+      const store = migrated.open();
       const page = { access: new PageAccess(store.access), asset: () => null, opened: () => 'p', isPage: () => false, list: () => [] };
       const pageServed = (port: number) => `page: served on http://127.0.0.1:${port}/page/`;
       const { port: pagePort, server } = await onFreePort(async (port, log) => served(await serve({ browserPort: null, log, app: async () => ({ ...app([]), page, pagePort: () => port }) })), pageServed);

@@ -8,6 +8,7 @@ import { recordRefusal } from '../../transitions/flow.js';
 import { MIGRATIONS, Store } from '../store.js';
 import type { HistoryEvent } from '../store.js';
 import { Harness, MINUTE, T0, issue, settings } from '../../transitions/test/flowHarness.js';
+import { migrated } from './migrated.js';
 
 /** The ticket's logged events as `type/actor`. */
 function types(events: HistoryEvent[]): string[] {
@@ -217,6 +218,8 @@ describe('activity log', () => {
 
   it('deletes with a bare ticket each event the delete leaves with no ticket, and keeps one with a change on another ticket (PRD R83)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'switchboard-bare-'));
+    migrated.write(join(dir, 'bare.db'));
+
     const store = Store.open(join(dir, 'bare.db'));
 
     try {
@@ -301,6 +304,9 @@ describe('activity log', () => {
 
     try {
       const path = join(dir, 'old.db');
+
+      migrated.write(path);
+
       const h = new Harness({ store: Store.open(path) });
       const sessionId = running(h);
 

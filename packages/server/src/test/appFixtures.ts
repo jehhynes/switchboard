@@ -20,6 +20,7 @@ import type { ServerApp } from '../lifecycle/serve.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
+import { migrated } from './migrated.js';
 
 /** The server's answer to a declared route's body, as its router passes the body on once the caller's access and page key check out. */
 /** By default the caller is this computer's page that holds the body's `pageKey`. */
@@ -43,6 +44,9 @@ export let closers: (() => void | Promise<void>)[] = [];
 
 beforeEach(() => {
   temp = tempHome();
+  // The server's database at the final schema, so starting the app runs no migrations.
+  mkdirSync(join(temp.home, '.switchboard'), { recursive: true });
+  migrated.write(join(temp.home, '.switchboard', 'switchboard.db'));
   // No test may start the real Codex. Outside Windows the default `codex` is found on PATH, also while a test's settings fail to load.
   vi.stubEnv('PATH', (process.env['PATH'] ?? '').split(delimiter).filter((dir) => !['codex', 'codex.cmd', 'codex.exe'].some((name) => existsSync(join(dir, name)))).join(delimiter));
 });

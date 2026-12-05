@@ -2,13 +2,13 @@ import { appendFileSync, copyFileSync, mkdtempSync, readFileSync, rmSync, writeF
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Store } from '@switchboard/core';
 import { storeOwners } from './owners.js';
 import { COPIED_HEAD_BYTES, SessionConversation, TYPED_LATE_MS, UNCONFIRMED, typedTogether } from '../conversation.js';
 import { transcriptEnd } from '../transcript/transcript.js';
 import type { ConversationDeps } from '../conversation.js';
 import type { ConversationChange } from '../conversation.js';
 import type { ScreenRead } from '../terminal/screen.js';
+import { migrated } from './migrated.js';
 
 let dir: string;
 
@@ -44,7 +44,7 @@ const queued = (uuid: string, at: number, prompt: string, commandMode = 'prompt'
 
 /** A fake clock and timers for the screen hold. */
 function setup() {
-  const store = Store.open(':memory:');
+  const store = migrated.open();
   storeOwners(store, [7, 8], { s1: 7, s2: 8 });
   const clock = { t: T0 };
   const timers: Array<{ run: () => void; at: number; cleared: boolean }> = [];

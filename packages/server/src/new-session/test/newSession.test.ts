@@ -2,13 +2,13 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Store } from '@switchboard/core';
 import { FOLDERS, NEW_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import { PAGE_GONE } from '../../access/pageScopes.js';
 import { providerChoiceError, newSessionRoutes } from '../newSession.js';
 import type { RouteContext } from '../../routes/http.js';
 import { declared } from '../../routes/test/declared.js';
 import { PROVIDERS } from '../../test/helpers.js';
+import { migrated } from '../../test/migrated.js';
 
 let dir: string;
 
@@ -28,7 +28,7 @@ function setup() {
   const shown: Array<[string, number]> = [];
   const roots = { recent: [] as string[], repoRoots: [] as string[], worktrees: [] as string[] };
   let changed = 0;
-  const store = Store.open(':memory:');
+  const store = migrated.open();
   const routes = newSessionRoutes({
     providers: () => PROVIDERS,
     folderRoots: () => roots,

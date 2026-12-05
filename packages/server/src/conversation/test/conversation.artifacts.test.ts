@@ -2,7 +2,7 @@ import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpa
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundDetail, CONVERSATION_RETENTION, sessionViewOf, Store } from '@switchboard/core';
+import { backgroundDetail, CONVERSATION_RETENTION, sessionViewOf } from '@switchboard/core';
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, START_PROMPT } from '@switchboard/claude';
 import { HolderClient } from '@switchboard/holder';
@@ -33,6 +33,7 @@ import { handleRoute } from '../../routes/http.js';
 import { PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
+import { migrated } from '../../test/migrated.js';
 
 describe('ConversationService artifacts', () => {
   /** World 2 and 3 as in `world`, with their sessions in this test's folder, so their artifact folders are real. */
@@ -43,7 +44,7 @@ describe('ConversationService artifacts', () => {
     const current = item(2, { ticketId: 1, ticket: { ...done.ticket }, worktree: worktree(w12), status: 'blocked', sessions: [session({ id: 's2', workItemId: 2, cwd: w12, codeMode: true, nativeSessionId: 'n2' })] });
     const other = item(3, { worktree: worktree(w3), sessions: [session({ id: 's3', workItemId: 3, cwd: w3, codeMode: true, nativeSessionId: 'n3' })] });
     const view = { done, current, other, file: windowOf(current, WINDOWS)!.file!, otherFile: windowOf(other, WINDOWS)!.file!, view: snapshot([done, current, other]) };
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     let keys = 0;
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });
     const held = new FakeHeld();
@@ -300,7 +301,7 @@ describe('ConversationService artifacts', () => {
 
 describe('the web page in the window scope rule (architecture.md § Web page)', () => {
   function setup() {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const view = world();
     let keys = 0;
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });
@@ -772,7 +773,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const made: Array<[number, string, string | undefined]> = [];
     let refuse: string | null = null;
     let signIn: string | null = 'sign-in';
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const view = world();
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => 'pk' });
     const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),

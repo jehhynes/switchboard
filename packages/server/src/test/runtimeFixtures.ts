@@ -27,6 +27,7 @@ import { readModel } from '../read-model/readModel.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { appServerRunner, PROVIDERS } from './helpers.js';
 import { declaredAnswers } from '../conversation/test/sessionRouteCalls.js';
+import { migrated } from './migrated.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12);
 /** The variables of a shell in the Claude copy `nativeSessionId`, which the report and register commands send (mechanics M63). */
@@ -367,7 +368,7 @@ export function readMarkersOf(runtime: Runtime): void {
 export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['runners'], codex: FakeCodex | null = new FakeCodex(), named: Record<string, FakeSource> = {}, extra: Partial<RuntimeDeps> = {}) {
   let slept = 0;
   const clock = () => now() + slept;
-  const store = Store.open(':memory:');
+  const store = migrated.open();
   const cli = new FakeCli();
 
   for (const name of Object.keys(cfg.settings.sources)) {

@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs';
 import type { FlowEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_SETTINGS, MESSAGES, Store, handle, parsePlaybook, reportTools } from '@switchboard/core';
+import { DEFAULT_SETTINGS, MESSAGES, handle, parsePlaybook, reportTools } from '@switchboard/core';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeLegacy, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { historyView } from '../history.js';
 import type { HistoryView } from '../history.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
+import { migrated } from '../../test/migrated.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -36,7 +37,7 @@ const ticket = (key: string, fields: Partial<typeof ISSUE> = {}) => ({ ...ISSUE,
 
 /** Drives a real store through the flow, and returns every ticket's History as the server sends it. */
 class Run {
-  readonly store = Store.open(':memory:');
+  readonly store = migrated.open();
   now = T0;
   #sessions = 0;
 

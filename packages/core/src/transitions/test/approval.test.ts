@@ -10,6 +10,7 @@ import { MIGRATIONS, Store } from '../../db/store.js';
 import { legacyDb, withHeldApprovals, withStatusApprovalStates, withoutApprovalRecords, withoutApprovalStates, loggedHistory } from '../../db/test/legacyDb.js';
 import type { PolledTicket } from '../../sources/source.js';
 import { HOUR, Harness, REPORT, T0, issue, playbooks, settings } from './flowHarness.js';
+import { migrated } from '../../db/test/migrated.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
   expect(actions).toHaveLength(1);
@@ -576,6 +577,9 @@ describe('approvals on a database migrated from before approvals were records (P
   it('waits, holds through a resumed turn and a stop, keeps through Done and Reopen, and runs on Approve, after migration and a restart', () => {
     const dir = mkdtempSync(join(tmpdir(), 'switchboard-approvals-'));
     const path = join(dir, 'old.db');
+
+    migrated.write(path);
+
     const stores: Store[] = [];
     const open = () => {
       const store = Store.open(path);
@@ -707,6 +711,9 @@ describe('approvals on a database migrated from an earlier approval state (PRD R
     it(name, () => {
       const dir = mkdtempSync(join(tmpdir(), 'switchboard-approval-states-'));
       const path = join(dir, 'old.db');
+
+      migrated.write(path);
+
       const stores: Store[] = [];
       const open = () => {
         const store = Store.open(path);
@@ -801,6 +808,9 @@ describe('approvals on a database migrated from an earlier approval state (PRD R
   it('reads a held approval as pending, keeping every approval row as it was, and returns it to waiting when the resumed turn ends', () => {
     const dir = mkdtempSync(join(tmpdir(), 'switchboard-approval-pending-'));
     const path = join(dir, 'old.db');
+
+    migrated.write(path);
+
     const stores: Store[] = [];
     const open = () => {
       const store = Store.open(path);

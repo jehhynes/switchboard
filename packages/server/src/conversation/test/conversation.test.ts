@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { backgroundDetail, sessionViewOf, Store } from '@switchboard/core';
+import { backgroundDetail, sessionViewOf } from '@switchboard/core';
 import type { Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/claude';
 import { ConversationService, sessionView } from '../conversation.js';
@@ -16,10 +16,11 @@ import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
 import { PROVIDERS } from '../../test/helpers.js';
 import { commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRouteCalls.js';
+import { migrated } from '../../test/migrated.js';
 
 describe('standalone sessions on the page (architecture.md § Window scope)', () => {
   function setup() {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const view = world();
     let keys = 0;
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });
@@ -183,7 +184,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
 
 describe('ConversationService', () => {
   function setup(held = new FakeHeld(), extra: Partial<ConversationServiceDeps> = {}) {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const view = world();
     let keys = 0;
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });
@@ -610,7 +611,7 @@ describe('sessionView', () => {
 describe('the Claude conversation poll (mechanics M165)', () => {
   /** Six busy Code Mode sessions whose screens answer only when the test lets them, with the most screens asked for at once. */
   function busy() {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const waiting: Array<{ session: string; answer: () => void }> = [];
     const asked: string[] = [];
     let open = 0;

@@ -11,6 +11,7 @@ import { applyTriageEnd, applyTriageStart } from '../triageStore.js';
 import type { TriageConfig, TriageStore } from '../triageStore.js';
 import type { WorkQueries } from '../../db/work.js';
 import { playbooks, settings } from './flowHarness.js';
+import { migrated } from '../../db/test/migrated.js';
 
 // The appliers run against an in-memory store; the Flow's callbacks are recorded here.
 
@@ -28,7 +29,7 @@ function pollOf(tickets: PolledTicket[], assignments?: PollEvent['assignments'])
 
 /** An in-memory store as the appliers see it, and the facts they record. */
 function open() {
-  const store = Store.open(':memory:');
+  const store = migrated.open();
   const facts: (AssignmentFact | TriageFact)[] = [];
   const applier: Applier = { work: store.work, sessions: store.sessions, handled: store.handled, deleteWorkItem: (id) => store.deleteWorkItem(id), recordFact: (fact) => facts.push(fact) };
 

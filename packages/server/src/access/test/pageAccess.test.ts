@@ -10,6 +10,7 @@ import { Store } from '@switchboard/core';
 import { cookieValue, deviceLabel, knownDevice, pairHtml, SIGNED_OUT_HTML, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, loopbackHost, PageAccess, pageCookie, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT } from '../pageAccess.js';
 import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/viewFixtures.js';
 import { until } from '../../test/helpers.js';
+import { migrated } from '../../test/migrated.js';
 
 let dir: string;
 
@@ -98,7 +99,7 @@ describe('PageAccess', () => {
   let store: Store;
 
   beforeEach(() => {
-    store = Store.open(':memory:');
+    store = migrated.open();
   });
 
   afterEach(() => {
@@ -227,7 +228,7 @@ describe('remote access', () => {
   let store: Store;
 
   beforeEach(() => {
-    store = Store.open(':memory:');
+    store = migrated.open();
   });
 
   afterEach(() => {

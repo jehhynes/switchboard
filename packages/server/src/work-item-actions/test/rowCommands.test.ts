@@ -7,6 +7,7 @@ import { declaredMethods } from '../../routes/test/declared.js';
 import { WINDOWS, stored, world } from '../../conversation/test/conversationFixtures.js';
 import { RowCommands } from '../rowCommands.js';
 import type { RowTarget } from '../../read-model/rowTarget.js';
+import { migrated } from '../../test/migrated.js';
 
 describe("the web page's row commands in the window scope rule (architecture.md § Web page)", () => {
   const stores: Store[] = [];
@@ -16,7 +17,7 @@ describe("the web page's row commands in the window scope rule (architecture.md 
   });
 
   function setup() {
-    const store = Store.open(':memory:');
+    const store = migrated.open();
     const view = world();
     let keys = 0;
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });
