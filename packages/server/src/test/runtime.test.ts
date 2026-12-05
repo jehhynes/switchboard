@@ -943,7 +943,7 @@ describe('Runtime', () => {
     expect(await runtime.reports.report({ sessionId: 's9', kind: 'done' })).toEqual({ refused: 'Unknown session s9.' });
     expect(await runtime.reports.report({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:/wt/review.md' })).toEqual({ refused: null });
     expect(store.work.workItem(1)?.status).toBe('awaiting-approval');
-    expect(store.work.approval(1)).toEqual({ workItemId: 1, prompt: '/publish', summary: 'Ready.', draft: 'D:/wt/review.md', state: 'none' });
+    expect(store.work.approval(1)).toEqual({ workItemId: 1, prompt: '/publish', summary: 'Ready.', draft: 'D:/wt/review.md', state: 'none', approved: false });
     source.result = { tickets: [] };
     expect(await runtime.reports.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
     expect(store.work.workItem(1)?.status).toBe('done');

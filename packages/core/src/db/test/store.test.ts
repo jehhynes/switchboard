@@ -92,6 +92,42 @@ describe('Store', () => {
     store.close();
   });
 
+  it('marks an approval approved when Approve followed the last Reopen and the last approval report that applied, and no other (PRD R31)', () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('ALTER TABLE approvals ADD COLUMN approved'));
+    expect(version).toBeGreaterThan(0);
+    const path = join(dir, 'approved.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    const report = (id: number, item: number, at: number, session = 'NULL') => `(${100 + id}, ${at}, 'report', 'session', 1, ${item}, ${session}, NULL, '{"type":"report","report":{"kind":"approval"}}')`;
+    const event = (type: string, fact: string) => (id: number, item: number, at: number, refused = 'NULL') => `(${100 + id}, ${at}, '${type}', 'operator', 1, ${item}, NULL, ${refused}, '{"type":"${fact}"}')`;
+    const approve = event('approve', 'approved');
+    const reopen = event('reopen', 'reopened');
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '');
+      INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES
+        (1, 1, 'awaiting-approval', 1, 1), (2, 1, 'queued', 1, 1), (3, 1, 'running', 1, 1), (4, 1, 'running', 1, 1), (5, 1, 'done', 1, 1),
+        (6, 1, 'failed', 1, 1), (7, 1, 'blocked', 1, 1), (8, 1, 'running', 1, 1), (9, 1, 'unstarted', 1, 1), (10, 1, 'queued', 1, 1), (11, 1, 'failed', 1, 1);
+      INSERT INTO approvals (workItemId, prompt, state) SELECT id, '/publish', 'none' FROM workItems;
+      INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES
+        ('old', 11, 'task', 'claude', '', 'ended', 1, 1, 1), ('new', 11, 'task', 'claude', '', 'ended', 3, 3, 1);
+      INSERT INTO events (id, at, type, actor, ticketId, workItemId, sessionId, refused, fact) VALUES
+        ${report(1, 1, 1)}, ${report(2, 2, 1)}, ${report(3, 3, 1)}, ${approve(4, 3, 2)},
+        ${report(5, 4, 1)}, ${approve(6, 4, 2)}, ${report(7, 4, 3)},
+        ${report(8, 5, 1)}, ${approve(9, 5, 2)}, ${report(10, 6, 1)}, ${approve(11, 6, 2)}, ${report(12, 7, 1)}, ${approve(13, 7, 2, "'The work item is done.'")},
+        (114, 1, 'report', 'session', 1, 8, NULL, NULL, NULL), ${approve(15, 8, 2)},
+        ${report(16, 9, 1)}, ${approve(17, 9, 2)}, ${reopen(18, 9, 3)}, ${report(19, 10, 1)}, ${approve(20, 10, 2)}, ${reopen(21, 10, 3)},
+        ${report(22, 11, 1, "'old'")}, ${approve(23, 11, 2)}, ${report(24, 11, 4, "'old'")};
+      UPDATE events SET detail = '{"kind":"approval"}' WHERE id = 114;`);
+    raw.close();
+
+    const store = Store.open(path);
+    // Approved: after its report (3, 6), after a report History logged before facts (8), and after its report when the superseded session reported
+    // again (11). Not approved: waiting (1), queued without Approve (2), a newer report after Approve (4), done (5), a refused Approve (7), and
+    // reopened after Approve, waiting for Start (9) or queued by it (10).
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((id) => store.work.approval(id)?.approved)).toEqual([false, false, true, false, false, true, false, true, false, false, true]);
+    store.close();
+  });
+
   it("drops the withdrawn pastes with every History entry and change about one, keeping the approval's draft and other events (PRD R60)", () => {
     const version = MIGRATIONS.findIndex((migration) => migration.includes('DROP TABLE IF EXISTS pastes'));
     expect(version).toBeGreaterThan(0);

@@ -132,9 +132,9 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   const worktree = playbook?.requiresWorktree ? store.work.worktreeFor(ticket.id) : null;
   const resolved = ticketRoot(settings, ticket, store.work.reposBySource());
   const repoRoot = 'root' in resolved ? resolved.root : '';
-  // A start after Approve runs the approved prompt, as does every later one (PRD R31).
+  // A start after Approve runs the approved prompt, as does every later one until the work item is done (PRD R31).
   const approval = store.work.approval(item.id);
-  const approved = approval !== null;
+  const approved = approval?.approved === true;
   const kind: SessionKind = playbook?.requiresWorktree === true && worktree === null ? 'setup' : 'task';
 
   if (kind === 'setup' && fresh !== null) {
@@ -172,7 +172,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     }
 
     prompt = rendered.text;
-  } else if (approval !== null) {
+  } else if (approval?.approved === true) {
     prompt = approval.prompt;
   } else if (playbook === null) {
     // A conversation's first message starts only its first session that takes it: a retry after a failed start sends it again, one after a

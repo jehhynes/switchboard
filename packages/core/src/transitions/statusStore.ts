@@ -22,7 +22,7 @@ export type StopSession = { type: 'stop-session'; reason: StopReason; leftovers?
 
 /** What the status writes read and write. */
 export interface StatusStore {
-  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'updateWorkItem' | 'approval' | 'setApprovalState'>;
+  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'updateWorkItem' | 'approval' | 'setApprovalState' | 'setApproved'>;
   sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession' | 'doneCheck' | 'endDoneCheck'>;
 }
 
@@ -112,6 +112,8 @@ export function markDone(store: StatusStore, context: StatusContext, id: number,
   }
 
   setStatus(store, context.now, id, { status: 'done', doneAt: context.now, doneReason: reason, warning, queuedAt: null, arrivedAt }, kept ? 'kept' : undefined);
+  // Done ends an approval's approval: a kept one waits for Approve again after Reopen, and one not kept runs no more (PRD R31, R86).
+  store.work.setApproved(id, false);
   endHeldSessions(store, context, id);
 }
 

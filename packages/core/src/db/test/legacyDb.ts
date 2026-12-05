@@ -350,9 +350,15 @@ export function beforeClaims(db: DatabaseSync): void {
 
 /** Restores the session columns each provider's record was filled from, which the server no longer writes, and drops the records. */
 export function beforeProviderRecords(db: DatabaseSync): void {
+  beforeApprovedFlags(db);
   db.exec(`UPDATE sessions SET codeMode = 1, withoutCodeMode = NOT json_extract(providerRecord, '$.data.codeMode') WHERE json_type(providerRecord, '$.data.codeMode') IS NOT NULL;
     UPDATE sessions SET execution = 'app-server', instructionsHash = json_extract(providerRecord, '$.data.instructions.hash'),
       instructionsCompactionId = json_extract(providerRecord, '$.data.instructions.compactionId')
       WHERE json_type(providerRecord, '$.data.instructions') IS NOT NULL;
     ALTER TABLE sessions DROP COLUMN providerRecord;`);
+}
+
+/** Drops whether each approval was approved, which an earlier server read from its work item's status. */
+export function beforeApprovedFlags(db: DatabaseSync): void {
+  db.exec('ALTER TABLE approvals DROP COLUMN approved;');
 }

@@ -158,7 +158,7 @@ export interface Link {
 
 /**
  * The approval a work item's session reported (PRD R23, R31): the work item waits on it while `awaiting-approval`, and once approved every
- * later start runs its prompt. A newer approval report replaces it.
+ * later start runs its prompt until the work item is done. A newer approval report replaces it.
  */
 export interface Approval {
   workItemId: number;
@@ -168,11 +168,12 @@ export interface Approval {
   /** The draft Approve publishes, which the Report button opens (PRD R27). */
   draft: string | null;
   state: ApprovalState;
+  /** Whether the operator approved it: set by Approve, cleared when the work item becomes done; only an approved approval's prompt runs (PRD R31). */
+  approved: boolean;
 }
 
 /**
- * What an approval holds beyond the work item's status, which says whether it waits (`awaiting-approval`) or is approved and not yet started
- * (`queued`) (PRD R23, R31, R34, R86):
+ * What an approval holds beyond the work item's status, which says whether it waits (`awaiting-approval`), and `approved` (PRD R23, R31, R34, R86):
  * - `pending`: pending approval while a resumed session runs; the run ending without a report returns the work item to `awaiting-approval` (PRD R34).
  * - `kept`: the work item became done, other than by a done report, while the approval waited, stayed pending during a resumed run or was approved, so Reopen restores
  *   it (PRD R86).

@@ -740,6 +740,33 @@ describe('sessions', () => {
     expect(h.approval(item)).toMatchObject({ state: 'none' });
   });
 
+  it('starts the playbook, not the approval, once an approved run marked done during its setup is reopened (PRD R31, R86)', () => {
+    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:ask': { description: 'Ask first', reports: ['approval', 'playbook'], template: 'Ask {{ticket.sourceKey}}.' } }) });
+    const { item, session } = running(h, '1', 'dev:ask');
+    h.report(session, { kind: 'playbook', playbook: 'dev:develop' });
+    h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
+
+    // dev:develop needs a worktree, so the approved run sets one up first, and the operator marks it done before its task starts.
+    const setup = h.started(only(h.act({ type: 'approve', workItemId: item }), 'start-session'));
+    expect(h.item(item).status).toBe('setup');
+    expect(h.approval(item)).toMatchObject({ approved: true });
+    h.act({ type: 'mark-done', workItemId: item });
+    expect(h.approval(item)).toMatchObject({ state: 'none', approved: false });
+    h.act({ type: 'stop-succeeded', sessionId: setup, reason: 'release' });
+    h.act({ type: 'reopen', workItemId: item });
+    expect(h.item(item).status).toBe('unstarted');
+
+    const again = h.started(only(h.act({ type: 'start', workItemId: item }), 'start-session'));
+    h.report(again, { kind: 'worktree', path: 'D:/git/widgets-wt/1', branch: '1-fix' });
+    const [release, task] = h.act({ type: 'state-observed', sessionId: again, state: 'idle', detail: null }) as [FlowAction, Extract<FlowAction, { type: 'start-session' }>];
+    expect(release).toMatchObject({ type: 'stop-session', sessionId: again });
+    expect(task).toMatchObject({ type: 'start-session', kind: 'task' });
+    expect(task.prompt).toContain('/sb-plan 1');
+    expect(task.prompt).not.toContain('/publish');
+  });
+
   it('refuses to reopen an open work item or one its ticket has moved past', () => {
     const h = new Harness();
     const { item } = running(h);

@@ -27,26 +27,27 @@ function running(h: Harness): { item: number; session: string } {
 }
 
 describe('the approval transitions, from their records alone', () => {
-  const approval = { workItemId: 3, prompt: '/publish', summary: null, draft: null, state: 'none' as const };
+  const approval = { workItemId: 3, prompt: '/publish', summary: null, draft: null, state: 'none' as const, approved: false };
   const item = { id: 3, status: 'awaiting-approval' as const, readyAt: 500 };
 
   it('queue the approved prompt on Approve with its History fact, and refuse an unknown, done or not waiting work item (PRD R31)', () => {
     expect(approve({ item, approval }, { type: 'approve', workItemId: 3 }, 1000)).toEqual({
-      changes: { workItem: { id: 3, patch: { status: 'queued', queuedAt: 1000, error: null, statusAt: 1000 } }, approvalState: 'none' },
+      changes: { workItem: { id: 3, patch: { status: 'queued', queuedAt: 1000, error: null, statusAt: 1000 } }, approvalState: 'none', approved: true },
       fact: { type: 'approved' },
     });
     expect(approvalLine({ type: 'approved' })).toEqual({ category: 'you', icon: 'check', text: 'You approved it', tone: 'accent' });
     expect(approve({ item: null, approval: null }, { type: 'approve', workItemId: 9 }, 1000)).toEqual({ refused: 'Unknown work item 9.' });
     expect(approve({ item: { ...item, status: 'done' }, approval }, { type: 'approve', workItemId: 3 }, 1000)).toEqual({ refused: 'The work item is done.' });
-    expect(approve({ item: { ...item, status: 'running' }, approval: { ...approval, state: 'pending' } }, { type: 'approve', workItemId: 3 }, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });
+    expect(approve({ item: { ...item, status: 'running' }, approval: { ...approval, state: 'pending', approved: false } }, { type: 'approve', workItemId: 3 }, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });
     expect(approve({ item: { ...item, status: 'queued' }, approval }, { type: 'approve', workItemId: 3 }, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });
     expect(approve({ item, approval: null }, { type: 'approve', workItemId: 3 }, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });
   });
 
   it('return a run or a stop to the pending approval, and keep it at Done unless a done report covers it (PRD R34, R40, R86)', () => {
     const at = (status: WorkItemStatus) => ({ status });
-    const none = { state: 'none' } as const;
-    const pendingApproval = { state: 'pending' } as const;
+    const none = { state: 'none', approved: false } as const;
+    const pendingApproval = { state: 'pending', approved: false } as const;
+    const approved = { state: 'none', approved: true } as const;
 
     expect(returnsToApproval(at('running'), pendingApproval)).toBe(true);
     expect(returnsToApproval(at('awaiting-approval'), none)).toBe(true);
@@ -57,10 +58,11 @@ describe('the approval transitions, from their records alone', () => {
     expect(keptWhenDone(at('awaiting-approval'), none, false)).toBe(true);
     expect(keptWhenDone(at('running'), pendingApproval, false)).toBe(true);
     // Approved and not yet started.
-    expect(keptWhenDone(at('queued'), none, false)).toBe(true);
+    expect(keptWhenDone(at('queued'), approved, false)).toBe(true);
+    expect(keptWhenDone(at('queued'), none, false)).toBe(false);
     expect(keptWhenDone(at('queued'), null, false)).toBe(false);
     // Its approved run started.
-    expect(keptWhenDone(at('running'), none, false)).toBe(false);
+    expect(keptWhenDone(at('running'), approved, false)).toBe(false);
     expect(keptWhenDone(at('awaiting-approval'), none, true)).toBe(false);
   });
 });
@@ -581,16 +583,16 @@ describe('approvals on a database migrated from before approvals were records (P
       after.now = before.now;
       expect(items.map((id) => after.store.ticketHistory(after.item(id).ticketId))).toEqual(history.map((one) => loggedHistory(one!)));
       expect(items.map((id) => after.approval(id))).toEqual([
-        { workItemId: waiting.item, ...DRAFT, state: 'none' },
-        { workItemId: pendingApproval.item, ...DRAFT, state: 'pending' },
-        { workItemId: kept.item, ...DRAFT, state: 'kept' },
+        { workItemId: waiting.item, ...DRAFT, state: 'none', approved: false },
+        { workItemId: pendingApproval.item, ...DRAFT, state: 'pending', approved: false },
+        { workItemId: kept.item, ...DRAFT, state: 'kept', approved: false },
       ]);
 
       // The resumed run's turn ends: its approval waits again.
       expect(after.send({ type: 'approve', workItemId: pendingApproval.item }).refused).toBe('The work item is not awaiting approval.');
       after.act({ type: 'state-observed', sessionId: pendingApproval.session, state: 'idle', detail: null });
       expect(after.item(pendingApproval.item)).toMatchObject({ status: 'awaiting-approval', error: null });
-      expect(after.approval(pendingApproval.item)).toEqual({ workItemId: pendingApproval.item, ...DRAFT, state: 'none' });
+      expect(after.approval(pendingApproval.item)).toEqual({ workItemId: pendingApproval.item, ...DRAFT, state: 'none', approved: false });
       after.store.close();
 
       // Restarted again on the migrated database: a stop of the run that holds it keeps the approval.
@@ -607,7 +609,7 @@ describe('approvals on a database migrated from before approvals were records (P
       // Reopen restores the approval a done work item kept.
       restarted.act({ type: 'reopen', workItemId: kept.item });
       expect(restarted.item(kept.item)).toMatchObject({ status: 'awaiting-approval', doneAt: null });
-      expect(restarted.approval(kept.item)).toEqual({ workItemId: kept.item, ...DRAFT, state: 'none' });
+      expect(restarted.approval(kept.item)).toEqual({ workItemId: kept.item, ...DRAFT, state: 'none', approved: false });
 
       // Approve runs the approved prompt in a new task session.
       const start = only(restarted.act({ type: 'approve', workItemId: waiting.item }), 'start-session');

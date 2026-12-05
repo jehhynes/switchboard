@@ -195,6 +195,7 @@ const APPROVAL: Columns<Approval> = {
   summary: optionalText,
   draft: optionalText,
   state: oneOf<ApprovalState>({ pending: true, kept: true, none: true }),
+  approved: flag,
 };
 
 /** Reads an `approvals` row; throws naming the column when the row does not hold an approval. */
@@ -298,6 +299,7 @@ export class WorkQueries {
   readonly #approval: StatementSync;
   readonly #setApproval: StatementSync;
   readonly #setApprovalState: StatementSync;
+  readonly #setApproved: StatementSync;
   readonly #commentsFor: StatementSync;
   readonly #addLink: StatementSync;
   readonly #findLink: StatementSync;
@@ -366,9 +368,10 @@ export class WorkQueries {
     this.#deleteWorkItemRows = [db.prepare('UPDATE workItems SET parentId = NULL WHERE parentId = ?'), db.prepare('DELETE FROM workItems WHERE id = ?')];
     this.#approval = db.prepare('SELECT * FROM approvals WHERE workItemId = ?');
     this.#setApproval = db.prepare(
-      'INSERT OR REPLACE INTO approvals (workItemId, prompt, summary, draft, state) VALUES (:workItemId, :prompt, :summary, :draft, :state)',
+      'INSERT OR REPLACE INTO approvals (workItemId, prompt, summary, draft, state, approved) VALUES (:workItemId, :prompt, :summary, :draft, :state, :approved)',
     );
     this.#setApprovalState = db.prepare('UPDATE approvals SET state = ? WHERE workItemId = ?');
+    this.#setApproved = db.prepare('UPDATE approvals SET approved = ? WHERE workItemId = ?');
     this.#addComment = db.prepare('INSERT INTO comments (workItemId, at, text) VALUES (?, ?, ?)');
     this.#commentsFor = db.prepare('SELECT * FROM comments WHERE workItemId = ? ORDER BY id');
     this.#addLink = db.prepare(
@@ -687,6 +690,11 @@ export class WorkQueries {
   /** Sets whether a run holds the work item's approval or a done work item keeps it; does nothing without one. */
   setApprovalState(workItemId: number, state: ApprovalState): void {
     this.#setApprovalState.run(state, workItemId);
+  }
+
+  /** Sets whether the operator approved the work item's approval; does nothing without one. */
+  setApproved(workItemId: number, approved: boolean): void {
+    this.#setApproved.run(approved ? 1 : 0, workItemId);
   }
 
   addComment(comment: Omit<Comment, 'id'>): void {

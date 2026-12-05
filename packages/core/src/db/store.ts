@@ -1088,6 +1088,17 @@ export const MIGRATIONS = [
   UPDATE sessions SET providerRecord = json_object('version', 1, 'data', json_object('instructions', CASE WHEN instructionsHash IS NULL THEN json('null')
     ELSE json_object('hash', instructionsHash, 'compactionId', instructionsCompactionId) END))
     WHERE execution = 'app-server';`,
+  // An approval says whether the operator approved it (PRD R31), which only its work item's status said, and only until its approved run started:
+  // approved when an Approve followed both its work item's last Reopen and the last approval report that applied, and never once its work item
+  // is done or waits on it again. A report applied when no later session of the work item had started; a report with no session predates that.
+  `ALTER TABLE approvals ADD COLUMN approved INTEGER NOT NULL DEFAULT 0 CHECK (approved IN (0, 1));
+  UPDATE approvals SET approved = 1 WHERE workItemId IN (SELECT id FROM workItems WHERE status NOT IN ('done', 'awaiting-approval'))
+    AND EXISTS (SELECT 1 FROM events a WHERE a.workItemId = approvals.workItemId AND a.type = 'approve' AND a.refused IS NULL
+      AND a.id > COALESCE((SELECT MAX(o.id) FROM events o WHERE o.workItemId = approvals.workItemId AND o.type = 'reopen' AND o.refused IS NULL), 0)
+      AND a.id > COALESCE((SELECT MAX(r.id) FROM events r LEFT JOIN sessions s ON s.id = r.sessionId
+        WHERE r.workItemId = approvals.workItemId AND r.type = 'report' AND r.refused IS NULL
+          AND (json_extract(r.fact, '$.report.kind') = 'approval' OR json_extract(r.detail, '$.kind') = 'approval')
+          AND NOT EXISTS (SELECT 1 FROM sessions n WHERE n.workItemId = s.workItemId AND n.startedAt > s.startedAt AND n.startedAt <= r.at)), 0));`,
 ];
 
 /** Clips the long texts of an event's detail, fact or change. */

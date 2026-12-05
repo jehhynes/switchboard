@@ -4,7 +4,7 @@ import type { FactLog } from './historyLine.js';
 import type { WorkQueries } from '../db/work.js';
 
 /** The work queries Approve reads and writes. */
-type ApprovalStore = Pick<WorkQueries, 'workItem' | 'approval' | 'updateWorkItem' | 'setApprovalState'>;
+type ApprovalStore = Pick<WorkQueries, 'workItem' | 'approval' | 'updateWorkItem' | 'setApprovalState' | 'setApproved'>;
 
 /** Loads the records Approve declares, runs it, and writes the changes and the History fact it returns; returns the refusal, or null. */
 export function applyApprove(store: ApprovalStore, log: FactLog<ApprovalFact>, event: ApproveEvent, now: number): string | null {
@@ -17,6 +17,7 @@ export function applyApprove(store: ApprovalStore, log: FactLog<ApprovalFact>, e
 
   store.updateWorkItem(outcome.changes.workItem.id, outcome.changes.workItem.patch);
   store.setApprovalState(outcome.changes.workItem.id, outcome.changes.approvalState);
+  store.setApproved(outcome.changes.workItem.id, outcome.changes.approved);
   log.recordFact(outcome.fact);
   return null;
 }

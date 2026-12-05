@@ -180,9 +180,10 @@ describe('work row decoders', () => {
   });
 
   it('read an approval with its state, and refuse one whose column has the wrong type, naming the column', () => {
-    const row = { workItemId: 3, prompt: '/publish', summary: null, draft: 'D:/acme/reply.md', state: 'pending' };
+    const row = { workItemId: 3, prompt: '/publish', summary: null, draft: 'D:/acme/reply.md', state: 'pending', approved: 0 };
 
-    expect(decodeApproval(row)).toEqual(row);
+    expect(decodeApproval(row)).toEqual({ ...row, approved: false });
+    expect(decodeApproval({ ...row, approved: 1 })).toMatchObject({ approved: true });
     expect(() => decodeApproval({ ...row, prompt: null })).toThrow("An approvals row's prompt is not text.");
     expect(() => decodeApproval({ ...row, state: 1 })).toThrow("An approvals row's state is not text.");
     expect(() => decodeApproval({ ...row, state: 'held' })).toThrow('An approvals row\'s state "held" is not one of pending, kept, none.');
@@ -414,17 +415,21 @@ describe('WorkQueries', () => {
     const ticket = work.insertTicket(NEW_TICKET);
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
     const other = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
-    const approval = { workItemId: item.id, prompt: '/publish', summary: 'Post the reply', draft: 'D:/acme/reply.md', state: 'none' as const };
+    const approval = { workItemId: item.id, prompt: '/publish', summary: 'Post the reply', draft: 'D:/acme/reply.md', state: 'none' as const, approved: false };
 
     log.changes.length = 0;
     work.setApproval(approval);
     work.setApprovalState(item.id, 'pending');
-    expect(work.approval(item.id)).toEqual({ ...approval, state: 'pending' });
+    expect(work.approval(item.id)).toEqual({ ...approval, state: 'pending', approved: false });
+    work.setApproved(item.id, true);
+    expect(work.approval(item.id)).toEqual({ ...approval, state: 'pending', approved: true });
 
+    // A newer report's approval replaces it, not yet approved.
     work.setApproval({ ...approval, prompt: '/publish v2', summary: null, draft: null });
-    expect(work.approval(item.id)).toEqual({ workItemId: item.id, prompt: '/publish v2', summary: null, draft: null, state: 'none' });
+    expect(work.approval(item.id)).toEqual({ workItemId: item.id, prompt: '/publish v2', summary: null, draft: null, state: 'none', approved: false });
     // Setting the state of a work item without an approval changes nothing.
     work.setApprovalState(other.id, 'pending');
+    work.setApproved(other.id, true);
     expect(work.approval(other.id)).toBeNull();
     expect(() => work.setApproval({ ...approval, workItemId: 99 })).toThrow(/FOREIGN KEY/);
     // The states that stored the status are gone.
@@ -449,7 +454,7 @@ describe('WorkQueries', () => {
     }
     for (const item of items) {
       work.addComment({ workItemId: item.id, at: 2, text: `Note ${item.id}` });
-      work.setApproval({ workItemId: item.id, prompt: `/publish ${item.id}`, summary: null, draft: null, state: 'none' });
+      work.setApproval({ workItemId: item.id, prompt: `/publish ${item.id}`, summary: null, draft: null, state: 'none', approved: false });
     }
 
     // The first and last tickets, and a work item of each, asked for out of order.
@@ -486,7 +491,7 @@ describe('WorkQueries', () => {
     work.insertTriage({ ...base, workItemId: item.id });
     const pool = work.insertTriage({ ...base, workItemId: null });
     work.addComment({ workItemId: item.id, at: 2, text: 'Ask Ada first.' });
-    work.setApproval({ workItemId: item.id, prompt: '/publish', summary: null, draft: null, state: 'pending' });
+    work.setApproval({ workItemId: item.id, prompt: '/publish', summary: null, draft: null, state: 'pending', approved: false });
     work.addLink({ ticketId: ticket.id, label: 'PR', target: 'https://example.com/acme/app/pull/8', reportedAt: 3, mentioned: false });
     log.changes.length = 0;
 
@@ -617,7 +622,7 @@ describe('WorkQueries', () => {
     const triage = work.insertTriage({ ticketId: ticket.id, workItemId: item.id, context: null, playbook: null, model: null, startedAt: 3, endedAt: null, error: null, immediacy: null, severity: null, focus: null });
 
     work.linkWorktree({ ticketId: ticket.id, path: 'D:/acme/app-7', branch: null, linkedBy: 'report' });
-    work.setApproval({ workItemId: item.id, prompt: '/publish', summary: null, draft: null, state: 'none' });
+    work.setApproval({ workItemId: item.id, prompt: '/publish', summary: null, draft: null, state: 'none', approved: false });
     // The approvals table's CHECK constraint refuses the value, as it would not in a database written another way.
     db.exec(`PRAGMA ignore_check_constraints = ON; UPDATE ${table} SET ${column} = 'paused'`);
 

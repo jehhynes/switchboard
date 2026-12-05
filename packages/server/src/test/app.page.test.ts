@@ -371,7 +371,7 @@ describe('createServerApp', () => {
 
     writer.work.linkWorktree({ ticketId, path: worktree, branch: '101', linkedBy: 'report' });
     writer.work.updateWorkItem(1, { status: 'awaiting-approval' });
-    writer.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: report, state: 'none' });
+    writer.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: report, state: 'none', approved: false });
     writer.close();
     // Another work item builds a snapshot with the worktree and the report.
     app.runtime.flow.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
@@ -411,7 +411,7 @@ describe('createServerApp', () => {
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     writeFileSync(keys, 'fake token');
-    store.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: keys, state: 'none' });
+    store.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: keys, state: 'none', approved: false });
     store.close();
     app.runtime.flow.send({ type: 'adhoc', prompt: 'A third', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
