@@ -250,8 +250,8 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(bar(state)).toMatchObject({ status: '', shown: false, buttons: false });
     state.issues = [issue('sessions', 'x')];
     expect(bar(state)).toMatchObject({ status: '1 error', shown: true, buttons: false });
-    state.issues = [{ path: 'dock', message: 'dock is no longer used.', scope: 'warning' }];
-    expect(bar(state)).toMatchObject({ status: '', shown: true, buttons: false, warnings: ['dock is no longer used.'] });
+    state.issues = [{ path: 'playbooks.dev:triage.provider', message: 'The provider is ignored on a triage playbook.', scope: 'warning' }];
+    expect(bar(state)).toMatchObject({ status: '', shown: true, buttons: false, warnings: ['The provider is ignored on a triage playbook.'] });
     state.issues = [];
     state.setDraft({ sessions: { concurrency: 3 } });
     expect(bar(state)).toMatchObject({ status: 'Unsaved changes', shown: true, buttons: true, canSave: true });
@@ -501,21 +501,21 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     expect(host.querySelectorAll('.settings-bar .settings-error')).toHaveLength(0);
   });
 
-  it("shows the check's warnings for retired settings in the bar, without counting them as errors or blocking a save", async () => {
-    const retired = 'dock.openIn is no longer used and can be removed.';
+  it("shows the check's warnings for ignored playbook keys in the bar, without counting them as errors or blocking a save", async () => {
+    const warning = 'playbooks.dev:triage.provider is ignored on a triage playbook and can be removed.';
 
-    answers['page-settings-check'] = (body) => ({ status: 200, body: { issues: getAt(body['settings'] as never, 'dock') === undefined ? [] : [{ path: 'dock.openIn', message: retired, scope: 'warning' }] } });
-    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, dock: { openIn: 'web' } }) };
+    answers['page-settings-check'] = (body) => ({ status: 200, body: { issues: getAt(body['settings'] as never, 'playbooks.dev:triage.provider') === undefined ? [] : [{ path: 'playbooks.dev:triage.provider', message: warning, scope: 'warning' }] } });
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, playbooks: { 'dev:triage': { kind: 'triage', provider: 'codex' } } }) };
     await opened();
 
-    expect(texts('.settings-bar .settings-warning')).toEqual([retired]);
+    expect(texts('.settings-bar .settings-warning')).toEqual([warning]);
     expect(host.querySelector('.settings-status')?.textContent).toBe('');
     // Nothing to save, so the bar has no buttons.
     expect(host.querySelector('.settings-bar-buttons')).toBeNull();
 
     type('sessions.concurrency', '3');
     await settle(CHECK_DELAY_MS);
-    expect(texts('.settings-bar .settings-warning')).toEqual([retired]);
+    expect(texts('.settings-bar .settings-warning')).toEqual([warning]);
     expect(button('Save').disabled).toBe(false);
   });
 

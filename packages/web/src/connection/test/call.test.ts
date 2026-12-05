@@ -21,7 +21,7 @@ describe('the typed client', () => {
   it("posts a route's input under its command name with its deadline and answers the parsed value", async () => {
     const issues = [
       { path: 'sessions.concurrency', message: 'sessions.concurrency must be a whole number from 1 to 10.', scope: 'file' },
-      { path: 'voice.speed', message: 'voice.speed is no longer used and can be removed.', scope: 'warning' },
+      { path: 'playbooks.dev:triage.provider', message: 'playbooks.dev:triage.provider is ignored on a triage playbook.', scope: 'warning' },
     ];
     const { post, sent } = posting({ status: 200, body: { issues } });
 

@@ -187,8 +187,8 @@ export function invalidExplorerFolder(folder: string): boolean {
   return folder === '' || folder.length > 400 || /[\\\0:]/.test(folder) || folder.split('/').some((part) => part === '' || part === '.' || part === '..' || ['.git', 'node_modules'].includes(part.toLowerCase()));
 }
 
-/** A valid file's settings, with a warning for each retired setting it still holds; or why the file is rejected, each a `file` issue. */
-export type SettingsResult = { settings: Settings; warnings: Issue[] } | { errors: Issue[] };
+/** A valid file's settings, or why the file is rejected, each a `file` issue. */
+export type SettingsResult = { settings: Settings } | { errors: Issue[] };
 
 type Json = Record<string, unknown>;
 
@@ -402,50 +402,6 @@ class Reader {
   }
 }
 
-// Settings the dock and the VS Code extension used. They load with a warning, and no effect, for one release; then remove these lists and the
-// alerts.surface dock case, so they become errors.
-const RETIRED_SECTIONS = ['dock'];
-const RETIRED_WEB_KEYS = ['chromePane'];
-// Settings of spoken replies, spoken alerts, personas and the server's dictation, which were removed.
-const RETIRED_VOICE_KEYS = ['voice', 'style', 'speed', 'expressive', 'outputDevice', 'halfDuplexTailMs', 'duplex', 'personas', 'playbookPersonas', 'spokenAlerts', 'alertOn', 'alertAnswerSeconds', 'operatorName', 'enabled', 'awayMinutes', 'micIdleMinutes', 'endPauseMs', 'inputDevice', 'matchThreshold', 'pitchLowFactor', 'pitchMinLowShare', 'roomHold', 'roomHoldSeconds'];
-
-/** A warning for each retired setting in a settings.json value; alerts.surface dock loads as auto. */
-export function settingsWarnings(value: unknown): Issue[] {
-  if (!isObject(value)) {
-    return [];
-  }
-
-  const unused = (path: string): Issue => ({ path, message: `${path} is no longer used and can be removed.`, scope: 'warning' });
-  const warnings: Issue[] = [];
-
-  for (const section of RETIRED_SECTIONS.filter((key) => value[key] !== undefined)) {
-    const entry = value[section];
-    const keys = isObject(entry) ? Object.keys(entry) : [];
-
-    warnings.push(...(keys.length === 0 ? [unused(section)] : keys.map((key) => unused(`${section}.${key}`))));
-  }
-
-  const web = value['web'];
-
-  if (isObject(web)) {
-    warnings.push(...RETIRED_WEB_KEYS.filter((key) => web[key] !== undefined).map((key) => unused(`web.${key}`)));
-  }
-
-  const voice = value['voice'];
-
-  if (isObject(voice)) {
-    warnings.push(...RETIRED_VOICE_KEYS.filter((key) => voice[key] !== undefined).map((key) => unused(`voice.${key}`)));
-  }
-
-  const alerts = value['alerts'];
-
-  if (isObject(alerts) && alerts['surface'] === 'dock') {
-    warnings.push({ path: 'alerts.surface', message: 'alerts.surface dock is no longer used and can be removed; it now works as auto.', scope: 'warning' });
-  }
-
-  return warnings;
-}
-
 /**
  * Parses `settings.json`, with the settings each of `providers` declares under `sessions`. Any error outside `playbooks` rejects the whole
  * file, so the server keeps the last valid settings (PRD R42).
@@ -464,7 +420,7 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   }
 
   const read = new Reader();
-  read.unknown(root, ['plugins', 'sessions', 'triage', 'sources', 'schedules', ...RETIRED_SECTIONS, 'alerts', 'voice', 'web', 'playbooks'], ROOT);
+  read.unknown(root, ['plugins', 'sessions', 'triage', 'sources', 'schedules', 'alerts', 'voice', 'web', 'playbooks'], ROOT);
   const plugins = parsePlugins(read, root['plugins']);
   // Each playbook is checked on its own by `parsePlaybooks`, so an invalid one is left out rather than rejecting the file.
   read.section(root, 'playbooks', 'playbooks');
@@ -477,7 +433,7 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   const voice = parseVoice(read, read.section(root, 'voice', 'voice'));
   const web = parseWeb(read, read.section(root, 'web', 'web'));
 
-  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, sources, adhoc, schedules, alerts, voice, web }, warnings: settingsWarnings(root) };
+  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, sources, adhoc, schedules, alerts, voice, web } };
 }
 
 /** The value an unset key takes: its declared default, else empty for its type. */
@@ -658,8 +614,7 @@ function parseSchedules(read: Reader, schedulesIn: Json): Record<string, Schedul
 }
 
 function parseAlerts(read: Reader, alertsIn: Json): AlertSettings {
-  // alerts.surface dock, which the retired dock used, loads as auto with a warning.
-  return readFields(read, alertsIn['surface'] === 'dock' ? { ...alertsIn, surface: 'auto' } : alertsIn, 'alerts', ALERTS_FIELDS) as unknown as AlertSettings;
+  return readFields(read, alertsIn, 'alerts', ALERTS_FIELDS) as unknown as AlertSettings;
 }
 
 function parseVoice(read: Reader, voiceIn: Json): VoiceSettings {
@@ -672,7 +627,7 @@ function parseVoice(read: Reader, voiceIn: Json): VoiceSettings {
     VOICE_FIELDS,
     // voice.expandReplies, which Brief replies replaced, still counts as its inverse in a file with no voice.briefReplies.
     { briefReplies: () => read.boolean(voiceIn, 'briefReplies', 'voice', !read.boolean(voiceIn, 'expandReplies', 'voice', !fieldDefault(brief))) },
-    [...RETIRED_VOICE_KEYS, 'expandReplies'],
+    ['expandReplies'],
   ) as unknown as VoiceSettings;
 }
 
@@ -686,7 +641,6 @@ function parseWeb(read: Reader, webIn: Json): WebSettings {
       remoteHosts: () => read.names(webIn, 'remoteHosts', 'web', REMOTE_HOST, 'host names such as pc.tailnet.ts.net, without a port'),
       remoteLogins: () => read.names(webIn, 'remoteLogins', 'web', /^[^\s,;]+$/, 'logins without spaces'),
     },
-    RETIRED_WEB_KEYS,
   ) as unknown as WebSettings;
 }
 

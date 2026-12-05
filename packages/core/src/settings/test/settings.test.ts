@@ -7,7 +7,7 @@ import { PROVIDERS, STUB_PROVIDERS } from '../../providers/test/providers.js';
 function parseSettings(text: string, providers: ProviderDeclarations) {
   const result = parseIssues(text, providers);
 
-  return 'errors' in result ? { errors: result.errors.map((issue) => issue.message) } : { ...result, warnings: result.warnings.map((issue) => issue.message) };
+  return 'errors' in result ? { errors: result.errors.map((issue) => issue.message) } : result;
 }
 
 describe('parseSettings', () => {
@@ -50,7 +50,6 @@ describe('parseSettings', () => {
         voice: { briefReplies: false, needsYouSound: true },
         web: { port: 47616, iframeBrowser: false, remoteHosts: [], remoteLogins: [], tailscale: false, diffLayout: 'auto', diffWrap: 'auto', messageTimes: false },
       },
-      warnings: [],
     });
   });
 
@@ -101,7 +100,6 @@ describe('parseSettings', () => {
         voice: { briefReplies: true, needsYouSound: false },
         web: { port: 0, iframeBrowser: true, remoteHosts: ['pc.tailnet.ts.net'], remoteLogins: ['alex@example.com'], tailscale: true, diffLayout: 'stacked', diffWrap: 'off', messageTimes: true },
       },
-      warnings: [],
     });
   });
 
@@ -146,35 +144,6 @@ describe('parseSettings', () => {
     expect(parseSettings('{"voice":{"needsYouSound":"yes","mic":true}}', PROVIDERS)).toEqual({ errors: ['voice.mic is not a setting.', 'voice.needsYouSound must be true or false.'] });
   });
 
-  it('loads each retired setting with a warning and no error, whatever its value, and alerts.surface dock as auto', () => {
-    const loaded = (value: unknown) => {
-      const result = parseSettings(JSON.stringify(value), PROVIDERS);
-
-      return 'errors' in result ? result : { warnings: result.warnings, surface: result.settings.alerts.surface, settings: result.settings };
-    };
-    const unused = (path: string) => `${path} is no longer used and can be removed.`;
-
-    expect(loaded({ dock: { openVSCode: 'review' } })).toMatchObject({ warnings: [unused('dock.openVSCode')] });
-    expect(loaded({ dock: { openTerminal: 'auto' } })).toMatchObject({ warnings: [unused('dock.openTerminal')] });
-    expect(loaded({ dock: { openIn: 'web' } })).toMatchObject({ warnings: [unused('dock.openIn')] });
-    expect(loaded({ dock: { openVSCode: 'never', openTerminal: 'native', width: 3 } })).toMatchObject({ warnings: [unused('dock.openVSCode'), unused('dock.openTerminal'), unused('dock.width')] });
-    expect(loaded({ dock: {} })).toMatchObject({ warnings: [unused('dock')] });
-    expect(loaded({ dock: 'review' })).toMatchObject({ warnings: [unused('dock')] });
-    expect(loaded({ web: { chromePane: true } })).toMatchObject({ warnings: [unused('web.chromePane')] });
-    // Spoken replies, spoken alerts, personas and the server's dictation were removed; their settings load with any value.
-    const retired = ['voice', 'style', 'speed', 'expressive', 'outputDevice', 'halfDuplexTailMs', 'duplex', 'personas', 'playbookPersonas', 'spokenAlerts', 'alertOn', 'alertAnswerSeconds', 'operatorName', 'enabled', 'awayMinutes', 'micIdleMinutes', 'endPauseMs', 'inputDevice', 'matchThreshold', 'pitchLowFactor', 'pitchMinLowShare', 'roomHold', 'roomHoldSeconds'];
-    expect(loaded({ voice: { ...Object.fromEntries(retired.map((key, index) => [key, index % 2 === 0 ? 'x' : -1])), needsYouSound: false } })).toMatchObject({
-      warnings: retired.map((key) => unused(`voice.${key}`)),
-      settings: { voice: { briefReplies: false, needsYouSound: false } },
-    });
-    expect(loaded({ alerts: { surface: 'dock' } })).toEqual(expect.objectContaining({ warnings: ['alerts.surface dock is no longer used and can be removed; it now works as auto.'], surface: 'auto' }));
-    expect(loaded({ alerts: { surface: 'system' } })).toMatchObject({ warnings: [], surface: 'system' });
-    // A retired setting leaves the rest as it would be without it.
-    expect((loaded({ dock: { openIn: 'web' }, web: { chromePane: true, port: 0 } }) as { settings: unknown }).settings).toEqual((loaded({ web: { port: 0 } }) as { settings: unknown }).settings);
-    // Another file's error still rejects it.
-    expect(parseSettings('{"dock":{"openIn":"web"},"alerts":{"surface":"both"}}', PROVIDERS)).toEqual({ errors: ['alerts.surface must be one of auto, web, system.'] });
-  });
-
   it('refuses an alerts.surface outside its choices, and other alerts keys', () => {
     expect(parseSettings('{"alerts":{"surface":"both","sound":true}}', PROVIDERS)).toEqual({ errors: ['alerts.sound is not a setting.', 'alerts.surface must be one of auto, web, system.'] });
     expect(parseSettings('{"alerts":"web"}', PROVIDERS)).toMatchObject({ errors: [expect.stringContaining('alerts')] });
@@ -185,7 +154,6 @@ describe('parseSettings', () => {
       settings: expect.objectContaining({
         sources: { forum: { kind: 'forum', pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} } },
       }),
-      warnings: [],
     });
   });
 
@@ -326,7 +294,6 @@ describe('parseSettings', () => {
             'by-hand': { playbook: 'ops:d', repoRoot: 'C:/Users/me/.claude', every: null, day: null, at: null },
           },
         }),
-        warnings: [],
       });
     });
 
@@ -377,16 +344,6 @@ describe('parseSettings issues', () => {
     });
     expect(parseIssues('[]', PROVIDERS)).toEqual({ errors: [{ path: '', message: 'settings.json must contain an object.', scope: 'file' }] });
     expect(parseIssues('{', PROVIDERS)).toEqual({ errors: [{ path: '', message: expect.stringMatching(/^settings\.json is not valid JSON: /), scope: 'file' }] });
-  });
-
-  it('gives each retired setting a warning at its path', () => {
-    expect(parseIssues(JSON.stringify({ dock: {}, voice: { speed: 2 }, alerts: { surface: 'dock' } }), PROVIDERS)).toMatchObject({
-      warnings: [
-        { path: 'dock', message: 'dock is no longer used and can be removed.', scope: 'warning' },
-        { path: 'voice.speed', message: 'voice.speed is no longer used and can be removed.', scope: 'warning' },
-        { path: 'alerts.surface', message: 'alerts.surface dock is no longer used and can be removed; it now works as auto.', scope: 'warning' },
-      ],
-    });
   });
 
   it("reads a provider's whole number, list and map fields by their type", () => {

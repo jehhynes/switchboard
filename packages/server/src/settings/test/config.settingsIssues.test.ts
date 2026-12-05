@@ -2,7 +2,6 @@ import { BUILT_IN_PLUGINS } from '../../test/sourcePlugins.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { settingsWarnings } from '@switchboard/core';
 import type { Issue, SourcePlugin } from '@switchboard/core';
 import { checkErrors, loadConfig, sourceOptionsError } from '../config.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
@@ -22,7 +21,6 @@ const CASES = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'set
   recorded?: Record<string, string>;
   load: { settings: unknown; settingsError: string | null; settingsWarnings: string[]; playbooks: unknown[]; playbookErrors: unknown[] };
   check: Issue[] | null;
-  warnings: Issue[] | null;
   disabled: Array<Issue & { name: string }>;
 }>;
 
@@ -78,14 +76,13 @@ describe('settings.json issues with their paths and scopes', () => {
       const enabled = new Set(typeof sources === 'object' && sources !== null && !Array.isArray(sources) ? Object.keys(sources) : []);
 
       expect(checkErrors(entry.value, BUILT_IN_PROVIDERS, enabled, recorded, plugins)).toEqual(entry.check);
-      expect(settingsWarnings(entry.value)).toEqual(entry.warnings);
     }
   });
 
-  it('records each scope and a rejected file of every kind', () => {
-    const scopes = new Set(CASES.flatMap((entry) => [...(entry.check ?? []), ...(entry.warnings ?? [])].map((issue) => issue.scope)));
+  it('records each error scope and multiple rejected files', () => {
+    const scopes = new Set(CASES.flatMap((entry) => (entry.check ?? []).map((issue) => issue.scope)));
 
-    expect([...scopes].sort()).toEqual(['file', 'playbook', 'source', 'warning']);
+    expect([...scopes].sort()).toEqual(['file', 'playbook', 'source']);
     expect(CASES.filter((entry) => entry.load.settingsError !== null).length).toBeGreaterThan(10);
     expect(CASES.filter((entry) => entry.disabled.length > 0).length).toBeGreaterThan(3);
   });

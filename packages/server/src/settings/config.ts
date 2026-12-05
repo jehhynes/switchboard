@@ -448,5 +448,5 @@ export function configOf(
 
   const { playbooks, errors: playbookErrors, warnings } = parsePlaybooks((JSON.parse(read.text) as { playbooks?: unknown }).playbooks, providers, parsed.settings.sessions.provider);
 
-  return { settings: sources.settings, settingsError: null, settingsWarnings: [...parsed.warnings, ...warnings].map((issue) => issue.message), playbooks, playbookErrors };
+  return { settings: sources.settings, settingsError: null, settingsWarnings: warnings.map((issue) => issue.message), playbooks, playbookErrors };
 }

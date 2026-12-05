@@ -1233,7 +1233,7 @@ function item(state: EditorState, page: string, label: string, note?: string): N
 }
 
 /**
- * The bar: the file's status, a warning that settings.json changed on disk, the retired settings it holds, the errors of a refused or blocked
+ * The bar: the file's status, a warning that settings.json changed on disk, settings warnings, the errors of a refused or blocked
  * save, whether Save and Discard show and are enabled, and whether the bar shows at all: only when it has one of these to say.
  */
 export interface BarView {

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { builtInSource, reportTools, sessionFolderKey, serverBundlePath, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
-import { SESSION_ENDED, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
+import { SESSION_ENDED, sessionViewOf, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import type { LogLevel, CodeHost, FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { Activity } from './activity.js';
@@ -90,9 +90,6 @@ export function noneInstalled(labels: readonly string[]): string {
   return labels.length === 2 ? `Neither ${labels[0]} nor ${labels[1]} is installed.` : `None of ${labels.slice(0, -1).join(', ')} or ${labels.at(-1)} is installed.`;
 }
 
-/** A settings warning for a setting no longer used, which names its path. */
-const UNUSED = /^(\S+) is no longer used and can be removed\.$/;
-
 export interface AppOptions {
   home: string;
   sourcePlugins: readonly SourcePlugin[];
@@ -150,15 +147,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     deps.log(`Code Mode idle limit: ${deps.codeModeIdleMs} ms`);
   }
 
-  // One line for the retired settings, so each start or reload says it once (architecture.md § Server log).
   const logWarnings = (loaded: Config): void => {
-    const unused = loaded.settingsWarnings.map((warning) => UNUSED.exec(warning)?.[1]).filter((path): path is string => path !== undefined);
-
-    if (unused.length > 0) {
-      deps.log(`settings: settings.json has settings no longer used: ${unused.join(', ')}. Remove ${unused.length === 1 ? 'it' : 'them'}.`, 'warn');
-    }
-
-    for (const warning of loaded.settingsWarnings.filter((one) => !UNUSED.test(one))) {
+    for (const warning of loaded.settingsWarnings) {
       deps.log(`settings: settings.json: ${warning}`, 'warn');
     }
   };
@@ -575,7 +565,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleRoute(SETTINGS_CHECK, async ({ settings }) => {
       const draft = await plugins.resolve(pluginPaths(settings, providers) ?? []);
 
-      return { status: 200, body: { issues: [...checkIssues(settings, providers, runtime.sources.enabled(), store.work.defaultRepositories(), draft), ...settingsWarnings(settings)] } };
+      return { status: 200, body: { issues: checkIssues(settings, providers, runtime.sources.enabled(), store.work.defaultRepositories(), draft) } };
     }),
     handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read }): Promise<ReplyTo<typeof SETTINGS_SAVE>> => {
       const moved = movedFrom(read);

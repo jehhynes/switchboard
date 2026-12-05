@@ -396,27 +396,6 @@ describe('createServerApp', () => {
     for (const command of ['pane-pair', 'pane-open', 'pane-rect']) expect(app.routes.find((one) => one.route.path === `/v1/conversation/${command}`)).toBeUndefined();
   });
 
-  it("loads retired settings, logs a warning for each, and returns them from Settings' check", async () => {
-    const retired = { sessions: { installHooks: false }, dock: { openVSCode: 'review', openTerminal: 'auto', openIn: 'web' }, alerts: { surface: 'dock' }, web: { chromePane: true } };
-    const warnings = [
-      'dock.openVSCode is no longer used and can be removed.',
-      'dock.openTerminal is no longer used and can be removed.',
-      'dock.openIn is no longer used and can be removed.',
-      'web.chromePane is no longer used and can be removed.',
-      'alerts.surface dock is no longer used and can be removed; it now works as auto.',
-    ];
-
-    writeSettings(retired);
-    const logs: string[] = [];
-    const app = await start((line) => logs.push(line));
-
-    // One line for the settings no longer used, so a start says it once; others keep their own line.
-    expect(logs.filter((line) => line.startsWith('settings: '))).toEqual(['settings: settings.json has settings no longer used: dock.openVSCode, dock.openTerminal, dock.openIn, web.chromePane. Remove them.', `settings: settings.json: ${warnings[4]}`]);
-    expect((app.runtime.snapshot() as { errors: { settings: string | null } }).errors.settings).toBeNull();
-    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: retired })).toEqual({ status: 200, body: { issues: warnings.map((message) => expect.objectContaining({ message, scope: 'warning' })) } });
-    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { sessions: { installHooks: false } } })).toEqual({ status: 200, body: { issues: [] } });
-  });
-
   it('logs an ignored task key, warns in Settings and allows saving', async () => {
     const triage = { description: 'Triage', kind: 'triage', template: 'Classify.' };
     const settings = { sessions: { installHooks: false }, playbooks: { 'dev:triage': { ...triage, autoStart: true } } };
