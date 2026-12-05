@@ -391,10 +391,13 @@ export interface FakeRunners {
   appServer?: AppServer;
 }
 
-/** The built-in providers, with `runners` and the fake Codex trust in place of what they build; Codex's app-server runner is a fake unless `runners` gives another. */
-export function testProviders(runners: FakeRunners = {}, fake: FakeCodex | null = null, markerPruneMs?: number): Contributions['providers'] {
+/**
+ * The built-in providers, with `runners` and the fake Codex trust in place of what they build, and Claude's runner waiting with `sleep`; Codex's
+ * app-server runner is a fake unless `runners` gives another.
+ */
+export function testProviders(runners: FakeRunners = {}, fake: FakeCodex | null = null, markerPruneMs?: number, sleep?: (ms: number) => Promise<void>): Contributions['providers'] {
   return [
-    ['claude', claude({ makeArtifactsDir: () => {}, ...(runners.codeMode === undefined ? {} : { runner: runners.codeMode }), ...(markerPruneMs === undefined ? {} : { pruneMs: markerPruneMs }) })],
+    ['claude', claude({ makeArtifactsDir: () => {}, ...(sleep === undefined ? {} : { sleep }), ...(runners.codeMode === undefined ? {} : { runner: runners.codeMode }), ...(markerPruneMs === undefined ? {} : { pruneMs: markerPruneMs }) })],
     ['codex', codex({ ...(!('codexAppServer' in runners) ? { thread: appServerRunner() } : runners.codexAppServer === undefined ? {} : { thread: runners.codexAppServer }), ...(fake === null ? {} : { trust: fake.trust }), ...(runners.appServer === undefined ? {} : { appServer: runners.appServer }) })],
   ];
 }
@@ -418,6 +421,13 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
   // The re-read after a blocked done report runs only when a test releases it.
   const recheck = deferred();
   const activity = extra.activity ?? new Activity();
+  const sleep = (ms: number): Promise<void> => {
+    if (ms === REPORT_CHECK_MS) return late.promise;
+    if (ms === RECHECK_MS) return recheck.promise;
+    // Advance the clock the runner's start deadline reads, and yield a macrotask so a loop that never ends still lets the test time out (testing.md).
+    slept += ms;
+    return new Promise((resolve) => setImmediate(resolve));
+  };
 
   // The holder's record, which the server reads to connect to it; a test with its own holder writes its own.
   if (extra.holder === undefined) {
@@ -428,7 +438,7 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
   const runtime = new Runtime(
     {
       home: home,
-      providers: testProviders(runners, codex),
+      providers: testProviders(runners, codex, undefined, sleep),
       osHome: home,
       env: {},
       store,
@@ -437,13 +447,7 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
       makeSource: (name, settings) => (named[name] !== undefined ? { source: named[name] } : settings.kind === 'github' ? { source: Object.assign(source, { defaultRepository: String(settings.options['repo']).toLowerCase() }) } : null),
       keyLabels: () => BUILT_IN_KEY_LABELS,
       now: clock,
-      sleep: (ms) => {
-        if (ms === REPORT_CHECK_MS) return late.promise;
-        if (ms === RECHECK_MS) return recheck.promise;
-        // Advance the clock the runner's start deadline reads, and yield a macrotask so a loop that never ends still lets the test time out (testing.md).
-        slept += ms;
-        return new Promise((resolve) => setImmediate(resolve));
-      },
+      sleep,
       newSessionId: () => `s${++ids}`,
       reports: reportTools(),
       configDir: join(home, 'cfg'),

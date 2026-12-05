@@ -203,9 +203,13 @@ export function claudeProvider(deps: {
   };
 }
 
-/** What a test gives Claude's contribution in place of what it builds: its Code Mode runner, the marker prune interval, the artifact folder maker. */
+/**
+ * What a test gives Claude's contribution in place of what it builds: its Code Mode runner, the marker prune interval, the artifact folder maker,
+ * and the wait between its runner's reads, a timer otherwise.
+ */
 export interface ClaudeOptions {
   runner?: SessionRunner;
+  sleep?(ms: number): Promise<void>;
   pruneMs?: number;
   makeArtifactsDir?(dir: string): void;
 }
@@ -250,7 +254,7 @@ function claudePorts(ports: ProviderPorts<HolderLookup>, options: ClaudeOptions)
       holder: ports.holder,
       workItemKey: ports.workItemKey,
       now: ports.now,
-      sleep: ports.sleep,
+      sleep: options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
       idleMs: ports.idleMs,
       ...(options.makeArtifactsDir === undefined ? {} : { makeArtifactsDir: options.makeArtifactsDir }),
       held: options.runner,

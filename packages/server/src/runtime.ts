@@ -357,7 +357,6 @@ export class Runtime {
       track: this.track,
       repeated,
       now: this.deps.now,
-      sleep: this.deps.sleep,
       log: this.deps.log,
     };
   }

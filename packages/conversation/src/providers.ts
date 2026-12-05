@@ -119,7 +119,6 @@ export interface ProviderPorts<Holder> {
   /** Warns once of a read that keeps failing, and says when it works again. */
   repeated: Pick<RepeatedLog, 'warn' | 'recovered'>;
   now(): number;
-  sleep(ms: number): Promise<void>;
   log(line: string, level?: LogLevel): void;
 }
 
