@@ -2,10 +2,11 @@ import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 import type { ApprovalState, LimitReading, Session, WorkItem } from '../model.js';
 import type { StatusPatch } from './domain.js';
-import { adoptIdentity, holdingOf, idleRelease, LIMIT_GAVE_UP, LIMIT_SKIPPED, limitAttempted, limitFound, listedSession, observeState, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from './observation.js';
-import type { FlowView, ObservationEvent, ObservedSession, SessionChanges, SessionHolding, SessionStep, StateRecords } from './observation.js';
+import { adoptIdentity, idleRelease, LIMIT_GAVE_UP, LIMIT_SKIPPED, limitAttempted, limitFound, listedSession, observeState, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from './observation.js';
+import type { FlowView, ObservationEvent, ObservedSession, SessionChanges, SessionStep, StateRecords } from './observation.js';
 import { sessionStarted, startFailed, startPending } from './sessionStart.js';
 import type { StartEvent } from './sessionStart.js';
+import { limitFact } from './sessionHistory.js';
 import type { ObservedFact, SessionObservation } from './sessionHistory.js';
 import { givesUp, waitsOnLimit } from './limit.js';
 
@@ -17,12 +18,10 @@ export interface ObservationStore {
 
 /** What the loads read besides the store. */
 export interface ObservationContext {
-  /** How the session's provider holds it and what the session waits on (ProviderSessionView). */
+  /** What the session waits on (ProviderSessionView). */
   view(session: Session): FlowView;
   /** Whether the session's conversation holds a question card no message has answered yet (PRD R103). */
   questionCard(sessionId: string): boolean;
-  /** `sessions.installHooks`. */
-  installHooks: boolean;
 }
 
 /** The status changes and session ends other areas own, which a step calls after the observation's own writes before it. */
@@ -51,7 +50,6 @@ function stateRecords(store: ObservationStore, context: ObservationContext, sess
 
   return {
     session,
-    holding: holdingOf(context.view, session),
     waitsOn: context.view(session).waitsOn,
     item,
     approval: item === null ? null : store.work.approval(item.id),
@@ -107,7 +105,7 @@ function write(store: ObservationStore, writes: SessionWrites, steps: readonly S
 
 /** The observed fact of what a read or a state changed, in order; null when it changed no session. */
 function observedFact(from: ObservedFact['from'], limit: LimitReading | null, observations: SessionObservation[]): ObservedFact | null {
-  return observations.length === 0 ? null : { type: 'observed', from, limit: limit === null ? null : { resetsAt: limit.resetsAt, cli: limit.cli }, sessions: observations };
+  return observations.length === 0 ? null : { type: 'observed', from, limit: limit === null ? null : limitFact(limit), sessions: observations };
 }
 
 /**
@@ -124,7 +122,7 @@ function applyRoster(store: ObservationStore, context: ObservationContext, write
 
   for (const entry of event.sessions) {
     const session = store.sessions.session(entry.sessionId);
-    const step = treeChange(session, session === null ? null : holdingOf(context.view, session), entry);
+    const step = treeChange(session, entry);
 
     if (step !== null) write(store, writes, [step]);
   }
@@ -182,7 +180,7 @@ export function applyObservation(store: ObservationStore, context: ObservationCo
       return { fact: observedFact('marker', event.limit ?? null, changes.observations) };
     }
     case 'limit-found':
-      write(store, writes, session === null ? [] : limitFound(session, holdingOf(context.view, session), latest(store, session), event.limit, now));
+      write(store, writes, session === null ? [] : limitFound(session, latest(store, session), event.limit, now));
       break;
     case 'limit-attempt':
       write(store, writes, limitAttempted(session, now));
@@ -192,25 +190,23 @@ export function applyObservation(store: ObservationStore, context: ObservationCo
       break;
     case 'session-ended': {
       const item = session === null ? null : latest(store, session);
-      const holding = session === null ? null : holdingOf(context.view, session);
-
-      // A held session's start that its process's end interrupted failed.
-      if (session !== null && holding!.held && session.state === 'starting') {
+      // A start that its process's end interrupted failed.
+      if (session !== null && session.state === 'starting') {
         write(store, writes, startFailed(session, item, event.cause, now));
         break;
       }
 
-      write(store, writes, session === null ? [] : sessionEnded({ session, holding: holding!, item, approval: item === null ? null : store.work.approval(item.id) }, event, now));
+      write(store, writes, session === null ? [] : sessionEnded({ session, item, approval: item === null ? null : store.work.approval(item.id) }, event, now));
       break;
     }
     case 'idle-release':
-      write(store, writes, session === null ? [] : idleRelease(session, holdingOf(context.view, session), context.installHooks));
+      write(store, writes, session === null ? [] : idleRelease(session));
       break;
     case 'resuming':
       write(store, writes, sessionResuming(session, event));
       break;
     case 'resumed':
-      write(store, writes, session === null ? [] : sessionResumed(session, holdingOf(context.view, session), event, now));
+      write(store, writes, session === null ? [] : sessionResumed(session, event, now));
       break;
   }
 
@@ -227,7 +223,7 @@ export function applyStart(store: ObservationStore, context: ObservationContext,
 
   switch (event.type) {
     case 'session-started':
-      write(store, writes, sessionStarted(session, holdingOf(context.view, session), store.work.workItem(session.workItemId)!, event, now));
+      write(store, writes, sessionStarted(session, store.work.workItem(session.workItemId)!, event, now));
       break;
     case 'session-start-pending':
       write(store, writes, startPending(session, latest(store, session), event.message));

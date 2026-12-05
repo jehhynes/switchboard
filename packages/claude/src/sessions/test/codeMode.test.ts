@@ -772,6 +772,22 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: [] });
   });
 
+  it('names a session idle past the limit only after a turn end the flow applied while hooks are on, and in any state while they are off (PRD R95)', async () => {
+    clock = CODE_MODE_IDLE_MS + 10_000;
+    holder.entries = [{ ...entry('sb-1'), lastOutputAt: 1_000 }];
+    marker(NATIVE, { event: 'PostToolBatch', launch: LAUNCH, at: 1_000 });
+
+    expect(await runner().observe([session({ state: 'running' })])).toMatchObject({ sessions: [{ state: 'running' }], idle: [] });
+
+    // A turn end this read finds waits for the flow to apply it, with any limit read after it.
+    marker(NATIVE, { event: 'Stop', launch: LAUNCH, at: 1_000 });
+    expect(await runner().observe([session({ state: 'running' })])).toMatchObject({ sessions: [{ state: 'idle' }], idle: [] });
+    expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: ['sb-1'] });
+
+    hooks = false;
+    expect(await runner().observe([session({ state: 'running' })])).toMatchObject({ idle: ['sb-1'] });
+  });
+
   it('reads the terminals attached to a held session and its last input, none for an exited one or a gone holder, and fails a failed read', async () => {
     holder.entries = [{ ...entry('sb-1'), clients: 2 }, { ...entry('sb-2', true), clients: 1 }];
 

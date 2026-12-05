@@ -9,6 +9,13 @@ function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Ext
   return actions[0] as Extract<FlowAction, { type: T }>;
 }
 
+/** The one start among the actions; any other releases an earlier session of the work item, which the new one replaces (PRD R39). */
+function startOf(actions: FlowAction[]): Extract<FlowAction, { type: 'start-session' }> {
+  expect(actions.filter((action) => action.type !== 'start-session').map((action) => action.type === 'stop-session' && action.reason)).not.toContain(false);
+
+  return only(actions.filter((action) => action.type === 'start-session'), 'start-session');
+}
+
 const IN_TURN = 'A session of this work item is in a turn. Wait for it to end, or stop it, before starting a new conversation.';
 
 /** A dev:develop work item whose setup made its worktree and whose task session ran a turn and stopped for the operator. */
@@ -19,7 +26,7 @@ function developed(h: Harness): { setup: string; task: string } {
   h.report(setup, { kind: 'worktree', path: 'D:/git/widgets-wt/15619', branch: '15619-fix' });
   h.report(setup, { kind: 'done' });
 
-  const task = h.started(only(h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null }), 'start-session'), 'task1234');
+  const task = h.started(startOf(h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null })), 'task1234');
 
   h.act({ type: 'state-observed', sessionId: task, state: 'idle', detail: null });
 
@@ -31,7 +38,7 @@ describe("New session in this work item… in a work item (architecture.md § We
     const h = new Harness();
     const { setup, task } = developed(h);
     const before = h.item(1);
-    const start = only(h.act({ type: 'item-session', workItemId: 1, prompt: '  Why did the build fail?  ' }), 'start-session');
+    const start = startOf(h.act({ type: 'item-session', workItemId: 1, prompt: '  Why did the build fail?  ' }));
 
     expect(start).toMatchObject({ workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets-wt/15619', name: 'switchboard · dev:develop · github 15619', fields: { codeMode: true } });
     expect(start.prompt).toContain('Why did the build fail?');

@@ -18,7 +18,7 @@ import { migrated } from '../../test/migrated.js';
 // Every kind of session each consumer of a session's provider facts draws: rows, the read model, the console, the conversation view and History.
 // Recorded before those consumers asked the provider, so each reads the same after.
 
-const LIMIT = { kind: 'usage' as const, window: '5h', resetsAt: T0 + 3_600_000, exact: true, cli: true, message: null, since: T0, at: T0, launchId: null, attempts: 0, nextAt: T0 + 3_600_000 };
+const LIMIT = { kind: 'usage' as const, window: '5h', resetsAt: T0 + 3_600_000, exact: true, cli: true, continues: 'Claude Code continues on its own', message: null, since: T0, at: T0, launchId: null, attempts: 0, nextAt: T0 + 3_600_000 };
 const THREAD = '019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8';
 
 const VARIANTS: Record<string, { status: WorkItemStatus; session: Partial<Session> }> = {
@@ -99,7 +99,8 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
     console: shown.noConsole,
     // The windows' files are joined with the platform's separator; the recording keeps forward slashes so it reads the same on every platform.
     page: forwardSlashes({ rows: pageList(list, snapshot).flatMap((group) => group.rows), held: list.held ?? null }),
-    conversation: { hooks: sessionView(session, shown, true, true), withoutHooks: sessionView(session, shown, true, false), state: stateView(state, session, shown) },
+    // With Install hooks off, Claude cannot track a session; Codex needs no hooks.
+    conversation: { hooks: sessionView(session, shown, true, true), withoutHooks: sessionView(session, shown, true, session.provider !== 'claude'), state: stateView(state, session, shown) },
     history: {
       open: sessionOpen(session, HISTORY_PROVIDERS.view(session)),
       entries: historyView({ ...history, events: [started, ...history.events] }, T0, HISTORY_PROVIDERS).sections.flatMap((section) => section.entries.map(({ text, shortId, links }) => ({ text, shortId, links }))),

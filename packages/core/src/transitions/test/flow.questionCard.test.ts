@@ -97,19 +97,7 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     h.store.close();
   });
 
-  it('settles as before for a Claude background session, a standalone session, a report, an unassigned ticket, or a server that reads no cards', () => {
-    // A session Switchboard does not hold, such as one an earlier server ran in the background, has no conversation the view reads.
-    const background = harness({ codeMode: false });
-    const [triage] = background.poll(issue('7'));
-    background.triaged(triage, 'dev:read');
-    const start = background.act({ type: 'start', workItemId: 1 })[0] as Extract<FlowAction, { type: 'start-session' }>;
-    background.act({ type: 'session-started', sessionId: start.sessionId, nativeSessionId: null, shortId: 'abc12345' });
-    background.legacy(start.sessionId);
-    background.questionCards.add(start.sessionId);
-    background.act({ type: 'state-observed', sessionId: start.sessionId, state: 'idle', detail: null });
-    expect(background.status(1)).toBe('finished');
-    background.store.close();
-
+  it('settles as before for a standalone session, a report, an unassigned ticket, or a server that reads no cards', () => {
     // A standalone session stays open between turns and shows no question.
     const standalone = harness();
     const conversation = standalone.act({ type: 'new-session', repoRoot: 'D:/folder' })[0] as Extract<FlowAction, { type: 'start-session' }>;

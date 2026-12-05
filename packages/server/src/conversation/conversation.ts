@@ -141,19 +141,22 @@ export function stateView(state: ConversationState, session: Session | null, sho
   };
 }
 
-/** `session` as the page's composer and dropdown show it, from `shown`, its provider's view of it. */
-export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, hooks: boolean): Omit<SessionView, 'context'> {
+/**
+ * `session` as the page's composer and dropdown show it, from `shown`, its provider's view of it; `tracked`: the server follows its turns now, which
+ * its provider refuses interactive sessions without, as Claude while Install hooks is off.
+ */
+export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, tracked: boolean): Omit<SessionView, 'context'> {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
   // A message to an ended session may resume it first (PRD R107); an ended session the server attaches to resumes through its attach terminal.
   const resumable = shown.messageResumes;
-  const conversation = shown.noMessages !== null ? 'none' : (session.state === 'ended' && !resumable) || (shown.needsHooks && !hooks) ? 'read-only' : 'full';
+  const conversation = shown.noMessages !== null ? 'none' : (session.state === 'ended' && !resumable) || !tracked ? 'read-only' : 'full';
   const reason =
     shown.noMessages !== null
       ? shown.noMessages
       : session.state === 'ended' && !resumable
         ? // The page's Resume resumes a session the server attaches to (PRD R109); a session with nothing to attach to has nothing to resume.
-          shown.terminal === 'attach'
+          shown.console?.attach !== undefined
           ? 'The session has ended. Resume it to send a message.'
           : SESSION_ENDED
         : conversation === 'read-only'
@@ -185,7 +188,7 @@ function artifactChange(change: { artifact: Artifact } | { path: string; removed
 function limitOf(session: Session, shown: ProviderSessionView): { until: number; retry: boolean; throttle?: boolean } | null {
   const limit = session.rateLimit;
 
-  if (limit == null || !waitsOnLimit(session) || !shown.held) {
+  if (limit == null || !waitsOnLimit(session) || shown.noMessages !== null) {
     return null;
   }
 
@@ -268,7 +271,8 @@ export interface ConversationServiceDeps {
   transcriptReadBytes?: number;
   screen: ReadHeldScreen;
   input: HeldInput;
-  hooks(): boolean;
+  /** Whether the server follows the session's turns now; its provider refuses interactive sessions otherwise (`ProviderKind.interactiveRefusal`). */
+  tracked(session: Session): boolean;
   now(): number;
   /** Waits between screen reads while a message is typed; a timer by default. */
   sleep?(ms: number): Promise<void>;
@@ -562,9 +566,9 @@ export class ConversationService {
 
   #adapter(session: Session): ConversationAdapter | undefined { return this.#adapters.find(adapter => adapter.supports(session)); }
 
-  #view(session: Session, current: boolean, hooks: boolean): SessionView {
+  #view(session: Session, current: boolean): SessionView {
     const adapter = this.#adapter(session);
-    const view = { ...sessionView(session, this.deps.providerView(session), current, hooks), context: adapter?.context?.(session) ?? null };
+    const view = { ...sessionView(session, this.deps.providerView(session), current, this.deps.tracked(session)), context: adapter?.context?.(session) ?? null };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter?.requests === undefined) return view;
     return { ...view, requests: adapter.requests(session), reason: adapter.cannotSend(session) ?? view.reason };
@@ -652,7 +656,7 @@ export class ConversationService {
     const latest = item.sessions.at(-1);
     const session = item.status === 'done' || latest === undefined ? null : this.deps.store.sessions.session(latest.id);
 
-    if (session === null || sessionView(session, this.deps.providerView(session), true, this.deps.hooks()).conversation !== 'full') {
+    if (session === null || sessionView(session, this.deps.providerView(session), true, this.deps.tracked(session)).conversation !== 'full') {
       return 0;
     }
 
@@ -968,7 +972,7 @@ export class ConversationService {
 
     const all = this.deps.store.sessions.sessionsFor(item.id);
     const session = all.at(-1) ?? null;
-    const view = session === null ? null : this.#view(session, true, this.deps.hooks());
+    const view = session === null ? null : this.#view(session, true);
     const earlier = all.slice(0, -1).reverse().map((one) => sessionEntry(one, this.#sessionName(one), this.deps.providerView(one)));
 
     return {
@@ -1109,7 +1113,7 @@ export class ConversationService {
       return { refused: { status: 409, body: { error: 'Only a Code Mode session shows its prompts on the page.' } } };
     }
 
-    const view = sessionView(session, this.deps.providerView(session), true, this.deps.hooks());
+    const view = sessionView(session, this.deps.providerView(session), true, this.deps.tracked(session));
 
     if (view.state !== 'waiting' || view.waitingFor === null) {
       return { refused: { status: 409, body: { error: 'The session is not waiting on a prompt.' } } };
@@ -1447,7 +1451,7 @@ export class ConversationService {
       return { status: 409, body: { error: EARLIER_SESSION } };
     }
 
-    const view = this.#view(session, true, this.deps.hooks());
+    const view = this.#view(session, true);
 
     if (view.conversation !== 'full') {
       return { status: 409, body: { error: view.reason ?? SESSION_ENDED } };
@@ -1827,7 +1831,7 @@ export class ConversationService {
 
   /** The session a window shows, as it is sent: an earlier session the page chose is read-only, with no request to answer. */
   #shownView(scope: PageScope, session: Session): SessionView {
-    const view = this.#view(session, true, this.deps.hooks());
+    const view = this.#view(session, true);
 
     if (scope.earlier !== true) {
       return view;
@@ -1905,7 +1909,7 @@ export class ConversationService {
       return this.#outside(pageKey);
     }
 
-    const view = this.#view(session, true, this.deps.hooks());
+    const view = this.#view(session, true);
 
     if (view.conversation !== 'full') {
       return { status: 409, body: { error: view.reason ?? SESSION_ENDED } };
@@ -1955,7 +1959,7 @@ export class ConversationService {
       return SESSION_ENDED;
     }
 
-    const view = this.#view(session, true, this.deps.hooks());
+    const view = this.#view(session, true);
 
     if (view.conversation !== 'full') {
       return view.reason ?? SESSION_ENDED;

@@ -38,18 +38,20 @@ describe('sessions', () => {
     return { item, session };
   }
 
-  it('finishes the work item on a done report, and keeps the held session between turns until its idle end', () => {
+  it('finishes the work item on a done report, and asks once to release its session, which a new turn leaves pending', () => {
     const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
     const { item, session } = running(h, '1', 'dev:finish');
 
     expect(h.report(session, { kind: 'done' }).actions).toEqual([]);
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session', warning: null });
 
+    const release = { type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'release' };
+
     expect(h.act({ type: 'state-observed', sessionId: session, state: 'waiting', detail: null })).toEqual([]);
-    expect(h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null })).toEqual([]);
+    expect(h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null })).toEqual([release]);
     expect(h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null })).toEqual([]);
+    expect(h.store.sessions.session(session)).toMatchObject({ releasing: true, released: false });
     expect(h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null })).toEqual([]);
-    expect(h.act({ type: 'idle-release', sessionId: session })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'release' }]);
 
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
     expect(h.store.sessions.session(session)).toMatchObject({ state: 'ended', outcome: 'done', outcomeDetail: null, endedAt: T0 });

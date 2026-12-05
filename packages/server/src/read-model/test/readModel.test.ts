@@ -452,7 +452,9 @@ describe('readModel', () => {
   const cliResumed = (patch: Partial<WorkItemView['sessions'][number]>) => {
     const shown = session(patch);
 
-    return session({ ...patch, view: { ...shown.view, held: false, terminal: null, terminalFields: {} } });
+    const { console: _console, ...view } = shown.view;
+
+    return session({ ...patch, view: { ...view, noMessages: 'Not held.', noConsole: 'Not held.' } });
   };
 
   it("matches the recorded page rows, header, notices, held sessions and the extension's board cards", async () => {
@@ -522,7 +524,7 @@ describe('readModel held sessions (PRD R94)', () => {
         clients: 1,
         orphan: false,
         exited: false,
-        terminal: { provider: 'claude', sessionId: 's1', cwd: 'D:/git/widgets', args: ['attach', 's1'], name: `${base}-s1`, title: `Issue <7> · sb:${base}-s1`, handoff: null, active: false, codeMode: true },
+        terminal: { provider: 'claude', sessionId: 's1', cwd: 'D:/git/widgets', args: ['attach', 's1'], name: `${base}-s1`, title: `Issue <7> · sb:${base}-s1`, handoff: null, active: false },
       },
     ]);
     expect(view.notices.some((one) => one.id.startsWith('orphans:'))).toBe(false);
@@ -569,7 +571,7 @@ describe('CONTROL_GLYPHS', () => {
 describe('a row waiting on a usage limit (architecture.md § Rate limits)', () => {
   it('stays In progress on the agent\'s turn, with the Rate limited mark and when it resumes on line 3', () => {
     const resetsAt = NOW + 3_600_000;
-    const limited = row(item(1, { status: 'running', state: workState('2/5 finding defects', NOW), sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: 'five_hour', resetsAt, exact: true, cli: true, message: 'limit', since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: resetsAt + 180_000 } })] }));
+    const limited = row(item(1, { status: 'running', state: workState('2/5 finding defects', NOW), sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: 'five_hour', resetsAt, exact: true, cli: true, continues: 'Claude Code continues on its own', message: 'limit', since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: resetsAt + 180_000 } })] }));
 
     expect(limited).toMatchObject({ mark: { kind: 'limited', glyph: '\u{f700}', title: 'Usage limit' }, stripe: null });
     expect(limited.details[0]?.text).toMatch(/^Usage limit · resumes \d{1,2}:\d{2} [AP]M$/);

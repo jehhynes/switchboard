@@ -108,7 +108,7 @@ describe('a held session at a limit', () => {
 
     const actions = h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null });
 
-    expect(actions).toEqual([expect.objectContaining({ type: 'start-session', kind: 'task' })]);
+    expect(actions).toEqual([expect.objectContaining({ type: 'stop-session', sessionId: setup, reason: 'release' }), expect.objectContaining({ type: 'start-session', kind: 'task' })]);
     expect(h.store.sessions.session(setup)!.rateLimit).toBeNull();
   });
 
@@ -216,7 +216,7 @@ describe('a held session at a limit', () => {
 });
 
 describe('the end of a wait nothing will continue', () => {
-  it('stops waiting when the work item becomes done, so an app-server thread is released as before and a held session can idle out', () => {
+  it('stops waiting when the work item becomes done, so its app-server thread or held session is released', () => {
     const h = new Harness({ settings: { ...new Harness().settings, sessions: { ...new Harness().settings.sessions, provider: 'codex' } } });
     const action = h.act({ type: 'adhoc', prompt: 'Do work', repoRoot: 'D:/scratch', start: true })[0] as Extract<FlowAction, { type: 'start-session' }>;
 
@@ -229,26 +229,12 @@ describe('the end of a wait nothing will continue', () => {
     const id = heldTask(held);
 
     held.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
-    expect(held.act({ type: 'mark-done', workItemId: 1 })).toEqual([]);
+    expect(held.act({ type: 'mark-done', workItemId: 1 })).toEqual([expect.objectContaining({ type: 'stop-session', sessionId: id, reason: 'release' })]);
     expect(held.store.sessions.session(id)?.rateLimit).toBeNull();
-    expect(held.act({ type: 'idle-release', sessionId: id })).toEqual([expect.objectContaining({ type: 'stop-session', reason: 'release' })]);
   });
 });
 
 describe('a session outside the terminal holder at a limit (display only)', () => {
-  it("blocks the work item of a session Switchboard does not hold with the cause, keeping the limit for the row, and stops nothing", () => {
-    const h = new Harness();
-    const [triage] = h.poll(issue('7'));
-
-    h.triaged(triage, 'dev:question');
-    const id = h.legacy(h.started(h.act({ type: 'start', workItemId: 1 })[0]));
-    const actions = h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
-
-    expect(actions).toEqual([]);
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnAtLimit });
-    expect(h.store.sessions.session(id)!.rateLimit).toMatchObject({ resetsAt: RESET });
-  });
-
   it('blocks, not fails, a setup whose process ended at a limit, and Retry runs setup again', () => {
     const h = new Harness();
     const [triage] = h.poll(issue('15619'));
@@ -301,10 +287,10 @@ describe('a session outside the terminal holder at a limit (display only)', () =
     const [triage] = h.poll(issue('7'));
 
     h.triaged(triage, 'dev:question');
-    const id = h.legacy(h.started(h.act({ type: 'start', workItemId: 1 })[0]));
+    const id = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
 
-    h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnAtLimit });
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutApproval });
     h.act({ type: 'roster', sessions: [] });
     expect(h.send({ type: 'retry', workItemId: 1 }).refused).toBe('The work item has not failed.');
   });

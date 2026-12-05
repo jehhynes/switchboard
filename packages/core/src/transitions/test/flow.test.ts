@@ -395,8 +395,10 @@ describe('setup', () => {
     h.report(setup, { kind: 'done' });
     expect(h.status(1)).toBe('setup');
 
-    // The held setup session's turn end starts the task; the setup session keeps running until its idle end (PRD R95).
-    const task = only(h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null }), 'start-session');
+    // The held setup session's turn end starts the task and asks to release the setup session, which its provider ends once idle (PRD R95).
+    const [release, task] = h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null }) as [FlowAction, Extract<FlowAction, { type: 'start-session' }>];
+
+    expect(release).toMatchObject({ type: 'stop-session', sessionId: setup, reason: 'release' });
 
     expect(task).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets-wt/15619', prompt: '/sb-plan 15619', contract: CONTRACT(task.sessionId, FINISHING_REPORTS), name: 'switchboard · dev:develop · github 15619' });
     expect(h.status(1)).toBe('running');
@@ -437,7 +439,7 @@ describe('setup', () => {
 
     h.act({ type: 'state-observed', sessionId: setup, state: 'waiting', detail: null });
     tab('running');
-    expect(tab('idle')).toEqual([]);
+    expect(tab('idle')).toEqual([expect.objectContaining({ type: 'stop-session', sessionId: setup, reason: 'release' })]);
     expect(h.item(1)).toMatchObject({ status: 'setup' });
 
     tab('running');
@@ -445,6 +447,7 @@ describe('setup', () => {
     h.report(setup, { kind: 'done' });
     expect(h.status(1)).toBe('setup');
 
+    // The release asked at the first turn end is still pending.
     const task = only(tab('idle'), 'start-session');
     expect(task).toMatchObject({ kind: 'task', cwd: 'D:/wt/1', prompt: '/sb-plan 15619' });
     expect(h.store.sessions.session(setup)).toMatchObject({ state: 'idle', outcome: 'done' });

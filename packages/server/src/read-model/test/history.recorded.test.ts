@@ -250,7 +250,7 @@ function startHeld(run: Run, sessionId: string, shortId: string): void {
   run.send({ type: 'session-started', sessionId, nativeSessionId: `${sessionId}-native`, shortId, launchId: 'launch-1' });
 }
 
-const USAGE = { kind: 'usage' as const, window: 'five_hour', resetsAt: T0 + 3 * 60 * MINUTE, exact: true, cli: true, message: 'You have hit your limit' };
+const USAGE = { kind: 'usage' as const, window: 'five_hour', resetsAt: T0 + 3 * 60 * MINUTE, exact: true, cli: true, continues: 'Claude Code continues on its own', message: 'You have hit your limit' };
 
 /**
  * Operator commands and a held session's observations: Start with a playbook, guidance or an edited prompt, prompts and limits, a release

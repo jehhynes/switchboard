@@ -12,37 +12,34 @@ function session(patch: Partial<Session> = {}): Session {
 }
 
 describe("a Claude session's view (PRD R93, R95)", () => {
-  it('gives a held session its console, attach, resume by its Claude session ID and hooks, kept between turns', () => {
-    expect(claudeView(session())).toMatchObject({
-      displayId: 'native-1', held: true, keptBetweenTurns: true, console: CLAUDE_TERMINAL, terminal: 'attach', terminalFields: { codeMode: true },
-      resumeArgs: ['--resume', 'native-1'], needsHooks: true, noMessages: null, noConsole: null,
+  it('gives a held session its console with an attach, and takes messages in its terminal, not by resuming', () => {
+    expect(claudeView(session())).toEqual({
+      displayId: 'native-1', console: { ...CLAUDE_TERMINAL, attach: { mode: 'Code Mode' } }, messageResumes: false, waitsOn: null, pending: [], noMessages: null, noConsole: null,
     });
-    // A start that never got its ID has nothing to resume.
-    expect(claudeView(session({ nativeSessionId: null })).resumeArgs).toBeNull();
   });
 
-  it('names Code Mode only for a held session that runs in it (PRD R93)', () => {
-    expect(claudeView(session())).toMatchObject({ mode: 'Code Mode', attachMode: 'Code Mode' });
-    expect(claudeView(session({ withoutCodeMode: true }))).toMatchObject({ mode: null, attachMode: null });
+  it('names Code Mode in the attach only for a held session that runs in it (PRD R93)', () => {
+    expect(claudeView(session({ withoutCodeMode: true })).console?.attach).toEqual({ mode: null });
   });
 
-  it('gives a session Switchboard did not hold no console, terminal, resume or messages, ended or not, saying why', () => {
+  it('gives a session Switchboard did not hold no console or messages, ended or not, saying why', () => {
     for (const state of ['ended', 'idle'] as const) {
       const view = claudeView(session({ codeMode: false, launchId: null, state }));
 
-      expect(view).toMatchObject({ held: false, keptBetweenTurns: false, terminal: null, terminalFields: {}, resumeArgs: null, needsHooks: false, mode: null, noMessages: NOT_HELD, noConsole: NOT_HELD });
+      expect(view).toMatchObject({ noMessages: NOT_HELD, noConsole: NOT_HELD, pending: [] });
       expect(view).not.toHaveProperty('console');
     }
   });
 
   it('tells a start prompt and a permission prompt from a question, and says what each prompt asks in the mode it runs in (PRD R22, R41, R70)', () => {
     const waiting = (stateDetail: string | null, patch: Partial<Session> = {}) => claudeView(session({ state: 'waiting', stateDetail, ...patch }));
+    const prompt = (asks: string) => [{ shape: 'terminal-prompt', asks }];
 
-    expect(waiting(START_PROMPT)).toMatchObject({ waitsOn: 'start-prompt', asks: 'Claude asks before the Code Mode session starts, such as to trust the folder.' });
-    expect(waiting(START_PROMPT, { withoutCodeMode: true }).asks).toBe("Claude asks before the session starts, such as to approve the project's MCP servers.");
-    expect(waiting(PERMISSION_PROMPT)).toMatchObject({ waitsOn: 'permission', asks: 'Claude asks to approve a tool call in the Code Mode session.' });
-    expect(waiting(PERMISSION_PROMPT, { withoutCodeMode: true }).asks).toBe('Claude asks to approve a tool call.');
-    expect(waiting(null)).toMatchObject({ waitsOn: 'question', asks: null });
-    expect(claudeView(session({ stateDetail: PERMISSION_PROMPT }))).toMatchObject({ waitsOn: null, asks: null });
+    expect(waiting(START_PROMPT)).toMatchObject({ waitsOn: 'start-prompt', pending: prompt('Claude asks before the Code Mode session starts, such as to trust the folder.') });
+    expect(waiting(START_PROMPT, { withoutCodeMode: true }).pending).toEqual(prompt("Claude asks before the session starts, such as to approve the project's MCP servers."));
+    expect(waiting(PERMISSION_PROMPT)).toMatchObject({ waitsOn: 'permission', pending: prompt('Claude asks to approve a tool call in the Code Mode session.') });
+    expect(waiting(PERMISSION_PROMPT, { withoutCodeMode: true }).pending).toEqual(prompt('Claude asks to approve a tool call.'));
+    expect(waiting(null)).toMatchObject({ waitsOn: 'question', pending: [] });
+    expect(claudeView(session({ stateDetail: PERMISSION_PROMPT }))).toMatchObject({ waitsOn: null, pending: [] });
   });
 });

@@ -348,10 +348,10 @@ describe('createServerApp', () => {
     const run = { executable: '/opt/node/bin/node', args: [join(temp.home, '.switchboard', 'server.js'), 'attach', 'held-1'] };
 
     expect(await routeOf(app, '/holder/open')({ id: 'held-1', cwd: 'D:/forged', args: ['forged'] })).toEqual({ status: 200, body: { opening: true } });
-    expect(terminals).toEqual([expect.objectContaining({ sessionId: 'held-1', cwd: 'D:/scratch', codeMode: true, ...run })]);
+    expect(terminals).toEqual([expect.objectContaining({ sessionId: 'held-1', cwd: 'D:/scratch', ...run })]);
     // The page's Open in terminal opens the same, and fields of its own beside the ID change nothing.
     expect(await routeOf(app, HELD_OPEN.path)({ pageKey: 'page-1', id: 'held-1', cwd: 'D:/forged', args: ['forged'] })).toEqual({ status: 200, body: { opening: true } });
-    expect(terminals).toEqual([terminals[0], expect.objectContaining({ sessionId: 'held-1', cwd: 'D:/scratch', codeMode: true, ...run })]);
+    expect(terminals).toEqual([terminals[0], expect.objectContaining({ sessionId: 'held-1', cwd: 'D:/scratch', ...run })]);
     terminalError = 'Windows Terminal is unavailable.';
     expect(await routeOf(app, '/holder/open')({ id: 'held-1' })).toEqual({ status: 409, body: { error: 'The terminal did not start: Windows Terminal is unavailable.' } });
     expect(await routeOf(app, HELD_OPEN.path)({ pageKey: 'page-1', id: 'held-1' })).toEqual({ status: 409, body: { error: 'The terminal did not start: Windows Terminal is unavailable.' } });

@@ -40,10 +40,18 @@ describe('queueWaits', () => {
     return { h, first };
   }
 
+  /** The start among the actions, which also release the work item's earlier session `first`, now replaced (PRD R39). */
+  function startReplacing(actions: FlowAction[], first: string): Extract<FlowAction, { type: 'start-session' }> {
+    expect(actions).toHaveLength(2);
+    expect(actions).toContainEqual(expect.objectContaining({ type: 'stop-session', sessionId: first, reason: 'release' }));
+
+    return actions.find((action) => action.type === 'start-session') as Extract<FlowAction, { type: 'start-session' }>;
+  }
+
   it('starts an approved work item while its own earlier session stays open idle, and counts one slot for the work item', () => {
     const { h, first } = approvalKeptOpen('idle');
 
-    const next = only(h.act({ type: 'approve', workItemId: 1 }), 'start-session');
+    const next = startReplacing(h.act({ type: 'approve', workItemId: 1 }), first);
     expect(next).toMatchObject({ workItemId: 1, prompt: expect.stringContaining('/publish') });
     h.started(next, 'b7e2c4d1');
 
@@ -54,7 +62,7 @@ describe('queueWaits', () => {
 
   it('settles the approved work item by its latest session while the earlier one stays open idle', () => {
     const { h, first } = approvalKeptOpen('idle');
-    const second = h.started(h.act({ type: 'approve', workItemId: 1 })[0], 'b7e2c4d1');
+    const second = h.started(startReplacing(h.act({ type: 'approve', workItemId: 1 }), first), 'b7e2c4d1');
     const open = { sessionId: first, state: 'idle' as const, detail: null };
 
     h.act({ type: 'roster', sessions: [open], checked: [first, second] });
@@ -66,8 +74,8 @@ describe('queueWaits', () => {
   });
 
   it('runs the approved prompt again on Retry after the approved session fails to start, while the earlier one stays open idle', () => {
-    const { h } = approvalKeptOpen('idle');
-    const start = only(h.act({ type: 'approve', workItemId: 1 }), 'start-session');
+    const { h, first } = approvalKeptOpen('idle');
+    const start = startReplacing(h.act({ type: 'approve', workItemId: 1 }), first);
 
     h.act({ type: 'session-start-failed', sessionId: start.sessionId, message: 'x' });
     expect(h.status(1)).toBe('failed');
@@ -84,7 +92,7 @@ describe('queueWaits', () => {
     expect(h.status(1)).toBe('queued');
     expect(waitsOf(h, 1)).toEqual([{ kind: 'session', sessionId: first, shortId: 'a9d3f95b', ownItem: true, playbook: null }]);
 
-    const next = only(h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null }), 'start-session');
+    const next = startReplacing(h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null }), first);
     expect(next).toMatchObject({ workItemId: 1, prompt: expect.stringContaining('/publish') });
   });
 

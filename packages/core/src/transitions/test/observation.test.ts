@@ -1,17 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Session, WorkItem } from '../../model.js';
 import { adoptIdentity, idleRelease, limitFound, observeState, sessionEnded } from '../observation.js';
-import type { SessionHolding, StateRecords } from '../observation.js';
+import type { StateRecords } from '../observation.js';
 
 // The transitions run on records built here: no store, no settings, no harness.
 
 const NOW = 1_000_000_000;
 const MINUTE = 60_000;
 const CAUSE = 'The process that held the session stopped.';
-/** A session the server holds and keeps between turns, one it holds only for a turn, and one it does not hold. */
-const KEPT: SessionHolding = { held: true, keptBetweenTurns: true, needsHooks: true };
-const PER_TURN: SessionHolding = { held: true, keptBetweenTurns: false, needsHooks: false };
-const NOT_HELD: SessionHolding = { held: false, keptBetweenTurns: false, needsHooks: false };
 const USAGE = { kind: 'usage' as const, window: null, resetsAt: NOW + 60 * MINUTE, exact: true, cli: false, message: null };
 
 function session(patch: Partial<Session> = {}): Session {
@@ -29,12 +25,12 @@ function item(patch: Partial<WorkItem> = {}): WorkItem {
 }
 
 function records(patch: Partial<StateRecords> = {}): StateRecords {
-  return { session: session(), holding: KEPT, waitsOn: null, item: item(), approval: null, doneCheck: null, worktree: false, questionCard: () => false, ...patch };
+  return { session: session(), waitsOn: null, item: item(), approval: null, doneCheck: null, worktree: false, questionCard: () => false, ...patch };
 }
 
 describe('a held session whose process is gone (PRD R94)', () => {
   it('ends a session in a turn with the cause and blocks its work item with it', () => {
-    const steps = sessionEnded({ session: session(), holding: KEPT, item: item(), approval: null }, { type: 'session-ended', sessionId: 's1', cause: CAUSE }, NOW);
+    const steps = sessionEnded({ session: session(), item: item(), approval: null }, { type: 'session-ended', sessionId: 's1', cause: CAUSE }, NOW);
 
     expect(steps).toEqual([
       { type: 'session', sessionId: 's1', patch: { state: 'ended', stateAt: NOW, stateDetail: null, endedAt: NOW, released: true, releasing: false, question: null, outcome: 'failed', outcomeDetail: CAUSE } },
@@ -42,30 +38,29 @@ describe('a held session whose process is gone (PRD R94)', () => {
     ]);
   });
 
-  it('leaves a starting session to its start’s failure, keeps a finished turn’s work item, and leaves a session the server does not hold to its roster', () => {
+  it('leaves a starting session to its start’s failure and keeps a finished turn’s work item', () => {
     const event = { type: 'session-ended', sessionId: 's1', cause: CAUSE } as const;
 
-    expect(sessionEnded({ session: session({ state: 'starting' }), holding: KEPT, item: item(), approval: null }, event, NOW)).toEqual([]);
-    expect(sessionEnded({ session: session({ state: 'idle' }), holding: KEPT, item: item(), approval: null }, event, NOW)).toEqual([
+    expect(sessionEnded({ session: session({ state: 'starting' }), item: item(), approval: null }, event, NOW)).toEqual([]);
+    expect(sessionEnded({ session: session({ state: 'idle' }), item: item(), approval: null }, event, NOW)).toEqual([
       { type: 'session', sessionId: 's1', patch: { state: 'ended', stateAt: NOW, stateDetail: null, endedAt: NOW, released: true, releasing: false, question: null } },
     ]);
-    expect(sessionEnded({ session: session(), holding: NOT_HELD, item: item(), approval: null }, event, NOW)).toEqual([]);
   });
 });
 
 describe('the idle limit (PRD R95, R107)', () => {
-  it('releases a held session after its turn, and in a turn only when it needs hooks that are off', () => {
-    expect(idleRelease(session({ state: 'idle' }), PER_TURN, true)).toEqual([{ type: 'release', session: session({ state: 'idle' }) }]);
-    expect(idleRelease(session(), KEPT, true)).toEqual([]);
-    expect(idleRelease(session(), KEPT, false)).toEqual([{ type: 'release', session: session() }]);
-    expect(idleRelease(session(), PER_TURN, false)).toEqual([]);
+  it('releases a held session its provider reports idle past the limit', () => {
+    expect(idleRelease(session({ state: 'idle' }))).toEqual([{ type: 'release', session: session({ state: 'idle' }) }]);
+    expect(idleRelease(session())).toEqual([{ type: 'release', session: session() }]);
   });
 
-  it('keeps a session waiting on its usage limit, and one the server does not hold', () => {
+  it('keeps a session waiting on its usage limit, a starting one, an ended one and an unknown one', () => {
     const limited = session({ state: 'idle', rateLimit: { ...USAGE, since: NOW, at: NOW, launchId: null, attempts: 0, nextAt: NOW + 61 * MINUTE } });
 
-    expect(idleRelease(limited, KEPT, true)).toEqual([]);
-    expect(idleRelease(session({ state: 'idle' }), NOT_HELD, true)).toEqual([]);
+    expect(idleRelease(limited)).toEqual([]);
+    expect(idleRelease(session({ state: 'starting' }))).toEqual([]);
+    expect(idleRelease(session({ state: 'ended' }))).toEqual([]);
+    expect(idleRelease(null)).toEqual([]);
   });
 });
 
@@ -90,24 +85,16 @@ describe('identity changes (PRD R93, mechanics M73)', () => {
 });
 
 describe('turn ends and new turns of held sessions', () => {
-  it('cancels a pending end when a new turn starts only for a session the server keeps between turns (PRD R95)', () => {
-    const releasing = session({ state: 'idle', releasing: true });
-    const cancel = { type: 'session', sessionId: 's1', patch: { releasing: false } };
-
-    expect(observeState(records({ session: releasing, holding: KEPT }), 'running', null, null, NOW).steps).toContainEqual(cancel);
-    expect(observeState(records({ session: releasing, holding: PER_TURN }), 'running', null, null, NOW).steps).not.toContainEqual(cancel);
+  it('leaves a pending end to its provider when a new turn starts (PRD R95)', () => {
+    expect(observeState(records({ session: session({ state: 'idle', releasing: true }) }), 'running', null, null, NOW).steps).toEqual([
+      { type: 'session', sessionId: 's1', patch: { state: 'running', stateAt: NOW, stateDetail: null, endedAt: null, turnAt: NOW } },
+    ]);
   });
 
-  it("applies the end rule at a held session's turn end, and settles a session it does not hold that stopped at a limit as blocked", () => {
+  it("applies the end rule at a held session's turn end, and runs neither it nor the work item at a limit the session continues after", () => {
     const held = observeState(records(), 'idle', null, null, NOW).steps;
 
     expect(held.map((step) => step.type)).toEqual(['session', 'end-held', 'work']);
-    expect(observeState(records({ holding: NOT_HELD }), 'failed', 'rate_limit', USAGE, NOW).steps.at(-1)).toEqual({
-      type: 'work',
-      item: item(),
-      step: { type: 'status', patch: { status: 'blocked', error: 'The turn stopped at a usage limit. Open the session after the reset to continue it.' } },
-    });
-    // A held session continues after the reset, so neither its end rule nor its work item runs.
     expect(observeState(records(), 'failed', 'rate_limit', USAGE, NOW).steps.map((step) => step.type)).toEqual(['session']);
   });
 });
@@ -116,11 +103,10 @@ describe('a limit found after the turn ended (architecture.md § Rate limits)', 
   it("keeps the limit and runs a held session's settled work item again", () => {
     const ended = session({ state: 'idle', stateAt: NOW - MINUTE });
     const finished = item({ status: 'finished', statusAt: NOW - MINUTE });
-    const steps = limitFound(ended, KEPT, finished, USAGE, NOW);
+    const steps = limitFound(ended, finished, USAGE, NOW);
 
     expect(steps[0]).toMatchObject({ type: 'session', patch: { rateLimit: { resetsAt: USAGE.resetsAt, attempts: 0, at: NOW } } });
     expect(steps[1]).toEqual({ type: 'work', item: finished, step: { type: 'status', patch: { status: 'running', error: null } } });
-    expect(limitFound(ended, NOT_HELD, finished, USAGE, NOW)).toHaveLength(1);
-    expect(limitFound(session(), KEPT, finished, USAGE, NOW)).toEqual([]);
+    expect(limitFound(session(), finished, USAGE, NOW)).toEqual([]);
   });
 });

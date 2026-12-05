@@ -52,7 +52,6 @@
         "sessionId": "s1",
         "cwd": "D:/git/app",
         "provider": "claude",
-        "codeMode": true,
         "session": "s1",
         "workItemId": 1
       },
@@ -70,7 +69,6 @@
                 "sessionId": "s1",
                 "cwd": "D:/git/app",
                 "provider": "claude",
-                "codeMode": true,
                 "session": "s1",
                 "workItemId": 1
               }
@@ -133,7 +131,6 @@
         "sessionId": "s1",
         "cwd": "D:/git/app",
         "provider": "claude",
-        "codeMode": true,
         "session": "s1",
         "workItemId": 1
       },
@@ -204,7 +201,6 @@
         "sessionId": "s1",
         "cwd": "D:/git/app",
         "provider": "claude",
-        "codeMode": true,
         "session": "s1",
         "workItemId": 1
       },
@@ -222,7 +218,6 @@
                 "sessionId": "s1",
                 "cwd": "D:/git/app",
                 "provider": "claude",
-                "codeMode": true,
                 "session": "s1",
                 "workItemId": 1
               }
@@ -290,7 +285,6 @@
         "sessionId": "s1",
         "cwd": "D:/git/app",
         "provider": "claude",
-        "codeMode": true,
         "session": "s1",
         "workItemId": 1
       },
@@ -308,7 +302,6 @@
                 "sessionId": "s1",
                 "cwd": "D:/git/app",
                 "provider": "claude",
-                "codeMode": true,
                 "session": "s1",
                 "workItemId": 1
               }
@@ -376,7 +369,6 @@
         "sessionId": "s1",
         "cwd": "D:/git/app",
         "provider": "claude",
-        "codeMode": true,
         "session": "s1",
         "workItemId": 1
       },
@@ -394,7 +386,6 @@
                 "sessionId": "s1",
                 "cwd": "D:/git/app",
                 "provider": "claude",
-                "codeMode": true,
                 "session": "s1",
                 "workItemId": 1
               }
@@ -457,7 +448,6 @@
         "sessionId": "s1",
         "cwd": "D:/git/app",
         "provider": "claude",
-        "codeMode": true,
         "session": "s1",
         "workItemId": 1
       },
@@ -475,7 +465,6 @@
                 "sessionId": "s1",
                 "cwd": "D:/git/app",
                 "provider": "claude",
-                "codeMode": true,
                 "session": "s1",
                 "workItemId": 1
               }
@@ -538,7 +527,6 @@
         "sessionId": "s1",
         "cwd": "D:/git/app",
         "provider": "claude",
-        "codeMode": true,
         "session": "s1",
         "workItemId": 1
       },
@@ -556,7 +544,6 @@
                 "sessionId": "s1",
                 "cwd": "D:/git/app",
                 "provider": "claude",
-                "codeMode": true,
                 "session": "s1",
                 "workItemId": 1
               }
@@ -630,7 +617,6 @@
         "sessionId": "s1",
         "cwd": "D:/git/app",
         "provider": "claude",
-        "codeMode": true,
         "session": "s1",
         "workItemId": 1
       },
@@ -648,7 +634,6 @@
                 "sessionId": "s1",
                 "cwd": "D:/git/app",
                 "provider": "claude",
-                "codeMode": true,
                 "session": "s1",
                 "workItemId": 1
               }
@@ -711,7 +696,6 @@
         "sessionId": "s1",
         "cwd": "D:/git/app",
         "provider": "claude",
-        "codeMode": true,
         "session": "s1",
         "workItemId": 1
       },
@@ -729,7 +713,6 @@
                 "sessionId": "s1",
                 "cwd": "D:/git/app",
                 "provider": "claude",
-                "codeMode": true,
                 "session": "s1",
                 "workItemId": 1
               }

@@ -73,7 +73,8 @@ export class ClaudeSignals {
       void this.ports.readRoster();
     }
 
-    for (const session of this.ports.active().filter(claude)) {
+    // Only a held session's transcript is read: one an earlier server did not hold takes nothing from the flow.
+    for (const session of this.ports.active().filter((one) => claude(one) && one.codeMode === true)) {
       const observed = session.nativeSessionId === null ? null : (markers.get(session.nativeSessionId)?.observed ?? null);
 
       // A turn that ended waiting on a question card's answer reads idle from its marker until its next turn (PRD R103).

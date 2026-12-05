@@ -6,7 +6,7 @@ import type { Registry } from '../registry.js';
 import type { ReportTool } from '../reports/reports.js';
 import type { ProviderSettings } from '../providers/provider.js';
 import { status } from './observation.js';
-import type { SessionHolding, SessionStep } from './observation.js';
+import type { SessionStep } from './observation.js';
 
 /** A session's start as its provider reported it (ProviderKind.start, reconcile). */
 export type StartEvent =
@@ -25,7 +25,7 @@ export function isStartEvent(event: { type: string }): event is StartEvent {
 const patch = (item: WorkItem, fields: Partial<Omit<WorkItem, 'id'>>): SessionStep => ({ type: 'work', item, step: { type: 'patch', patch: fields } });
 
 /** The session runs: its state, and the work item's warning, error and guidance its start settled. `item` is its work item. */
-export function sessionStarted(session: Session, holding: SessionHolding, item: WorkItem, event: Extract<StartEvent, { type: 'session-started' }>, now: number): SessionStep[] {
+export function sessionStarted(session: Session, item: WorkItem, event: Extract<StartEvent, { type: 'session-started' }>, now: number): SessionStep[] {
   if (session.state !== 'starting') {
     return [];
   }
@@ -35,7 +35,7 @@ export function sessionStarted(session: Session, holding: SessionHolding, item: 
   const steps: SessionStep[] = [{ type: 'session', sessionId: session.id, patch: { nativeSessionId: event.nativeSessionId, shortId: event.shortId, ...state, stateAt: now, ...(event.launchId === undefined ? {} : { launchId: event.launchId }) } }];
 
   if (session.stateDetail !== null && item.warning === session.stateDetail) steps.push(patch(item, { warning: null }));
-  if ((holding.held && item.error !== null) || (session.stateDetail !== null && item.error === `Stop failed: ${session.stateDetail}`)) steps.push(patch(item, { error: null }));
+  if (item.error !== null) steps.push(patch(item, { error: null }));
 
   // The started task session's prompt holds the guidance (PRD R77).
   return session.kind === 'task' && item.guidance !== null ? [...steps, patch(item, { guidance: null })] : steps;

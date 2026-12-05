@@ -43,9 +43,6 @@ export interface SessionTerminal {
   title: string;
   handoff: { workItemId: number; sessionId: string } | null;
   active: boolean;
-  /** A Code Mode session's attach terminal (PRD R95); the server runs `server.js` with `sessions.nodePath`. */
-  codeMode?: true;
-  execution?: 'app-server';
   executable?: string;
 }
 
@@ -295,7 +292,7 @@ function heldRow(snapshot: Snapshot, one: HeldSession, now: number, windows: str
   const owner = one.workItemId === null ? undefined : snapshot.workItems.find((entry) => entry.id === one.workItemId);
   const session = owner?.sessions.find((entry) => entry.id === one.session);
   // Only a session the server attaches to has an attach command: `server.js attach` takes no session in its own terminal.
-  const terminal = owner === undefined || session === undefined || one.orphan || session.view.terminal !== 'attach' ? null : attachSessionTerminal(owner, session, windows);
+  const terminal = owner === undefined || session === undefined || one.orphan || session.view.console?.attach === undefined ? null : attachSessionTerminal(owner, session, windows);
 
   // The page names the work item by its key and title; `server.js holder list` keeps the key alone.
   return { session: one.session, item: owner === undefined ? item : `${item} · ${owner.ticket.title}`, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null, terminal };
@@ -453,7 +450,7 @@ function attachSessionTerminal(item: WorkItemView, session: WorkItemView['sessio
   const base = windowOf(own, windows)?.name ?? ticketKey(own.ticket).replace(/[^A-Za-z0-9._-]+/g, '-');
   const name = `${base}-${session.id}`.replace(/[^A-Za-z0-9._-]+/g, '-');
 
-  return { provider: session.provider, sessionId: session.id, cwd: session.cwd, args: ['attach', session.id], name, title: `${item.ticket.title} · sb:${name}`, handoff: null, active: false, ...(session.view.terminalFields as Pick<SessionTerminal, 'codeMode' | 'execution'>) };
+  return { provider: session.provider, sessionId: session.id, cwd: session.cwd, args: ['attach', session.id], name, title: `${item.ticket.title} · sb:${name}`, handoff: null, active: false };
 }
 
 /** Each group's glyph: bell, eye, play-circle, inbox, pass and clockface. */

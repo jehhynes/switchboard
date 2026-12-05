@@ -98,7 +98,7 @@ export class PageConsole {
     }
 
     this.#open.add(entry);
-    deliver('terminal', view?.console ?? { lightColors: { text: {}, background: {} } });
+    deliver('terminal', { lightColors: view?.console?.lightColors ?? { text: {}, background: {} } });
 
     if (closed) return entry;
     this.deps

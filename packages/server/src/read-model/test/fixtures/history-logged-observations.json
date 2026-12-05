@@ -122,7 +122,6 @@
                     "sessionId": "s1",
                     "cwd": "D:/git/app",
                     "provider": "claude",
-                    "codeMode": true,
                     "session": "s1",
                     "workItemId": 1
                   }
@@ -155,7 +154,6 @@
                     "sessionId": "s1",
                     "cwd": "D:/git/app",
                     "provider": "claude",
-                    "codeMode": true,
                     "session": "s1",
                     "workItemId": 1
                   }
@@ -188,7 +186,6 @@
                     "sessionId": "s1",
                     "cwd": "D:/git/app",
                     "provider": "claude",
-                    "codeMode": true,
                     "session": "s1",
                     "workItemId": 1
                   }
@@ -221,7 +218,6 @@
                     "sessionId": "s1",
                     "cwd": "D:/git/app",
                     "provider": "claude",
-                    "codeMode": true,
                     "session": "s1",
                     "workItemId": 1
                   }
@@ -254,7 +250,6 @@
                     "sessionId": "s1",
                     "cwd": "D:/git/app",
                     "provider": "claude",
-                    "codeMode": true,
                     "session": "s1",
                     "workItemId": 1
                   }
@@ -536,7 +531,6 @@
                     "sessionId": "s2",
                     "cwd": "D:/git/app",
                     "provider": "claude",
-                    "codeMode": true,
                     "session": "s2",
                     "workItemId": 2
                   }
@@ -569,7 +563,6 @@
                     "sessionId": "s2",
                     "cwd": "D:/git/app",
                     "provider": "claude",
-                    "codeMode": true,
                     "session": "s2",
                     "workItemId": 2
                   }
@@ -758,7 +751,6 @@
                     "sessionId": "s3",
                     "cwd": "D:/git/app",
                     "provider": "claude",
-                    "codeMode": true,
                     "session": "s3",
                     "workItemId": 3
                   }

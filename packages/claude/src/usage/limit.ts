@@ -4,6 +4,9 @@ import type { LimitReading } from '@switchboard/core';
 /** How much of a transcript's end is read for the current turn's limit lines (mechanics M100). */
 const TAIL_BYTES = 512 * 1024;
 
+/** Who continues a session whose usage limit Claude Code waits for itself, as the row and History say it. */
+export const CLI_CONTINUES = 'Claude Code continues on its own';
+
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 /** The offset of `zone` from UTC at `at`, in milliseconds, or null for a zone this runtime does not know. */
@@ -197,7 +200,7 @@ export function limitFromTranscript(lines: Line[], now: number): LimitReading | 
     return null;
   }
 
-  return { ...reading, cli, ...(reading.resetsAt === null && waitAt !== null ? { resetsAt: waitAt, exact: false } : {}) };
+  return { ...reading, cli, ...(cli ? { continues: CLI_CONTINUES } : {}), ...(reading.resetsAt === null && waitAt !== null ? { resetsAt: waitAt, exact: false } : {}) };
 }
 
 /** Reads the end of the transcript at `path` and its current turn's limit, or null when there is none or the file cannot be read. */

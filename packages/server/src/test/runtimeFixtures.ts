@@ -480,7 +480,7 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
     claudeConfig: join(home, '.claude.json'),
     screen: async () => null,
     input: { reserve: async () => ({ refused: 'unused' }), write: async () => ({ rev: 0 }), cannotType: () => null },
-    hooks: () => true,
+    tracked: () => true,
     now: () => T0,
     sleep: async (ms) => { sleeps.push(ms); await new Promise((resolve) => setImmediate(resolve)); },
     newId: () => String(sleeps.length),

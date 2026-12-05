@@ -3,7 +3,7 @@
 // (target-architecture.md § 4.3). An event without a recognized fact is worded by the fact its type records now (`loggedFact`), or else by the
 // switches below from its type and detail. Each change an event recorded is worded by `changeLines`, and each row an earlier
 // server logged by `loggedLines`.
-import type { Change, ConversationState, HistoryCategory, LoggedChange, HistoryEvent, HistoryFact, HistoryLine, PlainField, Session, ProviderSessionView, SessionObservation, SessionState, TicketHistory, WaitKind, WorkItemStatus } from '@switchboard/core';
+import type { Change, ConversationState, HistoryCategory, LoggedChange, HistoryEvent, HistoryFact, HistoryLine, LimitFact, PlainField, Session, ProviderSessionView, SessionObservation, SessionState, TicketHistory, WaitKind, WorkItemStatus } from '@switchboard/core';
 import { factLine, LOGGED_SERVER_FACTS } from '@switchboard/core/facts';
 import { builtInSource } from '@switchboard/core/builtInSources';
 import { adhocLabel, DONE_WORDS } from '@switchboard/core/group';
@@ -268,7 +268,7 @@ function loggedFact(event: HistoryEvent, detail: Record<string, unknown>, ticket
     case 'limit-found': {
       const limit = detail['limit'] as Record<string, unknown>;
 
-      return { type: 'limit-found', limit: { resetsAt: typeof limit['resetsAt'] === 'number' ? limit['resetsAt'] : null, cli: limit['cli'] === true } };
+      return { type: 'limit-found', limit: loggedLimit(limit) };
     }
     case 'limit-attempt':
       return { type: 'limit-attempted', attempt: detail['attempt'] as number, error: detail['error'] == null ? null : str(detail['error']) };
@@ -290,6 +290,11 @@ function loggedFact(event: HistoryEvent, detail: Record<string, unknown>, ticket
   }
 }
 
+/** A limit an earlier server logged with its event, as History keeps it. */
+function loggedLimit(limit: Record<string, unknown>): LimitFact {
+  return { resetsAt: typeof limit['resetsAt'] === 'number' ? limit['resetsAt'] : null, cli: limit['cli'] === true, ...(typeof limit['continues'] === 'string' ? { continues: limit['continues'] } : {}) };
+}
+
 /** What a marker or roster read logged before facts observed, from the entry's first change to a session; null for an entry with none. */
 function observedFact(from: 'marker' | 'roster', detail: Record<string, unknown>, session: EntrySession): HistoryFact | null {
   const { change, workItemId } = session;
@@ -307,7 +312,7 @@ function observedFact(from: 'marker' | 'roster', detail: Record<string, unknown>
     typeof retired === 'string' && typeof shortId === 'string'
       ? { sessionId: change.sessionId, workItemId, retired, shortId }
       : { sessionId: change.sessionId, workItemId, state: [(change.fields['state']?.[0] ?? state) as SessionState, state], ...(said === undefined ? {} : { detail: said }) };
-  const limit = from === 'marker' && reading !== null ? { resetsAt: typeof reading['resetsAt'] === 'number' ? reading['resetsAt'] : null, cli: reading['cli'] === true } : null;
+  const limit = from === 'marker' && reading !== null ? loggedLimit(reading) : null;
 
   return { type: 'observed', from, limit, sessions: [observed] };
 }
@@ -357,16 +362,16 @@ export interface HistoryProviders {
  * R95).
  */
 export function sessionOpen(session: Session, shown: ProviderSessionView): EntryLink['open'] | null {
-  if (shown.terminal === 'attach') {
-    return { type: 'open', sessionId: session.id, cwd: session.cwd, provider: session.provider, ...shown.terminalFields, session: session.id, workItemId: session.workItemId };
+  if (shown.console?.attach !== undefined) {
+    return { type: 'open', sessionId: session.id, cwd: session.cwd, provider: session.provider, session: session.id, workItemId: session.workItemId };
   }
 
   if (session.state !== 'starting' && session.state !== 'ended' && session.shortId !== null && (!session.released || session.releasing)) {
     return null;
   }
 
-  // Only a provider that resumes its sessions in its CLI opens one there.
-  return session.nativeSessionId === null || shown.resumeArgs === null ? null : { type: 'open', sessionId: session.nativeSessionId, cwd: session.cwd, provider: session.provider, session: session.id, workItemId: session.workItemId };
+  // A session Switchboard never held opens nowhere.
+  return session.nativeSessionId === null || shown.noMessages !== null ? null : { type: 'open', sessionId: session.nativeSessionId, cwd: session.cwd, provider: session.provider, session: session.id, workItemId: session.workItemId };
 }
 
 /** A link to open a reported URL or file. */
@@ -461,7 +466,7 @@ class Builder {
   /** ` in <mode>` for a session that runs in a mode, such as Code Mode; empty otherwise. */
   sessionMode(sessionId: string | null): string {
     const session = sessionId === null ? undefined : this.sessions.get(sessionId);
-    const mode = session === undefined ? null : this.providers.view(session).mode;
+    const mode = session === undefined ? null : (this.providers.view(session).console?.attach?.mode ?? null);
 
     return mode === null ? '' : ` in ${mode}`;
   }
@@ -471,13 +476,6 @@ class Builder {
     const session = this.sessions.get(sessionId);
 
     return session === undefined ? null : this.providers.view({ ...session, state: 'waiting', stateDetail: detail }).waitsOn;
-  }
-
-  /** Who continues the session after a usage limit its CLI waits for, in its provider's words. */
-  limitContinues(sessionId: string | null): string | null {
-    const session = sessionId === null ? undefined : this.sessions.get(sessionId);
-
-    return session === undefined ? null : this.providers.view(session).limitContinues;
   }
 
   /** `session abc12345`, or `the session` before it has a short ID. */
@@ -497,8 +495,10 @@ class Builder {
 
     const name = this.providers.label(session.provider);
 
-    return shown.terminal === 'attach'
-      ? [{ label: 'Open in terminal', icon: 'terminal', title: `Attach to ${shown.attachMode !== null ? `${shown.attachMode} ` : ''}${this.sessionName(sessionId)} in a terminal`, open }]
+    const attach = shown.console?.attach;
+
+    return attach !== undefined
+      ? [{ label: 'Open in terminal', icon: 'terminal', title: `Attach to ${attach.mode !== null ? `${attach.mode} ` : ''}${this.sessionName(sessionId)} in a terminal`, open }]
       : [{ label: `Open in ${name}`, icon: 'comment-discussion', title: `Open ${this.sessionName(sessionId)} in ${name}`, open }];
   }
 
@@ -888,8 +888,8 @@ class Builder {
       // Against the clock, as `timeText` words the times of events without a fact.
       now: Date.now(),
       reports: this.reports,
-      session: { name: this.sessionName(event.sessionId), mode: this.sessionMode(event.sessionId), limitContinues: this.limitContinues(event.sessionId) },
-      sessions: { name: (sessionId) => this.sessionName(sessionId), waitsOn: (sessionId, detail) => this.waitsOn(sessionId, detail), limitContinues: (sessionId) => this.limitContinues(sessionId) },
+      session: { name: this.sessionName(event.sessionId), mode: this.sessionMode(event.sessionId) },
+      sessions: { name: (sessionId) => this.sessionName(sessionId), waitsOn: (sessionId, detail) => this.waitsOn(sessionId, detail) },
       key: (ticket) => shownKey(ticket, undefined),
     });
 

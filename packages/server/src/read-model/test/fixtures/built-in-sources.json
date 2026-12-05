@@ -414,7 +414,6 @@
                     "sessionId": "s2",
                     "cwd": "D:/git/app",
                     "provider": "claude",
-                    "codeMode": true,
                     "session": "s2",
                     "workItemId": 3
                   }
@@ -605,7 +604,6 @@
                     "sessionId": "s3",
                     "cwd": "D:/git/app",
                     "provider": "claude",
-                    "codeMode": true,
                     "session": "s3",
                     "workItemId": 4
                   }

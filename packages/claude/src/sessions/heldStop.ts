@@ -65,7 +65,7 @@ export class ClaudeStop {
   }
 
   /**
-   * Whether a held session's release ends it now: not when a new turn cancelled it, and not while a terminal is attached, which defers it to a
+   * Whether a held session's release ends it now: not when it no longer waits to end, and not while a terminal is attached, which defers it to a
    * later roster read (PRD R95).
    */
   async #endsNow(action: StopAction): Promise<boolean> {
@@ -83,7 +83,7 @@ export class ClaudeStop {
     }
 
     const activity = (await this.ports.held.heldActivity?.(action.sessionId)) ?? { clients: 0, lastInputAt: null };
-    // A new turn during the read cancels the end.
+    // A stop or failed end during the read leaves nothing to end.
     const session = waiting();
 
     if (session === null) {

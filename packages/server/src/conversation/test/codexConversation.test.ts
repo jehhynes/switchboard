@@ -37,7 +37,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>) {
   let windows:Json[]=[];
   const runner={usageWindows:()=>windows,startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async()=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
   const frames:Json[]=[];const others:Json[]=[];const titles:string[]=[];let adapter:CodexConversationAdapter;
-  const service=declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve:async()=>{throw new Error('Codex must not reserve terminal input');},write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},hooks:()=>false,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>[adapter=new CodexConversationAdapter({store,sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)})]}));
+  const service=declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve:async()=>{throw new Error('Codex must not reserve terminal input');},write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},tracked:()=>true,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>[adapter=new CodexConversationAdapter({store,sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)})]}));
   service.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   service.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{service.stop();store.close();});
@@ -56,7 +56,7 @@ describe('Codex conversation adapter and shared service',()=>{
     const resume=vi.fn(async(sessionId:string)=>{if(refuse===null)p.store.sessions.updateSession(sessionId,{state:'idle',endedAt:null,released:false,launchId:'launch-2'});return refuse;});
     const p=setup(resume);await p.service.poll();
     p.store.sessions.updateSession('s1',{state:'ended',endedAt:1_000,released:true});
-    expect(sessionView(p.store.sessions.session('s1')!, sessionViewOf(BUILT_IN_PROVIDERS, p.store.sessions.session('s1')!),true,false)).toMatchObject({conversation:'full',reason:null,state:'ended'});
+    expect(sessionView(p.store.sessions.session('s1')!, sessionViewOf(BUILT_IN_PROVIDERS, p.store.sessions.session('s1')!),true,true)).toMatchObject({conversation:'full',reason:null,state:'ended'});
     const result=await sendVia(p.service, p.body);expect(result.status).toBe(200);
     const id=(result.body as {message:{id:string}}).message.id;
     await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',id,'hello',[],undefined,expect.any(Function)));
@@ -70,7 +70,7 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(p.frames.some(f=>f['type']==='message'&&(f['message'] as Json)['id']===gone&&(f['message'] as Json)['delivery']==='not-sent'&&(f['message'] as Json)['error']===refuse)).toBe(true);
     expect(p.runner.send).toHaveBeenCalledTimes(1);
     // A session that never got a thread ID has nothing to resume.
-    expect(sessionView({...p.store.sessions.session('s1')!,nativeSessionId:null}, sessionViewOf(BUILT_IN_PROVIDERS, {...p.store.sessions.session('s1')!,nativeSessionId:null}),true,false)).toMatchObject({conversation:'read-only',reason:'The session has ended.'});
+    expect(sessionView({...p.store.sessions.session('s1')!,nativeSessionId:null}, sessionViewOf(BUILT_IN_PROVIDERS, {...p.store.sessions.session('s1')!,nativeSessionId:null}),true,true)).toMatchObject({conversation:'read-only',reason:'The session has ended.'});
   });
   it('resumes an ended thread whose last follow failed, rather than refusing with that failure',async()=>{
     const resume=vi.fn(async(sessionId:string)=>{p.store.sessions.updateSession(sessionId,{state:'idle',endedAt:null,released:false,launchId:'launch-2'});return null;});
@@ -134,7 +134,7 @@ describe('Codex conversation adapter and shared service',()=>{
   });
   it('reads recorded native entries once, filters tool output, and scopes every event without Claude hooks or screens',async()=>{
     const p=setup();
-    expect(sessionView(p.store.sessions.session('s1')!, sessionViewOf(BUILT_IN_PROVIDERS, p.store.sessions.session('s1')!),true,false).conversation).toBe('full');
+    expect(sessionView(p.store.sessions.session('s1')!, sessionViewOf(BUILT_IN_PROVIDERS, p.store.sessions.session('s1')!),true,true).conversation).toBe('full');
     p.turns([{items:[(recorded.user['params'] as Json)['item'],(recorded.reply['params'] as Json)['item'],{type:'commandExecution',id:'tool-1',aggregatedOutput:'secret tool output'}]}]);
     await p.service.poll(); await p.service.poll();
     p.emit(recorded.reply);p.emit(recorded.reply);

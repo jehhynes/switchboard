@@ -34,19 +34,9 @@ export const providerSettings = (id: string) => PROVIDERS.find(([one]) => one ==
 /** A session of a stub provider: one the server holds and opens in its own terminal, which takes messages. */
 const stubView = (session: Session): ProviderSessionView => ({
   displayId: session.shortId,
-  held: true,
-  keptBetweenTurns: false,
-  terminal: 'native',
-  terminalFields: {},
-  resumeArgs: null,
   messageResumes: false,
-  stopsWhileActive: false,
-  needsHooks: false,
-  mode: null,
-  attachMode: null,
   waitsOn: session.state === 'waiting' ? 'question' : null,
-  asks: null,
-  limitContinues: null,
+  pending: [],
   noMessages: null,
   noConsole: null,
 });

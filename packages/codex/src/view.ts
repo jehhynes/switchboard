@@ -26,21 +26,12 @@ export function codexView(session: Session): ProviderSessionView {
   return {
     // A Codex session's short ID is its whole thread ID, so the page shows its last 8 characters.
     displayId: session.shortId === null ? null : session.shortId.slice(-8),
-    held: appServer,
-    keptBetweenTurns: false,
+    // Its terminal is Codex's own terminal app on the thread, which the page's Console shows.
     ...(thread ? { console: CODEX_TERMINAL } : {}),
-    terminal: thread ? 'native' : null,
-    terminalFields: thread ? { execution: 'app-server' } : {},
-    resumeArgs: !appServer || session.nativeSessionId === null ? null : ['resume', session.nativeSessionId],
     messageResumes: thread,
-    stopsWhileActive: thread,
-    needsHooks: false,
-    mode: null,
-    attachMode: null,
     waitsOn: session.state !== 'waiting' ? null : session.stateDetail === PERMISSION_PROMPT ? 'permission' : 'question',
     // The page's cards answer its approvals and questions (PRD R107).
-    asks: null,
-    limitContinues: null,
+    pending: [],
     noMessages: appServer ? null : NOT_THREAD,
     noConsole: thread ? null : appServer ? 'This Codex session has no thread yet, so it has no console.' : NOT_THREAD,
   };

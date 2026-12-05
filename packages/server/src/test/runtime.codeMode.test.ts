@@ -551,7 +551,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     runtime.stop();
   });
 
-  it('drops a deferred end once a new turn cancels it', async () => {
+  it('keeps a deferred end through a new turn, still deferring it while a terminal is attached', async () => {
     const codeMode = fakeRunner({ heldActivity: async () => ({ clients: 1, lastInputAt: null }) });
     const { runtime, activity, store, logs } = await twoSessions(codeMode);
 
@@ -565,7 +565,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     await runtime.readRoster();
     await activity.settled();
 
-    expect(store.sessions.session('s2')).toMatchObject({ state: 'running', releasing: false, released: false });
+    expect(store.sessions.session('s2')).toMatchObject({ state: 'running', releasing: true, released: false });
     expect(codeMode.stops).toEqual([]);
     expect(logs.filter((line) => line.startsWith('end of held session s2'))).toEqual(['end of held session s2 deferred: 1 terminal is attached']);
     runtime.stop();

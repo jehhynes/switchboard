@@ -11,31 +11,22 @@ export const PERMISSION_PROMPT = 'permission-prompt';
 export const NOT_HELD = 'Switchboard did not hold this session in its terminal holder, so it cannot reach it.';
 
 /**
- * A Claude session as the server shows it. Every session Switchboard starts is held in the terminal holder (PRD R93, R95); one an earlier server
- * did not hold shows in History and takes nothing here.
+ * A Claude session as the server shows it. Every session Switchboard starts is held in the terminal holder (PRD R93, R95), where Open in terminal
+ * attaches to it; one an earlier server did not hold shows in History and takes nothing here.
  */
 export function claudeView(session: Session): ProviderSessionView {
   const held = session.codeMode === true;
   // A held session runs without Code Mode when sessions.codeMode was off at its start (PRD R93).
   const mode = held && session.withoutCodeMode !== true ? 'Code Mode' : null;
   const waitsOn = waitOf(session);
+  const prompt = asks(waitsOn, mode);
 
   return {
     displayId: session.shortId,
-    held,
-    keptBetweenTurns: held,
-    ...(held ? { console: CLAUDE_TERMINAL } : {}),
-    terminal: held ? 'attach' : null,
-    terminalFields: held ? { codeMode: true } : {},
-    resumeArgs: !held || session.nativeSessionId === null ? null : ['--resume', session.nativeSessionId],
+    ...(held ? { console: { ...CLAUDE_TERMINAL, attach: { mode } } } : {}),
     messageResumes: false,
-    stopsWhileActive: false,
-    needsHooks: held,
-    mode,
-    attachMode: mode,
     waitsOn,
-    asks: asks(waitsOn, mode),
-    limitContinues: 'Claude Code continues on its own',
+    pending: prompt === null ? [] : [{ shape: 'terminal-prompt', asks: prompt }],
     noMessages: held ? null : NOT_HELD,
     noConsole: held ? null : NOT_HELD,
   };

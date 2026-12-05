@@ -92,7 +92,7 @@ export function isStoppableSession(session: ShownSession | null): session is Sho
  * any wait of a session the server holds (PRD R95).
  */
 export function waitsInTerminal(session: ShownSession | null): boolean {
-  return session?.view.waitsOn === 'start-prompt' || session?.view.waitsOn === 'permission' || (session?.view.held === true && session.state === 'waiting');
+  return session?.view.waitsOn === 'start-prompt' || session?.view.waitsOn === 'permission' || (session?.view.noMessages === null && session.state === 'waiting');
 }
 
 /** Character caps for the texts sessions report; the contract asks for less, and a longer text is cut here with its whole in the tooltip. */
@@ -343,7 +343,7 @@ export function shownNumber(ticket: { source: string; sourceKey: string; repoRoo
 /** The prompt a session waits on in its terminal before it starts (PRD R41), or a held session's permission prompt there (PRD R70), for line 3. */
 export function startPromptText(item: WorkItemView): { text: string; title: string }[] {
   const session = activeSession(item);
-  const asks = session?.view.asks ?? null;
+  const asks = session?.view.pending.find((one) => one.shape === 'terminal-prompt')?.asks ?? null;
 
   if (session === null || asks === null) {
     return [];
@@ -401,19 +401,12 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
     return [];
   }
 
-  const held = session.view.held;
   const lines = [limit.message ?? (limit.kind === 'throttle' ? 'The provider is limiting requests.' : 'The session stopped at a usage limit.')];
 
-  // A session outside the holder or app-server is released after its turn, so its blocked work item shows the reset until it passes; one nothing
-  // can resume, such as one an earlier server ran outside the holder, has nothing to continue.
-  if (!held) {
-    if (session.kind !== 'setup' && session.view.resumeArgs === null) {
-      return [];
-    }
-
-    const next = session.kind === 'setup' ? 'Retry setup after the reset.' : 'Open the session after the reset to continue it.';
-
-    return limit.resetsAt === null || limit.resetsAt <= now || item.status !== 'blocked' ? [] : [{ text: `${limitWord(limit)} · resets ${limitTime(limit.resetsAt, now)}`, title: [...lines, next].join('\n') }];
+  // A session Switchboard does not hold, such as one an earlier server ran outside the holder, has nothing to continue; its blocked setup shows the
+  // reset until it passes, for Retry.
+  if (session.view.noMessages !== null) {
+    return session.kind !== 'setup' || limit.resetsAt === null || limit.resetsAt <= now || item.status !== 'blocked' ? [] : [{ text: `${limitWord(limit)} · resets ${limitTime(limit.resetsAt, now)}`, title: [...lines, 'Retry setup after the reset.'].join('\n') }];
   }
 
   if (!waitsOnLimit(session)) {
@@ -422,8 +415,8 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
 
   const attempts = limit.attempts === 0 ? [] : [`Switchboard sent continue ${limit.attempts} ${limit.attempts === 1 ? 'time' : 'times'}.`];
 
-  if (limit.cli && session.view.limitContinues !== null && limit.resetsAt !== null && limit.attempts === 0) {
-    return [{ text: `${limitWord(limit)} · resumes ${limitTime(limit.resetsAt, now)}`, title: [...lines, `${session.view.limitContinues} after the reset; Switchboard continues it at ${limitTime(limit.nextAt, now)} if it has not.`].join('\n') }];
+  if (limit.cli && limit.continues !== undefined && limit.resetsAt !== null && limit.attempts === 0) {
+    return [{ text: `${limitWord(limit)} · resumes ${limitTime(limit.resetsAt, now)}`, title: [...lines, `${limit.continues} after the reset; Switchboard continues it at ${limitTime(limit.nextAt, now)} if it has not.`].join('\n') }];
   }
 
   const verb = limit.resetsAt === null || limit.attempts > 0 ? 'retries' : 'resumes';

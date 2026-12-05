@@ -111,8 +111,8 @@ describe('limits and the one-session-in-a-turn rule', () => {
 
     h.report(setup, { kind: 'worktree', path: 'D:/wt/1', branch: null });
     h.report(setup, { kind: 'done' });
-    const task = only(h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null }), 'start-session');
-    expect(task).toMatchObject({ workItemId: 1, kind: 'task' });
+    const actions = h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null });
+    expect(actions).toEqual([expect.objectContaining({ type: 'stop-session', sessionId: setup, reason: 'release' }), expect.objectContaining({ type: 'start-session', workItemId: 1, kind: 'task' })]);
     expect(h.status(2)).toBe('queued');
   });
 

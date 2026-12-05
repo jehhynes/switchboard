@@ -19,9 +19,10 @@ import { keptWhenDone, returnsToApproval } from './approval.js';
 import type { ApproveEvent } from './approval.js';
 import type { CommandFact } from './commandHistory.js';
 import type { HistoryFact, RecordFact } from './facts.js';
+import { limitFact } from './sessionHistory.js';
 import type { SessionFact } from './sessionHistory.js';
-import { holdingOf, LIMIT_GAVE_UP, LIMIT_SKIPPED, SETUP_WITHOUT_WORKTREE, TURN_AT_LIMIT, TURN_ENDED } from './observation.js';
-import type { FlowView, ObservationEvent, SessionHolding } from './observation.js';
+import { LIMIT_GAVE_UP, LIMIT_SKIPPED, SETUP_WITHOUT_WORKTREE, TURN_ENDED } from './observation.js';
+import type { FlowView, ObservationEvent } from './observation.js';
 import { isStartEvent, launchOptions, sessionReports, templateValues } from './sessionStart.js';
 import type { StartEvent } from './sessionStart.js';
 import { applyLimitsDue, applyObservation, applyStart } from './observationStore.js';
@@ -51,7 +52,6 @@ export const MESSAGES = {
   stopped: 'Stopped by you.',
   setupWithoutWorktree: SETUP_WITHOUT_WORKTREE,
   setupAtLimit: SETUP_AT_LIMIT,
-  turnAtLimit: TURN_AT_LIMIT,
   limitSkipped: LIMIT_SKIPPED,
   limitGaveUp: LIMIT_GAVE_UP,
   turnEnded: 'The session finished its turn without reporting done.',
@@ -290,7 +290,7 @@ function factOf(store: Store, event: FlowEvent): HistoryFact | null {
     case 'stop-failed':
       return { type: 'stop-failed', reason: event.reason, message: event.message };
     case 'limit-found':
-      return { type: 'limit-found', limit: { resetsAt: event.limit.resetsAt, cli: event.limit.cli } };
+      return { type: 'limit-found', limit: limitFact(event.limit) };
     case 'limit-attempt':
       return { type: 'limit-attempted', attempt: (store.sessions.session(event.sessionId)?.rateLimit?.attempts ?? 0) + 1, error: event.error };
     case 'handled':
@@ -773,7 +773,7 @@ class Flow {
 
   /** A session observation or start, with the History fact of what it changed. */
   private observation(event: ObservationEvent | StartEvent): void {
-    const context = { view: this.context.view, questionCard: (sessionId: string) => this.context.questionCard?.(sessionId) === true, installHooks: this.context.settings.sessions.installHooks };
+    const context = { view: this.context.view, questionCard: (sessionId: string) => this.context.questionCard?.(sessionId) === true };
     const result = isStartEvent(event) ? applyStart(this.store, context, this.writes, event, this.now) : applyObservation(this.store, context, this.writes, event, this.now);
 
     if ('refused' in result) {
@@ -781,11 +781,6 @@ class Flow {
     }
 
     this.fact = result.fact ?? this.fact;
-  }
-
-  /** How the session's provider holds its process while it runs. */
-  private holding(session: Session): SessionHolding {
-    return holdingOf(this.context.view, session);
   }
 
   /** Settles a done report the first read could not confirm: blocked when the ticket is still assigned, else done (PRD R10). */
@@ -879,8 +874,8 @@ class Flow {
   }
 
   /**
-   * A Codex app-server thread whose turn has ended releases its subscription when it is a setup session, its work item is done, or a newer session
-   * of its work item has started (PRD R39). A held Code Mode session keeps running between turns; only Stop, Delete and the idle limit end it (PRD R95).
+   * A session whose turn has ended is released when it is a setup session, its work item is done, or a newer session of its work item has started
+   * (PRD R39). Its provider decides when the release ends it: a Codex thread at once, a held Claude session once it is idle past the limit (PRD R95).
    */
   private endHeld(session: Session): void {
     const item = this.store.work.workItem(session.workItemId);
@@ -895,7 +890,7 @@ class Flow {
       session = { ...session, rateLimit: null };
     }
 
-    if (this.holding(session).keptBetweenTurns || session.released || session.releasing || waitsOnLimit(session)) {
+    if (session.released || session.releasing || waitsOnLimit(session)) {
       return;
     }
 
@@ -904,10 +899,10 @@ class Flow {
     }
   }
 
-  /** Applies the end rule to the work item's held Code Mode sessions whose turn has ended, as when it becomes done or a newer session starts. */
+  /** Applies the end rule to the work item's live sessions whose turn has ended, as when it becomes done or a newer session starts. */
   private endHeldSessions(workItemId: number): void {
     for (const session of this.store.sessions.sessionsFor(workItemId)) {
-      if (this.holding(session).held && TURN_ENDED.includes(session.state)) {
+      if (TURN_ENDED.includes(session.state) && this.context.stopTarget(session) !== null) {
         this.endHeld(session);
       }
     }
@@ -925,7 +920,7 @@ class Flow {
     if (sessionId !== null && sessionId !== session?.id) {
       const older = this.store.sessions.session(sessionId);
 
-      if (older === null || older.workItemId !== item.id || !this.holding(older).keptBetweenTurns || older.state === 'ended') {
+      if (older === null || older.workItemId !== item.id || older.state === 'ended' || this.context.stopTarget(older) === null) {
         throw new Refusal(`Session ${sessionId} is not a running held session of the work item.`);
       }
 
@@ -999,7 +994,7 @@ class Flow {
     const session = this.session(sessionId);
 
     // A late failure of a second end of a held session that has ended says nothing about it.
-    if (this.holding(session).keptBetweenTurns && session.state === 'ended' && !leftovers) {
+    if (session.state === 'ended' && !leftovers) {
       return;
     }
     const item = retiredStop(session, shortId) ? null : this.latest(session);
@@ -1009,7 +1004,7 @@ class Flow {
     }
 
     // A held session whose end failed is still held, so a later turn end or the idle limit can end it.
-    if (this.holding(session).held && reason === 'release') {
+    if (reason === 'release') {
       this.store.sessions.updateSession(sessionId, { releasing: false });
     }
   }

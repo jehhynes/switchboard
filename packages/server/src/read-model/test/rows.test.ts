@@ -3,7 +3,6 @@ import { PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
 import { PERMISSION_PROMPT as CODEX_APPROVAL } from '@switchboard/codex';
 import { groupOf } from '@switchboard/core/group';
 import { SETUP_AT_LIMIT } from '@switchboard/core/limit';
-import { sessionViewOf } from '@switchboard/core';
 import {
   clockOf,
   listGroups,
@@ -541,11 +540,8 @@ describe('errorNotices and setupNotices', () => {
 });
 
 describe('limitTexts (architecture.md § Rate limits)', () => {
-  /** The view of a provider's session it resumes in its CLI but does not hold, such as a plugin provider's. */
-  const resumable = { ...sessionViewOf([], session({ provider: 'acme' })), resumeArgs: ['--resume'] };
-
   const RESET = NOW + 2 * 3_600_000;
-  const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: RESET, exact: true, cli: true, message: "You've hit your 5-hour limit · resets 2:00pm (America/New_York)", since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: RESET + 180_000 };
+  const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: RESET, exact: true, cli: true, continues: 'Claude Code continues on its own', message: "You've hit your 5-hour limit · resets 2:00pm (America/New_York)", since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: RESET + 180_000 };
   const time = (at: number) => limitTime(at, NOW);
 
   it("shows the reset Claude Code waits for itself, with Switchboard's own attempt in the tooltip", () => {
@@ -557,8 +553,8 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
   it("shows the server's next attempt: resumes before the first, retries after one or without a reset time", () => {
     const held = (patch: object) => limitTexts(item(1, { status: 'running', sessions: [session({ provider: 'codex', execution: 'app-server', state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...limit, ...patch } })] }), NOW)[0]!.text;
 
-    expect(held({ cli: false, nextAt: RESET + 60_000 })).toBe(`Usage limit · resumes ${time(RESET + 60_000)}`);
-    expect(held({ cli: false, resetsAt: null, nextAt: NOW + 300_000 })).toBe(`Usage limit · retries ${time(NOW + 300_000)}`);
+    expect(held({ cli: false, continues: undefined, nextAt: RESET + 60_000 })).toBe(`Usage limit · resumes ${time(RESET + 60_000)}`);
+    expect(held({ cli: false, continues: undefined, resetsAt: null, nextAt: NOW + 300_000 })).toBe(`Usage limit · retries ${time(NOW + 300_000)}`);
     expect(held({ attempts: 2, nextAt: NOW + 600_000 })).toBe(`Usage limit · retries ${time(NOW + 600_000)}`);
   });
 
@@ -566,14 +562,15 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
     const shown = (kind: 'usage' | 'throttle', status: 'running' | 'blocked', patch: object) => limitTexts(item(1, { status, sessions: [session({ state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...limit, kind }, ...patch })] }), NOW)[0]!.text;
 
     expect(shown('throttle', 'running', { codeMode: true })).toBe(`Rate limited · resumes ${time(RESET)}`);
-    expect(shown('throttle', 'blocked', { view: resumable })).toBe(`Rate limited · resets ${time(RESET)}`);
-    expect(shown('usage', 'blocked', { view: resumable })).toBe(`Usage limit · resets ${time(RESET)}`);
+    expect(shown('usage', 'running', { codeMode: true })).toBe(`Usage limit · resumes ${time(RESET)}`);
+    expect(shown('throttle', 'blocked', { kind: 'setup' })).toBe(`Rate limited · resets ${time(RESET)}`);
+    expect(shown('usage', 'blocked', { kind: 'setup' })).toBe(`Usage limit · resets ${time(RESET)}`);
   });
 
-  it('shows when a session outside the holder or app-server can be continued, and nothing once a turn runs, without a limit, or when nothing can resume it', () => {
-    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'failed', stateDetail: 'rate_limit', rateLimit: limit, view: resumable })] }), NOW)[0]?.text).toBe(`Usage limit · resets ${time(RESET)}`);
-    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'ended', released: true, rateLimit: limit, view: resumable })] }), NOW)[0]?.text).toBe(`Usage limit · resets ${time(RESET)}`);
-    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'ended', released: true, rateLimit: limit, view: resumable })] }), RESET)).toEqual([]);
+  it('shows the reset of a blocked setup outside the holder until it passes, and nothing once a turn runs, without a limit, or when nothing can resume it', () => {
+    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ kind: 'setup', state: 'ended', released: true, rateLimit: limit })] }), NOW)[0]?.text).toBe(`Usage limit · resets ${time(RESET)}`);
+    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ kind: 'setup', state: 'ended', released: true, rateLimit: limit })] }), RESET)).toEqual([]);
+    expect(limitTexts(item(1, { status: 'running', sessions: [session({ kind: 'setup', state: 'running', rateLimit: limit })] }), NOW)).toEqual([]);
     // Sessions an earlier server ran outside the holder or as codex exec cannot be resumed, so they have nothing to continue.
     expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'ended', released: true, rateLimit: limit })] }), NOW)).toEqual([]);
     expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended', released: true, rateLimit: limit })] }), NOW)).toEqual([]);

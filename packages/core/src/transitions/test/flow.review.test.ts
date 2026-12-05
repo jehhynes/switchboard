@@ -63,7 +63,7 @@ describe('readyAt (PRD R27)', () => {
     expect(h.item(1).readyAt).toBe(T0 + HOUR);
 
     h.now = T0 + 3 * HOUR;
-    const approved = h.started(h.act({ type: 'approve', workItemId: 1 })[0]);
+    const approved = h.started(h.act({ type: 'approve', workItemId: 1 }).find((action) => action.type === 'start-session'));
     expect(h.item(1)).toMatchObject({ status: 'running', readyAt: T0 + HOUR });
     h.act({ type: 'stop', workItemId: 1 });
     h.act({ type: 'stop-succeeded', sessionId: approved, reason: 'operator' });

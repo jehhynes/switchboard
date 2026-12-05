@@ -70,13 +70,27 @@ export interface TerminalColorMap {
   background: Readonly<Record<string, string>>;
 }
 
-/** Data the page uses to draw a session's terminal without running provider code. */
+/** How a session's terminal looks and is reached, which the page and the server use without running provider code. */
 export interface TerminalDescriptor {
   lightColors: TerminalColorMap;
+  /**
+   * Open in terminal attaches to the session through the server's attach client, by its Switchboard session ID, in every state (PRD R95), and its
+   * tooltips and History name `mode`, such as `Code Mode`, or no mode; absent when its terminal is its CLI's own.
+   */
+  attach?: { mode: string | null };
 }
 
 /** What a waiting session waits on: a prompt before it starts (PRD R41), a permission prompt or the operator's answer (PRD R70). */
 export type WaitKind = 'start-prompt' | 'permission' | 'question';
+
+/** A prompt the session waits on in its terminal, which the operator answers there (PRD R41, R70): who asks what, for the row's tooltip. */
+export interface TerminalPrompt {
+  shape: 'terminal-prompt';
+  asks: string;
+}
+
+/** What a session waits on the operator to answer; a provider's questions and approvals of its own protocol reach the page as conversation cards. */
+export type PendingInteraction = TerminalPrompt;
 
 /**
  * What the server shows and offers for a session that only its provider knows, from the stored session alone: rows, the read model, the console,
@@ -85,44 +99,18 @@ export type WaitKind = 'start-prompt' | 'permission' | 'question';
 export interface ProviderSessionView {
   /** Its short ID as the page shows it. */
   displayId: string | null;
-  /** The console terminal’s appearance, supplied by its provider. */
+  /** Its console terminal, as its provider draws and reaches it; absent without one. */
   console?: TerminalDescriptor;
-  /**
-   * The server holds its process, or holds it again once a resume starts: its waits are answered in its terminal, Switchboard continues it after a
-   * limit, and the page's composer works with it (PRD R95, R107, R111).
-   */
-  held: boolean;
-  /** The server keeps its process between turns until Stop, Delete or the idle limit ends it, rather than releasing it once it is no longer needed (PRD R39, R95). */
-  keptBetweenTurns: boolean;
-  /**
-   * How Open in terminal reaches it through the server (PRD R28, R95): `attach`, the server's attach terminal by its Switchboard session ID, in every
-   * state; `native`, its own terminal on its native ID, which the server runs; null for neither.
-   */
-  terminal: 'attach' | 'native' | null;
-  /** The fields the messages that open its terminal carry, which the terminal they start reads. */
-  terminalFields: Readonly<Record<string, string | boolean>>;
-  /** Its CLI's arguments that resume it by its native ID; null without one. */
-  resumeArgs: readonly string[] | null;
   /** A message sent to it once it has ended resumes it first (PRD R107). */
   messageResumes: boolean;
-  /** Stop session ends it in every active state, starting and released included, not only while it runs in the background. */
-  stopsWhileActive: boolean;
-  /** The server follows its turns through hooks, so its composer is read-only while Install hooks is off. */
-  needsHooks: boolean;
-  /** The mode it runs in, which tooltips name, such as `Code Mode`; null for none. */
-  mode: string | null;
-  /** The mode Open in terminal's tooltips name for the session it attaches to; null to name none. */
-  attachMode: string | null;
   /** What it waits on while `waiting`; null in any other state. */
   waitsOn: WaitKind | null;
-  /** Who asks what, for the tooltip of a start or permission prompt it waits on in its terminal; null while it waits on none there. */
-  asks: string | null;
+  /** What it waits on the operator to answer now. */
+  pending: readonly PendingInteraction[];
   /**
-   * Who continues it once a usage limit its CLI waits for resets (`LimitReading.cli`), for the row and History, such as `Claude Code continues on its
-   * own`; null when only Switchboard continues it.
+   * Why the page never sends it a message, such as one Switchboard never held; null for a session Switchboard holds, which it types into, stops
+   * in every active state and continues after a usage limit (PRD R95, R107, R111).
    */
-  limitContinues: string | null;
-  /** Why the page never sends it a message, such as one Switchboard never held; null for a held session. */
   noMessages: string | null;
   /** Why the page has no console for it; null when it has one. */
   noConsole: string | null;
@@ -155,7 +143,7 @@ export function sessionViewOf(providers: ProviderDeclarations, session: Session)
 
   const unknown = `Switchboard has no provider ${session.provider}, so this session takes no messages here.`;
 
-  return { displayId: session.shortId, held: false, keptBetweenTurns: false, terminal: null, terminalFields: {}, resumeArgs: null, messageResumes: false, stopsWhileActive: false, needsHooks: false, mode: null, attachMode: null, waitsOn: session.state === 'waiting' ? 'question' : null, asks: null, limitContinues: null, noMessages: unknown, noConsole: `Switchboard has no provider ${session.provider}, so this session has no console here.` };
+  return { displayId: session.shortId, messageResumes: false, waitsOn: session.state === 'waiting' ? 'question' : null, pending: [], noMessages: unknown, noConsole: `Switchboard has no provider ${session.provider}, so this session has no console here.` };
 }
 
 /** Why a message or resume cannot reach a session (architecture.md § Typing a message). */

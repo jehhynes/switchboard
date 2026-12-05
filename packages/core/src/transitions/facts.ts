@@ -16,7 +16,7 @@ import type { ReportFact, ReportTool } from '../reports/reports.js';
 import { observedLine, sessionLine } from './sessionHistory.js';
 export { limitText } from './sessionHistory.js';
 import type { ObservedFact, ObservedSessions, SessionFact, SessionNames } from './sessionHistory.js';
-export type { SessionObservation } from './sessionHistory.js';
+export type { LimitFact, SessionObservation } from './sessionHistory.js';
 import { triageLine } from './triage.js';
 import type { TriageFact } from './triage.js';
 

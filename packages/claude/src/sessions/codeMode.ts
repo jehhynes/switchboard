@@ -614,7 +614,15 @@ export class CodeModeRunner implements SessionRunner {
       observed.push({ sessionId: session.id, ...(state ?? { state: session.state === 'starting' || session.state === 'ended' ? 'running' : session.state, detail: session.stateDetail }), ...tree });
     }
 
-    return { sessions: observed, identities, idle, idleSince: idleSinces };
+    // The idle limit ends a session after its turn; with hooks off no marker says whether a turn runs, so it ends one in any state (PRD R95). The
+    // turn end must be one the flow has applied, since a limit it reads first keeps the session, and one this read moved to a new ID waits for the
+    // next read, whose state is the new ID's.
+    const tracked = this.deps.hooks();
+    const ended = (state: string | undefined) => state === 'idle' || state === 'failed';
+    const turnEnded = (sessionId: string) =>
+      ended(sessions.find((one) => one.id === sessionId)?.state) && ended(observed.find((one) => one.sessionId === sessionId)?.state) && !identities.some((change) => change.sessionId === sessionId);
+
+    return { sessions: observed, identities, idle: idle.filter((sessionId) => !tracked || turnEnded(sessionId)), idleSince: idleSinces };
   }
 
   /**

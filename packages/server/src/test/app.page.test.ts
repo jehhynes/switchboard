@@ -144,8 +144,8 @@ describe('createServerApp', () => {
       expect(sections.flatMap((section) => section.entries.flatMap((entry) => entry.links)).filter((link) => link.label.startsWith('Open in'))).toEqual([]);
     }
     // Their rows offer no terminal, resume or console.
-    const shown = (app.runtime.snapshot() as unknown as { workItems: { sessions: { id: string; view: { terminal: string | null; resumeArgs: string[] | null; noConsole: string | null } }[] }[] }).workItems.flatMap((item) => item.sessions);
-    expect(shown.map((one) => [one.id, one.view.terminal, one.view.resumeArgs, one.view.noConsole !== null]).sort()).toEqual([['bg', null, null, true], ['exec', null, null, true], ['reg', null, null, true]]);
+    const shown = (app.runtime.snapshot() as unknown as { workItems: { sessions: { id: string; view: { console?: unknown; messageResumes: boolean; noMessages: string | null; noConsole: string | null } }[] }[] }).workItems.flatMap((item) => item.sessions);
+    expect(shown.map((one) => [one.id, one.view.console ?? null, one.view.messageResumes, one.view.noMessages !== null, one.view.noConsole !== null]).sort()).toEqual([['bg', null, false, true, true], ['exec', null, false, true, true], ['reg', null, false, true, true]]);
     const store = Store.open(path);
     expect(['bg', 'reg', 'exec'].map((id) => store.sessions.session(id)?.state)).toEqual(['ended', 'ended', 'ended']);
     store.close();

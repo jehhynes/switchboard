@@ -150,7 +150,8 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     (row) => {
       const item = itemOf(row);
       const session = item === null ? null : activeSession(item);
-      const stops = item !== null && (isStoppableSession(session) || session?.view.stopsWhileActive === true || (session === null && (item.leftovers?.length ?? 0) > 0));
+      // A session a message resumes is one Switchboard reaches in every state, so Stop ends it while it starts or after a release too.
+      const stops = item !== null && (isStoppableSession(session) || session?.view.messageResumes === true || (session === null && (item.leftovers?.length ?? 0) > 0));
 
       return stops ? { label: 'Stop session', icon: 'debug-stop', group: 'work', confirm: { question: `Stop the session for ${row.ticket}?`, detail: "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.", action: 'Stop session' } } : null;
     },
@@ -194,7 +195,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     (row) => {
       const item = itemOf(row);
       const session = item === null ? null : activeSession(item);
-      const heldStart = session?.state === 'starting' && session.view.held;
+      const heldStart = session?.state === 'starting' && session.view.noMessages === null;
 
       return item === null || (session?.state === 'starting' && !heldStart) ? null : { label: 'Delete', icon: 'trash', group: 'asking', confirm: deleteConfirm(item, heldStart || isStoppableSession(session)) };
     },

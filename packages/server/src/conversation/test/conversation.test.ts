@@ -36,7 +36,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
       claudeConfig: join(dir, '.claude.json'),
       screen: async (session) => held.screen(session),
       input: held,
-      hooks: () => true,
+      tracked: () => true,
       now: () => NOW,
       newId: () => String(++id),
       providerTitle: (workItemId, title, origin) => titles.push({ workItemId, title, origin }),
@@ -199,7 +199,7 @@ describe('ConversationService', () => {
       claudeConfig: join(dir, '.claude.json'),
       screen: async (session) => held.screen(session),
       input: held,
-      hooks: () => true,
+      tracked: () => true,
       now: () => held.clock,
       sleep: async (ms) => {
         held.clock += ms;
@@ -625,7 +625,7 @@ describe('the Claude conversation poll (mechanics M165)', () => {
       });
     };
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => 'k1' });
-    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, pageScopes: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), hooks: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
+    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, pageScopes: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), tracked: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
     const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: 'busy', ref: '#busy', sourceId: null, title: 'Busy', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' } as never);
     const workItem = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
 

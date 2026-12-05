@@ -1039,6 +1039,11 @@ export const MIGRATIONS = [
   // Pick was a pre-task step. A blocked report stopped the work without failing the session.
   `UPDATE sessions SET kind = 'setup' WHERE kind = 'pick';
   UPDATE sessions SET outcome = 'stopped' WHERE outcome = 'blocked';`,
+  // A limit its session's CLI waits for itself says who continues it, in its provider's words, which the row and History show; only Claude Code
+  // waited for a limit itself before.
+  `UPDATE sessions SET rateLimit = json_set(rateLimit, '$.continues', 'Claude Code continues on its own') WHERE CASE WHEN json_valid(rateLimit) THEN json_extract(rateLimit, '$.cli') = 1 ELSE 0 END;
+  UPDATE events SET fact = json_set(fact, '$.limit.continues', 'Claude Code continues on its own') WHERE CASE WHEN json_valid(fact) THEN json_extract(fact, '$.limit.cli') = 1 ELSE 0 END;
+  UPDATE events SET detail = json_set(detail, '$.limit.continues', 'Claude Code continues on its own') WHERE CASE WHEN json_valid(detail) THEN json_extract(detail, '$.limit.cli') = 1 ELSE 0 END;`,
 ];
 
 /** Clips the long texts of an event's detail, fact or change. */

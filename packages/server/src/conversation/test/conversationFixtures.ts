@@ -161,7 +161,7 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServ
       claudeConfig: join(dir, '.claude.json'),
       screen: async (session) => held.screen(session),
       input: held,
-      hooks: () => hooks,
+      tracked: (session) => hooks || session.provider !== 'claude',
       now: () => held.clock,
       sleep: async (ms) => {
         held.clock += ms;

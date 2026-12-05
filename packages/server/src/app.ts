@@ -233,23 +233,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       conversation.notify(key, SETTINGS_RELOADED, {});
     }
   };
-  /**
-   * What a terminal runs, from the settings as they are when it opens: the agent's CLI from `sessions.claudePath` or
-   * `sessions.codexPath` (PRD R28), or for a Code Mode session `server.js attach <Switchboard session ID>` with `sessions.nodePath` (PRD R95).
-   */
-  const terminalRun = (terminal: { provider?: unknown; codeMode?: unknown; execution?: unknown; sessionId?: unknown }): { executable: string; args?: string[] } => {
-    const sessions = config.settings.sessions;
-
-    if (terminal.codeMode === true) {
-      return { executable: sessions.nodePath, args: [serverBundlePath(options.home), 'attach', String(terminal.sessionId)] };
-    }
-    if (terminal.execution === 'app-server') {
-      const codexHome = runtime.codexHome;
-      return { executable: sessions.codexPath, args: ['resume', '--remote', `unix://${join(codexHome, 'app-server-control', 'app-server-control.sock').replaceAll('\\', '/')}`, String(terminal.sessionId)] };
-    }
-
-    return { executable: terminal.provider === 'codex' ? sessions.codexPath : sessions.claudePath };
-  };
+  /** What a held session's attach terminal runs (PRD R95): `server.js attach <Switchboard session ID>` with `sessions.nodePath` as it is when it opens. */
+  const attachRun = (sessionId: string): { executable: string; args: string[] } => ({ executable: config.settings.sessions.nodePath, args: [serverBundlePath(options.home), 'attach', sessionId] });
 
   /** Why a write from a Settings window that read another config folder is refused, or null; a body without `configDir` names none. */
   const movedFrom = (read: unknown): string | null =>
@@ -415,7 +400,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     codexHome: runtime.codexHome,
     screen: (session, scrollback) => runtime.held.screen(session, scrollback),
     input: { reserve: (sessionId, launch) => runtime.reserveInput(sessionId, launch), write: (session, data, ifRev) => runtime.held.write(session, data, false, ifRev), cannotType: () => runtime.held.cannotType() },
-    hooks: () => config.settings.sessions.installHooks,
+    tracked: (session) => runtime.providers.get(session.provider)?.interactiveRefusal() == null,
     claudeUsage: claudeUsageOnce(() => readUsage(config.settings.sessions.claudePath, deps.claudeSettings, deps.exec)),
     now: deps.now,
     newId: randomUUID,
@@ -533,7 +518,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     if (held.terminal === null) return { status: 409, body: { error: 'This held session has no terminal to open.' } };
     if (launch.openTerminal === undefined) return { status: 409, body: { error: 'This server cannot open the terminal app.' } };
     try {
-      await launch.openTerminal({ ...held.terminal, ...terminalRun(held.terminal) });
+      await launch.openTerminal({ ...held.terminal, ...attachRun(held.terminal.sessionId) });
       return { status: 200, body: { opening: true } };
     } catch (error) {
       return { status: 409, body: { error: `The terminal did not start: ${(error as Error).message}` } };
