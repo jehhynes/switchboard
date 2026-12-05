@@ -71,6 +71,8 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     }
 
     const idleObservation: SessionRunner['observe'] = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) });
+    /** A read that finds each session idle past the limit, which tries a deferred end again. */
+    const idlePastLimit: SessionRunner['observe'] = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })), idle: sessions.map((session) => session.id) });
 
     function resumer(overrides: Partial<SessionRunner> = {}): SessionRunner & { stops: string[]; starts: string[]; resumes: Array<{ id: string; permissionMode: string; model: string | null; label: string }> } {
       const resumes: Array<{ id: string; permissionMode: string; model: string | null; label: string }> = [];
@@ -544,7 +546,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     it('defers an end that reads the terminals while an attach arrives, until the reservation expires', async () => {
       let answer = (): void => {};
-      const codeMode = resumer({ heldActivity: () => new Promise((done) => (answer = () => done({ clients: 0, lastInputAt: null }))), observe: idleObservation });
+      const codeMode = resumer({ heldActivity: () => new Promise((done) => (answer = () => done({ clients: 0, lastInputAt: null }))), observe: idlePastLimit });
       const context = await attaching(codeMode);
 
       context.store.sessions.updateSession('s1', { state: 'idle', releasing: true });
@@ -602,7 +604,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     });
 
     it('defers an end while a message is typed, and refuses a reservation for another launch or an ended session', async () => {
-      const codeMode = resumer({ heldActivity: async () => ({ clients: 0, lastInputAt: null }), observe: idleObservation });
+      const codeMode = resumer({ heldActivity: async () => ({ clients: 0, lastInputAt: null }), observe: idlePastLimit });
       const context = await attaching(codeMode);
 
       expect(await context.runtime.reserveInput('s1', 'launch-0')).toEqual({ refused: SESSION_RELAUNCHED });

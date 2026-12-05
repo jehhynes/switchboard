@@ -144,6 +144,8 @@ export class Runtime {
   private rosterRead: Promise<void> | null = null;
   /** A read was asked for while one ran, so it runs again once that read finishes. */
   private rosterAgain = false;
+  /** A roster read has retried the releases a stopped server left. */
+  private releasesRead = false;
   /** Session starts, and the starts a stopped server left. */
   private readonly starts: SessionStarts;
   /** The terminal holder of this Switchboard folder, connected on first use (PRD R94). */
@@ -490,7 +492,6 @@ export class Runtime {
     return result;
   }
 
-  /** Why the operator's choice of `provider` is refused: one that is not registered. */
   /** The registered provider's own settings, as settings.json holds them now; none for a provider not registered. */
   private providerValues(provider: string): ProviderValues {
     const kind = this.providers.get(provider);
@@ -498,6 +499,7 @@ export class Runtime {
     return kind === undefined ? {} : providerValues(this.config.settings.sessions, kind.settings);
   }
 
+  /** Why the operator's choice of `provider` is refused: one that is not registered. */
   private providerRefusal(provider: string): string | null {
     return this.providers.get(provider) !== undefined ? null : `Choose ${this.providers.all().map(([, kind]) => kind.label).join(' or ')}.`;
   }
@@ -874,17 +876,15 @@ export class Runtime {
     // The held sessions' list shows the idle time the limit measures (PRD R95); a stale read keeps the time read before.
     this.held.idleRead(idleSince, stale);
 
-    for (const sessionId of idle.filter((id) => !stale.has(id))) {
-      this.send({ type: 'idle-release', sessionId });
-    }
+    for (const sessionId of idle.filter((id) => !stale.has(id))) this.send({ type: 'idle-release', sessionId });
 
-    // A release deferred while a terminal is attached, including one a stopped server left, is tried again (PRD R95).
+    // A deferred release, as while a terminal is attached, is tried again once a read that is not stale finds the session idle past the limit;
+    // one a stopped server left, at the first read (PRD R95).
+    const due = this.releasesRead ? new Set(idle.filter((id) => !stale.has(id))) : null;
+    this.releasesRead = true;
     for (const session of this.deps.store.sessions.activeSessions()) {
-      const target = session.releasing && !session.released && !this.lanes.ending(session.id) ? this.providers.get(session.provider)?.stopTarget(session) : null;
-
-      if (target != null) {
-        this.track(ENDING, () => this.run({ type: 'stop-session', ...target, reason: 'release' }));
-      }
+      const target = session.releasing && !session.released && (due?.has(session.id) ?? true) && !this.lanes.ending(session.id) ? this.providers.get(session.provider)?.stopTarget(session) : null;
+      if (target != null) this.track(ENDING, () => this.run({ type: 'stop-session', ...target, reason: 'release' }));
     }
   }
 

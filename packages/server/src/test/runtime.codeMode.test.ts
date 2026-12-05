@@ -27,6 +27,9 @@ import { ServerRestart } from '../lifecycle/restart.js';
 import { migrated } from './migrated.js';
 
 describe('Code Mode sessions (PRD R93-R95)', () => {
+  /** A read that cannot tell s1's state but finds it idle past the limit, which tries its deferred end again (PRD R95). */
+  const idleUnread: SessionRunner['observe'] = async () => ({ sessions: [], idle: ['s1'], unobserved: ['s1'] });
+
   it('finishes the start check when the launch marker never arrives', async () => {
     const { runtime, activity, store, holder } = setup(config({ codeMode: true }));
     const spawn = holder.spawn.bind(holder);
@@ -594,7 +597,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
     context.store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
-    codeMode.observe = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) });
+    codeMode.observe = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })), idle: sessions.map((session) => session.id) });
     now = T0 + 2_000;
     await context.runtime.readRoster();
     await context.activity.settled();
@@ -632,7 +635,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
     context.store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0 + 2_000, releasing: true });
-    codeMode.observe = async () => ({ error: 'not read in this test' });
+    codeMode.observe = idleUnread;
     await context.runtime.readRoster();
     await context.activity.settled();
 
@@ -658,7 +661,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
     context.store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
-    codeMode.observe = async () => ({ error: 'not read in this test' });
+    codeMode.observe = idleUnread;
     await context.runtime.readRoster();
     await context.activity.settled();
 
@@ -687,7 +690,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
     context.store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
-    codeMode.observe = async () => ({ error: 'not read in this test' });
+    codeMode.observe = idleUnread;
     // A wakeup ran a whole turn between the idle read and the end.
     marker = { at: now - 1_000, observed: { state: 'idle', detail: null } };
     await context.runtime.readRoster();
@@ -716,7 +719,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true,
       rateLimit: { kind: 'usage', window: null, message: null, resetsAt: now + 60_000, exact: true, cli: false, since: now, at: now, launchId: 'launch-1', attempts: 0, nextAt: now + 60_000 },
     });
-    codeMode.observe = async () => ({ error: 'not read in this test' });
+    codeMode.observe = idleUnread;
     await context.runtime.readRoster();
     await context.activity.settled();
 
@@ -734,7 +737,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
     context.store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
-    codeMode.observe = async () => ({ error: 'not read in this test' });
+    codeMode.observe = idleUnread;
     await context.runtime.readRoster();
     await context.activity.settled();
 
@@ -759,6 +762,49 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     expect(codeMode.stops).toEqual(['s2']);
     expect(store.sessions.session('s2')).toMatchObject({ state: 'ended', released: true });
+    runtime.stop();
+  });
+
+  it('tries a deferred end again only at a read that is not stale and finds the session idle past the limit, once the first read tried the ends a stopped server left (PRD R95)', async () => {
+    let clients = 1;
+    let activityReads = 0;
+    const codeMode = fakeRunner({ heldActivity: async () => (activityReads++, { clients, lastInputAt: null }) });
+    const { runtime, activity, store } = await twoSessions(codeMode);
+    const observed = (idle: string[]): SessionRunner['observe'] => async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })), idle });
+    const read = async () => {
+      await runtime.readRoster();
+      await activity.settled();
+    };
+
+    codeMode.observe = observed([]);
+    store.sessions.updateSession('s2', { state: 'idle', releasing: true });
+    await read();
+
+    expect(activityReads).toBe(1);
+
+    // Reads that do not find it idle past the limit leave it to wait, without asking the holder.
+    clients = 0;
+    await read();
+    await read();
+
+    expect(activityReads).toBe(1);
+    expect(codeMode.stops).toEqual([]);
+
+    // A question reported while the read ran makes it stale, so its idle list tries nothing; the read it runs again finds the session busy (PRD R70).
+    codeMode.observe = async (sessions) => {
+      store.sessions.updateSession('s2', { question: { id: 'q1', text: 'Which port?' } });
+      codeMode.observe = observed([]);
+      return observed(['s2'])(sessions);
+    };
+    await read();
+
+    expect(activityReads).toBe(1);
+
+    codeMode.observe = observed(['s2']);
+    await read();
+
+    expect(activityReads).toBe(2);
+    expect(codeMode.stops).toEqual(['s2']);
     runtime.stop();
   });
 
