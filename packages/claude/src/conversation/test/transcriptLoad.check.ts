@@ -1,4 +1,5 @@
-// A session's transcript 500 MB behind its conversation, generated on disk (mechanics M165); an integration test, since it writes 500 MB.
+// How long reading a large transcript backlog holds up the server, generated on disk (mechanics M165): an on-demand check, since it writes 500 MB
+// and its times depend on the machine.
 import { closeSync, mkdirSync, mkdtempSync, openSync, rmSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -81,9 +82,11 @@ it(`reads a ${BACKLOG_MB} MB backlog to its last reply without holding up other 
     await adapter.poll([session]);
   } finally {
     clearInterval(timer);
+    // Printed also when a read the server needs at once fails its bound first.
+    longest = Math.max(longest, performance.now() - last);
+    console.log(`longest hold: ${Math.round(longest)} ms`);
   }
 
-  longest = Math.max(longest, performance.now() - last);
   expect(longest).toBeLessThan(BLOCK_BOUND_MS);
   expect(store.conversations.conversation('s1', null, 10).items.map((item) => (item.type === 'message' ? item.text : item.opening))).toEqual(['Read everything.', 'Read it all.']);
   expect(adapter.pending(session)).toBe(false);
@@ -139,9 +142,11 @@ it(`stores thousands of short replies without holding up other work longer than 
     await adapter.poll([session]);
   } finally {
     clearInterval(timer);
+    // Printed also when a read the server needs at once fails its bound first.
+    longest = Math.max(longest, performance.now() - last);
+    console.log(`longest hold: ${Math.round(longest)} ms`);
   }
 
-  longest = Math.max(longest, performance.now() - last);
   expect(longest).toBeLessThan(BLOCK_BOUND_MS);
   expect(store.conversations.conversation('s1', null, 1).items.map((item) => (item.type === 'message' ? item.text : item.opening))).toEqual([`Reply ${replies - 1}.`]);
   adapter.close();

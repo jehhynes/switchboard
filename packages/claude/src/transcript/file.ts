@@ -9,14 +9,20 @@ import { findTranscript } from '../sessions/transcript.js';
  */
 export const READ_BATCH_BYTES = 8 * 1024 * 1024;
 
-/** The most lines one batch hands its consumers, so a batch of short lines that each store an entry is bounded in time as well as in bytes. */
-export const READ_BATCH_LINES = 500;
+/**
+ * The most lines one batch hands its consumers, so a batch of short lines that each store an entry is bounded in time as well as in bytes: 500
+ * stored replies took about 0.35 s here and over 0.5 s on GitHub's runners, 100 about 0.06 s here.
+ */
+export const READ_BATCH_LINES = 100;
 
 /**
  * The longest line read; a longer one is passed over unread, as a string near V8's limit of about 512 MB cannot be held and decoded
  * (mechanics M165).
  */
 export const MAX_LINE_BYTES = 256 * 1024 * 1024;
+
+/** The least a batch reads after one that stopped at the line count. */
+const WINDOW_MIN_BYTES = 64 * 1024;
 
 /** How much of a file's start is kept to tell a replaced file from a grown one. */
 const HEAD_BYTES = 1024;
@@ -99,11 +105,14 @@ function readRange(fd: number, from: number, length: number): Buffer {
   return buffer.subarray(0, read);
 }
 
-/** The whole lines of `buffer`, read from `from`, with the offset each starts at; `cut` passes over a first piece that starts inside a line. */
-function linesOf(buffer: Buffer, from: number, cut: boolean): Array<{ at: number; line: TranscriptLine }> {
+/**
+ * The whole lines of `buffer`, read from `from`, with the offset each starts at, at most `limit` of them; `cut` passes over a first piece that
+ * starts inside a line.
+ */
+function linesOf(buffer: Buffer, from: number, cut: boolean, limit = Infinity): Array<{ at: number; line: TranscriptLine }> {
   const lines: Array<{ at: number; line: TranscriptLine }> = [];
 
-  for (let start = 0, end = buffer.indexOf(10); end !== -1; start = end + 1, end = buffer.indexOf(10, start)) {
+  for (let start = 0, end = buffer.indexOf(10); end !== -1 && lines.length < limit; start = end + 1, end = buffer.indexOf(10, start)) {
     if (start === 0 && cut) continue;
     const text = buffer.toString('utf8', start, end);
 
@@ -138,13 +147,17 @@ export class TranscriptFile {
   #ino: bigint | null = null;
   #size = 0;
   #head: Buffer = Buffer.alloc(0);
+  /** How much the next batch reads: twice what the last batch took when it stopped at the line count, so short lines are not read many times. */
+  #window: number;
 
   constructor(
     readonly path: string,
     private readonly batchBytes = READ_BATCH_BYTES,
     private readonly batchLines = READ_BATCH_LINES,
     private readonly maxLineBytes = MAX_LINE_BYTES,
-  ) {}
+  ) {
+    this.#window = batchBytes;
+  }
 
   /** A cursor that hands `consumer` each batch of lines from `start` on. */
   cursor(start: CursorStart, consumer: TranscriptConsumer): TranscriptCursor {
@@ -252,11 +265,12 @@ export class TranscriptFile {
       }
 
       from = Math.min(...behind.map((cursor) => cursor.offset));
-      let length = Math.min(size - from, this.batchBytes);
+      let length = Math.min(size - from, this.#window);
       let buffer: Buffer;
       let end: number;
 
-      // A window with no line end, short of the file's end, holds part of one long line: read a window twice as long, up to `maxLineBytes`.
+      // A window with no line end, short of the file's end, holds part of one long line: read a batch's full window, then one twice as long, up
+      // to `maxLineBytes`.
       for (;;) {
         buffer = readRange(fd, from, length);
         end = buffer.lastIndexOf(10);
@@ -272,7 +286,7 @@ export class TranscriptFile {
           return true;
         }
 
-        length = Math.min(size - from, length * 2, this.maxLineBytes);
+        length = Math.min(size - from, length < this.batchBytes ? this.batchBytes : length * 2, this.maxLineBytes);
       }
 
       reachedEnd = from + buffer.length >= size;
@@ -282,12 +296,15 @@ export class TranscriptFile {
       }
 
       stop = from + end + 1;
-      lines = linesOf(buffer.subarray(0, end + 1), from, from > 0 && readRange(fd, from - 1, 1)[0] !== 10);
+      // One line past the count, to know where the batch stops.
+      lines = linesOf(buffer.subarray(0, end + 1), from, from > 0 && readRange(fd, from - 1, 1)[0] !== 10, this.batchLines + 1);
+      this.#window = this.batchBytes;
 
       if (lines.length > this.batchLines) {
         stop = lines[this.batchLines]!.at;
         lines = lines.slice(0, this.batchLines);
         reachedEnd = false;
+        this.#window = Math.min(this.batchBytes, Math.max(WINDOW_MIN_BYTES, 2 * (stop - from)));
       }
     } finally {
       closeSync(fd);

@@ -252,6 +252,47 @@ describe('TranscriptFile', () => {
     expect(failing.offset).toBe(0);
   });
 
+  it('reads a thousand short lines, as a backlog of stored replies, in several batches, letting other work run between them', async () => {
+    writeFileSync(path, Array.from({ length: 1000 }, (_, n) => `{"n":${n}}\n`).join(''));
+    // Default batches, as the server reads: their bytes alone would hold every line in one.
+    const file = new TranscriptFile(path);
+    const batches: Array<{ lines: number; ticks: number }> = [];
+    let ticks = 0;
+    let ticking = true;
+    const tick = (): void => {
+      ticks++;
+      if (ticking) setImmediate(tick);
+    };
+
+    file.cursor({ at: 0 }, (lines) => batches.push({ lines: lines.length, ticks }));
+    setImmediate(tick);
+    await file.read();
+    ticking = false;
+
+    expect(batches.reduce((sum, batch) => sum + batch.lines, 0)).toBe(1000);
+    expect(batches.length).toBeGreaterThan(1);
+    // Other work ran between each batch and the next.
+    batches.slice(1).forEach((batch, index) => expect(batch.ticks).toBeGreaterThan(batches[index]!.ticks));
+  });
+
+  it('grows a window shrunk after a batch of many lines no further than a batch at first, for a long line after them', () => {
+    const short = `${'s'.repeat(40 * 1024)}\n`;
+    // The first batch holds the long line too, so it stops at the line count and reads twice the two short lines next: less than the long line.
+    const long = `${'l'.repeat(170 * 1024)}\n`;
+    // Twice that window would hold this line too, past a batch's bytes.
+    const next = `${'n'.repeat(120 * 1024)}\n`;
+    writeFileSync(path, short + short + long + next);
+    const batchBytes = 256 * 1024;
+    const file = new TranscriptFile(path, batchBytes, 2);
+    const { batches } = follow(file, { at: 0 });
+
+    while (file.readBatch());
+
+    expect(batches.flatMap((batch) => batch.lines.map((line) => line.length))).toEqual([short, short, long, next].map((line) => line.length - 1));
+    // No batch passes a batch's bytes, as each line fits in one.
+    batches.forEach((batch, index) => expect(batch.offset - (batches[index - 1]?.offset ?? 0)).toBeLessThanOrEqual(batchBytes));
+  });
+
   it('reads to the end in batches, letting other work run between them', async () => {
     writeFileSync(path, Array.from({ length: 10 }, (_, n) => `line ${n}\n`).join(''));
     const file = new TranscriptFile(path, 16);
