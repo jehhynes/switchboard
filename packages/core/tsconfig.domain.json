@@ -1,0 +1,29 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "incremental": false,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": []
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": [
+    "src/**/test/**",
+    "src/index.ts",
+    "src/db/**",
+    "src/**/*Store.ts",
+    "src/transitions/flow.ts",
+    "src/transitions/eventLog.ts",
+    "src/transitions/sourceCommands.ts",
+    "src/exec.ts",
+    "src/log.ts",
+    "src/folders/answers.ts",
+    "src/folders/hookFolders.ts",
+    "src/folders/paths.ts",
+    "src/folders/serverConfig.ts",
+    "src/list/icons.ts"
+  ]
+}

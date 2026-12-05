@@ -162,7 +162,7 @@
   "scripts": {
     "build": "tsc -b",
     "watch": "tsc -b -w",
-    "typecheck": "tsc -b && tsc -p tsconfig.test.json",
+    "typecheck": "tsc -b && tsc -p tsconfig.test.json && tsc -p tsconfig.domain.json",
     "test": "vitest run --coverage"
   },
   "switchboard": {

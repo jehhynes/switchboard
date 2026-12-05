@@ -1,7 +1,8 @@
 import type { AssignmentEvent, WorktreeFoundEvent } from './assignment.js';
 import { applyPick, applyPoll, applyRetriagePool, applyWorktreeFound } from './assignmentStore.js';
 import { scheduleStarts, startSession } from './startsStore.js';
-import type { StartConfig, StartSession } from './startsStore.js';
+import type { StartSession } from './sessionStart.js';
+import type { StartConfig } from './startsStore.js';
 import { SETUP_AT_LIMIT } from './limit.js';
 import { applySchedules } from './scheduleStore.js';
 import { sourceCommand } from './sourceCommands.js';

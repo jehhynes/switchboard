@@ -289,3 +289,13 @@ export type QueueWait =
   | { kind: 'blockers'; blockers: TicketBlocker[] }
   /** A session of the provider the work item starts in stopped at a usage limit, until `until` (architecture.md § Rate limits). */
   | { kind: 'limit'; provider: Provider; until: number };
+
+/** A claim keeps its reporting work item and playbook after that work item is deleted (PRD R85). */
+export interface Claim {
+  ticketId: number;
+  key: string;
+  at: number;
+  sessionId: string;
+  workItemId: number;
+  playbook: string;
+}

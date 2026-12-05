@@ -11,6 +11,7 @@ import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from './star
 import { HOLDER_STOPPED } from './observation.js';
 import { Refusal } from './domain.js';
 import { launchOptions, sessionName, sessionReports, templateValues } from './sessionStart.js';
+import type { StartSession } from './sessionStart.js';
 import { endHeldSessions, fail, setStatus } from './statusStore.js';
 import type { StatusContext, StatusStore } from './statusStore.js';
 import type { StopSession } from './sessionStop.js';
@@ -50,26 +51,6 @@ export function queuedItem(store: QueueStore, item: WorkItem, provider: Provider
 export function startRecords(store: QueueStore, concurrency: number, providerOf: (item: WorkItem) => Provider): StartRecords {
   return { ...queueRecords(store, concurrency), queued: store.work.workItemsWithStatus('queued').map((item) => queuedItem(store, item, providerOf(item))) };
 }
-
-/** A session's start, with its provider's choices for it (ProviderKind.prepare). */
-export type StartSession = {
-  type: 'start-session';
-  sessionId: string;
-  workItemId: number;
-  kind: SessionKind;
-  /** The runner that starts it (PRD R22). */
-  provider: Provider;
-  cwd: string;
-  /** The repository whose clone `cwd` must be, when a `{name}` pattern resolved it; the server refuses a folder that is not a checkout. */
-  clone?: string;
-  /** The first message. */
-  prompt: string;
-  /** The report contract, appended to the system prompt. */
-  contract: string;
-  name: string;
-  permissionMode: PermissionMode;
-  model: string | null;
-} & SessionLaunch;
 
 /** The settings and provider choices a session's start reads. */
 export interface StartConfig {

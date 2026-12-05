@@ -1,8 +1,7 @@
-import type { Claim } from '../db/claims.js';
 import type { NewTriage } from './domain.js';
 import { focusUrl } from './focus.js';
 import type { HistoryLine } from './historyLine.js';
-import type { Immediacy, Link, Severity, Ticket, Triage, WorkItem } from '../model.js';
+import type { Claim, Immediacy, Link, Severity, Ticket, Triage, WorkItem } from '../model.js';
 import type { TaskPlaybook, TriagePlaybook } from '../settings/playbook.js';
 import type { Anchor, SourceLink } from '../sources/source.js';
 import { triagePrompt } from '../settings/template.js';

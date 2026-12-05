@@ -1,16 +1,7 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { number, readRow, text } from './columns.js';
 import type { Columns, StoredRow } from './columns.js';
-
-/** A claim keeps its reporting work item and playbook after that work item is deleted (PRD R85). */
-export interface Claim {
-  ticketId: number;
-  key: string;
-  at: number;
-  sessionId: string;
-  workItemId: number;
-  playbook: string;
-}
+import type { Claim } from '../model.js';
 
 const CLAIM: Columns<Claim> = {
   ticketId: number,

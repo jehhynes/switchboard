@@ -1,12 +1,11 @@
-import type { FlowAction } from '../transitions/flow.js';
-import type { StopReason } from '../transitions/sessionStop.js';
+import type { StartSession } from '../transitions/sessionStart.js';
+import type { StopReason, StopSession } from '../transitions/sessionStop.js';
 import type { IdentityChange, LiveState, ObservedSession } from '../transitions/observation.js';
 import type { Session } from '../model.js';
 import type { PermissionMode } from '../settings/settings.js';
-import type { RepeatedLog } from '../log.js';
 
-export type StartAction = Extract<FlowAction, { type: 'start-session' }>;
-export type StopAction = Extract<FlowAction, { type: 'stop-session' }>;
+export type StartAction = StartSession;
+export type StopAction = StopSession;
 export interface StopFailure { error: string; cancelled?: true }
 
 /**
@@ -102,11 +101,17 @@ export interface Observations {
   typedAt?: Record<string, number | null>;
 }
 
+/** A warning logged once until `recovered` says it stopped, as the server log's `RepeatedLog` does. */
+export interface RepeatedWarnings {
+  warn(key: string, line: string): void;
+  recovered(key: string, line: string): void;
+}
+
 /**
  * A provider's observation from its runners' reads, each over its own sessions, named as the server log names them. A failed read leaves its
  * sessions as they are and is warned of once until it succeeds again; a read that finds the terminal holder gone ends its live sessions.
  */
-export async function observeRunners(reads: ReadonlyArray<{ name: string; runner: Pick<SessionRunner, 'observe'>; sessions: Session[] }>, repeated: Pick<RepeatedLog, 'warn' | 'recovered'>): Promise<Observations> {
+export async function observeRunners(reads: ReadonlyArray<{ name: string; runner: Pick<SessionRunner, 'observe'>; sessions: Session[] }>, repeated: RepeatedWarnings): Promise<Observations> {
   const all: Observations = { sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: [] };
 
   for (const { name, runner, sessions } of reads) {
