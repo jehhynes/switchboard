@@ -396,7 +396,7 @@ describe('Code Mode fixes from the step 8 confirming review', () => {
   });
 });
 
-describe('Code Mode attach and the resume guard (PRD R95)', () => {
+describe('Code Mode resume and the resume guard (PRD R95)', () => {
   const TREE = [{ pid: 100, created: '133' }, { pid: 101, created: '134' }];
 
   /** A held task session whose process the holder no longer holds. */

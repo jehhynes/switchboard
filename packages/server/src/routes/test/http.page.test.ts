@@ -25,7 +25,7 @@ import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/cor
 import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
-import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
+import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 import type { ChangesList } from '@switchboard/protocol';
 import type { Route } from '@switchboard/core';
 import { BOARD_TICKETS, IFRAME, SNOOZED } from '@switchboard/core';
@@ -270,7 +270,6 @@ describe('the web page routes', () => {
         // Held sessions, answered as the server answers them.
         handleRoute(HELD_LIST, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { held: [] } }; }),
         handleRoute(HELD_STOP, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { stopped: input.id } }; }),
-        handleRoute(HELD_OPEN, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { opening: true } }; }),
         handleRoute(HOLDER_RESTART, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { started: true } }; }),
       ],
     });
@@ -458,15 +457,15 @@ describe('the web page routes', () => {
     expect((await post('/v1/conversation/page-holder-restart', `http://127.0.0.1:${port}`)).status).toBe(200);
     expect((await post('/v1/conversation/page-holder-restart', `http://127.0.0.1:${http.port}`)).status).toBe(403);
     expect((await post('/v1/conversation/page-holder-restart', `http://127.0.0.1:${port}`, { Cookie: 'sb_page=forged' })).status).toBe(401);
-    for (const command of ['held-list', 'held-stop', 'held-open']) {
+    for (const command of ['held-list', 'held-stop']) {
       const answer = await post(`/v1/conversation/${command}`, `http://127.0.0.1:${port}`);
       expect(answer.status).toBe(200);
-      expect(JSON.parse(answer.body)).toEqual(command === 'held-list' ? { held: [] } : command === 'held-stop' ? { stopped: 'h1' } : { opening: true });
+      expect(JSON.parse(answer.body)).toEqual(command === 'held-list' ? { held: [] } : { stopped: 'h1' });
       expect(posted.at(-1)).toEqual(command === 'held-list' ? {} : { id: 'h1' });
       expect((await post(`/v1/conversation/${command}`, `http://127.0.0.1:${http.port}`)).status).toBe(403);
       expect((await post(`/v1/conversation/${command}`, `http://127.0.0.1:${port}`, { Cookie: 'sb_page=forged' })).status).toBe(401);
     }
-    expect(posted).toHaveLength(7);
+    expect(posted).toHaveLength(6);
     stream.destroy();
   });
 
@@ -774,10 +773,10 @@ describe('the web page routes', () => {
     const fromPhone = (command: string, body: Record<string, unknown> = {}, origin = 'https://pc.tail.ts.net') => post(command, { ...ts, Cookie: phone, Origin: origin }, { pageKey: 'page-2', ...body });
     const local = { settings: {}, value: {}, version: null, scopeGen: 1, opId: 'o1', workItemId: 4, label: 'Open in VS Code', url: 'https://example.com/', id: 'h1' };
 
-    // A paired device posts from its own origin and may not pair, list devices, sign a device out, drive the browser pane, open a link, a held terminal or VS Code on this computer, restart the holder, or use Settings.
+    // A paired device posts from its own origin and may not pair, list devices, sign a device out, drive the browser pane, open a link or VS Code on this computer, restart the holder, or use Settings.
     expect((await fromPhone('held-list', {}, here)).status).toBe(403);
     expect((await fromPhone('held-list')).status).toBe(200);
-    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-open', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']) {
+    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']) {
       const refused = await fromPhone(command, local);
 
       expect(refused.status).toBe(403);
@@ -795,14 +794,14 @@ describe('the web page routes', () => {
     }
 
     // This computer's page still opens links and VS Code, restarts the holder and uses Settings, from its own page only.
-    for (const command of ['held-open', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']) {
+    for (const command of ['row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']) {
       expect((await post(command, { Cookie: localCookie, Origin: here }, { ...local, detail: 'Confirmed' })).status).toBe(200);
     }
 
     const handled = posted.length;
     const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
 
-    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-list', 'held-stop', 'held-open', 'page-holder-restart']) {
+    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-list', 'held-stop', 'page-holder-restart']) {
       // From another origin, naming the phone's page, a page key no page holds or none.
       expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: 'http://localhost:1' }, local)).body)).toEqual({ error: 'The page posts only from its own origin.', code: 'wrong-origin' });
       expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, pageKey: 'page-2' })).body)).toEqual({ error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' });

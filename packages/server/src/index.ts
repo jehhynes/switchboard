@@ -20,7 +20,6 @@ export * from './read-model/readModel.js';
 export * from './access/workspaces.js';
 export * from './install/holderInstall.js';
 export * from './sessions/holder.js';
-export * from './sessions/attach.js';
 export * from './sessions/held.js';
 export * from './sessions/holderCli.js';
 export * from './conversation/conversation.js';

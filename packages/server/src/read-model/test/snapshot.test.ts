@@ -130,7 +130,6 @@ describe('session views', () => {
     for (const patch of [{ state: 'ended', endedAt: T0, released: true }, { state: 'idle', released: true }, { state: 'waiting', providerRecord: heldRecord(true) }, { providerRecord: threadRecord(null), state: 'ended', endedAt: T0 }] as Partial<Session>[]) {
       const shown = views({ provider: 'acme', ...patch }, patch.state === 'ended' ? 'blocked' : 'running');
 
-      expect(shown.page.held).toEqual([expect.objectContaining({ terminal: null })]);
       expect(shown.history.open).toBeNull();
       expect(shown.history.entries.flatMap((entry) => entry.links)).toEqual([]);
       expect(shown.console).toBe('Switchboard has no provider acme, so this session has no console here.');

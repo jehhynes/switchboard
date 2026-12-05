@@ -3,11 +3,11 @@ import type { SessionOperation } from '@switchboard/conversation';
 import { ENDS, SessionLanes } from '../lanes.js';
 import type { OperationKind } from '../lanes.js';
 
-function lanes(clock = { now: 1_000 }, deadlines: Partial<Record<OperationKind, number>> = {}) {
+function lanes(deadlines: Partial<Record<OperationKind, number>> = {}) {
   const changes: boolean[] = [];
-  const own: SessionLanes = new SessionLanes({ now: () => clock.now, deadlines, changed: () => changes.push(own.resuming('s1')) });
+  const own: SessionLanes = new SessionLanes({ deadlines, changed: () => changes.push(own.resuming('s1')) });
 
-  return { lanes: own, clock, changes };
+  return { lanes: own, changes };
 }
 
 /** An operation the test ends, recording when it began and the handle the lane gave it. */
@@ -86,7 +86,7 @@ describe('SessionLanes (target-architecture.md § 8.3)', () => {
   });
 
   it('answers an operation past its deadline as its caller says and runs the next one; its late result is ignored once a later one started', async () => {
-    const { lanes: own } = lanes({ now: 1_000 }, { resume: 5 });
+    const { lanes: own } = lanes({ resume: 5 });
     const resume = held();
     const stop = held();
     const answered = own.run('s1', 'resume', resume.work, (deadline) => `late after ${deadline} ms`);
@@ -106,7 +106,7 @@ describe('SessionLanes (target-architecture.md § 8.3)', () => {
   });
 
   it('records what a deadline says before the next operation starts', async () => {
-    const { lanes: own } = lanes({ now: 1_000 }, { resume: 5 });
+    const { lanes: own } = lanes({ resume: 5 });
     const hung = held();
     let recorded = false;
     let seen: boolean | null = null;
@@ -150,7 +150,7 @@ describe('SessionLanes (target-architecture.md § 8.3)', () => {
   });
 
   it('keeps the late result of an operation past its deadline current while no later operation of the session started', async () => {
-    const { lanes: own } = lanes({ now: 1_000 }, { start: 5 });
+    const { lanes: own } = lanes({ start: 5 });
     const start = held();
 
     expect(await own.run('s1', 'start', start.work, () => 'unsettled')).toBe('unsettled');
@@ -207,19 +207,6 @@ describe('SessionLanes (target-architecture.md § 8.3)', () => {
     await waited;
     expect(own.pending('s1', ENDS)).toBe(false);
     expect(own.pending('s1', ['resume'])).toBe(true);
-  });
-
-  it('defers an end while an attach reservation lasts, and drops expired ones', () => {
-    const { lanes: own, clock } = lanes();
-
-    own.reserve('s1', 15_000);
-    expect(own.reserved('s1')).toBe(true);
-    clock.now += 15_000;
-    expect(own.reserved('s1')).toBe(false);
-    own.reserve('s2', 10);
-    expect(own.reserved('s1')).toBe(false);
-    own.unreserve('s2');
-    expect(own.reserved('s2')).toBe(false);
   });
 
   it('counts messages being typed until each is released once', () => {

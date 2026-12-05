@@ -12,8 +12,8 @@ export const PERMISSION_PROMPT = 'permission-prompt';
 export const NOT_HELD = 'Switchboard did not hold this session in its terminal holder, so it cannot reach it.';
 
 /**
- * A Claude session as the server shows it. Every session Switchboard starts is held in the terminal holder (PRD R93, R95), where Open in terminal
- * attaches to it; one an earlier server did not hold shows in History and takes nothing here.
+ * A Claude session as the server shows it. Every session Switchboard starts is held in the terminal holder (PRD R93, R95), where the page's
+ * Console shows it; one an earlier server did not hold shows in History and takes nothing here.
  */
 export function claudeView(session: Session): ProviderSessionView {
   const record = heldOf(session);
@@ -24,7 +24,7 @@ export function claudeView(session: Session): ProviderSessionView {
 
   return {
     displayId: session.shortId,
-    ...(held ? { console: { ...CLAUDE_TERMINAL, attach: { mode } } } : {}),
+    ...(held ? { console: { ...CLAUDE_TERMINAL, session: { mode } } } : {}),
     messageResumes: false,
     waitsOn,
     pending: waitsOn === null ? [] : [{ shape: 'terminal-prompt', title: waitsOn === 'permission' ? 'Claude asks for permission' : 'Claude asks you', asks: asks(waitsOn, mode) }],

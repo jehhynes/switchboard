@@ -89,15 +89,6 @@ export const CONTRACT: ControlRoute<{ nativeSessionId: string; source?: 'compact
   access: token,
 };
 
-/** The attach client of a Code Mode session (PRD R95): the terminal holder's address for it, resumed first when it has ended; 404 for an unknown session, 409 for any other refusal. */
-export const ATTACH: ControlRoute<{ sessionId: string }, { port: number; token: string; session: string }, 'POST'> = {
-  method: 'POST',
-  path: '/attach',
-  input: expecting('Expected {sessionId}.', objectOf<{ sessionId: string }>({ sessionId: nonEmpty })),
-  response: objectOf<{ port: number; token: string; session: string }>({ port: numberSchema, token: stringSchema, session: stringSchema }),
-  access: token,
-};
-
 const heldId = expecting('Expected {id}.', objectOf<{ id: string }>({ id: nonEmpty }));
 
 /** What `server.js holder list` reads: the held sessions, the connected holder's `welcome`, the installed holder build and Held sessions' rows. */
@@ -119,9 +110,6 @@ export const HOLDER_LIST: ControlRoute<Record<string, never>, HolderList, 'POST'
 
 /** `server.js holder stop` (PRD R94): as Held sessions' `held-stop`. */
 export const HOLDER_STOP: ControlRoute<{ id: string }, { stopped: string }, 'POST'> = { method: 'POST', path: '/holder/stop', input: heldId, response: objectOf<{ stopped: string }>({ stopped: stringSchema }), access: token };
-
-/** Opens a held session in the terminal app, as Held sessions' `held-open`; 404 for no held session, 409 with any other refusal. */
-export const HOLDER_OPEN: ControlRoute<{ id: string }, { opening: true }, 'POST'> = { method: 'POST', path: '/holder/open', input: heldId, response: objectOf<{ opening: true }>({ opening: trueSchema }), access: token };
 
 /** Restart and resume of a terminal holder from an older build (architecture.md § Restarting the holder), as the page's `page-holder-restart`. */
 export const HOLDER_RESTART_CONTROL: ControlRoute<{ detail: string }, { started: true }, 'POST'> = {

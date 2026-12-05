@@ -13,14 +13,14 @@ function session(patch: Partial<Session> = {}): Session {
 }
 
 describe("a Claude session's view (PRD R93, R95)", () => {
-  it('gives a held session its console with an attach, and takes messages in its terminal, not by resuming', () => {
+  it('gives a held session its own process as its console, and takes messages in its terminal, not by resuming', () => {
     expect(claudeView(session())).toEqual({
-      displayId: 'native-1', console: { ...CLAUDE_TERMINAL, attach: { mode: 'Code Mode' } }, messageResumes: false, waitsOn: null, pending: [], held: true, noMessages: null, noConsole: null,
+      displayId: 'native-1', console: { ...CLAUDE_TERMINAL, session: { mode: 'Code Mode' } }, messageResumes: false, waitsOn: null, pending: [], held: true, noMessages: null, noConsole: null,
     });
   });
 
-  it('names Code Mode in the attach only for a held session that runs in it (PRD R93)', () => {
-    expect(claudeView(session({ providerRecord: heldRecord(false) })).console?.attach).toEqual({ mode: null });
+  it('names Code Mode in its console only for a held session that runs in it (PRD R93)', () => {
+    expect(claudeView(session({ providerRecord: heldRecord(false) })).console?.session).toEqual({ mode: null });
   });
 
   it('gives a session Switchboard did not hold no console or messages, ended or not, saying why', () => {

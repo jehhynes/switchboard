@@ -114,9 +114,9 @@
               "shortId": "abc12345",
               "links": [
                 {
-                  "label": "Open in terminal",
+                  "label": "Show session",
                   "icon": "terminal",
-                  "title": "Attach to session abc12345 in a terminal",
+                  "title": "Session abc12345",
                   "open": {
                     "type": "open",
                     "sessionId": "s1",
@@ -146,9 +146,9 @@
               "shortId": "abc12345",
               "links": [
                 {
-                  "label": "Open in terminal",
+                  "label": "Show session",
                   "icon": "terminal",
-                  "title": "Attach to session abc12345 in a terminal",
+                  "title": "Session abc12345",
                   "open": {
                     "type": "open",
                     "sessionId": "s1",
@@ -178,9 +178,9 @@
               "shortId": "abc12345",
               "links": [
                 {
-                  "label": "Open in terminal",
+                  "label": "Show session",
                   "icon": "terminal",
-                  "title": "Attach to session abc12345 in a terminal",
+                  "title": "Session abc12345",
                   "open": {
                     "type": "open",
                     "sessionId": "s1",
@@ -210,9 +210,9 @@
               "shortId": "abc12345",
               "links": [
                 {
-                  "label": "Open in terminal",
+                  "label": "Show session",
                   "icon": "terminal",
-                  "title": "Attach to session abc12345 in a terminal",
+                  "title": "Session abc12345",
                   "open": {
                     "type": "open",
                     "sessionId": "s1",
@@ -242,9 +242,9 @@
               "shortId": "abc12345",
               "links": [
                 {
-                  "label": "Open in terminal",
+                  "label": "Show session",
                   "icon": "terminal",
-                  "title": "Attach to session abc12345 in a terminal",
+                  "title": "Session abc12345",
                   "open": {
                     "type": "open",
                     "sessionId": "s1",
@@ -523,9 +523,9 @@
               "shortId": "def67890",
               "links": [
                 {
-                  "label": "Open in terminal",
+                  "label": "Show session",
                   "icon": "terminal",
-                  "title": "Attach to session def67890 in a terminal",
+                  "title": "Session def67890",
                   "open": {
                     "type": "open",
                     "sessionId": "s2",
@@ -555,9 +555,9 @@
               "shortId": "def67890",
               "links": [
                 {
-                  "label": "Open in terminal",
+                  "label": "Show session",
                   "icon": "terminal",
-                  "title": "Attach to session def67890 in a terminal",
+                  "title": "Session def67890",
                   "open": {
                     "type": "open",
                     "sessionId": "s2",
@@ -743,9 +743,9 @@
               "shortId": "ccc33333",
               "links": [
                 {
-                  "label": "Open in terminal",
+                  "label": "Show session",
                   "icon": "terminal",
-                  "title": "Attach to session ccc33333 in a terminal",
+                  "title": "Session ccc33333",
                   "open": {
                     "type": "open",
                     "sessionId": "s3",

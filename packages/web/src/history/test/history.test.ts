@@ -834,7 +834,7 @@ describe("the page's History tab in use", () => {
     vi.useFakeTimers();
     const links = [
       { label: 'Draft', icon: 'file', title: 'D:/w/draft.md', open: { type: 'openUrl', url: 'D:/w/draft.md' } },
-      { label: 'Open in terminal', icon: 'terminal', title: 'Attach', open: { type: 'open', sessionId: 's0', session: 's0', workItemId: 1 } },
+      { label: 'Show session', icon: 'terminal', title: 'Session s0', open: { type: 'open', sessionId: 's0', session: 's0', workItemId: 1 } },
       { label: 'Open', icon: 'folder-opened', title: 'D:/w', open: { type: 'openFolder', path: 'D:/w' } },
     ];
     const withLinks = view({ sections: [{ ...view().sections[0]!, entries: [entry('l', T0, { links })] }] });

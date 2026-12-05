@@ -1325,8 +1325,7 @@
       "memory": "50 MB",
       "clients": 0,
       "orphan": true,
-      "exited": false,
-      "terminal": null
+      "exited": false
     },
     {
       "session": "cm15",
@@ -1338,20 +1337,7 @@
       "memory": "300 MB",
       "clients": 1,
       "orphan": false,
-      "exited": false,
-      "terminal": {
-        "provider": "claude",
-        "sessionId": "cm15",
-        "cwd": "D:/git/widgets",
-        "args": [
-          "attach",
-          "cm15"
-        ],
-        "name": "gh-115-widgets-760e0e-cm15",
-        "title": "Issue <15> · sb:gh-115-widgets-760e0e-cm15",
-        "handoff": null,
-        "active": false
-      }
+      "exited": false
     }
   ],
   "cards": [

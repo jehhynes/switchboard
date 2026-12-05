@@ -123,7 +123,7 @@ export class HolderLink {
     }
   }
 
-  /** The port and token of the holder this link is connected to, which an attach client uses; null while none answered. */
+  /** The port and token of the holder this link is connected to; null while none answered. */
   record(): { port: number; token: string } | null {
     return this.#client === null || this.#answered === null ? null : { port: this.#answered.port, token: this.#answered.token };
   }

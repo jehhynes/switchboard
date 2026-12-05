@@ -13,11 +13,11 @@ import type { SessionLanes } from './lanes.js';
 
 /** Why a held session cannot be typed into: its holder is from an older build; `stopAll` is the command that replaces it (`server.js holder stop --all`). */
 export function holderCannotType(stopAll: string): string {
-  return `The terminal holder is from an older build and cannot accept messages from Switchboard. Open the session in a terminal to type there. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
+  return `The terminal holder is from an older build and cannot accept messages from Switchboard. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
 }
 /** Why the web page's console cannot show a held session: its holder is from an older build; `stopAll` replaces it, as for `holderCannotType`. */
 export function holderCannotView(stopAll: string): string {
-  return `The terminal holder is from an older build and cannot show the session's console here. Open the session in a terminal. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
+  return `The terminal holder is from an older build and cannot show the session's console here. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
 }
 
 /** What a typed message waits for: an end, stop or resume of the session. */
@@ -43,7 +43,7 @@ export interface HeldSessionsDeps {
   /** Read each time, so a change to `sessions.nodePath` applies to the command the refusals name. */
   nodePath(): string;
   store: { sessions: Pick<Store['sessions'], 'session'>; work: Pick<Store['work'], 'workItem' | 'ticket'> };
-  lanes: Pick<SessionLanes, 'run' | 'pending' | 'settled' | 'resuming' | 'unreserve' | 'typing'>;
+  lanes: Pick<SessionLanes, 'run' | 'pending' | 'settled' | 'resuming' | 'typing'>;
   /** The operations the session's provider can run on it now. */
   ops(session: Session): SessionOps;
   /** Stops an active session through the flow, as Stop does; why not, or null. */
@@ -75,7 +75,7 @@ export class HeldSessions {
   private restarted: HolderRestartState | null = null;
   /** The holder build and installed build the last snapshot showed, so a change of either sends a new one. */
   private shown = '';
-  /** The leftover pids the resume guard last refused an attach for, per ended Code Mode session, until a resume or a leftover stop succeeds (PRD R95). */
+  /** The leftover pids the resume guard last refused a resume for, per ended Code Mode session, until a resume or a leftover stop succeeds (PRD R95). */
   private readonly guards = new Map<string, number[]>();
 
   constructor(private readonly deps: HeldSessionsDeps) {}
@@ -196,14 +196,11 @@ export class HeldSessions {
     for (const [session, key] of keys) {
       const stored = store.sessions.session(session);
       const ops = stored === null ? null : this.deps.ops(stored);
-      const result = ops?.attach === undefined ? { refused: `No held session ${session}.` } : await ops.attach().catch((failure: Error) => ({ refused: failure.message, status: 409 as const }));
+      const refused = ops?.resume === undefined ? `No held session ${session}.` : await ops.resume().catch((failure: Error) => failure.message);
 
-      // No terminal connects to a session the restart resumes, so its end is not deferred for one.
-      this.deps.lanes.unreserve(session);
-
-      if ('refused' in result) {
-        this.deps.log(`holder restart: session ${session} did not resume: ${result.refused}`, 'warn');
-        failed.push({ session, key, error: result.refused });
+      if (refused !== null) {
+        this.deps.log(`holder restart: session ${session} did not resume: ${refused}`, 'warn');
+        failed.push({ session, key, error: refused });
       }
     }
 
@@ -383,7 +380,7 @@ export class HeldSessions {
     }
   }
 
-  /** Records the leftover pids the resume guard refused an attach for, or clears them with null. */
+  /** Records the leftover pids the resume guard refused a resume for, or clears them with null. */
   guard(sessionId: string, pids: number[] | null): void {
     if (pids === null) {
       this.guards.delete(sessionId);
@@ -399,7 +396,7 @@ export class HeldSessions {
 
   /**
    * An input reservation for a message typed into a session the server holds (architecture.md § Typing a message): it waits for an end, stop or
-   * resume of the session in progress, as an attach does, then checks that the session is still live under the launch the view showed, and defers
+   * resume of the session in progress, as a resume does, then checks that the session is still live under the launch the view showed, and defers
    * a release until it is released. Refused with why, when the session ended or was resumed under another launch.
    */
   async reserve(sessionId: string, launch: string | null): Promise<{ release(): void } | { refused: string }> {
@@ -479,7 +476,7 @@ export class HeldSessions {
   /**
    * `POST /holder/stop` (PRD R94): stops the held terminal `id` names, a terminal ID, a Switchboard session ID, a Claude session ID, current or
    * retired, or its first 8 characters. An active session's own process stops through the flow, as Stop does, so its result reaches the flow
-   * before an attach decides; a client terminal, such as a Console terminal, ends without its session, through its provider; an orphan ends in
+   * before a resume decides; a client terminal, such as a Console terminal, ends without its session, through its provider; an orphan ends in
    * the holder directly.
    */
   async stop(id: string): Promise<{ stopped: string } | { refused: string; status: 404 | 409 }> {
@@ -554,7 +551,7 @@ export class HeldSessions {
       return { refused: failed?.startsWith('Stop failed') ? failed : `Stop of held session ${session.id} failed; it is still held.`, status: 409 };
     }
 
-    // An attach of the session waits for the kill of its own process, as for any stop of a held session.
+    // A resume of the session waits for the kill of its own process, as for any stop of a held session.
     const failure = !client && owner !== null ? await this.deps.lanes.run(found.session, 'stop', () => this.deps.kill(found.terminal), (deadlineMs) => ({ error: `no answer within ${deadlineMs / 1000} seconds; it may still run.` })) : await this.deps.kill(found.terminal);
 
     if (failure !== null) {

@@ -1,5 +1,5 @@
 import type { HeldView } from '@switchboard/core/heldRoutes';
-import { HELD_LIST, HELD_OPEN, HELD_STOP } from '@switchboard/core/heldRoutes';
+import { HELD_LIST, HELD_STOP } from '@switchboard/core/heldRoutes';
 import { ListDialogFrame as Frame } from '../list/listDialogFrame.js';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
@@ -26,7 +26,7 @@ export function HeldDialog({ dialog }: { dialog: HeldSessionsDialog }) {
     {dialog.rows === null ? (dialog.listError === null ? <p class="dialog-detail" role="status">Loading…</p> : null) : dialog.rows.length === 0 ? <p class="dialog-detail">No held sessions. They appear here while they run.</p> : <div class="held-rows">
       {dialog.rows.map((row) => <section class="held-row" key={row.session} aria-label={`${row.item}: ${row.session}`}>
         <dl>{[['Work item', row.item], ['Switchboard ID', row.session], ['Claude ID', row.nativeSessionId], ['Folder', row.cwd], ['State', row.state], ['Idle', row.idle], ['Memory', row.memory], ['Terminals', String(row.clients)]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd title={value}>{value}</dd></div>)}</dl>
-        <div class="dialog-buttons"><button type="button" class="dialog-button secondary" data-action="list-held-open" data-id={row.session} disabled={dialog.busy || row.terminal === null}>Open in terminal</button><button type="button" class="dialog-button secondary" data-action="list-held-stop" data-id={row.session} disabled={dialog.busy || row.exited}>Stop</button></div>
+        <div class="dialog-buttons"><button type="button" class="dialog-button secondary" data-action="list-held-stop" data-id={row.session} disabled={dialog.busy || row.exited}>Stop</button></div>
       </section>)}
     </div>}
   </Frame>;
@@ -53,7 +53,7 @@ export function heldSessions(current: () => HeldSessionsDialog | null, show: (di
     redraw();
     heldTimer = setTimeout(() => { if (dialog.stopping === null) void refreshHeld(dialog); }, 5000);
   };
-  const heldAction = async (command: 'held-stop' | 'held-open', id: string): Promise<void> => {
+  const stopHeld = async (id: string): Promise<void> => {
     const dialog = current();
     if (dialog?.kind !== 'held' || dialog.busy) return;
     heldRead++;
@@ -61,11 +61,11 @@ export function heldSessions(current: () => HeldSessionsDialog | null, show: (di
     dialog.error = null;
     dialog.result = null;
     redraw();
-    const answer = command === 'held-stop' ? await call(post, HELD_STOP, { id }) : await call(post, HELD_OPEN, { id });
+    const answer = await call(post, HELD_STOP, { id });
     if (current() !== dialog) return;
     dialog.busy = false;
     if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? 'The server did not answer.');
-    else dialog.result = command === 'held-stop' ? `Stopped held session ${id}.` : 'Opening terminal…';
+    else dialog.result = `Stopped held session ${id}.`;
     dialog.stopping = null;
     redraw();
     await refreshHeld(dialog);
@@ -82,8 +82,7 @@ export function heldSessions(current: () => HeldSessionsDialog | null, show: (di
 
   const click = (held: HeldSessionsDialog, action: string, button: HTMLElement): void => {
       if (action === 'list-held-refresh') { held.error = null; void refreshHeld(held); }
-      else if (action === 'list-held-open') void heldAction('held-open', button!.dataset['id'] ?? '');
-      else if (action === 'list-held-confirm' && held.stopping !== null) void heldAction('held-stop', held.stopping.session);
+      else if (action === 'list-held-confirm' && held.stopping !== null) void stopHeld(held.stopping.session);
       else if (action === 'list-held-cancel') { held.stopping = null; void refreshHeld(held); }
       else if (action === 'list-held-stop' && !held.busy) {
         held.stopping = held.rows?.find((row) => row.session === button!.dataset['id']) ?? null;

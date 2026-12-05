@@ -11,7 +11,7 @@ import { linkKindRegistry } from '@switchboard/core/linkKinds';
 import { githubLinkKinds } from '@switchboard/github/links';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { ATTACH_TIMEOUT_MS, BUILT_IN_ACTIONS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, claimBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@switchboard/server';
+import { BUILT_IN_ACTIONS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, claimBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@switchboard/server';
 
 declare const __SWITCHBOARD_VERSION__: string | undefined;
 
@@ -125,38 +125,6 @@ async function report(home: string, argv: readonly string[]): Promise<number> {
 
   process.stdout.write('recorded\n');
   return 0;
-}
-
-/** Attaches this terminal to a Code Mode session until input ends (architecture.md § Attach client). Exit codes: 0 done, 1 usage. */
-function attach(home: string, argv: readonly string[]): Promise<number> {
-  if (argv.length !== 1 || argv[0] === '') {
-    process.stderr.write('Usage: attach <session ID>\n');
-    return Promise.resolve(1);
-  }
-
-  const stdin = process.stdin;
-
-  stdin.setEncoding('utf8');
-
-  return runAttach({
-    sessionId: argv[0]!,
-    post: async (body) => {
-      const server = await findServer(home);
-      const reply = server === null ? null : await postToServer(server, '/attach', body, ATTACH_TIMEOUT_MS);
-
-      return reply ?? `${noServer(home)}.`;
-    },
-    size: () => ({ cols: process.stdout.columns || 120, rows: process.stdout.rows || 40 }),
-    write: (text) => process.stdout.write(text),
-    raw: (on) => {
-      if (stdin.isTTY) {
-        stdin.setRawMode(on);
-      }
-    },
-    onInput: (listener) => stdin.on('data', listener),
-    onResize: (listener) => process.stdout.on('resize', listener),
-    onEnd: (listener) => stdin.on('end', listener),
-  });
 }
 
 /** Lists or stops held sessions (architecture.md § Visibility of held sessions). Exit codes as `runHolder`'s. */
@@ -633,14 +601,23 @@ async function main(argv: readonly string[]): Promise<number> {
     return 1;
   }
 
-  if (argv[0] === 'report' || argv[0] === 'attach' || argv[0] === 'holder' || argv[0] === 'web' || argv[0] === 'restart' || argv[0] === 'install' || argv[0] === 'start' || argv[0] === 'autostart' || argv[0] === 'config' || argv[0] === 'supervise') {
+  if (argv[0] === 'report' || argv[0] === 'holder' || argv[0] === 'web' || argv[0] === 'restart' || argv[0] === 'install' || argv[0] === 'start' || argv[0] === 'autostart' || argv[0] === 'config' || argv[0] === 'supervise') {
     // A session runs `<home folder>/.switchboard/server.js report …`, so the bundle's location names its home folder; a build folder's bundle names none.
     const home = flag(argv, 'home') || bundleHome(bundle, homedir());
     const rest = argv.slice(1).filter((argument) => !argument.startsWith('--home'));
 
-    const commands = { report, attach, holder, web, restart, start, autostart, config, supervise, install: (home: string, rest: readonly string[]) => install(home, rest, bundle) };
+    const commands = { report, holder, web, restart, start, autostart, config, supervise, install: (home: string, rest: readonly string[]) => install(home, rest, bundle) };
 
     return commands[argv[0] as keyof typeof commands](home, rest);
+  }
+
+  // Serving takes only --name=value flags, so a word is a command this bundle does not have, which must not start a server.
+  const unknown = argv.find((argument) => !argument.startsWith('--'));
+
+  if (unknown !== undefined) {
+    process.stderr.write(`server.js has no command ${unknown}.\n`);
+
+    return 1;
   }
 
   const home = flag(argv, 'home') || homedir();

@@ -205,7 +205,7 @@ describe('the built-in work item actions', () => {
 
     expect(labels(waiting)).toContain('Stop session');
     expect(mainOf(waiting)).toBeNull();
-    expect(startPromptText(waiting)).toEqual([{ text: 'Waits for you in its terminal before starting', title: "Claude asks before the session starts, such as to approve the project's MCP servers. Open in terminal to answer it." }]);
+    expect(startPromptText(waiting)).toEqual([{ text: 'Waits for you in its terminal before starting', title: "Claude asks before the session starts, such as to approve the project's MCP servers. Answer it on the page or in its Console tab." }]);
     expect(startPromptText(item(7, { sessions: [session({ providerRecord: heldRecord(true), state: 'waiting' })] }))).toEqual([]);
     expect(mainOf(item(7, { status: 'awaiting-approval', sessions: [session({ providerRecord: heldRecord(true), state: 'waiting' })] }))).toBeNull();
   });
@@ -215,7 +215,7 @@ describe('the built-in work item actions', () => {
 
     expect(labels(waiting)).toContain('Stop session');
     expect(mainOf(waiting)).toBeNull();
-    expect(startPromptText(waiting)).toEqual([{ text: 'Waits for your permission in its terminal', title: 'Claude asks to approve a tool call. Open in terminal to answer it; stopping the session would drop the prompt.' }]);
+    expect(startPromptText(waiting)).toEqual([{ text: 'Waits for your permission in its terminal', title: 'Claude asks to approve a tool call. Answer it on the page or in its Console tab; stopping the session would drop the prompt.' }]);
     // A released session has no terminal to answer the prompt in.
     expect(startPromptText(item(7, { sessions: [session({ state: 'waiting', stateDetail: PERMISSION_PROMPT, released: true })] }))).toEqual([]);
   });
@@ -282,8 +282,8 @@ describe('Code Mode sessions (PRD R95)', () => {
   });
 
   it('names the Code Mode session in the start and permission prompt tooltips', () => {
-    expect(startPromptText(item(7, { sessions: [held({ state: 'waiting', stateDetail: START_PROMPT })] }))[0]?.title).toBe('Claude asks before the Code Mode session starts, such as to trust the folder. Open in terminal to answer it.');
-    expect(startPromptText(item(7, { sessions: [held({ state: 'waiting', stateDetail: PERMISSION_PROMPT })] }))[0]?.title).toBe('Claude asks to approve a tool call in the Code Mode session. Open in terminal to answer it; stopping the session would drop the prompt.');
+    expect(startPromptText(item(7, { sessions: [held({ state: 'waiting', stateDetail: START_PROMPT })] }))[0]?.title).toBe('Claude asks before the Code Mode session starts, such as to trust the folder. Answer it on the page or in its Console tab.');
+    expect(startPromptText(item(7, { sessions: [held({ state: 'waiting', stateDetail: PERMISSION_PROMPT })] }))[0]?.title).toBe('Claude asks to approve a tool call in the Code Mode session. Answer it on the page or in its Console tab; stopping the session would drop the prompt.');
   });
 });
 

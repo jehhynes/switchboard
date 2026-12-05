@@ -7,9 +7,8 @@ export const INPUT_SETTLE_MS = 60_000;
 /** The ports stopping and releasing Claude sessions use. */
 export interface ClaudeStopPorts {
   session(id: string): Session | null;
-  /** What defers a held session's end: an attach about to connect, or a message being typed. */
+  /** What defers a held session's end: a message being typed. */
   lanes: {
-    reserved(sessionId: string): boolean;
     isTyping(sessionId: string): boolean;
   };
   /** The Code Mode runner, which ends held processes and reads their terminals, input and markers. */
@@ -91,8 +90,7 @@ export class ClaudeStop {
     const turnEnd = compacted ? -Infinity : (reading?.at ?? session.stateAt);
     const recent = (at: number | null | undefined) => at != null && at > turnEnd && now - at < INPUT_SETTLE_MS;
     const typed = !('error' in activity) && (recent(activity.lastInputAt) || (compacted && recent(activity.lastOutputAt)));
-    // An attach reservation counts as a terminal until its client connects (PRD R95), and an input reservation while a message is typed.
-    const reserved = lanes.reserved(action.sessionId);
+    // An input reservation defers the end while a message is typed.
     const typing = lanes.isTyping(action.sessionId);
     // The idle limit is measured again from what was read now, since a turn can begin and end, or the operator type in a terminal attached
     // meanwhile, after the read that found the session idle; until it passes again the end waits, as when deferred (PRD R95).
@@ -101,14 +99,14 @@ export class ClaudeStop {
     // A usage limit read after the end was deferred keeps the session, which may be waiting for the reset itself (PRD R111).
     const limited = waitsOnLimit(session);
 
-    if (!('error' in activity) && activity.clients === 0 && !typed && !reserved && !typing && !early && !limited) {
+    if (!('error' in activity) && activity.clients === 0 && !typed && !typing && !early && !limited) {
       this.#deferred.delete(action.sessionId);
       return true;
     }
 
     if (!this.#deferred.has(action.sessionId)) {
       this.#deferred.add(action.sessionId);
-      const why = 'error' in activity ? activity.error : activity.clients > 0 ? `${activity.clients} terminal${activity.clients === 1 ? ' is' : 's are'} attached` : reserved ? 'a terminal is attaching' : typing ? 'a message is being typed' : limited ? 'it waits on its usage limit' : typed ? 'input arrived after its turn' : 'it was active within the idle limit';
+      const why = 'error' in activity ? activity.error : activity.clients > 0 ? `${activity.clients} terminal${activity.clients === 1 ? ' is' : 's are'} attached` : typing ? 'a message is being typed' : limited ? 'it waits on its usage limit' : typed ? 'input arrived after its turn' : 'it was active within the idle limit';
 
       log(`end of held session ${action.sessionId} deferred: ${why}`, 'debug');
     }

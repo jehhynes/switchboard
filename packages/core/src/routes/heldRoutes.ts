@@ -1,14 +1,13 @@
 // The page's routes for held sessions (architecture.md § Visibility of held sessions, § Restarting the holder): the held sessions
-// listed, one stopped or opened in the terminal app, and Restart and resume. Opening a terminal and restarting the holder act on this computer,
-// so they are local-only.
+// listed, one stopped, and Restart and resume. Restarting the holder acts on this computer, so it is local-only.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
-import { arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, stringSchema, trueSchema } from './schema.js';
+import { arrayOf, booleanSchema, expecting, numberSchema, objectOf, stringSchema, trueSchema } from './schema.js';
 import type { Schema } from './schema.js';
 
 /**
  * A row of Held sessions (PRD R94): the work item's key or `No work item`, the session IDs, folder, state, idle time, memory and attached
- * terminals; `terminal` is what Open in terminal runs, null for an orphan, which no session of the store names.
+ * terminals; an orphan is one no session of the store names.
  */
 export interface HeldView {
   session: string;
@@ -22,10 +21,8 @@ export interface HeldView {
   orphan: boolean;
   /** The process has exited, whatever state the store still holds; Stop is then refused. */
   exited: boolean;
-  terminal: object | null;
 }
 
-const objectSchema: Schema<object> = { parse: (value) => (isObject(value) ? { value } : { error: 'Expected an object.' }) };
 const heldId: Schema<{ id: string }> = expecting('Expected {pageKey, id}.', objectOf<{ id: string }>({ id: { parse: (value) => (typeof value === 'string' && value !== '' ? { value } : { error: 'Expected an ID.' }) } }));
 
 /** The held sessions, read from the holder again first; 500 when the holder does not answer. */
@@ -35,7 +32,7 @@ export const HELD_LIST: Route<Record<string, never>, { held: HeldView[] }> = {
   input: { parse: () => ({ value: {} }) },
   response: objectOf<{ held: HeldView[] }>({
     held: arrayOf(
-      objectOf<HeldView>({ session: stringSchema, item: stringSchema, nativeSessionId: stringSchema, cwd: stringSchema, state: stringSchema, idle: stringSchema, memory: stringSchema, clients: numberSchema, orphan: booleanSchema, exited: booleanSchema, terminal: nullOr(objectSchema) }),
+      objectOf<HeldView>({ session: stringSchema, item: stringSchema, nativeSessionId: stringSchema, cwd: stringSchema, state: stringSchema, idle: stringSchema, memory: stringSchema, clients: numberSchema, orphan: booleanSchema, exited: booleanSchema }),
     ),
   }),
   access: { localOnly: false },
@@ -52,16 +49,6 @@ export const HELD_STOP: Route<{ id: string }, { stopped: string }> = {
   input: heldId,
   response: objectOf<{ stopped: string }>({ stopped: stringSchema }),
   access: { localOnly: false },
-  timeoutMs: COMMAND_MS,
-};
-
-/** Opens the held session `id` in the terminal app on this computer, through its attach client; 404 for no held session and 409 with any other refusal. */
-export const HELD_OPEN: Route<{ id: string }, { opening: true }> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}held-open`,
-  input: heldId,
-  response: objectOf<{ opening: true }>({ opening: trueSchema }),
-  access: { localOnly: true },
   timeoutMs: COMMAND_MS,
 };
 

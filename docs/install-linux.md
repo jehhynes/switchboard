@@ -11,7 +11,7 @@ On Ubuntu 26.04 the distribution repositories provide:
 ```bash
 sudo apt update
 sudo apt install git curl ca-certificates python3 build-essential \
-  nodejs npm ptyxis
+  nodejs npm
 ```
 
 For Open in VS Code, install [VS Code for Linux](https://code.visualstudio.com/docs/setup/linux). Install and sign in to the CLI of each provider you use, such as the [Codex CLI](https://developers.openai.com/codex/cli/); Claude is not needed for a Codex-only setup, and `npm ci` installs no provider CLI. For other sources, see [Node.js downloads](https://nodejs.org/en/download).
@@ -24,12 +24,10 @@ npm --version
 codex --version
 # If using Claude:
 claude --version
-command -v node codex ptyxis
+command -v node codex
 # If using Claude:
 command -v claude
 ```
-
-`ptyxis` is the terminal Switchboard opens.
 
 ## Build and install Switchboard
 

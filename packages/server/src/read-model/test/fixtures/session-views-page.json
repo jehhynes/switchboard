@@ -145,20 +145,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": {
-          "provider": "claude",
-          "sessionId": "s1",
-          "cwd": "D:/git/app",
-          "args": [
-            "attach",
-            "s1"
-          ],
-          "name": "gh-7-app-4beedd-s1",
-          "title": "Inbox badge · sb:gh-7-app-4beedd-s1",
-          "handoff": null,
-          "active": false
-        }
+        "exited": false
       }
     ]
   },
@@ -294,20 +281,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": {
-          "provider": "claude",
-          "sessionId": "s1",
-          "cwd": "D:/git/app",
-          "args": [
-            "attach",
-            "s1"
-          ],
-          "name": "gh-7-app-4beedd-s1",
-          "title": "Inbox badge · sb:gh-7-app-4beedd-s1",
-          "handoff": null,
-          "active": false
-        }
+        "exited": false
       }
     ]
   },
@@ -338,7 +312,7 @@
         "details": [
           {
             "text": "Waits for you in its terminal before starting",
-            "title": "Claude asks before the Code Mode session starts, such as to trust the folder. Open in terminal to answer it.",
+            "title": "Claude asks before the Code Mode session starts, such as to trust the folder. Answer it on the page or in its Console tab.",
             "tone": null
           }
         ],
@@ -457,20 +431,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": {
-          "provider": "claude",
-          "sessionId": "s1",
-          "cwd": "D:/git/app",
-          "args": [
-            "attach",
-            "s1"
-          ],
-          "name": "gh-7-app-4beedd-s1",
-          "title": "Inbox badge · sb:gh-7-app-4beedd-s1",
-          "handoff": null,
-          "active": false
-        }
+        "exited": false
       }
     ]
   },
@@ -501,7 +462,7 @@
         "details": [
           {
             "text": "Waits for your permission in its terminal",
-            "title": "Claude asks to approve a tool call. Open in terminal to answer it; stopping the session would drop the prompt.",
+            "title": "Claude asks to approve a tool call. Answer it on the page or in its Console tab; stopping the session would drop the prompt.",
             "tone": null
           }
         ],
@@ -620,20 +581,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": {
-          "provider": "claude",
-          "sessionId": "s1",
-          "cwd": "D:/git/app",
-          "args": [
-            "attach",
-            "s1"
-          ],
-          "name": "gh-7-app-4beedd-s1",
-          "title": "Inbox badge · sb:gh-7-app-4beedd-s1",
-          "handoff": null,
-          "active": false
-        }
+        "exited": false
       }
     ]
   },
@@ -664,7 +612,7 @@
         "details": [
           {
             "text": "Waits for your permission in its terminal",
-            "title": "Claude asks to approve a tool call in the Code Mode session. Open in terminal to answer it; stopping the session would drop the prompt.",
+            "title": "Claude asks to approve a tool call in the Code Mode session. Answer it on the page or in its Console tab; stopping the session would drop the prompt.",
             "tone": null
           }
         ],
@@ -783,20 +731,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": {
-          "provider": "claude",
-          "sessionId": "s1",
-          "cwd": "D:/git/app",
-          "args": [
-            "attach",
-            "s1"
-          ],
-          "name": "gh-7-app-4beedd-s1",
-          "title": "Inbox badge · sb:gh-7-app-4beedd-s1",
-          "handoff": null,
-          "active": false
-        }
+        "exited": false
       }
     ]
   },
@@ -946,20 +881,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": {
-          "provider": "claude",
-          "sessionId": "s1",
-          "cwd": "D:/git/app",
-          "args": [
-            "attach",
-            "s1"
-          ],
-          "name": "gh-7-app-4beedd-s1",
-          "title": "Inbox badge · sb:gh-7-app-4beedd-s1",
-          "handoff": null,
-          "active": false
-        }
+        "exited": false
       }
     ]
   },
@@ -1095,20 +1017,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": {
-          "provider": "claude",
-          "sessionId": "s1",
-          "cwd": "D:/git/app",
-          "args": [
-            "attach",
-            "s1"
-          ],
-          "name": "gh-7-app-4beedd-s1",
-          "title": "Inbox badge · sb:gh-7-app-4beedd-s1",
-          "handoff": null,
-          "active": false
-        }
+        "exited": false
       }
     ]
   },
@@ -1258,20 +1167,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": {
-          "provider": "claude",
-          "sessionId": "s1",
-          "cwd": "D:/git/app",
-          "args": [
-            "attach",
-            "s1"
-          ],
-          "name": "gh-7-app-4beedd-s1",
-          "title": "Inbox badge · sb:gh-7-app-4beedd-s1",
-          "handoff": null,
-          "active": false
-        }
+        "exited": false
       }
     ]
   },
@@ -1407,20 +1303,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": {
-          "provider": "claude",
-          "sessionId": "s1",
-          "cwd": "D:/git/app",
-          "args": [
-            "attach",
-            "s1"
-          ],
-          "name": "gh-7-app-4beedd-s1",
-          "title": "Inbox badge · sb:gh-7-app-4beedd-s1",
-          "handoff": null,
-          "active": false
-        }
+        "exited": false
       }
     ]
   },
@@ -1570,8 +1453,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": null
+        "exited": false
       }
     ]
   },
@@ -1707,8 +1589,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": null
+        "exited": false
       }
     ]
   },
@@ -1844,8 +1725,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": null
+        "exited": false
       }
     ]
   },
@@ -1995,8 +1875,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": null
+        "exited": false
       }
     ]
   },
@@ -2146,8 +2025,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": null
+        "exited": false
       }
     ]
   },
@@ -2283,8 +2161,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": null
+        "exited": false
       }
     ]
   },
@@ -2434,8 +2311,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": null
+        "exited": false
       }
     ]
   },
@@ -2585,8 +2461,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": null
+        "exited": false
       }
     ]
   },
@@ -2736,8 +2611,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": null
+        "exited": false
       }
     ]
   },
@@ -2887,8 +2761,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": null
+        "exited": false
       }
     ]
   },
@@ -3024,8 +2897,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": null
+        "exited": false
       }
     ]
   },
@@ -3161,8 +3033,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": null
+        "exited": false
       }
     ]
   },
@@ -3312,8 +3183,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": null
+        "exited": false
       }
     ]
   },
@@ -3449,8 +3319,7 @@
         "memory": "-",
         "clients": 0,
         "orphan": false,
-        "exited": false,
-        "terminal": null
+        "exited": false
       }
     ]
   }

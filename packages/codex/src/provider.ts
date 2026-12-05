@@ -202,7 +202,7 @@ function codexStartInstructions(action: Pick<StartAction, 'contract' | 'cwd' | '
   return `${action.contract}\n\n${conversationRules(artifactsDir(action.cwd, action.workItemId), CODEX_INSTRUCTIONS.rules)}`;
 }
 
-const RESUMING = 'a session is being attached or resumed';
+const RESUMING = 'a session is being resumed';
 const ENDING = 'a session is being ended';
 
 /**

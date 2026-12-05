@@ -2,7 +2,6 @@ import { BUILT_IN_PROVIDERS } from './providers.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { Exec } from '@switchboard/claude';
 import { Store } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { createServer as createNetServer } from 'node:net';
@@ -22,10 +21,9 @@ import { routeOf, temp, closers, noCli, writeSettings, start, needingIn } from '
 import { NEW_SESSION } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SELECT } from '@switchboard/core/selectionRoutes';
 import { NOTICE_DISMISS, PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';
-import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
+import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
-import { heldRecord } from '@switchboard/claude';
 
 /** The needs-you alerts the server shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
@@ -167,44 +165,6 @@ describe('createServerApp', () => {
     expect(await dismiss({ pageKey: key, id: '' })).toEqual({ status: 400, body: { error: 'Expected {pageKey, id} or {pageKey, all}.', code: 'invalid-input' } });
   });
 
-  it('attaches to a held session through the server, refusing a request without the token, a bad body and an unknown session (PRD R95)', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
-    const logs: string[] = [];
-    const connection = {
-      welcome: { protocol: 2, build: 'b', pid: 4243 },
-      compatible: true,
-      spawn: async () => ({ session: 's', pid: 1 }),
-      list: async () => [{ session: 'held-1', label: 'l', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 'held-1', workItemId: 1, key: null, nativeSessionId: null, role: 'agent' }, starting: false }],
-      kill: async () => 0,
-      screen: async () => ({ head: '', text: '' }),
-      snapshot: async () => { throw new Error('Unexpected snapshot'); },
-      write: async () => { throw new Error('Unexpected write'); },
-      size: async () => { throw new Error('Unexpected resize'); },
-      shutdown: async () => {},
-      onClose: () => {},
-      close: () => {},
-    };
-
-    writeFileSync(join(temp.home, '.switchboard', 'holder.json'), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
-    const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => logs.push(line), codeModeIdleMs: 60_000, deps: { exec: noCli, holder: { connect: async () => connection, lockHeld: async () => true } } });
-    closers.push(() => app.close());
-    const socketServer = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: app.routes });
-    closers.push(() => socketServer.close());
-    const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: socketServer.port, token: socketServer.token, pid: 1, startedAt: '' };
-
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: false });
-    app.runtime['deps'].store.sessions.insertSession({
-      id: 'held-1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
-      question: null, reports: [], retiredIds: [], nativeSessionId: 'n', shortId: 'n', providerRecord: heldRecord(true), launchId: 'l',
-    });
-
-    expect(logs).toContain('Code Mode idle limit: 60000 ms');
-    expect(await postToServer({ ...record, token: 'wrong' }, '/attach', { sessionId: 'held-1' }, 5000)).toMatchObject({ status: 401 });
-    expect(await postToServer(record, '/attach', { sessionId: '' }, 5000)).toMatchObject({ status: 400, error: 'Expected {sessionId}.' });
-    expect(await postToServer(record, '/attach', { sessionId: 'nope' }, 5000)).toMatchObject({ status: 404, error: 'No session nope.' });
-    expect(await postToServer(record, '/attach', { sessionId: 'held-1' }, 5000)).toEqual({ status: 200, error: null, body: { port: 4100, token: 'holder-token', session: 'held-1' } });
-  });
-
   it('lists and stops held sessions through the server, refusing a request without the token, a bad body and an unknown ID (PRD R94)', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const kills: string[] = [];
@@ -241,13 +201,10 @@ describe('createServerApp', () => {
     const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: socketServer.port, token: socketServer.token, pid: 1, startedAt: '' };
 
     expect(await postToServer({ ...record, token: 'wrong' }, '/holder/list', {}, 5000)).toMatchObject({ status: 401 });
-    expect(await postToServer(record, '/holder/list', {}, 5000)).toEqual({ status: 200, error: null, body: { held: [expect.objectContaining({ item: 'No work item', session: 'orphan-1', state: 'live', terminal: null, exited: false })], sessions: [expect.objectContaining({ session: 'orphan-1', key: 'adhoc 9', nativeSessionId: '9273f594-1111', state: 'live', orphan: true })], holder: connection.welcome, installed: 'cccccccccccccccc' } });
+    expect(await postToServer(record, '/holder/list', {}, 5000)).toEqual({ status: 200, error: null, body: { held: [expect.objectContaining({ item: 'No work item', session: 'orphan-1', state: 'live', exited: false })], sessions: [expect.objectContaining({ session: 'orphan-1', key: 'adhoc 9', nativeSessionId: '9273f594-1111', state: 'live', orphan: true })], holder: connection.welcome, installed: 'cccccccccccccccc' } });
     expect(await postToServer({ ...record, token: 'wrong' }, '/holder/stop', { id: 'orphan-1' }, 5000)).toMatchObject({ status: 401 });
     expect(await postToServer(record, '/holder/stop', { id: '' }, 5000)).toMatchObject({ status: 400, error: 'Expected {id}.' });
     expect(await postToServer(record, '/holder/stop', { id: 'nope' }, 5000)).toMatchObject({ status: 404, error: 'No held session nope.' });
-    expect(await postToServer(record, '/holder/open', {}, 5000)).toMatchObject({ status: 400, error: 'Expected {id}.' });
-    expect(await postToServer(record, '/holder/open', { id: 'missing' }, 5000)).toMatchObject({ status: 404, error: 'No held session missing.' });
-    expect(await postToServer(record, '/holder/open', { id: 'orphan-1' }, 5000)).toMatchObject({ status: 409, error: 'This held session has no terminal to open.' });
     expect(kills).toEqual([]);
     expect(await postToServer(record, '/holder/stop', { id: '9273f594' }, 5000)).toEqual({ status: 200, error: null, body: { stopped: 'orphan-1' } });
     expect(kills).toEqual(['orphan-1']);
@@ -296,12 +253,9 @@ describe('createServerApp', () => {
     closers.push(() => app.close());
     const page = { pageKey: 'page-1' };
 
-    expect(await routeOf(app, HELD_LIST.path)(page)).toEqual({ status: 200, body: { held: [expect.objectContaining({ item: 'No work item', session: 'orphan-1', state: 'live', terminal: null, exited: false })] } });
+    expect(await routeOf(app, HELD_LIST.path)(page)).toEqual({ status: 200, body: { held: [expect.objectContaining({ item: 'No work item', session: 'orphan-1', state: 'live', exited: false })] } });
     expect(await routeOf(app, HELD_STOP.path)({ ...page, id: '' })).toEqual({ status: 400, body: { error: 'Expected {pageKey, id}.', code: 'invalid-input' } });
     expect(await routeOf(app, HELD_STOP.path)({ ...page, id: 'nope' })).toEqual({ status: 404, body: { error: 'No held session nope.' } });
-    expect(await routeOf(app, HELD_OPEN.path)(page)).toEqual({ status: 400, body: { error: 'Expected {pageKey, id}.', code: 'invalid-input' } });
-    expect(await routeOf(app, HELD_OPEN.path)({ ...page, id: 'missing' })).toEqual({ status: 404, body: { error: 'No held session missing.' } });
-    expect(await routeOf(app, HELD_OPEN.path)({ ...page, id: 'orphan-1' })).toEqual({ status: 409, body: { error: 'This held session has no terminal to open.' } });
     expect(kills).toEqual([]);
     expect(await routeOf(app, HELD_STOP.path)({ ...page, id: '9273f594' })).toEqual({ status: 200, body: { stopped: 'orphan-1' } });
     expect(kills).toEqual(['orphan-1']);
@@ -314,49 +268,6 @@ describe('createServerApp', () => {
     expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'No held session is running.' })).toMatchObject({ status: 409 });
     await vi.waitFor(() => expect((app.runtime.snapshot() as Snapshot).holder?.restart).toMatchObject({ state: 'done' }));
     expect(lock).toBe(false);
-  });
-
-  it("runs server.js with sessions.nodePath as a Code Mode session's held terminal, and opens a held session's terminal in the terminal app (PRD R95)", async () => {
-    writeSettings({ sessions: { installHooks: false, nodePath: '/opt/node/bin/node' }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
-    const logs: string[] = [];
-    const entry = { session: 'held-1', label: 'l', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 'held-1', workItemId: 1, key: null, nativeSessionId: null, role: 'agent' }, starting: false };
-    const connection = {
-      welcome: { protocol: 2, build: 'b', pid: 4243 },
-      compatible: true,
-      spawn: async () => ({ session: 's', pid: 1 }),
-      list: async () => [entry],
-      kill: async () => 0,
-      screen: async () => ({ head: '', text: '' }),
-      snapshot: async () => { throw new Error('Unexpected snapshot'); },
-      write: async () => { throw new Error('Unexpected write'); },
-      size: async () => { throw new Error('Unexpected resize'); },
-      shutdown: async () => {},
-      onClose: () => {},
-      close: () => {},
-    };
-
-    writeFileSync(join(temp.home, '.switchboard', 'holder.json'), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
-    const node: Exec = async (file, args, options) => noCli(file === '/opt/node/bin/node' ? 'node' : file, args, options);
-    const terminals: unknown[] = [];
-    let terminalError: string | null = null;
-    const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => logs.push(line), launch: { openCode: () => { throw new Error('must not open VS Code'); }, openUrl: () => { throw new Error('must not open a URL'); }, openTerminal: (terminal) => { if (terminalError !== null) throw new Error(terminalError); terminals.push(terminal); } }, deps: { exec: node, holder: { connect: async () => connection, lockHeld: async () => true } } });
-    closers.push(() => app.close());
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: false });
-    app.runtime['deps'].store.sessions.insertSession({
-      id: 'held-1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
-      question: null, reports: [], retiredIds: [], nativeSessionId: 'n-native', shortId: 'n-native', providerRecord: heldRecord(true), launchId: 'l',
-    });
-    const run = { executable: '/opt/node/bin/node', args: [join(temp.home, '.switchboard', 'server.js'), 'attach', 'held-1'] };
-
-    expect(await routeOf(app, '/holder/open')({ id: 'held-1', cwd: 'D:/forged', args: ['forged'] })).toEqual({ status: 200, body: { opening: true } });
-    expect(terminals).toEqual([expect.objectContaining({ sessionId: 'held-1', cwd: 'D:/scratch', ...run })]);
-    // The page's Open in terminal opens the same, and fields of its own beside the ID change nothing.
-    expect(await routeOf(app, HELD_OPEN.path)({ pageKey: 'page-1', id: 'held-1', cwd: 'D:/forged', args: ['forged'] })).toEqual({ status: 200, body: { opening: true } });
-    expect(terminals).toEqual([terminals[0], expect.objectContaining({ sessionId: 'held-1', cwd: 'D:/scratch', ...run })]);
-    terminalError = 'Windows Terminal is unavailable.';
-    expect(await routeOf(app, '/holder/open')({ id: 'held-1' })).toEqual({ status: 409, body: { error: 'The terminal did not start: Windows Terminal is unavailable.' } });
-    expect(await routeOf(app, HELD_OPEN.path)({ pageKey: 'page-1', id: 'held-1' })).toEqual({ status: 409, body: { error: 'The terminal did not start: Windows Terminal is unavailable.' } });
-    expect(terminals).toHaveLength(2);
   });
 
   it('answers posts through the server', async () => {

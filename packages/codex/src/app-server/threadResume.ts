@@ -48,7 +48,7 @@ export class ThreadResume {
   }
 
   /**
-   * A Codex SessionStart hook with source `resume` for an ended session: a client such as Open in terminal's `codex resume --remote` resumed its
+   * A Codex SessionStart hook with source `resume` for an ended session: a client such as `codex resume --remote` resumed its
    * thread in the daemon, so Switchboard resumes the session too.
    */
   resumedElsewhere(sessionId: string): void {

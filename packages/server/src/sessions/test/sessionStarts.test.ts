@@ -29,7 +29,7 @@ function provider(patch: Partial<ProviderKind> = {}) {
 }
 
 /** SessionStarts over stored sessions and the providers given, recording what it sends, logs and writes. */
-function starts(stored: Session[], providers: Record<string, ReturnType<typeof provider>['kind']>, lanes = new SessionLanes({ now: () => 0 })) {
+function starts(stored: Session[], providers: Record<string, ReturnType<typeof provider>['kind']>, lanes = new SessionLanes()) {
   const sessions = new Map(stored.map((one) => [one.id, one]));
   const sent: FlowEvent[] = [];
   const logs: string[] = [];
@@ -137,7 +137,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
   it('leaves a start past its deadline unsettled with why, and applies its late result while no later operation started (PRD R43)', async () => {
     let finish: (result: StartResult) => void = () => {};
     const acme = provider({ start: vi.fn(() => new Promise<StartResult>((done) => (finish = done))) });
-    const { subject, sent, errors, logs } = starts([session('s1')], { acme: acme.kind }, new SessionLanes({ now: () => 0, deadlines: { start: 5 } }));
+    const { subject, sent, errors, logs } = starts([session('s1')], { acme: acme.kind }, new SessionLanes({ deadlines: { start: 5 } }));
     const why = 'The start did not finish within 0.005 seconds; Switchboard checks it again at each roster read.';
 
     await subject.start(action());
@@ -151,7 +151,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
   it('ignores the late result of a start past its deadline once a later operation started, ending what it started when the session ended', async () => {
     const finishers: Array<(result: StartResult) => void> = [];
     const acme = provider({ start: vi.fn(() => new Promise<StartResult>((done) => finishers.push(done))) });
-    const lanes = new SessionLanes({ now: () => 0, deadlines: { start: 5 } });
+    const lanes = new SessionLanes({ deadlines: { start: 5 } });
     const { subject, sessions, sent, logs } = starts([session('s1'), session('s2')], { acme: acme.kind }, lanes);
 
     await subject.start(action());
@@ -171,7 +171,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
   it('ends what a late start started when a roster read failed the start meanwhile, and ignores a late result for a session it started', async () => {
     const finishers: Array<(result: StartResult) => void> = [];
     const acme = provider({ start: vi.fn(() => new Promise<StartResult>((done) => finishers.push(done))) });
-    const { subject, sessions, sent, logs } = starts([session('s1'), session('s2')], { acme: acme.kind }, new SessionLanes({ now: () => 0, deadlines: { start: 5 } }));
+    const { subject, sessions, sent, logs } = starts([session('s1'), session('s2')], { acme: acme.kind }, new SessionLanes({ deadlines: { start: 5 } }));
 
     await subject.start(action());
     await subject.start(action({ sessionId: 's2' }));

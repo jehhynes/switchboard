@@ -15,7 +15,7 @@ import { HolderError, PROTOCOL, recordPath } from '@switchboard/holder';
 import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
-import type { AttachResult, ContextResult, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
+import type { ContextResult, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { Git } from '../git/command.js';
@@ -31,7 +31,7 @@ import { triageText } from '../triage/triageRunner.js';
 import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from './providers.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { Activity } from '../activity.js';
-import { attachSession, sessionOpsOf } from '../sessions/sessionOps.js';
+import { sessionOpsOf } from '../sessions/sessionOps.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
@@ -539,11 +539,6 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
   mkdirSync(folder, { recursive: true });
   append(lines.prompt);
   return { ...context, service, session, sleeps, lines, append };
-}
-
-/** `POST /attach` of the session, through its provider (PRD R95). */
-export function attach(context: { runtime: Runtime; store: Store }, sessionId: string): Promise<AttachResult> {
-  return attachSession(context.store.sessions, (session) => sessionOpsOf(context.runtime.providers, session), sessionId);
 }
 
 /** The page's Resume of the session, through its provider (PRD R95, R107); null for one its provider cannot resume. */

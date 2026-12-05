@@ -957,7 +957,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
   });
 });
 
-describe('CodeModeRunner attach support (PRD R95)', () => {
+describe('CodeModeRunner resume support (PRD R95)', () => {
   const TREE = [{ pid: 100, created: '133' }, { pid: 101, created: '134' }, { pid: 102, created: '135' }];
   const row = (pid: number, created: string) => ({ pid, ppid: 1, created, memoryBytes: 0 });
 

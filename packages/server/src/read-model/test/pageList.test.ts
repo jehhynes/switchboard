@@ -30,11 +30,6 @@ describe('pageList', () => {
 
     expect(counted.map((row) => [row.workItemId, row.questions]).sort()).toEqual([[1, 0], [4, 3], [5, 0]]);
     expect(shown).not.toHaveProperty('voice');
-    // A Code Mode session's row leaves out Open in terminal, as the page's Console tab shows that terminal.
-    const codeMode = item(7, { status: 'running', sessions: [session({ id: 's7', workItemId: 7, providerRecord: heldRecord(true), state: 'running' })] });
-    const page7 = pageList(readModel(snapshot([codeMode]), NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), snapshot([codeMode])).flatMap((group) => group.rows).find((row) => row.workItemId === 7)!;
-
-    expect([...page7.opens, ...page7.actions].map((one) => one.label)).not.toContain('Open in terminal');
     // Its actions see the listed work item with its key; a work item no group lists has no row to act on.
     expect(actionRowOf(projection, view, { workItemId: 1 })).toEqual({ item: own, ticket: 'gh 101', labels: BUILT_IN_KEY_LABELS });
     expect(actionRowOf(projection, view, { workItemId: 77 })).toBeNull();

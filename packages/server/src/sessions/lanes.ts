@@ -6,12 +6,12 @@ export const ENDING = 'a session is being ended';
 /** The operations a session's lane orders. A release is the server's own end of an idle session (PRD R39, R95). */
 export type OperationKind = 'start' | 'resume' | 'stop' | 'release';
 
-/** The operations that end a session, which an attach, a resume and a typed message wait for. */
+/** The operations that end a session, which a resume and a typed message wait for. */
 export const ENDS: readonly OperationKind[] = ['stop', 'release'];
 
 /**
  * How long each operation holds its session's lane before the next one goes ahead (target-architecture.md § 8.3). Longer than the provider's own
- * limits, such as Claude's 60-second start check, so only a write that hangs reaches it; a resume's is shorter than the attach client's wait.
+ * limits, such as Claude's 60-second start check, so only a write that hangs reaches it.
  */
 export const DEADLINES: Readonly<Record<OperationKind, number>> = { start: 120_000, resume: 60_000, stop: 60_000, release: 60_000 };
 
@@ -38,21 +38,19 @@ interface Lane {
 
 /**
  * One ordered lane per session for the server's start, resume, stop and release of it (target-architecture.md § 8.3), and what defers a held
- * session's release: an attach client about to connect, or a message being typed (PRD R95). An operation runs once those admitted before it end
+ * session's release: a message being typed (PRD R95). An operation runs once those admitted before it end
  * or pass their deadline; a stop goes ahead of the operations waiting that are not stops, and takes the lane at once from a running operation
  * that gives `stopped`, such as a resume. An operation past its deadline, or one a stop took the lane from, answers as its caller's `late` or
  * `stopped` says, the lane goes on, and its own late result applies only while no later operation of the session has started (`current`).
  */
 export class SessionLanes {
   readonly #lanes = new Map<string, Lane>();
-  /** Until when each attach reservation defers its session's end. */
-  readonly #reservations = new Map<string, number>();
   /** How many messages each session's conversation is typing. */
   readonly #inputs = new Map<string, number>();
   readonly #deadlines: Readonly<Record<OperationKind, number>>;
 
   /** `changed` is told when a resume of a session starts or leaves its lane, which changes what `resuming` says. */
-  constructor(private readonly deps: { now(): number; deadlines?: Partial<Record<OperationKind, number>> | undefined; changed?: () => void }) {
+  constructor(private readonly deps: { deadlines?: Partial<Record<OperationKind, number>> | undefined; changed?: () => void } = {}) {
     this.#deadlines = { ...DEADLINES, ...deps.deadlines };
   }
 
@@ -197,28 +195,6 @@ export class SessionLanes {
     const lane = this.#lanes.get(sessionId);
 
     return lane !== undefined && (lane.running?.kind === 'resume' || lane.stoppedResumes > 0);
-  }
-
-  /** Defers the session's end for `ms`, for an attach client to connect (PRD R95). */
-  reserve(sessionId: string, ms: number): void {
-    const now = this.deps.now();
-
-    for (const [id, until] of this.#reservations) {
-      if (until <= now) {
-        this.#reservations.delete(id);
-      }
-    }
-
-    this.#reservations.set(sessionId, now + ms);
-  }
-
-  unreserve(sessionId: string): void {
-    this.#reservations.delete(sessionId);
-  }
-
-  /** Whether an attach reservation still defers the session's end. */
-  reserved(sessionId: string): boolean {
-    return (this.#reservations.get(sessionId) ?? -Infinity) > this.deps.now();
   }
 
   /** Counts a message being typed into the session until it is released. */

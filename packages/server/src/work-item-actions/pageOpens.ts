@@ -21,8 +21,7 @@ export function pageReportOf(row: { opens: readonly PageOpen[] }): string | null
 
 /**
  * What the row opens from the page: Open in VS Code when it has a window with a workspace file, then Open report when it has a draft, `report`,
- * with or without a window. The page shows History itself, and leaves out Open changes and Open in terminal, which its Changes and Console tabs
- * replace.
+ * with or without a window. The page shows History itself, and its Changes and Console tabs show the changes and the terminal.
  */
 export function pageOpens(window: CodeWindow | null, report: string | null): PageOpen[] {
   return [...(window?.file == null ? [] : [{ label: OPEN_IN_VSCODE, icon: 'vscode' }]), ...(report === null || report === '' ? [] : [{ label: OPEN_REPORT, icon: 'symbol-file', file: report }])];

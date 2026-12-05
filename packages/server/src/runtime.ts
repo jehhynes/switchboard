@@ -95,7 +95,7 @@ export class Runtime {
   private readonly starts: SessionStarts;
   /** The terminal holder of this Switchboard folder, connected on first use (PRD R94). */
   private readonly holder: HolderLink;
-  /** Each session's lane of starts, resumes, stops and releases, and the attach and input reservations that defer a held session's end (PRD R95). */
+  /** Each session's lane of starts, resumes, stops and releases, and the messages being typed, which defer a held session's end (PRD R95). */
   private readonly lanes: SessionLanes;
   /** What a lookup that finds no terminal holder tells, as the providers holding sessions in it asked. */
   private readonly holderGone = new Set<() => void>();
@@ -119,7 +119,7 @@ export class Runtime {
     // Made now, so retention carries unresolved questions from the first item it deletes (`QuestionIndex`).
     questionIndex(store);
     this.holder = new HolderLink({ switchboardFolder, nodePath, log: (line, level) => deps.log(line, level), now: deps.now, sleep: deps.sleep, gone: () => this.holderGone.forEach((listener) => listener()), ...deps.holder });
-    this.lanes = new SessionLanes({ now: deps.now, deadlines: deps.deadlines, changed: () => this.changed() });
+    this.lanes = new SessionLanes({ deadlines: deps.deadlines, changed: () => this.changed() });
     // Built before the other services, so a provider that fails changes nothing they would write. Each provider's parts are built from the same ports; the root's contributions are the ones registered, so the main thread shows and checks what the snapshot worker does.
     try {
       for (const [id, contribution] of deps.providers) {
@@ -342,13 +342,12 @@ export class Runtime {
       // The conversation rules, with the lines of the session's provider.
       rules: (session) => conversationRules(artifactsDir(session.cwd, session.workItemId), this.providers.get(session.provider)?.instructions.rules),
       holder: (start) => this.holder.find(start),
-      holderRecord: () => this.holder.record(),
       onHolderGone: (listener) => this.holderGone.add(listener),
       terminals: { screen: (sessionId) => this.held.screen(sessionId, 0), typedAt: (sessionId) => this.held.live(sessionId)?.lastInputAt, read: () => this.held.read() },
       // The session lanes as providers use them: a resume runs in the session's lane, and an end is a stop or release running or waiting there.
       lanes: {
         resume: (id, work, late, stopped) => lanes.run(id, 'resume', work, late, stopped), ending: (id) => lanes.pending(id, ENDS), afterEnd: (id) => lanes.settled(id, ENDS),
-        resuming: (id) => lanes.resuming(id), resumeInFlight: (id) => lanes.resumeInFlight(id), reserve: (id, ms) => lanes.reserve(id, ms), unreserve: (id) => lanes.unreserve(id), reserved: (id) => lanes.reserved(id), isTyping: (id) => lanes.isTyping(id),
+        resuming: (id) => lanes.resuming(id), resumeInFlight: (id) => lanes.resumeInFlight(id), isTyping: (id) => lanes.isTyping(id),
       },
       guard: (sessionId, pids) => this.held.guard(sessionId, pids),
       readRoster: () => this.roster.read(),

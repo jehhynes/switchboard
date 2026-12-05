@@ -225,7 +225,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("offers no Open in terminal, which the Console tab replaces, while the session has a console", async () => {
+  it("offers only the row's opens and History in the Actions menu while the session has a console", async () => {
     const { page, source } = start();
 
     hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', opens: [{ label: 'Open in VS Code', icon: 'vscode' }] })])] });

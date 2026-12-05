@@ -7,14 +7,12 @@ import { turnOf } from '@switchboard/core/group';
 import { pageHeader, pageList, readModel, sourceGroups } from '../readModel.js';
 import type { PageRow } from '../readModel.js';
 import { CONTROL_GLYPHS } from '../rows.js';
-import { windowOf } from '../../access/workspaces.js';
 import type { HeldSession } from '../../sessions/held.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { approvalOf, item, NOW, pool, session, snapshot, triage, workState } from '../../test/viewFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { heldRecord } from '@switchboard/claude';
-import { threadRecord } from '@switchboard/codex';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 /** Where the tests' item windows keep their workspace files. */
@@ -163,7 +161,7 @@ describe('readModel', () => {
     expect(permission).toMatchObject({
       mark: { kind: 'permission', glyph: '\u{eb53}', title: 'Approve a permission' },
       stripe: 'warning',
-      details: [{ text: 'Waits for your permission in its terminal', title: 'Claude asks to approve a tool call. Open in terminal to answer it; stopping the session would drop the prompt.', tone: null }],
+      details: [{ text: 'Waits for your permission in its terminal', title: 'Claude asks to approve a tool call. Answer it on the page or in its Console tab; stopping the session would drop the prompt.', tone: null }],
     });
     expect(permission.main).toBeNull();
   });
@@ -497,9 +495,8 @@ describe('readModel', () => {
 describe('readModel held sessions (PRD R94)', () => {
   const entry = (patch: Partial<HeldSession> = {}): HeldSession => ({ terminal: 's1', session: 's1', role: 'agent', label: 'dev · gh 107 aaaa1111-native', workItemId: 7, key: 'gh 107', nativeSessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', state: 'idle', idleSince: NOW - 125 * 60_000, memoryBytes: 300 * 1024 * 1024, clients: 1, exitedAt: null, exitCode: null, orphan: false, ...patch });
   const owner = item(7, { sessions: [session({ providerRecord: heldRecord(true), state: 'idle' })] });
-  const base = windowOf(owner, W, BUILT_IN_KEY_LABELS)!.name;
 
-  it('lists each held session with its columns, its work item by key and title, and the attach terminal of a session the store has', () => {
+  it('lists each held session with its columns, and its work item by key and title', () => {
     expect(owner.ticket.title).not.toBe('');
     const view = readModel(snapshot([owner], { held: [entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
@@ -515,38 +512,22 @@ describe('readModel held sessions (PRD R94)', () => {
         clients: 1,
         orphan: false,
         exited: false,
-        terminal: { provider: 'claude', sessionId: 's1', cwd: 'D:/git/widgets', args: ['attach', 's1'], name: `${base}-s1`, title: `Issue <7> · sb:${base}-s1`, handoff: null, active: false },
       },
     ]);
     expect(view.notices.some((one) => one.id.startsWith('orphans:'))).toBe(false);
   });
 
-  it('gives an orphan no terminal and counts orphans in a notice with Review, whose ID changes with the set of orphans', () => {
+  it('names no work item for an orphan and counts orphans in a notice with Review, whose ID changes with the set of orphans', () => {
     const orphan = entry({ session: 'o1', workItemId: null, key: 'gh 9', nativeSessionId: null, state: 'live', memoryBytes: null, exitedAt: NOW, orphan: true });
     const view = readModel(snapshot([owner], { held: [orphan, entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
     const notice = (held: HeldSession[]) => readModel(snapshot([], { held }), NOW, W, LINK_KINDS, WORK_ACTIONS).notices.find((one) => one.id.startsWith('orphans:'));
 
-    expect(view.held?.[0]).toMatchObject({ session: 'o1', item: 'No work item', nativeSessionId: '-', idle: '-', memory: '-', orphan: true, exited: true, terminal: null });
+    expect(view.held?.[0]).toMatchObject({ session: 'o1', item: 'No work item', nativeSessionId: '-', idle: '-', memory: '-', orphan: true, exited: true });
     expect(notice([orphan, entry()])).toMatchObject({ class: 'action', text: '1 held session without a work item.', dismiss: 'kept', action: { kind: 'held', label: 'Review' } });
     expect(notice([orphan, { ...orphan, session: 'o2' }])?.text).toBe('2 held sessions without a work item.');
     // The same orphans in another order keep the ID, so a dismissal holds; a new orphan gives a new one, so it shows again.
     expect(notice([{ ...orphan, session: 'o2' }, orphan])?.id).toBe(notice([orphan, { ...orphan, session: 'o2' }])?.id);
     expect(notice([orphan, { ...orphan, session: 'o3' }])?.id).not.toBe(notice([orphan, { ...orphan, session: 'o2' }])?.id);
-  });
-
-  it("keeps an older held session's terminal name after a newer session starts in another folder", () => {
-    const setup = session({ providerRecord: heldRecord(true), state: 'idle', releasing: true });
-    const before = readModel(snapshot([item(7, { sessions: [setup] })], { held: [entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS).held?.[0]?.terminal?.name;
-    const after = readModel(snapshot([item(7, { worktree, sessions: [setup, session({ id: 's2', providerRecord: heldRecord(true), cwd: worktree.path })] })], { held: [entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS).held?.[0]?.terminal?.name;
-
-    expect(after).toBe(before);
-    expect(after).toBe(`${base}-s1`);
-  });
-
-  it("gives a Codex app-server session's terminal no attach command, which takes only Code Mode sessions", () => {
-    const codex = item(7, { sessions: [session({ provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: 'thread-1', state: 'idle' })] });
-
-    expect(readModel(snapshot([codex], { held: [entry({ nativeSessionId: 'thread-1' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS).held?.[0]).toMatchObject({ session: 's1', orphan: false, terminal: null });
   });
 });
 

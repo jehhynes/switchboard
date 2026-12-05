@@ -120,21 +120,18 @@ describe("a Claude session's operations (PRD R95)", () => {
   const stored = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'claude', state: 'ended', nativeSessionId: 'native-1', providerRecord: heldRecord(true), ...patch }) as Session;
 
   /** Ports of a holder that holds `s1` live, with the sessions this test stores; what the operations here do not use throws. */
-  const ports = (sessions: Session[]): HeldResumePorts & { sent: unknown[]; reserved: string[] } => {
+  const ports = (sessions: Session[]): HeldResumePorts & { sent: unknown[] } => {
     const sent: unknown[] = [];
-    const reserved: string[] = [];
     const unused = () => {
       throw new Error('not used here');
     };
 
     return {
       sent,
-      reserved,
       holder: async () => ({ holder: { list: async () => [{ session: 's1', exitedAt: null }] } }) as never,
-      holderRecord: () => ({ port: 4100, token: 't' }),
       session: (id) => sessions.find((one) => one.id === id) ?? null,
       launch: unused,
-      lanes: { ending: () => false, afterEnd: async () => {}, resumeInFlight: () => false, resume: unused, reserve: (id) => void reserved.push(id), unreserve: () => {} },
+      lanes: { ending: () => false, afterEnd: async () => {}, resumeInFlight: () => false, resume: unused },
       runner: { leftovers: unused, resumeHeld: unused, newLaunchId: unused, stop: unused },
       hooks: () => true,
       readRoster: unused,
@@ -146,16 +143,16 @@ describe("a Claude session's operations (PRD R95)", () => {
   };
   const provider = (held: HeldResumePorts) => claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: '', held, stops, signals, markers, reports, runners: runners(held.runner) });
 
-  it("attaches to and resumes a held session, whose Console shows its own process, checks its reports, and only checks the reports of a session Switchboard did not hold", async () => {
+  it("resumes a held session, whose Console shows its own process, checks its reports, and only checks the reports of a session Switchboard did not hold", async () => {
     const held = ports([stored({ state: 'idle' })]);
     const claude = provider(held);
     const ops = claude.session(stored({ state: 'idle' }));
 
-    expect(Object.keys(ops).sort()).toEqual(['attach', 'authorizeReport', 'resume', 'terminal']);
+    expect(Object.keys(ops).sort()).toEqual(['authorizeReport', 'resume', 'terminal']);
     expect(ops.terminal?.()).toEqual({ kind: 'session', id: 's1' });
-    expect(await ops.attach?.()).toEqual({ port: 4100, token: 't', session: 's1' });
-    expect(held.reserved).toEqual(['s1']);
+    // The holder runs it, so the resume spawns nothing and tells the flow nothing.
     expect(await ops.resume?.()).toBeNull();
+    expect(held.sent).toEqual([]);
     for (const unheld of [stored({ id: 's2', providerRecord: null }), stored({ providerRecord: null, state: 'running' })]) {
       expect(Object.keys(claude.session(unheld))).toEqual(['authorizeReport']);
     }

@@ -32,7 +32,7 @@ export function installBundle(source: string, target: string): boolean {
 }
 
 /**
- * The home folder a session command (`report`, `register`, `attach`, `holder`) runs for: `<home folder>/.switchboard/server.js` names `<home folder>`. A bundle
+ * The home folder a session command (`report`, `register`, `holder`) runs for: `<home folder>/.switchboard/server.js` names `<home folder>`. A bundle
  * anywhere else, such as the extension's own `dist/server.js`, names no home folder, so `fallback`, the home folder, is used.
  */
 export function bundleHome(bundle: string | undefined, fallback: string): string {

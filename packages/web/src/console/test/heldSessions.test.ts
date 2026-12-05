@@ -6,8 +6,8 @@ describe('heldSessions', () => {
 
   it('lists held sessions from both entry points, confirms Stop, refreshes, and shows server refusals verbatim', async () => {
     const { page, source } = start(false);
-    const orphan = { session: 'orphan', item: 'No work item', nativeSessionId: '-', cwd: 'D:/scratch/<folder>', state: 'live', idle: '2h 5m', memory: '128 MB', clients: 0, orphan: true, exited: false, terminal: null };
-    const owned = { ...orphan, session: 'owned', item: 'gh 8', nativeSessionId: 'native-8', state: 'idle', clients: 2, orphan: false, terminal: {} };
+    const orphan = { session: 'orphan', item: 'No work item', nativeSessionId: '-', cwd: 'D:/scratch/<folder>', state: 'live', idle: '2h 5m', memory: '128 MB', clients: 0, orphan: true, exited: false };
+    const owned = { ...orphan, session: 'owned', item: 'gh 8', nativeSessionId: 'native-8', state: 'idle', clients: 2, orphan: false };
     answers['/held-list'] = { status: 200, body: { held: [orphan, owned, { ...owned, session: 'exited', state: 'exited', exited: true }] } };
     hello(source, { header: header({ notices: [orphans] }) });
     click('.more-actions');
@@ -17,17 +17,12 @@ describe('heldSessions', () => {
     expect(root.querySelectorAll('.held-row')).toHaveLength(3);
     expect([...root.querySelectorAll('.held-row dd')].slice(0, 8).map((cell) => cell.textContent)).toEqual(['No work item', 'orphan', '-', 'D:/scratch/<folder>', 'live', '2h 5m', '128 MB', '0']);
     expect(root.querySelector('.held-row dd[title="D:/scratch/<folder>"]')?.children).toHaveLength(0);
-    expect(root.querySelector<HTMLButtonElement>('[data-action="list-held-open"][data-id="orphan"]')!.disabled).toBe(true);
+    // A row's only action is Stop: a held session opens on the page, in its work item's Console tab.
+    expect([...root.querySelectorAll('.held-row .dialog-button')].map((button) => button.textContent)).toEqual(['Stop', 'Stop', 'Stop']);
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-held-stop"][data-id="exited"]')!.disabled).toBe(true);
     // An exited session has nothing to stop: its disabled Stop asks nothing.
     click('[data-action="list-held-stop"][data-id="exited"]');
     expect(root.querySelector('.held-confirm')).toBeNull();
-    const open = root.querySelector('[data-action="list-held-open"][data-id="owned"]');
-    answers['/held-open'] = { status: 403, body: { error: 'Do this from the page on the computer that runs Switchboard.' } };
-    click('[data-action="list-held-open"][data-id="owned"]');
-    await vi.waitFor(() => expect(root.querySelector('.dialog-error')?.textContent).toBe('Do this from the page on the computer that runs Switchboard.'));
-    expect(root.querySelector('[data-action="list-held-open"][data-id="owned"]')).toBe(open);
-    expect(posts.find((post) => post.url.endsWith('/held-open'))?.body).toMatchObject({ pageKey: 'pk', id: 'owned' });
     click('[data-action="list-held-stop"][data-id="orphan"]');
     expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop held session orphan?');
     expect(root.querySelector('.held-confirm .dialog-detail')?.textContent).toBe("Session orphan in D:/scratch/<folder>. Its process ends and anything it is doing stops.");
@@ -58,7 +53,7 @@ describe('heldSessions', () => {
   it('refreshes held state while open, preserves focus, and ignores answers after closing', async () => {
     vi.useFakeTimers();
     const { page, source } = start();
-    const row = { session: 's', item: 'gh 8', nativeSessionId: 'native', cwd: 'D:/w', state: 'running', idle: '0m', memory: '-', clients: 1, orphan: false, exited: false, terminal: {} };
+    const row = { session: 's', item: 'gh 8', nativeSessionId: 'native', cwd: 'D:/w', state: 'running', idle: '0m', memory: '-', clients: 1, orphan: false, exited: false };
     answers['/held-list'] = { status: 200, body: { held: [row] } };
     hello(source);
     click('.more-actions'); click('[data-action="list-later-held"]');
@@ -94,7 +89,7 @@ describe('heldSessions', () => {
   it('drops a list started before Stop and refreshes after that action', async () => {
     vi.useFakeTimers();
     const { page, source } = start();
-    const row = { session: 's', item: 'No work item', nativeSessionId: '-', cwd: 'D:/w', state: 'live', idle: '0m', memory: '-', clients: 0, orphan: true, exited: false, terminal: null };
+    const row = { session: 's', item: 'No work item', nativeSessionId: '-', cwd: 'D:/w', state: 'live', idle: '0m', memory: '-', clients: 0, orphan: true, exited: false };
     answers['/held-list'] = { status: 200, body: { held: [row] } };
     hello(source, { header: header({ notices: [orphans] }) });
     review();
@@ -156,7 +151,7 @@ describe('heldSessions', () => {
   it('reads the list no more while a Stop waits to be confirmed, and Cancel takes the question away', async () => {
     vi.useFakeTimers();
     const { page, source } = start();
-    const row = { session: 's', item: 'gh 8', nativeSessionId: 'native', cwd: 'D:/w', state: 'running', idle: '0m', memory: '-', clients: 1, orphan: false, exited: false, terminal: {} };
+    const row = { session: 's', item: 'gh 8', nativeSessionId: 'native', cwd: 'D:/w', state: 'running', idle: '0m', memory: '-', clients: 1, orphan: false, exited: false };
     const reads = () => posts.filter((post) => post.url.endsWith('/held-list')).length;
     answers['/held-list'] = { status: 200, body: { held: [row] } };
     hello(source);

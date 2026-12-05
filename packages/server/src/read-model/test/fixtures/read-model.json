@@ -1865,8 +1865,7 @@
       "memory": "50 MB",
       "clients": 0,
       "orphan": true,
-      "exited": false,
-      "terminal": null
+      "exited": false
     },
     {
       "session": "bbbb2222",
@@ -1878,8 +1877,7 @@
       "memory": "300 MB",
       "clients": 1,
       "orphan": false,
-      "exited": false,
-      "terminal": null
+      "exited": false
     }
   ],
   "cards": [

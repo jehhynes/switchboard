@@ -333,7 +333,7 @@ interface SessionOps {
   context?(): ContextView | null;            // R114
   contextDetails?(): Promise<ContextDetails>;
   answer?(interactionId: string, revision: string, answer: unknown): Promise<Result<void>>; // R70, R107
-  terminal?(): Promise<Result<TerminalRef>>; // Console and Open in terminal (R95, R109)
+  terminal?(): Promise<Result<TerminalRef>>; // Console (R95, R109)
   authorizeReport?(environment: Record<string, string>): Result<void>; // R45: validates that the report came from this session
 }
 

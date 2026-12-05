@@ -166,57 +166,9 @@ describe('server entry point', () => {
     expect(existsSync(serverRecordPath(home))).toBe(false);
   });
 
-  it('attaches by session ID through the server, printing a refusal and asking again on Enter until input ends', async () => {
-    expect(await start('attach').exited).toMatchObject({ code: 1, stderr: 'Usage: attach <session ID>\n' });
-
-    const down = start('attach', 's1');
-
-    down.child.stdin!.end();
-    expect(await down.exited).toMatchObject({ code: 0, stdout: 'The Switchboard server is not running. Press Enter to try again, or close this terminal.\r\n' });
-
-    const bodies: unknown[] = [];
-    const httpServer = createServer((req, res) => {
-      let text = '';
-      req.on('data', (chunk: Buffer) => (text += chunk.toString('utf8')));
-      req.on('end', () => {
-        if (req.method === 'GET') {
-          res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
-          return;
-        }
-
-        bodies.push({ path: req.url, body: JSON.parse(text) });
-        res.statusCode = 409;
-        res.end(JSON.stringify({ error: 'Session abc is still ending; try again.' }));
-      });
-    });
-    await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
-    const { port } = httpServer.address() as AddressInfo;
-    mkdirSync(dirname(serverRecordPath(home)), { recursive: true });
-    writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
-
-    try {
-      const attach = start('attach', 's1');
-      const refusal = 'Refused: Session abc is still ending; try again.\r\nPress Enter to try again, or close this terminal.\r\n';
-
-      for (const deadline = Date.now() + 10_000; bodies.length === 0 && Date.now() < deadline; ) {
-        await new Promise((done) => setTimeout(done, 50));
-      }
-
-      attach.child.stdin!.write('\n');
-
-      for (const deadline = Date.now() + 10_000; bodies.length < 2 && Date.now() < deadline; ) {
-        await new Promise((done) => setTimeout(done, 50));
-      }
-
-      attach.child.stdin!.end();
-      expect(await attach.exited).toMatchObject({ code: 0, stdout: refusal + refusal });
-      expect(bodies).toEqual([
-        { path: '/attach', body: { sessionId: 's1' } },
-        { path: '/attach', body: { sessionId: 's1' } },
-      ]);
-    } finally {
-      httpServer.close();
-    }
+  it('refuses a command it does not have, such as the removed attach, without starting a server', async () => {
+    expect(await start('attach', 's1').exited).toMatchObject({ code: 1, stderr: 'server.js has no command attach.\n' });
+    expect(existsSync(serverRecordPath(home))).toBe(false);
   });
 
   it('lists and stops held sessions through the server, with exit codes for usage, refusal and nothing answering', async () => {

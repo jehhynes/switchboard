@@ -65,27 +65,20 @@ export function claudeLaunch(settings: ProviderValues, newUuid: () => string): S
 export const NEEDS_HOOKS = 'Claude sessions need Install hooks turned on in Settings › Advanced.';
 
 /**
- * What the server can do with a Claude session: each refuses a report from a copy that is not its own, and a held one attaches and resumes in the
+ * What the server can do with a Claude session: each refuses a report from a copy that is not its own, and a held one resumes in the
  * terminal holder (PRD R93, R95), where its Console shows the session's own process; one an earlier server did not hold takes nothing else.
  */
-export function claudeSession(session: Session, held: Pick<HeldResume, 'attach'>, reports: Pick<ClaudeReports, 'authorize'>): SessionOps {
+export function claudeSession(session: Session, held: Pick<HeldResume, 'resume'>, reports: Pick<ClaudeReports, 'authorize'>): SessionOps {
   const authorizeReport = (environment: Readonly<Record<string, string>>) => reports.authorize(session, environment);
 
   if (!isHeld(session)) {
     return { authorizeReport };
   }
 
-  const attach = () => held.attach(session.id);
-
   return {
     authorizeReport,
-    attach,
-    resume: async () => {
-      const result = await attach();
-
-      return 'refused' in result ? result.refused : null;
-    },
-    // The holder holds Claude's process under the Switchboard session ID, which `server.js attach` names.
+    resume: () => held.resume(session.id),
+    // The holder holds Claude's process under the Switchboard session ID.
     terminal: () => ({ kind: 'session', id: session.id }),
   };
 }
@@ -127,8 +120,8 @@ export interface ClaudeProvider extends ProviderRuntime {
 }
 
 /**
- * Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get, `held` the ports that attaching
- * to and resuming its held sessions use, and `stops` those that stopping and releasing its sessions use, `signals` those reading its sessions,
+ * Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get, `held` the ports that resuming
+ * its held sessions uses, and `stops` those that stopping and releasing its sessions use, `signals` those reading its sessions,
  * markers, transcript limits and the holder's loss use, `markers` those watching and pruning its markers use, `reports` those its report
  * authorization and session-start hook use, `runners` what its Code Mode runner is built from, and `conversation` where its conversation adapter
  * finds Claude's files; each part takes the runner from here.
@@ -230,7 +223,7 @@ export function claude(options: ClaudeOptions = {}): ProviderContribution<Holder
   };
 }
 
-const RESUMING = 'a session is being attached or resumed';
+const RESUMING = 'a session is being resumed';
 
 /** Claude's parts' ports from the server's. */
 function claudePorts(ports: ProviderPorts<HolderLookup>, options: ClaudeOptions): Parameters<typeof claudeProvider>[0] {
@@ -241,7 +234,7 @@ function claudePorts(ports: ProviderPorts<HolderLookup>, options: ClaudeOptions)
   return {
     exec: ports.exec,
     settingsPath,
-    held: { holder: ports.holder, holderRecord: ports.holderRecord, session: sessions.session, launch: ports.resumeLaunch, lanes, hooks: ports.hooks, readRoster: ports.readRoster, guard: ports.guard, send: ports.send, run: (work) => ports.run(RESUMING, work), log: ports.log },
+    held: { holder: ports.holder, session: sessions.session, launch: ports.resumeLaunch, lanes, hooks: ports.hooks, readRoster: ports.readRoster, guard: ports.guard, send: ports.send, run: (work) => ports.run(RESUMING, work), log: ports.log },
     stops: { session: sessions.session, lanes, idleMs: ports.idleMs, now: ports.now, log: ports.log },
     signals: { started: sessions.started, active: sessions.active, session: sessions.session, repeated: ports.repeated, readRoster: ports.readRoster, onHolderGone: ports.onHolderGone, screen: ports.terminals.screen, send: ports.send, now: ports.now, log: ports.log },
     markers: { switchboardFolder: ports.switchboardFolder, nativeSessionIds: sessions.nativeIds, active: ports.running, ...(options.pruneMs === undefined ? {} : { pruneMs: options.pruneMs }), log: ports.log },

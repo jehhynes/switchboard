@@ -173,11 +173,10 @@ describe('a Codex thread record (PRD R107)', () => {
 describe("a Codex session's operations (PRD R107)", () => {
   const stored = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'codex', state: 'ended', nativeSessionId: 'thread-1', ...patch }) as Session;
 
-  it('offers an app-server thread a resume but no attach, and a codex exec run nothing', () => {
+  it('offers an app-server thread a resume, and a codex exec run nothing', () => {
     const provider = codexProvider({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners(), titles: { title: () => null } });
     const ops = provider.session(stored({ providerRecord: threadRecord(null) }));
 
-    expect(ops.attach).toBeUndefined();
     expect(ops.resume).toBeTypeOf('function');
     expect(provider.session(stored({}))).toEqual({});
   });

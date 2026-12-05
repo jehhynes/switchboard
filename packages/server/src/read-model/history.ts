@@ -359,11 +359,10 @@ export interface HistoryProviders {
 
 /**
  * What a click on a session opens: the session in its provider, unless it still runs unreleased, its provider cannot resume it, or it has no
- * native ID yet; then null. A session the server attaches to opens in its attach terminal in every state, by its Switchboard session ID (PRD R93,
- * R95).
+ * native ID yet; then null. A session the terminal holder holds opens in every state, by its Switchboard session ID (PRD R93, R95).
  */
 export function sessionOpen(session: Session, shown: ProviderSessionView): EntryLink['open'] | null {
-  if (shown.console?.attach !== undefined) {
+  if (shown.console?.session !== undefined) {
     return { type: 'open', sessionId: session.id, cwd: session.cwd, provider: session.provider, session: session.id, workItemId: session.workItemId };
   }
 
@@ -468,7 +467,7 @@ class Builder {
   /** ` in <mode>` for a session that runs in a mode, such as Code Mode; empty otherwise. */
   sessionMode(sessionId: string | null): string {
     const session = sessionId === null ? undefined : this.sessions.get(sessionId);
-    const mode = session === undefined ? null : (this.providers.view(session).console?.attach?.mode ?? null);
+    const mode = session === undefined ? null : (this.providers.view(session).console?.session?.mode ?? null);
 
     return mode === null ? '' : ` in ${mode}`;
   }
@@ -503,12 +502,11 @@ class Builder {
     }
 
     const name = this.providers.label(session.provider);
+    const sessionName = this.sessionName(sessionId);
 
-    const attach = shown.console?.attach;
-
-    return attach !== undefined
-      ? [{ label: 'Open in terminal', icon: 'terminal', title: `Attach to ${attach.mode !== null ? `${attach.mode} ` : ''}${this.sessionName(sessionId)} in a terminal`, open }]
-      : [{ label: `Open in ${name}`, icon: 'comment-discussion', title: `Open ${this.sessionName(sessionId)} in ${name}`, open }];
+    return shown.console?.session !== undefined
+      ? [{ label: 'Show session', icon: 'terminal', title: `${sessionName[0]!.toUpperCase()}${sessionName.slice(1)}${this.sessionMode(sessionId)}`, open }]
+      : [{ label: `Open in ${name}`, icon: 'comment-discussion', title: `Open ${sessionName} in ${name}`, open }];
   }
 
   /** A recorded change's lines, in plain words; fields in `skip` are already in the entry's text, and `*` says all but a session's start. */

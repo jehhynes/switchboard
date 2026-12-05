@@ -23,7 +23,7 @@ export interface SessionOperation {
 
 /**
  * The server's lane per session, which orders its start, resume, stop and release (target-architecture.md § 8.3), and what defers a held
- * session's release: an attach about to connect, or a message being typed.
+ * session's release: a message being typed.
  */
 export interface SessionLanesPort {
   /**
@@ -39,9 +39,6 @@ export interface SessionLanesPort {
   resuming(sessionId: string): boolean;
   /** Whether a resume of the session runs now, or one a Stop took the lane from still runs and ends what it started itself. */
   resumeInFlight(sessionId: string): boolean;
-  reserve(sessionId: string, ms: number): void;
-  unreserve(sessionId: string): void;
-  reserved(sessionId: string): boolean;
   isTyping(sessionId: string): boolean;
 }
 
@@ -92,8 +89,6 @@ export interface ProviderPorts<Holder> {
   rules(session: Session): string;
   /** The running holder; with `start`, one is started when none runs. */
   holder(start: boolean): Promise<Holder>;
-  /** The port and token of the connected holder, which the attach client connects to; null while none answered. */
-  holderRecord(): { port: number; token: string } | null;
   /** Calls `listener` when no terminal holder holds the lock any more, as a lookup before a start finds. */
   onHolderGone(listener: () => void): void;
   /** The holder's terminals as the server last listed them. */

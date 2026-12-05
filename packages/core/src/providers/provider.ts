@@ -77,10 +77,10 @@ export interface TerminalColorMap {
 export interface TerminalDescriptor {
   lightColors: TerminalColorMap;
   /**
-   * Open in terminal attaches to the session through the server's attach client, by its Switchboard session ID, in every state (PRD R95), and its
-   * tooltips and History name `mode`, such as `Code Mode`, or no mode; absent when its terminal is its CLI's own.
+   * The terminal is the session's own process, which the terminal holder holds under its Switchboard session ID (PRD R95): the page's Resume
+   * resumes it when it has ended, and its tooltips and History name `mode`, such as `Code Mode`, or no mode; absent when its terminal is its CLI's own.
    */
-  attach?: { mode: string | null };
+  session?: { mode: string | null };
 }
 
 /** What a waiting session waits on: a prompt before it starts (PRD R41), a permission prompt or the operator's answer (PRD R70). */
@@ -166,9 +166,6 @@ export const SESSION_ENDED = 'The session has ended.';
 /** Why an ended session cannot resume: only its work item's latest session continues the work. */
 export const NOT_LATEST = 'A newer session of this work item started; this one cannot resume.';
 
-/** `POST /attach`'s answer: the holder to connect to and the session to attach, or why not, with its HTTP status. */
-export type AttachResult = { port: number; token: string; session: string } | { refused: string; status: 404 | 409 };
-
 /**
  * What a session's provider needs to stop it, which travels in the stop action because Delete removes the session's row before the stop runs
  * (target-architecture.md § 4.4). Only the provider's own `stop` reads `data`.
@@ -191,11 +188,9 @@ export type SessionTerminal = { kind: 'session'; id: string } | { kind: 'client'
 
 /** What the server can do with one session through its provider; an operation the session cannot do is left out. */
 export interface SessionOps {
-  /** The terminal holder session the attach client joins, resumed first when it has ended (PRD R95). */
-  attach?(): Promise<AttachResult>;
   /** Resumes the ended session without a terminal (PRD R95, R107): why not, or null. */
   resume?(): Promise<string | null>;
-  /** A client outside Switchboard resumed the ended session, as Open in terminal does, so Switchboard follows it (PRD R107). */
+  /** A client outside Switchboard resumed the ended session, so Switchboard follows it (PRD R107). */
   resumedElsewhere?(): void;
   /** The terminal the Console shows for the session; none for a session the terminal holder never holds. */
   terminal?(): SessionTerminal;

@@ -30,25 +30,8 @@ export interface RowText {
 }
 
 /**
- * A session's terminal window (PRD R28, R71): `args` for the agent's CLI, which the server names in `executable` when it sends the view; `name` is
- * the window's `sb:` name, one per session; `handoff` is the Open in Codex stop that runs first (PRD R70); `active` marks a session resumed
- * elsewhere, whose terminal is only brought forward, else its item window opens it.
- */
-export interface SessionTerminal {
-  provider: Provider;
-  sessionId: string;
-  cwd: string;
-  args: string[];
-  name: string;
-  title: string;
-  handoff: { workItemId: number; sessionId: string } | null;
-  active: boolean;
-  executable?: string;
-}
-
-/**
  * A row of the held sessions window (PRD R94): the work item's key or `No work item`, the session IDs, folder, state, idle time, memory and
- * attached terminals; `terminal` opens its attach terminal in the terminal app, null for an orphan, which no session of the store names.
+ * attached terminals; an orphan is one no session of the store names.
  */
 export interface HeldRow {
   session: string;
@@ -62,7 +45,6 @@ export interface HeldRow {
   orphan: boolean;
   /** The process has exited, whatever state the store still holds; Stop is then refused. */
   exited: boolean;
-  terminal: SessionTerminal | null;
 }
 
 /** A link of a row: a pull request, an issue or another link, drawn as a badge on line 2 (`linksOf`). */
@@ -205,7 +187,7 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
     repoRoots: snapshot.repoRoots,
     schedules: snapshot.schedules,
     providers: snapshot.providers,
-    ...(snapshot.held === undefined ? {} : { held: snapshot.held.map((one) => heldRow(snapshot, one, now, windows)) }),
+    ...(snapshot.held === undefined ? {} : { held: snapshot.held.map((one) => heldRow(snapshot, one, now)) }),
     cards: boardTicketsOf(snapshot),
   };
 }
@@ -283,15 +265,12 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
   };
 }
 
-function heldRow(snapshot: Snapshot, one: HeldSession, now: number, windows: string): HeldRow {
+function heldRow(snapshot: Snapshot, one: HeldSession, now: number): HeldRow {
   const { item, nativeSessionId, idle, memory } = heldTexts(one, now);
   const owner = one.workItemId === null ? undefined : snapshot.workItems.find((entry) => entry.id === one.workItemId);
-  const session = owner?.sessions.find((entry) => entry.id === one.session);
-  // Only a session the server attaches to has an attach command: `server.js attach` takes no session in its own terminal.
-  const terminal = owner === undefined || session === undefined || one.orphan || session.view.console?.attach === undefined ? null : attachSessionTerminal(owner, session, windows, snapshot.repoKeys.labels);
 
   // The page names the work item by its key and title; `server.js holder list` keeps the key alone.
-  return { session: one.session, item: owner === undefined ? item : `${item} · ${owner.ticket.title}`, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null, terminal };
+  return { session: one.session, item: owner === undefined ? item : `${item} · ${owner.ticket.title}`, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null };
 }
 
 export function sourceGroups(states: Snapshot['sourceStates']): SourceGroup[] {
@@ -437,16 +416,6 @@ function progress(item: WorkItemView, now: number): RowText[] {
   const title = staleTitle ?? (old === 'session' ? `Last state: ${state.headline}` : old === 'turn' ? `${state.headline}\nAs of the last turn` : full);
 
   return [{ text: `${text} · ${age(state.at, now)}`, title, tone: stale !== null ? 'warning' : old === null ? null : 'dim' }];
-}
-
-/** A session's attach terminal, named by its Switchboard session ID (PRD R95). */
-function attachSessionTerminal(item: WorkItemView, session: WorkItemView['sessions'][number], windows: string, labels: KeyLabels): SessionTerminal {
-  // Named from the window of this session's folder, so an older held session keeps its terminal after a newer session starts elsewhere.
-  const own = { ...item, sessions: item.sessions.slice(0, item.sessions.indexOf(session) + 1) };
-  const base = windowOf(own, windows, labels)?.name ?? ticketKey(own.ticket, labels).replace(/[^A-Za-z0-9._-]+/g, '-');
-  const name = `${base}-${session.id}`.replace(/[^A-Za-z0-9._-]+/g, '-');
-
-  return { provider: session.provider, sessionId: session.id, cwd: session.cwd, args: ['attach', session.id], name, title: `${item.ticket.title} · sb:${name}`, handoff: null, active: false };
 }
 
 /** Each group's glyph: bell, eye, play-circle, inbox, pass and clockface. */

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, watch, writeFileSync } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
-import { builtInSource, reportTools, spawnExec, sessionFolderKey, serverBundlePath, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
+import { builtInSource, reportTools, spawnExec, sessionFolderKey, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
 import { providerDescriptor, providerValues, SESSION_ENDED, sessionViewOf, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import type { LogLevel, CodeHost, FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
 import type { Contributions } from './contributions.js';
@@ -23,7 +23,7 @@ import { Runtime, type RuntimeDeps } from './runtime.js';
 import { ConversationService } from './conversation/conversation.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { PageConsole } from './sessions/console.js';
-import { attachSession, sessionOpsOf } from './sessions/sessionOps.js';
+import { sessionOpsOf } from './sessions/sessionOps.js';
 import { buildSnapshot, type Snapshot } from './read-model/snapshot.js';
 import { SnapshotBuilder } from './read-model/snapshotBuilder.js';
 import type { Built } from './read-model/snapshotBuilder.js';
@@ -31,7 +31,7 @@ import { PageScopes } from './access/pageScopes.js';
 import { tailscaleIdentity } from './access/tailscale.js';
 import { readLog } from './log/serverLog.js';
 import { serverLogRoute } from './log/serverLogRoute.js';
-import { ATTACH, CONTRACT, claimRoute, HOLDER_LIST, HOLDER_OPEN, HOLDER_RESTART_CONTROL, HOLDER_STOP, reportRoute } from './routes/controlRoutes.js';
+import { CONTRACT, claimRoute, HOLDER_LIST, HOLDER_RESTART_CONTROL, HOLDER_STOP, reportRoute } from './routes/controlRoutes.js';
 import { labelSessions } from './log/logLabels.js';
 import { listedRow, pageHeader, pageList } from './read-model/readModel.js';
 import { PageAccess, type RemoteAccess } from './access/pageAccess.js';
@@ -65,7 +65,7 @@ import { newSessionRoutes } from './new-session/newSession.js';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
-import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
+import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 import { ANSWER, CONSOLE_INPUT, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
@@ -219,8 +219,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       conversation.notify(key, SETTINGS_RELOADED, {});
     }
   };
-  /** What a held session's attach terminal runs (PRD R95): `server.js attach <Switchboard session ID>` with `sessions.nodePath` as it is when it opens. */
-  const attachRun = (sessionId: string): { executable: string; args: string[] } => ({ executable: config.settings.sessions.nodePath, args: [serverBundlePath(options.home), 'attach', sessionId] });
 
   /** Why a write from a Settings window that read another config folder is refused, or null; a body without `configDir` names none. */
   const movedFrom = (read: unknown): string | null =>
@@ -504,20 +502,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
     return refused === null ? { status: 200, body: { started: true } } : { status: 409, body: { error: refused } };
   };
-  /** Opens the held session `id` in the terminal app through its attach client (architecture.md § Opening a session). */
-  const openHeld = async (id: string): Promise<RouteReply<{ opening: true }>> => {
-    await runtime.held.list();
-    const held = builder.buildNow().model.held?.find((one) => one.session === id);
-    if (held === undefined) return { status: 404, body: { error: `No held session ${id}.` } };
-    if (held.terminal === null) return { status: 409, body: { error: 'This held session has no terminal to open.' } };
-    if (launch.openTerminal === undefined) return { status: 409, body: { error: 'This server cannot open the terminal app.' } };
-    try {
-      await launch.openTerminal({ ...held.terminal, ...attachRun(held.terminal.sessionId) });
-      return { status: 200, body: { opening: true } };
-    } catch (error) {
-      return { status: 409, body: { error: `The terminal did not start: ${(error as Error).message}` } };
-    }
-  };
   /** The latest views; on the main thread, built again when a change came since, so a reader sees it at once. */
   const views = (): Built => (builder.inThread && builder.dirty ? builder.buildNow() : (builder.latest() ?? builder.buildNow()));
   /** Stops a held session as `server.js holder stop` and the Held sessions dialog ask (PRD R94). */
@@ -663,13 +647,12 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleRoute(POOL_ACTION, async (input, { key }) => rowCommands.poolAction(key, input)),
     handleRoute(ROW_COMMAND, async (input, { key }) => rowCommands.rowCommand(key, input)),
     handleRoute(ROW_OPEN, async (input, { key }) => rowCommands.rowOpen(key, input)),
-    // Held sessions (PRD R94): listed, one stopped as any Stop does or opened in the terminal app, and Restart and resume of an older holder.
+    // Held sessions (PRD R94): listed, one stopped as any Stop does, and Restart and resume of an older holder.
     handleRoute(HELD_LIST, async () => {
       await runtime.held.list();
       return { status: 200, body: { held: builder.buildNow().model.held ?? [] } };
     }),
     handleRoute(HELD_STOP, async ({ id }) => stopHeld(id)),
-    handleRoute(HELD_OPEN, async ({ id }) => openHeld(id)),
     handleRoute(HOLDER_RESTART, async ({ detail }) => restartHolder(detail)),
     // A message or a card's answers sent, a card's draft kept and a question dismissed, a native request answered, a resume, the prompt its
     // terminal shows and a key on it, the console's keys, a file the composer attaches, the context meter's details and the slash commands.
@@ -744,7 +727,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleRoute(CONTRACT, async ({ nativeSessionId, source = 'compact' }) => {
       const contract = runtime.reports.contract(nativeSessionId, source);
 
-      // A Codex client resumed an ended app-server thread, as Open in terminal does (PRD R107).
+      // A Codex client resumed an ended app-server thread (PRD R107).
       if (source === 'resume') {
         const session = store.sessions.sessionByNativeId(nativeSessionId);
 
@@ -756,15 +739,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       return contract === null ? { status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } } : { status: 200, body: { contract } };
     }),
     handleRoute(claimRoute(deps.reports), async (report) => refusedOr(await activity.run(REPORTING, () => runtime.reports.claim(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.environment)))),
-    // The attach client of a Code Mode session (PRD R95).
-    handleRoute(ATTACH, async ({ sessionId }) => {
-      const result = await attachSession(store.sessions, (session) => sessionOpsOf(runtime.providers, session), sessionId);
-
-      return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
-    }),
-    // server.js holder list, stop and open (PRD R94), and Restart and resume of an older holder (architecture.md § Restarting the holder).
+    // server.js holder list and stop (PRD R94), and Restart and resume of an older holder (architecture.md § Restarting the holder).
     handleRoute(HOLDER_LIST, async () => ({ status: 200, body: { sessions: await runtime.held.list(), holder: runtime.held.holder(), installed: runtime.held.installed(), held: builder.buildNow().model.held ?? [] } })),
-    handleRoute(HOLDER_OPEN, async ({ id }) => openHeld(id)),
     handleRoute(HOLDER_STOP, async ({ id }) => stopHeld(id)),
     handleRoute(HOLDER_RESTART_CONTROL, async ({ detail }) => restartHolder(detail)),
   ];

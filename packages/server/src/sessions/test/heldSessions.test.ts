@@ -95,7 +95,7 @@ function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
   const entries: SessionEntry[] = [];
   const stored = new Map(sessions.map((one) => [one.id, one]));
   const items = new Map<number, WorkItem>(sessions.map((one) => [one.workItemId, { id: one.workItemId, ticketId: one.workItemId, error: null } as WorkItem]));
-  const lanes = new SessionLanes({ now: () => T0 });
+  const lanes = new SessionLanes();
   const logs: string[] = [];
   const tracked: Array<{ reason: string; done: Promise<void> }> = [];
   const flowStops: string[] = [];
@@ -226,23 +226,21 @@ describe('held sessions (PRD R94)', () => {
     /** A holder of build `b`, older than the installed `INSTALLED`, holding active sessions s1 and s2. */
     function older() {
       const h = harness([session({}), session({ id: 's2', workItemId: 2 })]);
-      const attached: string[] = [];
+      const resumed: string[] = [];
 
       h.link.connected = connection(h.entries);
       h.link.installed = INSTALLED;
 
-      // An attach reserves the session for the terminal it expects, as Claude's resume does.
       for (const id of ['s1', 's2']) {
         h.ops.set(id, {
-          attach: async () => {
-            attached.push(id);
-            h.lanes.reserve(id, 60_000);
-            return id === 's2' ? { refused: 'Claude Code did not start.', status: 409 } : { port: 4100, token: TOKEN, session: id };
+          resume: async () => {
+            resumed.push(id);
+            return id === 's2' ? 'Claude Code did not start.' : null;
           },
         });
       }
 
-      return { ...h, attached };
+      return { ...h, resumed };
     }
 
     it('stops every live held session, restarts the holder, resumes the active ones and reports the one that did not resume', async () => {
@@ -273,9 +271,7 @@ describe('held sessions (PRD R94)', () => {
 
       expect(h.tracked.map((one) => one.reason)).toEqual(['restart']);
       expect(order).toEqual(['stop o1', 'stop s1', 'stop s2', 'restart']);
-      expect(h.attached).toEqual(['s1', 's2']);
-      // No terminal attaches, so nothing defers the resumed session's end.
-      expect(h.lanes.reserved('s1')).toBe(false);
+      expect(h.resumed).toEqual(['s1', 's2']);
       expect(h.held.state()?.restart).toEqual({ state: 'done', at: T0, resumed: 1, failed: [{ session: 's2', key: 'adhoc 2', error: 'Claude Code did not start.' }], error: null });
       expect(h.logs).toContain('holder restart: session s2 did not resume: Claude Code did not start.');
     });
@@ -296,7 +292,7 @@ describe('held sessions (PRD R94)', () => {
 
       expect(restarts).toBe(3);
       expect(h.flowStops).toEqual(['s1']);
-      expect(h.attached).toEqual(['s1']);
+      expect(h.resumed).toEqual(['s1']);
       expect(h.held.state()?.restart).toMatchObject({ state: 'done', resumed: 1, failed: [], error: 'The terminal holder still holds 1 live session (late-1), so it was not ended.' });
     });
 
@@ -461,7 +457,7 @@ describe("a held session in the page's console (architecture.md § Web page)", (
 
     const cannotType = h.held.cannotType();
 
-    expect(cannotType).toMatch(/^The terminal holder is from an older build and cannot accept messages from Switchboard\. Open the session in a terminal to type there\. To update it, run \S+ "[^"]+\/\.switchboard\/server\.js" holder stop --all, review the sessions listed, then run it again with --yes; those sessions will stop\.$/);
+    expect(cannotType).toMatch(/^The terminal holder is from an older build and cannot accept messages from Switchboard\. To update it, run \S+ "[^"]+\/\.switchboard\/server\.js" holder stop --all, review the sessions listed, then run it again with --yes; those sessions will stop\.$/);
     expect(h.held.holder()).toMatchObject({ protocol: 1 });
     await expect(h.held.write('s1', 'x')).rejects.toThrow(new NotWritten(cannotType!));
   });
@@ -474,7 +470,7 @@ describe("a held session in the page's console (architecture.md § Web page)", (
     h.link.found = { holder: h.link.connected };
     h.link.record = { port: 4100, token: TOKEN };
 
-    await expect(h.held.view('s1', handlers)).rejects.toThrow(/^The terminal holder is from an older build and cannot show the session's console here\. Open the session in a terminal\. To update it, run .* holder stop --all/);
+    await expect(h.held.view('s1', handlers)).rejects.toThrow(/^The terminal holder is from an older build and cannot show the session's console here\. To update it, run .* holder stop --all/);
     await expect(h.held.size('s1', 100, 30)).rejects.toBeInstanceOf(NotWritten);
   });
 
@@ -622,12 +618,12 @@ describe('a Console terminal through its provider (PRD R107)', () => {
   it('stops a Console terminal in a holder restart without resuming it, and resumes the sessions whose own process the holder held', async () => {
     const h = harness([session({}), session({ id: 's2', workItemId: 2 })]);
     const ops = new ConsoleOps('s1');
-    const attached: string[] = [];
+    const resumed: string[] = [];
 
     h.link.connected = connection(h.entries);
     h.link.installed = 'cccccccccccccccc';
     h.ops.set('s1', ops);
-    h.ops.set('s2', { terminal: () => ({ kind: 'session', id: 's2' }), attach: async () => (attached.push('s2'), { port: 4100, token: TOKEN, session: 's2' }) });
+    h.ops.set('s2', { terminal: () => ({ kind: 'session', id: 's2' }), resume: async () => (resumed.push('s2'), null) });
     h.entries.push(entry(consoleOf('s1'), false, 'console', 's1'), entry('s2'));
     h.link.restart = async () => ({ holder: h.link.connected! });
 
@@ -635,7 +631,7 @@ describe('a Console terminal through its provider (PRD R107)', () => {
     await Promise.all(h.tracked.map((one) => one.done));
     expect(ops.closed).toEqual(['s1']);
     expect(h.flowStops).toEqual(['s2']);
-    expect(attached).toEqual(['s2']);
+    expect(resumed).toEqual(['s2']);
     expect(h.held.state()?.restart).toMatchObject({ state: 'done', resumed: 1, failed: [] });
   });
 });

@@ -406,9 +406,9 @@
               "shortId": "bbb22222",
               "links": [
                 {
-                  "label": "Open in terminal",
+                  "label": "Show session",
                   "icon": "terminal",
-                  "title": "Attach to session bbb22222 in a terminal",
+                  "title": "Session bbb22222",
                   "open": {
                     "type": "open",
                     "sessionId": "s2",
@@ -596,9 +596,9 @@
               "shortId": "ccc33333",
               "links": [
                 {
-                  "label": "Open in terminal",
+                  "label": "Show session",
                   "icon": "terminal",
-                  "title": "Attach to session ccc33333 in a terminal",
+                  "title": "Session ccc33333",
                   "open": {
                     "type": "open",
                     "sessionId": "s3",

@@ -88,8 +88,8 @@ export function isStoppableSession(session: ShownSession | null): session is Sho
 }
 
 /**
- * A wait the operator answers by attaching to the session in a terminal: a prompt before it starts (PRD R41), a permission prompt (PRD R70), or
- * any wait of a session the server holds (PRD R95).
+ * A wait the operator answers in the session's terminal, on the page or in its Console tab: a prompt before it starts (PRD R41), a permission
+ * prompt (PRD R70), or any wait of a session the server holds (PRD R95).
  */
 export function waitsInTerminal(session: ShownSession | null): boolean {
   return session?.view.waitsOn === 'start-prompt' || session?.view.waitsOn === 'permission' || (session?.view.held === true && session.state === 'waiting');
@@ -364,11 +364,11 @@ export function startPromptText(item: WorkItemView): { text: string; title: stri
   }
 
   if (session.view.waitsOn === 'start-prompt') {
-    return [{ text: 'Waits for you in its terminal before starting', title: `${asks} Open in terminal to answer it.` }];
+    return [{ text: 'Waits for you in its terminal before starting', title: `${asks} Answer it on the page or in its Console tab.` }];
   }
 
   return isStoppableSession(session) && session.view.waitsOn === 'permission'
-    ? [{ text: 'Waits for your permission in its terminal', title: `${asks} Open in terminal to answer it; stopping the session would drop the prompt.` }]
+    ? [{ text: 'Waits for your permission in its terminal', title: `${asks} Answer it on the page or in its Console tab; stopping the session would drop the prompt.` }]
     : [];
 }
 

@@ -61,9 +61,9 @@
           "shortId": "aaaa1111",
           "links": [
             {
-              "label": "Open in terminal",
+              "label": "Show session",
               "icon": "terminal",
-              "title": "Attach to Code Mode session aaaa1111 in a terminal",
+              "title": "Session aaaa1111 in Code Mode",
               "open": {
                 "type": "open",
                 "sessionId": "s1",
@@ -148,7 +148,7 @@
       "startPrompt": [
         {
           "text": "Waits for you in its terminal before starting",
-          "title": "Claude asks before the Code Mode session starts, such as to trust the folder. Open in terminal to answer it."
+          "title": "Claude asks before the Code Mode session starts, such as to trust the folder. Answer it on the page or in its Console tab."
         }
       ],
       "limit": []
@@ -210,9 +210,9 @@
           "shortId": "aaaa1111",
           "links": [
             {
-              "label": "Open in terminal",
+              "label": "Show session",
               "icon": "terminal",
-              "title": "Attach to Code Mode session aaaa1111 in a terminal",
+              "title": "Session aaaa1111 in Code Mode",
               "open": {
                 "type": "open",
                 "sessionId": "s1",
@@ -232,7 +232,7 @@
       "startPrompt": [
         {
           "text": "Waits for your permission in its terminal",
-          "title": "Claude asks to approve a tool call. Open in terminal to answer it; stopping the session would drop the prompt."
+          "title": "Claude asks to approve a tool call. Answer it on the page or in its Console tab; stopping the session would drop the prompt."
         }
       ],
       "limit": []
@@ -294,9 +294,9 @@
           "shortId": "aaaa1111",
           "links": [
             {
-              "label": "Open in terminal",
+              "label": "Show session",
               "icon": "terminal",
-              "title": "Attach to session aaaa1111 in a terminal",
+              "title": "Session aaaa1111",
               "open": {
                 "type": "open",
                 "sessionId": "s1",
@@ -316,7 +316,7 @@
       "startPrompt": [
         {
           "text": "Waits for your permission in its terminal",
-          "title": "Claude asks to approve a tool call in the Code Mode session. Open in terminal to answer it; stopping the session would drop the prompt."
+          "title": "Claude asks to approve a tool call in the Code Mode session. Answer it on the page or in its Console tab; stopping the session would drop the prompt."
         }
       ],
       "limit": []
@@ -378,9 +378,9 @@
           "shortId": "aaaa1111",
           "links": [
             {
-              "label": "Open in terminal",
+              "label": "Show session",
               "icon": "terminal",
-              "title": "Attach to Code Mode session aaaa1111 in a terminal",
+              "title": "Session aaaa1111 in Code Mode",
               "open": {
                 "type": "open",
                 "sessionId": "s1",
@@ -457,9 +457,9 @@
           "shortId": "aaaa1111",
           "links": [
             {
-              "label": "Open in terminal",
+              "label": "Show session",
               "icon": "terminal",
-              "title": "Attach to Code Mode session aaaa1111 in a terminal",
+              "title": "Session aaaa1111 in Code Mode",
               "open": {
                 "type": "open",
                 "sessionId": "s1",
@@ -536,9 +536,9 @@
           "shortId": "aaaa1111",
           "links": [
             {
-              "label": "Open in terminal",
+              "label": "Show session",
               "icon": "terminal",
-              "title": "Attach to Code Mode session aaaa1111 in a terminal",
+              "title": "Session aaaa1111 in Code Mode",
               "open": {
                 "type": "open",
                 "sessionId": "s1",
@@ -626,9 +626,9 @@
           "shortId": "aaaa1111",
           "links": [
             {
-              "label": "Open in terminal",
+              "label": "Show session",
               "icon": "terminal",
-              "title": "Attach to Code Mode session aaaa1111 in a terminal",
+              "title": "Session aaaa1111 in Code Mode",
               "open": {
                 "type": "open",
                 "sessionId": "s1",
@@ -705,9 +705,9 @@
           "shortId": "aaaa1111",
           "links": [
             {
-              "label": "Open in terminal",
+              "label": "Show session",
               "icon": "terminal",
-              "title": "Attach to Code Mode session aaaa1111 in a terminal",
+              "title": "Session aaaa1111 in Code Mode",
               "open": {
                 "type": "open",
                 "sessionId": "s1",

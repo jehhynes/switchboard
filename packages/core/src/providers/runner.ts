@@ -9,7 +9,7 @@ export type StopAction = StopSession;
 export interface StopFailure { error: string; cancelled?: true }
 
 /**
- * `startPrompt`: the session runs but waits on a prompt before it starts, which the operator answers through Open in terminal (PRD R41); its value
+ * `startPrompt`: the session runs but waits on a prompt before it starts, which the operator answers on the page or in its Console tab (PRD R41); its value
  * is the state detail the session waits with, which its provider's view reads.
  */
 /** `launchId`: the launch of a Code Mode session's process (PRD R93). */

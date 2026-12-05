@@ -36,7 +36,7 @@ export interface FlowRunnerDeps {
   lanes: Pick<SessionLanes, 'run' | 'pending' | 'resuming'>;
   /** Links worktrees setup sessions created without reporting them, before a stop's result decides a setup (PRD R25). */
   findSetupWorktrees(): Promise<void>;
-  /** Clears the leftover pids the resume guard refused an attach for, once a leftover stop succeeded (PRD R95). */
+  /** Clears the leftover pids the resume guard refused a resume for, once a leftover stop succeeded (PRD R95). */
   unguard(sessionId: string): void;
   /** Whether the resume guard holds leftover pids for the session, which Stop ends (PRD R95). */
   guarded(sessionId: string): boolean;

@@ -149,15 +149,15 @@ export function stateView(state: ConversationState, session: Session | null, sho
 export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, tracked: boolean): Omit<SessionView, 'context' | 'interactions'> {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
-  // A message to an ended session may resume it first (PRD R107); an ended session the server attaches to resumes through its attach terminal.
+  // A message to an ended session may resume it first (PRD R107); an ended session the terminal holder held resumes through the page's Resume.
   const resumable = shown.messageResumes;
   const conversation = shown.noMessages !== null ? 'none' : (session.state === 'ended' && !resumable) || !tracked ? 'read-only' : 'full';
   const reason =
     shown.noMessages !== null
       ? shown.noMessages
       : session.state === 'ended' && !resumable
-        ? // The page's Resume resumes a session the server attaches to (PRD R109); a session with nothing to attach to has nothing to resume.
-          shown.console?.attach !== undefined
+        ? // The page's Resume resumes a session the terminal holder held (PRD R109); any other has nothing to resume.
+          shown.console?.session !== undefined
           ? 'The session has ended. Resume it to send a message.'
           : SESSION_ENDED
         : conversation === 'read-only'
@@ -301,8 +301,8 @@ export interface ConversationServiceDeps {
   /** A page's focus changed, which picks the page that raises needs-you alerts; `notify`, when sent, whether it may show notifications. */
   pageFocused?(key: string, focused: boolean, notify?: boolean): void;
   /**
-   * Resumes an ended session without a terminal, as the attach terminal's resume does for a Code Mode session and a message does for a Codex
-   * app-server session (architecture.md § Web page): why not, or null.
+   * Resumes an ended session, a Code Mode session in the terminal holder and a Codex app-server session as a message does (architecture.md
+   * § Web page): why not, or null.
    */
   resumeSession?(sessionId: string): Promise<string | null>;
   /** The folder the files a page attaches are written to; `UPLOAD_DIR` by default. */

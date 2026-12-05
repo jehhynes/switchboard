@@ -315,7 +315,7 @@ describe('History model', () => {
     expect(view.sections[0]!.entries[0]).toMatchObject({ text: 'old stage', reconstructed: true, category: 'state', stage: true, stateId: null });
     expect(sessionOpen({ ...session, state: 'running' }, HISTORY_PROVIDERS.view({ ...session, state: 'running' }))).toBeNull();
     expect(sessionOpen({ ...session, state: 'idle', released: true }, HISTORY_PROVIDERS.view({ ...session, state: 'idle', released: true }))).toBeNull();
-    // An ended session Switchboard never held has neither attach nor resume.
+    // An ended session Switchboard never held does not resume.
     expect(sessionOpen({ ...session, state: 'ended', released: true }, HISTORY_PROVIDERS.view({ ...session, state: 'ended', released: true }))).toBeNull();
     expect(sessionOpen({ ...session, state: 'ended', nativeSessionId: null }, HISTORY_PROVIDERS.view({ ...session, state: 'ended', nativeSessionId: null }))).toBeNull();
     expect(sessionOpen({ ...session, state: 'idle', released: true, releasing: true }, HISTORY_PROVIDERS.view({ ...session, state: 'idle', released: true, releasing: true }))).toBeNull();
@@ -324,7 +324,7 @@ describe('History model', () => {
     expect(sessionOpen(ended, { ...HISTORY_PROVIDERS.view(ended), held: true, noMessages: 'Not now.' })).toMatchObject({ type: 'open', sessionId: ended.nativeSessionId });
   });
 
-  it('says a Code Mode session started in Code Mode, and opens it in its attach terminal by its Switchboard session ID in every state (PRD R59, R95)', () => {
+  it('says a Code Mode session started in Code Mode, and shows it by its Switchboard session ID in every state (PRD R59, R95)', () => {
     const run = new Run();
 
     run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
@@ -339,7 +339,7 @@ describe('History model', () => {
     const entries = historyView(history, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
     // The page shows the session by its work item and Switchboard session ID.
     const open = { type: 'open', sessionId: 's1', cwd: 'D:/git/widgets', provider: 'claude', session: 's1', workItemId: 1 };
-    const link = { label: 'Open in terminal', icon: 'terminal', title: 'Attach to Code Mode session abc12345 in a terminal', open };
+    const link = { label: 'Show session', icon: 'terminal', title: 'Session abc12345 in Code Mode', open };
     const session = history.workItems[0]!.sessions[0]!;
 
     expect(entries.find((entry) => entry.text.startsWith('Session abc12345 started'))).toMatchObject({ text: 'Session abc12345 started in Code Mode', links: [link] });
@@ -348,7 +348,7 @@ describe('History model', () => {
     expect(texts(historyView(approvedRun().history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries)).toContain('Session abc12345 started');
     run.store.sessions.updateSession('s1', { providerRecord: heldRecord(false) });
     const plain = historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
-    expect(plain.find((entry) => entry.text.startsWith('Session abc12345 started'))).toMatchObject({ text: 'Session abc12345 started', links: [{ ...link, title: 'Attach to session abc12345 in a terminal' }] });
+    expect(plain.find((entry) => entry.text.startsWith('Session abc12345 started'))).toMatchObject({ text: 'Session abc12345 started', links: [{ ...link, title: 'Session abc12345' }] });
 
     for (const state of ['starting', 'running', 'waiting', 'idle', 'ended'] as const) {
       expect(sessionOpen({ ...session, state, released: false }, HISTORY_PROVIDERS.view({ ...session, state, released: false }))).toEqual(open);

@@ -3,7 +3,6 @@ import { existsSync } from 'node:fs';
 import { posix, win32 } from 'node:path';
 import { writeWorkspaceFile } from './access/workspaces.js';
 import type { CodeWindow } from './access/workspaces.js';
-import type { SessionTerminal } from './read-model/readModel.js';
 
 /** What the server starts on this computer for the web page (architecture.md § Web page); each throws when it cannot start. */
 export interface Launcher {
@@ -15,8 +14,6 @@ export interface Launcher {
    * and rejects when VS Code does not start.
    */
   openCode(window: CodeWindow): void | WorkspaceNotWritten | Promise<void | WorkspaceNotWritten>;
-  /** Opens the held session's attach client in the terminal app. */
-  openTerminal?(terminal: SessionTerminal): void | Promise<void>;
 }
 
 /** Why Open in VS Code did not start VS Code: its workspace file could not be written. */
@@ -96,24 +93,6 @@ export function launcher(run: Start = start, platform: NodeJS.Platform = process
   const written = new Map<string, string>();
 
   return {
-    async openTerminal(terminal) {
-      if (platform !== 'win32' && platform !== 'linux') throw new Error('The terminal app is supported on Windows and Linux only.');
-      const executable = terminal.executable ?? terminal.provider;
-      const path = platform === 'win32' ? win32 : posix;
-      const clean = Object.fromEntries(Object.entries(launchEnvironment(env)).filter(([name]) => !/^(CLAUDECODE|CLAUDE_PID|CLAUDE_CODE_(CHILD_SESSION|SESSION_ID|ENTRYPOINT|EXECPATH|SSE_PORT|SESSION_ATTENDED))$/i.test(name) && !/^CLAUDE_CODE_MESSAGING_/i.test(name)));
-      if (path.isAbsolute(executable)) {
-        const key = Object.keys(clean).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH';
-        clean[key] = [path.dirname(executable), clean[key]].filter(Boolean).join(platform === 'win32' ? ';' : ':');
-      }
-      const args = platform === 'win32'
-        ? ['-w', 'new', '--title', terminal.title, '--suppressApplicationTitle', '-d', terminal.cwd, '--']
-        : ['--new-window', '-T', terminal.title, '-d', terminal.cwd, '--'];
-      const app = platform === 'win32' ? 'wt.exe' : 'ptyxis';
-      // wt splits every argument at unescaped semicolons, even without a shell.
-      const command = [...args, executable, ...terminal.args].map((arg) => platform === 'win32' ? arg.replaceAll(';', '\\;') : arg);
-      if (run === start) await startAndWait(app, command, clean);
-      else run(app, command, clean);
-    },
     async openCode(window) {
       try {
         writeWorkspaceFile(window, written);
