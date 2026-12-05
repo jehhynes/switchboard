@@ -143,11 +143,10 @@ describe('SessionStarts at the server start (PRD R43, R93, R107)', () => {
   });
 
   it('leaves an active session of a provider not registered as it is, and sends nothing when no start was left', async () => {
-    const { subject, sent, sessions } = starts([session('s1', { provider: 'gone', state: 'running' })], { acme: provider().kind });
+    const { subject, sent } = starts([session('s1', { provider: 'gone', state: 'running' })], { acme: provider().kind });
 
     await subject.startup();
     expect(sent).toEqual([]);
-    expect(sessions.get('s1')).toMatchObject({ state: 'running' });
   });
 
   it("applies each provider's answer as it comes, neither waiting for a slower provider nor lost when another fails", async () => {

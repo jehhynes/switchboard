@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, providerValues } from '@switchboard/core';
 import type { ClassifyInput, Exec, ProviderValues, Session, SessionSettings } from '@switchboard/core';
-import { claudeLaunch, claudeModelChoices, claudeProvider, claudeReconcile, claudeStopTarget, NEEDS_HOOKS } from '../provider.js';
+import { claudeLaunch, claudeModelChoices, claudeProvider, claudeReconcile, claudeStopTarget } from '../provider.js';
 import { CLAUDE_SETTINGS } from '../settings.js';
 import type { ClaudeRunnerPorts } from '../provider.js';
 import type { HeldResumePorts } from '../sessions/heldResume.js';
@@ -89,7 +89,7 @@ describe('a new interactive Claude session (PRD R93)', () => {
     let hooks = false;
     const provider = claudeProvider({ exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), foreign, held, stops, signals, markers, reports, runners: { ...runners(), hooks: () => hooks } as ClaudeRunnerPorts });
 
-    expect(provider.interactiveRefusal()).toBe(NEEDS_HOOKS);
+    expect(provider.interactiveRefusal()).toContain('Install hooks turned on in Settings › Advanced');
     hooks = true;
     expect(provider.interactiveRefusal()).toBeNull();
   });
