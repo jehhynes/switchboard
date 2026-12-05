@@ -440,7 +440,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       return refused === null && started !== null ? { sessionId: started } : { refused: refused ?? 'The session was not started.' };
     },
     actor,
-    providers: () => runtime.providers.all().map(([id, { label }]) => ({ id, label })),
+    providers: () => runtime.providers.all().map(([id, { label, limitContinues }]) => ({ id, label, limitContinues })),
     providerView: (session) => sessionViewOf(runtime.providers.all(), session),
     pageList: () => {
       const built = views();

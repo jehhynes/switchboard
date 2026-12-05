@@ -25,7 +25,7 @@ import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
-import { PROVIDERS } from '../../test/helpers.js';
+import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { declaredAnswers, promptKeyVia, promptVia, resumeVia, sendVia } from './sessionRouteCalls.js';
 import { UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { declared } from '../../routes/test/declared.js';
@@ -53,7 +53,7 @@ describe('ConversationService artifacts', () => {
     const logged: string[] = [];
     const tagged: Array<[string, string]> = [];
     let changed: ConversationChanged | null = null;
-    const service = declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       adapters: (one) => {
         changed = one;
@@ -310,7 +310,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const held = new FakeHeld();
     const focus: Array<[string, boolean]> = [];
     let id = 0;
-    const service = declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,
@@ -781,7 +781,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const store = migrated.open();
     const view = world();
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => 'pk' });
-    const service = declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,

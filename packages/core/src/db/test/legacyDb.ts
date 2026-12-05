@@ -20,6 +20,13 @@ export function withPickAndBlocked(db: DatabaseSync, pickId: string, blockedId: 
   db.prepare("UPDATE sessions SET outcome = 'blocked' WHERE id = ?").run(blockedId);
 }
 
+/** Stores who continues each limit its CLI waits for itself, in the session, its facts and its details, as servers before limits were worded when shown did. */
+export function withLimitContinues(db: DatabaseSync): void {
+  db.exec(`UPDATE sessions SET rateLimit = json_set(rateLimit, '$.continues', 'Claude Code continues on its own') WHERE CASE WHEN json_valid(rateLimit) THEN json_extract(rateLimit, '$.cli') = 1 ELSE 0 END;
+    UPDATE events SET fact = json_set(fact, '$.limit.continues', 'Claude Code continues on its own') WHERE CASE WHEN json_valid(fact) THEN json_extract(fact, '$.limit.cli') = 1 ELSE 0 END;
+    UPDATE events SET detail = json_set(detail, '$.limit.continues', 'Claude Code continues on its own') WHERE CASE WHEN json_valid(detail) THEN json_extract(detail, '$.limit.cli') = 1 ELSE 0 END;`);
+}
+
 /** A recorded change as the row an earlier server logged for it: the row's entity, ID and operation, and the fields the change names. */
 export function loggedChange(change: Change): LoggedChange {
   const row = (entity: LoggedChange['entity'], entityId: unknown, op: LoggedChange['op'], fields: LoggedChange['fields']): LoggedChange => ({

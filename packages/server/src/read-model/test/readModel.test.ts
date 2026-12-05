@@ -571,7 +571,7 @@ describe('CONTROL_GLYPHS', () => {
 describe('a row waiting on a usage limit (architecture.md § Rate limits)', () => {
   it('stays In progress on the agent\'s turn, with the Rate limited mark and when it resumes on line 3', () => {
     const resetsAt = NOW + 3_600_000;
-    const limited = row(item(1, { status: 'running', state: workState('2/5 finding defects', NOW), sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: 'five_hour', resetsAt, exact: true, cli: true, continues: 'Claude Code continues on its own', message: 'limit', since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: resetsAt + 180_000 } })] }));
+    const limited = row(item(1, { status: 'running', state: workState('2/5 finding defects', NOW), sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: 'five_hour', resetsAt, exact: true, cli: true, message: 'limit', since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: resetsAt + 180_000 } })] }));
 
     expect(limited).toMatchObject({ mark: { kind: 'limited', glyph: '\u{f700}', title: 'Usage limit' }, stripe: null });
     expect(limited.details[0]?.text).toMatch(/^Usage limit · resumes \d{1,2}:\d{2} [AP]M$/);

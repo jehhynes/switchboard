@@ -292,7 +292,7 @@ function loggedFact(event: HistoryEvent, detail: Record<string, unknown>, ticket
 
 /** A limit an earlier server logged with its event, as History keeps it. */
 function loggedLimit(limit: Record<string, unknown>): LimitFact {
-  return { resetsAt: typeof limit['resetsAt'] === 'number' ? limit['resetsAt'] : null, cli: limit['cli'] === true, ...(typeof limit['continues'] === 'string' ? { continues: limit['continues'] } : {}) };
+  return { resetsAt: typeof limit['resetsAt'] === 'number' ? limit['resetsAt'] : null, cli: limit['cli'] === true };
 }
 
 /** What a marker or roster read logged before facts observed, from the entry's first change to a session; null for an entry with none. */
@@ -354,6 +354,8 @@ const str = (value: unknown): string => (value === null || value === undefined ?
 export interface HistoryProviders {
   view(session: Session): ProviderSessionView;
   label(provider: string): string;
+  /** `ProviderDeclaration.limitContinues`; null for a provider not registered. */
+  limitContinues(provider: string): string | null;
 }
 
 /**
@@ -476,6 +478,13 @@ class Builder {
     const session = this.sessions.get(sessionId);
 
     return session === undefined ? null : this.providers.view({ ...session, state: 'waiting', stateDetail: detail }).waitsOn;
+  }
+
+  /** Who continues the session after a usage limit its CLI waits for, in its provider's words. */
+  limitContinues(sessionId: string | null): string | null {
+    const session = sessionId === null ? undefined : this.sessions.get(sessionId);
+
+    return session === undefined ? null : this.providers.limitContinues(session.provider);
   }
 
   /** `session abc12345`, or `the session` before it has a short ID. */
@@ -888,8 +897,8 @@ class Builder {
       // Against the clock, as `timeText` words the times of events without a fact.
       now: Date.now(),
       reports: this.reports,
-      session: { name: this.sessionName(event.sessionId), mode: this.sessionMode(event.sessionId) },
-      sessions: { name: (sessionId) => this.sessionName(sessionId), waitsOn: (sessionId, detail) => this.waitsOn(sessionId, detail) },
+      session: { name: this.sessionName(event.sessionId), mode: this.sessionMode(event.sessionId), continues: this.limitContinues(event.sessionId) },
+      sessions: { name: (sessionId) => this.sessionName(sessionId), waitsOn: (sessionId, detail) => this.waitsOn(sessionId, detail), continues: (sessionId) => this.limitContinues(sessionId) },
       key: (ticket) => shownKey(ticket, undefined),
     });
 

@@ -270,8 +270,8 @@ export type ProviderFields = Pick<Session, 'codeMode' | 'withoutCodeMode' | 'exe
 /**
  * What a runner read about a limit a turn stopped at (mechanics M100): `usage` is a usage limit with a reset time, `throttle` a temporary refusal.
  * `resetsAt` is epoch milliseconds, or null when nothing gave it; `exact` says it came from a field, not from text cut to the minute. `cli`:
- * the session's CLI waits for the reset in the session's own process and continues by itself, which `continues` says in its provider's words, such
- * as `Claude Code continues on its own`, for the row and History.
+ * the session's CLI waits for the reset in the session's own process and continues by itself, which its provider words
+ * (`ProviderDeclaration.limitContinues`).
  */
 export interface LimitReading {
   kind: 'usage' | 'throttle';
@@ -279,7 +279,6 @@ export interface LimitReading {
   resetsAt: number | null;
   exact: boolean;
   cli: boolean;
-  continues?: string;
   message: string | null;
 }
 

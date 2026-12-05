@@ -541,7 +541,7 @@ describe('errorNotices and setupNotices', () => {
 
 describe('limitTexts (architecture.md § Rate limits)', () => {
   const RESET = NOW + 2 * 3_600_000;
-  const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: RESET, exact: true, cli: true, continues: 'Claude Code continues on its own', message: "You've hit your 5-hour limit · resets 2:00pm (America/New_York)", since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: RESET + 180_000 };
+  const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: RESET, exact: true, cli: true, message: "You've hit your 5-hour limit · resets 2:00pm (America/New_York)", since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: RESET + 180_000 };
   const time = (at: number) => limitTime(at, NOW);
 
   it("shows the reset Claude Code waits for itself, with Switchboard's own attempt in the tooltip", () => {
@@ -553,8 +553,8 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
   it("shows the server's next attempt: resumes before the first, retries after one or without a reset time", () => {
     const held = (patch: object) => limitTexts(item(1, { status: 'running', sessions: [session({ provider: 'codex', execution: 'app-server', state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...limit, ...patch } })] }), NOW)[0]!.text;
 
-    expect(held({ cli: false, continues: undefined, nextAt: RESET + 60_000 })).toBe(`Usage limit · resumes ${time(RESET + 60_000)}`);
-    expect(held({ cli: false, continues: undefined, resetsAt: null, nextAt: NOW + 300_000 })).toBe(`Usage limit · retries ${time(NOW + 300_000)}`);
+    expect(held({ cli: false, nextAt: RESET + 60_000 })).toBe(`Usage limit · resumes ${time(RESET + 60_000)}`);
+    expect(held({ cli: false, resetsAt: null, nextAt: NOW + 300_000 })).toBe(`Usage limit · retries ${time(NOW + 300_000)}`);
     expect(held({ attempts: 2, nextAt: NOW + 600_000 })).toBe(`Usage limit · retries ${time(NOW + 600_000)}`);
   });
 

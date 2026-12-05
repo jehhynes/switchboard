@@ -13,7 +13,7 @@ import type { WorkItemView } from '../../read-model/snapshot.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
-import { PROVIDERS } from '../../test/helpers.js';
+import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
 import { claudeService } from '../../test/claudeService.js';
@@ -29,7 +29,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     const held = new FakeHeld();
     let id = 0;
     const titles: Array<{ workItemId: number; title: string; origin: string }> = [];
-    const service = declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,
@@ -192,7 +192,7 @@ describe('ConversationService', () => {
     const projects = join(dir, 'projects');
     const logs: string[] = [];
     let id = 0;
-    const service = declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,
@@ -626,7 +626,7 @@ describe('the Claude conversation poll (mechanics M165)', () => {
       });
     };
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => 'k1' });
-    const service = declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, pageScopes: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), tracked: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
+    const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, pageScopes: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), tracked: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
     const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: 'busy', ref: '#busy', sourceId: null, title: 'Busy', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' } as never);
     const workItem = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
 

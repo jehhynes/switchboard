@@ -21,7 +21,7 @@ import { BUILT_IN_PROVIDERS, questionCardOpen } from '../../runtime.js';
 import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
-import { PROVIDERS } from '../../test/helpers.js';
+import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { declaredAnswers } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
 import { claudeService } from '../../test/claudeService.js';
@@ -154,7 +154,7 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ClaudeServiceDep
   let hooks = true;
   const activity = new Activity();
   const make = () =>
-    declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity,
       store,
       pageScopes: scopes,

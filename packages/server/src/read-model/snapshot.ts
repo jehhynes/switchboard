@@ -73,6 +73,8 @@ export interface WorkItemView extends WorkItem {
   providerLabels: Readonly<Record<string, string>>;
   /** The latest session's provider, else the one its next session starts in. */
   latestProvider: Provider;
+  /** Who continues its latest session after a usage limit that session's CLI waits for itself (`ProviderDeclaration.limitContinues`). */
+  limitContinues: string | null;
   /** The pids that last kept the latest session, an ended Code Mode session, from resuming, which Stop ends (PRD R95); absent otherwise. */
   leftovers?: number[];
 }
@@ -211,6 +213,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
       playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, playbooks) : [],
       providerLabels,
       latestProvider: provider,
+      limitContinues: providers.find(([id]) => id === provider)?.[1].limitContinues ?? null,
     };
   };
 

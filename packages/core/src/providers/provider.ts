@@ -125,6 +125,11 @@ export interface ProviderDeclaration {
   ownsModel(model: string): boolean;
   /** A session of it as the server shows it; it reads the stored session only. */
   view(session: Session): ProviderSessionView;
+  /**
+   * Who continues a session of it whose CLI waits for a usage limit's reset itself (`LimitReading.cli`), as the row and History say it; null when
+   * its CLI never waits.
+   */
+  limitContinues: string | null;
   /** The variables of its sessions' shells that the report command sends to the server, by which it tells the copy that ran it; none when it tells none. */
   environment?: readonly string[];
 }

@@ -23,7 +23,7 @@ import { attachSession } from '../sessions/sessionOps.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
-import { appServerRunner, PROVIDERS } from './helpers.js';
+import { appServerRunner, SERVICE_PROVIDERS } from './helpers.js';
 import { declaredAnswers } from '../conversation/test/sessionRouteCalls.js';
 import { migrated } from './migrated.js';
 import { claudeService } from './claudeService.js';
@@ -472,7 +472,7 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
   const context = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner(codeMode) });
   const { runtime, activity, store } = context;
   const sleeps: number[] = [];
-  const service = declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+  const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
     activity: context.activity,
     store,
     pageScopes: new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: join(home, 'windows'), newKey: () => 'k' }),

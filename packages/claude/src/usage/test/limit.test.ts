@@ -69,7 +69,7 @@ describe('resetFromText (mechanics M100)', () => {
 describe('limitFromTranscript (mechanics M100)', () => {
   it("reads a refused request's usage limit from its fields, and Claude Code's own wait after it, which says Claude Code continues it", () => {
     expect(limitFromTranscript([prompt, usage], NOW)).toEqual({ kind: 'usage', window: 'five_hour', resetsAt: RESET, exact: true, cli: false, message: usage.message.content[0]!.text });
-    expect(limitFromTranscript([prompt, usage, wait], NOW)).toMatchObject({ resetsAt: RESET, exact: true, cli: true, continues: 'Claude Code continues on its own' });
+    expect(limitFromTranscript([prompt, usage, wait], NOW)).toMatchObject({ resetsAt: RESET, exact: true, cli: true });
   });
 
   it('reads an older line without fields from its text', () => {

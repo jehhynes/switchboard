@@ -18,7 +18,7 @@ import { migrated } from '../../test/migrated.js';
 // Every kind of session each consumer of a session's provider facts draws: rows, the read model, the console, the conversation view and History.
 // Recorded before those consumers asked the provider, so each reads the same after.
 
-const LIMIT = { kind: 'usage' as const, window: '5h', resetsAt: T0 + 3_600_000, exact: true, cli: true, continues: 'Claude Code continues on its own', message: null, since: T0, at: T0, launchId: null, attempts: 0, nextAt: T0 + 3_600_000 };
+const LIMIT = { kind: 'usage' as const, window: '5h', resetsAt: T0 + 3_600_000, exact: true, cli: true, message: null, since: T0, at: T0, launchId: null, attempts: 0, nextAt: T0 + 3_600_000 };
 const THREAD = '019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8';
 
 const VARIANTS: Record<string, { status: WorkItemStatus; session: Partial<Session> }> = {

@@ -11,6 +11,12 @@ export const PROVIDERS = [
   { id: 'codex', label: 'Codex', icon: 'M0 0h24v24H0z' },
 ];
 
+/** The built-in providers as the conversation service lists them: with who continues a session after a usage limit its CLI waits for. */
+export const SERVICE_PROVIDERS = [
+  { id: 'claude', label: 'Claude', limitContinues: 'Claude Code continues on its own' },
+  { id: 'codex', label: 'Codex', limitContinues: null },
+];
+
 export const PROVIDER_LABELS: Record<string, string> = { claude: 'Claude', codex: 'Codex' };
 
 export function tempHome(): { home: string; remove(): void } {

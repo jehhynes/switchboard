@@ -1044,6 +1044,10 @@ export const MIGRATIONS = [
   `UPDATE sessions SET rateLimit = json_set(rateLimit, '$.continues', 'Claude Code continues on its own') WHERE CASE WHEN json_valid(rateLimit) THEN json_extract(rateLimit, '$.cli') = 1 ELSE 0 END;
   UPDATE events SET fact = json_set(fact, '$.limit.continues', 'Claude Code continues on its own') WHERE CASE WHEN json_valid(fact) THEN json_extract(fact, '$.limit.cli') = 1 ELSE 0 END;
   UPDATE events SET detail = json_set(detail, '$.limit.continues', 'Claude Code continues on its own') WHERE CASE WHEN json_valid(detail) THEN json_extract(detail, '$.limit.cli') = 1 ELSE 0 END;`,
+  // A stored limit keeps whether its CLI waits for it itself (`cli`), not who continues it, which its provider words when the row or History shows it.
+  `UPDATE sessions SET rateLimit = json_remove(rateLimit, '$.continues') WHERE CASE WHEN json_valid(rateLimit) THEN json_type(rateLimit, '$.continues') IS NOT NULL ELSE 0 END;
+  UPDATE events SET fact = json_remove(fact, '$.limit.continues') WHERE CASE WHEN json_valid(fact) THEN json_type(fact, '$.limit.continues') IS NOT NULL ELSE 0 END;
+  UPDATE events SET detail = json_remove(detail, '$.limit.continues') WHERE CASE WHEN json_valid(detail) THEN json_type(detail, '$.limit.continues') IS NOT NULL ELSE 0 END;`,
 ];
 
 /** Clips the long texts of an event's detail, fact or change. */

@@ -87,7 +87,7 @@ export function claudeStopTarget(session: Session): StopTarget | null {
 }
 
 /** Claude Code as the server knows it before running it. */
-export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView, environment: [SESSION_VARIABLE] };
+export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView, limitContinues: 'Claude Code continues on its own', environment: [SESSION_VARIABLE] };
 
 /** What Claude's Code Mode runner is built from. */
 export interface ClaudeRunnerPorts extends Pick<CodeModeRunnerDeps, 'claudePath' | 'switchboardFolder' | 'hooks' | 'holder' | 'now' | 'sleep' | 'idleMs' | 'makeArtifactsDir' | 'workItemKey'> {

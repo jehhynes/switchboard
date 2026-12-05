@@ -2,19 +2,15 @@ import type { ProviderDeclarations, ProviderKind, ProviderSessionView } from '..
 import type { Session } from '../../model.js';
 // Core cannot depend on the provider packages, which depend on it, so core's tests take the built-in providers' real declarations, launches and
 // instructions from their source files, imported here only.
-import { CLAUDE_SETTINGS, claudeOwnsModel } from '../../../../claude/src/settings.js';
-import { CODEX_SETTINGS, codexOwnsModel } from '../../../../codex/src/settings.js';
-import { claudeView } from '../../../../claude/src/view.js';
-import { codexView } from '../../../../codex/src/view.js';
-import { claudeLaunch, claudeStopTarget, NEEDS_HOOKS } from '../../../../claude/src/provider.js';
-import { codexLaunch, codexStopTarget } from '../../../../codex/src/provider.js';
+import { CLAUDE, claudeLaunch, claudeStopTarget, NEEDS_HOOKS } from '../../../../claude/src/provider.js';
+import { CODEX, codexLaunch, codexStopTarget } from '../../../../codex/src/provider.js';
 import { CLAUDE_INSTRUCTIONS } from '../../../../claude/src/sessions/instructions.js';
 import { CODEX_INSTRUCTIONS } from '../../../../codex/src/sessions/instructions.js';
 
 /** Claude and Codex as the server registers them, without their icons. */
 export const PROVIDERS: ProviderDeclarations = [
-  ['claude', { label: 'Claude', icon: '', settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView }],
-  ['codex', { label: 'Codex', icon: '', settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView }],
+  ['claude', { ...CLAUDE, icon: '' }],
+  ['codex', { ...CODEX, icon: '' }],
 ];
 
 /**
@@ -51,6 +47,7 @@ export const STUB_PROVIDERS: ProviderDeclarations = [
       icon: '',
       ownsModel: (model) => model.startsWith('acme-'),
       view: stubView,
+      limitContinues: null,
       settings: {
         fields: [
           { key: 'acmePath', label: 'Acme path', type: 'path', default: 'acme', advanced: true },
@@ -70,6 +67,7 @@ export const STUB_PROVIDERS: ProviderDeclarations = [
       icon: '',
       ownsModel: (model) => model.startsWith('beta-'),
       view: stubView,
+      limitContinues: null,
       settings: { fields: [{ key: 'betaMode', label: 'Mode', type: 'select', default: 'careful', options: ['careful'] }], permissionModes: ['careful'], launch: { permissionMode: 'betaMode', model: 'betaModel' } },
     },
   ],

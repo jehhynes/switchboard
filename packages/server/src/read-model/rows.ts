@@ -415,8 +415,8 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
 
   const attempts = limit.attempts === 0 ? [] : [`Switchboard sent continue ${limit.attempts} ${limit.attempts === 1 ? 'time' : 'times'}.`];
 
-  if (limit.cli && limit.continues !== undefined && limit.resetsAt !== null && limit.attempts === 0) {
-    return [{ text: `${limitWord(limit)} · resumes ${limitTime(limit.resetsAt, now)}`, title: [...lines, `${limit.continues} after the reset; Switchboard continues it at ${limitTime(limit.nextAt, now)} if it has not.`].join('\n') }];
+  if (limit.cli && item.limitContinues !== null && limit.resetsAt !== null && limit.attempts === 0) {
+    return [{ text: `${limitWord(limit)} · resumes ${limitTime(limit.resetsAt, now)}`, title: [...lines, `${item.limitContinues} after the reset; Switchboard continues it at ${limitTime(limit.nextAt, now)} if it has not.`].join('\n') }];
   }
 
   const verb = limit.resetsAt === null || limit.attempts > 0 ? 'retries' : 'resumes';

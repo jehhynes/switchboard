@@ -289,7 +289,7 @@ export interface ConversationServiceDeps {
   /** The web page's list header: the configured sources (architecture.md § Web page). */
   pageHeader?(): PageHeader;
   /** The registered providers, in display order, which a new session may name (PRD R22). */
-  providers(): ReadonlyArray<{ id: string; label: string }>;
+  providers(): ReadonlyArray<{ id: string; label: string; limitContinues: string | null }>;
   /** A session as its provider shows it: its short ID, whether it takes messages, and why not. */
   providerView(session: Session): ProviderSessionView;
   /** A page's focus changed, which picks the page that raises needs-you alerts; `notify`, when sent, whether it may show notifications. */
@@ -1629,7 +1629,7 @@ export class ConversationService {
 
     const history = this.deps.store.ticketHistory(ticketId);
 
-    return history === null ? { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } } : { status: 200, body: { view: historyView(history, this.deps.now(), { view: (session) => this.deps.providerView(session), label: (id) => this.deps.providers().find((one) => one.id === id)?.label ?? id }, this.deps.reports), categories: [...CATEGORIES] } };
+    return history === null ? { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } } : { status: 200, body: { view: historyView(history, this.deps.now(), { view: (session) => this.deps.providerView(session), label: (id) => this.deps.providers().find((one) => one.id === id)?.label ?? id, limitContinues: (id) => this.deps.providers().find((one) => one.id === id)?.limitContinues ?? null }, this.deps.reports), categories: [...CATEGORIES] } };
   }
 
 

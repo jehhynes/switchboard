@@ -123,7 +123,7 @@ export function codexRestore(session: Session, ports: CodexInstructionPorts): Re
 }
 
 /** Codex as the server knows it before running it. */
-export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView };
+export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView, limitContinues: null };
 
 /** The warning of a read of Codex sessions that keeps failing. */
 export interface CodexReadPorts {
