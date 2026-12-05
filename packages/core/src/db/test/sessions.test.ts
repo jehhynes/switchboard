@@ -28,17 +28,10 @@ const SESSION_ROW = {
   releasing: 0,
   question: '{"id":"q1","text":"Which branch?"}',
   retiredIds: 'n1',
-  external: 0,
-  codeMode: 1,
   launchId: 'launch-1',
   lastTree: '[{"pid":40,"created":"2026-11-01T10:00:00Z"}]',
   promptless: 0,
-  execution: null,
-  instructionsHash: null,
-  instructionsCompactionId: null,
   rateLimit: JSON.stringify(LIMIT),
-  registered: 0,
-  withoutCodeMode: 0,
   turnAt: 11,
   providerRecord: '{"version":1,"data":{"codeMode":true}}',
 };
@@ -67,11 +60,9 @@ const NEW_SESSION: Session = {
 };
 
 describe('decodeSession', () => {
-  it('reads a session with its flags, lists and JSON fields, leaving out the columns kept only for old rows', () => {
-    const { external: _external, registered: _registered, codeMode: _codeMode, withoutCodeMode: _withoutCodeMode, execution: _execution, instructionsHash: _hash, instructionsCompactionId: _compactionId, ...read } = SESSION_ROW;
-
+  it('reads a session with its flags, lists and JSON fields', () => {
     expect(decodeSession(SESSION_ROW)).toEqual({
-      ...read,
+      ...SESSION_ROW,
       released: false,
       releasing: false,
       promptless: false,

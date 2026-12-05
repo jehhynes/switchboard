@@ -10,7 +10,7 @@ export type SessionKind = 'setup' | 'task';
 /** Observed session state (PRD R36). */
 export type SessionState = 'starting' | 'running' | 'waiting' | 'idle' | 'failed' | 'ended';
 
-/** `opened`: stopped for Open in Claude or Codex; the question still waits until the operator resumes the session (PRD R70). */
+/** `opened`: stopped so the operator continues it in its agent's own app; the question still waits until the operator resumes the session (PRD R70). */
 export type SessionOutcome = 'done' | 'failed' | 'stopped' | 'opened';
 
 /** Triage's importance rating (PRD R50). Earlier values rank first. */
@@ -222,7 +222,7 @@ export interface Session {
   released: boolean;
   /** The release was sent and has not finished, so the process may still hold the session. */
   releasing: boolean;
-  /** The question a Codex session reported and waits on once its turn ends (PRD R70). */
+  /** The question the session reported with the question report and waits on once its turn ends (PRD R70). */
   question: SessionQuestionReport | null;
   /** The report tools its prompt offers, by kind; the server refuses the rest (PRD R23). */
   reports: string[];
@@ -230,11 +230,11 @@ export interface Session {
   retiredIds: string[];
   /** How its provider runs it, in the provider's own versioned form, which only that provider reads (PRD R93). Absent reads as none. */
   providerRecord?: ProviderRecord | null;
-  /** The launch of a Code Mode session's current process, passed as `SWITCHBOARD_LAUNCH`; only markers of this launch count (PRD R93). */
+  /** Names the session's current launch, so only what that launch reports counts (PRD R93). */
   launchId?: string | null;
-  /** The process tree the holder last listed for a Code Mode session, pids with creation times; the resume guard checks it (PRD R95). */
+  /** The process tree the terminal holder last listed for the session, pids with creation times; the resume guard checks it (PRD R95). */
   lastTree?: Array<{ pid: number; created: string }> | null;
-  /** A Code Mode session started with no prompt, as a standalone session's is, so its `SessionStart` `startup` reads as idle (mechanics M87). */
+  /** The session started without a first message, so it reads as idle once it starts (mechanics M87). */
   promptless?: boolean;
   /** The usage or rate limit the session's last turn stopped at, until a new turn starts (architecture.md § Rate limits). Absent reads as none. */
   rateLimit?: SessionLimit | null;

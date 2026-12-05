@@ -360,5 +360,17 @@ export function beforeProviderRecords(db: DatabaseSync): void {
 
 /** Drops whether each approval was approved, which an earlier server read from its work item's status. */
 export function beforeApprovedFlags(db: DatabaseSync): void {
+  beforeProviderColumnsDropped(db);
   db.exec('ALTER TABLE approvals DROP COLUMN approved;');
+}
+
+/** Restores the session columns the provider records replaced, empty, as an earlier server left them on a session it wrote no value for. */
+export function beforeProviderColumnsDropped(db: DatabaseSync): void {
+  db.exec(`ALTER TABLE sessions ADD COLUMN external INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE sessions ADD COLUMN registered INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE sessions ADD COLUMN codeMode INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE sessions ADD COLUMN withoutCodeMode INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE sessions ADD COLUMN execution TEXT;
+    ALTER TABLE sessions ADD COLUMN instructionsHash TEXT;
+    ALTER TABLE sessions ADD COLUMN instructionsCompactionId TEXT;`);
 }

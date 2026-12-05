@@ -126,7 +126,6 @@ describe('createServerApp', () => {
     insertChange.run(registration, 2, null, null, 'ticket', '2', 'insert', JSON.stringify({ assigned: [null, true] }));
     insertChange.run(registration, 2, 2, null, 'workItem', '2', 'insert', JSON.stringify({ status: [null, 'running'] }));
     insertChange.run(registration, 2, 2, 'reg', 'session', 'reg', 'insert', JSON.stringify({ kind: [null, 'task'], cwd: [null, 'D:/scratch'], state: [null, 'running'], shortId: [null, 'reg-sh'], released: [null, true] }));
-    raw.exec("UPDATE sessions SET registered = 1, external = 1 WHERE id = 'reg'");
     raw.close();
 
     const app = await reopened();

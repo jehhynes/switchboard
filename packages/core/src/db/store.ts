@@ -1099,6 +1099,14 @@ export const MIGRATIONS = [
         WHERE r.workItemId = approvals.workItemId AND r.type = 'report' AND r.refused IS NULL
           AND (json_extract(r.fact, '$.report.kind') = 'approval' OR json_extract(r.detail, '$.kind') = 'approval')
           AND NOT EXISTS (SELECT 1 FROM sessions n WHERE n.workItemId = s.workItemId AND n.startedAt > s.startedAt AND n.startedAt <= r.at)), 0));`,
+  // The session columns the provider records replaced, which nothing reads: a session's provider record holds what its provider needs.
+  `ALTER TABLE sessions DROP COLUMN external;
+  ALTER TABLE sessions DROP COLUMN registered;
+  ALTER TABLE sessions DROP COLUMN codeMode;
+  ALTER TABLE sessions DROP COLUMN withoutCodeMode;
+  ALTER TABLE sessions DROP COLUMN execution;
+  ALTER TABLE sessions DROP COLUMN instructionsHash;
+  ALTER TABLE sessions DROP COLUMN instructionsCompactionId;`,
 ];
 
 /** Clips the long texts of an event's detail, fact or change. */

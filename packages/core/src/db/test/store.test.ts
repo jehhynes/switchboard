@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ownersSql, storeOwners } from './owners.js';
-import { beforeClaims, legacyDb, withPickAndBlocked } from './legacyDb.js';
+import { beforeClaims, beforeProviderColumnsDropped, legacyDb, withPickAndBlocked } from './legacyDb.js';
 import { MIGRATIONS, Store } from '../store.js';
 import { RECENT_FOLDER_COUNT } from '../pageState.js';
 import { migrated } from './migrated.js';
@@ -90,6 +90,38 @@ describe('Store', () => {
     // The launch, which both providers' sessions keep, stays common.
     expect(store.sessions.session('code-mode')?.launchId).toBe('launch-1');
     store.close();
+  });
+
+  it('drops the session columns the provider records replaced, keeping every session and its record, a starting one included (PRD R93)', () => {
+    const path = join(dir, 'columns.db');
+    migrated.write(path);
+    const raw = legacyDb(path);
+    beforeProviderColumnsDropped(raw);
+    raw.exec(`PRAGMA user_version = ${MIGRATIONS.findIndex((migration) => migration.includes('DROP COLUMN instructionsHash'))};
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '');
+      INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES (1, 1, 'running', 1, 1);
+      INSERT INTO sessions (id, workItemId, kind, provider, nativeSessionId, shortId, cwd, state, stateAt, startedAt, released, codeMode, withoutCodeMode, execution, instructionsHash, instructionsCompactionId, registered, external, launchId, providerRecord) VALUES
+        ('held', 1, 'task', 'claude', 'n1', 'n1', 'C:/r', 'idle', 1, 1, 0, 1, 0, NULL, NULL, NULL, 0, 0, 'launch-1', '{"version":1,"data":{"codeMode":true}}'),
+        ('thread', 1, 'task', 'codex', NULL, NULL, 'C:/r', 'starting', 2, 2, 0, 0, 0, 'app-server', 'hash-1', NULL, 0, 0, 'launch-2', '{"version":1,"data":{"instructions":{"hash":"hash-1","compactionId":null}}}'),
+        ('exec', 1, 'task', 'codex', 't1', 't1', 'C:/r', 'ended', 3, 3, 1, 0, 0, NULL, NULL, NULL, 1, 1, NULL, NULL),
+        -- Written after the records were filled: the record alone says how the session runs.
+        ('later', 1, 'task', 'claude', 'n2', 'n2', 'C:/r', 'idle', 4, 4, 0, 0, 0, NULL, NULL, NULL, 0, 0, 'launch-3', '{"version":1,"data":{"codeMode":false}}');`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect(store.sessions.sessionsFor(1).map(({ id, state, launchId, providerRecord }) => ({ id, state, launchId, providerRecord }))).toEqual([
+      { id: 'held', state: 'idle', launchId: 'launch-1', providerRecord: { version: 1, data: { codeMode: true } } },
+      { id: 'thread', state: 'starting', launchId: 'launch-2', providerRecord: { version: 1, data: { instructions: { hash: 'hash-1', compactionId: null } } } },
+      { id: 'exec', state: 'ended', launchId: null, providerRecord: null },
+      { id: 'later', state: 'idle', launchId: 'launch-3', providerRecord: { version: 1, data: { codeMode: false } } },
+    ]);
+    store.close();
+
+    const db = new DatabaseSync(path, { readOnly: true });
+    const columns = db.prepare('SELECT name FROM pragma_table_info(?)').all('sessions').map((row) => row['name']);
+    expect(columns).toEqual(expect.arrayContaining(['providerRecord', 'launchId', 'lastTree', 'promptless']));
+    expect(columns.filter((name) => ['external', 'registered', 'codeMode', 'withoutCodeMode', 'execution', 'instructionsHash', 'instructionsCompactionId'].includes(name as string))).toEqual([]);
+    db.close();
   });
 
   it('marks an approval approved when Approve followed the last Reopen and the last approval report that applied, and no other (PRD R31)', () => {
@@ -423,29 +455,6 @@ describe('Store', () => {
     store.work.fillDefaultRepository('github', 'acme/widgets');
     expect([store.work.ticket(1)?.number, store.work.ticket(2)?.number]).toEqual(['17', '']);
     store.close();
-  });
-
-  it('marks the sessions the register event inserted as registered when upgrading, and no other', () => {
-    const version = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN registered'));
-    const path = join(dir, 'registered.db');
-    const raw = legacyDb(path);
-    raw.exec(MIGRATIONS.slice(0, version).join(';'));
-    raw.exec(`PRAGMA user_version = ${version};
-      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'adhoc', '1', 'One', '', 1, ''), (2, 'adhoc', '2', 'Two', '', 1, '');
-      INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES (1, 1, 'running', 1, 1), (2, 2, 'running', 2, 2);
-      INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'D:/a', 'ended', 1, 1, 1), ('s2', 2, 'task', 'claude', 'D:/b', 'ended', 2, 2, 1);
-      INSERT INTO events (id, at, type, actor) VALUES (1001, 1, 'register', 'operator'), (1002, 2, 'adhoc', 'operator');
-      INSERT INTO changes (eventId, ticketId, workItemId, sessionId, entity, entityId, op, fields) VALUES
-        (1001, 1, 1, 's1', 'session', 's1', 'insert', '{}'), (1002, 2, 2, 's2', 'session', 's2', 'insert', '{}');`);
-    raw.close();
-
-    Store.open(path).close();
-
-    // No session reads the column now; History still shows the work items those sessions made.
-    const upgraded = new DatabaseSync(path);
-
-    expect(upgraded.prepare('SELECT registered, withoutCodeMode FROM sessions ORDER BY id').all().map((row) => [row['registered'], row['withoutCodeMode']])).toEqual([[1, 0], [0, 0]]);
-    upgraded.close();
   });
 
   it("keeps a task report's prompt as its reported prompt when upgrading, and none for another work item (PRD R68, R77)", () => {
