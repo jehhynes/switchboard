@@ -21,7 +21,7 @@ describe('pageList', () => {
     expect(list.map((group) => group.glyph)).toEqual(projection.groups.map((group) => group.glyph));
     const shown = list.flatMap((group) => group.rows).find((row) => row.workItemId === 1)!;
 
-    expect(shown).toMatchObject({ workItemId: 1, ticketId: null, title: 'Fix the badge', priority: null, time: { text: '0m', title: 'Started working 2026-10-03 12:00 UTC' }, ticket: 'gh 101', ticketNumber: '101', sourceKind: 'github', url: 'https://github.com/o/r/issues/101', playbook: 'dev:develop', links: [], returned: 0, comment: null, mark: { kind: 'running', title: 'Working' }, details: [{ text: 'Working', title: null, tone: null }], stripe: null, dim: false, main: null, pastes: [], opens: [{ label: 'Open in VS Code', icon: 'vscode' }], search: 'Fix the badge · gh 101 · dev:develop · In progress', band: null, questions: 0, history: { ticketId: 1, key: 'gh 101' } });
+    expect(shown).toMatchObject({ workItemId: 1, ticketId: null, title: 'Fix the badge', priority: null, time: { text: '0m', title: 'Started working 2026-10-03 12:00 UTC' }, ticket: 'gh 101', ticketNumber: '101', sourceKind: 'github', url: 'https://github.com/o/r/issues/101', playbook: 'dev:develop', links: [], returned: 0, comment: null, mark: { kind: 'running', title: 'Working' }, details: [{ text: 'Working', title: null, tone: null }], stripe: null, dim: false, main: null, opens: [{ label: 'Open in VS Code', icon: 'vscode' }], search: 'Fix the badge · gh 101 · dev:develop · In progress', band: null, questions: 0, history: { ticketId: 1, key: 'gh 101' } });
     expect(shown.actions.map((one) => one.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
     // Each work item's row carries its waiting questions as counted.
     const counted = pageList(projection, view, (one) => (one.id === 4 ? 3 : 0)).flatMap((group) => group.rows);
@@ -101,7 +101,7 @@ describe('pageList recorded rows', () => {
       [
         item(21, { status: 'unstarted', playbookChoices: ['dev:develop', 'dev:other'], worktree }),
         item(22, { status: 'unstarted', playbook: null, taskPrompt: 'Write hello.txt', ticket: adhoc, focus: null }),
-        item(23, { status: 'awaiting-approval', approval: approvalOf(23, { draft: 'D:/drafts/reply.md' }), pastes: [{ id: 1, workItemId: 23, label: 'Customer reply', file: 'D:/drafts/reply.md', reportedAt: NOW }, { id: 2, workItemId: 23, label: 'Summary', file: 'D:/drafts/summary.md', reportedAt: NOW }] }),
+        item(23, { status: 'awaiting-approval', approval: approvalOf(23, { draft: 'D:/drafts/reply.md' }) }),
         item(24, { sessions: [session({ id: 's24', workItemId: 24, codeMode: true })] }),
         item(25, { status: 'failed', error: 'Setup ended without a worktree.' }),
         item(26, { status: 'done', doneAt: NOW - 60_000, sessions: [session({ id: 's26', workItemId: 26, state: 'ended' })] }),

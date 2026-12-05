@@ -42,7 +42,7 @@ import type { Route as Declared } from '@switchboard/core/route';
 import { PAGE_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, PAGE_TRACE, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import type { RowControl } from '@switchboard/core/rowRoutes';
 import { ANSWER, PICKER_FILES, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import type { PromptKeyName } from '@switchboard/core/sessionInputRoutes';
@@ -3808,16 +3808,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       case 'actions':
         view.actions = !view.actions;
         view.linkMenu = false;
-        view.copyMenu = false;
         view.rowMenu = null;
         view.picker = false;
         draw();
         break;
       case 'row-action':
         forRow(button!.dataset['row'] ?? '', () => chooseAction(button!.dataset['row'] ?? '', button!.dataset['id'] ?? ''));
-        break;
-      case 'row-paste':
-        forRow(button!.dataset['row'] ?? '', () => void copyPaste(button!.dataset['label'] ?? ''));
         break;
       case 'row-command':
         forRow(button!.dataset['row'] ?? '', () => void runCommand());
@@ -3850,10 +3846,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
       case 'link-menu':
         view.linkMenu = !view.linkMenu;
-        draw();
-        break;
-      case 'copy-menu':
-        view.copyMenu = !view.copyMenu;
         draw();
         break;
       case 'dialog-cancel':
@@ -4094,7 +4086,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     if (view.rowMenu !== null && !(event.target instanceof Element && event.target.closest('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'] === view.rowMenu)) {
       view.rowMenu = null;
       view.linkMenu = false;
-      view.copyMenu = false;
       draw();
     }
 
@@ -4220,7 +4211,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     // Ctrl+Enter goes ahead in a form with a main text box, which takes several lines.
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && view.dialog?.kind === 'form' && hasMainText(view.dialog.form)) {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && view.dialog !== null && hasMainText(view.dialog.form)) {
       event.preventDefault();
       void dialogGo();
       return;
@@ -4250,7 +4241,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       view.rowMenu = null;
       view.linkMenu = false;
-      view.copyMenu = false;
       draw();
       listRowElement(opener)?.focus();
       event.stopImmediatePropagation();
@@ -4576,7 +4566,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     view.tabMenu = false;
     view.rowMenu = null;
     view.linkMenu = false;
-    view.copyMenu = false;
   };
   /**
    * Opens a web link in its work item's embedded tab when enabled. Modified clicks use the default browser locally or an outside tab remotely.
@@ -4693,52 +4682,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    if (dialog.kind === 'form') {
-      const sent = formReady(dialog) ? formSent(dialog) : null;
+    const sent = formReady(dialog) ? formSent(dialog) : null;
 
-      // A form not given yet goes back to its text; a missing or early date, to its box.
-      if (sent === null) {
-        dialogHost.querySelector<HTMLElement>(formReady(dialog) ? '.dialog-date' : '.dialog-input')?.focus();
-        return;
-      }
-
-      await runAction(dialog.row, dialog.action, sent);
-    } else {
-      view.dialog = null;
-      draw();
-    }
-  };
-  /** Copy <draft>: the server reads the drafted file as it is now; the clipboard takes it, or a dialog shows it to copy by hand. */
-  const copyPaste = async (label: string): Promise<void> => {
-    const row = selectedRow(state);
-
-    view.actions = false;
-    view.copyMenu = false;
-    draw();
-
-    if (row === null || row.workItemId === null) {
+    // A form not given yet goes back to its text; a missing or early date, to its box.
+    if (sent === null) {
+      dialogHost.querySelector<HTMLElement>(formReady(dialog) ? '.dialog-date' : '.dialog-input')?.focus();
       return;
     }
 
-    const answer = await callRoute(ROW_PASTE, { scopeGen: state.scope?.scopeGen ?? -1, workItemId: row.workItemId, label });
-
-    if ('failed' in answer) {
-      showError(String(answer.failed.body['error'] ?? `${label} could not be read.`));
-      return;
-    }
-
-    const text = answer.value.text;
-    const copied = await (navigator.clipboard?.writeText(text).then(() => true, () => false) ?? Promise.resolve(false));
-
-    if (!copied) {
-      showError(null);
-      view.dialog = { kind: 'text', title: `Copy ${label}`, text };
-      draw();
-    } else {
-      toastBox.show(`Copied ${label}.`, 'info');
-    }
+    await runAction(dialog.row, dialog.action, sent);
   };
-
   // A form keeps what the operator entered in the view, so a redraw while it is open changes nothing of it, and enables its button without a
   // redraw under the caret.
   const keepDialog = (event: Event): void => {
@@ -4746,7 +4699,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const dialog = view.dialog;
     const index = Number(field.dataset['field'] ?? NaN);
 
-    if (dialog?.kind !== 'form' || !(index in dialog.values)) {
+    if (dialog === null || !(index in dialog.values)) {
       return;
     }
 

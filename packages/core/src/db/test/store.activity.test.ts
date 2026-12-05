@@ -131,7 +131,7 @@ describe('activity log', () => {
     expect(history(h).events.at(-1)).toMatchObject({ type: 'report', actor: 'session', sessionId, at: T0 + HOUR_LATER, fact: { type: 'report', report: { kind: 'worktree', path: 'D:/nope' } }, refused: 'D:/nope is not a git worktree.' });
   });
 
-  it('logs a link and a paste reported again as an update only when a value changed', () => {
+  it('logs a link reported again as an update only when a value changed', () => {
     const h = new Harness();
     const sessionId = running(h);
 

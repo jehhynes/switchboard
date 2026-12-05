@@ -3,7 +3,7 @@ import type { ProviderDeclarations, ProviderDescriptor, ProviderSessionView, Sou
  * The snapshot every window and the read model are built from (architecture.md § Server lifecycle): a pure projection of the store and the runtime's
  * inputs, so the server can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
-import type { Approval, Comment, ConversationState, Link, Paste, Playbook, Provider, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
+import type { Approval, Comment, ConversationState, Link, Playbook, Provider, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
 import { builtInSource, effectiveFocus, defaultRepository, itemProvider, playbookChoices, taskPlaybook, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
 import type { HeldSession, HolderState } from '../sessions/held.js';
 import { doneSince } from './rows.js';
@@ -51,8 +51,6 @@ export interface WorkItemView extends WorkItem {
   sessions: ShownSession[];
   worktree: Worktree | null;
   links: Link[];
-  /** Drafted texts the operator copies into the source (PRD R60). */
-  pastes: Paste[];
   /** The operator's comments, oldest first (PRD R87). */
   comments: Comment[];
   /** Earlier started work items for the same ticket with the same playbook or one it is a return of; above 0 the list marks the work item Returned (PRD R51). */
@@ -163,7 +161,6 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
   const poolTriages = groupBy(records.triages.filter((triage) => triage.workItemId === null), (triage) => triage.ticketId);
   const worktrees = new Map(records.worktrees.map((worktree) => [worktree.ticketId, worktree]));
   const links = groupBy(records.links, (link) => link.ticketId);
-  const pastes = groupBy(records.pastes, (paste) => paste.workItemId);
   const comments = groupBy(records.comments, (comment) => comment.workItemId);
   const approvals = new Map(records.approvals.map((approval) => [approval.workItemId, approval]));
   const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
@@ -202,7 +199,6 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
       ...leftoversOf(stored.at(-1)),
       worktree: worktrees.get(item.ticketId) ?? null,
       links: links.get(item.ticketId) ?? [],
-      pastes: pastes.get(item.id) ?? [],
       comments: comments.get(item.id) ?? [],
       returned: returned(siblings.filter((other) => other.id < item.id), item.playbook, ticket),
       parent: parent === undefined ? null : tickets.get(parent.ticketId)!,

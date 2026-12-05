@@ -1,23 +1,23 @@
-// The dialog over the page (architecture.md § Web page): a control's form, drawn from its fields, or a drafted text the clipboard refused.
+// The dialog over the page (architecture.md § Web page): a control's form, drawn from its fields.
 import type { ComponentChildren, VNode } from 'preact';
 import { GrowingText } from './grow.js';
 import type { PageForm } from '@switchboard/protocol';
 import type { SnoozeChoice } from '@switchboard/core/snooze';
 import { firstSnoozeDay, formReady, hasMainText } from './dialogModel.js';
-import type { Dialog, FormDialog } from './dialogModel.js';
+import type { FormDialog } from './dialogModel.js';
 import { ModalFrame } from './modalFrame.js';
 
 /** Every row dialog's frame; its backdrop and X send `dialog-cancel`. */
-function Frame({ title, subtitle, children, buttons, close }: { title: string; subtitle?: string | undefined; children: ComponentChildren; buttons: ComponentChildren; close?: boolean | undefined }) {
+function Frame({ title, subtitle, children, buttons }: { title: string; subtitle?: string | undefined; children: ComponentChildren; buttons: ComponentChildren }) {
   return (
-    <ModalFrame title={title} subtitle={subtitle} titleId="dialog-title" dismiss="dialog-cancel" buttons={buttons} close={close}>
+    <ModalFrame title={title} subtitle={subtitle} titleId="dialog-title" dismiss="dialog-cancel" buttons={buttons}>
       {children}
     </ModalFrame>
   );
 }
 
-/** The dialog over the page, or nothing: a form with Cancel and its action, or a text to copy. */
-export function renderDialog(dialog: Dialog | null, acting: boolean): VNode | null {
+/** The dialog over the page, or nothing: a form with Cancel and its action. */
+export function renderDialog(dialog: FormDialog | null, acting: boolean): VNode | null {
   if (dialog === null) {
     return null;
   }
@@ -36,30 +36,13 @@ export function renderDialog(dialog: Dialog | null, acting: boolean): VNode | nu
     </>
   );
 
-  if (dialog.kind === 'form') {
-    const { form } = dialog;
-
-    return (
-      <Frame title={form.question} subtitle={form.subtitle ?? undefined} buttons={go(form.action, acting || !formReady(dialog), form.danger)}>
-        {form.detail === null ? null : <p class="dialog-detail">{form.detail}</p>}
-        {form.fields.map((field, index) => formField(dialog, field, index))}
-        {hasMainText(form) ? <p class="dialog-note keys">Ctrl+Enter to {form.action.toLowerCase().replace(/…$/, '')}.</p> : null}
-      </Frame>
-    );
-  }
+  const { form } = dialog;
 
   return (
-    <Frame
-      title={dialog.title}
-      close
-      buttons={
-        <button type="button" class="dialog-button primary" data-action="dialog-cancel" data-dismiss>
-          Close
-        </button>
-      }
-    >
-      <p class="dialog-detail">The browser did not allow the clipboard. Select the text and copy it.</p>
-      <GrowingText class="dialog-text" rows={6} readonly value={dialog.text} />
+    <Frame title={form.question} subtitle={form.subtitle ?? undefined} buttons={go(form.action, acting || !formReady(dialog), form.danger)}>
+      {form.detail === null ? null : <p class="dialog-detail">{form.detail}</p>}
+      {form.fields.map((field, index) => formField(dialog, field, index))}
+      {hasMainText(form) ? <p class="dialog-note keys">Ctrl+Enter to {form.action.toLowerCase().replace(/…$/, '')}.</p> : null}
     </Frame>
   );
 }

@@ -83,7 +83,6 @@ export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemVie
     sessions: [],
     worktree: null,
     links: [],
-    pastes: [],
     comments: [],
     returned: 0,
     parent: null,

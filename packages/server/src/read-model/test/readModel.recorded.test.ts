@@ -11,7 +11,7 @@ import { inputs } from './snapshotFixtures.js';
 import { migrated } from '../../test/migrated.js';
 
 // A store holding every kind of record a row shows, read into the page's rows, its header, the bell's notices, the held sessions window, the
-// extension's board cards and the list's search further back (PRD R27, R47, R51, R52, R60, R63, R67, R87, R94). Recorded before the rows were
+// extension's board cards and the list's search further back (PRD R27, R47, R51, R52, R63, R67, R87, R94). Recorded before the rows were
 // built from the store in one batched projection, so each reads the same after.
 
 const T0 = Date.UTC(2026, 10, 19, 17);
@@ -38,7 +38,7 @@ function playbooks(): Array<[string, Playbook]> {
     'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' },
     'dev:fix': { description: 'Fix a bug', returnOf: ['dev:old'], template: 'Fix {{ticket.title}}.' },
     'dev:old': { description: 'An older fix', template: 'Fix {{ticket.title}}.' },
-    'dev:release': { description: 'Release a case', reports: ['approval', 'paste'], approvalSends: true, template: 'Release {{ticket.title}}.' },
+    'dev:release': { description: 'Release a case', reports: ['approval'], approvalSends: true, template: 'Release {{ticket.title}}.' },
   };
   const { playbooks: parsed, errors } = parsePlaybooks(entries, BUILT_IN_PROVIDERS);
 
@@ -126,14 +126,12 @@ function seeded(): StoreType {
   session(recent, 'dddd4444', { state: 'ended', endedAt: T0 - 2 * HOUR, released: true, startedAt: T0 - 3 * DAY });
   item(again, { status: 'unstarted', runStartedAt: null, statusAt: T0 - HOUR, createdAt: T0 - HOUR });
 
-  // Awaiting approval with a summary, a draft and two pastes.
+  // Awaiting approval with a summary and a draft.
   const release = ticket(103, { title: 'Release the case' });
   const approval = item(release, { status: 'awaiting-approval', playbook: 'dev:release', statusAt: T0 - 40 * 60_000 });
 
   session(approval, 'eeee5555', { state: 'ended', endedAt: T0 - 40 * 60_000, released: true });
   store.work.setApproval({ workItemId: approval.id, prompt: '/release-case 103', summary: 'post the reply', draft: 'D:/drafts/reply.md', state: 'pending' });
-  store.work.setPaste({ workItemId: approval.id, label: 'Customer reply', file: 'D:/drafts/reply.md', reportedAt: T0 - 40 * 60_000 });
-  store.work.setPaste({ workItemId: approval.id, label: 'Summary', file: 'D:/drafts/summary.md', reportedAt: T0 - 40 * 60_000 });
 
   // Ready for review in the operator's order, and a snoozed one with its comment.
   item(ticket(107, { title: 'Reviewed second' }), { status: 'finished', readyAt: T0 - 3 * HOUR, statusAt: T0 - 3 * HOUR });

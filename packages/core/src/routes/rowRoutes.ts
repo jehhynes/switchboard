@@ -1,5 +1,5 @@
 // The page's routes for a list row (architecture.md § Web page): the server's row controls on the selected work item or a pool ticket, a drag in
-// Ready for review, Open in VS Code, a link opened in the default browser and Copy's drafted text. Each refuses 409 with the server's reason.
+// Ready for review, Open in VS Code and a link opened in the default browser. Each refuses 409 with the server's reason.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
 import type { Schema } from './schema.js';
@@ -124,20 +124,5 @@ export const ROW_OPEN: Route<RowOpen, { opened: true }> = {
   },
   response: objectOf<{ opened: true }>({ opened: trueSchema }),
   access: { localOnly: true },
-  timeoutMs: COMMAND_MS,
-};
-
-export type RowPaste = { scopeGen: number; workItemId: number; label: string };
-
-/**
- * The drafted text Copy offers on the page's selected work item, by the label the session reported it under (`paste --label`), which names one
- * draft of the work item; it only reads. Refused as `row-action` is, also when the page moved during the read.
- */
-export const ROW_PASTE: Route<RowPaste, { text: string }> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}row-paste`,
-  input: expecting('Expected {pageKey, scopeGen, workItemId, label}.', objectOf<RowPaste>({ scopeGen: numberSchema, workItemId: integerSchema, label: stringSchema })),
-  response: objectOf<{ text: string }>({ text: stringSchema }),
-  access: { localOnly: false },
   timeoutMs: COMMAND_MS,
 };

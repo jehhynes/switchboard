@@ -8,7 +8,7 @@ import { LINK_KINDS } from './linkKinds.js';
 
 const css = PAGE_ASSETS['page.css']!.body;
 
-const row = (id: number, patch: Partial<PageRow> = {}): PageRow => ({ workItemId: id, ticketId: id, title: `Item ${id}`, priority: null, time: null, ticket: `gh ${id}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null, ...patch });
+const row = (id: number, patch: Partial<PageRow> = {}): PageRow => ({ workItemId: id, ticketId: id, title: `Item ${id}`, priority: null, time: null, ticket: `gh ${id}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: null, ...patch });
 const group = (key: string, rows: PageRow[]): PageGroup => ({ key, title: key, glyph: '', empty: null, rows });
 class Source {
   static last: Source;

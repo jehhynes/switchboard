@@ -200,8 +200,6 @@ export interface PageRow {
   actions: PageAction[];
   /** The control shown as the row's button, when the page offers it. */
   main: string | null;
-  /** The labels of the drafted texts Copy offers. */
-  pastes: string[];
   /** What the list's search matches: the title, key, linked pull requests and issues, playbook, group and branch. */
   search: string;
   /**

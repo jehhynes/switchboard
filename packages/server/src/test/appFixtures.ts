@@ -14,7 +14,7 @@ import type { RouteContext, RouteHandler } from '../routes/http.js';
 import { declared } from '../routes/test/declared.js';
 import { SOURCE_SET } from '@switchboard/protocol/listHeaderRoutes';
 import type { Snapshot } from '../read-model/snapshot.js';
-import { gitBashRoot, handledBody, isPastePath, reportBody, ticketBody } from '../sessions/report.js';
+import { gitBashRoot, handledBody, reportBody, ticketBody } from '../sessions/report.js';
 import { appServerRunner, tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { Runtime, RuntimeDeps } from '../runtime.js';
@@ -89,7 +89,7 @@ export function runningSession(app: { runtime: Runtime }, cwd: string, id = 'hel
 
   store.sessions.insertSession({
     id, workItemId: store.work.workItemsForTicket(ticket.id)[0]!.id, kind: 'task', provider: 'claude', cwd, state: 'running', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0,
-    endedAt: null, released: false, releasing: false, question: null, reports: ['stage', 'worktree', 'done', 'approval', 'link', 'paste', 'task'], retiredIds: [], nativeSessionId: `${id}-native`,
+    endedAt: null, released: false, releasing: false, question: null, reports: ['stage', 'worktree', 'done', 'approval', 'link', 'task'], retiredIds: [], nativeSessionId: `${id}-native`,
     shortId: `${id}-short`, codeMode: true, launchId: 'launch-1',
   });
 

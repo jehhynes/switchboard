@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { argValue, isPastePath as pastePath, reportTools } from '@switchboard/core';
+import { argValue, reportTools } from '@switchboard/core';
 import type { ArgType, Registry, ReportTool } from '@switchboard/core';
 
 /** A report the server takes at `/report`: its session, its kind and the arguments its tool declares. */
@@ -28,18 +28,6 @@ function runSync(file: string, args: string[]): string {
 /** Undoes Git Bash's rewrite of a slash command such as `/sb-ship 16416`. */
 function unconverted(value: string, root: string | null): string {
   return root !== null && value.toLowerCase().startsWith(`${root.toLowerCase()}/`) ? value.slice(root.length) : value;
-}
-
-/** A paste's file: a path that names one file wherever it is read on this platform (PRD R60). */
-export function isPastePath(path: unknown, platform: NodeJS.Platform = process.platform): path is string {
-  return pastePath(path, platform);
-}
-
-/** Turns a Git Bash drive path such as `/d/case/reply.md`, which Git Bash leaves unconverted under `MSYS_NO_PATHCONV`, into `D:/case/reply.md`. */
-function windowsDrivePath(value: string, root: string | null): string {
-  const drive = /^\/([a-z])(\/|$)/i.exec(value);
-
-  return root === null || drive === null ? value : `${drive[1]!.toUpperCase()}:/${value.slice(3)}`;
 }
 
 function valueOf(argv: readonly string[], name: string): string | null {
@@ -84,7 +72,7 @@ export function reportBody(argv: readonly string[], root: string | null = null, 
   return body === null ? null : { ...body, kind };
 }
 
-/** The value the CLI sends for an argument: a path resolved, a slash command or drive path Git Bash rewrote restored. */
+/** The value the CLI sends for an argument: a path resolved, a slash command Git Bash rewrote restored. */
 function cliValue(type: ArgType, raw: string, root: string | null): string {
   switch (type) {
     case 'path':
@@ -92,9 +80,6 @@ function cliValue(type: ArgType, raw: string, root: string | null): string {
       return resolve(raw);
     case 'prompt':
       return unconverted(raw, root);
-    // The extension reads the file later from another directory, so a relative path is refused rather than resolved.
-    case 'file':
-      return windowsDrivePath(raw, root);
     default:
       return raw;
   }
@@ -129,7 +114,7 @@ function cliBody(entry: ReportTool, argv: readonly string[], root: string | null
       }
     }
 
-    const value = raw === null || (raw === '' && arg.type !== 'string') || (arg.cliNotBlank === true && raw.trim() === '') ? undefined : argValue(arg.type, cliValue(arg.type, raw, root), process.platform);
+    const value = raw === null || (raw === '' && arg.type !== 'string') || (arg.cliNotBlank === true && raw.trim() === '') ? undefined : argValue(arg.type, cliValue(arg.type, raw, root));
 
     if (value === undefined) {
       return null;

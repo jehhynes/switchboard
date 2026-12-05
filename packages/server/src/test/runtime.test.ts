@@ -868,21 +868,6 @@ describe('Runtime', () => {
     expect(store.work.workItem(2)?.status).toBe('running');
   });
 
-  it('records a paste only from a session offered it, and puts the pastes in the snapshot (R60)', async () => {
-    const { store, source, runtime, activity } = setup();
-    source.result = { tickets: [issue('8')] };
-    await runtime.sources.poll('github');
-    await activity.settled();
-
-    store.sessions.updateSession('s1', { reports: ['stage', 'link'] });
-    expect(await runtime.report({ sessionId: 's1', kind: 'paste', label: 'Customer reply', file: 'D:/case/draft-reply.md' })).toEqual({ refused: "This session's report contract does not offer the paste report." });
-    expect(runtime.snapshot().workItems[0]?.pastes).toEqual([]);
-
-    store.sessions.updateSession('s1', { reports: ['stage', 'link', 'paste'] });
-    expect(await runtime.report({ sessionId: 's1', kind: 'paste', label: 'Customer reply', file: 'D:/case/draft-reply.md' })).toEqual({ refused: null });
-    expect(runtime.snapshot().workItems[0]?.pastes).toMatchObject([{ workItemId: 1, label: 'Customer reply', file: 'D:/case/draft-reply.md' }]);
-  });
-
   it("puts a work item's comments in the snapshot, oldest first (PRD R87)", async () => {
     const { source, runtime, activity } = setup();
     source.result = { tickets: [issue('8')] };

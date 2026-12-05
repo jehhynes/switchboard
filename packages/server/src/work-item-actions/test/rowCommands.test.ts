@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Store } from '@switchboard/core';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import type { ControlName } from '@switchboard/core/rowRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
 import { declaredMethods } from '../../routes/test/declared.js';
@@ -27,14 +27,6 @@ describe("the web page's row commands in the window scope rule (architecture.md 
         actions.push([workItemId, name, snooze]);
         return 'id' in name && name.id === 'approve' ? { error: 'This work item can no longer do that.', code: 'not-offered' } : null;
       },
-      rowPaste: async (_workItemId, label) => {
-        await Promise.resolve();
-        duringPaste();
-        if (label === 'Broken') {
-          throw new Error('gone');
-        }
-        return label === 'Reply' ? 'Dear Ana' : null;
-      },
       rowCommand: async (workItemId) => {
         commands.push(workItemId);
         return commands.length > 1 ? 'VS Code did not start: Code.exe was not found beside code on PATH.' : null;
@@ -51,14 +43,12 @@ describe("the web page's row commands in the window scope rule (architecture.md 
         opens.push([target, url]);
         return url === 'https://gone.test/' ? 'The work item no longer links to this.' : null;
       },
-    }), { rowAction: ROW_ACTION, poolAction: POOL_ACTION, rowMove: ROW_MOVE, rowCommand: ROW_COMMAND, rowOpen: ROW_OPEN, rowPaste: ROW_PASTE });
+    }), { rowAction: ROW_ACTION, poolAction: POOL_ACTION, rowMove: ROW_MOVE, rowCommand: ROW_COMMAND, rowOpen: ROW_OPEN });
     const actions: Array<[number, ControlName, { until: number | null; comment: string | null; text?: string | null; choice?: string | null }]> = [];
     const opens: Array<[RowTarget, string]> = [];
     const pools: Array<[number, ControlName, unknown]> = [];
     const moves: Array<[number, number | null]> = [];
     const commands: number[] = [];
-    let duringPaste = () => {};
-    const whilePasting = (run: () => void) => void (duringPaste = run);
 
     stores.push(store);
     stored(store, view);
@@ -66,7 +56,7 @@ describe("the web page's row commands in the window scope rule (architecture.md 
 
     const openPage = () => ({ key: scopes.openPage() });
 
-    return { store, view, scopes, rows, openPage, actions, opens, commands, pools, moves, whilePasting };
+    return { store, view, scopes, rows, openPage, actions, opens, commands, pools, moves };
   }
 
   it("runs a row action only on the page's selected work item, for a page key and its scope generation, once per opId", async () => {
@@ -91,30 +81,6 @@ describe("the web page's row commands in the window scope rule (architecture.md 
       [3, { id: 'approve' }, { until: null, comment: null, text: null, choice: null }],
       [3, { id: 'comment' }, { until: null, comment: null, text: 'Asked Ana', choice: null }],
     ]);
-
-    expect(await rows.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Reply' })).toEqual({ status: 200, body: { text: 'Dear Ana' } });
-    expect((await rows.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Other' })).status).toBe(409);
-    expect((await rows.rowPaste(page.key, { scopeGen: 1, workItemId: 2, label: 'Reply' })).status).toBe(403);
-  });
-
-  it("refuses Copy's drafted text when the page's selection moves or the page closes while the draft is read", async () => {
-    const { scopes, rows, openPage, whilePasting } = setup();
-    const page = openPage();
-
-    scopes.select(page.key, 3);
-    whilePasting(() => scopes.select(page.key, 2));
-    expect(await rows.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Reply' })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
-
-    scopes.select(page.key, 3);
-    whilePasting(() => {});
-    expect(await rows.rowPaste(page.key, { scopeGen: 3, workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: 'Broken could not be read: gone' } });
-    // A read that fails after the page moved answers that the page moved.
-    whilePasting(() => scopes.select(page.key, 2));
-    expect(await rows.rowPaste(page.key, { scopeGen: 3, workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
-
-    scopes.select(page.key, 3);
-    whilePasting(() => scopes.close(page.key));
-    expect((await rows.rowPaste(page.key, { scopeGen: 5, workItemId: 3, label: 'Reply' })).status).toBe(403);
   });
 
   it("runs Open in VS Code only on the page's selected work item, for its scope generation, once per opId", async () => {

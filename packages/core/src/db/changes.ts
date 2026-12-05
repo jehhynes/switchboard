@@ -1,4 +1,4 @@
-import type { DoneReason, Link, Paste, Session, SessionKind, SessionOutcome, SessionState, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '../model.js';
+import type { DoneReason, Link, Session, SessionKind, SessionOutcome, SessionState, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '../model.js';
 
 /** The ticket a change belongs to, and its work item and session when it has them. */
 export interface ChangeOwner {
@@ -50,8 +50,6 @@ export type Change = ChangeOwner &
     | { type: 'worktree-moved'; path: string }
     | { type: 'link-added'; label: string }
     | { type: 'link-renamed'; from: string; to: string }
-    | { type: 'paste-added'; label: string }
-    | { type: 'paste-replaced'; file: string }
     | { type: 'field'; entity: 'ticket' | 'workItem' | 'session' | 'triage' | 'worktree' | 'link'; field: PlainField; from: unknown; to: unknown }
   );
 
@@ -188,10 +186,4 @@ export function linkChanges(before: Link | null, after: Link): Change[] {
   return before === null
     ? [{ ...owner, type: 'link-added', label: after.label }]
     : [...when(before.label !== after.label, { ...owner, type: 'link-renamed', from: before.label, to: after.label }), ...plain('link', owner, before, after, ['mentioned'])];
-}
-
-export function pasteChanges(before: Paste | null, after: Paste, ticketId: number): Change[] {
-  const owner: ChangeOwner = { ticketId, workItemId: after.workItemId, sessionId: null };
-
-  return before === null ? [{ ...owner, type: 'paste-added', label: after.label }] : when(before.file !== after.file, { ...owner, type: 'paste-replaced', file: after.file });
 }

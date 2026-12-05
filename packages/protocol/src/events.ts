@@ -21,7 +21,6 @@ export const pageRowSchema = viewOf<PageRow>({
   actions: arrayOf(viewOf<PageAction>({ id: actionIdSchema, label: stringSchema, action: stringSchema })),
   opens: arrayOf(viewOf<PageRow['opens'][number]>({ label: stringSchema })),
   details: arrayOf(viewOf<PageRow['details'][number]>({ text: stringSchema })),
-  pastes: arrayOf(stringSchema),
   search: stringSchema,
 });
 /** A group of the page's list, with its rows. */

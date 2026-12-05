@@ -29,7 +29,7 @@ if (browsers.length === 0) {
 
 // ---- The fake server ----
 const now = Date.now();
-const row = (id, title) => ({ workItemId: id, ticketId: id, title, priority: null, time: null, ticket: 'gh ' + id, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null });
+const row = (id, title) => ({ workItemId: id, ticketId: id, title, priority: null, time: null, ticket: 'gh ' + id, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: null });
 const titles = ['Fix the login redirect', 'Add the export button', 'Tidy the settings page'];
 const groups = [{ key: 'progress', title: 'In progress', glyph: '\u{ea70}', empty: null, rows: titles.map((title, index) => row(index + 1, title)) }];
 const scopeOf = (id) => ({ kind: 'page', key: 'k', folder: 'D:/w', title: titles[id - 1], scopeGen: id, workItem: { workItemId: id, title: titles[id - 1], sessionId: 's' + id, state: 'idle', conversation: 'full', unread: 0 }, workItemId: id, cwd: 'D:/w', sessionId: 's' + id });

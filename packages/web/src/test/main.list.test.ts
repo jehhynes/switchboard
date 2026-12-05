@@ -134,7 +134,7 @@ describe('the page in use', () => {
     expect(document.title).toBe('Switchboard');
     page.close();
   });
-  it("runs the selected work item's row actions from the header: the main button, Stop session and Delete after their question, Snooze with a choice, and Copy", async () => {
+  it("runs the selected work item's row actions from the header: the main button, Stop session and Delete after their question, and Snooze with a choice", async () => {
     const { page, source } = start();
     const actions = [
       { id: 'approve' as const, label: 'Approve', action: 'approve', icon: 'check', group: 'main' as const, form: null },
@@ -144,10 +144,8 @@ describe('the page in use', () => {
       { id: 'move-up' as const, label: 'Move up', action: 'move', icon: 'arrow-up', group: 'order' as const, form: null },
       { id: 'delete' as const, label: 'Delete', action: 'delete', icon: 'trash', group: 'asking' as const, form: pageForm('Delete gh 1?', 'Delete', { detail: 'Gone.', danger: true }) },
     ];
-    const clipboard = vi.fn(async () => undefined);
 
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText: clipboard }, configurable: true });
-    hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions, main: 'Approve', pastes: ['Reply'] })])] });
+    hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions, main: 'Approve' })])] });
     expect(root.querySelector('.header .row-main')!.textContent).toBe('Approve');
     // Its label is its tooltip too and a span of its own, which the phone's layout keeps for a screen reader and does not draw (page.css).
     expect(root.querySelector('.header .row-main')!.getAttribute('title')).toBe('Approve');
@@ -159,7 +157,7 @@ describe('the page in use', () => {
 
     click('button.actions');
     // The row menu's groups: main, work, state, order, what the row opens, and what asks first.
-    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Approve', 'Stop session', 'Mark done', 'Snooze…', 'Move up', 'Copy Reply', 'History', 'Delete']);
+    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Approve', 'Stop session', 'Mark done', 'Snooze…', 'Move up', 'History', 'Delete']);
     expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(5);
     click('.actions-menu [data-id="move-up"]');
     await flush();
@@ -205,43 +203,12 @@ describe('the page in use', () => {
     note.value = 'after the release';
     note.dispatchEvent(new Event('input', { bubbles: true }));
     // A stream event redraws the page; the choice and the comment stay.
-    source.emit('list', { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions, main: 'Approve', pastes: ['Reply'] })])] });
+    source.emit('list', { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions, main: 'Approve' })])] });
     expect(root.querySelectorAll<HTMLInputElement>('.dialog input[type="radio"]')[1]!.checked).toBe(true);
     expect(root.querySelector<HTMLTextAreaElement>('.dialog-field-text')!.value).toBe('after the release');
     click('.dialog [data-action="dialog-go"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ id: 'snooze', until: expect.any(Number), comment: 'after the release' });
-
-    answers['/row-paste'] = { status: 200, body: { text: 'Dear Ana' } };
-    click('button.actions');
-    click('.actions-menu [data-action="row-paste"]');
-    await flush();
-    await flush();
-    expect(posts.find((post) => post.url.endsWith('/row-paste'))?.body).toMatchObject({ workItemId: 1, label: 'Reply' });
-    expect(clipboard).toHaveBeenCalledWith('Dear Ana');
-    // A copy that worked says so in the neutral toast.
-    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Copied Reply.');
-
-    // A draft the server could not read says why, in the warning colours.
-    answers['/row-paste'] = { status: 409, body: { error: 'Reply could not be read: the file is gone.' } };
-    click('button.actions');
-    click('.actions-menu [data-action="row-paste"]');
-    await flush();
-    await flush();
-    expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Reply could not be read: the file is gone.');
-    expect(clipboard).toHaveBeenCalledTimes(1);
-
-    // An answer without the text copies nothing and says it did not work.
-    answers['/row-paste'] = { status: 200, body: { draft: 'Dear Ana' } };
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    click('button.actions');
-    click('.actions-menu [data-action="row-paste"]');
-    await flush();
-    await flush();
-    expect(warn.mock.calls).toEqual([['Switchboard: /v1/conversation/row-paste answered in another form: text: Expected text.']]);
-    warn.mockRestore();
-    expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('That did not work. Try again.');
-    expect(clipboard).toHaveBeenCalledTimes(1);
 
     // The menu belongs to the work item it was opened on.
     click('button.actions');
@@ -336,10 +303,10 @@ describe('the page in use', () => {
   it("offers no Open in terminal, which the Console tab replaces, while the session has a console", async () => {
     const { page, source } = start();
 
-    hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', pastes: ['Reply'], opens: [{ label: 'Open in VS Code', icon: 'vscode' }] })])] });
+    hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', opens: [{ label: 'Open in VS Code', icon: 'vscode' }] })])] });
     expect(root.querySelector('[data-tab="console"]')).not.toBeNull();
     click('button.actions');
-    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Copy Reply', 'Open in VS Code', 'History']);
+    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open in VS Code', 'History']);
     page.close();
   });
 

@@ -93,10 +93,6 @@ export function loggedChange(change: Change): LoggedChange {
       return row('link', change.ticketId, 'insert', { label: [null, change.label] });
     case 'link-renamed':
       return row('link', change.ticketId, 'update', { label: [change.from, change.to] });
-    case 'paste-added':
-      return row('paste', change.workItemId, 'insert', { label: [null, change.label] });
-    case 'paste-replaced':
-      return row('paste', change.workItemId, 'update', { file: [null, change.file] });
     case 'field':
       return row(change.entity, change.entity === 'ticket' ? change.ticketId : change.entity === 'session' ? change.sessionId : change.workItemId, 'update', { [change.field]: [change.from, change.to] });
   }
@@ -148,7 +144,6 @@ export function withoutRecordedChanges(db: DatabaseSync): void {
 const CASCADING: Readonly<Record<string, 'no action' | 'none'>> = {
   triages: 'no action',
   sessions: 'no action',
-  pastes: 'no action',
   comments: 'no action',
   messages: 'none',
   replies: 'none',
@@ -163,12 +158,17 @@ const CASCADING: Readonly<Record<string, 'no action' | 'none'>> = {
 
 /**
  * Returns a database the current schema wrote to the schema before a work item's and a session's rows went with them through foreign keys:
- * each such table rebuilt with its earlier references, keeping its rows, rowids, indexes and AUTOINCREMENT counter; and no recorded changes,
- * which came later.
+ * each such table rebuilt with its earlier references, keeping its rows, rowids, indexes and AUTOINCREMENT counter; no recorded changes,
+ * which came later; and the `pastes` table, which a later migration dropped, empty, since the owned-rows migration copies it.
  */
 export function withoutOwnedCascades(db: DatabaseSync): void {
   withoutRecordedChanges(db);
   db.exec('PRAGMA foreign_keys = OFF');
+
+  db.exec(`CREATE TABLE pastes (
+    id INTEGER PRIMARY KEY, workItemId INTEGER NOT NULL REFERENCES workItems(id),
+    label TEXT NOT NULL, file TEXT NOT NULL, reportedAt INTEGER NOT NULL, UNIQUE (workItemId, label)
+  );`);
 
   for (const [table, before] of Object.entries(CASCADING)) {
     const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) as { sql: string };

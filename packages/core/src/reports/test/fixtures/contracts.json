@@ -28,21 +28,9 @@
    "done",
    "approval",
    "link",
-   "paste",
    "task"
   ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "worktree",
-   "link",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen the work is finished, end your turn; the operator reviews it.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
+  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
  },
  {
   "provider": "claude",
@@ -94,18 +82,6 @@
    "task"
   ],
   "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "worktree",
-   "done",
-   "approval",
-   "link",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
  },
  {
   "provider": "claude",
@@ -200,174 +176,6 @@
   "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
  },
  {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "link",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen the work is finished, end your turn; the operator reviews it.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "done",
-   "link",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "approval",
-   "link",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "done",
-   "approval",
-   "link",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "worktree",
-   "done",
-   "link",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "worktree",
-   "approval",
-   "link",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "link",
-   "playbook",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen the work is finished, end your turn; the operator reviews it.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "done",
-   "link",
-   "playbook",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "approval",
-   "link",
-   "playbook",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "done",
-   "approval",
-   "link",
-   "playbook",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "worktree",
-   "link",
-   "playbook",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen the work is finished, end your turn; the operator reviews it.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "worktree",
-   "done",
-   "link",
-   "playbook",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "worktree",
-   "approval",
-   "link",
-   "playbook",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
-  "provider": "claude",
-  "reports": [
-   "stage",
-   "worktree",
-   "done",
-   "approval",
-   "link",
-   "playbook",
-   "paste",
-   "task"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question."
- },
- {
   "provider": "codex",
   "reports": [
    "stage",
@@ -398,23 +206,10 @@
    "done",
    "approval",
    "link",
-   "paste",
    "task",
    "question"
   ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "worktree",
-   "link",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen the work is finished, end your turn; the operator reviews it.\n\nAsk the operator only with the question report. Do not write a file for a question."
+  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
  },
  {
   "provider": "codex",
@@ -471,19 +266,6 @@
    "question"
   ],
   "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "worktree",
-   "done",
-   "approval",
-   "link",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
  },
  {
   "provider": "codex",
@@ -584,187 +366,5 @@
    "question"
   ],
   "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "link",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen the work is finished, end your turn; the operator reviews it.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "done",
-   "link",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "approval",
-   "link",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "done",
-   "approval",
-   "link",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "worktree",
-   "done",
-   "link",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "worktree",
-   "approval",
-   "link",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "link",
-   "playbook",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen the work is finished, end your turn; the operator reviews it.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "done",
-   "link",
-   "playbook",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "approval",
-   "link",
-   "playbook",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "done",
-   "approval",
-   "link",
-   "playbook",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "worktree",
-   "link",
-   "playbook",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nWhen the work is finished, end your turn; the operator reviews it.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "worktree",
-   "done",
-   "link",
-   "playbook",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "worktree",
-   "approval",
-   "link",
-   "playbook",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
- },
- {
-  "provider": "codex",
-  "reports": [
-   "stage",
-   "worktree",
-   "done",
-   "approval",
-   "link",
-   "playbook",
-   "paste",
-   "task",
-   "question"
-  ],
-  "contract": "Report to Switchboard with these commands:\n- node \"C:/h/server.js\" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.\n  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.\n- node \"C:/h/server.js\" report worktree s-1 <path>, when you create a worktree.\n- node \"C:/h/server.js\" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n- node \"C:/h/server.js\" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.\n  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.\n  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.\n- node \"C:/h/server.js\" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.\n- node \"C:/h/server.js\" report playbook s-1 <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.\n- node \"C:/h/server.js\" report paste s-1 --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label \"Customer reply\".\n  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.\n- node \"C:/h/server.js\" report question s-1 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.\n- node \"C:/h/server.js\" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.\n\nAsk the operator only with the question report. Do not write a file for a question."
  }
 ]

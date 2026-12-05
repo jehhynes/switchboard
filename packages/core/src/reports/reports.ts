@@ -6,7 +6,7 @@ import { statusChangePatch } from '../transitions/domain.js';
 import type { NewWorkItem, Outcome } from '../transitions/domain.js';
 import { awaitsRecheck } from '../list/group.js';
 import type { HistoryLine } from '../transitions/historyLine.js';
-import type { Approval, DoneCheck, Link, Paste, Session, SessionQuestionReport, WorkItem, Worktree } from '../model.js';
+import type { Approval, DoneCheck, Link, Session, SessionQuestionReport, WorkItem, Worktree } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
 import { registry } from '../registry.js';
 import { samePath } from '../git/repo.js';
@@ -14,11 +14,10 @@ import type { Registry } from '../registry.js';
 
 /**
  * What an argument's value must be. `text`: not empty. `trimmed`: not blank, and trimmed. `string`: any text. `prompt`: not empty; the CLI
- * restores a slash command Git Bash rewrote. `path`: not empty; the CLI resolves it. `absolute`: an absolute path; the CLI resolves it. `file`:
- * one file wherever it is read (PRD R60); the CLI turns a Git Bash drive path into a Windows one. `url`: starts with http(s)://. `link`: an
- * http(s) URL with no space (PRD R52).
+ * restores a slash command Git Bash rewrote. `path`: not empty; the CLI resolves it. `absolute`: an absolute path; the CLI resolves it. `url`:
+ * starts with http(s)://. `link`: an http(s) URL with no space (PRD R52).
  */
-export type ArgType = 'text' | 'trimmed' | 'string' | 'prompt' | 'path' | 'absolute' | 'file' | 'url' | 'link';
+export type ArgType = 'text' | 'trimmed' | 'string' | 'prompt' | 'path' | 'absolute' | 'url' | 'link';
 
 /** One argument of a report: positional, after the session ID, unless it has a flag. */
 export interface ReportArg<K extends string = string> {
@@ -111,7 +110,6 @@ export interface ReportChanges {
   state?: Omit<ConversationState, 'seenAt' | 'turnEnded'>;
   worktree?: Omit<Worktree, 'id'>;
   link?: Omit<Link, 'id'>;
-  paste?: Omit<Paste, 'id'>;
   /** The question the session waits on once its turn ends (PRD R70). */
   question?: { sessionId: string; question: SessionQuestionReport };
   /** The work item's new playbook (PRD R23). */
@@ -192,8 +190,8 @@ const URL_START = /^https?:\/\//i;
 const LINK = /^https?:\/\/\S+$/i;
 const ABSOLUTE = /^([a-z]:)?[\\/]/i;
 
-/** The value a report's argument takes, or undefined when it is not valid. `platform` decides what names one file (PRD R60). */
-export function argValue(type: ArgType, value: unknown, platform: string): unknown {
+/** The value a report's argument takes, or undefined when it is not valid. */
+export function argValue(type: ArgType, value: unknown): unknown {
   if (typeof value !== 'string') {
     return undefined;
   }
@@ -210,8 +208,6 @@ export function argValue(type: ArgType, value: unknown, platform: string): unkno
       return value === '' ? undefined : value;
     case 'absolute':
       return ABSOLUTE.test(value) ? value : undefined;
-    case 'file':
-      return isPastePath(value, platform) ? value : undefined;
     case 'url':
       return URL_START.test(value) ? value : undefined;
     case 'link':
@@ -219,20 +215,8 @@ export function argValue(type: ArgType, value: unknown, platform: string): unkno
   }
 }
 
-/**
- * A paste's file: a path that names one file wherever it is read (PRD R60). On Windows that is a drive or UNC path, because `\x` and `C:x`
- * depend on the reader's current drive or directory; elsewhere it is a POSIX absolute path.
- */
-export function isPastePath(path: unknown, platform: string): path is string {
-  if (typeof path !== 'string') {
-    return false;
-  }
-
-  return platform === 'win32' ? /^([a-z]:[\\/]|[\\/]{2}[^\\/])/i.test(path) : path.startsWith('/');
-}
-
 /** A report's body without its session and kind, parsed by its arguments, or null when one is missing or not valid. */
-export function reportInput(entry: ReportTool, body: Readonly<Record<string, unknown>>, platform: string): Record<string, unknown> | null {
+export function reportInput(entry: ReportTool, body: Readonly<Record<string, unknown>>): Record<string, unknown> | null {
   const input: Record<string, unknown> = {};
 
   for (const arg of entry.args) {
@@ -247,7 +231,7 @@ export function reportInput(entry: ReportTool, body: Readonly<Record<string, unk
       continue;
     }
 
-    const value = argValue(arg.type, given, platform);
+    const value = argValue(arg.type, given);
 
     if (value === undefined) {
       return null;
@@ -439,22 +423,6 @@ const playbook = reportTool({
   history: (detail) => ({ icon: 'arrow-right', text: `Handed the work to ${str(detail['playbook'])}`, says: ['playbook'] }),
 });
 
-const paste = reportTool({
-  args: [
-    { key: 'label', flag: 'label', meta: 'text', type: 'trimmed', kept: true },
-    { key: 'file', flag: 'file', meta: 'absolute path', type: 'file', kept: true },
-  ],
-  offer: 'playbook',
-  usage: true,
-  contract: `- {{report}} paste {{session.id}} --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label "Customer reply".
-  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.`,
-  option: { order: 5, label: 'Paste', help: 'The session can name drafted texts, such as a customer reply, that Copy puts on the clipboard on its approval row.' },
-  reads: ['latest'],
-  // Pastes belong to the work item whose draft they are; Copy shows on its approval row (PRD R60).
-  apply: ({ latest }, input, now) => ({ changes: latest === null ? {} : { paste: { workItemId: latest.id, label: input.label, file: input.file, reportedAt: now } } }),
-  history: (detail) => ({ icon: 'clippy', text: `Drafted ${str(detail['label'])}`, links: [{ label: 'Open', target: str(detail['file']) }], says: ['*'] }),
-});
-
 /**
  * A follow-up for a new unstarted ad-hoc work item (PRD R68), which the contract does not list, so only the operator starts one. It runs in
  * the named repo, else the reporting ticket's, which must be a configured repo root; a null title takes the prompt's first line.
@@ -527,7 +495,7 @@ const ticket = reportTool({
 export function reportTools(): Registry<ReportTool> {
   const tools = registry<ReportTool>();
 
-  for (const [kind, entry] of Object.entries({ stage, worktree, done, approval, link, handled, playbook, paste, task, question, ticket })) {
+  for (const [kind, entry] of Object.entries({ stage, worktree, done, approval, link, handled, playbook, task, question, ticket })) {
     tools.add(kind, entry);
   }
 

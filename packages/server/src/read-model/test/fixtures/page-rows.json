@@ -121,7 +121,6 @@
           }
         ],
         "main": null,
-        "pastes": [],
         "opens": [],
         "search": "Issue <29> · gh 129 · dev:develop · Ready for review",
         "band": null,
@@ -263,7 +262,6 @@
           }
         ],
         "main": null,
-        "pastes": [],
         "opens": [],
         "search": "Issue <31> · gh 131 · dev:develop · Ready for review",
         "band": null,
@@ -413,7 +411,6 @@
           }
         ],
         "main": null,
-        "pastes": [],
         "opens": [],
         "search": "Issue <30> · gh 130 · dev:develop · Ready for review",
         "band": null,
@@ -555,10 +552,6 @@
           }
         ],
         "main": "Approve",
-        "pastes": [
-          "Customer reply",
-          "Summary"
-        ],
         "opens": [
           {
             "label": "Open report",
@@ -698,7 +691,6 @@
           }
         ],
         "main": "Retry",
-        "pastes": [],
         "opens": [],
         "search": "Issue <25> · gh 125 · dev:develop · Blocked on you",
         "band": null,
@@ -831,7 +823,6 @@
           }
         ],
         "main": null,
-        "pastes": [],
         "opens": [
           {
             "label": "Open in VS Code",
@@ -969,7 +960,6 @@
           }
         ],
         "main": null,
-        "pastes": [],
         "opens": [
           {
             "label": "Open in VS Code",
@@ -1100,7 +1090,6 @@
           }
         ],
         "main": "Retry",
-        "pastes": [],
         "opens": [],
         "search": "Issue <35> · schedule cleanup · dev:develop · Blocked on you",
         "band": null,
@@ -1241,7 +1230,6 @@
           }
         ],
         "main": null,
-        "pastes": [],
         "opens": [
           {
             "label": "Open in VS Code",
@@ -1364,7 +1352,6 @@
           }
         ],
         "main": null,
-        "pastes": [],
         "opens": [
           {
             "label": "Open in VS Code",
@@ -1472,7 +1459,6 @@
           }
         ],
         "main": null,
-        "pastes": [],
         "opens": [
           {
             "label": "Open in VS Code",
@@ -1634,7 +1620,6 @@
           }
         ],
         "main": "Start",
-        "pastes": [],
         "opens": [
           {
             "label": "Open in VS Code",
@@ -1777,7 +1762,6 @@
           }
         ],
         "main": "Start with prompt…",
-        "pastes": [],
         "opens": [],
         "search": "Issue <22> · adhoc 22 · ad-hoc · Unstarted",
         "band": null,
@@ -1877,7 +1861,6 @@
           }
         ],
         "main": "Start",
-        "pastes": [],
         "opens": [],
         "search": "Issue <40> · gh 140 · dev:develop · Unstarted",
         "band": null,
@@ -1950,7 +1933,6 @@
           }
         ],
         "main": "Triage again",
-        "pastes": [],
         "opens": [],
         "search": "Issue <41> · gh 141 · Unstarted",
         "band": null,
@@ -2019,7 +2001,6 @@
           }
         ],
         "main": null,
-        "pastes": [],
         "opens": [],
         "search": "Issue <43> · gh 143 · dev:triage · Unstarted",
         "band": null,
@@ -2153,7 +2134,6 @@
           }
         ],
         "main": null,
-        "pastes": [],
         "opens": [],
         "search": "Issue <28> · gh 128 · dev:develop · Snoozed",
         "band": null,
@@ -2257,7 +2237,6 @@
           }
         ],
         "main": "Start",
-        "pastes": [],
         "opens": [],
         "search": "Issue <42> · gh 142 · dev:develop · Snoozed",
         "band": null,
@@ -2355,7 +2334,6 @@
           }
         ],
         "main": null,
-        "pastes": [],
         "opens": [
           {
             "label": "Open in VS Code",
@@ -2442,7 +2420,6 @@
           }
         ],
         "main": null,
-        "pastes": [],
         "opens": [],
         "search": "Issue <27> · gh 127 · dev:develop · Done",
         "band": "Today",

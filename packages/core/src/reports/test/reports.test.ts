@@ -33,7 +33,7 @@ describe('the report tools (target-architecture.md § 5.4)', () => {
   it('give every contract the server wrote before the registry, byte for byte', () => {
     const contracts = fixture<{ provider: 'claude' | 'codex'; reports: string[]; contract: string }[]>('contracts.json');
 
-    expect(contracts.length).toBeGreaterThan(60);
+    expect(contracts.length).toBeGreaterThan(30);
     const harness = new Harness();
 
     for (const { provider, reports, contract } of contracts) {
@@ -50,7 +50,7 @@ describe('the report tools (target-architecture.md § 5.4)', () => {
   });
 
   it("list a playbook's report options in the editor's order", () => {
-    expect(playbookOptions(tools).map((option) => option.kind)).toEqual(['done', 'approval', 'worktree', 'playbook', 'paste']);
+    expect(playbookOptions(tools).map((option) => option.kind)).toEqual(['done', 'approval', 'worktree', 'playbook']);
   });
 
   it('set a stage as the latest session state, and change nothing for a blank stage or a superseded session (PRD R45, R98)', () => {
@@ -66,11 +66,6 @@ describe('the report tools (target-architecture.md § 5.4)', () => {
     expect(transition('link')(SUPERSEDED, { label: 'PR', target: 'https://example.com/pull/2' }, 1000)).toEqual({
       changes: { link: { ticketId: 7, label: 'PR', target: 'https://example.com/pull/2', reportedAt: 1000, mentioned: false } },
     });
-  });
-
-  it("put a paste on the session's work item, and not from a superseded session (PRD R60)", () => {
-    expect(transition('paste')(RECORDS, { label: 'Reply', file: 'D:/case/reply.md' }, 1000)).toEqual({ changes: { paste: { workItemId: 3, label: 'Reply', file: 'D:/case/reply.md', reportedAt: 1000 } } });
-    expect(transition('paste')(SUPERSEDED, { label: 'Reply', file: 'D:/case/reply.md' }, 1000)).toEqual({ changes: {} });
   });
 
   it("hand the work item to a task playbook in its namespace, refuse any other, and change nothing for a superseded or setup session (PRD R23)", () => {
@@ -196,7 +191,7 @@ describe('a report tool added by registration alone', () => {
       },
     });
 
-    expect(reportInput(noted, { note: ' Ready ' }, 'linux')).toEqual({ note: 'Ready', by: null });
+    expect(reportInput(noted, { note: ' Ready ' })).toEqual({ note: 'Ready', by: null });
   });
 
   it('parses, shows in the usage text and in the contract of a session started after it', () => {
@@ -204,8 +199,8 @@ describe('a report tool added by registration alone', () => {
 
     h.reports.add('acme', ACME);
 
-    expect(reportInput(ACME, { note: ' Ready ' }, 'linux')).toEqual({ note: 'Ready' });
-    expect(reportInput(ACME, { note: ' ' }, 'linux')).toBeNull();
+    expect(reportInput(ACME, { note: ' Ready ' })).toEqual({ note: 'Ready' });
+    expect(reportInput(ACME, { note: ' ' })).toBeNull();
     expect(reportUsage(h.reports)).toContain('  report acme <sessionId> --note <text>\n');
     expect(contractLines(h.reports, ['acme'])).toContain(ACME.contract);
 

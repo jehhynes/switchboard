@@ -9,7 +9,7 @@ import type { WorkItemStatus } from '../../model.js';
 import { MIGRATIONS, Store } from '../../db/store.js';
 import { legacyDb, withHeldApprovals, withStatusApprovalStates, withoutApprovalRecords, withoutApprovalStates, loggedHistory } from '../../db/test/legacyDb.js';
 import type { PolledTicket } from '../../sources/source.js';
-import { HOUR, Harness, REPORT, T0, issue, playbooks, settings } from './flowHarness.js';
+import { HOUR, Harness, T0, issue, playbooks, settings } from './flowHarness.js';
 import { migrated } from '../../db/test/migrated.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
@@ -325,47 +325,6 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null }] });
     expect(h.item(item)).toMatchObject({ status: 'blocked' });
     expect(h.approval(item)).toMatchObject({ state: 'none' });
-  });
-});
-
-describe('paste reports (PRD R60)', () => {
-  const withPaste = () => new Harness({ playbooks: playbooks(undefined, { 'dev:reply': { description: 'Draft a reply', reports: ['approval', 'paste'], template: 'Draft the reply.' } }) });
-
-  it('offers paste only from a playbook that lists it, and keeps the latest file per label on the work item', () => {
-    const h = withPaste();
-    const [triage] = h.poll(issue('1'));
-    h.triaged(triage, 'dev:reply');
-    const start = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
-    const session = h.started(start);
-
-    expect(start.contract).toContain(`- ${REPORT} paste ${session} --label <text> --file <absolute path>, for each drafted text`);
-    expect(h.report(session, { kind: 'paste', label: 'Customer reply', file: 'D:\\case\\draft-reply.md' }).refused).toBeNull();
-    h.report(session, { kind: 'paste', label: 'Private note', file: 'D:\\case\\private-note.md' });
-    h.report(session, { kind: 'paste', label: 'Customer reply', file: 'D:\\case\\draft-reply-2.md' });
-    h.report(session, { kind: 'approval', prompt: '/release-case #1', summary: 'Release the case', report: 'D:\\case\\draft-reply-2.md' });
-
-    expect(h.store.work.pastesFor(1).map(({ label, file }) => [label, file])).toEqual([
-      ['Customer reply', 'D:\\case\\draft-reply-2.md'],
-      ['Private note', 'D:\\case\\private-note.md'],
-    ]);
-    expect(h.item(1).status).toBe('awaiting-approval');
-
-    // The approved prompt's session is not offered paste.
-    h.act({ type: 'roster', sessions: [] });
-    const approved = h.started(h.act({ type: 'approve', workItemId: 1 })[0]);
-    expect(h.report(approved, { kind: 'paste', label: 'Customer reply', file: 'D:\\case\\late.md' }).refused).toBe("This session's report contract does not offer the paste report.");
-
-    // An earlier session's paste is not applied, as for its other reports (PRD R45).
-    expect(h.report(session, { kind: 'paste', label: 'Customer reply', file: 'D:\\case\\stale.md' }).refused).toBeNull();
-    expect(h.store.work.pastesFor(1)[0]?.file).toBe('D:\\case\\draft-reply-2.md');
-  });
-
-  it('refuses paste from a playbook that does not list it', () => {
-    const h = withPaste();
-    const { session } = running(h);
-
-    expect(h.report(session, { kind: 'paste', label: 'Customer reply', file: 'D:\\case\\draft-reply.md' }).refused).toBe("This session's report contract does not offer the paste report.");
-    expect(h.store.work.pastesFor(1)).toEqual([]);
   });
 });
 

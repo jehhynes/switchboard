@@ -136,7 +136,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [
             {
               "label": "Open in VS Code",
@@ -259,7 +258,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [
             {
               "label": "Open in VS Code",
@@ -381,7 +379,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [
             {
               "label": "Open in VS Code",
@@ -532,7 +529,6 @@
             }
           ],
           "main": "Start with prompt…",
-          "pastes": [],
           "opens": [],
           "search": "Fix the flaky test · app 1 · task · Unstarted",
           "band": null,
@@ -655,7 +651,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [],
           "search": "Remove finished worktrees · schedule cleanup · ops:cleanup · Unstarted",
           "band": null,
@@ -793,7 +788,6 @@
             }
           ],
           "main": "Start with prompt…",
-          "pastes": [],
           "opens": [],
           "search": "Tidy the docs · scratch 4 · ad-hoc · Unstarted",
           "band": null,
@@ -910,7 +904,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [],
           "search": "Update the changelog · app 5 · ad-hoc · Unstarted",
           "band": null,
@@ -1015,7 +1008,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [
             {
               "label": "Open in VS Code",

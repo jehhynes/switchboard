@@ -116,46 +116,6 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('opens a Copy submenu of the labels for several drafts, copies the one chosen with "Copied <label>.", and shows a draft the clipboard refused to copy by hand', async () => {
-    const { page, source } = start();
-    let allowed = true;
-    const clipboard = vi.fn(async () => (allowed ? undefined : Promise.reject(new Error('NotAllowedError'))));
-
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText: clipboard }, configurable: true });
-    hello(source, { groups: [listGroup('review', [listRow(1, { pastes: ['Reply', 'Summary'] })])] });
-    click('button.actions');
-    // One Copy item, closed, in place of an item per draft.
-    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Copy', 'History']);
-    expect(root.querySelector('.actions-menu [data-action="copy-menu"]')!.getAttribute('aria-expanded')).toBe('false');
-    click('.actions-menu [data-action="copy-menu"]');
-    expect(root.querySelector('.actions-menu [data-action="copy-menu"]')!.getAttribute('aria-expanded')).toBe('true');
-    expect([...root.querySelectorAll('.actions-menu .submenu-row')].map((row) => row.textContent)).toEqual(['Reply', 'Summary']);
-
-    answers['/row-paste'] = { status: 200, body: { text: 'Done: the fix.' } };
-    click('.actions-menu .submenu-row[data-label="Summary"]');
-    await flush();
-    await flush();
-    expect(posts.find((post) => post.url.endsWith('/row-paste'))?.body).toMatchObject({ workItemId: 1, label: 'Summary' });
-    expect(clipboard).toHaveBeenCalledWith('Done: the fix.');
-    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Copied Summary.');
-    // The menu closed with its submenu, which opens closed next time.
-    expect(root.querySelector('.actions-menu')).toBeNull();
-    click('button.actions');
-    expect(root.querySelector('.actions-menu .submenu-row')).toBeNull();
-
-    // A refused clipboard confirms nothing: the dialog shows the text to copy.
-    allowed = false;
-    click('.actions-menu [data-action="copy-menu"]');
-    click('.actions-menu .submenu-row[data-label="Reply"]');
-    await flush();
-    await flush();
-    await flush();
-    expect(root.querySelector('.dialog-title')?.textContent).toBe('Copy Reply');
-    expect(root.querySelector<HTMLTextAreaElement>('.dialog-text')?.value).toBe('Done: the fix.');
-    expect(root.querySelector('.toast-text')?.textContent).not.toBe('Copied Reply.');
-    page.close();
-  });
-
   it("asks for a control's text in an input sheet, with its choice, and sends the text and a changed choice by the control's ID", async () => {
     const { page, source } = start();
     const guided = { id: 'start-with-guidance' as const, label: 'Start with guidance…', action: 'start', icon: 'comment', group: 'work' as const, form: pageForm('Start with guidance', 'Start', { detail: 'It ends the prompt.', fields: [{ kind: 'choice' as const, key: 'choice' as const, label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] }, mainText()] }) };

@@ -1,11 +1,11 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import type { Approval, ApprovalState, Comment, DoneReason, Immediacy, Link, Paste, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '../model.js';
+import type { Approval, ApprovalState, Comment, DoneReason, Immediacy, Link, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '../model.js';
 import type { NewTicket, NewTriage, NewWorkItem } from '../transitions/domain.js';
 import { pathKey } from '../git/repo.js';
 import { ADHOC_SOURCE, SCHEDULE_SOURCE } from '../sources/builtInSources.js';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, writeRow } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
-import { linkChanges, pasteChanges, ticketAdded, ticketChanges, triageAdded, triageChanges, triageDiscarded, workItemAdded, workItemChanges, worktreeChanges } from './changes.js';
+import { linkChanges, ticketAdded, ticketChanges, triageAdded, triageChanges, triageDiscarded, workItemAdded, workItemChanges, worktreeChanges } from './changes.js';
 import type { Change, ChangeRecorder } from './changes.js';
 
 export type NewWorktree = Omit<Worktree, 'id'>;
@@ -19,7 +19,6 @@ export interface ListRecords {
   triages: Triage[];
   worktrees: Worktree[];
   links: Link[];
-  pastes: Paste[];
   approvals: Approval[];
   comments: Comment[];
 }
@@ -190,19 +189,6 @@ export function decodeLink(row: StoredRow): Link {
   return readRow('links', LINK, row);
 }
 
-const PASTE: Columns<Paste> = {
-  id: number,
-  workItemId: number,
-  label: text,
-  file: text,
-  reportedAt: number,
-};
-
-/** Reads a `pastes` row; throws naming the column when the row does not hold a paste. */
-export function decodePaste(row: StoredRow): Paste {
-  return readRow('pastes', PASTE, row);
-}
-
 const APPROVAL: Columns<Approval> = {
   workItemId: number,
   prompt: text,
@@ -269,8 +255,8 @@ function decodeRepo(row: StoredRow): string {
 
 /**
  * Tickets, work items and what belongs to them (architecture.md § Store), in the `tickets`, `sourceDefaultRepositories`, `workItems`, `triages`,
- * `worktrees`, `links`, `pastes`, `comments` and `approvals` tables, each row read through its decode function. Writes of tickets, work
- * items, triages, worktrees, links and pastes record their changes with the event being handled; comments record none, because the comment
+ * `worktrees`, `links`, `comments` and `approvals` tables, each row read through its decode function. Writes of tickets, work
+ * items, triages, worktrees and links record their changes with the event being handled; comments record none, because the comment
  * event holds their text (PRD R87), nor do approvals, whose report and Approve record them.
  */
 export class WorkQueries {
@@ -313,9 +299,6 @@ export class WorkQueries {
   readonly #setApproval: StatementSync;
   readonly #setApprovalState: StatementSync;
   readonly #commentsFor: StatementSync;
-  readonly #setPaste: StatementSync;
-  readonly #findPaste: StatementSync;
-  readonly #pastesFor: StatementSync;
   readonly #addLink: StatementSync;
   readonly #findLink: StatementSync;
   readonly #linksFor: StatementSync;
@@ -388,12 +371,6 @@ export class WorkQueries {
     this.#setApprovalState = db.prepare('UPDATE approvals SET state = ? WHERE workItemId = ?');
     this.#addComment = db.prepare('INSERT INTO comments (workItemId, at, text) VALUES (?, ?, ?)');
     this.#commentsFor = db.prepare('SELECT * FROM comments WHERE workItemId = ? ORDER BY id');
-    this.#setPaste = db.prepare(
-      'INSERT INTO pastes (workItemId, label, file, reportedAt) VALUES (:workItemId, :label, :file, :reportedAt) ' +
-        'ON CONFLICT (workItemId, label) DO UPDATE SET file = excluded.file, reportedAt = excluded.reportedAt',
-    );
-    this.#findPaste = db.prepare('SELECT * FROM pastes WHERE workItemId = :workItemId AND label = :label');
-    this.#pastesFor = db.prepare('SELECT * FROM pastes WHERE workItemId = ? ORDER BY id');
     this.#addLink = db.prepare(
       'INSERT INTO links (ticketId, label, target, reportedAt, mentioned) VALUES (:ticketId, :label, :target, :reportedAt, :mentioned) ' +
         'ON CONFLICT (ticketId, target) DO UPDATE SET label = excluded.label, reportedAt = excluded.reportedAt, mentioned = MIN(mentioned, excluded.mentioned)',
@@ -604,7 +581,6 @@ export class WorkQueries {
       triages: among('triages', 'ticketId', ticketIds).map(decodeTriage),
       worktrees: among('worktrees', 'ticketId', ticketIds).map(decodeWorktree),
       links: among('links', 'ticketId', ticketIds).map(decodeLink),
-      pastes: among('pastes', 'workItemId', workItemIds).map(decodePaste),
       approvals: among('approvals', 'workItemId', workItemIds, 'workItemId').map(decodeApproval),
       comments: among('comments', 'workItemId', workItemIds).map(decodeComment),
     };
@@ -695,15 +671,6 @@ export class WorkQueries {
     return this.#linksFor.all(ticketId).map(decodeLink);
   }
 
-  /** Adds a paste to the work item; a paste with the same label replaces its file and keeps its place. */
-  setPaste(paste: Omit<Paste, 'id'>): void {
-    this.#upsert('pastes', PASTE, this.#setPaste, this.#findPaste, paste, ['workItemId', 'label'], decodePaste, (before, after) => pasteChanges(before, after, this.workItem(after.workItemId)!.ticketId));
-  }
-
-  pastesFor(workItemId: number): Paste[] {
-    return this.#pastesFor.all(workItemId).map(decodePaste);
-  }
-
   /** Adds the operator's comment; the comment event logs its text, so the row itself is not logged (PRD R87). */
   /** The work item's approval, or null when no session reported one. */
   approval(workItemId: number): Approval | null {
@@ -748,7 +715,7 @@ export class WorkQueries {
   }
 
   /**
-   * Deletes a work item, outside the activity log, and through foreign keys every row it owns: its triages, sessions, pastes, comments, approval,
+   * Deletes a work item, outside the activity log, and through foreign keys every row it owns: its triages, sessions, comments, approval,
    * conversations and page state. Its children keep no parent.
    */
   deleteWorkItem(id: number): void {

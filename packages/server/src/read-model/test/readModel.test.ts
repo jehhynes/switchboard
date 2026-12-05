@@ -245,7 +245,7 @@ describe('readModel', () => {
   });
 
   it('gives a row only the actions the server runs, its main action first', () => {
-    expect(row(item(7, { status: 'awaiting-approval', worktree, pastes: [{ id: 1, workItemId: 7, label: 'Reply', file: 'D:/r.md', reportedAt: NOW }] })).actions).toEqual([
+    expect(row(item(7, { status: 'awaiting-approval', worktree })).actions).toEqual([
       { id: 'approve', label: 'Approve', icon: 'check', action: 'approve', group: 'main', form: null },
       { id: 'mark-done', label: 'Mark done', icon: 'pass', action: 'mark-done', group: 'state', form: null },
       { id: 'snooze', label: 'Snooze…', icon: 'clockface', action: 'snooze', group: 'state', form: expect.objectContaining({ question: 'Snooze', fields: [expect.objectContaining({ kind: 'date' }), expect.objectContaining({ kind: 'text', key: 'comment' })] }) as unknown },
@@ -312,7 +312,7 @@ describe('readModel', () => {
     expect(row(started)).toMatchObject({ mark: { kind: 'failed' }, stripe: 'error', main: 'Retry' });
   });
 
-  it('gives a row its main action, pastes, what it opens, its history and search text', () => {
+  it('gives a row its main action, what it opens, its history and search text', () => {
     const waiting = row(
       item(7, {
         worktree,
@@ -327,13 +327,11 @@ describe('readModel', () => {
     expect(waiting.history).toEqual({ ticketId: 7, key: 'gh 107' });
     expect(waiting.search).toBe('Issue <7> · gh 107 · PR #19002 · dev:develop · Blocked on you · 107-fix');
 
-    const approval = row(item(7, { status: 'awaiting-approval', approval: approvalOf(7, { draft: 'D:/drafts/reply.md' }), pastes: [{ id: 1, workItemId: 7, label: 'Reply', file: 'D:/r.md', reportedAt: NOW }] }));
+    const approval = row(item(7, { status: 'awaiting-approval', approval: approvalOf(7, { draft: 'D:/drafts/reply.md' }) }));
 
     expect(approval.main).toBe('Approve');
     expect(approval.actions.filter((action) => action.group === 'main').map((action) => [action.label, action.icon])).toEqual([['Approve', 'check']]);
-    expect(approval.pastes).toEqual(['Reply']);
     expect(approval.opens).toContainEqual({ label: 'Open report', icon: 'symbol-file', file: 'D:/drafts/reply.md' });
-    expect(row(item(7, { status: 'blocked', pastes: [{ id: 1, workItemId: 7, label: 'Reply', file: 'D:/r.md', reportedAt: NOW }] })).pastes).toEqual([]);
     expect(row(item(7)).main).toBeNull();
   });
 
@@ -474,7 +472,6 @@ describe('readModel', () => {
           item(10, {
             status: 'awaiting-approval',
             approval: approvalOf(10, { prompt: '/release-case #4521', summary: 'post the reply', draft: 'D:/drafts/reply.md' }),
-            pastes: [{ id: 1, workItemId: 10, label: 'Customer reply', file: 'D:/drafts/reply.md', reportedAt: NOW }],
             sessions: [cliResumed({ state: 'ended', cwd: 'D:/git/support' })],
           }),
           item(13, { status: 'running', readyAt: NOW - 5 * 3_600_000, orderAt: NOW - 6 * 3_600_000, state: workState('posting', NOW - 60_000), sessions: [session({ cwd: 'D:/git/widgets', codeMode: true })] }),

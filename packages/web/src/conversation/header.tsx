@@ -29,7 +29,7 @@ const Separator = () => <li class="menu-separator" role="separator"></li>;
 
 /**
  * A row's menu, as rows of a `menu` list (architecture.md § Web page), grouped: the main control, the work controls, the
- * state controls, Add comment…, the order controls, what the row opens (Copy, several drafts in a Copy submenu, Open in VS Code and Open report, History for a work item's row, Open ticket and its
+ * state controls, Add comment…, the order controls, what the row opens (Open in VS Code and Open report, History for a work item's row, Open ticket and its
  * links, more than two of them in an Open link submenu), then the controls that ask first; empty when the row offers none. Each item names its
  * row, so a pool ticket's menu in the list runs as the header's does.
  */
@@ -39,9 +39,8 @@ const waiting = (view: Pick<PageUiState, 'acting' | 'connection'>): boolean => v
 /** Why a row's action waits while offline, as its tooltip. */
 const offlineTitle = (view: Pick<PageUiState, 'connection'>): string | undefined => (view.connection != null && view.connection.tone !== 'live' ? 'This cannot be done while offline.' : undefined);
 
-export function menuRows(row: PageRow, view: Pick<PageUiState, 'acting' | 'linkMenu' | 'copyMenu' | 'connection'>): VNode[] {
+export function menuRows(row: PageRow, view: Pick<PageUiState, 'acting' | 'linkMenu' | 'connection'>): VNode[] {
   const actions = row.actions;
-  const pastes = row.pastes;
   const commands = row.opens;
   const key = rowKey(row);
   const item = (attrs: Record<string, string>, icon: string | null, label: string, after: ComponentChildren = null, classes = ''): VNode => (
@@ -62,18 +61,7 @@ export function menuRows(row: PageRow, view: Pick<PageUiState, 'acting' | 'linkM
     item({ 'data-action': 'link-menu', 'aria-haspopup': 'true', 'aria-expanded': String(view.linkMenu) }, 'link-external', 'Open link', <span class={`codicon codicon-chevron-${view.linkMenu ? 'down' : 'right'}`} aria-hidden="true"></span>),
     ...(view.linkMenu ? row.links.map((one, index) => link(String(index), one.label, null, 'submenu-row')) : []),
   ];
-  // One draft copies at once; several open a Copy submenu of their labels.
-  const copy =
-    pastes.length === 1
-      ? [item({ 'data-action': 'row-paste', 'data-label': pastes[0]! }, 'copy', `Copy ${pastes[0]!}`)]
-      : pastes.length === 0
-        ? []
-        : [
-            item({ 'data-action': 'copy-menu', 'aria-haspopup': 'true', 'aria-expanded': String(view.copyMenu) }, 'copy', 'Copy', <span class={`codicon codicon-chevron-${view.copyMenu ? 'down' : 'right'}`} aria-hidden="true"></span>),
-            ...(view.copyMenu ? pastes.map((label) => item({ 'data-action': 'row-paste', 'data-label': label }, null, label, null, 'submenu-row')) : []),
-          ];
   const opens = [
-    ...copy,
     // Open report opens its draft in a file tab of the page; Open in VS Code asks the server to start VS Code.
     ...commands.map((one) => item(one.file === undefined ? { 'data-action': 'row-command' } : { 'data-action': 'row-report', 'data-file': one.file, title: one.file }, one.icon, one.label)),
     // History, which opens the work item's History tab and shows it, in the header's menu and a row's (operator decision 2026-11-27: History is

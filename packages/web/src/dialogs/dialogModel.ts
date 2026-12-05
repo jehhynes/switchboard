@@ -5,19 +5,15 @@ import type { SnoozeChoice } from '@switchboard/core/snooze';
 
 /**
  * A dialog: a control's form, with what is entered in each field (a text, the chosen value, or a date field's choice: a day's index or `date`
- * for the picked `day`) and the days a date field offers; or a drafted text the clipboard refused.
+ * for the picked `day`) and the days a date field offers.
  */
-export type Dialog =
-  | { kind: 'form'; row: string; action: PageAction; form: PageForm; values: string[]; day: string; days: SnoozeChoice[] }
-  | { kind: 'text'; title: string; text: string };
-
-export type FormDialog = Extract<Dialog, { kind: 'form' }>;
+export type FormDialog = { row: string; action: PageAction; form: PageForm; values: string[]; day: string; days: SnoozeChoice[] };
 
 /** The dialog for `action`'s form on the row `row` at `now`: each text as the form gives it, each choice as chosen, each date on its first day. */
 export function formDialog(row: string, action: PageAction, form: PageForm, now: number): FormDialog {
   const values = form.fields.map((field) => (field.kind === 'text' ? (field.text ?? '') : field.kind === 'choice' ? field.value : '0'));
 
-  return { kind: 'form', row, action, form, values, day: '', days: form.fields.some((field) => field.kind === 'date') ? snoozeChoices(new Date(now)) : [] };
+  return { row, action, form, values, day: '', days: form.fields.some((field) => field.kind === 'date') ? snoozeChoices(new Date(now)) : [] };
 }
 
 /** Whether the form has a main text box, which its question names and Ctrl+Enter sends. */

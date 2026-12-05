@@ -116,8 +116,6 @@ export interface PageRow {
   actions: PageAction[];
   /** The label of the row's main action, shown as its button; else null. */
   main: string | null;
-  /** The labels of the drafted texts Copy offers on an `awaiting-approval` row (PRD R60); the files stay in the server. */
-  pastes: string[];
   /** What the row opens: Open in VS Code, run with `row-command`, and Open report, opened in a file tab. */
   opens: PageOpen[];
   /** What the list's search matches: the title, key, linked pull requests and issues, playbook, group and branch (PRD R63). */
@@ -278,7 +276,6 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     dim: lines.dim,
     actions: offered,
     main: offered.find((one) => one.group === 'main')?.label ?? null,
-    pastes: 'status' in entry && entry.status === 'awaiting-approval' ? entry.pastes.map((paste) => paste.label) : [],
     opens: pageOpens('status' in entry ? windowOf(entry, windows) : null, report),
     search: searchText(entry, group, snapshot, linkKinds),
     band,

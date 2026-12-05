@@ -265,62 +265,6 @@
               "stage": false
             },
             {
-              "key": "16:1",
-              "at": 1791378900000,
-              "category": "report",
-              "icon": "clippy",
-              "text": "Drafted Customer reply",
-              "lines": [],
-              "detail": null,
-              "shortId": "abc12345",
-              "links": [
-                {
-                  "label": "Open",
-                  "icon": "file",
-                  "title": "D:/drafts/reply.md",
-                  "open": {
-                    "type": "openUrl",
-                    "url": "D:/drafts/reply.md"
-                  }
-                }
-              ],
-              "tone": null,
-              "reconstructed": false,
-              "refused": null,
-              "stateChange": false,
-              "stateId": null,
-              "body": null,
-              "stage": false
-            },
-            {
-              "key": "17:1",
-              "at": 1791378960000,
-              "category": "report",
-              "icon": "clippy",
-              "text": "Drafted Customer reply",
-              "lines": [],
-              "detail": null,
-              "shortId": "abc12345",
-              "links": [
-                {
-                  "label": "Open",
-                  "icon": "file",
-                  "title": "D:/drafts/reply-2.md",
-                  "open": {
-                    "type": "openUrl",
-                    "url": "D:/drafts/reply-2.md"
-                  }
-                }
-              ],
-              "tone": null,
-              "reconstructed": false,
-              "refused": null,
-              "stateChange": false,
-              "stateId": null,
-              "body": null,
-              "stage": false
-            },
-            {
               "key": "18:1",
               "at": 1791379020000,
               "category": "report",
@@ -441,34 +385,6 @@
               "stateId": null,
               "body": null,
               "stage": true
-            },
-            {
-              "key": "24:1",
-              "at": 1791379440000,
-              "category": "report",
-              "icon": "clippy",
-              "text": "Drafted Late",
-              "lines": [],
-              "detail": null,
-              "shortId": "abc12345",
-              "links": [
-                {
-                  "label": "Open",
-                  "icon": "file",
-                  "title": "D:/drafts/late.md",
-                  "open": {
-                    "type": "openUrl",
-                    "url": "D:/drafts/late.md"
-                  }
-                }
-              ],
-              "tone": null,
-              "reconstructed": false,
-              "refused": null,
-              "stateChange": false,
-              "stateId": null,
-              "body": null,
-              "stage": false
             }
           ]
         },

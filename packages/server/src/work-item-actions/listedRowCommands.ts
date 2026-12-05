@@ -20,12 +20,11 @@ interface ListedRowCommandsDeps {
   send(event: FlowEvent): string | null;
   launch: Pick<Launcher, 'openCode' | 'openUrl'>;
   windows: string;
-  readPaste(file: string): Promise<string>;
   log(line: string, level?: LogLevel): void;
 }
 
 /** The page's row commands, checked against the current list. */
-export function listedRowCommands({ pageScopes, views, workActions, send, launch, windows, readPaste, log }: ListedRowCommandsDeps): RowCommands {
+export function listedRowCommands({ pageScopes, views, workActions, send, launch, windows, log }: ListedRowCommandsDeps): RowCommands {
   /** Runs the action on the current row. Uses `gone` if the row is missing and `cannot` if parsing rejects the event before dispatch. */
   const runListed = (target: RowTarget, id: string, extra: PageActionExtra, gone: string, cannot: string) => {
     const { model, snapshot } = views();
@@ -95,12 +94,6 @@ export function listedRowCommands({ pageScopes, views, workActions, send, launch
       } catch (error) {
         return `The browser did not open ${url}: ${(error as Error).message}`;
       }
-    },
-    rowPaste: async (workItemId, label) => {
-      const { model, snapshot } = views();
-      const paste = listedRow(model, { workItemId })?.pastes.includes(label) === true ? snapshot.workItems.find((item) => item.id === workItemId)?.pastes.find((one) => one.label === label) : undefined;
-
-      return paste === undefined ? null : readPaste(paste.file);
     },
   });
 }

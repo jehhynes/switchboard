@@ -22,7 +22,7 @@ const SETTINGS: Settings = {
 function playbooks(): Map<string, Playbook> {
   const entries: Record<string, unknown> = {
     'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' },
-    'dev:question': { description: 'Answer a question', reports: ['approval', 'worktree', 'paste'], template: 'Answer {{ticket.title}}.' },
+    'dev:question': { description: 'Answer a question', reports: ['approval', 'worktree'], template: 'Answer {{ticket.title}}.' },
     'dev:fix': { description: 'Fix a bug', autoStart: false, template: 'Fix {{ticket.title}}.' },
     'dev:handoff': { description: 'Hand off', reports: ['playbook'], template: 'Hand off {{ticket.title}}.' },
     'dev:close': { description: 'Close an issue', reports: ['done', 'approval'], template: 'Close {{ticket.title}}.' },
@@ -87,17 +87,14 @@ function workRun(): Run {
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'stage', stage: '  researching  ' } });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'worktree', path: 'D:/git/app.worktrees/badge', branch: 'badge' } });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'link', label: 'PR 12', target: 'https://example.com/acme/app/pull/12' } });
-  run.send({ type: 'report', sessionId: 's1', report: { kind: 'paste', label: 'Customer reply', file: 'D:/drafts/reply.md' } });
-  run.send({ type: 'report', sessionId: 's1', report: { kind: 'paste', label: 'Customer reply', file: 'D:/drafts/reply-2.md' } });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'approval', prompt: '/publish', summary: 'Post the answer', report: 'D:/drafts/reply-2.md' } });
   run.send({ type: 'move', workItemId: 1, after: null });
   run.send({ type: 'move', workItemId: 1, after: 1 });
   run.send({ type: 'reset-position', workItemId: 1 });
   run.send({ type: 'reset-position', workItemId: 99 });
   run.send({ type: 'mark-done', workItemId: 1 });
-  // A report after the work item is done stores no state or paste.
+  // A report after the work item is done stores no state.
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'stage', stage: 'late' } });
-  run.send({ type: 'report', sessionId: 's1', report: { kind: 'paste', label: 'Late', file: 'D:/drafts/late.md' } });
 
   return run;
 }
@@ -527,13 +524,10 @@ describe('History of recorded runs', () => {
       'report: report',
       'report: report',
       'report: report',
-      'report: report',
-      'report: report',
       'move: moved',
       'move: moved',
       'reset-position: position-reset',
       'mark-done: marked-done',
-      'report: report',
       'report: report',
     ]);
     // A refused Approve records what was asked; the markers that hold and restore the approval record what they observed.

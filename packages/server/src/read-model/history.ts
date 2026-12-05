@@ -215,8 +215,6 @@ const ENTITIES: Record<Exclude<Change['type'], 'field'>, LoggedChange['entity']>
   'worktree-moved': 'worktree',
   'link-added': 'link',
   'link-renamed': 'link',
-  'paste-added': 'paste',
-  'paste-replaced': 'paste',
 };
 
 /** The fact an event logged before facts would record now, from its type and detail, so the fact's formatter words it; null for a type that records none. */
@@ -529,8 +527,6 @@ class Builder {
         return all ? [] : [`Worktree linked: ${change.path}${change.branch ? ` (${change.branch})` : ''}`];
       case 'link-added':
         return all ? [] : [`Link added: ${change.label}`];
-      case 'paste-added':
-        return all ? [] : [`Draft added: ${change.label}`];
       case 'triage-discarded':
         return ['Pool triage discarded'];
       case 'handled':
@@ -579,8 +575,6 @@ class Builder {
         return says('path') ? [] : [`Worktree: ${change.path}`];
       case 'link-renamed':
         return says('label') ? [] : [`Link renamed: ${change.from} → ${change.to}`];
-      case 'paste-replaced':
-        return says('file') ? [] : [`Draft replaced: ${change.file}`];
       case 'field':
         return says(change.field) ? [] : [fieldLine(change.field, change.from, change.to)];
       // Shown with the start, fact or event they belong to.
@@ -615,8 +609,6 @@ class Builder {
           return skip.has('*') ? [] : [`Worktree linked: ${str(value('path'))}${value('branch') ? ` (${str(value('branch'))})` : ''}`];
         case 'link':
           return skip.has('*') ? [] : [`Link added: ${str(value('label'))}`];
-        case 'paste':
-          return skip.has('*') ? [] : [`Draft added: ${str(value('label'))}`];
       }
     }
 
@@ -715,9 +707,6 @@ class Builder {
           break;
         case 'link.label':
           lines.push(`Link renamed: ${str(before)} → ${str(after)}`);
-          break;
-        case 'paste.file':
-          lines.push(`Draft replaced: ${str(after)}`);
           break;
         // Shown with the status, state, outcome or snooze they belong to, or internal.
         case 'workItem.failedStep':
@@ -975,8 +964,6 @@ class Builder {
         return { ...base, category: 'session', icon: 'pass', text: `Done: ${DONE_WORDS[detail['reason'] as keyof typeof DONE_WORDS]?.toLowerCase() ?? 'done'}`, tone: 'success' };
       case 'link':
         return { ...base, category: 'report', icon: 'link', text: `Linked ${str(detail['label'])}`, links: [targetLink(str(detail['label']), str(detail['target']))] };
-      case 'paste':
-        return { ...base, category: 'report', icon: 'clippy', text: `Drafted ${str(detail['label'])}`, links: [targetLink('Open', str(detail['file']))] };
       default:
         return { ...base, category: 'ticket', icon: 'history', text: str(detail['fact']) };
     }

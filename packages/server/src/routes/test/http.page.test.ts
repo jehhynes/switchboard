@@ -21,7 +21,7 @@ import type { LogName, LogTail } from '../../log/serverLog.js';
 import { FOLDERS, NEW_SESSION, PAGE_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, PAGE_TRACE, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
@@ -225,7 +225,7 @@ describe('the web page routes', () => {
       routes: [
         serverLogRoute(serverLog),
         handleRoute(PAGE_LIST, async () => ({ status: 200, body: { groups: [LISTED] } })),
-        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED, PAGE_SESSION, PAGE_TRACE].map((route: Route<unknown, unknown>) =>
+        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED, PAGE_SESSION, PAGE_TRACE].map((route: Route<unknown, unknown>) =>
           handleRoute(route, async (input, context) => {
             posted.push(input);
             contexts.push(context);
@@ -2151,8 +2151,6 @@ describe('the web page routes', () => {
       [ROW_OPEN.path, { opId: 'o8', workItemId: 4, url: 'https://example.com/a' }, { opId: 'o8', workItemId: 4, url: 'https://example.com/a' }],
       // A pool ticket's row, by its ticket; a work item ID that is not a whole number names no row.
       [ROW_OPEN.path, { opId: 'o9', ticketId: 9, workItemId: 'x', url: 'https://example.com/9' }, { opId: 'o9', ticketId: 9, url: 'https://example.com/9' }],
-      // Copy takes no operation ID.
-      [ROW_PASTE.path, { scopeGen: 3, workItemId: 4, label: 'Reply' }, { scopeGen: 3, workItemId: 4, label: 'Reply' }],
     ];
 
     for (const [path, body, input] of allowed) {
@@ -2168,7 +2166,6 @@ describe('the web page routes', () => {
     const pool = 'Expected {pageKey, opId, ticketId, id, until?, comment?, text?, choice?}.';
     const move = 'Expected {pageKey, opId, workItemId, after}.';
     const command = 'Expected {pageKey, scopeGen, opId, workItemId}.';
-    const paste = 'Expected {pageKey, scopeGen, workItemId, label}.';
     const open = 'Expected {pageKey, opId, workItemId or ticketId, url}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'label-row', workItemId: 4, label: 'Approve' }, 400, { error: action, code: 'invalid-input' }],
@@ -2176,7 +2173,6 @@ describe('the web page routes', () => {
       [ROW_ACTION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, id: 'approve' }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
       [POOL_ACTION.path, { Cookie: 'sb_page=forged' }, { pageKey: 'page-1', opId: 'o1', ticketId: 9, id: 'start' }, 401, { error: 'unauthorized', code: 'signed-out' }],
       [ROW_MOVE.path, { Cookie: ada }, { pageKey: 'page-9', opId: 'o1', workItemId: 3, after: null }, 403, { error: gone, code: 'page-closed' }],
-      [ROW_PASTE.path, { Cookie: ada }, { scopeGen: 3, workItemId: 4, label: 'Reply' }, 403, { error: gone, code: 'page-closed' }],
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, id: 'snooze', until: 'soon' }, 400, { error: action, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, action: 'start' }, 400, { error: action, code: 'invalid-input' }],
       // A value that is not an action ID, such as a label, is refused, not read as a label.
@@ -2201,8 +2197,6 @@ describe('the web page routes', () => {
       [ROW_OPEN.path, { Cookie: ada }, { pageKey: 'page-1', opId: '', workItemId: 4, url: 'https://example.com/' }, 400, { error: open, code: 'invalid-input' }],
       [ROW_OPEN.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'o1', workItemId: 4, ticketId: 9, url: 'https://example.com/' }, 400, { error: open, code: 'invalid-input' }],
       [ROW_OPEN.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'o1', url: 'https://example.com/' }, 400, { error: open, code: 'invalid-input' }],
-      [ROW_PASTE.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, workItemId: 4 }, 400, { error: paste, code: 'invalid-input' }],
-      [ROW_PASTE.path, { Cookie: ada }, { pageKey: 'page-1', workItemId: 4, label: 'Reply' }, 400, { error: paste, code: 'invalid-input' }],
     ];
 
     for (const [path, headers, body, status, error] of refusals) {

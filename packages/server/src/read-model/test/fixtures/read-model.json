@@ -130,7 +130,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [],
           "search": "Reviewed first · gh 108 · dev:fix · Ready for review",
           "band": null,
@@ -264,7 +263,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [],
           "search": "Reviewed second · gh 107 · dev:fix · Ready for review",
           "band": null,
@@ -395,7 +393,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [],
           "search": "Fix the flaky test · gh 104 · dev:fix · Blocked on you",
           "band": null,
@@ -528,7 +525,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [
             {
               "label": "Open in VS Code",
@@ -702,7 +698,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [
             {
               "label": "Open in VS Code",
@@ -833,10 +828,6 @@
             }
           ],
           "main": null,
-          "pastes": [
-            "Customer reply",
-            "Summary"
-          ],
           "opens": [
             {
               "label": "Open in VS Code",
@@ -926,7 +917,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [],
           "search": "Pool triaging · gh 121 · dev:triage · Unstarted",
           "band": null,
@@ -1064,7 +1054,6 @@
             }
           ],
           "main": "Start with prompt…",
-          "pastes": [],
           "opens": [],
           "search": "Tidy the docs · scratch 1 · ad-hoc · Unstarted",
           "band": null,
@@ -1190,7 +1179,6 @@
             }
           ],
           "main": "Retry",
-          "pastes": [],
           "opens": [],
           "search": "Triage failed · gh 110 · Unstarted",
           "band": null,
@@ -1308,7 +1296,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [],
           "search": "Waits for a slot · gh 106 · dev:fix · Unstarted",
           "band": null,
@@ -1458,7 +1445,6 @@
             }
           ],
           "main": "Start",
-          "pastes": [],
           "opens": [],
           "search": "Badge again · gh 102 · dev:fix · Unstarted",
           "band": null,
@@ -1575,7 +1561,6 @@
             }
           ],
           "main": "Start",
-          "pastes": [],
           "opens": [],
           "search": "Pool pick · gh 120 · PR #19100 · dev:fix · Unstarted",
           "band": null,
@@ -1714,7 +1699,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [],
           "search": "Snoozed review · gh 109 · dev:fix · Snoozed",
           "band": null,
@@ -1790,7 +1774,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [],
           "search": "Pool snoozed · gh 122 · Snoozed",
           "band": null,
@@ -1880,7 +1863,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [
             {
               "label": "Open in VS Code",
@@ -2205,7 +2187,6 @@
           }
         ],
         "main": null,
-        "pastes": [],
         "opens": [
           {
             "label": "Open in VS Code",
@@ -2300,7 +2281,6 @@
           }
         ],
         "main": null,
-        "pastes": [],
         "opens": [
           {
             "label": "Open in VS Code",

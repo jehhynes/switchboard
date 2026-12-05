@@ -1,7 +1,7 @@
 // The list rows' commands from the web page (architecture.md § Web page): a row's controls, a pool ticket's controls, a drag in Ready for
-// review, Open in VS Code, a link opened in the default browser and Copy's drafted text.
-import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowMove, RowOpen, RowPaste } from '@switchboard/core/rowRoutes';
-import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
+// review, Open in VS Code and a link opened in the default browser.
+import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowMove, RowOpen } from '@switchboard/core/rowRoutes';
+import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { outOfScope, refusal } from '../access/pageScopes.js';
 import type { PageScopes } from '../access/pageScopes.js';
 import type { PageActionExtra } from './workActions.js';
@@ -17,8 +17,6 @@ export interface RowCommandsDeps {
    * `not-offered` when it does not, or null (architecture.md § Web page).
    */
   rowAction(workItemId: number, name: ControlName, extra: PageActionExtra): Why;
-  /** A drafted text of a work item's row that Copy offers, by its label; null when the row offers none by that label. */
-  rowPaste(workItemId: number, label: string): Promise<string | null>;
   /** Runs the page's Open in VS Code for a work item's row, after checking its row offers it now: why not, or null. */
   rowCommand(workItemId: number): Promise<string | null>;
   /** Opens a row's ticket URL or link in the default browser, the row named by its work item or pool ticket, after checking that it holds the URL now: why not, or null. */
@@ -189,43 +187,6 @@ export class RowCommands {
 
     keepLast(this.#rowOpens, `${pageKey} ${open.opId}`, answer);
     return answer;
-  }
-
-  /** `row-paste` (`ROW_PASTE`): the drafted text Copy offers on the page's selected work item, as `{text}`; it only reads. */
-  async rowPaste(pageKey: string, { scopeGen, workItemId, label }: RowPaste): Promise<ReplyTo<typeof ROW_PASTE>> {
-    const scope = this.deps.pageScopes.isPage(pageKey) ? this.deps.pageScopes.scope(pageKey) : null;
-
-    if (scope === null || scope.workItemId !== workItemId) {
-      return this.#outside(pageKey);
-    }
-
-    const refused = refusal({ known: this.deps.pageScopes.isPage(pageKey), scope }, scopeGen, null);
-
-    if (refused !== null) {
-      return refused;
-    }
-
-    let read: { text: string | null } | { error: string };
-
-    try {
-      read = { text: await this.deps.rowPaste(workItemId, label) };
-    } catch (error) {
-      read = { error: `${label} could not be read: ${(error as Error).message}` };
-    }
-
-    // The page can select another work item or close while the draft is read.
-    const now = this.deps.pageScopes.isPage(pageKey) ? this.deps.pageScopes.scope(pageKey) : null;
-    const moved = refusal({ known: this.deps.pageScopes.isPage(pageKey), scope: now }, scopeGen, null);
-
-    if (moved !== null) {
-      return moved;
-    }
-
-    if ('error' in read) {
-      return { status: 409, body: { error: read.error } };
-    }
-
-    return read.text === null ? { status: 409, body: { error: `The work item has no draft named ${label}.` } } : { status: 200, body: { text: read.text } };
   }
 }
 

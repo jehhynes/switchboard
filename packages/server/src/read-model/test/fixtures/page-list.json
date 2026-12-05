@@ -145,7 +145,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [
             {
               "label": "Open in VS Code",
@@ -317,7 +316,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [
             {
               "label": "Open in VS Code",
@@ -464,9 +462,6 @@
             }
           ],
           "main": "Approve",
-          "pastes": [
-            "Customer reply"
-          ],
           "opens": [
             {
               "label": "Open in VS Code",
@@ -610,7 +605,6 @@
             }
           ],
           "main": "Retry",
-          "pastes": [],
           "opens": [],
           "search": "Issue <14> · gh 114 · dev:develop · Blocked on you",
           "band": null,
@@ -743,7 +737,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [
             {
               "label": "Open in VS Code",
@@ -881,7 +874,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [
             {
               "label": "Open in VS Code",
@@ -1050,7 +1042,6 @@
             }
           ],
           "main": "Start",
-          "pastes": [],
           "opens": [],
           "search": "Issue <9> · gh 109 · dev:develop · Unstarted",
           "band": null,
@@ -1140,7 +1131,6 @@
             }
           ],
           "main": "Start",
-          "pastes": [],
           "opens": [],
           "search": "Issue <4> · gh 104 · dev:develop · Unstarted",
           "band": null,
@@ -1238,7 +1228,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [],
           "search": "Issue <11> · gh 111 · dev:develop · Done",
           "band": "Today",
@@ -1328,7 +1317,6 @@
             }
           ],
           "main": null,
-          "pastes": [],
           "opens": [],
           "search": "Issue <12> · gh 112 · dev:develop · Done",
           "band": "Two weeks ago",

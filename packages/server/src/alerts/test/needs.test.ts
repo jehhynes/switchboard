@@ -53,7 +53,6 @@ function item(id: number, status: WorkItemView['status'], patch: Partial<WorkIte
     doneAt: null,
     doneReason: null,
     parentId: null,
-    pastes: [],
     comments: [],
     parent: null,
     moved: false,

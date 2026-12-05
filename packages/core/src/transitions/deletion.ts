@@ -4,7 +4,7 @@ import type { Session, Ticket, WorkItem } from '../model.js';
 import type { StopTarget } from '../providers/provider.js';
 
 /**
- * Delete (PRD R120): the work item goes, and foreign keys take what it owns: its triages, sessions, pastes, comments, conversations and page
+ * Delete (PRD R120): the work item goes, and foreign keys take what it owns: its triages, sessions, comments, conversations and page
  * state (target-architecture.md § 4.4). The rules for everything else are this transition's.
  */
 

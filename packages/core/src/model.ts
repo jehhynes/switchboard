@@ -190,17 +190,6 @@ export interface DoneCheck {
   attempt: number;
 }
 
-/** A drafted text the operator pastes into the source by hand, such as a customer reply; Copy puts the file's text on the clipboard (PRD R60). */
-export interface Paste {
-  id: number;
-  workItemId: number;
-  /** Names the text in the row's Copy menu, such as `Customer reply`; a later paste with the same label replaces it. */
-  label: string;
-  /** An absolute path, read when the operator copies it. */
-  file: string;
-  reportedAt: number;
-}
-
 /** A note the operator added to a work item (PRD R87). Local only. */
 export interface Comment {
   id: number;

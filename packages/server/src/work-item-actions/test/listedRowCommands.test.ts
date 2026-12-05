@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { POOL_ACTION, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { readModel } from '../../read-model/readModel.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
 import { declaredMethods } from '../../routes/test/declared.js';
@@ -8,7 +8,7 @@ import { item, NOW, pool, snapshot } from '../../test/viewFixtures.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { listedRowCommands } from '../listedRowCommands.js';
 
-function rowCommands(current: () => Snapshot, ports: Partial<Pick<Parameters<typeof listedRowCommands>[0], 'pageScopes' | 'send' | 'launch' | 'readPaste'>>) {
+function rowCommands(current: () => Snapshot, ports: Partial<Pick<Parameters<typeof listedRowCommands>[0], 'pageScopes' | 'send' | 'launch'>>) {
   const windows = 'C:/sb/windows';
   const unexpected = () => { throw new Error('Unexpected row command side effect'); };
 
@@ -23,10 +23,9 @@ function rowCommands(current: () => Snapshot, ports: Partial<Pick<Parameters<typ
     send: unexpected,
     launch: { openCode: unexpected, openUrl: unexpected },
     windows,
-    readPaste: unexpected,
     log: () => {},
     ...ports,
-  }), { rowOpen: ROW_OPEN, poolAction: POOL_ACTION, rowPaste: ROW_PASTE });
+  }), { rowOpen: ROW_OPEN, poolAction: POOL_ACTION });
 }
 
 it('opens a listed row link and refuses it after the row leaves the list', () => {
@@ -55,25 +54,4 @@ it("dispatches Start for a listed pool ticket whose triage chose a playbook", ()
 
   expect(rows.poolAction('page', { opId: 'start', ticketId: 17, id: 'start' })).toEqual({ status: 200, body: { done: true } });
   expect(send.mock.calls).toEqual([[{ type: 'pick', ticketId: 17 }]]);
-});
-
-it("reads and returns the draft offered by the selected work item's Copy menu", async () => {
-  const file = 'C:/drafts/reply.md';
-  const text = '# Draft reply';
-  const workItem = item(7, { status: 'awaiting-approval', pastes: [{ id: 1, workItemId: 7, file, label: 'Reply', reportedAt: NOW }] });
-  let current = snapshot([workItem]);
-  const readPaste = vi.fn(async () => text);
-  const rows = rowCommands(() => current, {
-    pageScopes: {
-      isPage: (key) => key === 'page',
-      scope: () => ({ kind: 'page', key: 'page', folder: null, title: workItem.ticket.title, scopeGen: 1, workItemId: 7, cwd: null, sessionId: null }),
-    },
-    readPaste,
-  });
-  const request = { scopeGen: 1, workItemId: 7, label: 'Reply' };
-
-  expect(await rows.rowPaste('page', request)).toEqual({ status: 200, body: { text } });
-  current = snapshot([{ ...workItem, status: 'running' }]);
-  expect(await rows.rowPaste('page', request)).toEqual({ status: 409, body: { error: 'The work item has no draft named Reply.' } });
-  expect(readPaste.mock.calls).toEqual([[file]]);
 });

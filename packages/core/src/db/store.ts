@@ -2,7 +2,7 @@ import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { number } from './columns.js';
 import type { StoredRow } from './columns.js';
 import type { HistoryFact } from '../transitions/facts.js';
-import type { Link, Paste, Session, Ticket, Triage, WorkItem, Worktree } from '../model.js';
+import type { Link, Session, Ticket, Triage, WorkItem, Worktree } from '../model.js';
 import { ownPrompt } from '../list/group.js';
 import type { ConversationState } from '../conversation/conversation.js';
 import { ConversationQueries } from './conversation.js';
@@ -1033,6 +1033,16 @@ export const MIGRATIONS = [
   // Pick was a pre-task step. A blocked report stopped the work without failing the session.
   `UPDATE sessions SET kind = 'setup' WHERE kind = 'pick';
   UPDATE sessions SET outcome = 'stopped' WHERE outcome = 'blocked';`,
+  // Pastes are withdrawn (PRD R60): their table goes, with every History entry and change about one, which nothing words any more. Foreign
+  // keys are off, so an event's changes go by hand.
+  `CREATE TEMP TABLE pasteEvents AS SELECT id FROM events
+    WHERE (type = 'report' AND (json_extract(fact, '$.report.kind') = 'paste' OR json_extract(detail, '$.kind') = 'paste'))
+      OR (type = 'reconstructed' AND json_extract(detail, '$.fact') = 'paste');
+  DELETE FROM eventChanges WHERE eventId IN (SELECT id FROM pasteEvents) OR json_extract(change, '$.type') IN ('paste-added', 'paste-replaced');
+  DELETE FROM changes WHERE eventId IN (SELECT id FROM pasteEvents) OR entity = 'paste';
+  DELETE FROM events WHERE id IN (SELECT id FROM pasteEvents);
+  DROP TABLE pasteEvents;
+  DROP TABLE IF EXISTS pastes;`,
 ];
 
 /** Clips the long texts of an event's detail, fact or change. */
@@ -1068,7 +1078,7 @@ export interface EventRecord {
  * old values are null.
  */
 export interface LoggedChange {
-  entity: 'ticket' | 'workItem' | 'session' | 'triage' | 'worktree' | 'link' | 'paste';
+  entity: 'ticket' | 'workItem' | 'session' | 'triage' | 'worktree' | 'link';
   entityId: string;
   op: 'insert' | 'update' | 'delete';
   workItemId: number | null;
@@ -1092,12 +1102,12 @@ export interface HistoryEvent extends Omit<EventRecord, 'triageId'> {
 /** Everything recorded about a ticket, for History (PRD R59). */
 export interface TicketHistory {
   ticket: Ticket;
-  /** Newest first, each with its sessions, triages, pastes and kept states oldest first; no task prompt. */
+  /** Newest first, each with its sessions, triages and kept states oldest first; no task prompt. */
   /**
    * `prompted`: the work item has a task prompt, which a session registered under an earlier server lacks; `prompt`: the prompt of an ad-hoc or task work
    * item, which has no ticket elsewhere to show it (PRD R59).
    */
-  workItems: (Omit<WorkItem, 'taskPrompt' | 'reportedPrompt'> & { prompted: boolean; prompt: string | null; sessions: Session[]; triages: HistoryTriage[]; pastes: Paste[]; states: ConversationState[] })[];
+  workItems: (Omit<WorkItem, 'taskPrompt' | 'reportedPrompt'> & { prompted: boolean; prompt: string | null; sessions: Session[]; triages: HistoryTriage[]; states: ConversationState[] })[];
   /** Pool triages no pick attached to a work item, oldest first. */
   poolTriages: HistoryTriage[];
   worktree: Worktree | null;
@@ -1385,7 +1395,7 @@ export class Store {
     this.#db.prepare('DELETE FROM historyRevisions WHERE ticketId = ?').run(id);
   }
 
-  /** Deletes a work item with its triages, sessions, pastes, comments and activity, so History does not show it (PRD R10, R120); its children keep no parent. */
+  /** Deletes a work item with its triages, sessions, comments and activity, so History does not show it (PRD R10, R120); its children keep no parent. */
   deleteWorkItem(id: number): void {
     this.#bump(this.work.workItem(id)?.ticketId ?? null);
 
@@ -1445,7 +1455,6 @@ export class Store {
       prompt: ownPrompt({ playbook: item.playbook, taskPrompt }),
       sessions: this.sessions.sessionsFor(item.id),
       triages: triages.filter((triage) => triage.workItemId === item.id),
-      pastes: this.work.pastesFor(item.id),
       // The states the store keeps, oldest first (architecture.md § States).
       states: this.conversations.workItemStates(item.id),
     }));

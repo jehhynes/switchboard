@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StoredRow } from '../columns.js';
-import { decodeApproval, decodeComment, decodeDoneSearchEntry, decodeLink, decodePaste, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../work.js';
+import { decodeApproval, decodeComment, decodeDoneSearchEntry, decodeLink, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../work.js';
 import type { NewTicket, NewWorkItem } from '../../transitions/domain.js';
 import type { Change, ChangeRecorder } from '../changes.js';
 import type { ApprovalState } from '../../model.js';
@@ -169,14 +169,6 @@ describe('work row decoders', () => {
     expect(decodeLink(row)).toEqual({ ...row, mentioned: true });
     expect(() => decodeLink({ ...row, target: null })).toThrow("A links row's target is not text.");
     expect(() => decodeLink({ ...row, mentioned: '1' })).toThrow("A links row's mentioned is not 0 or 1.");
-  });
-
-  it('read a paste, and refuse one whose column has the wrong type, naming the column', () => {
-    const row = { id: 6, workItemId: 3, label: 'Customer reply', file: 'D:/acme/reply.md', reportedAt: 9 };
-
-    expect(decodePaste(row)).toEqual(row);
-    expect(() => decodePaste({ ...row, file: 1 })).toThrow("A pastes row's file is not text.");
-    expect(() => decodePaste({ ...row, reportedAt: null })).toThrow("A pastes row's reportedAt is not a number.");
   });
 
   it('read a comment, and refuse one whose column has the wrong type, naming the column', () => {
@@ -398,30 +390,6 @@ describe('WorkQueries', () => {
     ]);
   });
 
-  it('keeps pastes in a database given only its connection: a repeated label replaces its file and keeps its place', () => {
-    const log = recorder();
-    const work = new WorkQueries(db, log);
-    const ticket = work.insertTicket(NEW_TICKET);
-    const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
-
-    log.changes.length = 0;
-    work.setPaste({ workItemId: item.id, label: 'Customer reply', file: 'D:/acme/reply-1.md', reportedAt: 1 });
-    work.setPaste({ workItemId: item.id, label: 'Note', file: 'D:/acme/note.md', reportedAt: 2 });
-    work.setPaste({ workItemId: item.id, label: 'Customer reply', file: 'D:/acme/reply-2.md', reportedAt: 3 });
-
-    expect(work.pastesFor(item.id).map((one) => [one.label, one.file, one.reportedAt])).toEqual([
-      ['Customer reply', 'D:/acme/reply-2.md', 3],
-      ['Note', 'D:/acme/note.md', 2],
-    ]);
-    const owner = { ticketId: ticket.id, workItemId: item.id, sessionId: null };
-
-    expect(log.changes).toEqual([
-      { ...owner, type: 'paste-added', label: 'Customer reply' },
-      { ...owner, type: 'paste-added', label: 'Note' },
-      { ...owner, type: 'paste-replaced', file: 'D:/acme/reply-2.md' },
-    ]);
-  });
-
   it('keeps comments in a database given only its connection, oldest first and outside the log', () => {
     const log = recorder();
     const work = new WorkQueries(db, log);
@@ -480,7 +448,6 @@ describe('WorkQueries', () => {
       work.addLink({ ticketId: ticket.id, label: 'Issue', target: `https://example.com/acme/app/${ticket.id}0`, reportedAt: 2, mentioned: true });
     }
     for (const item of items) {
-      work.setPaste({ workItemId: item.id, label: 'Reply', file: `D:/acme/reply-${item.id}.md`, reportedAt: 1 });
       work.addComment({ workItemId: item.id, at: 2, text: `Note ${item.id}` });
       work.setApproval({ workItemId: item.id, prompt: `/publish ${item.id}`, summary: null, draft: null, state: 'none' });
     }
@@ -500,16 +467,15 @@ describe('WorkQueries', () => {
     ]);
     expect(records.worktrees.map((worktree) => worktree.path)).toEqual([`D:/acme/app-${first}`, `D:/acme/app-${last}`]);
     expect(records.links.map((link) => [link.ticketId, link.label, link.mentioned])).toEqual([[first, 'PR', false], [first, 'Issue', true], [last, 'PR', false], [last, 'Issue', true]]);
-    expect(records.pastes.map((paste) => paste.file)).toEqual([`D:/acme/reply-${a}.md`, `D:/acme/reply-${f}.md`]);
     expect(records.approvals.map((approval) => approval.prompt)).toEqual([`/publish ${a}`, `/publish ${f}`]);
     expect(records.comments.map((comment) => comment.text)).toEqual([`Note ${a}`, `Note ${f}`]);
     // No IDs read nothing.
-    expect(work.listRecords([], [])).toEqual({ tickets: [], ticketItems: [], triages: [], worktrees: [], links: [], pastes: [], approvals: [], comments: [] });
+    expect(work.listRecords([], [])).toEqual({ tickets: [], ticketItems: [], triages: [], worktrees: [], links: [], approvals: [], comments: [] });
     expect(work.ticketsAmong([last, 98]).map((ticket) => ticket.id)).toEqual([last]);
     expect(work.workItemsAmong([e, 99, b]).map((item) => item.id)).toEqual([b, e]);
   });
 
-  it('deletes a work item with its triages, pastes, comments and approval, leaving its children no parent, and nothing else of the ticket', () => {
+  it('deletes a work item with its triages, comments and approval, leaving its children no parent, and nothing else of the ticket', () => {
     const log = recorder();
     const work = new WorkQueries(db, log);
     const ticket = work.insertTicket(NEW_TICKET);
@@ -519,7 +485,6 @@ describe('WorkQueries', () => {
 
     work.insertTriage({ ...base, workItemId: item.id });
     const pool = work.insertTriage({ ...base, workItemId: null });
-    work.setPaste({ workItemId: item.id, label: 'Customer reply', file: 'D:/acme/reply.md', reportedAt: 1 });
     work.addComment({ workItemId: item.id, at: 2, text: 'Ask Ada first.' });
     work.setApproval({ workItemId: item.id, prompt: '/publish', summary: null, draft: null, state: 'pending' });
     work.addLink({ ticketId: ticket.id, label: 'PR', target: 'https://example.com/acme/app/pull/8', reportedAt: 3, mentioned: false });
@@ -530,7 +495,6 @@ describe('WorkQueries', () => {
     expect(work.workItem(item.id)).toBeNull();
     expect(work.workItem(child.id)!.parentId).toBeNull();
     expect(work.triagesFor(item.id)).toEqual([]);
-    expect(work.pastesFor(item.id)).toEqual([]);
     expect(work.commentsFor(item.id)).toEqual([]);
     expect(work.approval(item.id)).toBeNull();
     expect(work.poolTriages(ticket.id).map((one) => one.id)).toEqual([pool.id]);

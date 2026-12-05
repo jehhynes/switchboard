@@ -11,7 +11,6 @@ import { migrated } from './migrated.js';
 const OWNED: Record<string, string[]> = {
   triages: ['workItems'],
   sessions: ['workItems'],
-  pastes: ['workItems'],
   comments: ['workItems'],
   approvals: ['workItems'],
   messages: ['sessions'],
@@ -53,7 +52,6 @@ const OLD_ROWS = `
   UPDATE sqlite_sequence SET seq = 50 WHERE name = 'triages';
   INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES
     ('z1', 1, 'task', 'claude', 'D:/acme', 'ended', 1, 5, 1), ('a1', 1, 'task', 'claude', 'D:/acme', 'idle', 1, 5, 0), ('s2', 2, 'task', 'codex', 'D:/acme', 'running', 1, 5, 0);
-  INSERT INTO pastes (id, workItemId, label, file, reportedAt) VALUES (1, 1, 'Reply', 'D:/acme/reply.md', 1), (2, 2, 'Reply', 'D:/acme/two.md', 1);
   INSERT INTO comments (id, workItemId, at, text) VALUES (1, 1, 1, 'Waits on design'), (2, 2, 1, 'Second');
   INSERT INTO approvals (workItemId, prompt) VALUES (1, 'Ship it'), (2, 'Ship two');
   INSERT INTO messages (seq, ord, id, sessionId, workItemId, at, origin, text) VALUES (3, 1, 'm1', 'z1', 1, 1, 'typed', 'Go'), (4, 2, 'm2', 's2', 2, 1, 'typed', 'Go two'), (5, 3, 'm-gone', 'gone', 9, 1, 'typed', 'Lost');
@@ -200,7 +198,6 @@ describe('rows a work item owns', () => {
       historyRevisions: ['1:4'],
       messages: ['m1'],
       pageTabs: ['1'],
-      pastes: ['1'],
       questionCarry: ['z1'],
       questionDismissals: ['z1/colour', 'z1/port'],
       replies: ['r1'],

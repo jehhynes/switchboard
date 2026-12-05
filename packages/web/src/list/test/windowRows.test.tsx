@@ -4,7 +4,7 @@ import type { PageRow } from '@switchboard/protocol';
 import { renderList } from '../list.js';
 import { mount, unmount } from '../../shell/island.js';
 
-const row = (id: number, band: string | null = 'Today'): PageRow => ({ workItemId: id, ticketId: id, title: `Item ${id}`, priority: null, time: null, ticket: `gh ${id}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, pastes: [], search: '', opens: [], band, history: null });
+const row = (id: number, band: string | null = 'Today'): PageRow => ({ workItemId: id, ticketId: id, title: `Item ${id}`, priority: null, time: null, ticket: `gh ${id}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band, history: null });
 
 describe('Done windowing', () => {
   let host: HTMLDivElement;

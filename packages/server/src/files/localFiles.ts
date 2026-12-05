@@ -211,49 +211,6 @@ const extOf = (path: string): string => {
 
 export { rawMime };
 
-
-/** Why Copy reads no drafted text it was not allowed to open. */
-const PASTE_REFUSED = 'the file is missing, not a regular file, or in a folder Switchboard does not read.';
-
-/**
- * A drafted text as Copy puts it on the clipboard (PRD R60): the file as it is now, without a byte order mark or trailing whitespace. It is read
- * as the approval draft is, as one file by its real path outside every `never` folder and any `.git` folder, through the handle opened for the
- * checked file, only while the check still passes for that file, and at most {@link LOCAL_TEXT_MAX_BYTES}; it throws why not. `checked` runs
- * between the check and the open, for tests.
- */
-export async function pasteText(file: string, never: string[], checked?: () => Promise<void>): Promise<string> {
-  const roots: LocalRoots = { cwd: null, folders: [], files: [file], never };
-  const real = await allowedPath(roots, file);
-  const first = real === null ? null : await stat(real, { bigint: true }).catch(() => null);
-
-  if (real === null || first === null) {
-    throw new Error(PASTE_REFUSED);
-  }
-
-  await checked?.();
-
-  // The file opened must be the one stat named, and the check must still pass for it, as for the approval draft.
-  const opened = await openFile(real, first);
-
-  if (opened === null || !(await unchanged(roots, real, opened.info))) {
-    await opened?.handle.close();
-    throw new Error(PASTE_REFUSED);
-  }
-
-  const bytes = await readLimited(opened.handle, LOCAL_TEXT_MAX_BYTES).finally(() => opened.handle.close());
-
-  if (bytes === null) {
-    throw new Error('the file could not be read.');
-  }
-
-  if (bytes === 'large') {
-    throw new Error(`the file is over ${LOCAL_TEXT_MAX_BYTES / 1024 / 1024} MB.`);
-  }
-
-  return bytes.toString('utf8').replace(/^\uFEFF/, '').trimEnd();
-}
-
-
 /** A local file or folder as read: its view, and for a picture or PDF the open handle its bytes are sent from, which the caller closes. */
 export interface LocalOpened {
   real: string;

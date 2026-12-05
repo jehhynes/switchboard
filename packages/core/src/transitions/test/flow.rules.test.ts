@@ -263,7 +263,7 @@ describe('ad-hoc', () => {
       kind: 'task',
       cwd: 'D:/scratch',
       prompt: '  Write hello.txt\nthen report done',
-      contract: CONTRACT('s1', ['stage', 'worktree', 'done', 'approval', 'link', 'paste', 'task']),
+      contract: CONTRACT('s1', ['stage', 'worktree', 'done', 'approval', 'link', 'task']),
       name: 'switchboard · ad-hoc · adhoc 1',
       permissionMode: 'auto',
       model: null,
@@ -435,7 +435,7 @@ describe('task reports (PRD R68)', () => {
       kind: 'task',
       cwd: 'D:/git/widgets',
       prompt,
-      contract: CONTRACT('s2', ['stage', 'worktree', 'done', 'approval', 'link', 'paste', 'task']),
+      contract: CONTRACT('s2', ['stage', 'worktree', 'done', 'approval', 'link', 'task']),
       name: 'switchboard · ad-hoc · adhoc 1',
       permissionMode: 'auto',
       model: null,
@@ -479,7 +479,7 @@ describe('task reports (PRD R68)', () => {
 
 describe('ticket reports (PRD R83)', () => {
   const URL = 'https://github.com/acme/widgets/issues/115';
-  const AD_HOC_REPORTS = ['stage', 'worktree', 'done', 'approval', 'link', 'paste', 'task'];
+  const AD_HOC_REPORTS = ['stage', 'worktree', 'done', 'approval', 'link', 'task'];
   /** An ad-hoc work item whose session runs, as its first session. */
   const adhoc = (h: Harness) => h.started(only(h.act({ type: 'adhoc', prompt: 'Explore snapshots', repoRoot: 'D:/git/widgets', start: true }), 'start-session'));
   const move = (h: Harness, playbook: string | null = 'dev:develop', sessionId = 's1') => h.send({ type: 'ticket', sessionId, source: 'github', sourceKey: '115', ref: '#115', repo: '', title: 'Issue 115', url: URL, playbook });

@@ -94,11 +94,7 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
     }
   });
 
-  it("gives the copy-by-hand sheet an X beside its Close, and grows the input dialog's and Snooze's text boxes", () => {
-    draw(renderDialog({ kind: 'text', title: 'Copy Reply', text: 'The draft' }, false));
-    expect(host.querySelector('.dialog-head .dialog-close')).not.toBeNull();
-    expect(texts('.dialog-foot [data-dismiss]')).toEqual(['Close']);
-    expect(host.querySelector<HTMLTextAreaElement>('textarea.dialog-text')?.value).toBe('The draft');
+  it("gives the comment form a three-row text box named by its question, its Ctrl+Enter note and no X", () => {
     const form = pageForm('Add a comment', 'Add comment', { detail: 'Shown in History.', fields: [mainText()] });
 
     draw(renderDialog(formDialog('item:1', { id: 'comment', label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes', form }, form, 0), false));

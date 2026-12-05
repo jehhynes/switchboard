@@ -54,7 +54,7 @@ import { needsMessage, needsReason, newlyNeeding } from './alerts/needs.js';
 import { keptDismissals, Notices } from './read-model/notices.js';
 import type { Notice } from './read-model/notices.js';
 import { systemNotifier } from './alerts/systemAlerts.js';
-import { localRoots, mainCheckout, openPageFile, pasteText } from './files/localFiles.js';
+import { localRoots, mainCheckout, openPageFile } from './files/localFiles.js';
 import { localFileRoutes } from './files/localFileRoutes.js';
 import { ARTIFACT } from '@switchboard/core/fileRoutes';
 import { spawnEnvironment } from './lifecycle/processEnvironment.js';
@@ -69,7 +69,7 @@ import { PAGE_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes'
 import { newSessionRoutes } from './new-session/newSession.js';
 import { PAGE_FOCUS, PAGE_TRACE, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 import { ANSWER, CONSOLE_INPUT, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
@@ -542,7 +542,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }
   };
   const views = (): Built => (builder.inThread && builder.dirty ? builder.buildNow() : (builder.latest() ?? builder.buildNow()));
-  const rowCommands = listedRowCommands({ pageScopes: scopes, views, workActions: options.workActions, send: (event) => runtime.send(event).refused, launch, windows, readPaste: (file) => pasteText(file, [switchboardFolder]), log: deps.log });
+  const rowCommands = listedRowCommands({ pageScopes: scopes, views, workActions: options.workActions, send: (event) => runtime.send(event).refused, launch, windows, log: deps.log });
 
   /** The bell's notices: the read model's. */
   function allNotices(built: Built): Notice[] {
@@ -680,13 +680,12 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleRoute(CONVERSATION_HISTORY, async (input, { key }) => conversation.history(key, input)),
     handleRoute(TICKET_HISTORY, async (input, { key }) => conversation.pageHistory(key, input)),
     handleRoute(PAGE_TABS, async (input, { key }) => conversation.pageTabs(key, input)),
-    // A list row's controls, a drag in Ready for review, Open in VS Code, a link opened in the default browser and Copy's drafted text.
+    // A list row's controls, a drag in Ready for review, Open in VS Code and a link opened in the default browser.
     handleRoute(ROW_ACTION, async (input, { key }) => rowCommands.rowAction(key, input)),
     handleRoute(POOL_ACTION, async (input, { key }) => rowCommands.poolAction(key, input)),
     handleRoute(ROW_MOVE, async (input, { key }) => rowCommands.rowMove(key, input)),
     handleRoute(ROW_COMMAND, async (input, { key }) => rowCommands.rowCommand(key, input)),
     handleRoute(ROW_OPEN, async (input, { key }) => rowCommands.rowOpen(key, input)),
-    handleRoute(ROW_PASTE, async (input, { key }) => rowCommands.rowPaste(key, input)),
     // Held sessions (PRD R94): listed, one stopped as any Stop does or opened in the terminal app, and Restart and resume of an older holder.
     handleRoute(HELD_LIST, async () => {
       await runtime.held.list();

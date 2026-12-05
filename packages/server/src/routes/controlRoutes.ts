@@ -140,7 +140,7 @@ export function parseReport(body: unknown, tools: Registry<ReportTool> = reportT
     return null;
   }
 
-  const input = reportInput(entry, body, process.platform);
+  const input = reportInput(entry, body);
 
   return input === null ? null : { ...input, sessionId: body['sessionId'], kind: String(body['kind']) };
 }
@@ -179,7 +179,7 @@ function skillReport(tools: Registry<ReportTool>, kind: string, expected: string
         return { error: expected };
       }
 
-      const input = reportInput(tools.get(kind)!, body, process.platform);
+      const input = reportInput(tools.get(kind)!, body);
 
       return input === null ? { error: expected } : { value: { ...input, sessionId: body['sessionId'], environment: environment.value } };
     },

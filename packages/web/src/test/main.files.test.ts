@@ -228,10 +228,10 @@ describe('the page in use', () => {
 
     answers['/local-file?'] = { status: 200, body: { path: 'D:/git/wt/1/reply.md', name: 'reply.md', kind: 'markdown', contents: '# Reply', tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 } };
 
-    hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens, pastes: ['Reply'], url: 'https://github.com/o/r/issues/1' })])] });
+    hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens, url: 'https://github.com/o/r/issues/1' })])] });
     click('button.actions');
-    // One group: Copy, then what opens in VS Code, History, then the ticket.
-    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Copy Reply', 'Open in VS Code', 'Open report', 'History', 'Open ticket']);
+    // One group: what opens in VS Code, History, then the ticket.
+    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open in VS Code', 'Open report', 'History', 'Open ticket']);
     expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(0);
     expect(root.querySelector('.actions-menu [data-action="row-command"] .codicon-vscode')).not.toBeNull();
     // Open report reads its draft through local-file into a file tab, never through VS Code.

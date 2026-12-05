@@ -1,7 +1,7 @@
 import type { ScreenPrompt } from '@switchboard/protocol';
 import type { CardDraft } from '../conversation/cardDraft.js';
 import type { NewDraft } from '../conversation/newDraft.js';
-import type { Dialog } from '../dialogs/dialogModel.js';
+import type { FormDialog } from '../dialogs/dialogModel.js';
 import type { DotView } from '../connection/connectionView.js';
 import { COLLAPSED_GROUPS } from '../list/listState.js';
 
@@ -24,12 +24,10 @@ export interface PageUiState {
   /** Whether the header's actions menu is open, and in it the Open link submenu. */
   actions: boolean;
   linkMenu: boolean;
-  /** Whether the actions menu's Copy submenu, for a row with several drafts, is open. */
-  copyMenu: boolean;
   /** The pool ticket row whose menu is open in the list, by its key, or null. */
   rowMenu: string | null;
-  /** The dialog over the page that asks before an action, picks a snooze, or shows a draft to copy by hand. */
-  dialog: Dialog | null;
+  /** The dialog over the page that asks before an action or picks a snooze. */
+  dialog: FormDialog | null;
   /** A row action is running, so its controls wait. */
   acting: boolean;
   /**
@@ -45,4 +43,4 @@ export interface PageUiState {
   connection?: DotView | null;
 }
 
-export const newView = (): PageUiState => ({ open: new Set(), picker: false, cards: new Map(), requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, copyMenu: false, rowMenu: null, dialog: null, acting: false, prompt: null, newDraft: null, tabMenu: false });
+export const newView = (): PageUiState => ({ open: new Set(), picker: false, cards: new Map(), requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, rowMenu: null, dialog: null, acting: false, prompt: null, newDraft: null, tabMenu: false });

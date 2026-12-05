@@ -183,7 +183,6 @@
           "prompt": "Rename the badge\nEverywhere.",
           "sessions": [],
           "triages": [],
-          "pastes": [],
           "states": []
         }
       ],
@@ -322,7 +321,6 @@
                 "done",
                 "approval",
                 "link",
-                "paste",
                 "task"
               ],
               "retiredIds": [],
@@ -338,7 +336,6 @@
             }
           ],
           "triages": [],
-          "pastes": [],
           "states": []
         }
       ],
@@ -485,7 +482,6 @@
                 "stage",
                 "worktree",
                 "link",
-                "paste",
                 "task"
               ],
               "retiredIds": [],
@@ -501,7 +497,6 @@
             }
           ],
           "triages": [],
-          "pastes": [],
           "states": []
         }
       ],
@@ -850,7 +845,6 @@
                 "stage",
                 "worktree",
                 "link",
-                "paste",
                 "task",
                 "question"
               ],
@@ -867,7 +861,6 @@
             }
           ],
           "triages": [],
-          "pastes": [],
           "states": []
         }
       ],
@@ -995,7 +988,6 @@
               "focus": null
             }
           ],
-          "pastes": [],
           "states": []
         }
       ],
@@ -1144,7 +1136,6 @@
           "prompt": null,
           "sessions": [],
           "triages": [],
-          "pastes": [],
           "states": []
         }
       ],
@@ -1371,7 +1362,6 @@
           "prompt": null,
           "sessions": [],
           "triages": [],
-          "pastes": [],
           "states": []
         }
       ],
@@ -1524,7 +1514,6 @@
           "prompt": null,
           "sessions": [],
           "triages": [],
-          "pastes": [],
           "states": []
         }
       ],

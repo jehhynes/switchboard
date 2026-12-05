@@ -2065,7 +2065,7 @@
       },
       {
         "path": "playbooks.dev:f.reports",
-        "message": "playbooks.dev:f: reports can list done, approval, worktree, playbook, paste, not nope.",
+        "message": "playbooks.dev:f: reports can list done, approval, worktree, playbook, not nope.",
         "scope": "playbook"
       },
       {
@@ -2176,7 +2176,7 @@
         "playbook": "dev:e"
       },
       {
-        "message": "playbooks.dev:f: reports can list done, approval, worktree, playbook, paste, not nope.",
+        "message": "playbooks.dev:f: reports can list done, approval, worktree, playbook, not nope.",
         "playbook": "dev:f"
       },
       {
@@ -2306,7 +2306,7 @@
       },
       "dev:f": {
         "loose": [
-          "reports can list done, approval, worktree, playbook, paste, not nope."
+          "reports can list done, approval, worktree, playbook, not nope."
         ],
         "message": null,
         "fields": []
@@ -2488,7 +2488,7 @@
         [
           "dev:f",
           [
-            "reports can list done, approval, worktree, playbook, paste, not nope."
+            "reports can list done, approval, worktree, playbook, not nope."
           ]
         ],
         [

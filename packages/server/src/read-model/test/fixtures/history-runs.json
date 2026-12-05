@@ -11,7 +11,7 @@
       "facts": [
         "Yours since 9:00 AM",
         "Waited on you 14m",
-        "1 work item, 1 session, 15m"
+        "1 work item, 1 session, 12m"
       ],
       "links": [
         {
@@ -53,8 +53,8 @@
           "tone": "success",
           "facts": [
             "Created 9:00 AM",
-            "Done 9:22 AM",
-            "1 session, 15m",
+            "Done 9:20 AM",
+            "1 session, 12m",
             "Waited on you 14m (logged)"
           ],
           "prompt": null,
@@ -268,62 +268,6 @@
               "key": "16:1",
               "at": 1791378900000,
               "category": "report",
-              "icon": "clippy",
-              "text": "Drafted Customer reply",
-              "lines": [],
-              "detail": null,
-              "shortId": "abc12345",
-              "links": [
-                {
-                  "label": "Open",
-                  "icon": "file",
-                  "title": "D:/drafts/reply.md",
-                  "open": {
-                    "type": "openUrl",
-                    "url": "D:/drafts/reply.md"
-                  }
-                }
-              ],
-              "tone": null,
-              "reconstructed": false,
-              "refused": null,
-              "stateChange": false,
-              "stateId": null,
-              "body": null,
-              "stage": false
-            },
-            {
-              "key": "17:1",
-              "at": 1791378960000,
-              "category": "report",
-              "icon": "clippy",
-              "text": "Drafted Customer reply",
-              "lines": [],
-              "detail": null,
-              "shortId": "abc12345",
-              "links": [
-                {
-                  "label": "Open",
-                  "icon": "file",
-                  "title": "D:/drafts/reply-2.md",
-                  "open": {
-                    "type": "openUrl",
-                    "url": "D:/drafts/reply-2.md"
-                  }
-                }
-              ],
-              "tone": null,
-              "reconstructed": false,
-              "refused": null,
-              "stateChange": false,
-              "stateId": null,
-              "body": null,
-              "stage": false
-            },
-            {
-              "key": "18:1",
-              "at": 1791379020000,
-              "category": "report",
               "icon": "verified",
               "text": "Asked for approval: Post the answer",
               "lines": [
@@ -351,8 +295,8 @@
               "stage": false
             },
             {
-              "key": "19:1",
-              "at": 1791379080000,
+              "key": "17:1",
+              "at": 1791378960000,
               "category": "you",
               "icon": "list-ordered",
               "text": "You moved it in Ready for review",
@@ -369,8 +313,8 @@
               "stage": false
             },
             {
-              "key": "20:1",
-              "at": 1791379140000,
+              "key": "18:1",
+              "at": 1791379020000,
               "category": "you",
               "icon": "list-ordered",
               "text": "You moved it in Ready for review",
@@ -387,8 +331,8 @@
               "stage": false
             },
             {
-              "key": "21:1",
-              "at": 1791379200000,
+              "key": "19:1",
+              "at": 1791379080000,
               "category": "you",
               "icon": "list-ordered",
               "text": "You reset its place in Ready for review",
@@ -405,8 +349,8 @@
               "stage": false
             },
             {
-              "key": "22:1",
-              "at": 1791379320000,
+              "key": "20:1",
+              "at": 1791379200000,
               "category": "you",
               "icon": "pass",
               "text": "You marked it done",
@@ -425,8 +369,8 @@
               "stage": false
             },
             {
-              "key": "23:1",
-              "at": 1791379380000,
+              "key": "21:1",
+              "at": 1791379260000,
               "category": "state",
               "icon": "pulse",
               "text": "late",
@@ -441,34 +385,6 @@
               "stateId": null,
               "body": null,
               "stage": true
-            },
-            {
-              "key": "24:1",
-              "at": 1791379440000,
-              "category": "report",
-              "icon": "clippy",
-              "text": "Drafted Late",
-              "lines": [],
-              "detail": null,
-              "shortId": "abc12345",
-              "links": [
-                {
-                  "label": "Open",
-                  "icon": "file",
-                  "title": "D:/drafts/late.md",
-                  "open": {
-                    "type": "openUrl",
-                    "url": "D:/drafts/late.md"
-                  }
-                }
-              ],
-              "tone": null,
-              "reconstructed": false,
-              "refused": null,
-              "stateChange": false,
-              "stateId": null,
-              "body": null,
-              "stage": false
             }
           ]
         },

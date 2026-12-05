@@ -3685,7 +3685,7 @@
         },
         {
           "name": "dev:f",
-          "error": "reports can list done, approval, worktree, playbook, paste, not nope."
+          "error": "reports can list done, approval, worktree, playbook, not nope."
         },
         {
           "name": "dev:g",
@@ -3777,7 +3777,7 @@
       },
       {
         "path": "playbooks.dev:f.reports",
-        "message": "playbooks.dev:f: reports can list done, approval, worktree, playbook, paste, not nope.",
+        "message": "playbooks.dev:f: reports can list done, approval, worktree, playbook, not nope.",
         "scope": "playbook"
       },
       {

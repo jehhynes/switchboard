@@ -20,6 +20,43 @@ describe('Store', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it("drops the withdrawn pastes with every History entry and change about one, keeping the approval's draft and other events (PRD R60)", () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('DROP TABLE IF EXISTS pastes'));
+    expect(version).toBeGreaterThan(0);
+    const path = join(dir, 'drafts.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(ownersSql([1]));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO pastes (workItemId, label, file, reportedAt) VALUES (1, 'Reply', 'reply.md', 1);
+      INSERT INTO approvals (workItemId, prompt, draft) VALUES (1, 'Publish', 'approval.md');
+      INSERT INTO events (id, at, type, actor, ticketId, detail, fact) VALUES
+        (10, 1, 'report', 'session', 1, NULL, '{"type":"report","report":{"kind":"paste"}}'),
+        (11, 2, 'report', 'session', 1, NULL, '{"type":"report","report":{"kind":"approval"}}'),
+        (12, 3, 'report', 'session', 1, '{"kind":"paste","label":"Note"}', NULL),
+        (13, 4, 'reconstructed', 'hub', 1, '{"fact":"paste","label":"Reply"}', NULL),
+        (14, 5, 'poll', 'source', 1, NULL, NULL),
+        (15, 6, 'reconstructed', 'hub', 1, '{"fact":"link","label":"PR"}', NULL),
+        (16, 7, 'report', 'session', 1, '{"kind":"link","label":"PR"}', NULL);
+      INSERT INTO eventChanges (eventId, write, ticketId, change) VALUES
+        (10, 0, 1, '{"type":"paste-added","label":"Reply"}'), (10, 1, 1, '{"type":"link-added","label":"PR"}'), (14, 0, 1, '{"type":"paste-replaced","file":"b.md"}'),
+        (11, 0, 1, '{"type":"link-added","label":"PR"}');
+      INSERT INTO changes (eventId, ticketId, entity, entityId, op, fields) VALUES
+        (12, 1, 'paste', '2', 'insert', '{}'), (12, 1, 'link', '3', 'insert', '{}'), (14, 1, 'paste', '1', 'update', '{}'), (14, 1, 'ticket', '1', 'update', '{}');`);
+    raw.close();
+
+    Store.open(path).close();
+
+    const db = new DatabaseSync(path, { readOnly: true });
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'pastes'").get()).toBeUndefined();
+    expect(db.prepare('SELECT id FROM events WHERE id >= 10 ORDER BY id').all().map((row) => row['id'])).toEqual([11, 14, 15, 16]);
+    expect(db.prepare('SELECT eventId, change FROM eventChanges').all().map((row) => [row['eventId'], row['change']])).toEqual([[11, '{"type":"link-added","label":"PR"}']]);
+    expect(db.prepare('SELECT eventId, entity FROM changes').all().map((row) => [row['eventId'], row['entity']])).toEqual([[14, 'ticket']]);
+    expect(db.prepare('SELECT draft FROM approvals WHERE workItemId = 1').get()?.['draft']).toBe('approval.md');
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+    db.close();
+  });
+
   it('drops the question ledger start date an earlier server stored', () => {
     const path = join(dir, 'questions.db');
     migrated.write(path);
@@ -888,7 +925,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it('keeps version 15 work items with their sessions, triages, pastes and parents, deletes sessionless childless ones done as unassigned, never reuses a deleted ID, and enforces foreign keys after', () => {
+  it('keeps version 15 work items with their sessions, triages and parents, deletes sessionless childless ones done as unassigned, never reuses a deleted ID, and enforces foreign keys after', () => {
     const path = join(dir, 'v15.db');
     const raw = legacyDb(path);
     raw.exec(MIGRATIONS.slice(0, 15).join(';'));
@@ -900,19 +937,16 @@ describe('Store', () => {
     );
     raw.exec("INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'c', 'ended', 1, 1, 1)");
     raw.exec("INSERT INTO triages (ticketId, workItemId, startedAt) VALUES (1, 1, 1), (1, 3, 5), (1, 5, 7)");
-    raw.exec("INSERT INTO pastes (workItemId, label, file, reportedAt) VALUES (1, 'Reply', 'f', 1), (5, 'Reply', 'g', 7)");
     raw.close();
 
     const store = Store.open(path);
 
-    // Item 1 has a session and item 6 a child, so only item 5 is deleted, with its triage and paste.
+    // Item 1 has a session and item 6 a child, so only item 5 is deleted, with its triage.
     expect(store.work.workItemsForTicket(1).map((item) => item.id)).toEqual([1, 2, 3, 4, 6, 7]);
-    expect(store.work.pastesFor(5)).toEqual([]);
     expect(store.work.triagesFor(5)).toEqual([]);
     expect(store.work.workItem(2)).toMatchObject({ status: 'unstarted', createdAt: 3, statusAt: 4, parentId: 1 });
     expect(store.sessions.sessionsFor(1).map((session) => session.id)).toEqual(['s1']);
     expect(store.work.triagesFor(1)).toHaveLength(1);
-    expect(store.work.pastesFor(1)).toHaveLength(1);
 
     store.deleteWorkItem(3);
     expect(store.work.workItem(3)).toBeNull();
@@ -923,7 +957,6 @@ describe('Store', () => {
     store.deleteWorkItem(1);
     expect(store.work.workItem(1)).toBeNull();
     expect(store.sessions.session('s1')).toBeNull();
-    expect(store.work.pastesFor(1)).toEqual([]);
     expect(store.work.workItem(2)?.parentId).toBeNull();
     expect(() => store.sessions.insertSession({ ...kept, id: 's2', workItemId: 99 })).toThrow(/FOREIGN KEY/);
     store.close();
@@ -1091,25 +1124,6 @@ describe('Store', () => {
     store.work.linkWorktree({ ticketId: lower.id, path: '/work/feature', branch: null, linkedBy: 'report' });
 
     expect(store.work.workItemAtWorktree('/work/Feature')).toEqual({ id: upperItem.id, title: 'Upper' });
-  });
-
-  it('keeps one paste per label per work item, replacing its file in place (R60)', () => {
-    const store = migrated.open();
-    const ticket = store.work.insertTicket({ source: 'zoho', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
-    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'support:defect', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
-    const first = store.work.insertWorkItem(item(1));
-    const second = store.work.insertWorkItem(item(2));
-
-    store.work.setPaste({ workItemId: first.id, label: 'Customer reply', file: 'D:/case/draft-reply.md', reportedAt: 1 });
-    store.work.setPaste({ workItemId: first.id, label: 'Private note', file: 'D:/case/private-note.md', reportedAt: 2 });
-    store.work.setPaste({ workItemId: second.id, label: 'Customer reply', file: 'D:/case/other.md', reportedAt: 3 });
-    store.work.setPaste({ workItemId: first.id, label: 'Customer reply', file: 'D:/case/draft-reply-2.md', reportedAt: 4 });
-
-    expect(store.work.pastesFor(first.id)).toEqual([
-      { id: 1, workItemId: first.id, label: 'Customer reply', file: 'D:/case/draft-reply-2.md', reportedAt: 4 },
-      { id: 2, workItemId: first.id, label: 'Private note', file: 'D:/case/private-note.md', reportedAt: 2 },
-    ]);
-    expect(store.work.pastesFor(second.id).map((paste) => paste.file)).toEqual(['D:/case/other.md']);
   });
 
   it("keeps a work item's web page tabs, replaces them whole, reads a malformed closed list as none, and drops them with the work item", () => {
