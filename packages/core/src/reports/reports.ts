@@ -479,23 +479,11 @@ const question = reportTool({
   },
 });
 
-/** Moves the session's ad-hoc work item onto a source's ticket (PRD R83); History shows this line only for one the server refused before the move. */
-const ticket = reportTool({
-  args: [
-    { key: 'url', meta: 'ticket url', type: 'url', kept: true },
-    { key: 'playbook', flag: 'playbook', meta: 'name', type: 'text', optional: true, kept: true },
-  ],
-  offer: 'skill',
-  usage: false,
-  contract: null,
-  history: (detail) => ({ icon: 'issues', text: `Asked to move this work to ${str(detail['url'])}${detail['playbook'] ? ` as ${str(detail['playbook'])}` : ''}` }),
-});
-
 /** The built-in report tools, in the order of the usage text and the contract. */
 export function reportTools(): Registry<ReportTool> {
   const tools = registry<ReportTool>();
 
-  for (const [kind, entry] of Object.entries({ stage, worktree, done, approval, link, claim, playbook, task, question, ticket })) {
+  for (const [kind, entry] of Object.entries({ stage, worktree, done, approval, link, claim, playbook, task, question })) {
     tools.add(kind, entry);
   }
 

@@ -503,22 +503,6 @@ describe('WorkQueries', () => {
     expect(log.changes).toEqual([]);
   });
 
-  it('deletes a bare ticket, and refuses one with a work item, triage, worktree, link or claim, deleting nothing', () => {
-    const work = new WorkQueries(db, recorder());
-    const bare = work.insertTicket(NEW_TICKET);
-    const claim = work.insertTicket({ ...NEW_TICKET, sourceKey: '8', claimKey: 'a1' });
-    const linked = work.insertTicket({ ...NEW_TICKET, sourceKey: '9' });
-
-    work.addLink({ ticketId: linked.id, label: 'PR', target: 'https://example.com/acme/app/pull/8', reportedAt: 3, mentioned: false });
-
-    expect(() => work.deleteBareTicket(claim.id)).toThrow(`Ticket ${claim.id} has a claim.`);
-    expect(() => work.deleteBareTicket(linked.id)).toThrow(`Ticket ${linked.id} has work items, triages, a worktree or links.`);
-    expect(work.ticket(claim.id)).not.toBeNull();
-    expect(work.ticket(linked.id)).not.toBeNull();
-    work.deleteBareTicket(bare.id);
-    expect(work.ticket(bare.id)).toBeNull();
-  });
-
   it("records each ticket write's changes in its columns' order, and only while recording", () => {
     const log = recorder();
     const work = new WorkQueries(db, log);

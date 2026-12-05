@@ -69,14 +69,3 @@ query($owner:String!, $name:String!, $number:Int!){
     }
   }
 }`;
-
-/**
- * One issue's identity, state and project boards, for a ticket report (PRD R83). gh exits 1 when the number is not an issue of the repository.
- */
-export const ISSUE_QUERY = `
-query($owner:String!, $name:String!, $number:Int!){
-  repository(owner:$owner, name:$name){ issue(number:$number){
-    number title url state
-    projectItems(first:100){ pageInfo{ hasNextPage } nodes{ project{ number owner{ ... on Organization{ login } ... on User{ login } } } } }
-  } }
-}`;

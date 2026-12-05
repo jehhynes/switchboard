@@ -1,12 +1,12 @@
 import { isRecord } from '../response.js';
-import type { Anchor, ContextResult, LinkCheck, PolledTicket, PollResult, Source, Ticket, TicketBlocker, TicketLookup } from '@switchboard/core';
+import type { Anchor, ContextResult, LinkCheck, PolledTicket, PollResult, Source, Ticket, TicketBlocker } from '@switchboard/core';
 import { clip } from '@switchboard/core';
 import type { GithubConfig } from '../config.js';
 import { inAssignedStatus } from '../config.js';
 import type { Gh } from '../gh.js';
-import { CONTEXT_QUERY, FIELD_QUERY, ISSUE_QUERY, ISSUES_QUERY, PULL_REQUEST_QUERY } from './queries.js';
+import { CONTEXT_QUERY, FIELD_QUERY, ISSUES_QUERY, PULL_REQUEST_QUERY } from './queries.js';
 import type { Roles, RolesResult } from './roles.js';
-import { NO_ISSUE, readAssigned, readAssignment } from './assignment.js';
+import { readAssigned, readAssignment } from './assignment.js';
 import { keyOf, ownerName, parseKey, refOf } from './keys.js';
 import { boardItem, isProject } from './board.js';
 import { absentOr, checkNodes, isActor, isChecks, nodesOf, ResponseError } from '../response.js';
@@ -295,50 +295,6 @@ export class GithubSource implements Source {
     } catch (error) {
       return { error: error instanceof ResponseError ? error.message : UNEXPECTED };
     }
-  }
-
-  /**
-   * Reads the issue at an issue URL in any repository and spelling of the owner and name: null for any other URL, and for an issue that is not
-   * on the source's board in any status, so another source can answer (PRD R83).
-   */
-  async ticketAt(target: string): Promise<TicketLookup | null> {
-    const issue = this.issueOfUrl(target);
-
-    if (issue === null) {
-      return null;
-    }
-
-    const result = await this.gh(ISSUE_QUERY, { ...ownerName(issue.repo), number: issue.number });
-    const ref = refOf(this.config.repo, issue.repo, issue.number);
-
-    if ('error' in result) {
-      return NO_ISSUE.test(result.error) ? { error: `${ref} is not an issue.` } : result;
-    }
-
-    type Found = { number?: unknown; title?: unknown; url?: unknown; state?: unknown; projectItems?: { pageInfo?: { hasNextPage?: unknown }; nodes?: { project: ProjectRef | null }[] } };
-    const found = (result.json as { data?: { repository?: { issue?: Found | null } } } | null)?.data?.repository?.issue;
-
-    if (typeof found?.number !== 'number' || typeof found.title !== 'string' || typeof found.url !== 'string' || typeof found.state !== 'string') {
-      return { error: UNEXPECTED };
-    }
-
-    if (!Array.isArray(found.projectItems?.nodes)) {
-      return { error: `GitHub returned the project items of ${ref} without their list.` };
-    }
-
-    if (found.projectItems.pageInfo?.hasNextPage !== false) {
-      return { error: 'GitHub returned incomplete project membership.' };
-    }
-
-    if (!found.projectItems.nodes.every((item: unknown) => isRecord(item) && isProject(item.project))) {
-      return { error: `GitHub returned a project item of ${ref} without its project.` };
-    }
-
-    if (!found.projectItems.nodes.some((item) => this.onProject(item.project))) {
-      return null;
-    }
-
-    return { ticket: { sourceKey: keyOf(this.config.repo, issue.repo, found.number), ref, number: String(found.number), repo: issue.repo, title: found.title, url: found.url, open: found.state === 'OPEN' || this.config.includeClosed } };
   }
 
   private async checkPullRequest(ticket: Ticket, id: IssueId, { repo, number }: IssueId): Promise<LinkCheck> {

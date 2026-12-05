@@ -21,7 +21,7 @@ describe('built-in sources (PRD R3, R6, R82)', () => {
     expect(folderKey({ source: 'adhoc', sourceKey: '3', repoRoot: '' })).toBeNull();
     expect(folderKey({ source: 'adhoc', sourceKey: '3' })).toBeNull();
     expect(folderKey({ source: 'schedule', sourceKey: 'nightly', repoRoot: 'D:/git/app' })).toBeNull();
-    // A ticket a ticket report moved is its source's ticket now (PRD R83).
+    // A ticket an earlier server's ticket report moved is its source's ticket now (PRD R83, withdrawn).
     expect(folderKey({ source: 'github', sourceKey: '77', repoRoot: 'D:/git/app' })).toBeNull();
   });
 });

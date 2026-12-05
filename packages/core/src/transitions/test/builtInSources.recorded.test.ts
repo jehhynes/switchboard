@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowEvent } from '../flow.js';
 import type { ScheduleSettings } from '../../settings/settings.js';
-import { Harness, issue, MINUTE, playbooks, settings } from './flowHarness.js';
+import { Harness, MINUTE, playbooks, settings } from './flowHarness.js';
 
-// What prompts, New session, ticket reports and schedules write to the store: tickets, work items, sessions, each event's detail, fact,
-// refusal and changes, and the schedules' state, with each event's refusal and actions (PRD R6, R82, R83, R122).
+// What prompts, New session and schedules write to the store: tickets, work items, sessions, each event's detail, fact, refusal and
+// changes, and the schedules' state, with each event's refusal and actions (PRD R6, R82, R122).
 // Recorded before their transitions left the flow, so each writes the same after.
 
 const OPS = {
@@ -39,18 +39,6 @@ function recordedRun(): { h: Harness; results: unknown[] } {
   send({ type: 'new-session', repoRoot: '' });
   send({ type: 'new-session', repoRoot: 'D:/scratch', model: 'opus', prompt: 'Explain the inbox badge to me' });
   send({ type: 'new-session', repoRoot: 'D:/scratch', provider: 'codex' });
-  const standalone = h.store.sessions.activeSessions().find((session) => session.cwd === 'D:/scratch' && session.provider === 'claude')!.id;
-
-  // Ticket reports (PRD R83): onto a ticket with work, refused; with a playbook of another namespace, refused; onto a bare ticket a poll
-  // stored, which gives way; again after a lost reply; and from the moved ticket to another, refused.
-  h.poll(issue('90'));
-  h.poll();
-  h.poll(issue('91', false));
-  send({ type: 'ticket', sessionId: standalone, source: 'github', sourceKey: '90', ref: '#90', repo: '', title: 'Issue 90', url: 'https://github.com/acme/widgets/issues/90', playbook: null });
-  send({ type: 'ticket', sessionId: standalone, source: 'zoho', sourceKey: '7', ref: '#7', repo: '', title: 'Case 7', url: 'https://desk.example.com/7', playbook: 'dev:question' });
-  send({ type: 'ticket', sessionId: standalone, source: 'github', sourceKey: '91', ref: '#91', number: '91', repo: '', title: 'Issue 91', url: 'https://github.com/acme/widgets/issues/91', playbook: 'dev:question' });
-  send({ type: 'ticket', sessionId: standalone, source: 'github', sourceKey: '91', ref: '#91', number: '91', repo: '', title: 'Issue 91', url: 'https://github.com/acme/widgets/issues/91', playbook: 'dev:question' });
-  send({ type: 'ticket', sessionId: standalone, source: 'github', sourceKey: '92', ref: '#92', repo: '', title: 'Issue 92', url: 'https://github.com/acme/widgets/issues/92', playbook: null });
 
   // Schedules (PRD R82): first seen, Run now for an unknown and a broken one, a due run, Run now while it is open after its playbook's
   // description changed, a time skipped while it is open, a removed schedule, and one added again.
@@ -77,7 +65,6 @@ describe("built-in sources' writes", () => {
     const { h, results } = recordedRun();
     const histories: unknown[] = [];
 
-    // A ticket a ticket report replaced leaves a gap in the IDs.
     for (let id = 1; id <= 20; id++) {
       const history = h.store.ticketHistory(id);
 

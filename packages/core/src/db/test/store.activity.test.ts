@@ -1,5 +1,4 @@
 import { mkdtempSync, rmSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -214,50 +213,6 @@ describe('activity log', () => {
       ['poll', 'polled', ['ticket-added', 'work-item-added']],
       ['triage-failed', 'triage-dropped', ['triage-added']],
     ]);
-  });
-
-  it('deletes with a bare ticket each event the delete leaves with no ticket, and keeps one with a change on another ticket (PRD R83)', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'switchboard-bare-'));
-    migrated.write(join(dir, 'bare.db'));
-
-    const store = Store.open(join(dir, 'bare.db'));
-
-    try {
-      const h = new Harness({ store });
-
-      // The first poll adds both tickets, the second changes only ticket 1, and ticket 1's snooze, with its note, changes ticket 2.
-      h.poll(issue('1', false), issue('2', false));
-      h.poll({ ...issue('1', false), title: 'Renamed' }, issue('2', false));
-      store.transaction(() => {
-        store.beginEvent({ at: T0, type: 'snooze', actor: 'operator', ticketId: 1, workItemId: null, sessionId: null, triageId: null });
-        store.work.updateTicket(2, { title: 'Reported' });
-        store.recordFact({ type: 'snoozed', until: null, comment: 'Waiting on ticket 1' });
-        store.endEvent();
-      });
-
-      const [added, renamed, reported] = history(h).events.map((event) => event.id);
-
-      store.deleteBareTicket(1);
-
-      const raw = new DatabaseSync(join(dir, 'bare.db'), { readOnly: true });
-      const kept = (raw.prepare('SELECT id, ticketId FROM events WHERE id IN (?, ?, ?) ORDER BY id').all(added!, renamed!, reported!) as { id: number; ticketId: number | null }[]).map((row) => ({ ...row }));
-
-      raw.close();
-      // The rename was linked to ticket 1 alone; the snooze stays for ticket 2, naming no ticket, so a ticket that takes ID 1 does not show it,
-      // and without its fact, so ticket 2's History words it by its change, not as a snooze of ticket 2.
-      expect(kept).toEqual([
-        { id: added, ticketId: null },
-        { id: reported, ticketId: null },
-      ]);
-      expect(history(h, 2).events.map((event) => [event.id, changes(event)])).toEqual([
-        [added, ['ticket-added']],
-        [reported, ['title']],
-      ]);
-      expect(history(h, 2).events.at(-1)!.fact).toEqual({ type: 'changed' });
-    } finally {
-      store.close();
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 
   it('records when the log began, and reconstructs the facts older rows still hold on migration', () => {

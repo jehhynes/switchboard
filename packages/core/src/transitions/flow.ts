@@ -34,7 +34,7 @@ import { applySessionReport } from '../reports/reportsStore.js';
 import { applyClaim, releaseUnownedClaims } from './claimStore.js';
 import type { ClaimEvent } from './claimStore.js';
 import type { AdhocEvent, ConversationTitleEvent } from './adhoc.js';
-import { applyConversationTitle, applyMove, applyNewSession } from './adhocStore.js';
+import { applyConversationTitle, applyNewSession } from './adhocStore.js';
 import type { Store } from '../db/store.js';
 import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from './triage.js';
 import type { TriageAction, TriageEvent } from './triage.js';
@@ -253,10 +253,6 @@ class Flow {
         return this.applied(applyItemSession(store, { ...writes, providerRefusal: (provider) => context.providerRefusal(provider), interactiveRefusal: (provider) => context.interactiveRefusal(provider) }, event));
       case 'conversation-title':
         return applyConversationTitle(store.work, event);
-      case 'ticket': {
-        const namespace = (source: string) => context.settings.sources[source]?.namespace ?? '';
-        return this.applied(applyMove(store, { playbooks: context.playbooks, namespace }, event));
-      }
       case 'start':
         return refuseWith(applyStartCommand(store, writes, event));
       case 'approve':

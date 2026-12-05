@@ -11,14 +11,14 @@ import { sessionOpsOf } from './sessionOps.js';
 /** When the source is read again after a done report it lists as assigned; GitHub issue search lags an unassignment by seconds (mechanics M34). */
 export const RECHECK_MS = 30_000;
 
-/** What the session reports, the ticket and claim commands and the contract hook reach. */
+/** What the session reports, the claim command and the contract hook reach. */
 export interface ReportServiceDeps {
   sessions: Pick<SessionQueries, 'session' | 'sessionByNativeId' | 'sessionsFor' | 'doneChecks'>;
   work: Pick<WorkQueries, 'workItem' | 'ticket'>;
   /** The report tools: the reports the server takes, their checks and transitions (PRD R23). */
   reports: Registry<ReportTool>;
   providers: Pick<Registry<Pick<ProviderKind, 'instructions' | 'restore' | 'session'>>, 'get'>;
-  sources: Pick<SourcesService, 'source' | 'read' | 'ticketAt' | 'withAssignment'>;
+  sources: Pick<SourcesService, 'source' | 'read' | 'withAssignment'>;
   starts: Pick<SessionStarts, 'unsettled' | 'reconcile'>;
   git: Git;
   /** Read each time, so a change to `sessions.nodePath` applies to the next contract. */
@@ -33,7 +33,7 @@ export interface ReportServiceDeps {
   log(line: string, level?: LogLevel): void;
 }
 
-/** Session reports, the ticket and claim commands, and the contract a session's hook gets again (PRD R10, R23, R52, R83, R85). */
+/** Session reports, the claim command, and the contract a session's hook gets again (PRD R10, R23, R52, R85). */
 export class ReportService {
   /** Attempt tokens of the done reports with a second read scheduled, so a startup scan and a report do not schedule two. */
   private readonly rechecks = new Set<number>();
@@ -73,54 +73,6 @@ export class ReportService {
     }
 
     return restored?.text ?? null;
-  }
-
-  /**
-   * A ticket report (PRD R83): moves the session's ad-hoc work item onto the ticket at `url`, which an enabled source reads, and answers the
-   * work item's key and the session's report contract, again for a retry. A lookup that fails or takes longer than REPORT_CHECK_MS refuses,
-   * because the move needs the ticket's title and state.
-   */
-  async ticket(sessionId: string, url: string, playbook: string | null, environment: Readonly<Record<string, string>> = {}): Promise<{ key: string; contract: string } | { refused: string }> {
-    const refuse = (refused: string) => {
-      this.refuse(sessionId, { kind: 'ticket', url, playbook }, refused);
-
-      return { refused };
-    };
-    const early = this.callerRefused(sessionId, environment);
-
-    if (early !== null) {
-      return refuse(early);
-    }
-
-    if (this.deps.sessions.session(sessionId) === null) {
-      return refuse(`Unknown session ${sessionId}.`);
-    }
-
-    const found = await this.deps.sources.ticketAt(url);
-
-    if ('error' in found) {
-      return refuse(found.error);
-    }
-
-    const ticket = found.ticket;
-    const later = this.callerRefused(sessionId, environment);
-
-    if (later !== null) {
-      return refuse(later);
-    }
-
-    // A source turned off or reconfigured during the lookup may no longer read the repository the ticket came from.
-    if (this.deps.sources.source(found.source) !== found.reader) {
-      return refuse(`The ${found.source} source changed during the lookup. Send the report again.`);
-    }
-
-    const { refused } = this.deps.send({ type: 'ticket', sessionId, source: found.source, sourceKey: ticket.sourceKey, ref: ticket.ref, ...(ticket.number === undefined ? {} : { number: ticket.number }), repo: ticket.repo, title: ticket.title, url: ticket.url, playbook });
-
-    if (refused !== null) {
-      return { refused };
-    }
-
-    return { key: `${found.source} ${ticket.sourceKey}`, contract: this.sessionContract(this.deps.sessions.session(sessionId)!) };
   }
 
   async claim(sessionId: string, url: string, releaseKey: string | null, environment: Readonly<Record<string, string>> = {}): Promise<{ assignmentKey: string | null } | { refused: string }> {

@@ -167,7 +167,7 @@ export function reportRoute(tools: Registry<ReportTool>): ControlRoute<SessionRe
   };
 }
 
-/** A report a skill runs through its own route, such as `/ticket` (PRD R83): its arguments, the session, and the caller's variables. */
+/** A report a skill runs through its own route, such as `/claim` (PRD R85): its arguments, the session, and the caller's variables. */
 export type SkillReport = Record<string, unknown> & { sessionId: string; environment: CallerEnvironment };
 
 function skillReport(tools: Registry<ReportTool>, kind: string, expected: string): Schema<SkillReport> {
@@ -183,17 +183,6 @@ function skillReport(tools: Registry<ReportTool>, kind: string, expected: string
 
       return input === null ? { error: expected } : { value: { ...input, sessionId: body['sessionId'], environment: environment.value } };
     },
-  };
-}
-
-/** The ticket report (PRD R83), which no report contract or usage text lists: the ticket's work item key and contract; 409 with the refusal. */
-export function ticketRoute(tools: Registry<ReportTool>): ControlRoute<SkillReport, { key: string; contract: string }, 'POST'> {
-  return {
-    method: 'POST',
-    path: '/ticket',
-    input: skillReport(tools, 'ticket', 'Expected {sessionId, url, playbook?}.'),
-    response: objectOf<{ key: string; contract: string }>({ key: stringSchema, contract: stringSchema }),
-    access: token,
   };
 }
 

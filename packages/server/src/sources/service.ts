@@ -9,7 +9,7 @@ import { pollResult } from './poll.js';
 
 /** How many failed polls in a row show a source's error (architecture.md § Web page, List header). */
 export const POLL_FAILURES_SHOWN = 2;
-/** How long a done, link, ticket or claim report waits for the source read that checks it (PRD R10, R52, R83, R85). */
+/** How long a done, link or claim report waits for the source read that checks it (PRD R10, R52, R85). */
 export const REPORT_CHECK_MS = 6_000;
 /** The flow events a source read ends in. */
 export type SourceEvent = Extract<FlowEvent, { type: 'poll' | 'poll-failed' | 'worktree-found' }>;
@@ -110,20 +110,6 @@ export class SourcesService {
     return this.deps.store.enabledSources();
   }
 
-  /** Looks up an open ticket through its owner first, with a deadline for each source (PRD R83). */
-  async ticketAt(url: string) {
-    const { sources, refusal } = this.byOwner(url);
-    if (refusal !== null) return { error: refusal };
-    for (const [name, source] of sources) {
-      const lookup = source.ticketAt === undefined ? null : await Promise.race([source.ticketAt(url).catch((error: unknown) => ({ error: String(error) })), this.deps.sleep(REPORT_CHECK_MS).then(() => ({ error: `${name} did not answer within ${REPORT_CHECK_MS / 1000} seconds.` }))]);
-      if (lookup === null) continue;
-      if ('error' in lookup) return { error: lookup.error };
-      if (!lookup.ticket.open) return { error: `${lookup.ticket.ref} is closed.` };
-      return { source: name, reader: source, ticket: lookup.ticket };
-    }
-    return { error: `No enabled source has ${url} on its board.` };
-  }
-
   /** Reads an assignment and applies it before the next read of that source, refusing a changed source (PRD R85). */
   async withAssignment<T>(url: string, apply: (name: string, lookup: Exclude<AssignmentLookup, { error: string }>) => T): Promise<{ value: T } | { error: string }> {
     const { sources, owner, refusal } = this.byOwner(url);
@@ -204,7 +190,7 @@ export class SourcesService {
   }
 
   /**
-   * The enabled sources, the one that already stores a ticket at `url` first, so an issue on two boards stays with it (PRD R44, R83, R85), or
+   * The enabled sources, the one that already stores a ticket at `url` first, so an issue on two boards stays with it (PRD R44, R85), or
    * why none may answer: the owner is configured but off, and another source would store the issue a second time.
    */
   private byOwner(url: string): { sources: [string, Source][]; owner: string | undefined; refusal: string | null } {

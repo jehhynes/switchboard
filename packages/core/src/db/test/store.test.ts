@@ -608,22 +608,14 @@ describe('Store', () => {
     reopened.close();
   });
 
-  it('lists ad-hoc keys with the moved ones, and deletes a ticket only when nothing is on it (PRD R83)', () => {
+  it('lists ad-hoc keys with the ones an earlier server moved to a source', () => {
     const store = migrated.open();
     const ticket = { ref: '', sourceId: null, title: 'T', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' };
-    const bare = store.work.insertTicket({ ...ticket, source: 'github', sourceKey: '115' });
-    const held = store.work.insertTicket({ ...ticket, source: 'github', sourceKey: '116' });
 
     store.work.insertTicket({ ...ticket, source: 'adhoc', sourceKey: '2' });
     store.work.insertTicket({ ...ticket, source: 'github', sourceKey: '117', adhocKey: '5' });
-    store.work.addLink({ ticketId: held.id, label: 'Issue', target: 'https://github.com/o/r/issues/1', reportedAt: 1, mentioned: false });
 
     expect(store.work.adhocKeys().sort()).toEqual(['2', '5']);
-    expect(() => store.deleteBareTicket(held.id)).toThrow('Ticket 2 has work items, triages, a worktree or links.');
-    expect(store.work.ticket(held.id)).not.toBeNull();
-
-    store.deleteBareTicket(bare.id);
-    expect(store.work.ticket(bare.id)).toBeNull();
     store.close();
   });
 

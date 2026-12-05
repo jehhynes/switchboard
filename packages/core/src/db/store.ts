@@ -1448,19 +1448,6 @@ export class Store {
     return Number(this.#db.prepare(sql).run(values).lastInsertRowid);
   }
 
-  /**
-   * Deletes a ticket that has no work item, triage, worktree or link, with its activity, such as one a poll stored before a ticket report
-   * moved an ad-hoc ticket to the same key (PRD R83).
-   */
-  deleteBareTicket(id: number): void {
-    this.work.deleteBareTicket(id);
-    this.#deleteActivity('ticketId = :id', 'ticketId = :id', { id });
-    // An event kept for another ticket's change no longer names this one, whose ID a new ticket can take, and its fact, which words what it did
-    // to this one, gives way to `CHANGED`, so the other ticket's History words it by its change there.
-    this.#db.prepare('UPDATE events SET ticketId = NULL, fact = ? WHERE ticketId = ?').run(loggedDetail(CHANGED), id);
-    this.#db.prepare('DELETE FROM historyRevisions WHERE ticketId = ?').run(id);
-  }
-
   /** Deletes a work item with its triages, sessions, comments and activity, so History does not show it (PRD R10, R120); its children keep no parent. */
   deleteWorkItem(id: number): void {
     this.#bump(this.work.workItem(id)?.ticketId ?? null);

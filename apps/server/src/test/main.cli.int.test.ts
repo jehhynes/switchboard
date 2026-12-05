@@ -9,13 +9,13 @@ import { home, useTestHome, start, startWith } from './serverProcess.js';
 useTestHome();
 
 describe('server entry point', () => {
-  it('prints the report usage text it printed before the report registry, and the ticket and claim commands their own line', async () => {
-    const usage = JSON.parse(readFileSync(new URL('../../../../packages/core/src/reports/test/fixtures/reportUsage.json', import.meta.url), 'utf8')) as { all: string; claim: string; ticket: string };
+  it('prints the report usage text it printed before the report registry, claim its own line, and the withdrawn ticket report the general usage', async () => {
+    const usage = JSON.parse(readFileSync(new URL('../../../../packages/core/src/reports/test/fixtures/reportUsage.json', import.meta.url), 'utf8')) as { all: string; claim: string };
 
     expect(await start('report', 'blocked', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.all });
     expect(await start('report', 'stage', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.all });
     expect(await start('report', 'claim', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.claim });
-    expect(await start('report', 'ticket', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.ticket });
+    expect(await start('report', 'ticket', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.all });
   });
 
   it('sends claim and release through the CLI and prints the returned key', async () => {

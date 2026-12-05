@@ -11,7 +11,7 @@ import { linkKindRegistry } from '@switchboard/core/linkKinds';
 import { githubLinkKinds } from '@switchboard/github/links';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { ATTACH_TIMEOUT_MS, BUILT_IN_ACTIONS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, claimBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody, workActionRegistry } from '@switchboard/server';
+import { ATTACH_TIMEOUT_MS, BUILT_IN_ACTIONS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, claimBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@switchboard/server';
 
 declare const __SWITCHBOARD_VERSION__: string | undefined;
 
@@ -88,36 +88,6 @@ function flag(argv: readonly string[], name: string): string | null {
   return match.includes('=') ? match.slice(match.indexOf('=') + 1) : '';
 }
 
-/**
- * Moves the session's ad-hoc work item onto a source's ticket and prints its key and the session's report contract (PRD R83). The usage text
- * does not name it, so only a skill the operator invokes runs it. Exit codes as for a report.
- */
-async function ticket(home: string, argv: readonly string[]): Promise<number> {
-  const body = ticketBody(argv, REPORT_TOOLS);
-
-  if (body === null) {
-    process.stderr.write(`Usage: ${usageLine('ticket', REPORT_TOOLS.get('ticket')!)}\n`);
-    return 1;
-  }
-
-  const reply = await postCommand(home, '/ticket', { ...body, environment: callerEnvironment() }, REPORT_TIMEOUT_MS);
-
-  if (reply === null) {
-    process.stderr.write(`${noServer(home)}; run the command again, which answers the contract of a work item it moved.\n`);
-    return 2;
-  }
-
-  if (reply.status !== 200) {
-    process.stderr.write(`Refused: ${reply.error ?? `status ${reply.status}`}\n`);
-    return reply.status === 400 ? 1 : 3;
-  }
-
-  const { key, contract } = reply.body as { key: string; contract: string };
-
-  process.stdout.write(`Moved to ${key}. Follow this report contract from now on, in place of any earlier one.\n\n${contract}\n`);
-  return 0;
-}
-
 /** Exit codes: 0 recorded, 1 usage, 2 no server, 3 refused (architecture.md § Session reports). */
 async function report(home: string, argv: readonly string[]): Promise<number> {
   if (argv[0] === 'claim') {
@@ -131,9 +101,6 @@ async function report(home: string, argv: readonly string[]): Promise<number> {
     if (reply.status !== 200) { process.stderr.write(`Refused: ${reply.error ?? reply.status}\n`); return reply.status === 400 ? 1 : 3; }
     process.stdout.write(`${JSON.stringify(reply.body)}\n`);
     return 0;
-  }
-  if (argv[0] === 'ticket') {
-    return ticket(home, argv);
   }
 
   const body = reportBody(argv, gitBashRoot(process.env), REPORT_TOOLS);

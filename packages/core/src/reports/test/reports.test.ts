@@ -41,12 +41,11 @@ describe('the report tools (target-architecture.md § 5.4)', () => {
     }
   });
 
-  it('give the usage text the CLI printed before the registry with the playbook report added, and the lines of the ticket and claim commands', () => {
-    const usage = fixture<{ all: string; claim: string; ticket: string }>('reportUsage.json');
+  it('give the usage text the CLI printed before the registry with the playbook report added, and the line of the claim command', () => {
+    const usage = fixture<{ all: string; claim: string }>('reportUsage.json');
 
     expect(reportUsage(tools)).toBe(usage.all);
     expect(`Usage: ${usageLine('claim', tools.get('claim')!)}\n`).toBe(usage.claim);
-    expect(`Usage: ${usageLine('ticket', tools.get('ticket')!)}\n`).toBe(usage.ticket);
   });
 
   it("list a playbook's report options in the editor's order", () => {

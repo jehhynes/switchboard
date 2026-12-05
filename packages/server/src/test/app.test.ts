@@ -16,7 +16,7 @@ import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
 import type { Snapshot } from '../read-model/snapshot.js';
-import { gitBashRoot, claimBody, reportBody, ticketBody } from '../sessions/report.js';
+import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import { BUILT_IN_PROVIDERS } from './providers.js';
@@ -111,14 +111,9 @@ describe('parseReport and reportBody', () => {
     }
   });
 
-  it('reads a ticket report with or without a playbook, and refuses one without a session, an http(s) URL or a playbook value (PRD R83)', () => {
-    expect(ticketBody(['ticket', 's1', 'https://github.com/o/r/issues/115'])).toEqual({ sessionId: 's1', url: 'https://github.com/o/r/issues/115', playbook: null });
-    expect(ticketBody(['ticket', 's1', 'https://github.com/o/r/issues/115', '--playbook', 'dev:develop'])).toEqual({ sessionId: 's1', url: 'https://github.com/o/r/issues/115', playbook: 'dev:develop' });
-    expect(ticketBody(['ticket', 's1', 'https://github.com/o/r/issues/115', '--playbook=dev:develop'])).toMatchObject({ playbook: 'dev:develop' });
-
-    for (const argv of [['ticket'], ['ticket', '--playbook', 'x'], ['ticket', 's1'], ['ticket', 's1', 'github.com/o/r/issues/1'], ['ticket', 's1', 'https://github.com/o/r/issues/1', '--playbook'], ['ticket', 's1', 'https://github.com/o/r/issues/1', '--playbook='], ['ticket', 's1', 'https://github.com/o/r/issues/1', '--playbook', ''], ['stage', 's1', 'https://x']]) {
-      expect(ticketBody(argv)).toBeNull();
-    }
+  it('refuses a ticket report, which the server no longer takes (PRD R83, withdrawn)', () => {
+    expect(reportBody(['ticket', 's1', 'https://github.com/o/r/issues/115'])).toBeNull();
+    expect(reportBody(['ticket', 's1', 'https://github.com/o/r/issues/115', '--playbook', 'dev:develop'])).toBeNull();
   });
 
   it("reads a Codex session's question, ignores the choices an earlier contract passed, and refuses one without text", () => {
@@ -358,7 +353,6 @@ describe('createServerApp', () => {
     expect(paused.busy).toEqual([]);
     await expect(routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).rejects.toThrow(Paused);
     await expect(routeOf(app, '/claim')({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
-    await expect(routeOf(app, '/ticket')({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
     paused.resume();
 
     expect(await routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
@@ -506,24 +500,17 @@ describe('createServerApp', () => {
 
     expect(existsSync(join(temp.home, '.switchboard', 'window-queue.json'))).toBe(false);
   });
-  it("answers a held session's contract after a compaction, and refuses a bad ticket body before any lookup and a URL no enabled source has (PRD R23, R83)", async () => {
+  it("answers a held session's contract after a compaction, and serves no ticket route (PRD R23, R83)", async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
-    const copy = (nativeSessionId: unknown) => ({ CLAUDE_CODE_SESSION_ID: nativeSessionId });
     const native = `${runningSession(app, 'D:/git/widgets')}-native`;
 
     expect(await routeOf(app, '/contract')({ nativeSessionId: native })).toEqual({ status: 200, body: { contract: expect.stringContaining('Report to Switchboard with these commands:') } });
 
-    // The ticket route (PRD R83): a bad body is refused before any lookup, and a URL no enabled source has is refused by the runtime.
-    for (const body of [{ url: 'https://github.com/o/r/issues/1' }, { sessionId: 's1' }, { sessionId: 's1', url: 'github.com/o/r/issues/1' }, { sessionId: 's1', url: 'https://x', playbook: 3 }, { sessionId: 's1', url: 'https://x', playbook: '' }]) {
-      expect(await routeOf(app, '/ticket')(body)).toEqual({ status: 400, body: { error: 'Expected {sessionId, url, playbook?}.', code: 'invalid-input' } });
-    }
-
-    const sessionId = app.runtime.snapshot().workItems[0]!.sessions[0]!.id;
-
-    expect(await routeOf(app, '/ticket')({ sessionId, url: 'https://github.com/o/r/issues/1', environment: copy(native) })).toEqual({ status: 409, body: { error: 'No enabled source has https://github.com/o/r/issues/1 on its board.' } });
+    // The ticket report is withdrawn (PRD R83), so no route takes it.
+    expect(app.routes.find((one) => one.route.path === '/ticket')).toBeUndefined();
   });
 
   it('claims and releases an assignment through the HTTP route, refusing bad requests', async () => {

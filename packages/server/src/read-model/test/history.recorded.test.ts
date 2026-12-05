@@ -13,6 +13,7 @@ import { historyView } from '../history.js';
 import type { HistoryView } from '../history.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
+import { moveByEarlierServer } from './snapshotFixtures.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -324,15 +325,13 @@ function sessionRun(): Run {
   return run;
 }
 
-/** Ad-hoc work moved to a ticket and a move refused, a standalone session, a found worktree, and a poll's ticket changes (PRD R6, R83, R90, R122). */
+/** Ad-hoc work an earlier server moved to a ticket, a standalone session, a found worktree, and a poll's ticket changes (PRD R6, R83, R90, R122). */
 function adhocRun(): Run {
   const run = new Run();
 
   run.send({ type: 'adhoc', prompt: 'Fix the badge\nIt counts twice.', repoRoot: 'D:/git/app', start: true });
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
-  run.send({ type: 'ticket', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Inbox badge', url: ISSUE.url, playbook: 'dev:fix' });
-  run.send({ type: 'ticket', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Inbox badge', url: ISSUE.url, playbook: 'dev:fix' });
-  run.send({ type: 'ticket', sessionId: 's1', source: 'github', sourceKey: '78', ref: '#78', repo: '', title: 'Other', url: ticket('78').url, playbook: null });
+  moveByEarlierServer(run.store, run.now, 's1', { source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Inbox badge', url: ISSUE.url, playbook: 'dev:fix' });
   run.send({ type: 'worktree-found', source: 'github', sourceKey: '77', path: 'D:/git/app.worktrees/badge', branch: 'badge' });
   run.send({ type: 'poll', source: 'github', tickets: [{ ...ISSUE, title: 'Inbox badge counts twice', blockers: [{ ref: '#5', url: ticket('5').url, title: 'Counter' }] }] });
   run.send({ type: 'poll', source: 'github', tickets: [{ ...ISSUE, title: 'Inbox badge counts twice' }] });
@@ -682,8 +681,6 @@ describe('History of recorded runs', () => {
     ]);
     expect(facts(sessionRun(), 3)).toEqual(['poll: polled', 'delete: deleted']);
     expect(facts(sessionRun(), 4).slice(-2)).toEqual(['mark-done: marked-done', 'start: started']);
-    // A ticket report records whether it moved the work, and a refused one what it asked.
-    expect(facts(adhocRun(), 1).slice(0, 6)).toEqual(['adhoc: adhoc-created', 'session-started: session-started', 'ticket: ticket-reported', 'ticket: ticket-reported', 'ticket: ticket-reported', 'worktree-found: worktree-found']);
     expect(facts(adhocRun(), 2)).toEqual(['new-session: session-opened', 'session-started: session-started']);
     expect(facts(adhocRun(), 3)).toEqual(['claim: claim-reported', 'claim: claim-reported']);
     // A schedule's first sighting, and the work the tick started, are worded from their changes.

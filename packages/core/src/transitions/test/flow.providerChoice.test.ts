@@ -37,14 +37,14 @@ describe('session provider choice', () => {
     h.store.close();
   });
 
-  it('starts a playbook taken over from a chosen Codex work item in the provider its options were checked against', () => {
+  it('starts a playbook set on a chosen Codex work item in the provider its options were checked against', () => {
     const h = new Harness({
       settings: settings({ sessions: { provider: 'claude' } }),
       playbooks: playbooks([], { 'dev:review': { description: 'Review', template: 'Review.', permissionMode: 'acceptEdits', model: 'claude-sonnet-5' } }),
     });
     h.started(h.act({ type: 'adhoc', prompt: 'Implement', repoRoot: 'D:/git/widgets', start: true, provider: 'codex' })[0]);
     expect(h.store.sessions.session('s1')?.provider).toBe('codex');
-    h.act({ type: 'ticket', sessionId: 's1', source: 'github', sourceKey: '1', ref: '#1', repo: '', title: 'Issue', url: 'https://github.com/acme/widgets/issues/1', playbook: 'dev:review' });
+    h.store.work.updateWorkItem(1, { playbook: 'dev:review' });
     h.act({ type: 'report', sessionId: 's1', report: { kind: 'approval', prompt: 'Publish', summary: 'Ready', report: null } });
     h.act({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     expect(h.item(1)).toMatchObject({ playbook: 'dev:review', provider: 'codex' });

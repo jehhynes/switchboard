@@ -61,7 +61,7 @@ export interface WorkItemView extends WorkItem {
   returned: number;
   /** The ticket of the work item whose session reported this one as a task (PRD R68). */
   parent: Ticket | null;
-  /** The ad-hoc work item a ticket report moved onto this ticket: its first work item, because an ad-hoc ticket has one (PRD R83). */
+  /** The ad-hoc work item an earlier server moved onto this ticket: its first work item, because an ad-hoc ticket has one (PRD R83, withdrawn). */
   moved: boolean;
   /** The playbook's `approvalSends`: Approve sends the work (PRD R27). */
   approvalSends: boolean;

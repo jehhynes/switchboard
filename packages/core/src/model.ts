@@ -62,7 +62,7 @@ export interface Ticket {
    * repositories, and for the source's default repository until a poll fills it.
    */
   repo: string;
-  /** The ad-hoc key of a ticket a ticket report moved to a source (PRD R83), so the key is not used again and the item window keeps its name. */
+  /** The ad-hoc key of a ticket an earlier server moved to a source (PRD R83, withdrawn), so the key is not used again and the item window keeps its name. */
   adhocKey: string | null;
   /** The open issues the source lists as blocking this ticket, from the last complete poll that saw it (PRD R90). */
   blockers: TicketBlocker[];

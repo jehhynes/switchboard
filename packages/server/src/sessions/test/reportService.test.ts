@@ -39,7 +39,6 @@ function reporting(ops: SessionOps = {}) {
     sources: {
       source: (name) => (name === 'github' ? ({} as never) : undefined),
       read: () => reads.shift() ?? Promise.resolve(null),
-      ticketAt: async () => ({ error: 'unused' }),
       withAssignment: async () => ({ error: 'unused' }),
     },
     starts: { unsettled: () => false, reconcile: async () => [] },

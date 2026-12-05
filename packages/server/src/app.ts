@@ -31,7 +31,7 @@ import { PageScopes } from './access/pageScopes.js';
 import { tailscaleIdentity } from './access/tailscale.js';
 import { readLog } from './log/serverLog.js';
 import { serverLogRoute } from './log/serverLogRoute.js';
-import { ATTACH, CONTRACT, claimRoute, HOLDER_LIST, HOLDER_OPEN, HOLDER_RESTART_CONTROL, HOLDER_STOP, reportRoute, ticketRoute } from './routes/controlRoutes.js';
+import { ATTACH, CONTRACT, claimRoute, HOLDER_LIST, HOLDER_OPEN, HOLDER_RESTART_CONTROL, HOLDER_STOP, reportRoute } from './routes/controlRoutes.js';
 import { labelSessions } from './log/logLabels.js';
 import { listedRow, pageHeader, pageList } from './read-model/readModel.js';
 import { PageAccess, type RemoteAccess } from './access/pageAccess.js';
@@ -726,7 +726,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     // The list read whole, and the server's and the holder's logs (architecture.md § Server log), each for the page's sign-in alone.
     handleRoute(PAGE_LIST, async () => ({ status: 200, body: { groups: conversation.pageList() } })),
     serverLogRoute((lines, name) => readLog(switchboardFolder, name, lines)),
-    // Sessions' reports, the contract hook, and the ticket and claim commands (PRD R23, R83, R85), each refused while the server
+    // Sessions' reports, the contract hook, and the claim command (PRD R23, R85), each refused while the server
     // pauses for a restart; a report the server cannot read is recorded refused for the session it names.
     handleRoute(
       reportRoute(deps.reports),
@@ -755,7 +755,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
       return contract === null ? { status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } } : { status: 200, body: { contract } };
     }),
-    handleRoute(ticketRoute(deps.reports), async (report) => refusedOr(await activity.run(REPORTING, () => runtime.reports.ticket(report.sessionId, report['url'] as string, report['playbook'] as string | null, report.environment)))),
     handleRoute(claimRoute(deps.reports), async (report) => refusedOr(await activity.run(REPORTING, () => runtime.reports.claim(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.environment)))),
     // The attach client of a Code Mode session (PRD R95).
     handleRoute(ATTACH, async ({ sessionId }) => {
@@ -871,7 +870,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   };
 }
 
-/** What a session report, claim or ticket report is, as a restart onto a new build names it while it waits. */
+/** What a session report or claim is, as a restart onto a new build names it while it waits. */
 const REPORTING = 'a session report is being handled';
 
 /** A report command's answer: its result, or 409 with the refusal. */

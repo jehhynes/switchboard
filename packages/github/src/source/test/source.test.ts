@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { parseGithubConfig } from '../../config.js';
 import type { GithubConfig } from '../../config.js';
 import type { Gh, GhResult } from '../../gh.js';
-import { CONTEXT_QUERY, FIELD_QUERY, ISSUE_QUERY, ISSUES_QUERY, PULL_REQUEST_QUERY } from '../queries.js';
+import { CONTEXT_QUERY, FIELD_QUERY, ISSUES_QUERY, PULL_REQUEST_QUERY } from '../queries.js';
 import { ASSIGNMENT_QUERY } from '../assignment.js';
 import { GithubSource } from '../source.js';
 
@@ -789,69 +789,6 @@ describe('GithubSource.keyOfBranch', () => {
 
   it("keys a branch in another repository's clone to that repository's issue, so 63-fix there never links issue 63 in the default repository (PRD R25)", () => {
     expect(new GithubSource(config(), fakeGh()).keyOfBranch('63-fix', 'acme/widgets-dashboard')).toBe('acme/widgets-dashboard#63');
-  });
-});
-
-describe('GithubSource.ticketAt', () => {
-  type Board = { number: number; owner: { login: string } };
-  const ON_BOARD: Board[] = [{ number: 3, owner: { login: 'Acme' } }];
-  const answer = (state: string, url = 'https://github.com/acme/widgets/issues/115', boards: Board[] = ON_BOARD, more = false): GhResult => ({
-    json: { data: { repository: { issue: { number: 115, title: 'Snapshot wrapper', url, state, projectItems: { pageInfo: { hasNextPage: more }, nodes: boards.map((project) => ({ project })) } } } } },
-  });
-
-  it('reads an issue on the board in any repository and spelling, keyed by its repository, and reports whether it is open (PRD R83)', async () => {
-    const dashboard = 'https://github.com/acme/widgets-dashboard/issues/115';
-    const gh = fakeGh(answer('OPEN'), answer('CLOSED'), answer('OPEN', dashboard));
-    const source = new GithubSource(config(), gh);
-
-    expect(await source.ticketAt('https://github.com/Acme/Widgets/issues/115/')).toEqual({ ticket: { sourceKey: '115', ref: '#115', number: '115', repo: 'acme/widgets', title: 'Snapshot wrapper', url: 'https://github.com/acme/widgets/issues/115', open: true } });
-    expect(gh).toHaveBeenCalledWith(ISSUE_QUERY, { owner: 'acme', name: 'widgets', number: 115 });
-    expect(await source.ticketAt('https://github.com/acme/widgets/issues/115#issuecomment-1')).toMatchObject({ ticket: { open: false } });
-    expect(await source.ticketAt('https://github.com/Acme/Widgets-Dashboard/issues/115')).toEqual({
-      ticket: { sourceKey: 'acme/widgets-dashboard#115', ref: 'acme/widgets-dashboard#115', number: '115', repo: 'acme/widgets-dashboard', title: 'Snapshot wrapper', url: dashboard, open: true },
-    });
-    expect(gh).toHaveBeenLastCalledWith(ISSUE_QUERY, { owner: 'acme', name: 'widgets-dashboard', number: 115 });
-  });
-
-  it('reports a closed issue as open with includeClosed, so a session can move onto it (PRD R44, R83)', async () => {
-    expect(await new GithubSource(config({ includeClosed: true }), fakeGh(answer('CLOSED'))).ticketAt('https://github.com/acme/widgets/issues/115')).toMatchObject({ ticket: { open: true } });
-  });
-
-  it("answers null for an issue on another board or none, whatever its status, so another source can answer, and errors on incomplete membership", async () => {
-    const source = new GithubSource(config(), fakeGh(answer('OPEN', undefined, [{ number: 1, owner: { login: 'work-login' } }]), answer('OPEN', undefined, []), answer('OPEN', undefined, [], true)));
-
-    expect(await source.ticketAt('https://github.com/acme/widgets/issues/115')).toBeNull();
-    expect(await source.ticketAt('https://github.com/acme/widgets/issues/115')).toBeNull();
-    expect(await source.ticketAt('https://github.com/acme/widgets/issues/115')).toEqual({ error: 'GitHub returned incomplete project membership.' });
-  });
-
-  it('answers null without a read for a pull request or another site', async () => {
-    const source = new GithubSource(config(), fakeGh());
-
-    for (const url of ['https://github.com/acme/widgets/pull/115', 'https://example.com/acme/widgets/issues/115', 'not a url']) {
-      expect(await source.ticketAt(url)).toBeNull();
-    }
-  });
-
-  it('names a number the repository has no issue for, passes other gh errors through, and fails a malformed response', async () => {
-    const source = new GithubSource(config(), fakeGh({ error: 'gh: Could not resolve to an Issue with the number of 9.' }, { error: 'GitHub did not answer within 30 seconds.' }, { json: { data: { repository: { issue: null } } } }));
-
-    expect(await source.ticketAt('https://github.com/acme/widgets-dashboard/issues/9')).toEqual({ error: 'acme/widgets-dashboard#9 is not an issue.' });
-    expect(await source.ticketAt('https://github.com/acme/widgets/issues/9')).toEqual({ error: 'GitHub did not answer within 30 seconds.' });
-    expect(await source.ticketAt('https://github.com/acme/widgets/issues/9')).toEqual({ error: 'GitHub returned an unexpected response.' });
-  });
-});
-
-describe('GithubSource.ticketAt with a malformed read', () => {
-  it('fails a read whose project items lack their list or a project, and answers null for a project the token cannot see', async () => {
-    const answer = (nodes: unknown[]): GhResult => ({ json: { data: { repository: { issue: { number: 115, title: 'T', url: 'https://github.com/acme/app/issues/115', state: 'OPEN', projectItems: { pageInfo: { hasNextPage: false }, nodes } } } } } });
-    const source = new GithubSource(config(), fakeGh(answer([{ project: { number: 3 } }]), answer([null]), answer([{ project: null }]), answer(undefined as unknown as unknown[])));
-    const error = { error: 'GitHub returned a project item of acme/app#115 without its project.' };
-
-    expect(await source.ticketAt('https://github.com/acme/app/issues/115')).toEqual(error);
-    expect(await source.ticketAt('https://github.com/acme/app/issues/115')).toEqual(error);
-    expect(await source.ticketAt('https://github.com/acme/app/issues/115')).toBeNull();
-    expect(await source.ticketAt('https://github.com/acme/app/issues/115')).toEqual({ error: 'GitHub returned the project items of acme/app#115 without their list.' });
   });
 });
 

@@ -20,8 +20,6 @@ export interface BuiltInSource {
   originLabels: boolean;
   /** Whether a standalone session's ticket takes its title from the session's conversation (PRD R122). */
   conversationTitles: boolean;
-  /** Whether a ticket report can move its work item to a source's ticket (PRD R83). */
-  movesToTicket: boolean;
   /** What Delete says makes the ticket's next work item, or null when nothing does (PRD R120). */
   nextWorkItem: string | null;
   /** Whether its tickets' work items are runs that settings' schedules make, which repeat by design (PRD R82). */
@@ -31,14 +29,13 @@ export interface BuiltInSource {
 }
 
 const BUILT_IN: readonly BuiltInSource[] = [
-  { name: ADHOC_SOURCE, sourcesEntry: 'adhoc-root', folderKeys: true, originLabels: true, conversationTitles: true, movesToTicket: true, nextWorkItem: null, scheduledRuns: false, fixedPlaybook: false },
+  { name: ADHOC_SOURCE, sourcesEntry: 'adhoc-root', folderKeys: true, originLabels: true, conversationTitles: true, nextWorkItem: null, scheduledRuns: false, fixedPlaybook: false },
   {
     name: SCHEDULE_SOURCE,
     sourcesEntry: { refused: 'schedules are set under schedules.' },
     folderKeys: false,
     originLabels: false,
     conversationTitles: false,
-    movesToTicket: false,
     nextWorkItem: 'Its schedule makes the next work item at its next time or Run now.',
     scheduledRuns: true,
     fixedPlaybook: true,
@@ -54,7 +51,7 @@ export function builtInSource(source: string): BuiltInSource | null {
   return BY_NAME.get(source) ?? null;
 }
 
-/** The ad-hoc ticket with key `sourceKey`, as History and a workspace file name it after a ticket report moved its work away (PRD R83). */
+/** The ad-hoc ticket with key `sourceKey`, as History and a workspace file name it after an earlier server moved its work to a source. */
 export function adhocIdentity(sourceKey: string, repoRoot = ''): { source: string; sourceKey: string; repoRoot: string } {
   return { source: ADHOC_SOURCE, sourceKey, repoRoot };
 }

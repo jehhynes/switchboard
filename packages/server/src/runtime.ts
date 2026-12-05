@@ -75,7 +75,7 @@ export class Runtime {
   readonly sources: SourcesService;
   /** Applies events to the flow and runs the actions they decide. */
   readonly flow: FlowRunner;
-  /** Session reports, the ticket and claim commands and the contract hook. */
+  /** Session reports, the claim command and the contract hook. */
   readonly reports: ReportService;
   /** The providers' rosters and hook markers, read into the flow. */
   readonly roster: Roster;

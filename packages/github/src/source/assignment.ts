@@ -36,7 +36,7 @@ interface AssignmentIssue {
 }
 
 /** gh's stderr for an issue number the repository does not have, or that is a pull request. */
-export const NO_ISSUE = /Could not resolve to an Issue/;
+const NO_ISSUE = /Could not resolve to an Issue/;
 
 type IssueRead = { issue: AssignmentIssue | null; names: string[]; assigned: boolean; onBoard: boolean } | { error: string };
 

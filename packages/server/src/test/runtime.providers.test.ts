@@ -19,21 +19,19 @@ import { questionCardOpen } from '../flow/flowRunner.js';
 import { repoKeysOf } from '../read-model/snapshot.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { RECHECK_MS } from '../sessions/reportService.js';
-import { REPORT_CHECK_MS } from '../sources/service.js';
 import { triageText } from '../triage/triageRunner.js';
 import { BUILT_IN_PROVIDERS } from './providers.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
-import { T0, home, playbook, claudeCopy, writeMarker, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner, readMarkersOf } from './runtimeFixtures.js';
+import { T0, home, playbook, writeMarker, PLAYBOOKS, config, ok, fail, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner, readMarkersOf } from './runtimeFixtures.js';
 import { SERVICE_PROVIDERS } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { claudeService } from './claudeService.js';
 import { isHeld } from '@switchboard/claude';
-import { heldRecord } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
 
 describe('focus (PRD R79)', () => {
@@ -152,131 +150,6 @@ describe('activity since the earlier work item (PRD R80)', () => {
     }
   });
 });
-
-describe('ticket reports (PRD R83)', () => {
-  const NATIVE = 's1-native';
-  const URL = 'https://github.com/o/r/issues/115';
-  const found = (open = true) => ({ ticket: { sourceKey: '115', ref: '#115', number: '115', repo: '', title: 'Snapshot wrapper', url: URL, open } });
-
-  /** An ad-hoc work item in D:/git/widgets whose held Claude session s1 runs. */
-  async function adhoc(harness = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() })) {
-    harness.runtime.flow.send({ type: 'adhoc', prompt: 'Explore snapshots', repoRoot: 'D:/git/widgets', start: true });
-    await harness.activity.settled();
-    expect(harness.store.sessions.session('s1')).toMatchObject({ nativeSessionId: NATIVE, providerRecord: heldRecord(true) });
-
-    return harness;
-  }
-
-  it('asks each enabled source until one has the issue on its board, refuses when none has, and treats a failed read as a refusal (PRD R83)', async () => {
-    const cfg = config({ codeMode: true });
-    cfg.settings.sources['personal'] = { ...cfg.settings.sources['github']! };
-    const personal = new FakeSource();
-    const { runtime, source, store } = await adhoc(setup(cfg, () => T0, { codeMode: fakeRunner() }, undefined, { personal }));
-    const asked: string[] = [];
-    source.ticketAt = async () => (asked.push('github'), null);
-    personal.ticketAt = async () => (asked.push('personal'), { ticket: { ...found().ticket, sourceKey: 'o/r#115', ref: 'o/r#115', repo: 'o/r' } });
-
-    expect(await runtime.reports.ticket('s1', URL, null, claudeCopy(NATIVE))).toMatchObject({ key: 'personal o/r#115' });
-    expect(asked).toEqual(['github', 'personal']);
-    expect(store.work.ticket(1)).toMatchObject({ source: 'personal', sourceKey: 'o/r#115', repo: 'o/r' });
-
-    personal.ticketAt = async () => null;
-    expect(await runtime.reports.ticket('s1', 'https://github.com/o/r/issues/9', null, claudeCopy(NATIVE))).toEqual({ refused: 'No enabled source has https://github.com/o/r/issues/9 on its board.' });
-
-    // The owner of a stored issue answers for it; while it is off, no other source may store the issue again.
-    expect(runtime.sources.setEnabled('personal', false)).toBeNull();
-    source.ticketAt = async () => found();
-    expect(await runtime.reports.ticket('s1', URL.toUpperCase().replace('HTTPS://GITHUB.COM', 'https://github.com'), null, claudeCopy(NATIVE))).toEqual({ refused: `${URL.toUpperCase().replace('HTTPS://GITHUB.COM', 'https://github.com')} belongs to personal, which is off. Turn it on in the header.` });
-    expect(await runtime.reports.claim('s1', URL, null, claudeCopy(NATIVE))).toEqual({ refused: `${URL} belongs to personal, which is off. Turn it on in the header.` });
-    expect(runtime.sources.setEnabled('personal', true)).toBeNull();
-    source.ticketAt = async () => ({ error: 'offline' });
-    expect(await runtime.reports.ticket('s1', 'https://github.com/o/r/issues/9', null, claudeCopy(NATIVE))).toEqual({ refused: 'offline' });
-  });
-
-  it("moves an ad-hoc session's work item onto the issue and answers its key and the playbook's contract, again for a retry and after compaction", async () => {
-    const { runtime, activity, source, store } = await adhoc();
-    const urls: string[] = [];
-    source.ticketAt = async (url) => {
-      urls.push(url);
-      return found();
-    };
-
-    const result = await runtime.reports.ticket('s1', URL, 'dev:develop', claudeCopy(NATIVE));
-
-    expect(result).toEqual({ key: 'github 115', contract: expect.stringMatching(/^Report to Switchboard with these commands:\n/) });
-    const { contract } = result as { contract: string };
-    expect(contract).toContain('report approval s1 ');
-    expect(runtime.reports.contract(NATIVE)?.startsWith(`${contract}\n\n`)).toBe(true);
-    expect(urls).toEqual([URL]);
-    expect(store.work.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', number: '115', title: 'Snapshot wrapper', url: URL, assigned: false, adhocKey: '1' });
-    expect(runtime.snapshot().workItems).toMatchObject([{ playbook: 'dev:develop', status: 'running', moved: true, ticket: { source: 'github', sourceKey: '115' } }]);
-    expect(await runtime.reports.ticket('s1', URL, 'dev:develop', claudeCopy(NATIVE))).toEqual(result);
-
-    // Once the work is done, the issue's return to scope makes a work item of its own, which was not moved.
-    runtime.flow.send({ type: 'mark-done', workItemId: 1 });
-    expect(runtime.snapshot().workItems.map((item) => [item.id, item.reopenable])).toEqual([[1, true]]);
-    source.result = { tickets: [{ ...issue('115'), url: URL }] };
-    await runtime.sources.poll('github');
-    await activity.settled();
-    // Only the ticket's latest work item, once done, can be reopened (PRD R86).
-    expect(runtime.snapshot().workItems.map((item) => [item.id, item.moved, item.reopenable])).toEqual([
-      [2, false, false],
-      [1, true, false],
-    ]);
-  });
-
-  it('refuses a URL no enabled source has, a closed issue, a failed or late lookup, an unknown session and another copy, and logs each refusal', async () => {
-    const { runtime, source, store, late } = await adhoc();
-    const refused = async (url = URL, native: string | null = NATIVE, sessionId = 's1') => ((await runtime.reports.ticket(sessionId, url, null, native === null ? {} : claudeCopy(native))) as { refused: string }).refused;
-
-    expect(await refused()).toBe(`No enabled source has ${URL} on its board.`);
-    source.ticketAt = async () => null;
-    expect(await refused()).toBe(`No enabled source has ${URL} on its board.`);
-    source.ticketAt = async () => found(false);
-    expect(await refused()).toBe('#115 is closed.');
-    source.ticketAt = async () => ({ error: 'Issue #115 was not found in o/r.' });
-    expect(await refused()).toBe('Issue #115 was not found in o/r.');
-    source.ticketAt = async () => {
-      throw new Error('boom');
-    };
-    expect(await refused()).toBe('Error: boom');
-    source.ticketAt = () => new Promise(() => {});
-    const pending = refused();
-    late.resolve();
-    expect(await pending).toBe(`github did not answer within ${REPORT_CHECK_MS / 1000} seconds.`);
-    expect(await refused(URL, null, 's9')).toBe('Unknown session s9.');
-
-    source.ticketAt = async () => found();
-    expect(await refused(URL, 'old-copy')).toBe('Session old-copy is not the session Switchboard started, so the report was not recorded.');
-    // A roster read follows an ID change of the held process while the lookup runs (mechanics M73).
-    source.ticketAt = async () => {
-      store.sessions.updateSession('s1', { nativeSessionId: 'cleared-copy', shortId: 'cleared-' });
-      return found();
-    };
-    expect(await refused()).toBe('Session s1-nativ is not the session Switchboard started, so the report was not recorded.');
-    store.sessions.updateSession('s1', { nativeSessionId: NATIVE, shortId: 's1-short' });
-    // The operator turns the source off while the lookup runs.
-    source.ticketAt = async () => {
-      runtime.sources.setEnabled('github', false);
-      return found();
-    };
-    expect(await refused()).toBe('The github source changed during the lookup. Send the report again.');
-
-    expect(store.work.ticket(1)).toMatchObject({ source: 'adhoc', sourceKey: '1', adhocKey: null });
-    expect(store.ticketHistory(1)!.events.filter((event) => event.refused !== null).map((event) => [event.fact, event.refused])).toEqual([
-      [{ type: 'report', report: { kind: 'ticket', url: URL } }, `No enabled source has ${URL} on its board.`],
-      [{ type: 'report', report: { kind: 'ticket', url: URL } }, `No enabled source has ${URL} on its board.`],
-      [{ type: 'report', report: { kind: 'ticket', url: URL } }, '#115 is closed.'],
-      [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'Issue #115 was not found in o/r.'],
-      [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'Error: boom'],
-      [{ type: 'report', report: { kind: 'ticket', url: URL } }, `github did not answer within ${REPORT_CHECK_MS / 1000} seconds.`],
-      [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'Session old-copy is not the session Switchboard started, so the report was not recorded.'],
-      [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'Session s1-nativ is not the session Switchboard started, so the report was not recorded.'],
-      [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'The github source changed during the lookup. Send the report again.'],
-    ]);
-  });
-});
-
 
 describe('Codex app-server resume (PRD R107)', () => {
   async function stopped(cfg = config({ provider: 'codex' })) {

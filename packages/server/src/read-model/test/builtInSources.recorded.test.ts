@@ -9,7 +9,7 @@ import { historyView } from '../history.js';
 import { pageList, readModel } from '../readModel.js';
 import { buildSnapshot } from '../snapshot.js';
 import { windowOf } from '../../access/workspaces.js';
-import { inputs } from './snapshotFixtures.js';
+import { inputs, moveByEarlierServer } from './snapshotFixtures.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
@@ -79,10 +79,11 @@ function recordedRun(): Run {
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'aaa11111' });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'task', prompt: 'Fix the flaky test\nIn store.test.ts', repo: null, title: null } });
   run.send({ type: 'delete', workItemId: 1 });
-  // A typed prompt that starts at once, moved by its session's ticket report onto a GitHub ticket with a playbook (PRD R6, R83); it holds the slot.
+  // A typed prompt that starts at once, moved by an earlier server's ticket report onto a GitHub ticket with a playbook (PRD R6, R83,
+  // withdrawn); it holds the slot.
   run.send({ type: 'adhoc', prompt: 'Fix the badge\nIt counts twice.', repoRoot: 'D:/git/app', start: true });
   run.send({ type: 'session-started', sessionId: 's2', nativeSessionId: 'native-2', shortId: 'bbb22222' });
-  run.send({ type: 'ticket', sessionId: 's2', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Inbox badge counts twice', url: 'https://example.com/acme/app/issues/77', playbook: 'dev:fix' });
+  moveByEarlierServer(run.store, run.now, 's2', { source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Inbox badge counts twice', url: 'https://example.com/acme/app/issues/77', playbook: 'dev:fix' });
   // Schedules (PRD R82): first seen, a run that comes due, starts and reports done, a time skipped while that run is open, Run now for each, the
   // second waiting for a free slot, a changed schedule and a removed one.
   run.send({ type: 'tick' });

@@ -1058,7 +1058,7 @@ export function historyView(history: TicketHistory, now: number, providers: Hist
 
   const waiting = waitingTimes(history, builder, now);
   const sections: Section[] = history.workItems.map((item) => {
-    // A moved ticket's ad-hoc work item is its first, because an ad-hoc ticket has one (PRD R83).
+    // A moved ticket's ad-hoc work item is its first, because an ad-hoc ticket has one (PRD R83, withdrawn).
     const playbook = item.playbook ?? (builtInSource(ticket.source)?.originLabels === true || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? ADHOC_SECTIONS[adhocLabel(item, ticket)] : 'No playbook yet');
     const facts = [`Created ${timeText(item.createdAt, now)}`];
 

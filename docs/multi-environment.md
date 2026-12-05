@@ -85,14 +85,14 @@ What only the managing environment does:
 - **Schedule runs (R82).** A schedule's rule that it skips while a run is open needs one environment to hold its runs.
 - **Starting work without the operator.**
 
-A prompt (R6) and New session (R122) run in the environment and project the operator chooses when creating them. A registered session (R81) stays in the environment it was registered in, with a project the operator names. None of the three has a source ticket, so none sends a notice until a ticket report (R83) gives it one.
+A prompt (R6) and New session (R122) run in the environment and project the operator chooses when creating them. A registered session (R81) stays in the environment it was registered in, with a project the operator names. None of the three has a source ticket, so none sends a notice.
 
 ### The link between servers
 
 Servers exchange only what the design cannot do without. Today that is one message.
 
 - **The notice is a claim from another environment.** prd.md's R85 lets a session claim another ticket's current assignment, so that no duplicate work is made for it. The notice is the same claim, sent by an environment in place of a session, with the same effects and refusals.
-- **When it is sent.** An environment that does not manage a project sends it when it creates a work item for a ticket of that project: when the operator starts the ticket there, and when a session creates the ticket and reports it (R83).
+- **When it is sent.** An environment that does not manage a project sends it when it creates a work item for a ticket of that project: when the operator starts the ticket there.
 - **What it holds.** The project's key, the source, the ticket's identity and the assignment it is for, as the source identifies that assignment. The managing environment takes the sender from the sign-in, never from the message.
 - **What the managing environment does with it.** While the ticket's assignment stays the one named, it makes no duplicate work for it and removes a duplicate work item that has never had a session. It refuses the notice when its own open work item for the ticket has had a session or has a start in flight; both work items then show, each with its environment, and the operator ends one. A notice for an assignment that is no longer the ticket's current one changes nothing.
 - **Where a ticket was last worked** is kept apart from that: the managing environment remembers, per ticket, the last environment a notice named, and uses it only to choose a default and to hold an automatic start ([Where a work item runs](#where-a-work-item-runs)).
@@ -193,7 +193,7 @@ The managing environment may later hand work to other environments without the o
 | The page carries facts between servers | It works only while a page is open, and each added duty makes the page a coordinator. |
 | A channel on which one server instructs another | Each new need becomes a new command. Records an environment writes or reads keep every decision in the environment that acts on it. |
 | A notice that names only the ticket and hides the managing environment's work item | A late notice would hide a later assignment's work, and one arriving after an automatic start would hide a running session. |
-| Reading the one ticket by its URL (`ticketAt`) to start it elsewhere | That read gives no assigned state and no blockers. |
+| Reading the one ticket by its URL to start it elsewhere | That read gives no assigned state and no blockers. |
 | An environment that does not manage a project runs the ordinary poll and keeps only its own tickets | Every environment would read the whole board at each interval on the operator's one source sign-in, and each thing a poll does, from arrivals to the pool, would need its own filter. |
 | A marker on the ticket in its source | Switchboard never writes to sources, and each source would need its own marker. |
 | The managing state kept in each environment's store | Nothing then prevents two managing environments or none, and no environment knows where the managing one is. |

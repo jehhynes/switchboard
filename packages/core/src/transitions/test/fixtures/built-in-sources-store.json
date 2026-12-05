@@ -59,31 +59,6 @@
       ]
     },
     {
-      "event": "ticket",
-      "refused": "Switchboard already has github 90.",
-      "actions": []
-    },
-    {
-      "event": "ticket",
-      "refused": "dev:question is not a task playbook in the support namespace.",
-      "actions": []
-    },
-    {
-      "event": "ticket",
-      "refused": null,
-      "actions": []
-    },
-    {
-      "event": "ticket",
-      "refused": null,
-      "actions": []
-    },
-    {
-      "event": "ticket",
-      "refused": "Only an ad-hoc work item can move to a ticket.",
-      "actions": []
-    },
-    {
       "event": "tick",
       "refused": null,
       "actions": []
@@ -409,22 +384,22 @@
     {
       "ticket": {
         "id": 3,
-        "source": "github",
-        "sourceKey": "91",
+        "source": "adhoc",
+        "sourceKey": "3",
         "sourceId": null,
-        "title": "Issue 91",
-        "url": "https://github.com/acme/widgets/issues/91",
-        "assigned": false,
+        "title": "Explain the inbox badge to me",
+        "url": "",
+        "assigned": true,
         "lastPolledAt": null,
         "repoRoot": "D:/scratch",
         "pool": false,
         "sortAt": null,
         "snoozed": false,
-        "ref": "#91",
-        "number": "91",
+        "ref": "#3",
+        "number": "",
         "arrivedAt": 1792073160000,
         "snoozedUntil": null,
-        "adhocKey": "3",
+        "adhocKey": null,
         "claimKey": null,
         "snoozeComment": null,
         "blockers": [],
@@ -434,7 +409,7 @@
         {
           "id": 3,
           "ticketId": 3,
-          "playbook": "dev:question",
+          "playbook": null,
           "status": "running",
           "warning": null,
           "error": null,
@@ -455,7 +430,7 @@
           "lastProviderName": null,
           "model": "opus",
           "prompted": true,
-          "prompt": null,
+          "prompt": "Explain the inbox badge to me",
           "sessions": [
             {
               "id": "s2",
@@ -572,197 +547,6 @@
               }
             ]
           ],
-          "logged": []
-        },
-        {
-          "id": 9,
-          "at": 1792073280000,
-          "type": "ticket",
-          "actor": "session",
-          "ticketId": 3,
-          "workItemId": 3,
-          "sessionId": "s2",
-          "detail": null,
-          "refused": "Switchboard already has github 90.",
-          "fact": {
-            "type": "ticket-reported",
-            "source": "github",
-            "sourceKey": "90",
-            "playbook": null,
-            "from": null
-          },
-          "changes": [],
-          "logged": []
-        },
-        {
-          "id": 10,
-          "at": 1792073340000,
-          "type": "ticket",
-          "actor": "session",
-          "ticketId": 3,
-          "workItemId": 3,
-          "sessionId": "s2",
-          "detail": null,
-          "refused": "dev:question is not a task playbook in the support namespace.",
-          "fact": {
-            "type": "ticket-reported",
-            "source": "zoho",
-            "sourceKey": "7",
-            "playbook": "dev:question",
-            "from": null
-          },
-          "changes": [],
-          "logged": []
-        },
-        {
-          "id": 11,
-          "at": 1792073400000,
-          "type": "ticket",
-          "actor": "session",
-          "ticketId": 3,
-          "workItemId": 3,
-          "sessionId": "s2",
-          "detail": null,
-          "refused": null,
-          "fact": {
-            "type": "ticket-reported",
-            "source": "github",
-            "sourceKey": "91",
-            "playbook": "dev:question",
-            "from": {
-              "sourceKey": "3",
-              "repoRoot": "D:/scratch"
-            }
-          },
-          "changes": [
-            [
-              {
-                "ticketId": 3,
-                "workItemId": null,
-                "sessionId": null,
-                "type": "field",
-                "entity": "ticket",
-                "field": "source",
-                "from": "adhoc",
-                "to": "github"
-              },
-              {
-                "ticketId": 3,
-                "workItemId": null,
-                "sessionId": null,
-                "type": "field",
-                "entity": "ticket",
-                "field": "sourceKey",
-                "from": "3",
-                "to": "91"
-              },
-              {
-                "ticketId": 3,
-                "workItemId": null,
-                "sessionId": null,
-                "type": "title",
-                "from": "Explain the inbox badge to me",
-                "to": "Issue 91"
-              },
-              {
-                "ticketId": 3,
-                "workItemId": null,
-                "sessionId": null,
-                "type": "field",
-                "entity": "ticket",
-                "field": "url",
-                "from": "",
-                "to": "https://github.com/acme/widgets/issues/91"
-              },
-              {
-                "ticketId": 3,
-                "workItemId": null,
-                "sessionId": null,
-                "type": "assigned",
-                "assigned": false
-              },
-              {
-                "ticketId": 3,
-                "workItemId": null,
-                "sessionId": null,
-                "type": "field",
-                "entity": "ticket",
-                "field": "ref",
-                "from": "#3",
-                "to": "#91"
-              },
-              {
-                "ticketId": 3,
-                "workItemId": null,
-                "sessionId": null,
-                "type": "field",
-                "entity": "ticket",
-                "field": "adhocKey",
-                "from": null,
-                "to": "3"
-              },
-              {
-                "ticketId": 3,
-                "workItemId": null,
-                "sessionId": null,
-                "type": "field",
-                "entity": "ticket",
-                "field": "number",
-                "from": "",
-                "to": "91"
-              }
-            ],
-            [
-              {
-                "ticketId": 3,
-                "workItemId": 3,
-                "sessionId": null,
-                "type": "playbook",
-                "from": null,
-                "to": "dev:question"
-              }
-            ]
-          ],
-          "logged": []
-        },
-        {
-          "id": 12,
-          "at": 1792073460000,
-          "type": "ticket",
-          "actor": "session",
-          "ticketId": 3,
-          "workItemId": 3,
-          "sessionId": "s2",
-          "detail": null,
-          "refused": null,
-          "fact": {
-            "type": "ticket-reported",
-            "source": "github",
-            "sourceKey": "91",
-            "playbook": "dev:question",
-            "from": null
-          },
-          "changes": [],
-          "logged": []
-        },
-        {
-          "id": 13,
-          "at": 1792073520000,
-          "type": "ticket",
-          "actor": "session",
-          "ticketId": 3,
-          "workItemId": 3,
-          "sessionId": "s2",
-          "detail": null,
-          "refused": "Only an ad-hoc work item can move to a ticket.",
-          "fact": {
-            "type": "ticket-reported",
-            "source": "github",
-            "sourceKey": "92",
-            "playbook": null,
-            "from": null
-          },
-          "changes": [],
           "logged": []
         }
       ],
@@ -923,167 +707,6 @@
     {
       "ticket": {
         "id": 5,
-        "source": "github",
-        "sourceKey": "90",
-        "sourceId": null,
-        "title": "Issue 90",
-        "url": "https://github.com/acme/widgets/issues/90",
-        "assigned": false,
-        "lastPolledAt": 1792073280000,
-        "repoRoot": "",
-        "pool": false,
-        "sortAt": null,
-        "snoozed": false,
-        "ref": "#90",
-        "number": "",
-        "arrivedAt": 1792073280000,
-        "snoozedUntil": null,
-        "adhocKey": null,
-        "claimKey": null,
-        "snoozeComment": null,
-        "blockers": [],
-        "repo": ""
-      },
-      "workItems": [
-        {
-          "id": 5,
-          "ticketId": 5,
-          "playbook": null,
-          "status": "triaging",
-          "warning": null,
-          "error": null,
-          "unassignedAt": 1792073280000,
-          "queuedAt": null,
-          "createdAt": 1792073280000,
-          "doneAt": null,
-          "doneReason": null,
-          "statusAt": 1792073280000,
-          "runStartedAt": 1792073280000,
-          "arrivedAt": null,
-          "parentId": null,
-          "readyAt": null,
-          "guidance": null,
-          "provider": null,
-          "interactive": false,
-          "titleOrigin": null,
-          "lastProviderName": null,
-          "model": null,
-          "prompted": false,
-          "prompt": null,
-          "sessions": [],
-          "triages": [
-            {
-              "id": 1,
-              "ticketId": 5,
-              "workItemId": 5,
-              "playbook": null,
-              "model": null,
-              "startedAt": 1792073280000,
-              "endedAt": null,
-              "error": null,
-              "immediacy": null,
-              "severity": null,
-              "focus": null
-            }
-          ],
-          "states": []
-        }
-      ],
-      "poolTriages": [],
-      "worktree": null,
-      "links": [],
-      "events": [
-        {
-          "id": 6,
-          "at": 1792073280000,
-          "type": "poll",
-          "actor": "source",
-          "ticketId": null,
-          "workItemId": null,
-          "sessionId": null,
-          "detail": null,
-          "refused": null,
-          "fact": {
-            "type": "polled",
-            "source": "github"
-          },
-          "changes": [
-            [
-              {
-                "ticketId": 5,
-                "workItemId": null,
-                "sessionId": null,
-                "type": "ticket-added",
-                "assigned": true,
-                "pool": false,
-                "blockers": []
-              }
-            ],
-            [
-              {
-                "ticketId": 5,
-                "workItemId": 5,
-                "sessionId": null,
-                "type": "work-item-added",
-                "status": "triaging",
-                "playbook": null
-              }
-            ],
-            [
-              {
-                "ticketId": 5,
-                "workItemId": 5,
-                "sessionId": null,
-                "type": "triage-added",
-                "triageId": 1
-              }
-            ]
-          ],
-          "logged": []
-        },
-        {
-          "id": 7,
-          "at": 1792073280000,
-          "type": "poll",
-          "actor": "source",
-          "ticketId": null,
-          "workItemId": null,
-          "sessionId": null,
-          "detail": null,
-          "refused": null,
-          "fact": {
-            "type": "polled",
-            "source": "github"
-          },
-          "changes": [
-            [
-              {
-                "ticketId": 5,
-                "workItemId": null,
-                "sessionId": null,
-                "type": "assigned",
-                "assigned": false
-              }
-            ],
-            [
-              {
-                "ticketId": 5,
-                "workItemId": 5,
-                "sessionId": null,
-                "type": "unassigned",
-                "unassigned": true
-              }
-            ]
-          ],
-          "logged": []
-        }
-      ],
-      "recordedSince": null,
-      "revision": null
-    },
-    {
-      "ticket": {
-        "id": 6,
         "source": "schedule",
         "sourceKey": "cleanup",
         "sourceId": null,
@@ -1107,8 +730,8 @@
       },
       "workItems": [
         {
-          "id": 8,
-          "ticketId": 6,
+          "id": 7,
+          "ticketId": 5,
           "playbook": "ops:cleanup",
           "status": "queued",
           "warning": null,
@@ -1141,8 +764,8 @@
       "links": [],
       "events": [
         {
-          "id": 14,
-          "at": 1792073580000,
+          "id": 6,
+          "at": 1792073280000,
           "type": "schedule",
           "actor": "server",
           "ticketId": null,
@@ -1156,7 +779,7 @@
           "changes": [
             [
               {
-                "ticketId": 6,
+                "ticketId": 5,
                 "workItemId": null,
                 "sessionId": null,
                 "type": "ticket-added",
@@ -1169,11 +792,11 @@
           "logged": []
         },
         {
-          "id": 19,
+          "id": 11,
           "at": 1792166400000,
           "type": "schedule",
           "actor": "server",
-          "ticketId": 6,
+          "ticketId": 5,
           "workItemId": null,
           "sessionId": null,
           "detail": null,
@@ -1186,8 +809,8 @@
           "changes": [
             [
               {
-                "ticketId": 6,
-                "workItemId": 8,
+                "ticketId": 5,
+                "workItemId": 7,
                 "sessionId": null,
                 "type": "work-item-added",
                 "status": "queued",
@@ -1198,11 +821,11 @@
           "logged": []
         },
         {
-          "id": 20,
+          "id": 12,
           "at": 1792166460000,
           "type": "run-schedule",
           "actor": "operator",
-          "ticketId": 6,
+          "ticketId": 5,
           "workItemId": null,
           "sessionId": null,
           "detail": null,
@@ -1213,7 +836,7 @@
           "changes": [
             [
               {
-                "ticketId": 6,
+                "ticketId": 5,
                 "workItemId": null,
                 "sessionId": null,
                 "type": "title",
@@ -1225,11 +848,11 @@
           "logged": []
         },
         {
-          "id": 21,
+          "id": 13,
           "at": 1792771200000,
           "type": "schedule",
           "actor": "server",
-          "ticketId": 6,
+          "ticketId": 5,
           "workItemId": null,
           "sessionId": null,
           "detail": null,
@@ -1243,11 +866,11 @@
           "logged": []
         },
         {
-          "id": 24,
+          "id": 16,
           "at": 1792771260000,
           "type": "schedule",
           "actor": "server",
-          "ticketId": 6,
+          "ticketId": 5,
           "workItemId": null,
           "sessionId": null,
           "detail": null,
@@ -1259,7 +882,7 @@
           "changes": [
             [
               {
-                "ticketId": 6,
+                "ticketId": 5,
                 "workItemId": null,
                 "sessionId": null,
                 "type": "field",
@@ -1273,11 +896,11 @@
           "logged": []
         },
         {
-          "id": 25,
+          "id": 17,
           "at": 1792771320000,
           "type": "schedule",
           "actor": "server",
-          "ticketId": 6,
+          "ticketId": 5,
           "workItemId": null,
           "sessionId": null,
           "detail": null,
@@ -1289,7 +912,7 @@
           "changes": [
             [
               {
-                "ticketId": 6,
+                "ticketId": 5,
                 "workItemId": null,
                 "sessionId": null,
                 "type": "field",
@@ -1308,7 +931,7 @@
     },
     {
       "ticket": {
-        "id": 7,
+        "id": 6,
         "source": "schedule",
         "sourceKey": "review",
         "sourceId": null,
@@ -1322,7 +945,7 @@
         "snoozed": false,
         "ref": "review",
         "number": "",
-        "arrivedAt": 1792073760000,
+        "arrivedAt": 1792073460000,
         "snoozedUntil": null,
         "adhocKey": null,
         "claimKey": null,
@@ -1332,19 +955,19 @@
       },
       "workItems": [
         {
-          "id": 7,
-          "ticketId": 7,
+          "id": 6,
+          "ticketId": 6,
           "playbook": "ops:review",
           "status": "queued",
           "warning": null,
           "error": null,
           "unassignedAt": null,
-          "queuedAt": 1792073760000,
-          "createdAt": 1792073760000,
+          "queuedAt": 1792073460000,
+          "createdAt": 1792073460000,
           "doneAt": null,
           "doneReason": null,
-          "statusAt": 1792073760000,
-          "runStartedAt": 1792073760000,
+          "statusAt": 1792073460000,
+          "runStartedAt": 1792073460000,
           "arrivedAt": null,
           "parentId": null,
           "readyAt": null,
@@ -1366,8 +989,8 @@
       "links": [],
       "events": [
         {
-          "id": 15,
-          "at": 1792073580000,
+          "id": 7,
+          "at": 1792073280000,
           "type": "schedule",
           "actor": "server",
           "ticketId": null,
@@ -1381,7 +1004,7 @@
           "changes": [
             [
               {
-                "ticketId": 7,
+                "ticketId": 6,
                 "workItemId": null,
                 "sessionId": null,
                 "type": "ticket-added",
@@ -1394,11 +1017,11 @@
           "logged": []
         },
         {
-          "id": 18,
-          "at": 1792073760000,
+          "id": 10,
+          "at": 1792073460000,
           "type": "run-schedule",
           "actor": "operator",
-          "ticketId": 7,
+          "ticketId": 6,
           "workItemId": null,
           "sessionId": null,
           "detail": null,
@@ -1409,8 +1032,8 @@
           "changes": [
             [
               {
-                "ticketId": 7,
-                "workItemId": 7,
+                "ticketId": 6,
+                "workItemId": 6,
                 "sessionId": null,
                 "type": "work-item-added",
                 "status": "queued",
@@ -1421,11 +1044,11 @@
           "logged": []
         },
         {
-          "id": 23,
+          "id": 15,
           "at": 1792771260000,
           "type": "schedule",
           "actor": "server",
-          "ticketId": 7,
+          "ticketId": 6,
           "workItemId": null,
           "sessionId": null,
           "detail": null,
@@ -1437,11 +1060,11 @@
           "logged": []
         },
         {
-          "id": 26,
+          "id": 18,
           "at": 1792771320000,
           "type": "schedule",
           "actor": "server",
-          "ticketId": 7,
+          "ticketId": 6,
           "workItemId": null,
           "sessionId": null,
           "detail": null,
@@ -1459,7 +1082,7 @@
     },
     {
       "ticket": {
-        "id": 8,
+        "id": 7,
         "source": "schedule",
         "sourceKey": "broken",
         "sourceId": null,
@@ -1473,7 +1096,7 @@
         "snoozed": false,
         "ref": "broken",
         "number": "",
-        "arrivedAt": 1792073700000,
+        "arrivedAt": 1792073400000,
         "snoozedUntil": null,
         "adhocKey": null,
         "claimKey": null,
@@ -1483,18 +1106,18 @@
       },
       "workItems": [
         {
-          "id": 6,
-          "ticketId": 8,
+          "id": 5,
+          "ticketId": 7,
           "playbook": "ops:missing",
           "status": "failed",
           "warning": null,
           "error": "Playbook ops:missing is not loaded.",
           "unassignedAt": null,
           "queuedAt": null,
-          "createdAt": 1792073700000,
+          "createdAt": 1792073400000,
           "doneAt": null,
           "doneReason": null,
-          "statusAt": 1792073700000,
+          "statusAt": 1792073400000,
           "runStartedAt": null,
           "arrivedAt": null,
           "parentId": null,
@@ -1517,8 +1140,8 @@
       "links": [],
       "events": [
         {
-          "id": 16,
-          "at": 1792073580000,
+          "id": 8,
+          "at": 1792073280000,
           "type": "schedule",
           "actor": "server",
           "ticketId": null,
@@ -1532,7 +1155,7 @@
           "changes": [
             [
               {
-                "ticketId": 8,
+                "ticketId": 7,
                 "workItemId": null,
                 "sessionId": null,
                 "type": "ticket-added",
@@ -1545,11 +1168,11 @@
           "logged": []
         },
         {
-          "id": 17,
-          "at": 1792073700000,
+          "id": 9,
+          "at": 1792073400000,
           "type": "run-schedule",
           "actor": "operator",
-          "ticketId": 8,
+          "ticketId": 7,
           "workItemId": null,
           "sessionId": null,
           "detail": null,
@@ -1560,8 +1183,8 @@
           "changes": [
             [
               {
-                "ticketId": 8,
-                "workItemId": 6,
+                "ticketId": 7,
+                "workItemId": 5,
                 "sessionId": null,
                 "type": "work-item-added",
                 "status": "failed",
@@ -1572,11 +1195,11 @@
           "logged": []
         },
         {
-          "id": 22,
+          "id": 14,
           "at": 1792771260000,
           "type": "schedule",
           "actor": "server",
-          "ticketId": 8,
+          "ticketId": 7,
           "workItemId": null,
           "sessionId": null,
           "detail": null,

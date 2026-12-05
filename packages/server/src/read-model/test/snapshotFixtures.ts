@@ -52,3 +52,37 @@ export const until = async (test: () => boolean): Promise<void> => {
   }
 };
 
+
+/** The ticket an earlier server's ticket report moved a session's ad-hoc work item onto (PRD R83, withdrawn). */
+interface EarlierMove {
+  source: string;
+  sourceKey: string;
+  ref: string;
+  number?: string;
+  repo: string;
+  title: string;
+  url: string;
+  playbook: string | null;
+}
+
+/**
+ * Stores what an earlier server's ticket report stored when it moved the session's ad-hoc work item onto a source's ticket in place: the
+ * ticket's new identity out of the assigned state, its ad-hoc key, the playbook it named, and the event with its fact (PRD R83, withdrawn).
+ */
+export function moveByEarlierServer(store: Store, at: number, sessionId: string, move: EarlierMove): void {
+  const session = store.sessions.session(sessionId)!;
+  const item = store.work.workItem(session.workItemId)!;
+  const ticket = store.work.ticket(item.ticketId)!;
+
+  store.transaction(() => {
+    store.beginEvent({ at, type: 'ticket', actor: 'session', ticketId: ticket.id, workItemId: item.id, sessionId, triageId: null }, { logWithoutChanges: true });
+    store.work.updateTicket(ticket.id, { source: move.source, sourceKey: move.sourceKey, ref: move.ref, number: move.number ?? '', repo: move.repo, sourceId: null, title: move.title, url: move.url, assigned: false, pool: false, adhocKey: ticket.sourceKey });
+
+    if (move.playbook !== null) {
+      store.work.updateWorkItem(item.id, { playbook: move.playbook });
+    }
+
+    store.recordFact({ type: 'ticket-reported', source: move.source, sourceKey: move.sourceKey, playbook: move.playbook, from: { sourceKey: ticket.sourceKey, repoRoot: ticket.repoRoot } });
+    store.endEvent();
+  });
+}

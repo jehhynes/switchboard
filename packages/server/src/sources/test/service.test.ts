@@ -228,9 +228,14 @@ describe('SourcesService', () => {
 
     expect(events).toMatchObject([{ type: 'poll', tickets: [issue('8')] }, { type: 'poll', tickets: [issue('8')] }]);
     expect(logs).toEqual(['github: u/7 belongs to personal, so github leaves it out.']);
-    personal.ticketAt = async () => ({ error: 'The owner is unavailable.' });
-    source.ticketAt = async () => { throw new Error('must read the owner first'); };
-    expect(await service.ticketAt('u/7')).toEqual({ error: 'The owner is unavailable.' });
+    personal.assignmentAt = async () => ({ error: 'The owner is unavailable.' });
+    source.assignmentAt = async () => { throw new Error('must read the owner first'); };
+    expect(await service.withAssignment('u/7', () => 'applied')).toEqual({ error: 'The owner is unavailable.' });
+
+    // While the owner is off, no other source may answer for its issue (PRD R85).
+    source.assignmentAt = async () => ({ ticket: { sourceKey: '7', ref: '#7', number: '7', repo: '', title: 'Issue 7', url: 'u/7', open: true }, assignmentKey: null, assigned: false });
+    expect(service.setEnabled('personal', false)).toBeNull();
+    expect(await service.withAssignment('u/7', () => 'applied')).toEqual({ error: 'u/7 belongs to personal, which is off. Turn it on in the header.' });
   });
 
   it('drops a read that finishes after its source is turned off', async () => {

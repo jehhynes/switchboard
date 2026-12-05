@@ -130,7 +130,7 @@ Making a provider or code host loadable later means adding it to the loader; the
 
 | Record | Change from today |
 |---|---|
-| Ticket | Comes from a source: a polling source's ticket (source name and key), or one of the built-in sources that do not poll, ad-hoc prompts and schedules (one ticket per schedule, keyed by its name; each run is a work item of it, R82). The built-in sources have their own requirements (R6, R68, R82, R83) and no poll or triage context. Their reserved names stay in `tickets.source`, because ticket keys, VS Code workspace names (R126) and `{{ticket.source}}` show them, and one module reads them, so no other shared code tests a source's name. |
+| Ticket | Comes from a source: a polling source's ticket (source name and key), or one of the built-in sources that do not poll, ad-hoc prompts and schedules (one ticket per schedule, keyed by its name; each run is a work item of it, R82). The built-in sources have their own requirements (R6, R68, R82) and no poll or triage context. Their reserved names stay in `tickets.source`, because ticket keys, VS Code workspace names (R126) and `{{ticket.source}}` show them, and one module reads them, so no other shared code tests a source's name. |
 | Work item | Unchanged in meaning. An approval is a record of its own: prompt, summary, draft, state (`pending`, `kept` or `none`) and whether it is approved. `pending` means the approval waits, and keeps waiting during a resumed run; `kept` preserves it for Reopen; `none` means neither. Waiting is read from the work item's status. Approved is the record's own flag, set by Approve and cleared when the work item is done, because the status says it only until the approved run starts, and every later start runs the approved prompt ([model.ts](../packages/core/src/model.ts)). |
 | Session | The common record: ID, work item, kind, provider ID, native and retired IDs, launch, process tree, observed state and detail, outcome, timestamps, the reports its contract offers, its limit. What only its provider reads is in the provider's own record (§8.2). `codeMode`, `withoutCodeMode`, `execution`, `instructionsHash` and the rest leave the shared type. |
 | Claim | A relation of its own (claiming work item, target ticket, assignment key), written with its History entry, replacing reads of audit JSON (R85). Whether a claim is released is derived from `tickets.claimKey`: a claimed key other than the current key is released. The ticket's key is cleared only when the assignment ends; no ended time is stored. |
@@ -209,7 +209,7 @@ interface ReportTool {
   args: readonly ReportArg[]; // CLI parsing, usage text, validation and the input type
   offer: 'always' | 'playbook' | 'provider' | 'skill';
   usage: boolean;            // whether CLI usage lists it
-  contract: string | null;    // null when no session contract lists it (R68, R83)
+  contract: string | null;    // null when no session contract lists it (R68)
 }
 ```
 
@@ -238,7 +238,6 @@ interface Source {
   context(ticket: Ticket): Promise<ContextResult>;              // R1, R18, R79, R80
   keyOfBranch?(branch: string, repository: string): string | null; // R25
   checkLink?(ticket: Ticket, url: string): Promise<LinkCheck>;  // R52
-  ticketAt?(url: string): Promise<TicketLookup | null>;         // R83
   assignmentAt?(url: string, anyBoard: boolean): Promise<AssignmentLookup | null>; // R85
 }
 ```

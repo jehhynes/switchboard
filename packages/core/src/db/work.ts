@@ -289,8 +289,6 @@ export class WorkQueries {
   readonly #poolTriages: StatementSync;
   readonly #runningTriages: StatementSync;
   readonly #deleteTriage: StatementSync;
-  readonly #ticketReferences: StatementSync;
-  readonly #deleteTicket: StatementSync;
   readonly #deleteWorkItemRows: StatementSync[];
   readonly #addComment: StatementSync;
   readonly #approval: StatementSync;
@@ -356,10 +354,6 @@ export class WorkQueries {
     this.#poolTriages = db.prepare('SELECT * FROM triages WHERE ticketId = ? AND workItemId IS NULL ORDER BY id');
     this.#runningTriages = db.prepare('SELECT * FROM triages WHERE endedAt IS NULL ORDER BY id');
     this.#deleteTriage = db.prepare('DELETE FROM triages WHERE id = ?');
-    this.#ticketReferences = db.prepare(
-      'SELECT (SELECT COUNT(*) FROM workItems WHERE ticketId = :id) + (SELECT COUNT(*) FROM triages WHERE ticketId = :id) + (SELECT COUNT(*) FROM worktrees WHERE ticketId = :id) + (SELECT COUNT(*) FROM links WHERE ticketId = :id) AS n',
-    );
-    this.#deleteTicket = db.prepare('DELETE FROM tickets WHERE id = ?');
     this.#deleteWorkItemRows = [db.prepare('UPDATE workItems SET parentId = NULL WHERE parentId = ?'), db.prepare('DELETE FROM workItems WHERE id = ?')];
     this.#approval = db.prepare('SELECT * FROM approvals WHERE workItemId = ?');
     this.#setApproval = db.prepare(
@@ -474,7 +468,7 @@ export class WorkQueries {
     return this.#poolTickets.all().map(decodeTicket);
   }
 
-  /** Every ad-hoc key in use, including those of tickets a ticket report moved to a source (PRD R83). */
+  /** Every ad-hoc key in use, including those of tickets an earlier server moved to a source (PRD R83, withdrawn). */
   adhocKeys(): string[] {
     return this.#adhocKeys.all(ADHOC_SOURCE).map((row) => text.read(row['key'], 'tickets', 'key'));
   }
@@ -689,22 +683,6 @@ export class WorkQueries {
   /** Oldest first. */
   commentsFor(workItemId: number): Comment[] {
     return this.#commentsFor.all(workItemId).map(decodeComment);
-  }
-
-  /**
-   * Deletes a ticket that has no work item, triage, worktree, link or claim, outside the activity log; throws, deleting nothing,
-   * when it has one.
-   */
-  deleteBareTicket(id: number): void {
-    if (this.ticket(id)?.claimKey != null) {
-      throw new Error(`Ticket ${id} has a claim.`);
-    }
-
-    if (number.read(this.#ticketReferences.get({ id })?.['n'], 'tickets', 'n') > 0) {
-      throw new Error(`Ticket ${id} has work items, triages, a worktree or links.`);
-    }
-
-    this.#deleteTicket.run(id);
   }
 
   /**

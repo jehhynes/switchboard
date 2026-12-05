@@ -80,7 +80,7 @@ export function windowOf(item: WorkItemView, windows: string, labels: KeyLabels)
   const inWorktree = worktree !== null && samePath(first, worktree);
   // The hash names the first folder, so a window's first folder never changes: another folder, or a moved worktree, gets another window.
   const hash = createHash('sha256').update(normalPath(first)).digest('hex').slice(0, 6);
-  // A ticket a ticket report moved keeps its ad-hoc name, so its open window is still found (PRD R83).
+  // A ticket an earlier server moved to a source keeps its ad-hoc name, so its open window is still found (PRD R83, withdrawn).
   const named = ticketKey(item.ticket.adhocKey === null ? item.ticket : adhocIdentity(item.ticket.adhocKey), labels);
   const key = `${named.replace(' ', '-')}${inWorktree ? '' : `-${folderName(first)}`}-${hash}`;
   const name = key.replace(/[^A-Za-z0-9._-]+/g, '-');

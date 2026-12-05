@@ -1064,7 +1064,7 @@
       "playbook": "dev:fix",
       "facts": [
         "Yours since 9:00 AM",
-        "1 work item, 1 session, 18m"
+        "1 work item, 1 session, 15m"
       ],
       "links": [
         {
@@ -1097,7 +1097,7 @@
           "tone": null,
           "facts": [
             "Created 9:00 AM",
-            "1 session, 18m"
+            "1 session, 15m"
           ],
           "prompt": null,
           "entries": [
@@ -1174,44 +1174,8 @@
               "stage": false
             },
             {
-              "key": "5:1",
-              "at": 1791378180000,
-              "category": "report",
-              "icon": "issues",
-              "text": "Asked to move this work to gh 77 as dev:fix",
-              "lines": [],
-              "detail": null,
-              "shortId": "abc12345",
-              "links": [],
-              "tone": null,
-              "reconstructed": false,
-              "refused": null,
-              "stateChange": false,
-              "stateId": null,
-              "body": null,
-              "stage": false
-            },
-            {
-              "key": "6:1",
-              "at": 1791378240000,
-              "category": "report",
-              "icon": "issues",
-              "text": "Asked to move this work to gh 78",
-              "lines": [],
-              "detail": null,
-              "shortId": "abc12345",
-              "links": [],
-              "tone": "error",
-              "reconstructed": false,
-              "refused": "Only an ad-hoc work item can move to a ticket.",
-              "stateChange": false,
-              "stateId": null,
-              "body": null,
-              "stage": false
-            },
-            {
-              "key": "11:1",
-              "at": 1791378660000,
+              "key": "9:1",
+              "at": 1791378480000,
               "category": "ticket",
               "icon": "issues",
               "text": "Stopped being yours while a session was active",
@@ -1261,8 +1225,8 @@
               "stage": false
             },
             {
-              "key": "7:t",
-              "at": 1791378300000,
+              "key": "5:t",
+              "at": 1791378120000,
               "category": "ticket",
               "icon": "repo",
               "text": "Found the worktree D:/git/app.worktrees/badge (badge)",
@@ -1289,8 +1253,8 @@
               "stage": false
             },
             {
-              "key": "8:t",
-              "at": 1791378360000,
+              "key": "6:t",
+              "at": 1791378180000,
               "category": "ticket",
               "icon": "issues",
               "text": "Title: Inbox badge → Inbox badge counts twice",
@@ -1310,11 +1274,11 @@
               "stage": false
             },
             {
-              "key": "9:t",
-              "at": 1791378480000,
+              "key": "7:t",
+              "at": 1791378300000,
               "category": "you",
               "icon": "bell-slash",
-              "text": "You snoozed it until 9:10 AM",
+              "text": "You snoozed it until 9:07 AM",
               "lines": [],
               "detail": null,
               "shortId": null,
@@ -1328,8 +1292,8 @@
               "stage": false
             },
             {
-              "key": "10:t",
-              "at": 1791378600000,
+              "key": "8:t",
+              "at": 1791378420000,
               "category": "ticket",
               "icon": "bell",
               "text": "Snooze ended",
@@ -1346,8 +1310,8 @@
               "stage": false
             },
             {
-              "key": "11:t",
-              "at": 1791378660000,
+              "key": "9:t",
+              "at": 1791378480000,
               "category": "ticket",
               "icon": "issues",
               "text": "No longer assigned to you",
@@ -1376,7 +1340,7 @@
       "tone": null,
       "playbook": "dev:fix",
       "facts": [
-        "Yours since 9:12 AM",
+        "Yours since 9:09 AM",
         "1 work item, 1 session, 6m"
       ],
       "links": [],
@@ -1390,14 +1354,14 @@
           "status": "Running",
           "tone": null,
           "facts": [
-            "Created 9:12 AM",
+            "Created 9:09 AM",
             "1 session, 6m"
           ],
           "prompt": null,
           "entries": [
             {
-              "key": "12:2",
-              "at": 1791378720000,
+              "key": "10:2",
+              "at": 1791378540000,
               "category": "session",
               "icon": "terminal",
               "text": "Work item created: Running",
@@ -1417,8 +1381,8 @@
               "stage": false
             },
             {
-              "key": "13:2",
-              "at": 1791378780000,
+              "key": "11:2",
+              "at": 1791378600000,
               "category": "session",
               "icon": "terminal",
               "text": "Session rrr00000 started",
@@ -1462,8 +1426,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "12:t",
-              "at": 1791378720000,
+              "key": "10:t",
+              "at": 1791378540000,
               "category": "ticket",
               "icon": "issues",
               "text": "Switchboard first saw the ticket, assigned to you",
@@ -1520,8 +1484,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "14:t",
-              "at": 1791378840000,
+              "key": "12:t",
+              "at": 1791378660000,
               "category": "report",
               "icon": "issues",
               "text": "Claimed the assignment",
@@ -1541,8 +1505,8 @@
               "stage": false
             },
             {
-              "key": "15:t",
-              "at": 1791378900000,
+              "key": "13:t",
+              "at": 1791378720000,
               "category": "report",
               "icon": "issues",
               "text": "Released the claim",
@@ -1573,7 +1537,7 @@
       "tone": null,
       "playbook": null,
       "facts": [
-        "Yours since 9:16 AM",
+        "Yours since 9:13 AM",
         "Waited on you 1m",
         "1 work item, 0 sessions"
       ],
@@ -1588,14 +1552,14 @@
           "status": "Queued",
           "tone": null,
           "facts": [
-            "Created 9:16 AM",
+            "Created 9:13 AM",
             "Waited on you 1m (logged)"
           ],
           "prompt": "Tidy the docs and the README.",
           "entries": [
             {
-              "key": "16:3",
-              "at": 1791378960000,
+              "key": "14:3",
+              "at": 1791378780000,
               "category": "you",
               "icon": "add",
               "text": "You created a new session",
@@ -1614,8 +1578,8 @@
               "stage": false
             },
             {
-              "key": "17:3",
-              "at": 1791379020000,
+              "key": "15:3",
+              "at": 1791378840000,
               "category": "you",
               "icon": "play",
               "text": "You started it with an edited prompt",
@@ -1648,8 +1612,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "16:t",
-              "at": 1791378960000,
+              "key": "14:t",
+              "at": 1791378780000,
               "category": "you",
               "icon": "add",
               "text": "You created a new session",

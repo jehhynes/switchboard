@@ -16,7 +16,7 @@ const OPERATOR_EVENTS: ReadonlySet<FlowEvent['type']> = new Set(['adhoc', 'new-s
  * Events logged even when they change nothing, because they record a request or a report (PRD R59). The rest, such as polls and
  * roster reads, are logged only when they change a row.
  */
-export const ALWAYS_LOGGED: ReadonlySet<FlowEvent['type']> = new Set([...OPERATOR_EVENTS, 'report', 'ticket', 'session-start-failed', 'stop-failed', 'limit-found', 'limit-attempt', 'limit-skipped']);
+export const ALWAYS_LOGGED: ReadonlySet<FlowEvent['type']> = new Set([...OPERATOR_EVENTS, 'report', 'session-start-failed', 'stop-failed', 'limit-found', 'limit-attempt', 'limit-skipped']);
 
 function actorOf(type: FlowEvent['type']): Actor {
   if (OPERATOR_EVENTS.has(type)) {
@@ -25,7 +25,6 @@ function actorOf(type: FlowEvent['type']): Actor {
 
   switch (type) {
     case 'report':
-    case 'ticket':
       return 'session';
     case 'claim':
       return 'session';
@@ -104,8 +103,6 @@ export function requestFact(event: FlowEvent): HistoryFact | null {
       return { type: 'item-session-asked' };
     case 'report':
       return { type: 'report', report: { ...keptReport(event.report), kind: event.report.kind } };
-    case 'ticket':
-      return { type: 'ticket-reported', source: event.source, sourceKey: event.sourceKey, playbook: event.playbook, from: null };
     default:
       return null;
   }

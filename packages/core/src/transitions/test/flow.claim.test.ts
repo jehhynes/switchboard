@@ -187,14 +187,6 @@ describe('claims', () => {
     expect(h.store.work.findTicket('github', '7')?.claimKey).toBeNull();
   });
 
-  it('refuses adoption and direct deletion of a claimed target', () => {
-    const { h, event } = setup();
-    h.act(event);
-    const ticket = h.store.work.findTicket('github', '7')!;
-    expect(h.send({ type: 'ticket', sessionId: event.sessionId, source: 'github', sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url: ticket.url, playbook: null }).refused).toContain('already has');
-    expect(() => h.store.deleteBareTicket(ticket.id)).toThrow('claim');
-  });
-
   it('rejects unknown, finished and own-ticket claims', () => {
     const { h, event } = setup();
     expect(h.send({ ...event, sessionId: 'missing' }).refused).toContain('Unknown session');
@@ -306,7 +298,7 @@ describe('claims', () => {
     }
   });
 
-  it('records each claim with its event, refuses a key claimed twice, and deletes them with their bare ticket', () => {
+  it('records each claim with its event, and refuses a key claimed twice', () => {
     const { h, event } = setup();
     h.act(event);
     const ticket = h.store.work.findTicket('github', '7')!;
@@ -320,7 +312,5 @@ describe('claims', () => {
 
     h.act({ ...event, release: true, assigned: false });
     expect(h.store.claims.released(ticket.id, event.key)).toBe(true);
-    h.store.deleteBareTicket(ticket.id);
-    expect(h.store.claims.forTicket(ticket.id)).toEqual([]);
   });
 });

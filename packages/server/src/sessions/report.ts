@@ -48,11 +48,6 @@ function hasFlag(argv: readonly string[], name: string): boolean {
   return argv.some((argument) => argument === `--${name}` || argument.startsWith(`--${name}=`));
 }
 
-/** The body of `report ticket <sessionId> <url> [--playbook <name>]` (PRD R83), or null for bad usage. */
-export function ticketBody(argv: readonly string[], tools: Registry<ReportTool> = reportTools()): { sessionId: string; url: string; playbook: string | null } | null {
-  return argv[0] === 'ticket' ? (cliBody(tools.get('ticket')!, argv, null) as { sessionId: string; url: string; playbook: string | null } | null) : null;
-}
-
 /** The body of `report claim <sessionId> <url> [--release <assignment key>]` (PRD R85), or null for bad usage. */
 export function claimBody(argv: readonly string[], tools: Registry<ReportTool> = reportTools()): { sessionId: string; url: string; releaseKey: string | null } | null {
   return argv[0] === 'claim' ? (cliBody(tools.get('claim')!, argv, null) as { sessionId: string; url: string; releaseKey: string | null } | null) : null;

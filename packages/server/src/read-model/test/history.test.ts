@@ -10,6 +10,7 @@ import { migrated } from '../../test/migrated.js';
 import { heldRecord } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
+import { moveByEarlierServer } from './snapshotFixtures.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -182,8 +183,8 @@ describe('History model', () => {
     expect(historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.title).toBe('Ad-hoc prompt');
     expect(historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.title).toBe('Session');
 
-    // A ticket report keeps the section's origin, and its entry hides the ticket's own field changes (PRD R83).
-    run.send({ type: 'ticket', sessionId: 's1', source: 'github', sourceKey: '115', ref: '#115', repo: '', title: 'Snapshot wrapper', url: 'https://github.com/o/r/issues/115', playbook: null });
+    // An earlier server's ticket report keeps the section's origin, and its entry hides the ticket's own field changes (PRD R83, withdrawn).
+    moveByEarlierServer(run.store, run.now, 's1', { source: 'github', sourceKey: '115', ref: '#115', repo: '', title: 'Snapshot wrapper', url: 'https://github.com/o/r/issues/115', playbook: null });
     const moved = historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!;
 
     expect(moved.title).toBe('Session');
@@ -384,7 +385,7 @@ describe('History model', () => {
       [event('ticket', 'session', { source: 'github', sourceKey: '115', playbook: null, adhocKey: '3' }), { text: 'Moved this work from adhoc 3 to gh 115' }],
       // A refused report or a retry for the ticket the work item already has moves nothing.
       [event('ticket', 'session', { source: 'github', sourceKey: '115', playbook: 'dev:develop' }), { text: 'Asked to move this work to gh 115 as dev:develop' }],
-      [event('report', 'session', { kind: 'ticket', url: 'https://github.com/o/r/issues/115' }), { text: 'Asked to move this work to https://github.com/o/r/issues/115' }],
+      [event('report', 'session', { kind: 'ticket', url: 'https://github.com/o/r/issues/115' }), { text: 'Reported ticket' }],
       [event('session-start-failed', 'server', { message: 'Untrusted folder' }, [change('session', 'update', { state: ['starting', 'ended'], outcome: [null, 'failed'] }, { sessionId: 's1' }), change('workItem', 'update', { status: ['running', 'failed'], error: [null, 'Untrusted folder'] })]), { text: 'The session failed to start', detail: 'Untrusted folder', lines: ['Status: Running → Failed', 'Error: Untrusted folder'], tone: 'error' }],
       [event('stop-succeeded', 'server', { reason: 'release' }, [change('session', 'update', { state: ['idle', 'ended'], released: [false, true] }, { sessionId: 's1' })]), { text: 'Switchboard ended session abc12345 after its turn', lines: [] }],
       [event('stop-succeeded', 'server', { reason: 'operator' }, [change('session', 'update', { outcome: [null, 'stopped'], outcomeDetail: [null, 'Stopped by you.'] }, { sessionId: 's1' })]), { text: 'Session abc12345 stopped', lines: ['Outcome: stopped, Stopped by you.'] }],

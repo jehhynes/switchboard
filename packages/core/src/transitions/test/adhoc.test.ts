@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { moveToTicket, newSession, nextAdhocKey, prompt } from '../adhoc.js';
-import type { MoveRecords, TicketEvent } from '../adhoc.js';
+import { newSession, nextAdhocKey, prompt } from '../adhoc.js';
 
 // The transitions run on records built here: no store, no settings, no harness.
 
 const NOW = 1_000_000_000;
 const OPEN = { key: '4', providerRefusal: null };
 
-describe('the next ad-hoc key (PRD R83)', () => {
+describe('the next ad-hoc key (PRD R6)', () => {
   it('follows the highest key in use, a moved ticket\'s included, and starts at 1', () => {
     expect(nextAdhocKey(['2', '9', '3'])).toBe('10');
     expect(nextAdhocKey([])).toBe('1');
@@ -67,60 +66,5 @@ describe('a standalone session (PRD R122)', () => {
     expect(newSession({ key: '4', providerRefusal: 'Hooks are off.' }, event, NOW)).toEqual({ refused: 'Hooks are off.' });
     expect(newSession(OPEN, event, NOW)).toEqual({ refused: 'Choose a folder for the session.' });
     expect(newSession(OPEN, { ...event, repoRoot: 'D:/scratch' }, NOW)).toEqual({ refused: 'Choose a model name under 200 characters.' });
-  });
-});
-
-describe('a ticket report (PRD R83)', () => {
-  const event: TicketEvent = { type: 'ticket', sessionId: 's1', source: 'acme', sourceKey: '77', ref: '#77', number: '77', repo: 'acme/app', title: 'Badge counts twice', url: 'https://example.com/acme/app/77', playbook: 'dev:fix' };
-
-  function records(change: Partial<MoveRecords> = {}): MoveRecords {
-    return {
-      session: { id: 's1' },
-      item: { id: 3, status: 'running' },
-      ticket: { id: 5, source: 'adhoc', sourceKey: '2', repoRoot: 'D:/git/app' },
-      latest: true,
-      playbook: { name: 'dev:fix', kind: 'task' },
-      namespace: '',
-      existing: null,
-      ...change,
-    };
-  }
-
-  it("moves the ad-hoc ticket to the source's ticket in place, out of the assigned state, keeping its ad-hoc key, with the playbook", () => {
-    expect(moveToTicket(records(), event)).toEqual({
-      changes: {
-        replaced: null,
-        ticket: { id: 5, patch: { source: 'acme', sourceKey: '77', ref: '#77', number: '77', repo: 'acme/app', sourceId: null, title: 'Badge counts twice', url: 'https://example.com/acme/app/77', assigned: false, pool: false, adhocKey: '2' } },
-        adhocKey: '2',
-        playbook: { workItemId: 3, playbook: 'dev:fix' },
-      },
-      fact: { type: 'ticket-reported', source: 'acme', sourceKey: '77', playbook: 'dev:fix', from: { sourceKey: '2', repoRoot: 'D:/git/app' } },
-    });
-  });
-
-  it('replaces a bare ticket a poll stored', () => {
-    expect(moveToTicket(records({ existing: { id: 8, bare: true } }), event)).toMatchObject({ changes: { replaced: 8 } });
-  });
-
-  it('changes nothing for a repeat after a lost reply, and records that it was asked', () => {
-    expect(moveToTicket(records({ ticket: { id: 5, source: 'acme', sourceKey: '77', repoRoot: '' }, item: { id: 3, status: 'done' } }), event)).toEqual({
-      changes: null,
-      fact: { type: 'ticket-reported', source: 'acme', sourceKey: '77', playbook: 'dev:fix', from: null },
-    });
-  });
-
-  it('refuses an unknown session, a ticket not ad-hoc, a done work item, an older session, a playbook outside the namespace and a ticket with work, in that order', () => {
-    expect(moveToTicket(null, event)).toEqual({ refused: 'Unknown session s1.' });
-    expect(moveToTicket(records({ ticket: { id: 5, source: 'acme', sourceKey: '70', repoRoot: '' }, item: { id: 3, status: 'done' } }), event)).toEqual({ refused: 'Only an ad-hoc work item can move to a ticket.' });
-    expect(moveToTicket(records({ item: { id: 3, status: 'done' }, latest: false }), event)).toEqual({ refused: 'The work item is done.' });
-    expect(moveToTicket(records({ latest: false, playbook: null }), event)).toEqual({ refused: "Only the work item's latest session can move it to a ticket." });
-    expect(moveToTicket(records({ playbook: null }), event)).toEqual({ refused: 'dev:fix is not a task playbook.' });
-    expect(moveToTicket(records({ playbook: { name: 'dev:fix', kind: 'triage' } }), event)).toEqual({ refused: 'dev:fix is not a task playbook.' });
-    expect(moveToTicket(records({ namespace: 'support', existing: { id: 8, bare: false } }), event)).toEqual({ refused: 'dev:fix is not a task playbook in the support namespace.' });
-    expect(moveToTicket(records({ existing: { id: 8, bare: false } }), event)).toEqual({ refused: 'Switchboard already has acme 77.' });
-  });
-
-  it('moves with no playbook when the report names none, whatever the namespace', () => {
-    expect(moveToTicket(records({ namespace: 'support', playbook: null }), { ...event, playbook: null })).toMatchObject({ changes: { playbook: null } });
   });
 });

@@ -1,8 +1,8 @@
 import { adhocIdentity } from '../sources/builtInSources.js';
 import type { HistoryLine } from './historyLine.js';
 
-// The facts the assignment transitions (`assignment.ts`) and a session's claim and ticket reports record, and their History
-// entries, kept apart from the transitions so History's formatters import no settings or flow code.
+// The facts the assignment transitions (`assignment.ts`) and a session's claim report record, and their History entries, kept
+// apart from the transitions so History's formatters import no settings or flow code.
 
 /** What an assignment transition records in History (PRD R59). */
 export type AssignmentFact =
@@ -14,8 +14,8 @@ export type AssignmentFact =
   /** A session reported that it claims the ticket's assignment, or released it (PRD R85). */
   | { type: 'claim-reported'; release: boolean }
   /**
-   * A ticket report (PRD R83): the source's ticket and the playbook it names; `from`: the ad-hoc ticket the work moved from, null for a report
-   * that moved nothing, such as a retry after a lost reply.
+   * A ticket report an earlier server took (PRD R83, withdrawn): the source's ticket and the playbook it names; `from`: the ad-hoc ticket the
+   * work moved from, null for a report that moved nothing, such as a retry after a lost reply.
    */
   | { type: 'ticket-reported'; source: string; sourceKey: string; playbook: string | null; from: { sourceKey: string; repoRoot: string } | null };
 

@@ -1,15 +1,12 @@
-import type { AssignmentFact } from './assignmentHistory.js';
 import type { CommandFact } from './commandHistory.js';
 import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
-import type { Session, Ticket, WorkItem } from '../model.js';
-import type { Playbook } from '../settings/playbook.js';
+import type { Ticket, WorkItem } from '../model.js';
 import type { Provider } from '../settings/settings.js';
 import { adhocIdentity, builtInSource } from '../sources/builtInSources.js';
 
 /**
- * The ad-hoc source's work: a typed prompt, a standalone session, and a ticket report that moves an ad-hoc work item to a source's ticket
- * (PRD R6, R83, R122). Each transition takes the records it declares and the event, and returns a refusal or the
- * changes the caller writes in the event's transaction (target-architecture.md § 4.2).
+ * The ad-hoc source's work: a typed prompt and a standalone session (PRD R6, R122). Each transition takes the records it declares and the
+ * event, and returns a refusal or the changes the caller writes in the event's transaction (target-architecture.md § 4.2).
  */
 
 /** A standalone session's title until its first message titles it (architecture.md § Standalone sessions). */
@@ -19,14 +16,9 @@ export const NEW_SESSION_TITLE = 'New session';
 export type PromptEvent = { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; provider?: Provider; model?: string | null };
 /** A standalone session (PRD R122), empty or with `prompt` as its first message. */
 export type NewSessionEvent = { type: 'new-session'; repoRoot: string; provider?: Provider; model?: string | null; prompt?: string };
-/**
- * A ticket report: the session's ad-hoc work item continues as the work item of the source's ticket the server read, with `playbook` when
- * the report names one (PRD R83).
- */
-export type TicketEvent = { type: 'ticket'; sessionId: string; source: string; sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; playbook: string | null };
 /** A title for a standalone session's conversation: its provider's, as `origin` says, or its first message's when absent (architecture.md § Standalone sessions). */
 export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'provider-manual' | 'provider-auto' };
-export type AdhocEvent = PromptEvent | NewSessionEvent | TicketEvent;
+export type AdhocEvent = PromptEvent | NewSessionEvent;
 
 /** The prompt's first non-empty line, which titles an ad-hoc ticket. */
 export function firstLine(prompt: string): string {
@@ -43,7 +35,7 @@ export function summarizeMessage(message: string): string {
   return short === '' ? subject.slice(0, 72) : short.slice(0, 72);
 }
 
-/** The next ad-hoc key after `keys`, the keys ad-hoc tickets hold or held before a ticket report moved them, so none is used again (PRD R83). */
+/** The next ad-hoc key after `keys`, the keys ad-hoc tickets hold or held before an earlier server moved them to a source, so none is used again. */
 export function nextAdhocKey(keys: readonly string[]): string {
   return String(Math.max(0, ...keys.map(Number)) + 1);
 }
@@ -153,83 +145,6 @@ export function newSession({ key, providerRefusal }: AdhocRecords, event: NewSes
   const insert = adhocInsert(key, { prompt: message === '' ? null : message, title, repoRoot: event.repoRoot, parentId: null, status: 'running', provider: event.provider, interactive: true }, now);
 
   return { changes: { insert, set: { ...modelSet(event.model), ...(title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) } } };
-}
-
-/** The playbook a ticket report names, as its check reads it. */
-export type ReportedPlaybook = Pick<Playbook, 'name' | 'kind'>;
-
-export interface MoveRecords {
-  session: Pick<Session, 'id'>;
-  item: Pick<WorkItem, 'id' | 'status'>;
-  ticket: Pick<Ticket, 'id' | 'source' | 'sourceKey' | 'repoRoot'>;
-  /** The session is its work item's latest. */
-  latest: boolean;
-  /** The playbook the report names, or null when it names none or none is loaded by that name. */
-  playbook: ReportedPlaybook | null;
-  /** The target source's playbook namespace, empty for none. */
-  namespace: string;
-  /** The target ticket when Switchboard already has it, and whether it holds nothing: no work item, claim, worktree, link or pool triage. */
-  existing: { id: number; bare: boolean } | null;
-}
-
-export interface MoveChanges {
-  /** The bare ticket that gives way, deleted with its activity. */
-  replaced: number | null;
-  ticket: { id: number; patch: Partial<NewTicket> };
-  /** The ad-hoc key the ticket held, which the event's detail names (PRD R83). */
-  adhocKey: string;
-  playbook: { workItemId: number; playbook: string } | null;
-}
-
-/**
- * PRD R83: the ad-hoc ticket of the session's work item becomes the source's ticket in place, so its work item, sessions, worktree, links and
- * History stay with it. It is stored out of the assigned state, so the poll that first lists it in scope finds the open work item and creates
- * none (PRD R7). A ticket a poll stored with nothing on it gives way. The session keeps the contract in its system prompt, and its work item's
- * later sessions get the playbook's. A retry after a lost reply changes nothing. `records` is null when the session is unknown.
- */
-export function moveToTicket(records: MoveRecords | null, event: TicketEvent): Outcome<MoveChanges | null, AssignmentFact> {
-  if (records === null) {
-    return { refused: `Unknown session ${event.sessionId}.` };
-  }
-
-  const { item, ticket, playbook, namespace } = records;
-  const reported = { type: 'ticket-reported', source: event.source, sourceKey: event.sourceKey, playbook: event.playbook } as const;
-
-  if (ticket.source === event.source && ticket.sourceKey === event.sourceKey) {
-    return { changes: null, fact: { ...reported, from: null } };
-  }
-
-  if (builtInSource(ticket.source)?.movesToTicket !== true) {
-    return { refused: 'Only an ad-hoc work item can move to a ticket.' };
-  }
-
-  if (item.status === 'done') {
-    return { refused: 'The work item is done.' };
-  }
-
-  if (!records.latest) {
-    return { refused: "Only the work item's latest session can move it to a ticket." };
-  }
-
-  if (event.playbook !== null && (playbook === null || playbook.kind !== 'task' || (namespace !== '' && event.playbook.split(':')[0] !== namespace))) {
-    return { refused: namespace === '' ? `${event.playbook} is not a task playbook.` : `${event.playbook} is not a task playbook in the ${namespace} namespace.` };
-  }
-
-  if (records.existing !== null && !records.existing.bare) {
-    return { refused: `Switchboard already has ${event.source} ${event.sourceKey}.` };
-  }
-
-  const patch = { source: event.source, sourceKey: event.sourceKey, ref: event.ref, number: event.number ?? '', repo: event.repo, sourceId: null, title: event.title, url: event.url, assigned: false, pool: false, adhocKey: ticket.sourceKey };
-
-  return {
-    changes: {
-      replaced: records.existing?.id ?? null,
-      ticket: { id: ticket.id, patch },
-      adhocKey: ticket.sourceKey,
-      playbook: event.playbook === null ? null : { workItemId: item.id, playbook: event.playbook },
-    },
-    fact: { ...reported, from: { sourceKey: ticket.sourceKey, repoRoot: ticket.repoRoot } },
-  };
 }
 
 export interface TitleRecords {
