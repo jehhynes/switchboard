@@ -59,8 +59,6 @@ export interface WorkItemView extends WorkItem {
   comments: Comment[];
   /** Earlier started work items for the same ticket with the same playbook or one it is a return of; above 0 the list marks the work item Returned (PRD R51). */
   returned: number;
-  /** The ticket of the work item whose session reported this one as a task (PRD R68). */
-  parent: Ticket | null;
   /** The ad-hoc work item an earlier server moved onto this ticket: its first work item, because an ad-hoc ticket has one (PRD R83, withdrawn). */
   moved: boolean;
   /** The playbook's `approvalSends`: Approve sends the work (PRD R27). */
@@ -164,9 +162,8 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
   const guarded = new Map(inputs.guarded);
   const resuming = new Set(inputs.resuming);
   const providerLabels = Object.fromEntries(inputs.providers.map(({ id, label }) => [id, label]));
-  const parents = new Map(store.work.workItemsAmong(items.flatMap((item) => (item.parentId === null ? [] : [item.parentId]))).map((parent) => [parent.id, parent]));
   const ids = items.map((item) => item.id);
-  const records = store.work.listRecords(ids, [...new Set([...items.map((item) => item.ticketId), ...[...parents.values()].map((parent) => parent.ticketId), ...pool.map((ticket) => ticket.id)])]);
+  const records = store.work.listRecords(ids, [...new Set([...items.map((item) => item.ticketId), ...pool.map((ticket) => ticket.id)])]);
   const tickets = new Map(records.tickets.map((ticket) => [ticket.id, ticket]));
   const ticketItems = groupBy(records.ticketItems, (item) => item.ticketId);
   const started = store.sessions.startedAmong(records.ticketItems.map((item) => item.id));
@@ -201,7 +198,6 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
     const stored = sessions.get(item.id) ?? [];
     const siblings = ticketItems.get(item.ticketId) ?? [];
     const provider = stored.at(-1)?.provider ?? itemProvider(settings, playbooks, item);
-    const parent = item.parentId === null ? undefined : parents.get(item.parentId);
 
     return {
       ...item,
@@ -217,7 +213,6 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
       links: links.get(item.ticketId) ?? [],
       comments: comments.get(item.id) ?? [],
       returned: returned(siblings.filter((other) => other.id < item.id), item.playbook, ticket),
-      parent: parent === undefined ? null : tickets.get(parent.ticketId)!,
       moved: ticket.adhocKey !== null && siblings[0]?.id === item.id,
       approvalSends: taskPlaybook(playbooks, item.playbook)?.approvalSends === true,
       waits: item.status === 'queued' ? queueWaits(queue, { ...item, ticket, provider: itemProvider(settings, playbooks, item) }, inputs.now) : [],

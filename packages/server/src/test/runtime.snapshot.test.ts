@@ -127,7 +127,7 @@ describe('Runtime', () => {
 
     // Of four done work items, only the started one with the triaged playbook counts: one never ran a session, one's launch failed, one ran another playbook.
     const ticket = store.work.findTicket('github', '1')!;
-    const done = { ticketId: ticket.id, playbook: 'dev:develop', status: 'done', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: T0, statusAt: T0, runStartedAt: null, readyAt: null, arrivedAt: null, doneAt: T0, doneReason: 'operator', parentId: null } as const;
+    const done = { ticketId: ticket.id, playbook: 'dev:develop', status: 'done', taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: T0, statusAt: T0, runStartedAt: null, readyAt: null, arrivedAt: null, doneAt: T0, doneReason: 'operator' } as const;
     const ran = store.work.insertWorkItem(done);
     store.work.insertWorkItem(done);
     const refused = store.work.insertWorkItem(done);

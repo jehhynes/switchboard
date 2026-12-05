@@ -231,7 +231,7 @@ class Flow {
       case 'report': {
         const session = store.sessions.session(event.sessionId);
         if (session === null) throw new Refusal(`Unknown session ${event.sessionId}.`);
-        return refuseWith(applySessionReport(store, { settings: context.settings, playbooks: context.playbooks, newId: () => context.newSessionId() }, context.reports, session, event.report, writes));
+        return refuseWith(applySessionReport(store, { playbooks: context.playbooks, newId: () => context.newSessionId() }, context.reports, session, event.report, writes));
       }
       case 'done-checked':
         return applyDoneChecked(store, writes, event);

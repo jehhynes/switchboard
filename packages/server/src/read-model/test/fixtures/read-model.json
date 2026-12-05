@@ -249,11 +249,6 @@
               "text": "The session ended without a report.",
               "title": null,
               "tone": "warning"
-            },
-            {
-              "text": "From gh 101",
-              "title": "Fix the badge",
-              "tone": null
             }
           ],
           "stripe": "warning",

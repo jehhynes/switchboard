@@ -248,16 +248,12 @@ describe('triageLabel', () => {
 });
 
 describe('adhocLabel', () => {
-  it('names an ad-hoc work item by how it was made, including one an earlier server made for a registered session (PRD R6, R68)', () => {
-    const none = { sourceId: null };
-
-    expect(adhocLabel({ parentId: null, prompted: true }, none)).toBe('ad-hoc');
-    expect(adhocLabel({ parentId: 4, prompted: true }, none)).toBe('task');
-    expect(adhocLabel({ parentId: null, prompted: true }, { sourceId: 'task' })).toBe('task');
-    expect(adhocLabel({ parentId: null, prompted: false }, none)).toBe('registered');
+  it('names an ad-hoc work item by how it was made, including one an earlier server made for a registered session (PRD R6)', () => {
+    expect(adhocLabel({ prompted: true })).toBe('ad-hoc');
+    expect(adhocLabel({ prompted: false })).toBe('registered');
     // A standalone session (PRD R122), with or without a first message, is not a registered session or an ad-hoc prompt.
-    expect(adhocLabel({ parentId: null, prompted: false, interactive: true }, none)).toBe('session');
-    expect(adhocLabel({ parentId: null, prompted: true, interactive: true }, none)).toBe('session');
+    expect(adhocLabel({ prompted: false, interactive: true })).toBe('session');
+    expect(adhocLabel({ prompted: true, interactive: true })).toBe('session');
   });
 });
 

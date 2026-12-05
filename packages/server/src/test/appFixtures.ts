@@ -97,7 +97,7 @@ export function runningSession(app: { runtime: Runtime }, cwd: string, id = 'hel
 
   store.sessions.insertSession({
     id, workItemId: store.work.workItemsForTicket(ticket.id)[0]!.id, kind: 'task', provider: 'claude', cwd, state: 'running', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0,
-    endedAt: null, released: false, releasing: false, question: null, reports: ['stage', 'worktree', 'done', 'approval', 'link', 'task'], retiredIds: [], nativeSessionId: `${id}-native`,
+    endedAt: null, released: false, releasing: false, question: null, reports: ['stage', 'worktree', 'done', 'approval', 'link'], retiredIds: [], nativeSessionId: `${id}-native`,
     shortId: `${id}-short`, providerRecord: heldRecord(true), launchId: 'launch-1',
   });
 

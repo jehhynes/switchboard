@@ -14,7 +14,7 @@ function target(sessionId: string, own: Partial<StopTarget> = {}): StopTarget {
 }
 
 function records(change: Partial<DeleteRecords> = {}): DeleteRecords {
-  return { item: { id: 4, ticketId: 2 }, sessions: [], childTickets: [], ticket: TICKET, ...change };
+  return { item: { id: 4, ticketId: 2 }, sessions: [], ticket: TICKET, ...change };
 }
 
 describe('delete (PRD R120)', () => {
@@ -31,7 +31,7 @@ describe('delete (PRD R120)', () => {
       DELETE,
     );
 
-    expect(outcome).toEqual({ changes: { stops: [target('s2', { shortId: 'abc' }), starting], taskOrigins: [], workItemId: 4, unsnooze: null }, fact: { type: 'deleted' } });
+    expect(outcome).toEqual({ changes: { stops: [target('s2', { shortId: 'abc' }), starting], workItemId: 4, unsnooze: null }, fact: { type: 'deleted' } });
   });
 
   it('deletes with no stop for a session its provider gives none', () => {
@@ -40,11 +40,7 @@ describe('delete (PRD R120)', () => {
 
   it('refuses while a session starts that its provider cannot stop yet, and refuses an unknown work item', () => {
     expect(deleteWorkItem(records({ sessions: [{ session: { id: 's1', state: 'starting' }, stop: null }] }), DELETE)).toEqual({ refused: 'The session is starting. Delete the work item once it has started.' });
-    expect(deleteWorkItem({ item: null, sessions: [], childTickets: [], ticket: null }, DELETE)).toEqual({ refused: 'Unknown work item 4.' });
-  });
-
-  it("keeps naming each follow-up's origin a task once its parent is gone (PRD R27)", () => {
-    expect(deleteWorkItem(records({ childTickets: [5, 6] }), DELETE)).toMatchObject({ changes: { taskOrigins: [5, 6] } });
+    expect(deleteWorkItem({ item: null, sessions: [], ticket: null }, DELETE)).toEqual({ refused: 'Unknown work item 4.' });
   });
 
   it('ends the snooze of a ticket left with no work item outside the pool, and keeps it otherwise (PRD R56)', () => {

@@ -549,6 +549,6 @@ describe('setup', () => {
     const defect = only(h.triaged({ type: 'triage', triageId: 2, workItemId: 2, ticket: h.store.work.ticket(2)! } as FlowAction, 'support:defect'), 'start-session');
 
     expect(develop).toMatchObject({ kind: 'task', cwd: 'D:/wt/1' });
-    expect(defect).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets', prompt: 'Research 2 in https://github.com/acme/widgets/issues/2.', contract: CONTRACT(defect.sessionId, ['stage', 'done', 'link', 'task']) });
+    expect(defect).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets', prompt: 'Research 2 in https://github.com/acme/widgets/issues/2.', contract: CONTRACT(defect.sessionId, ['stage', 'done', 'link']) });
   });
 });

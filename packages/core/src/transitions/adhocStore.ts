@@ -1,5 +1,5 @@
-import { adhocInsert, conversationTitle, newSession, nextAdhocKey, prompt } from './adhoc.js';
-import type { AdhocChanges, AdhocInsert, ConversationTitleEvent, NewAdhoc, NewSessionEvent, PromptEvent } from './adhoc.js';
+import { conversationTitle, newSession, nextAdhocKey, prompt } from './adhoc.js';
+import type { AdhocChanges, AdhocInsert, ConversationTitleEvent, NewSessionEvent, PromptEvent } from './adhoc.js';
 import { sessionName } from './sessionStart.js';
 import type { CommandFact } from './commandHistory.js';
 import type { Applied, SourceCommands } from './domain.js';
@@ -20,11 +20,6 @@ function writeInsert(work: Pick<WorkQueries, 'insertTicket' | 'insertWorkItem'>,
   const ticket = work.insertTicket(insert.ticket);
 
   return { ticket, item: work.insertWorkItem({ ticketId: ticket.id, ...insert.item }) };
-}
-
-/** Adds an ad-hoc ticket and work item under the next ad-hoc key, as a task report's follow-up does (PRD R68). */
-export function insertAdhoc(work: Pick<WorkQueries, 'adhocKeys' | 'insertTicket' | 'insertWorkItem'>, adhoc: NewAdhoc, now: number): { ticket: Ticket; item: WorkItem } {
-  return writeInsert(work, adhocInsert(nextKey(work), adhoc, now));
 }
 
 function writeAdhoc(store: AdhocStore, changes: AdhocChanges): number {

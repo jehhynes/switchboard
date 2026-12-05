@@ -1491,7 +1491,7 @@
         {
           "key": "w2",
           "workItemId": 2,
-          "title": "Follow-up task",
+          "title": "Ad-hoc prompt",
           "status": "Unstarted",
           "tone": "accent",
           "facts": [
@@ -1577,7 +1577,7 @@
         {
           "key": "w3",
           "workItemId": 3,
-          "title": "Follow-up task",
+          "title": "Ad-hoc prompt",
           "status": "Unstarted",
           "tone": "accent",
           "facts": [

@@ -141,21 +141,6 @@ describe('delete (PRD R120)', () => {
     expect(h.store.work.workItemsForTicket(1)).toEqual([]);
   });
 
-  it("keeps a task report's work item, without its deleted parent", () => {
-    const h = new Harness();
-    const session = running(h);
-    h.report(session, { kind: 'task', prompt: 'Fix the flaky test', repo: null, title: null });
-    expect(h.item(2).parentId).toBe(1);
-    // A follow-up made before its ticket stored the origin.
-    h.store.work.updateTicket(h.item(2).ticketId, { sourceId: null });
-
-    h.act({ type: 'delete', workItemId: 1 });
-
-    expect(h.item(2)).toMatchObject({ parentId: null, status: 'unstarted' });
-    // The row keeps naming it a task (PRD R27).
-    expect(adhocLabel({ parentId: null, prompted: true }, h.store.work.ticket(h.item(2).ticketId)!)).toBe('task');
-  });
-
   it("removes the work item's activity and logs the delete on the ticket", () => {
     const h = new Harness();
     running(h);

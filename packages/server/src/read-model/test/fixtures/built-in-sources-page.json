@@ -373,7 +373,7 @@
           "ticket": "app 1",
           "sourceKind": "adhoc",
           "url": "",
-          "playbook": "task",
+          "playbook": "ad-hoc",
           "links": [],
           "returned": 0,
           "comment": null,
@@ -473,7 +473,7 @@
           ],
           "main": "Start with prompt…",
           "opens": [],
-          "search": "Fix the flaky test · app 1 · task · Unstarted",
+          "search": "Fix the flaky test · app 1 · ad-hoc · Unstarted",
           "band": null,
           "questions": 0,
           "history": {

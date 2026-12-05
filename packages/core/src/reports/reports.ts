@@ -1,6 +1,5 @@
 // The report tools (PRD R23): one descriptor per report, from which the CLI's parsing and usage text, the server's parsing, the session's contract,
 // the playbook editor's report options and History's line derive (target-architecture.md § 5.4). Browser-safe: the web page reads the options.
-import { firstLine } from '../transitions/adhoc.js';
 import type { ConversationState } from '../conversation/conversation.js';
 import { statusChangePatch } from '../transitions/domain.js';
 import type { NewWorkItem, Outcome } from '../transitions/domain.js';
@@ -9,7 +8,6 @@ import type { HistoryLine } from '../transitions/historyLine.js';
 import type { Approval, DoneCheck, Link, Session, SessionQuestionReport, WorkItem, Worktree } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
 import { registry } from '../registry.js';
-import { samePath } from '../git/repo.js';
 import type { Registry } from '../registry.js';
 
 /**
@@ -34,8 +32,6 @@ export interface ReportArg<K extends string = string> {
   rest?: true;
   /** The CLI takes the flag given without a value as left out. */
   bare?: true;
-  /** The CLI refuses a blank value as bad usage, which the server takes. */
-  cliNotBlank?: true;
   /** Kept in History when the server refuses the report; a prompt or free text never is (PRD R59). */
   kept?: true;
 }
@@ -69,9 +65,18 @@ export interface ReportFact {
   report: Readonly<Record<string, unknown>> & { kind: string };
 }
 
-/** A report's History entry: its tool's line from the kept report, or `Reported <kind>` for a tool without one. */
+/** History's lines for the reports of an earlier server whose tools are gone: a session's task report queued a follow-up (PRD R68, withdrawn). */
+const EARLIER_REPORTS: ReadonlyMap<string, NonNullable<ReportTool['history']>> = new Map<string, NonNullable<ReportTool['history']>>([
+  ['task', (detail, ticketId) => ({
+    icon: 'tasklist',
+    text: detail['childTicketId'] === ticketId ? 'A session queued this follow-up' : `Queued a follow-up${detail['childTitle'] ? `: ${str(detail['childTitle'])}` : ''}`,
+    detail: detail['childRef'] && detail['childTicketId'] !== ticketId ? `Ad-hoc ${str(detail['childRef'])}` : null,
+  })],
+]);
+
+/** A report's History entry: its tool's line from the kept report, an earlier server's line, or `Reported <kind>` for a tool without one. */
 export function reportLine(tool: ReportTool | undefined, report: Readonly<Record<string, unknown>>, ticketId: number): HistoryLine {
-  const line = tool?.history?.(report, ticketId);
+  const line = (tool?.history ?? EARLIER_REPORTS.get(str(report['kind'])))?.(report, ticketId);
 
   if (line === undefined) {
     return { category: 'report', icon: 'comment', text: `Reported ${str(report['kind'])}` };
@@ -88,10 +93,6 @@ export interface ReportReads {
   ticketId: number;
   /** The session's work item while the session is its latest and it is not done, else null (PRD R45). */
   latest: Pick<WorkItem, 'id' | 'playbook' | 'status' | 'readyAt'> | null;
-  /** The repo roots a follow-up can run in (PRD R68): the root of the session's ticket, or '' when it has none, and every configured one. */
-  repoRoots: { own: string; all: readonly string[] };
-  /** The prompts of the open follow-ups the session's work item reported (PRD R68). */
-  followUps: readonly string[];
   /** The playbook catalog, by name. */
   playbooks: ReadonlyMap<string, Pick<Playbook, 'kind'>>;
   /** A new ID for a record the report adds. */
@@ -114,8 +115,6 @@ export interface ReportChanges {
   question?: { sessionId: string; question: SessionQuestionReport };
   /** The work item's new playbook (PRD R23). */
   playbook?: { workItemId: number; playbook: string };
-  /** An unstarted ad-hoc work item that follows up `parentId` (PRD R68). */
-  followUp?: { parentId: number; prompt: string; title: string; repoRoot: string };
   /** The session whose outcome a done report sets (PRD R10). */
   reportedDone?: string;
   /** The session whose done report waits for the server's second read of its ticket, as a new attempt that replaces any earlier one (PRD R10). */
@@ -150,10 +149,8 @@ export type ReportOffer = 'always' | 'playbook' | 'provider' | 'skill';
 export interface ReportTool<I = Record<string, unknown>, R extends keyof ReportReads = keyof ReportReads> {
   args: readonly ReportArg[];
   offer: ReportOffer;
-  /** Whether the CLI's usage text lists it. */
-  usage: boolean;
-  /** Its lines in the session's contract, with `{{report}}` and `{{session.id}}`; null when the contract does not list it. */
-  contract: string | null;
+  /** Its lines in the session's contract, with `{{report}}` and `{{session.id}}`. */
+  contract: string;
   /** Its checkbox in the playbook editor, for a report a playbook lists, in `order`. */
   option?: { order: number; label: string; help: string };
   /** Reads before the transaction, which can refuse the report or complete its input. */
@@ -252,7 +249,7 @@ export function usageLine(kind: string, entry: ReportTool): string {
 
 /** The `report` command's usage text: the reports it lists, one per line. */
 export function reportUsage(tools: Registry<ReportTool>): string {
-  return `Usage:\n${tools.all().filter(([, entry]) => entry.usage).map(([kind, entry]) => `  ${usageLine(kind, entry)}\n`).join('')}`;
+  return `Usage:\n${tools.all().map(([kind, entry]) => `  ${usageLine(kind, entry)}\n`).join('')}`;
 }
 
 /** The fields History keeps of a report the server refused. */
@@ -271,7 +268,7 @@ export function playbookOptions(tools: Registry<ReportTool>): { kind: string; la
 
 /** The session's contract lines: those of the reports it offers, then those of the reports a skill runs, in registry order. */
 export function contractLines(tools: Registry<ReportTool>, reports: readonly string[]): string[] {
-  const listed = (skill: boolean) => tools.all().flatMap(([kind, entry]) => (entry.contract !== null && (entry.offer === 'skill') === skill && (skill || reports.includes(kind)) ? [entry.contract] : []));
+  const listed = (skill: boolean) => tools.all().flatMap(([kind, entry]) => ((entry.offer === 'skill') === skill && (skill || reports.includes(kind)) ? [entry.contract] : []));
 
   return [...listed(false), ...listed(true)];
 }
@@ -279,7 +276,6 @@ export function contractLines(tools: Registry<ReportTool>, reports: readonly str
 const stage = reportTool({
   args: [{ key: 'stage', meta: 'headline', type: 'text', rest: true, kept: true }],
   offer: 'always',
-  usage: true,
   contract: `- {{report}} stage {{session.id}} <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.
   - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.`,
   reads: ['latest'],
@@ -295,7 +291,6 @@ const stage = reportTool({
 const worktree = reportTool({
   args: [{ key: 'path', meta: 'path', type: 'path', kept: true }],
   offer: 'playbook',
-  usage: true,
   contract: '- {{report}} worktree {{session.id}} <path>, when you create a worktree.',
   option: { order: 3, label: 'Worktree', help: 'The session can link a worktree it creates. Branch names link worktrees without it.' },
   check: async (input, _sessionId, read) => {
@@ -312,7 +307,6 @@ const worktree = reportTool({
 const done = reportTool({
   args: [],
   offer: 'playbook',
-  usage: true,
   contract: '- {{report}} done {{session.id}}, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.',
   option: { order: 1, label: 'Done', help: 'The session closes the work item. When off, the work item moves to Ready for review when its turn ends.' },
   check: async (_input, sessionId, read) => ({ input: { assigned: await read.stillAssigned(sessionId) } }),
@@ -339,7 +333,6 @@ const approval = reportTool({
     { key: 'report', flag: 'report', meta: 'path', type: 'absolute', optional: true },
   ],
   offer: 'playbook',
-  usage: true,
   contract: `- {{report}} approval {{session.id}} --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.
   - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.
   - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.
@@ -377,7 +370,6 @@ const link = reportTool({
     { key: 'target', flag: 'target', meta: 'http(s) url', type: 'link', kept: true },
   ],
   offer: 'always',
-  usage: true,
   contract: '- {{report}} link {{session.id}} --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.',
   check: async (input, sessionId, read) => {
     const refused = await read.linkRefusal(sessionId, input.target);
@@ -396,7 +388,6 @@ const claim = reportTool({
     { key: 'releaseKey', flag: 'release', meta: 'assignment key', type: 'text', optional: true },
   ],
   offer: 'skill',
-  usage: true,
   contract:
     "- {{report}} claim {{session.id}} <ticket url> [--release <assignment key>], only when a skill directs it: claim another ticket's current assignment before publishing it to the work queue; save the returned assignment key for an explicit release.",
 });
@@ -404,7 +395,6 @@ const claim = reportTool({
 const playbook = reportTool({
   args: [{ key: 'playbook', meta: 'name', type: 'text', kept: true }],
   offer: 'playbook',
-  usage: true,
   contract: '- {{report}} playbook {{session.id}} <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.',
   option: { order: 4, label: 'Playbook', help: "The session can change its work item's playbook to another in the same namespace, and then runs that playbook's skill." },
   reads: ['latest', 'playbooks'],
@@ -423,49 +413,10 @@ const playbook = reportTool({
   history: (detail) => ({ icon: 'arrow-right', text: `Handed the work to ${str(detail['playbook'])}`, says: ['playbook'] }),
 });
 
-/**
- * A follow-up for a new unstarted ad-hoc work item (PRD R68), which the contract does not list, so only the operator starts one. It runs in
- * the named repo, else the reporting ticket's, which must be a configured repo root; a null title takes the prompt's first line.
- */
-const task = reportTool({
-  args: [
-    { key: 'prompt', flag: 'prompt', meta: 'prompt', type: 'prompt', cliNotBlank: true },
-    { key: 'repo', flag: 'repo', meta: 'path', type: 'absolute', optional: true },
-    { key: 'title', flag: 'title', meta: 'text', type: 'string', optional: true, kept: true },
-  ],
-  offer: 'always',
-  usage: false,
-  contract: null,
-  reads: ['repoRoots', 'followUps'],
-  // Follow-up work is new work, so it is recorded whatever the state of the reporting work item; a repeat adds nothing while the first is open.
-  apply: ({ session, repoRoots, followUps }, input) => {
-    const line = firstLine(input.prompt);
-
-    if (line === '') {
-      return { refused: 'The prompt is empty.' };
-    }
-
-    const wanted = input.repo ?? repoRoots.own;
-    const repoRoot = repoRoots.all.find((root) => samePath(root, wanted));
-
-    if (repoRoot === undefined) {
-      return { refused: `${wanted === '' ? 'Name a repo with --repo.' : `${wanted} is not a configured repo root.`} Repo roots: ${repoRoots.all.join(', ') || 'none'}.` };
-    }
-
-    return { changes: followUps.includes(input.prompt) ? {} : { followUp: { parentId: session.workItemId, prompt: input.prompt, title: input.title?.trim() || line, repoRoot } } };
-  },
-  history: (detail, ticketId) => ({
-    icon: 'tasklist',
-    text: detail['childTicketId'] === ticketId ? 'A session queued this follow-up' : `Queued a follow-up${detail['childTitle'] ? `: ${str(detail['childTitle'])}` : ''}`,
-    detail: detail['childRef'] && detail['childTicketId'] !== ticketId ? `Ad-hoc ${str(detail['childRef'])}` : null,
-  }),
-});
-
 /** A session's question, which it waits on once its turn ends (PRD R70). */
 const question = reportTool({
   args: [{ key: 'text', flag: 'text', meta: 'question', type: 'trimmed' }],
   offer: 'provider',
-  usage: true,
   contract: `- {{report}} question {{session.id}} --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.`,
   reads: ['freshId'],
   // Only a session the server still runs waits on a reported question.
@@ -483,7 +434,7 @@ const question = reportTool({
 export function reportTools(): Registry<ReportTool> {
   const tools = registry<ReportTool>();
 
-  for (const [kind, entry] of Object.entries({ stage, worktree, done, approval, link, claim, playbook, task, question })) {
+  for (const [kind, entry] of Object.entries({ stage, worktree, done, approval, link, claim, playbook, question })) {
     tools.add(kind, entry);
   }
 

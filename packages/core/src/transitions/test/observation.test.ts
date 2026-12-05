@@ -19,8 +19,8 @@ function session(patch: Partial<Session> = {}): Session {
 
 function item(patch: Partial<WorkItem> = {}): WorkItem {
   return {
-    id: 1, ticketId: 1, playbook: 'dev:develop', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null,
-    createdAt: NOW - 20 * MINUTE, statusAt: NOW - 10 * MINUTE, runStartedAt: NOW - 10 * MINUTE, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null, ...patch,
+    id: 1, ticketId: 1, playbook: 'dev:develop', status: 'running', taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null,
+    createdAt: NOW - 20 * MINUTE, statusAt: NOW - 10 * MINUTE, runStartedAt: NOW - 10 * MINUTE, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null, ...patch,
   } as WorkItem;
 }
 

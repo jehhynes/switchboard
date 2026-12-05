@@ -382,7 +382,14 @@ export function withReviewOrder(db: DatabaseSync): void {
   db.exec('ALTER TABLE workItems ADD COLUMN orderAt INTEGER;');
 }
 
-/** Restores the snooze's own comment, empty, as an earlier server left it on a ticket it never snoozed with one. */
+/** Restores the snooze's own comment, empty, as an earlier server left it on a ticket it never snoozed with one; and what came after it. */
 export function beforeSnoozeCommentDropped(db: DatabaseSync): void {
+  beforeParentLinksDropped(db);
   db.exec('ALTER TABLE tickets ADD COLUMN snoozeComment TEXT;');
+}
+
+/** Restores a follow-up's link to the work item that reported it and the reported prompt (PRD R68, withdrawn), empty, as on a work item no task report made. */
+export function beforeParentLinksDropped(db: DatabaseSync): void {
+  db.exec(`ALTER TABLE workItems ADD COLUMN parentId INTEGER REFERENCES workItems(id);
+    ALTER TABLE workItems ADD COLUMN reportedPrompt TEXT;`);
 }

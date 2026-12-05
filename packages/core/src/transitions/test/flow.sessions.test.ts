@@ -444,7 +444,7 @@ describe('sessions', () => {
     });
     const { item, session } = running(h, '1', 'dev:other');
 
-    expect(h.store.sessions.session(session)?.reports).toEqual(['stage', 'done', 'link', 'playbook', 'task']);
+    expect(h.store.sessions.session(session)?.reports).toEqual(['stage', 'done', 'link', 'playbook']);
     expect(h.item(item).taskPrompt).toBe('Route 1.');
 
     for (const name of ['dev:missing', 'support:defect', 'triage:github', 'dev:triage']) {
@@ -454,7 +454,7 @@ describe('sessions', () => {
     expect(h.item(item).playbook).toBe('dev:other');
     expect(h.report(session, { kind: 'playbook', playbook: 'dev:question' }).refused).toBeNull();
     expect(h.item(item)).toMatchObject({ playbook: 'dev:question', status: 'running' });
-    expect(h.store.sessions.session(session)?.reports).toEqual(['stage', 'done', 'link', 'playbook', 'task']);
+    expect(h.store.sessions.session(session)?.reports).toEqual(['stage', 'done', 'link', 'playbook']);
 
     // A session whose playbook does not list it, and an ad-hoc prompt, cannot change the playbook.
     const other = running(h, '2');
@@ -482,7 +482,7 @@ describe('sessions', () => {
     const g = read();
     const b = running(g, '2', 'dev:read');
 
-    expect(g.store.sessions.session(b.session)?.reports).toEqual(['stage', 'link', 'task']);
+    expect(g.store.sessions.session(b.session)?.reports).toEqual(['stage', 'link']);
     g.now += 1000;
     g.act({ type: 'state-observed', sessionId: b.session, state: 'idle', detail: null });
     expect(g.item(b.item)).toMatchObject({ status: 'finished', error: null, readyAt: g.now });

@@ -109,7 +109,7 @@ function cliBody(entry: ReportTool, argv: readonly string[], root: string | null
       }
     }
 
-    const value = raw === null || (raw === '' && arg.type !== 'string') || (arg.cliNotBlank === true && raw.trim() === '') ? undefined : argValue(arg.type, cliValue(arg.type, raw, root));
+    const value = raw === null || (raw === '' && arg.type !== 'string') ? undefined : argValue(arg.type, cliValue(arg.type, raw, root));
 
     if (value === undefined) {
       return null;

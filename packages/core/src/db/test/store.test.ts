@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ownersSql, storeOwners } from './owners.js';
-import { beforeClaims, beforeProviderColumnsDropped, beforeSnoozeCommentDropped, legacyDb, withPickAndBlocked } from './legacyDb.js';
+import { beforeClaims, beforeParentLinksDropped, beforeProviderColumnsDropped, beforeSnoozeCommentDropped, legacyDb, withPickAndBlocked } from './legacyDb.js';
 import { MIGRATIONS, Store } from '../store.js';
 import { RECENT_FOLDER_COUNT } from '../pageState.js';
 import { migrated } from './migrated.js';
@@ -142,6 +142,32 @@ describe('Store', () => {
 
     const db = new DatabaseSync(path, { readOnly: true });
     expect(db.prepare('SELECT name FROM pragma_table_info(?)').all('tickets').map((row) => row['name'])).not.toContain('snoozeComment');
+    db.close();
+  });
+
+  it("drops a follow-up's link to the work item that reported it, keeping both work items and the report in History (PRD R68, withdrawn)", () => {
+    const path = join(dir, 'parent-links.db');
+    migrated.write(path);
+    const raw = legacyDb(path);
+    beforeParentLinksDropped(raw);
+    raw.exec(`PRAGMA user_version = 109;
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot, sourceId) VALUES
+        (1, 'github', '1', 'Parent', 'u1', 1, '', NULL), (2, 'adhoc', '2', 'Follow-up', '', 1, 'D:/git/app', 'task');
+      INSERT INTO workItems (id, ticketId, playbook, taskPrompt, status, createdAt, statusAt, parentId, reportedPrompt) VALUES
+        (1, 1, 'dev:fix', NULL, 'running', 1, 1, NULL, NULL), (2, 2, NULL, 'Fix the flaky test', 'unstarted', 2, 2, 1, 'Fix the flaky test');
+      INSERT INTO events (id, at, type, actor, ticketId, workItemId, fact) VALUES
+        (1001, 2, 'report', 'session', 1, 1, '{"type":"report","report":{"kind":"task","title":"Fix the flaky test","childTicketId":2,"childRef":"#2","childTitle":"Follow-up"}}');`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect([1, 2].map((id) => store.work.workItem(id)).map((item) => [item?.ticketId, item?.taskPrompt, item?.status])).toEqual([[1, null, 'running'], [2, 'Fix the flaky test', 'unstarted']]);
+    expect(store.ticketHistory(1)!.events.map((event) => event.fact)).toEqual([{ type: 'report', report: { kind: 'task', title: 'Fix the flaky test', childTicketId: 2, childRef: '#2', childTitle: 'Follow-up' } }]);
+    store.close();
+
+    const db = new DatabaseSync(path, { readOnly: true });
+    const columns = db.prepare('SELECT name FROM pragma_table_info(?)').all('workItems').map((row) => row['name']);
+    expect(columns).toContain('taskPrompt');
+    expect(columns.filter((name) => name === 'parentId' || name === 'reportedPrompt')).toEqual([]);
     db.close();
   });
 
@@ -475,24 +501,6 @@ describe('Store', () => {
     expect([store.work.ticket(1)?.number, store.work.ticket(2)?.number]).toEqual(['', '']);
     store.work.fillDefaultRepository('github', 'acme/widgets');
     expect([store.work.ticket(1)?.number, store.work.ticket(2)?.number]).toEqual(['17', '']);
-    store.close();
-  });
-
-  it("keeps a task report's prompt as its reported prompt when upgrading, and none for another work item (PRD R68, R77)", () => {
-    const version = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN reportedPrompt'));
-    const path = join(dir, 'reported.db');
-    const raw = legacyDb(path);
-    raw.exec(MIGRATIONS.slice(0, version).join(';'));
-    raw.exec(`PRAGMA user_version = ${version};
-      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', '', 1, ''), (2, 'adhoc', '2', 'Two', '', 1, '');
-      INSERT INTO workItems (id, ticketId, playbook, taskPrompt, status, createdAt, statusAt, parentId) VALUES
-        (1, 1, 'dev:question', '/answer', 'running', 1, 1, NULL),
-        (2, 2, NULL, 'Fix the flaky test', 'unstarted', 2, 2, 1);`);
-    raw.close();
-
-    const store = Store.open(path);
-
-    expect([store.work.workItem(1)!.reportedPrompt, store.work.workItem(2)!.reportedPrompt]).toEqual([null, 'Fix the flaky test']);
     store.close();
   });
 
@@ -1018,26 +1026,6 @@ describe('Store', () => {
     expect(() => Store.open(path)).toThrow(`The database is schema version ${MIGRATIONS.length + 1}, newer than this server supports (${MIGRATIONS.length}).`);
   });
 
-  it('gives a version 14 work item no parent, and lists the work items a parent created', () => {
-    const path = join(dir, 'v14.db');
-    const raw = legacyDb(path);
-    raw.exec(MIGRATIONS.slice(0, 14).join(';'));
-    raw.exec('PRAGMA user_version = 14');
-    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '')");
-    raw.exec("INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1)");
-    raw.close();
-
-    const store = Store.open(path);
-    const { id: _, ...base } = store.work.workItem(1)!;
-    const child = store.work.insertWorkItem({ ...base, status: 'unstarted', parentId: 1 });
-    store.work.insertWorkItem({ ...base, status: 'unstarted', parentId: null });
-
-    expect(store.work.workItem(1)?.parentId).toBeNull();
-    expect(store.work.workItemsWithParent(1).map((item) => item.id)).toEqual([child.id]);
-    expect(store.work.workItemsWithParent(child.id)).toEqual([]);
-    store.close();
-  });
-
   it('gives a version 17 work item awaiting approval a waiting approval, and stores where an approval stands', () => {
     const path = join(dir, 'v17.db');
     const raw = legacyDb(path);
@@ -1102,7 +1090,7 @@ describe('Store', () => {
     // Item 1 has a session and item 6 a child, so only item 5 is deleted, with its triage.
     expect(store.work.workItemsForTicket(1).map((item) => item.id)).toEqual([1, 2, 3, 4, 6, 7]);
     expect(store.work.triagesFor(5)).toEqual([]);
-    expect(store.work.workItem(2)).toMatchObject({ status: 'unstarted', createdAt: 3, statusAt: 4, parentId: 1 });
+    expect(store.work.workItem(2)).toMatchObject({ status: 'unstarted', createdAt: 3, statusAt: 4 });
     expect(store.sessions.sessionsFor(1).map((session) => session.id)).toEqual(['s1']);
     expect(store.work.triagesFor(1)).toHaveLength(1);
 
@@ -1110,12 +1098,12 @@ describe('Store', () => {
     expect(store.work.workItem(3)).toBeNull();
     expect(store.work.triagesFor(3)).toEqual([]);
     const { id: _, ...base } = store.work.workItem(2)!;
-    expect(store.work.insertWorkItem({ ...base, parentId: null }).id).toBe(8);
+    expect(store.work.insertWorkItem(base).id).toBe(8);
     const kept = store.sessions.sessionsFor(1)[0]!;
     store.deleteWorkItem(1);
     expect(store.work.workItem(1)).toBeNull();
     expect(store.sessions.session('s1')).toBeNull();
-    expect(store.work.workItem(2)?.parentId).toBeNull();
+    expect(store.work.workItem(2)).toMatchObject({ status: 'unstarted' });
     expect(() => store.sessions.insertSession({ ...kept, id: 's2', workItemId: 99 })).toThrow(/FOREIGN KEY/);
     store.close();
   });
@@ -1233,7 +1221,7 @@ describe('Store', () => {
   it("finds the newest work item at a linked worktree's path", () => {
     const store = migrated.open();
     const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
-    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
+    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null }) as const;
 
     store.work.insertWorkItem(item(1));
 
@@ -1255,7 +1243,7 @@ describe('Store', () => {
   it.skipIf(process.platform === 'win32')('tells apart worktree paths that differ only in case off Windows', () => {
     const store = migrated.open();
     const ticket = (key: string, title: string) => store.work.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
-    const item = (ticketId: number, id: number) => ({ ticketId, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
+    const item = (ticketId: number, id: number) => ({ ticketId, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null }) as const;
     const upper = ticket('1', 'Upper');
     const lower = ticket('2', 'Lower');
     const upperItem = store.work.insertWorkItem(item(upper.id, 1));

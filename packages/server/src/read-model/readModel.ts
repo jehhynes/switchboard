@@ -224,7 +224,7 @@ export function actionRowOf(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Sna
 }
 
 /** What the search box matches in a row: the title, key, linked pull requests and issues, playbook, group and branch (PRD R63). */
-export function searchText(entry: Pick<WorkItemView, 'ticket' | 'links' | 'status' | 'playbook' | 'parentId' | 'taskPrompt' | 'moved' | 'worktree'> | PoolView, group: RowGroup, snapshot: Pick<Snapshot, 'namespaces' | 'repoKeys'>, linkKinds: LinkKinds): string {
+export function searchText(entry: Pick<WorkItemView, 'ticket' | 'links' | 'status' | 'playbook' | 'taskPrompt' | 'moved' | 'worktree'> | PoolView, group: RowGroup, snapshot: Pick<Snapshot, 'namespaces' | 'repoKeys'>, linkKinds: LinkKinds): string {
   return [entry.ticket.title, searchDescription(entry as WorkItemView | PoolView, group, snapshot.namespaces, linkKinds, snapshot.repoKeys), 'status' in entry ? (entry.worktree?.branch ?? '') : ''].filter((part) => part !== '').join(' · ');
 }
 
@@ -303,7 +303,6 @@ function itemLines(item: WorkItemView, now: number, review: boolean, keys: RepoK
       ...blockerTexts(item.ticket, item.status).map(({ text, title }) => ({ text, title, tone: 'warning' as const })),
       ...wake(item.ticket),
       ...[item.warning, item.error].filter((note): note is string => note !== null).map((note) => clipped(note, CAPS.note, 'warning')),
-      ...(item.parent === null ? [] : [{ text: `From ${shownKey(item.parent, keys)}`, title: item.parent.title, tone: null }]),
       ...(kind === 'question' || kind === 'permission' ? [] : progress(item, now)),
     ]),
     dim: review && turn === 'agent',

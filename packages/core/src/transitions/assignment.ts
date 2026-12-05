@@ -105,7 +105,6 @@ function newWorkItem(ticketId: number, now: number, fields: Pick<NewWorkItem, 'p
   return {
     ticketId,
     taskPrompt: null,
-    reportedPrompt: null,
     warning: null,
     error: null,
     unassignedAt: null,
@@ -116,7 +115,6 @@ function newWorkItem(ticketId: number, now: number, fields: Pick<NewWorkItem, 'p
     arrivedAt: null,
     doneAt: null,
     doneReason: null,
-    parentId: null,
     ...fields,
   };
 }

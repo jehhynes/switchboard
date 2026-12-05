@@ -25,7 +25,7 @@ export type Change = ChangeOwner &
     | { type: 'snoozed'; snoozed: boolean | null; until: number | null }
     /** `released`: the claim was released because the work item that reported it is done or deleted (PRD R85). */
     | { type: 'claim'; key: string | null; released?: true }
-    /** History has no words for it; a task ticket whose parent work item was deleted gets `task` (PRD R68). */
+    /** History has no words for it. */
     | { type: 'source-id'; sourceId: string | null }
     | { type: 'work-item-added'; status: WorkItemStatus; playbook: string | null }
     /** `doneReason` when the same write set it. */

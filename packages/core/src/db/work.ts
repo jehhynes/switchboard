@@ -67,14 +67,13 @@ export function updateRow<T, R>(
 export interface DoneSearchEntry {
   id: number;
   playbook: string | null;
-  parentId: number | null;
   /** Whether it has a task prompt. */
   prompted: boolean;
   /** Whether it is a standalone session. */
   interactive: boolean;
   /** Whether it is its ticket's first work item. */
   first: boolean;
-  ticket: Pick<Ticket, 'title' | 'source' | 'sourceKey' | 'sourceId' | 'adhocKey'>;
+  ticket: Pick<Ticket, 'title' | 'source' | 'sourceKey' | 'adhocKey'>;
   branch: string | null;
   /** The targets of its ticket's links. */
   links: string[];
@@ -123,10 +122,8 @@ const WORK_ITEM: Columns<WorkItem> = {
   statusAt: number,
   runStartedAt: optionalNumber,
   arrivedAt: optionalNumber,
-  parentId: optionalNumber,
   readyAt: optionalNumber,
   guidance: optionalText,
-  reportedPrompt: optionalText,
   // A provider ID, which the provider registry resolves; an unregistered one still reads, so it is not checked here.
   provider: optionalText,
   interactive: flag,
@@ -226,7 +223,6 @@ export function decodeDoneSearchEntry(row: StoredRow): DoneSearchEntry {
   return {
     id: read(number, 'workItems', 'id'),
     playbook: read(optionalText, 'workItems', 'playbook'),
-    parentId: read(optionalNumber, 'workItems', 'parentId'),
     prompted: read(flag, 'workItems', 'prompted'),
     interactive: read(flag, 'workItems', 'interactive'),
     first: read(flag, 'workItems', 'first'),
@@ -234,7 +230,6 @@ export function decodeDoneSearchEntry(row: StoredRow): DoneSearchEntry {
       title: read(text, 'tickets', 'title'),
       source: read(text, 'tickets', 'source'),
       sourceKey: read(text, 'tickets', 'sourceKey'),
-      sourceId: read(optionalText, 'tickets', 'sourceId'),
       adhocKey: read(optionalText, 'tickets', 'adhocKey'),
     },
     branch: read(optionalText, 'worktrees', 'branch'),
@@ -278,7 +273,6 @@ export class WorkQueries {
   readonly #openRepos: StatementSync;
   readonly #workItem: StatementSync;
   readonly #workItemsForTicket: StatementSync;
-  readonly #workItemsWithParent: StatementSync;
   readonly #workItemsWithStatus: StatementSync;
   readonly #workItems: StatementSync;
   readonly #doneSearchEntries: StatementSync;
@@ -288,7 +282,7 @@ export class WorkQueries {
   readonly #poolTriages: StatementSync;
   readonly #runningTriages: StatementSync;
   readonly #deleteTriage: StatementSync;
-  readonly #deleteWorkItemRows: StatementSync[];
+  readonly #deleteWorkItem: StatementSync;
   readonly #addComment: StatementSync;
   readonly #approval: StatementSync;
   readonly #setApproval: StatementSync;
@@ -328,7 +322,6 @@ export class WorkQueries {
     this.#openRepos = db.prepare('SELECT DISTINCT repo FROM tickets WHERE source = ? AND (assigned = 1 OR pool = 1 OR claimKey IS NOT NULL) ORDER BY repo');
     this.#workItem = db.prepare('SELECT * FROM workItems WHERE id = ?');
     this.#workItemsForTicket = db.prepare('SELECT * FROM workItems WHERE ticketId = ? ORDER BY id');
-    this.#workItemsWithParent = db.prepare('SELECT * FROM workItems WHERE parentId = ? ORDER BY id');
     this.#workItemsWithStatus = db.prepare('SELECT * FROM workItems WHERE status = ? ORDER BY id');
     // A union of indexed reads: one OR over both tables scans every work item ever made.
     this.#workItems = db.prepare(
@@ -339,9 +332,9 @@ export class WorkQueries {
       ) ORDER BY id DESC`,
     );
     this.#doneSearchEntries = db.prepare(
-      `SELECT w.id, w.playbook, w.parentId, w.taskPrompt IS NOT NULL AS prompted, w.interactive,
+      `SELECT w.id, w.playbook, w.taskPrompt IS NOT NULL AS prompted, w.interactive,
         w.id = (SELECT MIN(f.id) FROM workItems f WHERE f.ticketId = w.ticketId) AS first,
-        t.title, t.source, t.sourceKey, t.sourceId, t.adhocKey, wt.branch,
+        t.title, t.source, t.sourceKey, t.adhocKey, wt.branch,
         (SELECT json_group_array(l.target) FROM links l WHERE l.ticketId = w.ticketId) AS links
       FROM workItems w JOIN tickets t ON t.id = w.ticketId
         LEFT JOIN worktrees wt ON wt.ticketId = w.ticketId
@@ -353,7 +346,7 @@ export class WorkQueries {
     this.#poolTriages = db.prepare('SELECT * FROM triages WHERE ticketId = ? AND workItemId IS NULL ORDER BY id');
     this.#runningTriages = db.prepare('SELECT * FROM triages WHERE endedAt IS NULL ORDER BY id');
     this.#deleteTriage = db.prepare('DELETE FROM triages WHERE id = ?');
-    this.#deleteWorkItemRows = [db.prepare('UPDATE workItems SET parentId = NULL WHERE parentId = ?'), db.prepare('DELETE FROM workItems WHERE id = ?')];
+    this.#deleteWorkItem = db.prepare('DELETE FROM workItems WHERE id = ?');
     this.#approval = db.prepare('SELECT * FROM approvals WHERE workItemId = ?');
     this.#setApproval = db.prepare(
       'INSERT OR REPLACE INTO approvals (workItemId, prompt, summary, draft, state, approved) VALUES (:workItemId, :prompt, :summary, :draft, :state, :approved)',
@@ -538,11 +531,6 @@ export class WorkQueries {
     return this.#workItemsForTicket.all(ticketId).map(decodeWorkItem);
   }
 
-  /** Work items created by task reports from the sessions of `parentId` (PRD R68). */
-  workItemsWithParent(parentId: number): WorkItem[] {
-    return this.#workItemsWithParent.all(parentId).map(decodeWorkItem);
-  }
-
   workItemsWithStatus(status: WorkItemStatus): WorkItem[] {
     return this.#workItemsWithStatus.all(status).map(decodeWorkItem);
   }
@@ -686,12 +674,10 @@ export class WorkQueries {
 
   /**
    * Deletes a work item, outside the activity log, and through foreign keys every row it owns: its triages, sessions, comments, approval,
-   * conversations and page state. Its children keep no parent.
+   * conversations and page state.
    */
   deleteWorkItem(id: number): void {
-    for (const statement of this.#deleteWorkItemRows) {
-      statement.run(id);
-    }
+    this.#deleteWorkItem.run(id);
   }
 
   #oneTicket(statement: StatementSync, ...params: SQLInputValue[]): Ticket | null {

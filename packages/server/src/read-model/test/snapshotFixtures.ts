@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from '../../test/providers.js';
-import { Store } from '@switchboard/core';
+import { adhocIdentity, Store } from '@switchboard/core';
 import type { SnapshotInputs } from '../snapshot.js';
 import { PROVIDERS } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';
@@ -83,6 +83,39 @@ export function moveByEarlierServer(store: Store, at: number, sessionId: string,
     }
 
     store.recordFact({ type: 'ticket-reported', source: move.source, sourceKey: move.sourceKey, playbook: move.playbook, from: { sourceKey: ticket.sourceKey, repoRoot: ticket.repoRoot } });
+    store.endEvent();
+  });
+}
+
+/** What an earlier server's task report did (PRD R68, withdrawn): queued a follow-up, added nothing for a repeat, or was refused. */
+type EarlierTask = { followUp: { prompt: string; title: string; repoRoot: string } } | { repeat: true } | { refused: string };
+
+/**
+ * Stores what an earlier server's task report stored: the report on the reporting session's ticket with its kept fields, and for a queued
+ * follow-up an unstarted ad-hoc ticket and work item under the next ad-hoc key, which the fact names (PRD R68, withdrawn).
+ */
+export function queueByEarlierServer(store: Store, at: number, sessionId: string, kept: { repo: string | null; title: string | null }, outcome: EarlierTask): void {
+  const session = store.sessions.session(sessionId)!;
+  const item = store.work.workItem(session.workItemId)!;
+
+  store.transaction(() => {
+    store.beginEvent({ at, type: 'report', actor: 'session', ticketId: item.ticketId, workItemId: item.id, sessionId, triageId: null }, { logWithoutChanges: true });
+    let child = {};
+
+    if ('followUp' in outcome) {
+      const { prompt, title, repoRoot } = outcome.followUp;
+      const key = String(Math.max(0, ...store.work.adhocKeys().map(Number)) + 1);
+      const ticket = store.work.insertTicket({ ...adhocIdentity(key, repoRoot), ref: `#${key}`, sourceId: 'task', title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: at, lastPolledAt: null });
+
+      store.work.insertWorkItem({ ticketId: ticket.id, interactive: false, model: null, playbook: null, status: 'unstarted', taskPrompt: prompt, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: at, statusAt: at, readyAt: null, runStartedAt: null, arrivedAt: null, doneAt: null, doneReason: null });
+      child = { childTicketId: ticket.id, childRef: ticket.ref, childTitle: ticket.title };
+    }
+
+    if ('refused' in outcome) {
+      store.refuseEvent(outcome.refused);
+    }
+
+    store.recordFact({ type: 'report', report: { kind: 'task', ...kept, ...child } });
     store.endEvent();
   });
 }

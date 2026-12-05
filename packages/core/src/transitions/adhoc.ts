@@ -21,7 +21,7 @@ export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: n
 export type AdhocEvent = PromptEvent | NewSessionEvent;
 
 /** The prompt's first non-empty line, which titles an ad-hoc ticket. */
-export function firstLine(prompt: string): string {
+function firstLine(prompt: string): string {
   return prompt.trim().split(/\r?\n/, 1)[0]?.trim() ?? '';
 }
 
@@ -40,12 +40,11 @@ export function nextAdhocKey(keys: readonly string[]): string {
   return String(Math.max(0, ...keys.map(Number)) + 1);
 }
 
-/** An ad-hoc work item to add: `parentId` names the work item whose session reported it as a follow-up (PRD R68). */
+/** An ad-hoc work item to add. */
 export interface NewAdhoc {
   prompt: string | null;
   title: string;
   repoRoot: string;
-  parentId: number | null;
   status: 'queued' | 'unstarted' | 'running';
   provider?: Provider | undefined;
   interactive?: boolean;
@@ -59,15 +58,14 @@ export interface AdhocInsert {
 
 /**
  * An ad-hoc ticket under `key` and its work item: queued when the operator chose Start automatically, otherwise unstarted, and running for a
- * session that starts or runs now (PRD R6, R68, R122).
+ * session that starts or runs now (PRD R6, R122).
  */
 export function adhocInsert(key: string, adhoc: NewAdhoc, now: number): AdhocInsert {
-  const { prompt, title, repoRoot, parentId, status, provider, interactive = false } = adhoc;
+  const { prompt, title, repoRoot, status, provider, interactive = false } = adhoc;
   const queued = status === 'queued';
 
   return {
-    // A follow-up keeps its origin when Delete clears its parentId (PRD R27, R120).
-    ticket: { ...adhocIdentity(key, repoRoot), ref: `#${key}`, sourceId: parentId === null ? null : 'task', title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: now, lastPolledAt: null },
+    ticket: { ...adhocIdentity(key, repoRoot), ref: `#${key}`, sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: now, lastPolledAt: null },
     item: {
       interactive,
       model: null,
@@ -76,7 +74,6 @@ export function adhocInsert(key: string, adhoc: NewAdhoc, now: number): AdhocIns
       status,
       taskPrompt: prompt,
       guidance: null,
-      reportedPrompt: parentId === null ? null : prompt,
       warning: null,
       error: null,
       unassignedAt: null,
@@ -88,7 +85,6 @@ export function adhocInsert(key: string, adhoc: NewAdhoc, now: number): AdhocIns
       arrivedAt: null,
       doneAt: null,
       doneReason: null,
-      parentId,
     },
   };
 }
@@ -124,7 +120,7 @@ export function prompt({ key, providerRefusal }: AdhocRecords, event: PromptEven
     return { refused };
   }
 
-  const insert = adhocInsert(key, { prompt: event.prompt, title, repoRoot: event.repoRoot, parentId: null, status: event.start === true ? 'queued' : 'unstarted', provider: event.provider }, now);
+  const insert = adhocInsert(key, { prompt: event.prompt, title, repoRoot: event.repoRoot, status: event.start === true ? 'queued' : 'unstarted', provider: event.provider }, now);
 
   return { changes: { insert, set: event.model != null ? modelSet(event.model) : null }, fact: { type: 'adhoc-created' } };
 }
@@ -142,7 +138,7 @@ export function newSession({ key, providerRefusal }: AdhocRecords, event: NewSes
 
   const message = event.prompt?.trim() ?? '';
   const title = message === '' ? NEW_SESSION_TITLE : summarizeMessage(message) || NEW_SESSION_TITLE;
-  const insert = adhocInsert(key, { prompt: message === '' ? null : message, title, repoRoot: event.repoRoot, parentId: null, status: 'running', provider: event.provider, interactive: true }, now);
+  const insert = adhocInsert(key, { prompt: message === '' ? null : message, title, repoRoot: event.repoRoot, status: 'running', provider: event.provider, interactive: true }, now);
 
   return { changes: { insert, set: { ...modelSet(event.model), ...(title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) } } };
 }

@@ -15,8 +15,6 @@ export interface DeleteRecords {
   item: Pick<WorkItem, 'id' | 'ticketId'> | null;
   /** Its sessions, oldest first, each with the stop target its provider gave before the row goes; null when nothing of it runs that Switchboard ends. */
   sessions: readonly { session: Pick<Session, 'id' | 'state'>; stop: StopTarget | null }[];
-  /** The tickets of the work items a task report made from it, which lose their parent. */
-  childTickets: readonly number[];
   /** Its ticket, with whether the ticket has another work item; null with no work item. */
   ticket: (Pick<Ticket, 'id' | 'snoozed' | 'pool'> & { otherWorkItems: boolean }) | null;
 }
@@ -24,8 +22,6 @@ export interface DeleteRecords {
 export interface DeleteChanges {
   /** The sessions to stop, each by its provider's stop target, which travels in the stop effect because the session's row is gone by then. */
   stops: StopTarget[];
-  /** Tickets whose follow-up keeps naming its origin a task once its parent is gone (PRD R27). */
-  taskOrigins: number[];
   workItemId: number;
   /** The ticket whose snooze ends, or null. */
   unsnooze: number | null;
@@ -36,7 +32,7 @@ export interface DeleteChanges {
  * while it starts, which has no short ID to stop yet, refuses the delete until it has started. A snoozed ticket with no work item left and not in the pool stops being
  * snoozed, or it would stay hidden on GitHub boards (PRD R56) until it left scope.
  */
-export function deleteWorkItem({ item, sessions, childTickets, ticket }: DeleteRecords, event: DeleteEvent): Outcome<DeleteChanges, CommandFact> {
+export function deleteWorkItem({ item, sessions, ticket }: DeleteRecords, event: DeleteEvent): Outcome<DeleteChanges, CommandFact> {
   if (item === null || ticket === null) {
     return { refused: `Unknown work item ${event.workItemId}.` };
   }
@@ -48,7 +44,6 @@ export function deleteWorkItem({ item, sessions, childTickets, ticket }: DeleteR
   return {
     changes: {
       stops: sessions.flatMap(({ stop }) => (stop === null ? [] : [stop])),
-      taskOrigins: [...childTickets],
       workItemId: item.id,
       unsnooze: ticket.snoozed && !ticket.pool && !ticket.otherWorkItems ? ticket.id : null,
     },

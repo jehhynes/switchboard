@@ -1,13 +1,10 @@
-import { insertAdhoc } from '../transitions/adhocStore.js';
 import type { FactLog } from '../transitions/historyLine.js';
 import { keptReport } from './reports.js';
 import type { ReportChanges, ReportFact, ReportReads, ReportTool } from './reports.js';
 import type { Session } from '../model.js';
 import type { ConversationQueries } from '../db/conversation.js';
 import type { Playbook } from '../settings/playbook.js';
-import { repoRoots, ticketRoot } from '../git/repo.js';
 import type { SessionQueries } from '../db/sessions.js';
-import type { Settings } from '../settings/settings.js';
 import type { WorkQueries } from '../db/work.js';
 import type { Registry } from '../registry.js';
 import { markDone } from '../transitions/statusStore.js';
@@ -15,18 +12,16 @@ import type { StatusContext } from '../transitions/statusStore.js';
 
 /** The queries a report transition reads and writes, and History's facts. */
 export interface ReportStore extends FactLog<ReportFact> {
-  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'reposBySource' | 'workItemsWithParent' | 'linkWorktree' | 'addLink' | 'updateWorkItem' | 'adhocKeys' | 'insertTicket' | 'insertWorkItem' | 'setApproval' | 'approval' | 'setApprovalState' | 'setApproved'>;
+  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'linkWorktree' | 'addLink' | 'updateWorkItem' | 'setApproval' | 'approval' | 'setApprovalState' | 'setApproved'>;
   sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession' | 'doneCheck' | 'startDoneCheck' | 'endDoneCheck'>;
   conversations: Pick<ConversationQueries, 'setState'>;
 }
 
 /** The records read from the session's work item. */
-const ITEM_READS: ReadonlySet<keyof ReportReads> = new Set(['ticketId', 'latest', 'repoRoots', 'followUps']);
+const ITEM_READS: ReadonlySet<keyof ReportReads> = new Set(['ticketId', 'latest']);
 
 /** What the server loads a report transition's declared records from, besides the store. */
 export interface ReportConfig {
-  /** For the repo roots (PRD R68). */
-  settings: Settings;
   playbooks: ReadonlyMap<string, Playbook>;
   newId(): string;
 }
@@ -40,7 +35,10 @@ export function applySessionReport(store: ReportStore, config: ReportConfig, too
     return 'The session failed to start; retry the work item before reporting.';
   }
 
-  if (!session.reports.includes(reported.kind)) {
+  const tool = tools.get(reported.kind);
+
+  // A session started before a report was removed still lists it, such as the task report (PRD R68, withdrawn).
+  if (!session.reports.includes(reported.kind) || tool === undefined) {
     return `This session's report contract does not offer the ${reported.kind} report.`;
   }
 
@@ -48,8 +46,6 @@ export function applySessionReport(store: ReportStore, config: ReportConfig, too
   if (session.outcome === 'opened') {
     store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
   }
-
-  const tool = tools.get(reported.kind)!;
 
   // A report a skill runs has its own command and route, and no contract offers it.
   if (tool.apply === undefined) {
@@ -82,16 +78,6 @@ export function applyReport(store: ReportStore, config: ReportConfig, kind: stri
       records.latest = item.status !== 'done' && store.sessions.sessionsFor(item.id).at(-1)?.id === session.id ? item : null;
     }
 
-    if (reads.includes('repoRoots')) {
-      const stored = store.work.reposBySource();
-      const own = ticketRoot(config.settings, store.work.ticket(item.ticketId)!, stored);
-
-      records.repoRoots = { own: 'root' in own ? own.root : '', all: repoRoots(config.settings, stored) };
-    }
-
-    if (reads.includes('followUps')) {
-      records.followUps = store.work.workItemsWithParent(item.id).flatMap((child) => (child.status !== 'done' && child.reportedPrompt !== null ? [child.reportedPrompt] : []));
-    }
   }
 
   if (reads.includes('playbooks')) {
@@ -113,19 +99,19 @@ export function applyReport(store: ReportStore, config: ReportConfig, kind: stri
     return outcome.refused;
   }
 
-  const added = write(store, outcome.changes, now);
+  write(store, outcome.changes);
 
   // Another area's status change, written after the report's own changes (target-architecture.md § 4.2).
   if (outcome.changes.done !== undefined) {
     markDone(store, context, outcome.changes.done, 'session', null);
   }
 
-  store.recordFact({ type: 'report', report: keptReport({ kind, ...input, ...added }) });
+  store.recordFact({ type: 'report', report: keptReport({ kind, ...input }) });
   return null;
 }
 
-/** Writes a transition's changes; returns what History keeps of a record they added, such as a follow-up's ticket. */
-function write(store: ReportStore, changes: ReportChanges, now: number): Record<string, unknown> {
+/** Writes a transition's changes. */
+function write(store: ReportStore, changes: ReportChanges): void {
   if (changes.state !== undefined) {
     store.conversations.setState(changes.state);
   }
@@ -166,11 +152,4 @@ function write(store: ReportStore, changes: ReportChanges, now: number): Record<
     store.work.updateWorkItem(changes.playbook.workItemId, { playbook: changes.playbook.playbook });
   }
 
-  if (changes.followUp !== undefined) {
-    const { ticket } = insertAdhoc(store.work, { ...changes.followUp, status: 'unstarted' }, now);
-    // The report's fact names the follow-up's ticket, whose History words the event as the report that queued it.
-    return { childTicketId: ticket.id, childRef: ticket.ref, childTitle: ticket.title };
-  }
-
-  return {};
 }

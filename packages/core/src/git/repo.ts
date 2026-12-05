@@ -81,7 +81,7 @@ function plainRoot(source: SourceSettings, repo: string): string | null {
 }
 
 /**
- * The repos an ad-hoc prompt or a task report can run in (PRD R6, R68), the first being the default: each source's root for its default
+ * The repos an ad-hoc prompt can run in (PRD R6), the first being the default: each source's root for its default
  * repository, then the roots of the other repositories with stored tickets, so a repository stays listed after its work closes, with the ad-hoc
  * repo root where settings.json lists `sources.adhoc`. A pattern is never listed, and a root two repositories share is left out.
  */

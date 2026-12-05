@@ -12,7 +12,6 @@ import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 const ACME: ReportTool = {
   args: [{ key: 'note', flag: 'note', meta: 'text', type: 'trimmed', kept: true }],
   offer: 'always',
-  usage: true,
   contract: '- {{report}} acme {{session.id}} --note <text>, when acme asks for a note.',
   check: async (input) => (input['note'] === 'Nope' ? { refused: 'acme refuses Nope.' } : { input }),
   reads: ['ticketId'],
@@ -29,12 +28,10 @@ function withAcme() {
 
 describe('the built-in report tools', () => {
   it('take the report forms the server and the CLI took before the registry', () => {
-    expect(parseReport({ sessionId: 's1', kind: 'task', prompt: ' ' })).toEqual({ sessionId: 's1', kind: 'task', prompt: ' ', repo: null, title: null });
     expect(parseReport({ sessionId: 's1', kind: 'approval', prompt: ' ' })).toMatchObject({ prompt: ' ' });
     expect(parseReport({ sessionId: 's1', kind: 'worktree', path: 'wt/1' })).toEqual({ sessionId: 's1', kind: 'worktree', path: 'wt/1' });
     expect(reportBody(['approval', 's1', '--prompt', '/publish', '--summary'])).toEqual({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: null, report: null });
     expect(reportBody(['approval', 's1', '--prompt', ' '])).toMatchObject({ prompt: ' ' });
-    expect(reportBody(['task', 's1', '--prompt', ' '])).toBeNull();
     expect(parseReport({ sessionId: 's1', kind: 'link', label: 'PR', target: 'https://example.com/a b' })).toBeNull();
   });
 });

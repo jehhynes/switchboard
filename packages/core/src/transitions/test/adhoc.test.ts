@@ -21,7 +21,7 @@ describe('a typed prompt (PRD R6)', () => {
       changes: {
         insert: {
           ticket: expect.objectContaining({ source: 'adhoc', sourceKey: '4', ref: '#4', repoRoot: 'D:/git/app', title: 'Rename the badge', sourceId: null, assigned: true, arrivedAt: NOW }),
-          item: expect.objectContaining({ status: 'unstarted', taskPrompt: '\n  Rename the badge  \nEverywhere.', reportedPrompt: null, interactive: false, queuedAt: null, runStartedAt: null, parentId: null }),
+          item: expect.objectContaining({ status: 'unstarted', taskPrompt: '\n  Rename the badge  \nEverywhere.', interactive: false, queuedAt: null, runStartedAt: null }),
         },
         set: null,
       },

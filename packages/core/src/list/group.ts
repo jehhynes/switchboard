@@ -388,15 +388,14 @@ export function triageLabel(source: string, namespaces: Record<string, string>):
 }
 
 /**
- * The playbook slot of an ad-hoc work item, by how it was made: `task` from a session's task report,
- * whose ticket's `sourceId` keeps it after Delete clears the parent, `session` for a standalone session (PRD R122), `registered` for one with
+ * The playbook slot of an ad-hoc work item, by how it was made: `session` for a standalone session (PRD R122), `registered` for one with
  * no prompt, which only a session registered under an earlier server made, else `ad-hoc`.
  */
-export function adhocLabel(item: { parentId: number | null; prompted: boolean; interactive?: boolean | undefined }, ticket: { sourceId: string | null }): 'ad-hoc' | 'task' | 'registered' | 'session' {
-  return item.parentId !== null || ticket.sourceId === 'task' ? 'task' : item.interactive === true ? 'session' : item.prompted ? 'ad-hoc' : 'registered';
+export function adhocLabel(item: { prompted: boolean; interactive?: boolean | undefined }): 'ad-hoc' | 'registered' | 'session' {
+  return item.interactive === true ? 'session' : item.prompted ? 'ad-hoc' : 'registered';
 }
 
-/** The prompt a work item without a playbook runs, an ad-hoc or task one's (PRD R6, R68), which Start with prompt… edits and History shows; else null. */
+/** The prompt a work item without a playbook runs, an ad-hoc one's (PRD R6), which Start with prompt… edits and History shows; else null. */
 export function ownPrompt(item: Pick<WorkItem, 'playbook' | 'taskPrompt'>): string | null {
   return item.playbook === null ? item.taskPrompt : null;
 }

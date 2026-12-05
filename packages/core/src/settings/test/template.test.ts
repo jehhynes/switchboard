@@ -87,7 +87,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
     );
   });
 
-  it('does not list the task report a session may send, so only the operator starts one (PRD R68)', () => {
+  it('lists nothing for the task report an earlier server offered a session (PRD R68, withdrawn)', () => {
     const contract = sessionContract('s-4', 'R', ['stage', 'link', 'task'], ASK, TOOLS);
 
     expect(contract.split('\n').filter((line) => line.startsWith('- R '))).toEqual([

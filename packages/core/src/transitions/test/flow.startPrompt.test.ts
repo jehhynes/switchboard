@@ -39,20 +39,6 @@ describe('Start with prompt… (PRD R77)', () => {
     }
   });
 
-  it("edits a task report's prompt", () => {
-    const h = new Harness();
-    h.triaged(h.poll(issue('1'))[0], 'dev:question');
-    const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
-    h.report(session, { kind: 'task', prompt: 'Fix the flaky test', repo: null, title: null });
-
-    expect(h.item(2)).toMatchObject({ status: 'unstarted', playbook: null });
-    expect(only(h.act({ type: 'start', workItemId: 2, prompt: 'Fix the flaky test in store.test.ts' }), 'start-session').prompt).toBe('Fix the flaky test in store.test.ts');
-
-    // A repeated report, such as one whose reply was lost, still matches the open work item it made (PRD R68).
-    h.report(session, { kind: 'task', prompt: 'Fix the flaky test', repo: null, title: null });
-    expect(h.store.work.workItemsWithParent(1).map((item) => item.id)).toEqual([2]);
-  });
-
   it("refuses a prompt for a work item that runs its playbook's, and neither starts nor changes it", () => {
     const h = new Harness();
     h.triaged(h.poll(issue('1'))[0], 'dev:question');

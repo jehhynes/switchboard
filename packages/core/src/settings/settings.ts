@@ -125,7 +125,7 @@ export interface Settings {
   /** The configured sources, without the built-in ones (PRD R3). */
   sources: Record<string, SourceSettings>;
   /**
-   * `sources.adhoc`, which holds only the ad-hoc source's folder that New session and a task report offer, empty when not set (PRD R3, R6, R68).
+   * `sources.adhoc`, which holds only the ad-hoc source's folder that New session offers, empty when not set (PRD R3, R6).
    * `order` counts the configured sources settings.json lists before it, which places that folder among theirs.
    */
   adhoc: { repoRoot: string; order: number };

@@ -9,7 +9,7 @@ import { historyView } from '../history.js';
 import { pageList, readModel } from '../readModel.js';
 import { buildSnapshot } from '../snapshot.js';
 import { windowOf } from '../../access/workspaces.js';
-import { inputs, moveByEarlierServer } from './snapshotFixtures.js';
+import { inputs, moveByEarlierServer, queueByEarlierServer } from './snapshotFixtures.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
@@ -72,12 +72,13 @@ class Run {
 function recordedRun(): Run {
   const run = new Run();
 
-  // A session's task report, whose parent is then deleted, so the ticket alone says it is a task (PRD R68, R120).
+  // An earlier server's task report, whose parent is then deleted (PRD R68, withdrawn, R120).
   run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
   run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:fix', immediacy: null, severity: null, model: null });
   run.send({ type: 'start', workItemId: 1 });
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'aaa11111' });
-  run.send({ type: 'report', sessionId: 's1', report: { kind: 'task', prompt: 'Fix the flaky test\nIn store.test.ts', repo: null, title: null } });
+  queueByEarlierServer(run.store, run.now, 's1', { repo: null, title: null }, { followUp: { prompt: 'Fix the flaky test\nIn store.test.ts', title: 'Fix the flaky test', repoRoot: 'D:/git/app' } });
+  run.now += MINUTE;
   run.send({ type: 'delete', workItemId: 1 });
   // A typed prompt that starts at once, moved by an earlier server's ticket report onto a GitHub ticket with a playbook (PRD R6, R83,
   // withdrawn); it holds the slot.

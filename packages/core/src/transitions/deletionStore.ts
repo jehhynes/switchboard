@@ -10,7 +10,7 @@ import type { WorkQueries } from '../db/work.js';
 
 /** What Delete reads and writes: the work queries, the sessions, and the store's delete, which also removes the work item's own History. */
 export interface DeleteStore {
-  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'workItemsForTicket' | 'workItemsWithParent' | 'updateTicket'>;
+  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'workItemsForTicket' | 'updateTicket'>;
   sessions: Pick<SessionQueries, 'sessionsFor'>;
   deleteWorkItem(id: number): void;
 }
@@ -28,10 +28,6 @@ export function applyDelete(store: DeleteStore, log: FactLog<CommandFact>, stopT
 
   const { changes } = outcome;
 
-  for (const ticketId of changes.taskOrigins) {
-    store.work.updateTicket(ticketId, { sourceId: 'task' });
-  }
-
   store.deleteWorkItem(changes.workItemId);
 
   if (changes.unsnooze !== null) {
@@ -46,7 +42,7 @@ function deleteRecords(store: DeleteStore, stopTarget: (session: Session) => Sto
   const item = store.work.workItem(workItemId);
 
   if (item === null) {
-    return { item: null, sessions: [], childTickets: [], ticket: null };
+    return { item: null, sessions: [], ticket: null };
   }
 
   const ticket = store.work.ticket(item.ticketId);
@@ -58,7 +54,6 @@ function deleteRecords(store: DeleteStore, stopTarget: (session: Session) => Sto
   return {
     item,
     sessions: store.sessions.sessionsFor(item.id).map((session) => ({ session, stop: stopTarget(session) })),
-    childTickets: store.work.workItemsWithParent(item.id).map((child) => child.ticketId),
     ticket: { id: ticket.id, snoozed: ticket.snoozed, pool: ticket.pool, otherWorkItems: store.work.workItemsForTicket(ticket.id).some((other) => other.id !== item.id) },
   };
 }

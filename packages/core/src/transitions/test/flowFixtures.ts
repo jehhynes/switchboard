@@ -4,7 +4,7 @@ import { REPORT } from './flowHarness.js';
 
 
 /** The report contract offering `reports`, written out so a change to the contract shows here. */
-export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', 'done', 'approval', 'link', 'task']) => {
+export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', 'done', 'approval', 'link']) => {
   const lines: Record<string, string[]> = {
     stage: [`- ${REPORT} stage ${id} <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.`, `  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.`],
     worktree: [`- ${REPORT} worktree ${id} <path>, when you create a worktree.`],
@@ -30,12 +30,12 @@ export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', '
   ].join('\n');
 };
 
-export const QUESTION_REPORTS = ['stage', 'approval', 'link', 'task'];
+export const QUESTION_REPORTS = ['stage', 'approval', 'link'];
 /** A playbook whose session may report done. */
 export const FINISH = { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish {{ticket.sourceKey}}.' } };
 /** A playbook whose session may report approval and done. */
 export const BOTH = { 'dev:both': { description: 'Both', reports: ['done', 'approval'], template: 'Do {{ticket.sourceKey}}.' } };
-export const FINISHING_REPORTS = ['stage', 'worktree', 'done', 'link', 'task'];
+export const FINISHING_REPORTS = ['stage', 'worktree', 'done', 'link'];
 
 export function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
   expect(actions).toHaveLength(1);

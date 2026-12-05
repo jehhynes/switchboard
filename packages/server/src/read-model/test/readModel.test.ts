@@ -35,7 +35,6 @@ describe('readModel', () => {
     const adhoc = { ...item(7).ticket, source: 'adhoc', sourceKey: '3', url: '' };
 
     expect(row(item(7, { status: 'unstarted', playbook: null, taskPrompt: 'Fix it', ticket: adhoc, focus: null })).playbook).toBe('ad-hoc');
-    expect(row(item(7, { status: 'unstarted', playbook: null, taskPrompt: 'Fix it', parentId: 2, ticket: adhoc, focus: null })).playbook).toBe('task');
     expect(row(item(7, { playbook: null, taskPrompt: null, ticket: adhoc, focus: null })).playbook).toBe('registered');
     expect(row(item(7, { status: 'unstarted', playbook: 'ops:cleanup', ticket: { ...adhoc, source: 'schedule', sourceKey: 'cleanup' }, focus: null })).ticket).toBe('schedule cleanup');
   });
@@ -130,8 +129,6 @@ describe('readModel', () => {
         warning: 'Ticket left the assigned state',
         sessions: [session({ state: 'waiting', stateAt: NOW - 25 * 60_000 })],
         state: workState('checking refunds', NOW - 30 * 60_000),
-        parent: { ...item(3).ticket },
-        parentId: 3,
       }),
     );
 
@@ -148,7 +145,6 @@ describe('readModel', () => {
       stripe: 'warning',
       details: [
         { text: 'Ticket left the assigned state', title: null, tone: 'warning' },
-        { text: 'From gh 103', title: 'Issue <3>', tone: null },
       ],
     });
     // The question is answered in Claude, so line 3 names the mark in place of the state.

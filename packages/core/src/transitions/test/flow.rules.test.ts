@@ -264,7 +264,7 @@ describe('ad-hoc', () => {
       kind: 'task',
       cwd: 'D:/scratch',
       prompt: '  Write hello.txt\nthen report done',
-      contract: CONTRACT('s1', ['stage', 'worktree', 'done', 'approval', 'link', 'task']),
+      contract: CONTRACT('s1', ['stage', 'worktree', 'done', 'approval', 'link']),
       name: 'switchboard · ad-hoc · adhoc 1',
       permissionMode: 'auto',
       model: null,
@@ -394,86 +394,27 @@ describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
     expect(start).toMatchObject({ cwd: 'D:/git/support', prompt: expect.stringContaining('[][]') });
   });
 
-  it("offers a task report the resolved roots and defaults to the ticket's, never a pattern (PRD R68)", () => {
-    const h = patterned();
-    const [triage] = h.poll({ ...issue('18941'), repo: 'acme/widgets' });
-    const session = h.started(h.triaged(triage, 'dev:repo')[0]);
-
-    expect(h.report(session, { kind: 'task', prompt: 'Follow up', repo: 'D:/git/{name}', title: null }).refused).toBe('D:/git/{name} is not a configured repo root. Repo roots: D:/git/widgets, D:/git/support.');
-    expect(h.report(session, { kind: 'task', prompt: 'Follow up', repo: null, title: null }).refused).toBeNull();
-    expect(h.store.work.ticket(2)).toMatchObject({ source: 'adhoc', repoRoot: 'D:/git/widgets' });
-  });
 });
 
-describe('task reports (PRD R68)', () => {
-  /** Runs GitHub issue 18941 under dev:question, whose playbook lists no task report. */
-  function parent(h: Harness): { item: number; session: string } {
+describe('task reports (PRD R68, withdrawn)', () => {
+  it('refuses a task report and queues no follow-up', () => {
+    const h = new Harness();
     const [triage] = h.poll(issue('18941'));
     h.triaged(triage, 'dev:question');
     const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
 
-    return { item: 1, session };
-  }
-
-  it('creates an unstarted ad-hoc work item in the reporting ticket repo, titled by the first line, and Start runs the prompt there', () => {
-    const h = new Harness();
-    const { item, session } = parent(h);
-    const prompt = '  Fix the flaky CartTests\nin D:/git/widgets/Test/CartTests.cs';
-
-    h.now += MINUTE;
-    expect(h.report(session, { kind: 'task', prompt, repo: null, title: null })).toEqual({ actions: [], refused: null });
-    expect(h.store.work.ticket(2)).toMatchObject({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', title: 'Fix the flaky CartTests', url: '', assigned: true, repoRoot: 'D:/git/widgets', arrivedAt: T0 + MINUTE });
-    expect(h.item(2)).toMatchObject({ ticketId: 2, playbook: null, status: 'unstarted', taskPrompt: prompt, parentId: item, queuedAt: null, runStartedAt: null, statusAt: T0 + MINUTE });
-    expect(h.item(item)).toMatchObject({ status: 'running', parentId: null });
-
-    const start = only(h.act({ type: 'start', workItemId: 2 }), 'start-session');
-
-    expect(start).toEqual({
-      type: 'start-session',
-      provider: 'claude',
-      sessionId: 's2',
-      workItemId: 2,
-      kind: 'task',
-      cwd: 'D:/git/widgets',
-      prompt,
-      contract: CONTRACT('s2', ['stage', 'worktree', 'done', 'approval', 'link', 'task']),
-      name: 'switchboard · ad-hoc · adhoc 1',
-      permissionMode: 'auto',
-      model: null,
-      providerRecord: heldRecord(false),
-      nativeSessionId: expect.any(String) as unknown as string,
-      launchId: expect.any(String) as unknown as string,
-    });
-    expect(h.item(2)).toMatchObject({ status: 'running', runStartedAt: T0 + MINUTE });
+    expect(h.report(session, { kind: 'task', prompt: 'Fix the flaky test', repo: null, title: null }).refused).toBe("This session's report contract does not offer the task report.");
+    expect(h.store.work.tickets('adhoc')).toEqual([]);
   });
 
-  it('takes a configured repo in any spelling and a title, adds nothing for a repeat while the first is open, and accepts a report after the parent is done', () => {
+  it('refuses a task report from a session started when its contract offered one', () => {
     const h = new Harness();
-    const { item, session } = parent(h);
-    const report = { kind: 'task', prompt: 'Write the support runbook', repo: 'd:\\GIT\\support\\', title: ' Runbook ' } as const;
+    const [triage] = h.poll(issue('18941'));
+    h.triaged(triage, 'dev:question');
+    const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
+    h.store.sessions.updateSession(session, { reports: [...h.store.sessions.session(session)!.reports, 'task'] });
 
-    h.report(session, report);
-    expect(h.store.work.ticket(2)).toMatchObject({ title: 'Runbook', repoRoot: 'D:/git/support' });
-
-    h.report(session, report);
-    expect(h.store.work.tickets('adhoc')).toHaveLength(1);
-
-    h.act({ type: 'mark-done', workItemId: 2 });
-    h.act({ type: 'mark-done', workItemId: item });
-    h.report(session, { ...report, title: '' });
-    expect(h.store.work.ticket(3)).toMatchObject({ title: 'Write the support runbook', repoRoot: 'D:/git/support' });
-    expect(h.item(3)).toMatchObject({ status: 'unstarted', parentId: item });
-  });
-
-  it('refuses an empty prompt and a repo that is not a configured repo root', () => {
-    const h = new Harness();
-    const { session } = parent(h);
-
-    expect(h.report(session, { kind: 'task', prompt: ' \n ', repo: null, title: 'x' }).refused).toBe('The prompt is empty.');
-    expect(h.report(session, { kind: 'task', prompt: 'Do it', repo: 'D:/git/other', title: null }).refused).toBe('D:/git/other is not a configured repo root. Repo roots: D:/git/widgets, D:/git/support.');
-
-    h.settings.sources['github']!.repoRoot = '';
-    expect(h.report(session, { kind: 'task', prompt: 'Do it', repo: null, title: null }).refused).toBe('Name a repo with --repo. Repo roots: D:/git/support.');
+    expect(h.report(session, { kind: 'task', prompt: 'Fix the flaky test', repo: null, title: null }).refused).toBe("This session's report contract does not offer the task report.");
     expect(h.store.work.tickets('adhoc')).toEqual([]);
   });
 });

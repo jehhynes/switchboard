@@ -116,17 +116,6 @@ describe('Start with guidance (PRD R77)', () => {
     expect(only(h.act({ type: 'approve', workItemId: 1 }), 'start-session').prompt).toBe('/review-pr pr:1 publish');
   });
 
-  it("adds the guidance to a reported task's prompt without changing the prompt a repeated report is matched on", () => {
-    const h = new Harness();
-    const parent = h.started(only(h.triaged(h.poll(issue('1'))[0], 'support:defect'), 'start-session'));
-    h.report(parent, { kind: 'task', prompt: 'Fix the flaky test', repo: null, title: null });
-
-    const start = only(h.act({ type: 'start', workItemId: 2, guidance: 'Only store.test.ts.' }), 'start-session');
-
-    expect(start.prompt).toBe('Fix the flaky test\n\nOnly store.test.ts.');
-    expect(h.item(2).taskPrompt).toBe('Fix the flaky test');
-  });
-
   it("records the guidance in the start event's fact, and none for a plain Start", () => {
     const h = new Harness();
     const [first, second] = h.poll(issue('1'), issue('2'));

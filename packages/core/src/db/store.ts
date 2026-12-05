@@ -1111,6 +1111,9 @@ export const MIGRATIONS = [
   `ALTER TABLE workItems DROP COLUMN orderAt;`,
   // The snooze's own comment (PRD R49), which the work item's comment replaced (PRD R87); History keeps each snooze.
   `ALTER TABLE tickets DROP COLUMN snoozeComment;`,
+  // A session's task report and the follow-up's link to the work item that reported it (PRD R68, withdrawn); History keeps each report.
+  `ALTER TABLE workItems DROP COLUMN parentId;
+  ALTER TABLE workItems DROP COLUMN reportedPrompt;`,
 ];
 
 /** Clips the long texts of an event's detail, fact or change. */
@@ -1175,7 +1178,7 @@ export interface TicketHistory {
    * `prompted`: the work item has a task prompt, which a session registered under an earlier server lacks; `prompt`: the prompt of an ad-hoc or task work
    * item, which has no ticket elsewhere to show it (PRD R59).
    */
-  workItems: (Omit<WorkItem, 'taskPrompt' | 'reportedPrompt'> & { prompted: boolean; prompt: string | null; sessions: Session[]; triages: HistoryTriage[]; states: ConversationState[] })[];
+  workItems: (Omit<WorkItem, 'taskPrompt'> & { prompted: boolean; prompt: string | null; sessions: Session[]; triages: HistoryTriage[]; states: ConversationState[] })[];
   /** Pool triages no pick attached to a work item, oldest first. */
   poolTriages: HistoryTriage[];
   worktree: Worktree | null;
@@ -1504,7 +1507,7 @@ export class Store {
     }
 
     const triages = this.work.triagesForTicket(ticketId).map(({ context: _context, ...triage }) => triage);
-    const workItems = this.work.workItemsForTicket(ticketId).reverse().map(({ taskPrompt, reportedPrompt: _reported, ...item }) => ({
+    const workItems = this.work.workItemsForTicket(ticketId).reverse().map(({ taskPrompt, ...item }) => ({
       ...item,
       prompted: taskPrompt !== null,
       prompt: ownPrompt({ playbook: item.playbook, taskPrompt }),

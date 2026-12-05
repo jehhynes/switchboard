@@ -144,7 +144,6 @@
           "statusAt": 1792072980000,
           "runStartedAt": null,
           "arrivedAt": null,
-          "parentId": null,
           "readyAt": null,
           "guidance": null,
           "provider": "codex",
@@ -256,7 +255,6 @@
           "statusAt": 1792073040000,
           "runStartedAt": 1792073040000,
           "arrivedAt": null,
-          "parentId": null,
           "readyAt": null,
           "guidance": null,
           "provider": null,
@@ -291,8 +289,7 @@
                 "worktree",
                 "done",
                 "approval",
-                "link",
-                "task"
+                "link"
               ],
               "retiredIds": [],
               "providerRecord": {
@@ -418,7 +415,6 @@
           "statusAt": 1792073160000,
           "runStartedAt": 1792073160000,
           "arrivedAt": null,
-          "parentId": null,
           "readyAt": null,
           "guidance": null,
           "provider": null,
@@ -451,8 +447,7 @@
               "reports": [
                 "stage",
                 "worktree",
-                "link",
-                "task"
+                "link"
               ],
               "retiredIds": [],
               "providerRecord": {
@@ -589,7 +584,6 @@
           "statusAt": 1792073220000,
           "runStartedAt": 1792073220000,
           "arrivedAt": null,
-          "parentId": null,
           "readyAt": null,
           "guidance": null,
           "provider": "codex",
@@ -623,7 +617,6 @@
                 "stage",
                 "worktree",
                 "link",
-                "task",
                 "question"
               ],
               "retiredIds": [],
@@ -739,7 +732,6 @@
           "statusAt": 1792166400000,
           "runStartedAt": 1792166400000,
           "arrivedAt": null,
-          "parentId": null,
           "readyAt": null,
           "guidance": null,
           "provider": null,
@@ -963,7 +955,6 @@
           "statusAt": 1792073460000,
           "runStartedAt": 1792073460000,
           "arrivedAt": null,
-          "parentId": null,
           "readyAt": null,
           "guidance": null,
           "provider": null,
@@ -1113,7 +1104,6 @@
           "statusAt": 1792073400000,
           "runStartedAt": null,
           "arrivedAt": null,
-          "parentId": null,
           "readyAt": null,
           "guidance": null,
           "provider": null,

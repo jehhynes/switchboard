@@ -13,7 +13,7 @@ import { historyView } from '../history.js';
 import type { HistoryView } from '../history.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
-import { moveByEarlierServer } from './snapshotFixtures.js';
+import { moveByEarlierServer, queueByEarlierServer } from './snapshotFixtures.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -119,7 +119,7 @@ function workRun(): Run {
   return run;
 }
 
-/** A session's playbook handoff, follow-ups and question, with refusals and repeats (PRD R23, R68, R70). */
+/** A session's playbook handoff, an earlier server's follow-ups and the question, with refusals and repeats (PRD R23, R68, R70). */
 function handoffRun(): Run {
   const run = new Run(true);
 
@@ -129,10 +129,15 @@ function handoffRun(): Run {
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'playbook', playbook: 'triage:github' } });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'playbook', playbook: 'dev:fix' } });
-  run.send({ type: 'report', sessionId: 's1', report: { kind: 'task', prompt: 'Fix the flaky test\nIn store.test.ts', repo: null, title: null } });
-  run.send({ type: 'report', sessionId: 's1', report: { kind: 'task', prompt: 'Fix the flaky test\nIn store.test.ts', repo: null, title: null } });
-  run.send({ type: 'report', sessionId: 's1', report: { kind: 'task', prompt: 'Tidy the docs', repo: 'D:/elsewhere', title: 'Docs' } });
-  run.send({ type: 'report', sessionId: 's1', report: { kind: 'task', prompt: 'Tidy the docs', repo: 'd:\\git\\app', title: '  Docs  ' } });
+  // Task reports an earlier server took (PRD R68, withdrawn): a follow-up, its repeat, a refused repo and a second follow-up.
+  queueByEarlierServer(run.store, run.now, 's1', { repo: null, title: null }, { followUp: { prompt: 'Fix the flaky test\nIn store.test.ts', title: 'Fix the flaky test', repoRoot: 'D:/git/app' } });
+  run.now += MINUTE;
+  queueByEarlierServer(run.store, run.now, 's1', { repo: null, title: null }, { repeat: true });
+  run.now += MINUTE;
+  queueByEarlierServer(run.store, run.now, 's1', { repo: 'D:/elsewhere', title: 'Docs' }, { refused: 'D:/elsewhere is not a configured repo root. Repo roots: D:/git/app.' });
+  run.now += MINUTE;
+  queueByEarlierServer(run.store, run.now, 's1', { repo: 'd:\\git\\app', title: '  Docs  ' }, { followUp: { prompt: 'Tidy the docs', title: 'Docs', repoRoot: 'D:/git/app' } });
+  run.now += MINUTE;
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'question', text: 'Which branch?' } });
 
   return run;

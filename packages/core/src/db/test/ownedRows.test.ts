@@ -208,11 +208,9 @@ describe('rows a work item owns', () => {
       states: ['st1', 'stage-1'],
       triages: ['1'],
       viewedFiles: ['1/src/a.ts'],
-      // The task report's work item stays, without its parent.
-      workItems: ['1', '3'],
+      workItems: ['1'],
     });
-    expect(missing(after, before)).toEqual({ historyRevisions: ['1:5'], workItems: ['3'] });
-    expect(after['workItems']!.get('3')).toMatchObject({ id: 3, parentId: null });
+    expect(missing(after, before)).toEqual({ historyRevisions: ['1:5'] });
   });
 
   it("drops a write for a deleted work item's rows instead of failing on its foreign key", () => {

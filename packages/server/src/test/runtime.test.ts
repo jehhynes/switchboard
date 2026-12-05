@@ -937,8 +937,8 @@ describe('Runtime', () => {
     // The flow never sees this report, so the server logs the refusal itself (PRD R59).
     expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', actor: 'session', sessionId: 's1', fact: { type: 'report', report: { kind: 'worktree', path: 'D:/elsewhere' } }, refused: 'D:/elsewhere is not a git worktree.' });
     // A request the server rejects keeps only the report's kind and short fields, never its prompt.
-    runtime.reports.refuse('s1', { sessionId: 's1', kind: 'task', prompt: 'secret plan', title: 'Fix', repo: 7 }, 'Expected {…}.');
-    expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', sessionId: 's1', fact: { type: 'report', report: { kind: 'task', title: 'Fix' } }, refused: 'Expected {…}.' });
+    runtime.reports.refuse('s1', { sessionId: 's1', kind: 'approval', prompt: 'secret plan', summary: 'Fix', report: 7 }, 'Expected {…}.');
+    expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', sessionId: 's1', fact: { type: 'report', report: { kind: 'approval' } }, refused: 'Expected {…}.' });
     expect(JSON.stringify(store.ticketHistory(1)!.events.at(-1))).not.toContain('secret plan');
     expect(await runtime.reports.report({ sessionId: 's9', kind: 'done' })).toEqual({ refused: 'Unknown session s9.' });
     expect(await runtime.reports.report({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:/wt/review.md' })).toEqual({ refused: null });
@@ -968,27 +968,6 @@ describe('Runtime', () => {
     expect(runtime.snapshot().workItems[0]?.comments.map((comment) => comment.text)).toEqual(['First', 'Second']);
   });
 
-  it('turns a task report into an unstarted ad-hoc row from its parent, which Start runs in the repo (PRD R68)', async () => {
-    const { store, holder, source, runtime, activity } = setup();
-    source.result = { tickets: [issue('18941')] };
-    await runtime.sources.poll('github');
-    await activity.settled();
-
-    expect(await runtime.reports.report({ sessionId: 's1', kind: 'task', prompt: 'Fix the flaky CartTests', repo: null, title: null })).toEqual({ refused: null });
-    expect(await runtime.reports.report({ sessionId: 's1', kind: 'task', prompt: 'x', repo: 'D:/git/support', title: null })).toEqual({ refused: 'D:/git/support is not a configured repo root. Repo roots: D:/git/widgets.' });
-
-    const child = runtime.snapshot().workItems.find((item) => item.parentId === 1);
-    expect(child).toMatchObject({ status: 'unstarted', playbook: null, ticket: { source: 'adhoc', title: 'Fix the flaky CartTests', repoRoot: 'D:/git/widgets' }, parent: { source: 'github', sourceKey: '18941' } });
-    expect(runtime.snapshot().workItems.find((item) => item.id === 1)?.parent).toBeNull();
-
-    runtime.flow.send({ type: 'start', workItemId: child!.id });
-    await activity.settled();
-
-    expect(store.sessions.sessionsFor(child!.id)).toMatchObject([{ cwd: 'D:/git/widgets', state: 'running' }]);
-    const { args } = holder.spawns.at(-1)!;
-    expect(args.at(-1)).toBe('Fix the flaky CartTests');
-    expect(args[args.indexOf('--append-system-prompt') + 1]).toMatch(/^Report to Switchboard/);
-  });
 });
 
 describe('follow-up actions of a turn end during a failed restart onto a new build (PRD R116)', () => {

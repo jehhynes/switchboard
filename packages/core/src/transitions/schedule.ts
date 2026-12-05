@@ -108,7 +108,6 @@ function run(playbook: SchedulePlaybook, schedule: ScheduleSettings, start: bool
       status,
       taskPrompt: null,
       guidance: null,
-      reportedPrompt: null,
       warning: null,
       error,
       unassignedAt: null,
@@ -120,7 +119,6 @@ function run(playbook: SchedulePlaybook, schedule: ScheduleSettings, start: bool
       arrivedAt: null,
       doneAt: null,
       doneReason: null,
-      parentId: null,
     },
   };
 }

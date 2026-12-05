@@ -59,7 +59,7 @@ function seed(): Seed {
     ticket: (number, patch = {}) =>
       store.work.insertTicket({ source: 'github', sourceKey: String(number), ref: `#${number}`, repo: 'acme/app', number: String(number), sourceId: null, title: `Ticket ${number}`, url: `https://github.com/acme/app/issues/${number}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: T0 - 2 * DAY, lastPolledAt: T0, repoRoot: 'D:/git/app', ...patch }),
     item: (ticket, patch = {}) =>
-      store.work.insertWorkItem({ ticketId: ticket.id, playbook: 'dev:fix', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: T0 - DAY, statusAt: T0 - HOUR, runStartedAt: T0 - HOUR, readyAt: null, arrivedAt: T0 - DAY, doneAt: null, doneReason: null, parentId: null, ...patch }),
+      store.work.insertWorkItem({ ticketId: ticket.id, playbook: 'dev:fix', status: 'running', taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: T0 - DAY, statusAt: T0 - HOUR, runStartedAt: T0 - HOUR, readyAt: null, arrivedAt: T0 - DAY, doneAt: null, doneReason: null, ...patch }),
     session: (item, id, patch = {}) =>
       store.sessions.insertSession({
         id,
@@ -90,7 +90,7 @@ function seed(): Seed {
 function seeded(): StoreType {
   const { store, ticket, item, session } = seed();
 
-  // In progress: a running session with a worktree, a state, links, comments and a priority triage; its task report's work item is blocked.
+  // In progress: a running session with a worktree, a state, links, comments and a priority triage; another ticket's work item is blocked.
   const badge = ticket(101, { title: 'Fix the badge' });
   const running = item(badge);
 
@@ -106,7 +106,7 @@ function seeded(): StoreType {
 
   const task = ticket(104, { title: 'Fix the flaky test' });
 
-  item(task, { status: 'blocked', error: 'The session ended without a report.', statusAt: T0 - 2 * HOUR, parentId: running.id });
+  item(task, { status: 'blocked', error: 'The session ended without a report.', statusAt: T0 - 2 * HOUR });
 
   // A queued work item waiting for a free slot, beside a second running session.
   const second = ticket(105, { title: 'Second run' });

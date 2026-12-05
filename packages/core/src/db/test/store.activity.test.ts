@@ -147,21 +147,6 @@ describe('activity log', () => {
     expect(events[3]).toMatchObject({ type: 'worktree-found', actor: 'server', ticketId: 1, fact: { type: 'worktree-found', path: 'D:/wt/1', branch: '1-fix' } });
   });
 
-  it("logs a task report on the reporting ticket with the follow-up's ticket, and the follow-up's rows on its own ticket", () => {
-    const h = new Harness();
-    const sessionId = running(h);
-
-    h.report(sessionId, { kind: 'task', prompt: 'Fix the flaky test\nIn store.test.ts', repo: null, title: null });
-
-    const parent = history(h).events.at(-1)!;
-    const child = history(h, 2).events;
-
-    expect(parent).toMatchObject({ type: 'report', ticketId: 1, fact: { type: 'report', report: { kind: 'task', repo: null, title: null, childTicketId: 2, childRef: '#1', childTitle: 'Fix the flaky test' } }, changes: [] });
-    expect(parent.fact).not.toHaveProperty('report.prompt');
-    expect(child.map((event) => event.id)).toEqual([parent.id]);
-    expect(changes(child[0]!)).toEqual(['ticket-added', 'work-item-added']);
-  });
-
   it('removes the activity of a work item deleted when its ticket leaves, including its pool triage, and changes the revision (PRD R10)', () => {
     // No session slot, so the picked work item stays queued without a session.
     const h = new Harness({ settings: settings({ sessions: { concurrency: 0 } }) });

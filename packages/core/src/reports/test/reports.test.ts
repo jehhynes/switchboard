@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { contractLines, playbookOptions, reportInput, reportTool, reportTools, reportUsage, usageLine } from '../reports.js';
+import { contractLines, playbookOptions, reportInput, reportLine, reportTool, reportTools, reportUsage, usageLine } from '../reports.js';
 import type { ReportRecords, ReportTool } from '../reports.js';
 import { applyReport } from '../reportsStore.js';
 import type { ReportStore } from '../reportsStore.js';
@@ -21,8 +21,6 @@ const RECORDS: ReportRecords = {
   session: { id: 's1', workItemId: 3, kind: 'task', state: 'running', released: false, releasing: false, outcome: null },
   ticketId: 7,
   latest: { id: 3, playbook: 'dev:fix', status: 'running', readyAt: null },
-  repoRoots: { own: 'D:/acme/app', all: ['D:/acme/app', 'D:/acme/tools'] },
-  followUps: [],
   playbooks: new Map([['dev:fix', { kind: 'task' }], ['dev:review-pr', { kind: 'task' }], ['dev:triage', { kind: 'triage' }], ['ops:deploy', { kind: 'task' }]]),
   freshId: 'q1',
   doneCheck: null,
@@ -76,17 +74,16 @@ describe('the report tools (target-architecture.md § 5.4)', () => {
     expect(transition('playbook')({ ...RECORDS, session: { ...RECORDS.session, kind: 'setup' } }, { playbook: 'ops:deploy' }, 1000)).toEqual({ changes: {} });
   });
 
-  it("queue a follow-up in the named or the ticket's repo root, once while it is open, and refuse an empty prompt or a repo that is no root (PRD R68)", () => {
-    const task = transition('task');
+  it("word an earlier server's task report as the follow-up it queued, on the reporting ticket and on the follow-up's own, and take no new one (PRD R68, withdrawn)", () => {
+    const report = { kind: 'task', title: 'Fix the flaky test', childTicketId: 9, childRef: '#4', childTitle: 'Fix the flaky test' };
 
-    expect(task(SUPERSEDED, { prompt: '\nFix the flaky test\nIn store.test.ts', repo: null, title: null }, 1000)).toEqual({
-      changes: { followUp: { parentId: 3, prompt: '\nFix the flaky test\nIn store.test.ts', title: 'Fix the flaky test', repoRoot: 'D:/acme/app' } },
-    });
-    expect(task(RECORDS, { prompt: 'Fix it', repo: 'd:\\acme\\tools\\', title: ' Tools fix ' }, 1000)).toEqual({ changes: { followUp: { parentId: 3, prompt: 'Fix it', title: 'Tools fix', repoRoot: 'D:/acme/tools' } } });
-    expect(task({ ...RECORDS, followUps: ['Fix it'] }, { prompt: 'Fix it', repo: null, title: null }, 1000)).toEqual({ changes: {} });
-    expect(task(RECORDS, { prompt: ' \n ', repo: null, title: null }, 1000)).toEqual({ refused: 'The prompt is empty.' });
-    expect(task(RECORDS, { prompt: 'Fix it', repo: 'D:/other', title: null }, 1000)).toEqual({ refused: 'D:/other is not a configured repo root. Repo roots: D:/acme/app, D:/acme/tools.' });
-    expect(task({ ...RECORDS, repoRoots: { own: '', all: [] } }, { prompt: 'Fix it', repo: null, title: null }, 1000)).toEqual({ refused: 'Name a repo with --repo. Repo roots: none.' });
+    expect(reportLine(tools.get('task'), report, 7)).toEqual({ category: 'report', icon: 'tasklist', text: 'Queued a follow-up: Fix the flaky test', detail: 'Ad-hoc #4' });
+    expect(reportLine(tools.get('task'), report, 9)).toEqual({ category: 'report', icon: 'tasklist', text: 'A session queued this follow-up', detail: null });
+    expect(tools.get('task')).toBeUndefined();
+  });
+
+  it('word any other report no tool has as reported, even one named like an object property', () => {
+    expect(reportLine(undefined, { kind: 'constructor' }, 7)).toEqual({ category: 'report', icon: 'comment', text: 'Reported constructor' });
   });
 
   it("leave the session's approval for the operator, replacing an unconfirmed done report, and change nothing for a superseded or setup session (PRD R23, R31)", () => {
@@ -142,13 +139,13 @@ describe("loading a report transition's records", () => {
       throw new Error('Not declared.');
     };
     const store = {
-      work: { workItem: unread, ticket: unread, reposBySource: unread, workItemsWithParent: unread },
+      work: { workItem: unread, ticket: unread },
       sessions: { sessionsFor: unread, updateSession: (id: string, patch: unknown) => written.push([id, patch]) },
       recordFact: (fact: unknown) => written.push(fact),
     } as unknown as ReportStore;
     const session = { ...RECORDS.session, workItemId: 3 } as Session;
 
-    expect(applyReport(store, { settings: {} as never, playbooks: new Map(), newId: () => 'q9' }, 'question', tools.get('question')!, session, { text: 'Which branch?' }, { now: 1000, stopTarget: unread, actions: { push: unread } })).toBeNull();
+    expect(applyReport(store, { playbooks: new Map(), newId: () => 'q9' }, 'question', tools.get('question')!, session, { text: 'Which branch?' }, { now: 1000, stopTarget: unread, actions: { push: unread } })).toBeNull();
     expect(written).toEqual([
       ['s1', { question: { id: 'q9', text: 'Which branch?' } }],
       { type: 'report', report: { kind: 'question', text: 'Which branch?' } },
@@ -160,7 +157,6 @@ describe('a report tool added by registration alone', () => {
   const ACME = reportTool({
     args: [{ key: 'note', flag: 'note', meta: 'text', type: 'trimmed', kept: true }],
     offer: 'always',
-    usage: true,
     contract: '- {{report}} acme {{session.id}} --note <text>, when acme asks for a note.',
     reads: ['ticketId'],
     apply: ({ ticketId }, input, now) => ({ changes: { link: { ticketId, label: input.note, target: 'https://example.com/note', reportedAt: now, mentioned: false } } }),
@@ -174,8 +170,7 @@ describe('a report tool added by registration alone', () => {
         { key: 'by', flag: 'by', meta: 'name', type: 'text', optional: true },
       ],
       offer: 'always',
-      usage: true,
-      contract: null,
+      contract: '- {{report}} noted {{session.id}} --note <text>, when you note something.',
       check: async (input) => ({ input: { ...input, seen: true } }),
       reads: ['freshId'],
       apply: (records, input) => {

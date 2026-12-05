@@ -85,7 +85,6 @@ export class DoneSearch {
       const shown = {
         status: 'done' as const,
         playbook: entry.playbook,
-        parentId: entry.parentId,
         taskPrompt: entry.prompted ? '' : null,
         interactive: entry.interactive,
         moved: entry.ticket.adhocKey !== null && entry.first,

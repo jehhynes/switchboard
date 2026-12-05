@@ -116,7 +116,7 @@ export const STATUS_WORDS: Record<WorkItemStatus, string> = {
 };
 
 /** An ad-hoc work item's section title, by how it was made; only an earlier server registered sessions. */
-const ADHOC_SECTIONS: Record<ReturnType<typeof adhocLabel>, string> = { 'ad-hoc': 'Ad-hoc prompt', task: 'Follow-up task', registered: 'Registered session', session: 'Session' };
+const ADHOC_SECTIONS: Record<ReturnType<typeof adhocLabel>, string> = { 'ad-hoc': 'Ad-hoc prompt', registered: 'Registered session', session: 'Session' };
 
 /** Statuses that wait for the operator. */
 const NEEDS_YOU: ReadonlySet<string> = new Set(['unstarted', 'awaiting-approval', 'finished', 'blocked', 'failed']);
@@ -772,7 +772,7 @@ class Builder {
     // The event that ended the reporting work item is about another ticket, so this ticket's entry names only the release (PRD R85). An
     // earlier server noted the tickets in the event's detail.
     const ended = workItemId === null && (changes.some((change) => change.claimReleased) || this.claimReleased(detail));
-    // A follow-up's ticket words the report that queued it; an earlier server named it in the event's detail.
+    // A follow-up's ticket words the report that queued it (PRD R68, withdrawn); an earlier server named it in the event's detail.
     const child = event.fact?.type === 'report' ? event.fact.report['childTicketId'] : detail['childTicketId'];
     const foreign = other && child !== this.history.ticket.id && !ended;
     const headline = ended
@@ -1057,7 +1057,7 @@ export function historyView(history: TicketHistory, now: number, providers: Hist
   const waiting = waitingTimes(history, builder, now);
   const sections: Section[] = history.workItems.map((item) => {
     // A moved ticket's ad-hoc work item is its first, because an ad-hoc ticket has one (PRD R83, withdrawn).
-    const playbook = item.playbook ?? (builtInSource(ticket.source)?.originLabels === true || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? ADHOC_SECTIONS[adhocLabel(item, ticket)] : 'No playbook yet');
+    const playbook = item.playbook ?? (builtInSource(ticket.source)?.originLabels === true || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? ADHOC_SECTIONS[adhocLabel(item)] : 'No playbook yet');
     const facts = [`Created ${timeText(item.createdAt, now)}`];
 
     if (item.doneAt !== null) {
