@@ -88,6 +88,7 @@ function snapshot(items: WorkItemView[]): Snapshot {
     namespaces: { github: 'dev' },
     configDir: 'C:\\Users\\me\\.switchboard',
     errors: { settings: null, playbooks: [], hooks: null, sources: {} },
+    repoKeys: { defaultRepositories: {}, prefixes: {} },
   };
 }
 

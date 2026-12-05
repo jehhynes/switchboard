@@ -112,6 +112,7 @@ export function snapshot(items: WorkItemView[], patch: Partial<Snapshot> = {}): 
     namespaces: { github: 'dev', zoho: 'support', adhoc: '' },
     configDir: 'C:\\Users\\me\\.claude\\switchboard',
     errors: { settings: null, playbooks: [], hooks: null, sources: {} },
+    repoKeys: { defaultRepositories: { github: 'o/r' }, prefixes: {} },
     providers: PROVIDERS,
     ...patch,
   };

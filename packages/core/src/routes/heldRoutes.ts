@@ -3,7 +3,7 @@
 // so they are local-only.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
-import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, stringSchema, trueSchema } from './schema.js';
+import { arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, stringSchema, trueSchema } from './schema.js';
 import type { Schema } from './schema.js';
 
 /**
@@ -69,10 +69,10 @@ export const HELD_OPEN: Route<{ id: string }, { opening: true }> = {
  * Restart and resume of a terminal holder from an older build, started in the background. `detail`, the confirmation the operator accepted, must
  * still be the one the list header's notice asks; 409 when it is not, and with any other refusal, such as a restart already running.
  */
-export const HOLDER_RESTART: Route<{ detail?: string }, { started: true }> = {
+export const HOLDER_RESTART: Route<{ detail: string }, { started: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-holder-restart`,
-  input: expecting('Expected {pageKey, detail?}.', objectOf<{ detail?: string }>({ detail: absentOr(stringSchema) })),
+  input: expecting('Expected {pageKey, detail}.', objectOf<{ detail: string }>({ detail: stringSchema })),
   response: objectOf<{ started: true }>({ started: trueSchema }),
   access: { localOnly: true },
   timeoutMs: COMMAND_MS,

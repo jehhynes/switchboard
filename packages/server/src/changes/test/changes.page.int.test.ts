@@ -68,7 +68,7 @@ describe('PageChanges', gitTimeout, () => {
     let gen = 1;
     const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root, gen++) });
 
-    expect(await changes.changes('p1')).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(await changes.changes('p1')).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
   });
 });
 

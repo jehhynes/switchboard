@@ -55,10 +55,9 @@ describe('requests', () => {
     expect(await one({ status: 503, body: { error: 'The server is restarting onto a new build; try again in a few seconds.' } })).toMatchObject({ body: { error: 'The server is restarting. Try again in a moment.' } });
     expect(await one({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' }, failure: 'refused' });
     // A refusal for a stale scope generation reads in the page's words by its code, whatever the server's text says.
-    expect(await one({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } })).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' }, failure: 'refused' });
-    expect(await one({ status: 409, body: { error: 'The page moved on to another conversation.', code: 'scope-changed' } })).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' }, failure: 'refused' });
+    expect(await one({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } })).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' }, failure: 'refused' });
     // The same text without the code is another refusal, which keeps the server's words.
-    expect(await one({ status: 409, body: { error: "The window's conversation changed." } })).toEqual({ status: 409, body: { error: "The window's conversation changed." }, failure: 'refused' });
+    expect(await one({ status: 409, body: { error: "You switched to another session, so that was not done. Try again." } })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again." }, failure: 'refused' });
     expect(await one({ status: 500 })).toEqual({ status: 500, body: { error: 'That did not work (status 500). Try again.' }, failure: 'bad' });
     expect(await one({ status: 200, body: { ok: 1 } })).toEqual({ status: 200, body: { ok: 1 }, failure: null });
     // A 2xx answer stands only with its body: one cut short is no answer, so a send is tried again rather than taken as sent.

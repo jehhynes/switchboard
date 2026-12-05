@@ -19,8 +19,6 @@ export interface ServerRecord {
   token: string;
   pid: number;
   startedAt: string;
-  /** The server restarts by itself onto the installed bundle when that is another build (architecture.md § Server lifecycle); absent from an older server. */
-  restarts?: boolean;
 }
 
 /** What the server reports about itself. */
@@ -65,7 +63,7 @@ export function parseServerRecord(text: string): ServerRecord | null {
     return null;
   }
 
-  return { protocol: raw.protocol, version: raw.version, build: raw.build, configDir: raw.configDir, execPath: raw.execPath, port: raw.port, token: raw.token, pid: raw.pid, startedAt: raw.startedAt, ...(raw.restarts === true ? { restarts: true } : {}) };
+  return { protocol: raw.protocol, version: raw.version, build: raw.build, configDir: raw.configDir, execPath: raw.execPath, port: raw.port, token: raw.token, pid: raw.pid, startedAt: raw.startedAt };
 }
 
 export function parseServerIdentity(text: string): ServerIdentity | null {

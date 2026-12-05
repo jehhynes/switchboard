@@ -521,7 +521,7 @@ describe('the page in use', () => {
   it("gives the column's fallback for an artifact kept as shown and closed on another device before a reload, once the work item's kept tabs and its hello are back", async () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
-    localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'artifacts', tab: 'conversation', artifact: 'chat/plan.md', changes: false, changesFile: null, files: [], file: null } }));
+    localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'artifacts', tab: 'conversation', artifact: 'chat/plan.md', changes: false, changesFile: null, filesTab: false, filesFile: null, files: [], file: null } }));
 
     const { page, source } = start();
 
@@ -1033,7 +1033,7 @@ describe('the page in use', () => {
     // Another page of this device keeps work item 2's tabs meanwhile; this page's next change keeps them.
     const other = JSON.parse(localStorage.getItem('switchboard.tabs')!) as Record<string, unknown>;
 
-    localStorage.setItem('switchboard.tabs', JSON.stringify({ ...other, w2: { side: 'console', tab: 'conversation', artifact: null, changes: false, changesFile: null, files: [], file: null } }));
+    localStorage.setItem('switchboard.tabs', JSON.stringify({ ...other, w2: { side: 'console', tab: 'conversation', artifact: null, changes: false, changesFile: null, filesTab: false, filesFile: null, files: [], file: null } }));
     click('#detail [data-side="console"]');
     expect(JSON.parse(localStorage.getItem('switchboard.tabs')!)).toMatchObject({ w2: { side: 'console' }, w1: { side: 'console' } });
     page.close();

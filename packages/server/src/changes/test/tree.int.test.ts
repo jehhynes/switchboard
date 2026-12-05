@@ -84,7 +84,7 @@ describe('PageTree.tree', gitTimeout, () => {
     const made = repo();
     const { tree, move } = page(made.root, { folders: async () => (await Promise.resolve(), move({ scopeGen: 2 }), ['.wip']) });
 
-    expect(await tree.tree('p')).toMatchObject({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(await tree.tree('p')).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
   });
 });
 
@@ -155,7 +155,7 @@ describe('PageTree.tree, ignored entries', gitTimeout, () => {
     // dist is not shown, so the old scope's answer would be 404.
     const { tree, move } = page(made.root, { folders: async () => (await Promise.resolve(), move({ scopeGen: 2 }), ['.wip']) });
 
-    expect(await tree.tree('p', 'dist')).toMatchObject({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(await tree.tree('p', 'dist')).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
   });
 });
 
@@ -302,7 +302,7 @@ describe('PageTree.search', gitTimeout, () => {
     const made = repo();
     const { tree, move } = page(made.root, { spawnGit: (command, args, options) => (move({ scopeGen: 2 }), spawn(command, args, options)) });
 
-    expect(await search(tree, 'alpha')).toMatchObject({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(await search(tree, 'alpha')).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
     expect((await tree.search('other', new URLSearchParams({ q: 'a', gen: '1' }))).status).toBe(403);
   });
 

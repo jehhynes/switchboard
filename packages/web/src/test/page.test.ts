@@ -450,9 +450,6 @@ describe('drawing', () => {
     expect(draw({ state: 'running', background: { agents: 1, shells: 0, other: 0 } }).querySelector('.working.background')?.textContent).toBe('1 agent running');
     expect(draw({ state: 'idle' }).querySelector('.working')).toBeNull();
     expect(inTurn(session({ state: 'running', background: { agents: 1, shells: 0, other: 0 } }))).toBe(false);
-    // An older server sends no `background`, so only an unanswered message shows the row.
-    expect(inTurn(session({ state: 'running' }))).toBe(false);
-    expect(draw({ state: 'running' }).querySelector('.working')).toBeNull();
     expect(inTurn(session({ state: 'waiting' }))).toBe(false);
     expect(inTurn(null)).toBe(false);
   });

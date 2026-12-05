@@ -457,7 +457,7 @@ describe('the web page routes', () => {
     expect(installed).toEqual([true]);
     expect(await http.pageUrl()).toBe(`http://127.0.0.1:${port}/page/`);
 
-    const post = (path: string, origin: string, headers: Record<string, string> = { Cookie: cookie }) => send(port, 'POST', path, { 'Content-Type': 'application/json', Origin: origin, ...headers }, { pageKey: 'page-1', opId: 'o1', workItemId: 4, id: 'h1' });
+    const post = (path: string, origin: string, headers: Record<string, string> = { Cookie: cookie }) => send(port, 'POST', path, { 'Content-Type': 'application/json', Origin: origin, ...headers }, { pageKey: 'page-1', opId: 'o1', workItemId: 4, id: 'h1', detail: 'Confirmed' });
 
     // The list header's commands are page commands too, under the same cookie and origin checks.
     expect((await post('/v1/conversation/page-poll', `http://127.0.0.1:${port}`)).status).toBe(200);
@@ -778,7 +778,7 @@ describe('the web page routes', () => {
 
     // This computer's page still opens links and VS Code, restarts the holder and uses Settings, from its own page only.
     for (const command of ['held-open', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']) {
-      expect((await post(command, { Cookie: localCookie, Origin: here }, local)).status).toBe(200);
+      expect((await post(command, { Cookie: localCookie, Origin: here }, { ...local, detail: 'Confirmed' })).status).toBe(200);
     }
 
     const handled = posted.length;
@@ -2088,8 +2088,7 @@ describe('the web page routes', () => {
       [POOL_ACTION.path, { opId: 'o4', ticketId: 9, id: 'start-with-guidance', text: 'Use staging', choice: 'dev:fix' }, { opId: 'o4', ticketId: 9, id: 'start-with-guidance', text: 'Use staging', choice: 'dev:fix' }],
       [ROW_MOVE.path, { opId: 'o5', workItemId: 3, after: null }, { opId: 'o5', workItemId: 3, after: null }],
       [ROW_MOVE.path, { opId: 'o6', workItemId: 3, after: 1 }, { opId: 'o6', workItemId: 3, after: 1 }],
-      // The route names Open in VS Code itself, so the label an earlier page sends is dropped.
-      [ROW_COMMAND.path, { scopeGen: 3, opId: 'o7', workItemId: 4, label: 'Open in VS Code' }, { scopeGen: 3, opId: 'o7', workItemId: 4 }],
+      [ROW_COMMAND.path, { scopeGen: 3, opId: 'o7', workItemId: 4 }, { scopeGen: 3, opId: 'o7', workItemId: 4 }],
       [ROW_OPEN.path, { opId: 'o8', workItemId: 4, url: 'https://example.com/a' }, { opId: 'o8', workItemId: 4, url: 'https://example.com/a' }],
       // A pool ticket's row, by its ticket; a work item ID that is not a whole number names no row.
       [ROW_OPEN.path, { opId: 'o9', ticketId: 9, workItemId: 'x', url: 'https://example.com/9' }, { opId: 'o9', ticketId: 9, url: 'https://example.com/9' }],
@@ -2168,7 +2167,7 @@ describe('the web page routes', () => {
 
     expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
 
-    for (const [path, body] of [[ROW_OPEN.path, { opId: 'o1', workItemId: 4, url: 'https://example.com/' }], [ROW_COMMAND.path, { scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Open in VS Code' }]] as const) {
+    for (const [path, body] of [[ROW_OPEN.path, { opId: 'o1', workItemId: 4, url: 'https://example.com/' }], [ROW_COMMAND.path, { scopeGen: 3, opId: 'o1', workItemId: 4 }]] as const) {
       const local = await fromPhone(path, { pageKey: 'page-2', ...body });
 
       expect([path, local.status, JSON.parse(local.body)]).toEqual([path, 403, { error: 'Do this from the page on the computer that runs Switchboard.', code: 'local-only' }]);

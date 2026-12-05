@@ -143,7 +143,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     // Commands name the shown session only; the other page's, the earlier selection's, or one sent at an older generation are refused.
     expect(service.history(mine.key, { scopeGen: 2, sessionId: 'h2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(service.history(mine.key, { scopeGen: 2, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(service.history(mine.key, { scopeGen: 1, sessionId: 'h1', before: null })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(service.history(mine.key, { scopeGen: 1, sessionId: 'h1', before: null })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
     expect(service.seen(theirs.key, { scopeGen: 1, sessionId: 'h1', ids: [] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(await sendVia(service, { pageKey: theirs.key, scopeGen: 1, opId: 'o6', sessionId: 'h1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(service.select('forged', { workItemId: 2 })).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
@@ -256,7 +256,7 @@ describe('ConversationService', () => {
     expect(service.seen(mine.key, { scopeGen: 1, sessionId: 's2', ids: ['forged'] })).toEqual({ status: 403, body: { error: 'That reply or status is not in the session this page shows.', code: 'out-of-scope' } });
     expect(service.seen(mine.key, { scopeGen: 1, sessionId: 's3', ids: [] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(service.seen(theirs.key, { scopeGen: 1, sessionId: 's2', ids: [two] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(service.seen(mine.key, { scopeGen: 0, sessionId: 's2', ids: [two] })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(service.seen(mine.key, { scopeGen: 0, sessionId: 's2', ids: [two] })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
     expect(store.conversations.unreadCount('s2')).toBe(3);
     expect(mine.frames.length).toBe(before.mine);
 
@@ -334,7 +334,7 @@ describe('ConversationService', () => {
     expect(service.history(key, { scopeGen: 1, sessionId: 's3', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(service.history(other, { scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(service.history('forged', { scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
-    expect(service.history(key, { scopeGen: 0, sessionId: 's2', before: null })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(service.history(key, { scopeGen: 0, sessionId: 's2', before: null })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
 
     const page = service.history(key, { scopeGen: 1, sessionId: 's2', before: null, limit: 1 });
 
@@ -509,7 +509,7 @@ describe('ConversationService', () => {
     expect(await commandsVia(service, { pageKey: key, scopeGen: 1, opId: 'o2', sessionId: 's3' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(await commandsVia(service, { pageKey: other, scopeGen: 1, opId: 'o3', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(await commandsVia(service, { pageKey: 'forged', scopeGen: 1, opId: 'o4', sessionId: 's2' })).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
-    expect(await commandsVia(service, { pageKey: key, scopeGen: 0, opId: 'o5', sessionId: 's2' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(await commandsVia(service, { pageKey: key, scopeGen: 0, opId: 'o5', sessionId: 's2' })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
     expect(await commandsVia(service, { pageKey: key, scopeGen: 1, sessionId: 7 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, sessionId}.', code: 'invalid-input' } });
   });
 

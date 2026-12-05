@@ -173,7 +173,7 @@ describe('the link tabs (linksFeature.ts)', () => {
 
     // A link a route opened has no name of its own, so it is named by its host.
     expect(kept).toEqual({ open: [{ url: docs, name: 'example.com' }], closed: [issue], selected: docs });
-    expect(parseTabSets(JSON.stringify({ w1: { side: 'browser', tab: 'conversation', artifact: null, changes: false, changesFile: null, files: [], file: null, links: kept }, w2: { side: 'browser', tab: 'conversation', artifact: null, changes: false, changesFile: null, files: [], file: null, links: { ...kept as object, closed: 'x' } } }), [first.feature.tabs])).toEqual({
+    expect(parseTabSets(JSON.stringify({ w1: { side: 'browser', tab: 'conversation', artifact: null, changes: false, changesFile: null, filesTab: false, filesFile: null, files: [], file: null, links: kept }, w2: { side: 'browser', tab: 'conversation', artifact: null, changes: false, changesFile: null, filesTab: false, filesFile: null, files: [], file: null, links: { ...kept as object, closed: 'x' } } }), [first.feature.tabs])).toEqual({
       w1: expect.objectContaining({ links: kept }),
     });
 

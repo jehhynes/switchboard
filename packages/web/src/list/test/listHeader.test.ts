@@ -621,7 +621,6 @@ describe('the list header (architecture.md § Web page)', () => {
   const PROVIDERS_ANSWER = {
     defaultProvider: 'claude',
     providers: PROVIDERS,
-    installed: ['claude', 'codex'],
     models: { claude: 'sonnet', codex: '' },
     modelChoices: { claude: [{ id: 'opus', label: 'opus' }, { id: 'sonnet', label: 'sonnet' }], codex: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }] },
   };
@@ -711,7 +710,7 @@ describe('the list header (architecture.md § Web page)', () => {
   it('shows Run as once there is a message, sends a task for either task choice and remembers the choice on this device, keeping a refusal in the form', async () => {
     const { page, source } = start();
 
-    answers['/providers'] = { status: 200, body: { ...PROVIDERS_ANSWER, providers: [PROVIDERS[1]], installed: ['codex'], defaultProvider: 'claude' } };
+    answers['/providers'] = { status: 200, body: { ...PROVIDERS_ANSWER, providers: [PROVIDERS[1]], defaultProvider: 'claude' } };
     answers['/page-folders'] = { status: 200, body: PLACES };
     answers['/page-new-session'] = { status: 409, body: { error: 'Code Mode sessions need hooks.' } };
     await openForm(source);

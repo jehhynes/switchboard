@@ -759,7 +759,7 @@ describe('the page in use', () => {
       localStorage.clear();
 
       if (history) {
-        localStorage.setItem('switchboard.tabs', JSON.stringify({ [`w${workItemId}`]: { side: 'history', tab: 'conversation', artifact: null, changes: false, changesFile: null, files: [], file: null, history: true } }));
+        localStorage.setItem('switchboard.tabs', JSON.stringify({ [`w${workItemId}`]: { side: 'history', tab: 'conversation', artifact: null, changes: false, changesFile: null, filesTab: false, filesFile: null, files: [], file: null, history: true } }));
       }
 
       const page = startPage(root, {
@@ -789,7 +789,7 @@ describe('the page in use', () => {
       window.innerWidth = 1000;
       history.replaceState(null, '', '#w=1');
       localStorage.clear();
-      localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'history', tab: 'conversation', artifact: null, changes: false, changesFile: null, files: [], file: null, history: true } }));
+      localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'history', tab: 'conversation', artifact: null, changes: false, changesFile: null, filesTab: false, filesFile: null, files: [], file: null, history: true } }));
       const page = startPage(root, {
         linkKinds: LINK_KINDS,
         fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,

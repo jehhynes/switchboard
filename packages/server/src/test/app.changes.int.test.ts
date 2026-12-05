@@ -66,7 +66,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
 
     expect(await tick({ pageKey: page, scopeGen, opId: 't1', path: 'src/a.ts', hash, viewed: true })).toEqual({ status: 200, body: { path: 'src/a.ts', hash, viewed: true } });
     expect(await read(CHANGES.path)).toMatchObject({ body: { rows: [{ path: 'src/a.ts', viewed: true }] } });
-    expect(await tick({ pageKey: page, scopeGen: scopeGen - 1, opId: 't2', path: 'src/a.ts', hash, viewed: false })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(await tick({ pageKey: page, scopeGen: scopeGen - 1, opId: 't2', path: 'src/a.ts', hash, viewed: false })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
     expect(await tick({ pageKey: page, scopeGen, opId: 't3', path: 'src/a.ts', hash: 'other', viewed: false })).toMatchObject({ status: 409, body: { hash } });
     for (const malformed of [{ opId: '' }, { opId: undefined }, { opId: 'o'.repeat(201) }, { viewed: 'yes' }]) {
       expect(await tick({ pageKey: page, scopeGen, opId: 't5', path: 'src/a.ts', hash, viewed: false, ...malformed })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, path, hash, viewed[, from, to]}.', code: 'invalid-input' } });

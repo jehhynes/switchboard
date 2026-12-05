@@ -124,10 +124,10 @@ export const HOLDER_STOP: ControlRoute<{ id: string }, { stopped: string }, 'POS
 export const HOLDER_OPEN: ControlRoute<{ id: string }, { opening: true }, 'POST'> = { method: 'POST', path: '/holder/open', input: heldId, response: objectOf<{ opening: true }>({ opening: trueSchema }), access: token };
 
 /** Restart and resume of a terminal holder from an older build (architecture.md § Restarting the holder), as the page's `page-holder-restart`. */
-export const HOLDER_RESTART_CONTROL: ControlRoute<{ detail?: string }, { started: true }, 'POST'> = {
+export const HOLDER_RESTART_CONTROL: ControlRoute<{ detail: string }, { started: true }, 'POST'> = {
   method: 'POST',
   path: '/holder/restart',
-  input: expecting('Expected {detail?}.', objectOf<{ detail?: string }>({ detail: absentOr(stringSchema) })),
+  input: expecting('Expected {detail}.', objectOf<{ detail: string }>({ detail: stringSchema })),
   response: objectOf<{ started: true }>({ started: trueSchema }),
   access: token,
 };

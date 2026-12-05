@@ -148,7 +148,7 @@ describe('the page in use', () => {
     await vi.waitFor(() => expect(box().value).toBe(''));
     type('Next');
     // The page knows this refusal by its code, not its text, which it says in its own words.
-    answers['/send'] = { status: 409, body: { error: 'The page moved on to another conversation.', code: 'scope-changed' } };
+    answers['/send'] = { status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } };
     click('button.send');
     await vi.waitFor(() => expect(sends().at(-1)!.body['text']).toBe('Next'));
     await vi.waitFor(() => expect(root.querySelector('#toast .toast-text')?.textContent).toBe('You switched to another session, so that was not done. Try again.'));

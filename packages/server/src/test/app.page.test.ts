@@ -371,9 +371,6 @@ describe('createServerApp', () => {
     expect(opened[0]!.file).toMatch(/[\\/]\.switchboard[\\/]windows[\\/][^\\/]+\.code-workspace$/);
     expect(existsSync(join(temp.home, '.switchboard', 'window-queue.json'))).toBe(false);
 
-    // The route opens VS Code only, whatever label an earlier page sends with it.
-    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c2', workItemId: 1, label: 'Open report' })).toEqual({ status: 200, body: { done: true } });
-    expect(opened).toHaveLength(2);
     // Open report opens on the page, where the local-file route reads that one draft outside the work item's folders, no other.
     const local = (path: string) => routeOf(app, LOCAL_FILE.path)({ path }, { key: page, remote: false });
     const outside = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };

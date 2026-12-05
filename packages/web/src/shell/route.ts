@@ -151,9 +151,9 @@ export interface TabSet {
   tab: string;
   changes: boolean;
   changesFile: string | null;
-  /** Whether the Files tab was open, and the worktree file it showed; absent in a set kept before the Files tab. */
-  filesTab?: boolean;
-  filesFile?: string | null;
+  /** Whether the Files tab was open, and the worktree file it showed. */
+  filesTab: boolean;
+  filesFile: string | null;
   /** The page features' fields (`TabSetPart`). */
   readonly [field: string]: unknown;
 }
@@ -199,8 +199,8 @@ export function parseTabSets(raw: string | null, parts: readonly TabSetPart[]): 
           typeof set.changes === 'boolean' &&
           textOrNull(set.changesFile) &&
           parts.every((part) => part.valid(set)) &&
-          (set.filesTab === undefined || typeof set.filesTab === 'boolean') &&
-          (set.filesFile === undefined || textOrNull(set.filesFile)),
+          typeof set.filesTab === 'boolean' &&
+          textOrNull(set.filesFile),
       ),
     ) as Record<string, TabSet>;
   } catch {

@@ -50,6 +50,7 @@ const TICKET: Ticket = {
   repoRoot: '',
   repo: 'acme/app',
   adhocKey: null,
+  blockers: [],
 };
 
 function start(change: Partial<StartRecords> = {}): StartRecords {

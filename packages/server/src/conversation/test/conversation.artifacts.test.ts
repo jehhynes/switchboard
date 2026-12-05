@@ -488,7 +488,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.pageUpload(page.key, 0, 'a.png', png).status).toBe(403);
     service.select(page.key, { workItemId: 3 });
     expect(service.pageUpload(window, 1, 'a.png', png).status).toBe(403);
-    expect(service.pageUpload(page.key, 0, 'a.png', png)).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(service.pageUpload(page.key, 0, 'a.png', png)).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
 
     // The server's answer is the one its declaration reads.
     const written = declared(UPLOAD, service.pageUpload(page.key, 1, 'a.png', png));

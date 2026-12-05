@@ -860,7 +860,7 @@ class Flow {
     // A snoozed ticket's task waits in the queue until the ticket wakes or is restored (PRD R49), and a blocked one until its blockers close (PRD R90).
     const ticket = this.store.work.ticket(item.ticketId)!;
 
-    if (ticket.snoozed || (ticket.blockers?.length ?? 0) > 0) {
+    if (ticket.snoozed || ticket.blockers.length > 0) {
       this.queue(item);
     } else {
       this.startSession(item);

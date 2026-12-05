@@ -71,7 +71,7 @@ export function queueWaits({ concurrency, live }: QueueRecords, item: QueuedItem
     waits.push({ kind: 'snoozed' });
   }
 
-  if (item.ticket.blockers?.length) {
+  if (item.ticket.blockers.length) {
     waits.push({ kind: 'blockers', blockers: item.ticket.blockers });
   }
 

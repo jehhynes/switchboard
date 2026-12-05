@@ -319,7 +319,7 @@ export function sourceGroups(states: Snapshot['sourceStates']): SourceGroup[] {
 type RowLines = Pick<PageRow, 'time' | 'mark' | 'details' | 'dim'>;
 
 /** A work item's line 1 time and line 3; `order` is Ready for review's IDs in list order when the row is in that group, which it dims on the agent's turn. */
-function itemLines(item: WorkItemView, now: number, order: number[] | null, keys: RepoKeys | undefined): RowLines {
+function itemLines(item: WorkItemView, now: number, order: number[] | null, keys: RepoKeys): RowLines {
   const kind = markOf(item);
   const turn = item.ticket.snoozed ? null : turnOf(item);
 
@@ -363,7 +363,7 @@ function poolLines(entry: PoolView, now: number): RowLines {
  * The ticket's links in the order reported, mentioned ones last, each once by its link kind's canonical key, named by its pull request or issue
  * number when it has one (PRD R52, R61).
  */
-function linksOf(entry: WorkItemView | PoolView, kinds: LinkKinds, keys: RepoKeys | undefined): RowLink[] {
+function linksOf(entry: WorkItemView | PoolView, kinds: LinkKinds, keys: RepoKeys): RowLink[] {
   const seen = new Set<string>([linkKey(kinds, entry.ticket.url)]);
   const ordered = [...entry.links.filter((link) => !link.mentioned), ...entry.links.filter((link) => link.mentioned)];
 

@@ -296,19 +296,15 @@ export interface RepoKeys {
  * with a short name (`dash 63`, `widgets-dashboard 63`), else `owner/name#n`. A link names an issue in any source's default repository by that
  * source's label, the source's own first.
  */
-export function issueKey(source: string, repo: string, number: string, keys: RepoKeys | undefined, link = false): string {
+export function issueKey(source: string, repo: string, number: string, keys: RepoKeys, link = false): string {
   const defaultRepository = sourceOfDefaultRepository(source, repo, keys, link);
-  const prefix = keys?.prefixes[repo];
+  const prefix = keys.prefixes[repo];
 
   return defaultRepository !== undefined ? `${sourceLabel(defaultRepository)} ${number}` : prefix === undefined ? `${repo}#${number}` : `${prefix} ${number}`;
 }
 
 /** The source whose label {@link issueKey} names an issue by, a GitHub source, or undefined where a prefix or `owner/name` names it. */
-export function sourceOfDefaultRepository(source: string, repo: string, keys: RepoKeys | undefined, link = false): string | undefined {
-  if (keys === undefined) {
-    return 'github';
-  }
-
+export function sourceOfDefaultRepository(source: string, repo: string, keys: RepoKeys, link = false): string | undefined {
   return repo === (keys.defaultRepositories[source] ?? '') ? source : link ? Object.keys(keys.defaultRepositories).find((name) => repo !== '' && keys.defaultRepositories[name] === repo) : undefined;
 }
 
@@ -436,8 +432,8 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
 }
 
 /** The open issues blocking a ticket whose work has not queued, for line 3 of an open work item's or pool ticket's row (PRD R90). */
-export function blockerTexts(ticket: { blockers?: TicketBlocker[] }, status: string | null): { text: string; title: string }[] {
-  const blockers = ticket.blockers ?? [];
+export function blockerTexts(ticket: { blockers: TicketBlocker[] }, status: string | null): { text: string; title: string }[] {
+  const blockers = ticket.blockers;
 
   // A queued row names them as a wait reason (waitTexts), and a done row needs no warning.
   return blockers.length === 0 || status === 'queued' || status === 'done' ? [] : [{ text: `${blockers.length === 1 ? 'Blocker' : 'Blockers'}: ${refList(blockers)}`, title: `${blockersTitle(blockers)}\nA start waits until ${blockers.length === 1 ? 'it closes' : 'they close'}.` }];
@@ -609,12 +605,12 @@ export function setupNotices(snapshot: Snapshot): Notice[] {
 }
 
 /** What a link's view needs from the row of `ticket`: the link's label, and repositories' keys as the row names them (PRD R27). */
-export function linkContext(ticket: { source: string }, keys: RepoKeys | undefined, label: string): LinkContext {
+export function linkContext(ticket: { source: string }, keys: RepoKeys, label: string): LinkContext {
   return { label, repoKey: (repo, number) => ({ key: issueKey(ticket.source, repo, number, keys, true), defaultRepository: sourceOfDefaultRepository(ticket.source, repo, keys, true) !== undefined }) };
 }
 
 /** The row's links of one of `kinds`, such as `PR #<n>` and {@link issueKey}, as the row's menu names them (PRD R52). */
-export function linkedKeys(entry: WorkItemView | PoolView, kinds: LinkKinds, repoKeys?: RepoKeys): string[] {
+export function linkedKeys(entry: WorkItemView | PoolView, kinds: LinkKinds, repoKeys: RepoKeys): string[] {
   const keys = entry.links.flatMap((link) => knownLinkView(kinds, link.target, linkContext(entry.ticket, repoKeys, link.label))?.rowLabel ?? []);
 
   // A link to the ticket itself repeats its key.
@@ -622,6 +618,6 @@ export function linkedKeys(entry: WorkItemView | PoolView, kinds: LinkKinds, rep
 }
 
 /** What Go to Work Item matches besides the title and branch: the key, linked pull requests and issues, playbook and group (PRD R63). */
-export function searchDescription(entry: WorkItemView | PoolView, group: RowGroup, namespaces: Record<string, string>, kinds: LinkKinds, repoKeys?: RepoKeys): string {
+export function searchDescription(entry: WorkItemView | PoolView, group: RowGroup, namespaces: Record<string, string>, kinds: LinkKinds, repoKeys: RepoKeys): string {
   return [shownKey(entry.ticket, repoKeys), ...linkedKeys(entry, kinds, repoKeys), playbookText(entry, namespaces), GROUP_TITLES[group]].filter((part) => part !== '').join(' · ');
 }

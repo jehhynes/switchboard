@@ -396,7 +396,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
       expect((await cardDismissVia(service, { pageKey: mine.key, scopeGen: 1, opId: '', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).status).toBe(400);
       // A stale generation, or another session than the page shows, dismisses nothing.
-      expect(await cardDismissVia(service, { pageKey: mine.key, scopeGen: 9, opId: 'x-stale', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+      expect(await cardDismissVia(service, { pageKey: mine.key, scopeGen: 9, opId: 'x-stale', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
       expect((await cardDismissVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'x-other', sessionId: 's1', card: 'reply:q1', slug: 'keep-route' })).status).toBe(403);
       expect(store.conversations.dismissals('s2')).toEqual([]);
       expect(await dismiss('keep-route')).toEqual({ status: 200, body: { done: true } });

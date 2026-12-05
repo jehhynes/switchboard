@@ -198,8 +198,6 @@ describe('runServer restart onto a new build', () => {
     expect(exit).toHaveBeenCalledWith(0);
     expect(recordOnDisk()).toEqual(taken.record);
     expect(taken.record.build).toBe('b2');
-    expect(old.record.restarts).toBe(true);
-    expect(taken.record.restarts).toBeUndefined();
     expect(await call(old.record.port, 'GET', '/server', null, 300)).toBeNull();
     expect(lines.filter((line) => line.startsWith('server: restarting') || line.startsWith('server: pid') || line.startsWith('server: stopping'))).toEqual([
       `server: restarting from build b1 onto build ${buildOf(bundle)} (it is installed)`,

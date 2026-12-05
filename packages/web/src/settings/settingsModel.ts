@@ -126,7 +126,7 @@ export function withCurrent(options: readonly FieldOption[], current: Json | und
 }
 
 /** A provider's name as the server gives it, else its ID. */
-const providerName = (state: EditorState, provider: string): string => state.config.providerLabels?.[provider] || provider;
+const providerName = (state: EditorState, provider: string): string => state.config.providerLabels[provider] || provider;
 
 /** The agent sessions run in when `sessions.provider` is unset: the server's first provider. */
 const defaultProvider = (state: EditorState): string | undefined => state.config.providers[0];

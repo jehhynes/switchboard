@@ -6,7 +6,7 @@ import type { ConsoleOptions } from '../console.js';
 import type { Answer } from '../../connection/request.js';
 
 const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: null, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
-const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, ...patch });
+const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, background: null, context: null, limit: null, ...patch });
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // The Console feature built from its declared inputs alone: a post, the page's key, scope and session, and its panes, no page around it.

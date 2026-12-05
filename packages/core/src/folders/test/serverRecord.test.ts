@@ -8,11 +8,6 @@ describe('parseServerRecord', () => {
     expect(parseServerRecord(JSON.stringify(record))).toEqual(record);
   });
 
-  it('reads restarts only when true', () => {
-    expect(parseServerRecord(JSON.stringify({ ...record, restarts: true }))).toEqual({ ...record, restarts: true });
-    expect(parseServerRecord(JSON.stringify({ ...record, restarts: 'yes' }))).toEqual(record);
-  });
-
   it('drops unknown fields', () => {
     expect(parseServerRecord(JSON.stringify({ ...record, extra: true }))).toEqual(record);
   });

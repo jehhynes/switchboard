@@ -75,7 +75,7 @@ function plain<T>(entity: Extract<Change, { type: 'field' }>['entity'], owner: C
 const ticketOwner = (ticketId: number): ChangeOwner => ({ ticketId, workItemId: null, sessionId: null });
 
 export function ticketAdded(ticket: Ticket): Change[] {
-  return [{ ...ticketOwner(ticket.id), type: 'ticket-added', assigned: ticket.assigned, pool: ticket.pool, blockers: ticket.blockers ?? [] }];
+  return [{ ...ticketOwner(ticket.id), type: 'ticket-added', assigned: ticket.assigned, pool: ticket.pool, blockers: ticket.blockers }];
 }
 
 /** A ticket's changes, in its columns' order, the order History lists them in. */
@@ -101,7 +101,7 @@ export function ticketChanges(before: Ticket, after: Ticket): Change[] {
     ...field('ref'),
     ...field('adhocKey'),
     ...when(!same(before.handledAssignmentKey, after.handledAssignmentKey), { ...owner, type: 'handled', key: after.handledAssignmentKey ?? null }),
-    ...when(!same(before.blockers ?? [], after.blockers ?? []), { ...owner, type: 'blockers', from: before.blockers ?? [], to: after.blockers ?? [] }),
+    ...when(!same(before.blockers, after.blockers), { ...owner, type: 'blockers', from: before.blockers, to: after.blockers }),
     ...field('repo'),
     ...field('number'),
   ];

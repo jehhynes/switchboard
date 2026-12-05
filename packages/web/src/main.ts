@@ -762,8 +762,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const placedConversations = new Set<string>();
 
   // WebKit scrolls the document back to a history entry's offset on Back, which iOS lets move the page while its visual viewport is shorter
-  // than the page (mechanics.md M177); the page keeps its panes' places itself. An entry made before this, as by an earlier build, keeps its
-  // own setting, and viewportHold.ts resets what Back scrolls there.
+  // than the page (mechanics.md M177); the page keeps its panes' places itself.
   history.scrollRestoration = 'manual';
 
   if (firstRoute.w !== null && isPhone() && !conversationEntry(history.state)) {
@@ -2863,8 +2862,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       changes.openChanges(set.changesFile);
     }
 
-    if (set.filesTab === true) {
-      if (set.filesFile != null) {
+    if (set.filesTab) {
+      if (set.filesFile !== null) {
         changes.openDiskFile(set.filesFile, null);
       } else {
         changes.openFiles();

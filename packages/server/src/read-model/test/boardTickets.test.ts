@@ -27,7 +27,7 @@ function triage(playbook: string | null, endedAt: number | null, error: string |
 }
 
 function snapshot(workItems: WorkItemView[], pool: PoolView[], sources: string[]): Snapshot {
-  return { workItems, pool, playbooks: [], repoRoots: [], schedules: [], sources, sourceStates: [], namespaces: { github: 'dev', zoho: 'support' }, configDir: '', errors: { settings: null, playbooks: [], hooks: null, sources: {} }, providers: PROVIDERS };
+  return { workItems, pool, playbooks: [], repoRoots: [], schedules: [], sources, sourceStates: [], namespaces: { github: 'dev', zoho: 'support' }, configDir: '', errors: { settings: null, playbooks: [], hooks: null, sources: {} }, providers: PROVIDERS, repoKeys: { defaultRepositories: {}, prefixes: {} } };
 }
 
 const issue = (n: number) => `https://github.com/o/r/issues/${n}`;

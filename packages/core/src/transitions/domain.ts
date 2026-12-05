@@ -3,7 +3,7 @@ import type { Ticket, Triage, WorkItem, WorkItemStatus } from '../model.js';
 // Types and values the transitions share, kept apart from the store so a transition module imports no persistence code
 // (target-architecture.md § 3.1, § 4.2).
 
-export type NewTicket = Omit<Ticket, 'id' | 'adhocKey' | 'repo' | 'number'> & { adhocKey?: string | null; repo?: string; number?: string };
+export type NewTicket = Omit<Ticket, 'id' | 'adhocKey' | 'repo' | 'number' | 'blockers'> & Partial<Pick<Ticket, 'blockers'>> & { adhocKey?: string | null; repo?: string; number?: string };
 export type NewWorkItem = Omit<WorkItem, 'id'>;
 export type NewTriage = Omit<Triage, 'id'>;
 

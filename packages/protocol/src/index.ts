@@ -25,14 +25,14 @@ export interface SessionView {
   requests?: NativeRequest[];
   /** While the session waits for a usage or rate limit to reset: when it resumes, and `retry` for the server's next attempt. */
   /** `throttle` for a provider's rate limit rather than a usage limit (architecture.md § Rate limits). */
-  limit?: { until: number; retry: boolean; throttle?: boolean } | null;
+  limit: { until: number; retry: boolean; throttle?: boolean } | null;
   /** The session's context size, null while the server cannot read it (architecture.md § Context meter). */
-  context?: ContextView | null;
+  context: ContextView | null;
   /**
    * While the session is `running` with its turn ended and background tasks it started still run, so it is in no turn: how many of each kind
-   * (architecture.md § Conversation view); null otherwise. Absent from an older server.
+   * (architecture.md § Conversation view); null otherwise.
    */
-  background?: BackgroundCounts | null;
+  background: BackgroundCounts | null;
 }
 
 /** A Codex app-server session's pending question or approval, answered with the `answer` command. */
@@ -335,8 +335,8 @@ export interface PageHeader {
   repoRoots: string[];
   /** The schedules the New session form can run now. */
   schedules: Array<{ name: string; playbook: string }>;
-  /** The registered providers, in display order; absent from an older server. */
-  providers?: ProviderDescriptor[];
+  /** The registered providers in display order. */
+  providers: ProviderDescriptor[];
 }
 
 /** A prompt the session waits on in its terminal, as the server read it from the screen (`ScreenPrompt` in the conversation package). */

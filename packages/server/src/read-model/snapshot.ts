@@ -112,8 +112,8 @@ export interface Snapshot {
   /** The folder holding settings.json. */
   configDir: string;
   errors: { settings: string | null; playbooks: string[]; hooks: string | null; sources: Record<string, string> };
-  /** How rows shorten other repositories' keys (PRD R27); absent from an older server's. */
-  repoKeys?: RepoKeys;
+  /** How rows shorten other repositories' keys (PRD R27). */
+  repoKeys: RepoKeys;
   /** The terminal holder's sessions joined with the store, orphans first (PRD R94); absent when it holds none. */
   held?: HeldSession[];
   /** The terminal holder's build against the installed one, and its last restart (architecture.md § Restarting the holder); absent with no holder connected and no restart. */

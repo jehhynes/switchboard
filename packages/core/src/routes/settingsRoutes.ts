@@ -25,8 +25,8 @@ export interface SettingsFile {
 export interface EditorConfig {
   settings: SettingsFile;
   providers: readonly string[];
-  /** Each provider's name, by ID; absent from an older server. */
-  providerLabels?: Readonly<Record<string, string>>;
+  /** Each provider's name, by ID. */
+  providerLabels: Readonly<Record<string, string>>;
   /** Each provider's settings, by ID. */
   providerSettings: Readonly<Record<string, ProviderSettings>>;
   templateVariables: readonly string[];

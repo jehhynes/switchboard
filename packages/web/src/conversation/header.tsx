@@ -138,11 +138,9 @@ function Actions({ row, view, workItem }: { row: PageRow | null; view: PageUiSta
 type Entry = NonNullable<NonNullable<PageState['scope']>['workItem']>;
 type SessionRow = NonNullable<Entry['sessions']>[number];
 
-/** A session's provider's mark from the server's provider descriptors; '' with no provider, or before the server sent the descriptors. */
+/** A session's provider's mark from the server's provider descriptors; '' with no provider, or list header. */
 const markOf = (provider: string | undefined, state: PageState): string => {
-  const providers = state.header?.providers;
-
-  return providers === undefined ? '' : providerMark(provider, providers.find((one) => one.id === provider));
+  return providerMark(provider, state.header?.providers.find((one) => one.id === provider));
 };
 
 /**

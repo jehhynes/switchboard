@@ -84,16 +84,16 @@ export interface SessionView {
   requests?: NativeRequest[];
   /**
    * While the session waits for a usage or rate limit to reset (architecture.md § Rate limits): when it resumes, and `retry` when that is the server's
-   * next attempt rather than the reset. Absent from an older server.
+   * next attempt rather than the reset.
    */
-  limit?: { until: number; retry: boolean; throttle?: boolean } | null;
-  /** The session's context size (architecture.md § Context meter), null while not known. Absent from an older server. */
-  context?: ContextView | null;
+  limit: { until: number; retry: boolean; throttle?: boolean } | null;
+  /** The session's context size (architecture.md § Context meter), null while not known. */
+  context: ContextView | null;
   /**
    * While the session is `running` with its turn ended and background tasks it started still run, so it is in no turn: how many of each kind
-   * (all zero when the hook writer did not record their types); null otherwise. Absent from an older server.
+   * or null otherwise.
    */
-  background?: BackgroundCounts | null;
+  background: BackgroundCounts | null;
 }
 
 /** A message names its work item, so a window that hears one was not sent puts it back in that conversation's draft only. */
@@ -142,7 +142,7 @@ export function stateView(state: ConversationState, session: Session | null, sho
 }
 
 /** `session` as the page's composer and dropdown show it, from `shown`, its provider's view of it. */
-export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, hooks: boolean): SessionView {
+export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, hooks: boolean): Omit<SessionView, 'context'> {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
   // A message to an ended session may resume it first (PRD R107); an ended session the server attaches to resumes through its attach terminal.

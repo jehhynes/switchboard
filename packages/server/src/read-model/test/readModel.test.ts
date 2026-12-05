@@ -199,10 +199,6 @@ describe('readModel', () => {
     ]);
     expect(row(item(1, { status: 'done', doneAt: NOW, ticket: blocked(one) })).details).toEqual([{ text: 'Finished by the session', title: null, tone: null }]);
 
-    // An older server's snapshot has no blockers.
-    const { blockers: _omitted, ...older } = item(1).ticket;
-    expect(row(item(1, { status: 'unstarted', ticket: older })).details).toEqual([]);
-
     const pooled = readModel(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, blockers: one } })] }), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows);
     expect(pooled.map((entry) => entry.details)).toEqual([[{ text: 'Blocker: #12', title: 'Open issues that block this one:\n#12 Migrate the schema\nA start waits until it closes.', tone: 'warning' }]]);
   });
@@ -362,16 +358,13 @@ describe('readModel', () => {
       { id: 3, ticketId: 8, label: 'Issue', target: 'https://github.com/acme/widgets-dashboard/issues/7', reportedAt: NOW, mentioned: false },
     ];
     const keys = { defaultRepositories: { github: 'acme/widgets' }, prefixes: { 'acme/widgets-dashboard': 'dash' } };
-    const shown = (repoKeys?: typeof keys) => readModel(snapshot([dashboard], repoKeys === undefined ? {} : { repoKeys }), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
+    const shown = (repoKeys: typeof keys) => readModel(snapshot([dashboard], { repoKeys }), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
 
     expect(shown(keys)).toMatchObject({ ticket: 'dash 63', links: [{ label: 'gh 5', badge: '5' }, { label: 'alice/tools#6', badge: 'alice/tools#6' }, { label: 'dash 7', badge: 'dash 7' }] });
     // An issue in another GitHub source's default repository shows its number after GitHub's mark, that source's label read with it; a prefix that reads as a source's label stays.
     const defaultRepositories = { defaultRepositories: { github: 'acme/widgets', personal: 'alice/tools' }, prefixes: { 'acme/widgets-dashboard': 'gh' } };
     expect(shown(defaultRepositories).links.map((link) => [link.label, link.badge])).toEqual([['gh 5', '5'], ['personal 6', '6'], ['gh 7', 'gh 7']]);
-    // Without repository keys every issue is named by GitHub's label, which its mark stands for.
-    expect(shown().links.map((link) => [link.label, link.badge])).toEqual([['gh 5', '5'], ['gh 6', '6'], ['gh 7', '7']]);
     expect(shown(keys).search).toContain('dash 63 · gh 5 · alice/tools#6 · dash 7');
-    expect(shown().ticket).toBe('gh acme/widgets-dashboard#63');
   });
 
   it('groups the sources of one kind under one icon, which is on while any of them is polled (PRD R71)', () => {

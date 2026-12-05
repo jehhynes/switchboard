@@ -505,11 +505,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   /** The latest views; on the main thread, built again when a change came since, so a reader sees it at once. */
   /**
    * Restart and resume (architecture.md § Restarting the holder): `detail`, the confirmation the operator accepted, must still be the one the view
-   * asks, so a session that started a turn while the operator read it is never interrupted unnamed. Without one, as from an older client, it runs.
+   * asks, so a session that started a turn while the operator read it is never interrupted unnamed.
    */
-  const restartHolder = (detail: string | undefined): ReplyTo<typeof HOLDER_RESTART> => {
+  const restartHolder = (detail: string): ReplyTo<typeof HOLDER_RESTART> => {
     const asked = views().model.notices.flatMap((one) => (one.action?.kind === 'holder-restart' ? [one.action.confirm.detail] : []))[0];
-    const refused = detail !== undefined && detail !== asked ? 'The held sessions changed since you were asked. Press Restart and resume again to see them.' : runtime.held.restart();
+    const refused = detail !== asked ? 'The held sessions changed since you were asked. Press Restart and resume again to see them.' : runtime.held.restart();
 
     return refused === null ? { status: 200, body: { started: true } } : { status: 409, body: { error: refused } };
   };
@@ -607,7 +607,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       return { status: 200, body: doneSearch.search(store, views().snapshot, runtime.snapshotInputs(), text, since, windows) };
     }),
     // The providers a new session can start in, those whose CLI the server finds, and their models (PRD R122): the configured model, then the
-    // form's choices. `installed` is for a page from before `providers`.
+    // form's choices.
     handleRoute(PROVIDER_LIST, async () => {
       const { settings, playbooks } = config;
       const registered = runtime.providers.all();
@@ -620,7 +620,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         body: {
           defaultProvider: settings.sessions.provider,
           providers: installed.map(([id, { label, icon }]) => ({ id, label, icon })),
-          installed: installed.map(([id]) => id),
           models: Object.fromEntries(installed.map(([id], index) => [id, models[index]!.configured])),
           modelChoices: Object.fromEntries(installed.map(([id], index) => [id, models[index]!.choices])),
           ...(installed.length === 0 ? { error: noneInstalled(registered.map(([, { label }]) => label)) } : {}),

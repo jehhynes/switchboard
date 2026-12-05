@@ -79,7 +79,7 @@ describe("the web page's row commands in the window scope rule (architecture.md 
 
     expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 2, id: 'start' }).status).toBe(403);
     expect(rows.rowAction(window, { scopeGen: 1, opId: 'a', workItemId: 2, id: 'start' }).status).toBe(403);
-    expect(rows.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, id: 'start' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(rows.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, id: 'start' })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
     expect(actions).toEqual([]);
 
     expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, id: 'snooze', until: 5, comment: '  later ' })).toEqual({ status: 200, body: { done: true } });
@@ -103,14 +103,14 @@ describe("the web page's row commands in the window scope rule (architecture.md 
 
     scopes.select(page.key, 3);
     whilePasting(() => scopes.select(page.key, 2));
-    expect(await rows.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Reply' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(await rows.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Reply' })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
 
     scopes.select(page.key, 3);
     whilePasting(() => {});
     expect(await rows.rowPaste(page.key, { scopeGen: 3, workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: 'Broken could not be read: gone' } });
     // A read that fails after the page moved answers that the page moved.
     whilePasting(() => scopes.select(page.key, 2));
-    expect(await rows.rowPaste(page.key, { scopeGen: 3, workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(await rows.rowPaste(page.key, { scopeGen: 3, workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
 
     scopes.select(page.key, 3);
     whilePasting(() => scopes.close(page.key));

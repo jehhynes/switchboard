@@ -64,8 +64,8 @@ export interface Ticket {
   repo: string;
   /** The ad-hoc key of a ticket a ticket report moved to a source (PRD R83), so the key is not used again and the item window keeps its name. */
   adhocKey: string | null;
-  /** The open issues the source lists as blocking this ticket, from the last complete poll that saw it (PRD R90); absent from an older server's snapshot. */
-  blockers?: TicketBlocker[];
+  /** The open issues the source lists as blocking this ticket, from the last complete poll that saw it (PRD R90). */
+  blockers: TicketBlocker[];
 }
 
 /** An open issue that blocks a ticket (PRD R90). `ref` is `#12` in the ticket's repository, else `owner/repo#12`. */

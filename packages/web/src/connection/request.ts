@@ -1,7 +1,6 @@
 // The page's requests to its server (architecture.md § Web page, Requests): every one ends within its timeout, so no lock waits on a hung
 // connection, and every failure reads as one plain sentence.
 
-import { REFUSAL } from '@switchboard/core/route';
 
 /** How long a request may take: a read, a command, and opening a work item; the page's routes declare theirs from the same. */
 export { COMMAND_MS, NAVIGATION_MS, READ_MS } from '@switchboard/core/route';
@@ -13,9 +12,6 @@ export const RETRY_MS = [500, 1_000, 2_000, 4_000];
  * 502, 503, 504), the browser signed out (401), the server refusing (`refused`: 403 or 409, with its reason), or anything else (`bad`).
  */
 export type Failure = 'network' | 'timeout' | 'unavailable' | 'signedOut' | 'refused' | 'bad';
-
-/** What the page says for the server's refusal of a command for a scope generation the page has not caught up with (`REFUSAL.scopeChanged`). */
-const CONVERSATION_CHANGED = 'You switched to another session, so that was not done. Try again.';
 
 /** What a failure says when the server gave no reason of its own. */
 export const FAILURE_TEXT: Record<Failure, string> = {
@@ -187,8 +183,6 @@ async function once(fetcher: typeof fetch, url: string, init: RequestInit): Prom
   } else if (failure !== null && typeof body['error'] !== 'string') {
     // With no reason from the server, the status is the only clue left (the operator's decision, 2026-11-25).
     body = { ...body, error: FAILURE_TEXT[failure].replace(/^([^.]*)\./, `$1 (status ${response.status}).`) };
-  } else if (body['code'] === REFUSAL.scopeChanged) {
-    body = { ...body, error: CONVERSATION_CHANGED };
   }
 
   return { status: response.status, body, failure };

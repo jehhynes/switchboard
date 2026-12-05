@@ -255,7 +255,6 @@ export async function runServer(options: ServeOptions): Promise<ServeResult> {
     token: http.token,
     pid: process.pid,
     startedAt: new Date().toISOString(),
-    ...(options.restart === undefined ? {} : { restarts: true }),
   };
 
   // Any record already here belongs to a server that died, since this process holds the lock.

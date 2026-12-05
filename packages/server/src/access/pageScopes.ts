@@ -31,8 +31,7 @@ export function outOfScope(known: boolean, scope: PageScope | null): { status: 4
   return !known ? pageClosed() : { status: 403, body: { error: scope === null ? NOTHING_OPEN : NOT_SHOWN, code: REFUSAL.outOfScope } };
 }
 
-// Kept as it is: an open page of an older build compares it to keep a send's opId for a retry; the page shows its own words for it.
-const CONVERSATION_CHANGED = "The window's conversation changed.";
+const CONVERSATION_CHANGED = "You switched to another session, so that was not done. Try again.";
 
 /** The 409 for a command or read for a scope generation that is no longer the page's, as after it opened another conversation. */
 export function scopeChanged(): { status: 409; body: { error: string; code: RefusalCode } } {

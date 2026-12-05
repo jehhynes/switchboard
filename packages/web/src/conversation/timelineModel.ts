@@ -80,8 +80,7 @@ export function timeline(items: ItemView[], artifacts: readonly ArtifactView[], 
  * after a reply mid-turn and in a turn a task notification started, which answers no message.
  */
 export function inTurn(session: SessionView | null): boolean {
-  // `background` absent: an older server, so only awaitingReply shows the row.
-  return session?.state === 'starting' || (session?.state === 'running' && session.background !== undefined && !session.background);
+  return session?.state === 'starting' || (session?.state === 'running' && session.background === null);
 }
 
 /** Whether the session is in a turn and no reply answers the operator's latest message or a later one, so the turn row shows even before a hook says the turn started. */

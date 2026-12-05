@@ -255,8 +255,8 @@ describe('createServerApp', () => {
     // A confirmation the view no longer asks is refused, so no session is interrupted unnamed.
     expect(await postToServer(record, '/holder/restart', { detail: 'Restarting stops the held session.' }, 5000)).toMatchObject({ status: 409, error: 'The held sessions changed since you were asked. Press Restart and resume again to see them.' });
     expect(lock).toBe(true);
-    expect(await postToServer(record, '/holder/restart', {}, 5000)).toEqual({ status: 200, error: null, body: { started: true } });
-    expect(await postToServer(record, '/holder/restart', {}, 5000)).toMatchObject({ status: 409 });
+    expect(await postToServer(record, '/holder/restart', { detail: 'No held session is running.' }, 5000)).toEqual({ status: 200, error: null, body: { started: true } });
+    expect(await postToServer(record, '/holder/restart', { detail: 'No held session is running.' }, 5000)).toMatchObject({ status: 409 });
     await vi.waitFor(() => expect((app.runtime.snapshot() as Snapshot).holder?.restart).toMatchObject({ state: 'done', resumed: 0, error: expect.stringContaining('The terminal holder is not installed') as unknown }));
     expect(lock).toBe(false);
   });
@@ -306,9 +306,10 @@ describe('createServerApp', () => {
     expect(await routeOf(app, HELD_LIST.path)(page)).toEqual({ status: 200, body: { held: [] } });
     // A confirmation the view no longer asks is refused, and so is one that is not text, which would otherwise skip the check.
     expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'Restarting stops the held session.' })).toEqual({ status: 409, body: { error: 'The held sessions changed since you were asked. Press Restart and resume again to see them.' } });
-    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 5 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, detail?}.', code: 'invalid-input' } });
-    expect(await routeOf(app, HOLDER_RESTART.path)(page)).toEqual({ status: 200, body: { started: true } });
-    expect(await routeOf(app, HOLDER_RESTART.path)(page)).toEqual({ status: 409, body: { error: 'The terminal holder is already restarting.' } });
+    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 5 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, detail}.', code: 'invalid-input' } });
+    expect(await routeOf(app, HOLDER_RESTART.path)(page)).toEqual({ status: 400, body: { error: 'Expected {pageKey, detail}.', code: 'invalid-input' } });
+    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'No held session is running.' })).toEqual({ status: 200, body: { started: true } });
+    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'No held session is running.' })).toMatchObject({ status: 409 });
     await vi.waitFor(() => expect((app.runtime.snapshot() as Snapshot).holder?.restart).toMatchObject({ state: 'done' }));
     expect(lock).toBe(false);
   });

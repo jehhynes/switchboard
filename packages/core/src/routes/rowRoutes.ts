@@ -87,8 +87,7 @@ export type RowCommand = { scopeGen: number; opId: string; workItemId: number };
 
 /**
  * Open in VS Code on the page's selected work item, which the server starts VS Code for on this computer; refused as `row-action` is. A repeated
- * `opId` answers the first result, waiting for it while VS Code starts. The route names the open, so the body names no control; a `label` an
- * earlier page sends is ignored.
+ * `opId` answers the first result, waiting for it while VS Code starts.
  */
 export const ROW_COMMAND: Route<RowCommand, { done: true }> = {
   method: 'POST',
