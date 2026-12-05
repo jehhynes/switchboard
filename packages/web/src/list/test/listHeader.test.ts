@@ -525,7 +525,7 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
-  it("shows an answer of Held sessions' and Pair a device's routes the page cannot read as a failure, never as rows, a code or devices", async () => {
+  it("shows an answer of Held sessions' route the page cannot read as a failure, never as rows", async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { page, source } = start();
 
@@ -535,20 +535,27 @@ describe('the list header (architecture.md § Web page)', () => {
     await flush();
     expect(root.querySelectorAll('.held-row')).toHaveLength(0);
     expect(root.querySelector('.dialog-error')?.textContent).toBe('That did not work. Try again.');
-    click('#list-dialog .dialog-close');
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/held-list answered in another form: held: \[0\] item: /));
+    page.close();
+  });
 
-    answers['/page-pair'] = { status: 200, body: { url: 'https://pc.tail.ts.net/page', code: 'ABCD-EFGH' } };
-    answers['/page-devices'] = { status: 200, body: { devices: [{ id: '0123abcd', label: 'Android · Chrome' }] } };
+  it('opens Settings at Devices from Pair a device…, which lists the signed-in devices there (architecture.md § Remote access)', async () => {
+    const { page, source } = start();
+    const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', createdAt: 1, usedAt: 1, current: false };
+
+    answers['/page-settings-read'] = { status: 200, body: { settings: { path: 'C:/s.json', version: 'v1', value: {}, error: null }, providers: ['claude'], templateVariables: [], sourceKinds: ['github'], inUse: {}, enabled: {}, configDir: 'C:/c' } };
+    answers['/page-settings-check'] = { status: 200, body: { issues: [] } };
+    answers['/page-devices'] = { status: 200, body: { devices: [phone] } };
+    hello(source);
     click('.more-actions');
     click('.more-menu [data-action="list-devices"]');
     await flush();
     await flush();
-    expect(root.querySelector('#list-dialog svg.pair-qr')).toBeNull();
-    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('That did not work. Try again.');
-    expect(root.querySelectorAll('#list-dialog .device')).toHaveLength(0);
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/held-list answered in another form: held: \[0\] item: /));
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-pair answered in another form: host: /));
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-devices answered in another form: devices: \[0\] host: /));
+    expect(root.querySelector('.more-menu')).toBeNull();
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
+    expect(root.querySelector('.settings-page-title h2')?.textContent).toBe('Devices');
+    expect([...root.querySelectorAll('.settings-devices .device-name')].map((one) => one.textContent)).toEqual(['Android · Chrome']);
+    expect(posts.filter((one) => one.url === '/v1/conversation/page-pair')).toHaveLength(0);
     page.close();
   });
 

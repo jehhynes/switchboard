@@ -124,7 +124,6 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
 
   it("closes the header's tool sheets with an X and keeps the forms' Cancel and the folder browser's Back", () => {
     const tools: HeaderDialog[] = [
-      { kind: 'devices', pairing: null, devices: [], busy: false, error: null, copied: null },
       { kind: 'held', rows: [], busy: false, refreshing: false, listError: null, error: null, result: null, stopping: null },
       { kind: 'log' },
       { kind: 'extension', remote: false },
@@ -134,7 +133,7 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
     const read = async () => new Response('');
 
     for (const dialog of tools) {
-      draw(renderHeaderDialog(dialog, null, 0, read));
+      draw(renderHeaderDialog(dialog, null, read));
       expect([dialog.kind, host.querySelector('.dialog-head .dialog-close') !== null, texts('.dialog-foot [data-dismiss]')]).toEqual([dialog.kind, true, []]);
     }
   });

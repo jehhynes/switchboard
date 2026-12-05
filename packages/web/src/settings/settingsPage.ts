@@ -290,7 +290,10 @@ export function settingsPage(state: EditorState, title: string, sections: readon
   const value = state.value;
 
   if (value === null) {
-    return { title, lede, buttons: [], notes, errors: [`${settings.path}: ${settings.error ?? 'settings.json must contain an object.'}`], message: FIX_BY_HAND, sections: [] };
+    // The paired devices are not in settings.json, so they stay while the file cannot be read.
+    const devices = sections.filter((section) => section.block === 'devices').map((section) => ({ heading: section.heading, advanced: false, summary: '', block: 'devices' as const, fields: [] }));
+
+    return { title, lede, buttons: [], notes, errors: [`${settings.path}: ${settings.error ?? 'settings.json must contain an object.'}`], message: FIX_BY_HAND, sections: devices };
   }
 
   const paths = settingsPaths(state).map((entry) => entry.path);

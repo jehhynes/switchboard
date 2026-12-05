@@ -808,7 +808,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     select: (workItemId) => void select(workItemId),
     now: () => deps.now(),
     local,
-    openSettings: () => settingsPane.open(),
+    openSettings: (page) => settingsPane.open(page),
     reload: () => (deps.reload ?? (() => location.reload()))(),
     refused: (text) => (text === null ? toastBox.clear('warning') : toastBox.show(text, 'warning')),
     connection: () => dotView(connectionView(), deps.now()),

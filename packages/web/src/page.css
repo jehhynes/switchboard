@@ -177,19 +177,14 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .more-options-toggle { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 0; border: none; background: transparent; color: var(--vscode-textLink-foreground); font: inherit; cursor: pointer; }
 .more-options .dialog-field { margin: 8px 0 0; }
 @media (hover: none), (pointer: coarse) { .folder-row, .provider-option, .folder-combo .folder-toggle { min-height: 44px; } .folder-combo .folder-toggle { width: 44px; } .run-as .dialog-choice { min-height: 44px; } }
-/* Pair a device (architecture.md § Remote access): the QR code on its own light square, the code large enough to type from, then the devices. */
+/* Settings › Devices (architecture.md § Remote access): the devices, then the QR code on its own light square and the code large enough to type from. */
 .pair { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .pair-qr { width: 220px; height: 220px; margin-bottom: 12px; }
 .pair-address { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; margin: 0 0 12px; }
 .pair-url { min-width: 0; padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; text-align: start; user-select: all; font-family: var(--vscode-editor-font-family, monospace); background: var(--vscode-textCodeBlock-background, rgba(127, 127, 127, 0.15)); }
-/* Pair a device's QR code shrinks on a short screen, so the code and the devices fit under it. */
-.pair-dialog .pair-qr { width: min(220px, 24vh); height: min(220px, 24vh); }
 .pair-code { margin: 0 0 8px; font: 600 24px var(--vscode-editor-font-family, monospace); letter-spacing: 2px; user-select: all; }
 .device-list { list-style: none; margin: 0 0 12px; padding: 0; }
 .device { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--vscode-widget-border, transparent); }
-/* In a dialog the list is a card, its rows between the card's hairlines. */
-.device-list.dialog-card .device { padding: 8px 12px; border-top: none; }
-.device-list.dialog-card > .device + .device { border-top: 1px solid var(--vscode-panel-border); }
 /* At least 200 px, so a login or host breaks only where it is longer than that; the buttons wrap under it on a phone. */
 .device-text { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
 .device-detail { color: var(--vscode-descriptionForeground); overflow-wrap: break-word; }

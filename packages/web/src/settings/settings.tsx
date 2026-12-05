@@ -3,9 +3,8 @@ import { clone, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, t
 import { call, type Called } from '../connection/call.js';
 import { mount } from '../shell/island.js';
 import { isPhone } from '../shell/layout.js';
-import { copyAddress } from './devicePairing.js';
 import { type Field, getAt, readField, setAt } from './fields.js';
-import { NO_REMOTE } from './pages/devices.js';
+import { copyAddress, NO_REMOTE } from './pages/devices.js';
 import { applyPlaybookField, setPlaybook, withPlaybook } from './pages/playbooks.js';
 import { SESSIONS_PAGE } from './pages/sessions.js';
 import { COMMON_SOURCE_KEYS, sourceKind } from './pages/sources.js';
@@ -28,8 +27,8 @@ export interface SettingsDeps {
 export const CHECK_DELAY_MS = 250;
 
 export interface Settings {
-  /** Opens Settings and reads settings.json. */
-  open(): void;
+  /** Opens Settings and reads settings.json, showing `page` once read when given. */
+  open(page?: string): void;
   /** Closes Settings, asking first over unsaved changes. */
   requestClose(): void;
   isOpen(): boolean;
@@ -54,6 +53,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
   // Whether Devices listed the devices since Settings opened, and each devices request, so an answer a close overtook is dropped.
   let devicesAsked = false;
   let remoteSeq = 0;
+  // The page Settings shows once its first read answers, as Pair a device… in More actions asks for Devices.
+  let startPage: string | null = null;
 
   /**
    * Devices' paired devices (architecture.md § Remote access): lists them, with `pair` a new pairing link first, or with `revoke` after
@@ -200,6 +201,15 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       state = new EditorState(config);
     } else {
       state.refresh(config);
+    }
+
+    if (startPage !== null) {
+      const page = startPage;
+
+      startPage = null;
+      navigate(page);
+      await check();
+      return;
     }
 
     // A read after the page's own save changes nothing on the page; drawing it anew would drop what is being typed.
@@ -705,10 +715,12 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
   });
 
   return {
-    open: () => {
+    open: (page) => {
       if (view.open) {
         return;
       }
+
+      startPage = page ?? null;
 
       view.open = true;
       view.drill = 'nav';

@@ -285,14 +285,19 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     expect(host.querySelector('.settings-devices .pair-code')?.textContent).toBe('ABCD-EFGH');
     expect(host.querySelector('.settings-devices .pair-address .pair-url')?.textContent).toBe('https://pc.tail.ts.net/');
     expect(host.querySelector('.settings-devices .pair-address button')?.textContent).toBe('Copy');
-    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'));
 
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     buttonIn('.settings-devices .pair-address', 'Copy').click();
     await settle();
-    Reflect.deleteProperty(navigator, 'clipboard');
     expect(writeText).toHaveBeenCalledWith('https://pc.tail.ts.net/');
     expect(host.querySelector('.settings-devices .pair-address button')?.textContent).toBe('Copied');
+    // A clipboard the browser refuses says so.
+    buttonIn('.settings-devices .pair-address', 'Copied').click();
+    await settle();
+    Reflect.deleteProperty(navigator, 'clipboard');
+    expect(host.querySelector('.settings-devices .pair .dialog-error')?.textContent).toBe('The browser did not allow the clipboard. Select the address and copy it.');
+    expect(host.querySelector('.settings-devices .pair-address button')?.textContent).toBe('Copy');
     expect(button('New code')).toBeDefined();
     // Pairing changes nothing in settings.json.
     expect(host.querySelector('.settings-bar')).toBeNull();
@@ -650,6 +655,19 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     expect(host.querySelector('.settings-status')?.textContent).toBe('settings.json cannot be read');
     // The navigation stays, as the server's answer names the file and the config folder.
     expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Devices', 'Advanced']);
+  });
+
+  it('opens at the page it is given and lists the paired devices there while settings.json cannot be read', async () => {
+    answers['page-settings-read'] = { status: 200, body: config(undefined, { settings: { path: 'C:/s.json', version: null, value: undefined, error: 'Unexpected token } in JSON at position 4' } }) };
+    answers['page-devices'] = { status: 200, body: { devices: [{ id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', createdAt: Date.now(), usedAt: Date.now(), current: false }] } };
+    const { pane } = start();
+
+    pane.open('devices');
+    await settle();
+    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Devices');
+    expect(named('page-devices')).toHaveLength(1);
+    expect(texts('.settings-devices .device-name')).toEqual(['Android · Chrome']);
+    expect([...host.querySelectorAll('[data-key="device-0123abcd"] button')].map((one) => one.textContent)).toEqual(['Sign out']);
   });
 
   it('says why when the server does not answer', async () => {

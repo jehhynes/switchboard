@@ -71,7 +71,7 @@ const SETTINGS_LISTS = { 'settings-sources': ['sources'], 'settings-schedules': 
 /** The modal dialogs, each opened by OPEN's presses and checked by modalFailures: Delete's question, Snooze, an input dialog, the header's dialogs. */
 // History's States dialog: opened from the pinned state at the latest, paged back two, and opened from a timeline entry.
 const STATE_VIEWS = ['history-state', 'history-state-back', 'history-state-entry'];
-const MODAL_VIEWS = ['dialog', 'snooze', 'comment', 'new-session', 'folders', 'pair', 'held', 'log', 'extension', 'shortcut', 'holder', ...STATE_VIEWS, 'row-snooze', 'row-comment'];
+const MODAL_VIEWS = ['dialog', 'snooze', 'comment', 'new-session', 'folders', 'held', 'log', 'extension', 'shortcut', 'holder', ...STATE_VIEWS, 'row-snooze', 'row-comment'];
 /**
  * One file of each kind the viewer draws (docs/plan.md, docs/renew.ts, docs/shot.png, docs/spec.pdf), a tagged artifact, opened each way the page
  * opens a file: its artifact's tab, a link's file tab, and the Files tab's tree, which shows it inside the tab; and a link to the docs
@@ -106,7 +106,7 @@ const SWITCHED = ['settings-source', 'settings-playbook', 'settings-table', 'set
  * maximized column (`mic-max-`), so the composer shows under the tab.
  */
 const MIC_VIEWS = ['mic-history', 'mic-changes', 'mic-artifact', 'mic-console'];
-const VIEWS = ['list', ...FILE_VIEWS, 'links', ...NOTICE_VIEWS, 'narrow', 'narrow-260', 'narrow-300', 'narrow-330', 'narrow-420', 'conversation', 'attachments', 'empty', 'opening', 'history', 'history-closed', 'settings-nav', ...Object.keys(SETTINGS_PAGES), ...Object.keys(SETTINGS_LISTS), 'settings-pair', 'settings-table', 'drawer', 'dialog', 'pair', 'tabs', 'diffs', 'context', 'snooze', 'changes', 'changes-options', 'changes-more', 'changes-explore', 'history-filters', 'questions', 'questions-ended', 'actions-menu', 'more-menu', 'row-menu', 'tab-menu', 'context-details', 'limited', ...MIC_VIEWS, 'mic-max-history', 'mic-max-changes', 'mic-max-artifact', ...MODAL_VIEWS.filter((one) => !['dialog', 'pair', 'snooze'].includes(one)), 'row-done'];
+const VIEWS = ['list', ...FILE_VIEWS, 'links', ...NOTICE_VIEWS, 'narrow', 'narrow-260', 'narrow-300', 'narrow-330', 'narrow-420', 'conversation', 'attachments', 'empty', 'opening', 'history', 'history-closed', 'settings-nav', ...Object.keys(SETTINGS_PAGES), ...Object.keys(SETTINGS_LISTS), 'settings-pair', 'settings-table', 'drawer', 'dialog', 'tabs', 'diffs', 'context', 'snooze', 'changes', 'changes-options', 'changes-more', 'changes-explore', 'history-filters', 'questions', 'questions-ended', 'actions-menu', 'more-menu', 'row-menu', 'tab-menu', 'context-details', 'limited', ...MIC_VIEWS, 'mic-max-history', 'mic-max-changes', 'mic-max-artifact', ...MODAL_VIEWS.filter((one) => !['dialog', 'snooze'].includes(one)), 'row-done'];
 const report = process.argv.includes('--report');
 /** --views <a,b> checks only those views; --shots <dir> saves a screenshot of each view there. */
 const only = process.argv.includes('--views') ? process.argv[process.argv.indexOf('--views') + 1].split(',') : null;
@@ -384,7 +384,7 @@ const historyView = { key: 'gh 1', title: longTitle, url: 'https://github.com/o/
 const SOURCE_FIELDS = ${JSON.stringify(SOURCE_FIELDS)};
 const PROVIDER_SETTINGS = ${JSON.stringify(PROVIDER_SETTINGS)};
 const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: { sessions: { codeMode: true }, web: { tailscale: true }, sources: { github: { repo: 'o/r', logins: ['me'], repoRoot: 'D:/git/r' }, zoho: { orgId: '700000001', agentId: '400000002', tokenCommand: 'zoho-token', scopeField: 'Team', scopeValue: 'Dev', poolTeams: ['Support'], repoRoot: 'D:/git/r' }, wiki: { forum: 'https://example.com/forum', categories: ['Bugs', 'Questions'], repoRoot: 'D:/git/r' } }, schedules: { weekly: { playbook: 'dev:build', repoRoot: 'D:/git/r', every: 'week', day: 'mon', at: '09:00' } }, playbooks: { 'dev:build': { description: 'Build it', template: 'Build.', reports: ['done', 'approval'] }, 'dev:plan': { description: 'Plan it', template: 'Plan.', autoStart: true } } }, error: null }, providers: ['claude', 'codex'], providerSettings: PROVIDER_SETTINGS, providerLabels: { claude: 'Claude', codex: 'Codex' }, templateVariables: [], sourceKinds: ['github', 'zoho', 'wiki'], sourceLabels: { github: 'GitHub', zoho: 'Zoho Desk', wiki: 'Wiki' }, sourceFields: { ...SOURCE_FIELDS, wiki: [{ key: 'forum', label: 'Forum address', type: 'text', help: 'The forum its topics come from.', placeholder: 'https://example.com/forum' }, { key: 'categories', label: 'Categories', type: 'list', help: 'One per line. Only topics in these categories are read.' }, { key: 'includeClosed', label: 'Include closed topics', type: 'boolean', help: 'A closed topic stays yours.', placeholder: 'false' }, { key: 'pageSize', label: 'Page size', type: 'integer', help: 'Topics read per request.', placeholder: '50', advanced: true }] }, inUse: {}, enabled: { github: true, zoho: true, wiki: true }, configDir: 'C:/Users/someone/.switchboard' };
-// Pair a device and Devices list more devices than the dialog shows at once, so its list scrolls, and a pairing address longer than a phone's line.
+// Devices lists several devices, and a pairing address longer than a phone's line.
 const pairDevices = [{ id: 'a1', label: 'Windows · Edge', host: null, login: null, createdAt: now, usedAt: now, current: true }, { id: 'b2', label: 'iPhone · Safari', host: 'pc.tailnet.ts.net', login: 'someone@example.com', createdAt: now, usedAt: now, current: false }, ...['Android · Chrome', 'iPad · Safari', 'Mac · Safari', 'Windows · Chrome', 'Linux · Firefox', 'Android · Firefox'].map((label, i) => ({ id: 'c' + i, label, host: 'some-long-computer-name.tail1234ab.ts.net', login: 'someone@example.com', createdAt: now, usedAt: now - i * 86400000, current: false }))];
 const pairing = { url: 'https://some-long-computer-name.tail1234ab.ts.net/page?t=' + 'a'.repeat(64), code: 'ABCD-EFGH', host: 'some-long-computer-name.tail1234ab.ts.net', expiresAt: now + 5 * 60000 };
 // The Changes views' routes: three changed files of a branch of one commit, the worktree's files, and each file's patch and sides.
@@ -959,8 +959,6 @@ const OPEN = {
   'settings-table': ['[data-action=list-more]', '[data-action=list-settings]', '.settings-nav-entry[data-key="playbooks"]', '.settings-nav-entry[data-key="namespace:dev"]', '.settings-nav-entry.item[data-page="namespace:dev"], .settings-page-title h2'],
   drawer: ['[data-action=drawer]'],
   dialog: ['[data-action=actions]', '[data-action=row-action][data-id=delete]'],
-  // Pair a device with more devices than fit, whose list scrolls in its own area.
-  pair: ['[data-action=list-more]', '[data-action=list-devices]'],
   snooze: ['[data-action=actions]', '[data-action=row-action][data-id=snooze]'],
   comment: ['[data-action=actions]', '[data-action=row-action][data-id=comment]'],
   'new-session': ['[data-action=list-new-session]'],

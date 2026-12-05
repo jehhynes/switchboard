@@ -1,5 +1,3 @@
-import { devicePairing, DevicesDialog } from '../settings/devicePairing.js';
-import type { DeviceDialog } from '../settings/devicePairing.js';
 import { heldSessions as createHeldSessions, HeldDialog } from '../console/heldSessions.js';
 import type { HeldSessionsDialog } from '../console/heldSessions.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
@@ -34,8 +32,8 @@ export interface ListHeaderDeps {
   redraw(): void;
   /** Opens a work item's conversation, as a click on its row does. */
   select(workItemId: number): void;
-  /** Opens Settings (architecture.md § Web page). */
-  openSettings?(): void;
+  /** Opens Settings (architecture.md § Web page), at `page` when given. */
+  openSettings?(page?: string): void;
   /** Reloads the page, for an installed app with no browser reload. */
   reload?(): void;
   now(): number;
@@ -238,8 +236,7 @@ export type HeaderDialog =
   | HeldSessionsDialog
   | { kind: 'extension'; remote: boolean }
   | { kind: 'shortcut' }
-  | { kind: 'holder'; busy: boolean; error: string | null }
-  | DeviceDialog;
+  | { kind: 'holder'; busy: boolean; error: string | null };
 
 /**
  * What the header has open: a source kind's menu (`source:<kind>`), the range menu (`range`), More Actions (`more`), the bell's notices
@@ -492,7 +489,8 @@ const Separator = ({ classes = 'menu-separator' }: { classes?: string }) => <li 
 
 /**
  * More actions (PRD R71), in groups: Held sessions; Check sources now,
- * Reload page, Show server log and Get the browser extension…; then Pair a device and Settings…, on this computer's page only.
+ * Reload page, Show server log and Get the browser extension…; then Pair a device…, which opens Settings at Devices, and Settings…, on
+ * this computer's page only.
  * On a phone, where the header has no room for them, the source icons come first as a check row per source.
  */
 export function renderMoreMenu(header: PageHeader | null, local = false): VNode {
@@ -589,17 +587,13 @@ function ExtensionDialog({ remote }: { remote: boolean }) {
 }
 
 /**
- * A dialog of the header (architecture.md § Web page), drawn as the page's other dialogs: the New session form and its folder browser, Pair a
- * device, Get the browser extension, Restart held sessions, the server log, the held sessions or the app shortcut. `local`: whether the page
- * is this computer's.
+ * A dialog of the header (architecture.md § Web page), drawn as the page's other dialogs: the New session form and its folder browser, Get
+ * the browser extension, Restart held sessions, the server log, the held sessions or the app shortcut. `local`: whether the page is this
+ * computer's.
  */
-export function renderHeaderDialog(dialog: HeaderDialog | null, header: PageHeader | null, now = Date.now(), read = globalThis.fetch, local = true): VNode | null {
+export function renderHeaderDialog(dialog: HeaderDialog | null, header: PageHeader | null, read = globalThis.fetch, local = true): VNode | null {
   if (dialog === null) {
     return null;
-  }
-
-  if (dialog.kind === 'devices') {
-    return <DevicesDialog dialog={dialog} now={now} />;
   }
 
   if (dialog.kind === 'log') {
@@ -1240,12 +1234,10 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     dialog.choices = list?.modelChoices ?? {};
     redraw();
   };
-  const pairing = devicePairing(() => view.dialog?.kind === 'devices' ? view.dialog : null, (dialog) => { view.dialog = dialog; }, deps.post, redraw, dialogHost);
-  const { pairAgain, openDevices, revokeDevice } = pairing;
   const heldSessions = createHeldSessions(() => view.dialog?.kind === 'held' ? view.dialog : null, (dialog) => { view.dialog = dialog; }, () => { view.menu = null; }, deps.post, redraw, dialogHost);
   const { openHeld } = heldSessions;
   const closeDialog = (): void => {
-    if (view.dialog !== null && view.dialog.kind !== 'log' && view.dialog.kind !== 'extension' && view.dialog.kind !== 'shortcut' && view.dialog.kind !== 'devices' && view.dialog.kind !== 'held' && view.dialog.busy) {
+    if (view.dialog !== null && view.dialog.kind !== 'log' && view.dialog.kind !== 'extension' && view.dialog.kind !== 'shortcut' && view.dialog.kind !== 'held' && view.dialog.busy) {
       return;
     }
 
@@ -1259,11 +1251,6 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     const dialog = view.dialog;
 
     if (dialog === null || dialog.kind === 'log' || dialog.kind === 'extension' || dialog.kind === 'shortcut' || dialog.kind === 'held' || dialog.busy) {
-      return;
-    }
-
-    if (dialog.kind === 'devices') {
-      await pairAgain(dialog);
       return;
     }
 
@@ -1420,10 +1407,6 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
       heldSessions.click(held, action, button!);
     } else if (button?.dataset['action'] === 'list-dialog-go') {
       void dialogGo();
-    } else if (action === 'list-pair-copy' && view.dialog?.kind === 'devices' && view.dialog.pairing !== null) {
-      pairing.copy();
-    } else if (button?.dataset['action'] === 'list-device-revoke') {
-      void revokeDevice(button.dataset['id'] ?? '');
     } else if (button?.dataset['action'] === 'list-dialog-cancel' && (!button.classList.contains('dialog-backdrop') || target === button)) {
       // A press on the dialog itself is not one on its backdrop.
       closeDialog();
@@ -1450,10 +1433,10 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     redraw();
     dialogHost.querySelector<HTMLElement>('.dialog-button.primary')?.focus();
   };
-  const openSettings = (): void => {
+  const openSettings = (page?: string): void => {
     view.menu = null;
     redraw();
-    deps.openSettings?.();
+    deps.openSettings?.(page);
   };
   /** The bell's × or Dismiss all: the server keeps it for every device and its next list leaves the notice out; a refusal shows in the toast. */
   const dismissNotice = async (body: { id: string } | { all: true }): Promise<void> => {
@@ -1570,8 +1553,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
         (deps.reload ?? (() => location.reload()))();
         break;
       case 'list-devices':
-        view.menu = null;
-        void openDevices();
+        openSettings('devices');
         break;
       case 'list-extension':
         openExtension();
@@ -1674,7 +1656,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
 
       view.connection = deps.connection?.() ?? null;
       mount(host, renderListHeader(header, view, deps.now()));
-      mount(dialogHost, renderHeaderDialog(view.dialog, header, deps.now(), deps.fetch, view.local === true));
+      mount(dialogHost, renderHeaderDialog(view.dialog, header, deps.fetch, view.local === true));
     },
     list: (listed) => ({ groups: filterGroups(listed, search.filter, search.older), filtering: search.filter.trim() !== '' }),
     end: (filtered) => renderSearchEnd(search, filtered.every((group) => group.rows.length === 0)),
