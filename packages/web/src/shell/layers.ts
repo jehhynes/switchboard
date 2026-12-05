@@ -140,8 +140,6 @@ export interface PageLayers extends Layers {
   backdrops(): Element[];
   /** Whether a modal dialog is open. */
   modal(): boolean;
-  /** Whether a layer covers the whole page: a modal dialog, or the list's drawer. */
-  covering(): boolean;
   /**
    * Runs `changed` whenever a layer may have opened, closed, resized or moved: once a turn for the page's changes, at once for Settings and
    * the list header's dialogs, each frame while a layer slides or fades, for at most `LAYER_MOVE_MS`, and once more when it stops.
@@ -220,7 +218,6 @@ export function pageLayers(root: HTMLElement, inputs: PageLayersInputs): PageLay
     },
     backdrops: () => [...root.querySelectorAll(BACKDROPS)],
     modal: () => root.querySelector(MODAL) !== null,
-    covering: () => inputs.drawer() !== null || root.querySelector(MODAL) !== null,
     follow: (listener) => void listeners.push(listener),
     close: () => {
       modals.close();

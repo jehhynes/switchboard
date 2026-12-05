@@ -552,7 +552,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     phone: () => isPhone(),
     listing: () => isPhone() && root.classList.contains('listing'),
     shown: () => (wide() ? sideTab() : mainTab()),
-    settingsOpen: () => settingsPane.isOpen(),
     choose: (kind) => chooseTab(kind),
     show: (kind) => {
       leaving(kind);

@@ -101,7 +101,7 @@ describe('embedded browser tabs', () => {
     const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
     try {
       const r = await rig();
-      r.browser.follow(row()); await Promise.resolve(); await Promise.resolve();
+      r.browser.follow(row()); await Promise.resolve(); await Promise.resolve(); r.browser.holesAnswered();
       expect(r.browser.ready).toBe(true);
       let resolve!: (value: unknown) => void;
       r.send.mockImplementation(async () => new Promise((done) => { resolve = done; }));
@@ -126,7 +126,7 @@ describe('embedded browser tabs', () => {
     const postMessage = vi.fn();
     const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
     try {
-      const r = await rig(); r.browser.follow(row()); await r.browser.renew(); await Promise.resolve(); await Promise.resolve(); r.browser.draw(r.host, row(), false);
+      const r = await rig(); r.browser.follow(row()); await r.browser.renew(); await Promise.resolve(); await Promise.resolve(); r.browser.holesAnswered(); r.browser.draw(r.host, row(), false);
       expect(r.host.querySelector('.iframe-toolbar')).toBeNull();
       expect(r.host.querySelector('.iframe-warning')).toBeNull();
       expect(r.host.querySelector('.iframe-browser.hosted')?.children).toHaveLength(1);
@@ -211,11 +211,21 @@ describe('frame cover', () => {
     const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
     try {
       const r = await rig(); r.browser.follow(row()); await r.browser.renew(); await Promise.resolve(); await Promise.resolve(); r.browser.draw(r.host, row(), false);
-      vi.spyOn(r.host.querySelector<HTMLElement>('.iframe-slot')!, 'getBoundingClientRect').mockReturnValue(slot);
-      expect(r.browser.holes).toBe(false);
+      // Until the host says it cuts holes, as an older host never does, links do not open in their tabs, and the pane shows no website and asks
+      // for the extension's update.
+      expect(r.browser.ready).toBe(true);
+      expect(r.browser.available).toBe(false);
+      expect(r.browser.open(row().url)).toBe(false);
+      expect(r.host.querySelector('.iframe-slot')).toBeNull();
+      expect(r.host.querySelector('.empty')?.textContent).toMatch(/update/i);
+      expect([...r.host.querySelectorAll('button')].map((button) => button.textContent)).toContain('Get the browser extension');
+      r.browser.place(true);
+      expect(postMessage.mock.lastCall?.[0]).not.toHaveProperty('url');
       expect(r.browser.holesAnswered()).toBe(true);
       expect(r.browser.holesAnswered()).toBe(false);
-      expect(r.browser.holes).toBe(true);
+      expect(r.browser.available).toBe(true);
+      r.browser.draw(r.host, row(), false);
+      vi.spyOn(r.host.querySelector<HTMLElement>('.iframe-slot')!, 'getBoundingClientRect').mockReturnValue(slot);
       const holes = [{ left: 1400, top: 100, width: 480, height: 400, radius: 6 }];
       r.browser.place(true, { holes, dim: 0.4, modal: true, hide: false });
       expect(postMessage.mock.lastCall?.[0]).toMatchObject({ url: row().url, left: 1000, holes, dim: 0.4, modal: true });

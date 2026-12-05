@@ -204,18 +204,15 @@ describe("the page's floating layers (architecture.md § Embedded link tabs)", (
     host('connection').innerHTML = '<div class="conn-update" id="update"></div>';
     expect(layers.floating().map((one) => one.id)).toEqual(['menu', 'popover', 'update', 'message']);
     expect(layers.modal()).toBe(false);
-    expect(layers.covering()).toBe(false);
 
     drawerShown = true;
     expect(layers.floating().map((one) => one.id).at(-1)).toBe('side');
-    expect(layers.covering()).toBe(true);
 
     drawerShown = false;
     host('dialog').innerHTML = '<div class="dialog-backdrop" id="backdrop"><div role="dialog" aria-modal="true" id="modal"></div></div>';
     expect(layers.floating().map((one) => one.id)).toContain('modal');
     expect(layers.backdrops().map((one) => one.id)).toEqual(['backdrop']);
     expect(layers.modal()).toBe(true);
-    expect(layers.covering()).toBe(true);
   });
 
   it("tells its follower of the page's changes once a turn, of any change of Settings' host and the list header's dialogs, and of nothing once closed", async () => {

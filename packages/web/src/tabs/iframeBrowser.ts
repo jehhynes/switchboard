@@ -218,16 +218,18 @@ export class IframeBrowser {
   get ready(): boolean {
     return this.#ready;
   }
-  get available(): boolean { return this.#available; }
+  /** Whether a link opens in its tab: the extension answered and, in its host, the host cuts holes, so the website can show. */
+  get available(): boolean { return this.#available && (!this.#hosted || this.#holes); }
   /** Whether the extension's host shows this page, so a link tab shows its website; the ordinary page only launches that host (`open`). */
   get hosted(): boolean { return this.#hosted; }
   /** The work item the host is told the tabs are of; null for a pool ticket's, which the host takes as tabs of no work item. */
   #hostItem(): number | null { return this.#item !== null && this.#item > 0 ? this.#item : null; }
   get tabs(): FrameLink[] { return this.#links.filter((link) => !this.#closed.has(link.url)); }
   get selected(): string { return this.#url; }
-  /** Whether the extension host cuts the page's layers out of the website frame; an older host does not, so the page hides the frame under them. */
-  get holes(): boolean { return this.#holes; }
-  /** The host said it cuts holes; true the first time it does. */
+  /**
+   * The host said it cuts the page's layers out of the website frame, as it answers each placement; true the first time. Until then the pane
+   * shows no website, because an older host draws it over the page's menus and dialogs.
+   */
   holesAnswered(): boolean {
     if (this.#holes) return false;
     this.#holes = true;
@@ -361,7 +363,7 @@ export class IframeBrowser {
   }
   /** Opens a link in its tab, adding one named `name` (`frameLink`) for a link the work item has none for; false without the extension. */
   open(url: string, item: number | null = this.#item, name = ''): boolean {
-    if (!this.#available || !frameUrl(url)) return false;
+    if (!this.available || !frameUrl(url)) return false;
     if (!this.#links.some((link) => link.url === url)) this.#links.push(frameLink(this.deps.linkKinds, url, name));
     this.#closed.delete(url);
     this.#sync();
@@ -371,12 +373,12 @@ export class IframeBrowser {
     return true;
   }
   draw(host: HTMLElement, row: PageRow | null, review: boolean): void {
-    // Without the extension the tab still selects, and its pane offers its link in a browser tab and the extension's download.
-    if (!this.#ready) {
+    // Without the extension, or under an older host, the tab still selects, and its pane offers its link in a browser tab and the extension's download.
+    if (!this.#ready || (this.#hosted && !this.#holes)) {
       host.replaceChildren();
       const note = document.createElement('p');
       note.className = 'empty';
-      note.textContent = this.#note;
+      note.textContent = this.#ready ? 'Update the Switchboard browser extension to show websites here.' : this.#note;
       const button = (label: string, action: () => void): HTMLButtonElement => {
         const one = document.createElement('button');
         one.type = 'button';

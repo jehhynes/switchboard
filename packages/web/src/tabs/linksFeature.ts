@@ -16,8 +16,6 @@ import type { BrowserIdentity, FrameCover, LinkSet } from './iframeBrowser.js';
 import { linksKind, linksStrip } from './linkTabs.js';
 import type { StripKind, TabKind } from './tabs.js';
 
-/** How long the website frame stays hidden after the last floating layer over it closes, for a host that cuts no holes. */
-export const FRAME_SHOW_DELAY_MS = 100;
 /** How long the page waits for the browser extension to say it opened a link before opening a tab itself, within a click's activation. */
 export const LINK_ANSWER_MS = 2_000;
 /** How much sooner the extension stops starting a link the page asked for than the page stops waiting. */
@@ -90,8 +88,6 @@ export interface LinksInputs {
   listing(): boolean;
   /** The kind whose pane shows: the column's on a wide page, else the conversation pane's. */
   shown(): TabKind;
-  /** Whether Settings is open over the page. */
-  settingsOpen(): boolean;
   /** Chooses a kind's tab, as a press on it does. */
   choose(kind: TabKind): void;
   /** Shows a kind's tab as the operator's choice: keeps the conversation's place, chooses it and draws. */
@@ -163,8 +159,6 @@ const sendMessage = (extensionId: string, message: Record<string, unknown>): Pro
 
   return new Promise((resolve) => runtime.sendMessage!(extensionId, message, (answer) => resolve(runtime.lastError === undefined ? (answer ?? null) : null)));
 };
-
-const overlaps = (a: DOMRect, b: DOMRect): boolean => a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 export function linksFeature(inputs: LinksInputs): Links {
   const { signal, layers } = inputs;
@@ -353,61 +347,20 @@ export function linksFeature(inputs: LinksInputs): Links {
     extension: () => inputs.offerExtension(),
   });
 
-  // The sibling frame draws over the page. A host that cuts holes (iframeBrowser.holes) cuts each of the page's floating layers (layers.ts)
-  // that overlaps the frame out of it, so the layer shows and takes the pointer, and darkens the frame under a modal backdrop, which then takes
-  // the pointer. An older host does not, so the frame hides under a modal dialog or the list's drawer, and under a menu, popover, toast or Update ready only
-  // where that layer's box overlaps the frame's, as the More menu does when it drops from its strip over the Browser tab. A menu that opens
-  // beside the frame, such as the session dropdown, leaves it showing.
+  // The sibling frame draws over the page, so the host cuts each of the page's floating layers (layers.ts) that overlaps the frame out of it:
+  // the layer shows and takes the pointer, and a modal backdrop darkens the frame and takes the pointer.
   const frameLayers = (): FrameCover | undefined => {
     const slot = iframe.slotRect();
     if (slot === null) return undefined;
     return frameCover(slot, layers.floating(), layers.backdrops(), layers.modal());
   };
-  const floating = (): boolean => {
-    if (layers.covering()) return true;
-    const slot = iframe.slotRect();
-    return slot !== null && layers.floating().some((layer) => overlaps(layer.getBoundingClientRect(), slot));
-  };
-  let floatingShown = false;
-  let framesHold: ReturnType<typeof setTimeout> | null = null;
-  /** Whether website frames stay hidden for a floating layer: at once while one is open, and until FRAME_SHOW_DELAY_MS after the last closes, so a quick close and open again does not flicker it. */
-  const framesCovered = (): boolean => {
-    if (floating()) {
-      floatingShown = true;
-
-      if (framesHold !== null) {
-        clearTimeout(framesHold);
-        framesHold = null;
-      }
-
-      return true;
-    }
-
-    if (floatingShown) {
-      floatingShown = false;
-      framesHold = setTimeout(() => {
-        framesHold = null;
-        reportFrames();
-      }, FRAME_SHOW_DELAY_MS);
-    }
-
-    return framesHold !== null;
-  };
   /** Tells the extension's host where the website frame shows, if it shows, and what of the page covers it. */
   const reportFrames = (): void => {
     if (signal.aborted) return;
     inputs.flush();
-    const holes = iframe.holes;
-
     // With no Browser tab no frame shows, so the layers over one are not looked for: reportFrames runs at every draw.
-    if (!browserTab()) {
-      floatingShown = false;
-      clearTimeout(framesHold ?? undefined);
-      framesHold = null;
-    }
-
-    const covered = !holes && browserTab() && framesCovered();
-    iframe.place(browserTab() && inputs.connected() && !inputs.opening() && (poolRow() !== null || (showBrowser() && inputs.shown() === kind)) && !covered && (holes || !inputs.settingsOpen()) && !inputs.listing(), holes && browserTab() ? frameLayers() : undefined);
+    const shown = browserTab();
+    iframe.place(shown && inputs.connected() && !inputs.opening() && (poolRow() !== null || (showBrowser() && inputs.shown() === kind)) && !inputs.listing(), shown ? frameLayers() : undefined);
   };
 
   const iframeRenew = setInterval(() => void iframe.renew(), IFRAME_RENEW_MS);
@@ -420,7 +373,7 @@ export function linksFeature(inputs: LinksInputs): Links {
     if (window.parent === window || event.source !== window.parent || event.origin !== `chrome-extension://${IFRAME_EXTENSION_ID}`) return;
     const message = hostMessage(event.data, location.href);
     if (message?.type === 'switchboard-iframe-resume') resumeIframe();
-    if (message?.type === 'switchboard-iframe-holes' && iframe.holesAnswered()) reportFrames();
+    if (message?.type === 'switchboard-iframe-holes' && iframe.holesAnswered()) inputs.draw();
     if (message?.type === 'switchboard-iframe-focus') inputs.hostFocus(message.focused);
     if (message?.type === 'switchboard-iframe-select') {
       host.wait(message.workItemId, message.url);
@@ -478,10 +431,6 @@ export function linksFeature(inputs: LinksInputs): Links {
     clearInterval(iframePlace);
     iframe.dispose();
     browserResize?.disconnect();
-
-    if (framesHold !== null) {
-      clearTimeout(framesHold);
-    }
   });
 
   const pool: Pool = {

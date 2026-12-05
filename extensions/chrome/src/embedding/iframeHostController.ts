@@ -10,7 +10,7 @@ export interface HostControllerDeps {
   reconcile(workItemId: number | null, urls: string[]): void;
   leave(): void;
   viewport(): { width: number; height: number };
-  /** Tells the page this host cuts holes for its layers, so the page stops hiding the frame under them. */
+  /** Tells the page this host cuts holes for its layers, which the page waits for before it shows a website. */
   ack(): void;
 }
 /** Only the authenticated Switchboard child can control the sibling frame. */

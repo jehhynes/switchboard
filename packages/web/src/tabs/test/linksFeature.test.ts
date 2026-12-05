@@ -15,7 +15,7 @@ const issue = 'https://github.com/o/r/issues/1';
 const docs = 'https://example.com/docs';
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 /** Layers with none open, as the page's are while nothing floats over it. */
-const noLayers: PageLayers = { sync: () => {}, close: () => {}, floating: () => [], backdrops: () => [], modal: () => false, covering: () => false, follow: () => {} };
+const noLayers: PageLayers = { sync: () => {}, close: () => {}, floating: () => [], backdrops: () => [], modal: () => false, follow: () => {} };
 
 // The link tabs built from their declared inputs alone: the extension, the work item's row and scope, and the page's choices, no page around them.
 describe('the link tabs (linksFeature.ts)', () => {
@@ -55,7 +55,6 @@ describe('the link tabs (linksFeature.ts)', () => {
       phone: () => false,
       listing: () => false,
       shown: () => feature.kind,
-      settingsOpen: () => false,
       choose: (kind: TabKind) => void calls.push(`choose ${kind.id}`),
       show: (kind: TabKind) => void calls.push(`show ${kind.id}`),
       saveTab: () => void calls.push('save'),
