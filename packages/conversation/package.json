@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "The conversation adapter contract, log, reply tags, questions and artifacts.",
+  "description": "The conversation adapter contract, log, reply tags and questions.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

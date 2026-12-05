@@ -1,5 +1,5 @@
 import { statSync } from 'node:fs';
-import { ARTIFACT_SEGMENT, artifactType } from '@switchboard/conversation';
+import { ARTIFACT_SEGMENT, artifactType } from '../conversation/artifacts.js';
 import { realInsideSync } from '@switchboard/core/realPath';
 
 

@@ -4,7 +4,8 @@ import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switc
 import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, ProviderSessionView, Store } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
-import { ArtifactFolder, ConversationLog, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, NotWritten, answerMessage, cardSteps, currentStep, messageTags, questionKey, resolveAnswers } from '@switchboard/conversation';
+import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
+import { ConversationLog, NotWritten, answerMessage, cardSteps, currentStep, messageTags, questionKey, resolveAnswers } from '@switchboard/conversation';
 import type { CardDraft, ContextDetails, ContextView, QuestionsView, ScreenPrompt, SlashCommand } from '@switchboard/protocol';
 import type { CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
 import type { MessageAnswer } from '@switchboard/core';
@@ -24,7 +25,8 @@ import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND 
 import { operationKey, record, repeated } from '../routes/operations.js';
 import type { ReplyTo } from '../routes/http.js';
 import type { StreamEvent } from '@switchboard/core/event';
-import type { Artifact, ArtifactTag, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, PromptKey, PromptScreen, TerminalPrompts, TitleReader } from '@switchboard/conversation';
+import type { Artifact } from './artifacts.js';
+import type { ArtifactTag, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, PromptKey, PromptScreen, TerminalPrompts, TitleReader } from '@switchboard/conversation';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';

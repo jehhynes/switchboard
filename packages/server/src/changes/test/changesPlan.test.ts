@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ROWS, changesPlan } from '../changes.js';
-import type { ChangesPlan, ChangesRequest } from '../changes.js';
+import { MAX_ROWS, changesPlan } from '../changesPlan.js';
+import type { ChangesPlan, ChangesRequest } from '../changesPlan.js';
 
 const BASE = '3f2a91c7d4e5b6a8091c2d3e4f5a6b7c8d9e0f1a';
 

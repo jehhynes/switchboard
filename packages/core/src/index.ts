@@ -42,7 +42,6 @@ export * from './providers/classifier.js';
 export * from './providers/provider.js';
 export * from './conversation/conversation.js';
 export * from './transitions/limit.js';
-export * from './git/changes.js';
 export * from './log.js';
 export * from './registry.js';
 export * from './reports/reports.js';

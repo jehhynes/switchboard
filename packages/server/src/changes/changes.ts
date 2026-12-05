@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { realpath, stat } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
-import { changesPlan, MAX_ROWS } from '@switchboard/core';
-import type { ChangedPath, ChangeKind, DiffRow } from '@switchboard/core';
+import { changesPlan, MAX_ROWS } from './changesPlan.js';
+import type { ChangedPath, ChangeKind, DiffRow } from './changesPlan.js';
 import { hiddenPath, insideFolders } from './explorer.js';
 import { readLimited } from '@switchboard/core/byteLimit';
 import { openFile } from '@switchboard/core/openFile';

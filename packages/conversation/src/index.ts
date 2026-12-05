@@ -1,5 +1,4 @@
 export * from './adapter.js';
-export * from './artifacts.js';
 export * from './fileTail.js';
 export * from './replies/tags.js';
 
