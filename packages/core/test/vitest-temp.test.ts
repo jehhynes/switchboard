@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { removeStale, testTemp } from '../../../tools/vitest-temp.js';
 
 const DAY_S = 24 * 60 * 60;
@@ -17,6 +17,9 @@ function folder(root: string, name: string, now: number, ageS: number): string {
 }
 
 describe('testTemp', () => {
+  beforeEach(() => { vi.stubEnv('CI', undefined); });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
   it('gives a test run its own folder and shares the provider configuration folders', () => {
     const base = mkdtempSync(join(tmpdir(), 'temp-base-'));
     const env = testTemp(base);

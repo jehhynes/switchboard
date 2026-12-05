@@ -53,4 +53,17 @@ describe('processesUnder', () => {
     expect(processesUnder([RUN], all, 'win32')).toEqual([]);
     expect(processesUnder([], [{ pid: 10, parent: 1, command: `node ${RUN}\\x` }], 'win32')).toEqual([]);
   });
+
+  it('excludes marked reporters and their descendants while keeping ordinary processes', () => {
+    const all: TestProcess[] = [
+      { pid: 10, parent: 1, command: `node app.js ${RUN} switchboard-test-process-reporter`, started: 100 },
+      { pid: 11, parent: 1, command: `switchboard-test-process-reporter-other ${RUN}`, started: 100 },
+      { pid: 20, parent: 10, command: `"switchboard-test-process-reporter" reporter.mjs 10 ${RUN}\\nested`, started: 102 },
+      { pid: 21, parent: 20, command: `pwsh -File ${RUN}\\query.ps1`, started: 103 },
+      { pid: 22, parent: 21, command: 'conhost.exe 0x4', started: 104 },
+      { pid: 23, parent: 20, command: `node ${RUN}\\app.js`, started: 101 },
+    ];
+
+    expect(processesUnder([RUN], all, 'win32').map((entry) => entry.pid)).toEqual([10, 11, 23]);
+  });
 });

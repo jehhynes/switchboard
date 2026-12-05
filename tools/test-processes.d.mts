@@ -22,9 +22,11 @@ export interface Started {
 /** Every running process. A Unix process that has exited but is not yet reaped is left out. Slow on Windows: no test's teardown calls it. */
 export function listProcesses(): TestProcess[];
 
+export const REPORTER_ARGV0: string;
+
 /**
  * The processes whose command line names one of `folders` or a path in it, as a whole argument or after `=`, with their descendants,
- * except this process. Only for a report: a command line can name a folder of a test that did not start its process.
+ * excluding reporters and their descendants. Only for a report: a command line can name a folder of a test that did not start its process.
  */
 export function processesUnder(folders: string[], given?: TestProcess[], platform?: NodeJS.Platform): TestProcess[];
 

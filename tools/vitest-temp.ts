@@ -1,8 +1,9 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { REPORTER_ARGV0 } from './test-processes.mjs';
 
 // Recorded fixtures use America/New_York local times.
 export const TEST_TIME_ZONE = 'America/New_York';
@@ -52,10 +53,9 @@ export function testTemp(given = tmpdir()): Record<string, string> {
 }
 
 /**
- * Starts tools/end-run-processes.mjs, detached, to write the processes still running from this run's folders once this process exits to
- * a file in `root`, and remove the folders. A separate process, because a run interrupted with Ctrl+C under npm on Windows is terminated
- * and runs no exit handler. One per process and shared folder: vitest bundles each config with its own copy of this module, so the mark
- * is on the process.
+ * Reports processes still running from this run's folders and removes folders with no survivors. Locally a detached reporter covers
+ * Ctrl+C under npm on Windows, when the run is terminated without an exit handler. CI waits for the report so it can fail this run.
+ * Vitest bundles each config with its own copy of this module, so deduplicate on the process.
  */
 function endAfterRun(root: string): void {
   const started = ((process as unknown as { switchboardRunEnds?: string[] }).switchboardRunEnds ??= []);
@@ -63,7 +63,18 @@ function endAfterRun(root: string): void {
   if (started.includes(root)) return;
 
   started.push(root);
-  spawn(process.execPath, [fileURLToPath(new URL('./end-run-processes.mjs', import.meta.url)), String(process.pid), root], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  const args = [fileURLToPath(new URL('./end-run-processes.mjs', import.meta.url)), String(process.pid), root];
+
+  if (process.env.CI) {
+    process.once('exit', () => {
+      const result = spawnSync(process.execPath, args, { argv0: REPORTER_ARGV0, stdio: 'inherit', windowsHide: true });
+
+      if (result.error) console.error(result.error);
+      if (result.status !== 0) process.exitCode ||= 1;
+    });
+  } else {
+    spawn(process.execPath, args, { argv0: REPORTER_ARGV0, detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  }
 }
 
 /**

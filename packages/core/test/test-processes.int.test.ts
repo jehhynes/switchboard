@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { alive, endTestProcesses, listening } from '../../../tools/test-processes.mjs';
 
 const TOOLS = join(import.meta.dirname, '..', '..', '..', 'tools');
+const localEnv = { ...process.env, CI: undefined };
 const folders: string[] = [];
 /** The files that end the stand-in holders the tests started, and the processes each one ends. */
 const stops: Array<{ file: string; pids: number[] }> = [];
@@ -203,7 +204,7 @@ process.kill(process.pid, 'SIGKILL');
     );
     writeFileSync(join(base, 'next.mjs'), `${testTemp};\n`);
 
-    const run = spawnSync(process.execPath, [join(base, 'run.mjs')], { encoding: 'utf8', windowsHide: true });
+    const run = spawnSync(process.execPath, [join(base, 'run.mjs')], { env: localEnv, encoding: 'utf8', windowsHide: true });
 
     expect(run.stderr).toBe('');
 
@@ -214,7 +215,7 @@ process.kill(process.pid, 'SIGKILL');
       pid: run.pid,
       runFolder,
       next: () => {
-        const started = spawnSync(process.execPath, [join(base, 'next.mjs')], { encoding: 'utf8', windowsHide: true });
+        const started = spawnSync(process.execPath, [join(base, 'next.mjs')], { env: localEnv, encoding: 'utf8', windowsHide: true });
 
         expect(started.status, started.stderr).toBe(0);
         return started.stderr;

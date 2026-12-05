@@ -11,6 +11,9 @@ const EXITING_MS = 2_000;
 /** How long a listener may take to accept a connection before it counts as too busy to accept, and so as running. */
 const CONNECT_MS = 500;
 
+export const REPORTER_ARGV0 = 'switchboard-test-process-reporter';
+const reporterCommand = new RegExp(`^(?:${REPORTER_ARGV0}|"${REPORTER_ARGV0}")(?:\\s|$)`);
+
 /**
  * Every running process, read with one Windows CIM query or one `ps`. A Unix process that has exited but is not yet reaped (state Z) is
  * left out: it runs nothing, and its parent reaps it. The Windows query starts `pwsh`, which takes half a second, so no test's teardown
@@ -76,8 +79,8 @@ function withDescendants(seeds, all) {
 
 /**
  * The processes whose command line names one of `folders` or a path in it, as a whole argument or after `=`, with their descendants,
- * except this process. A command line can name a folder of a test that did not start its process, such as a shell listing the folder,
- * so the answer is only for a report: never end what it names.
+ * excluding reporters and their descendants. A command line can name a folder of a test that did not start its process, such as a
+ * shell listing the folder, so the answer is only for a report: never end what it names.
  * @param {string[]} folders
  * @param {TestProcess[]} [given] The running processes; read from the OS when not given.
  * @param {NodeJS.Platform} [platform]
@@ -86,7 +89,11 @@ function withDescendants(seeds, all) {
 export function processesUnder(folders, given, platform = process.platform) {
   if (folders.length === 0) return [];
 
-  const all = (given ?? listProcesses()).filter((entry) => entry.pid !== process.pid);
+  const entries = given ?? listProcesses();
+  // A nested reporter's root argument can be inside this run's folder. Identify it by its exact argv[0], and exclude its scan too.
+  const reporters = entries.filter((entry) => entry.pid === process.pid || reporterCommand.test(entry.command));
+  const excluded = new Set(withDescendants(reporters, entries).map((entry) => entry.pid));
+  const all = entries.filter((entry) => !excluded.has(entry.pid));
   const patterns = folders.map((folder) => new RegExp(`(?<=^|[\\s"'=])${comparable(folder, platform).replace(/\/+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=[/"'\\s]|$)`));
 
   return withDescendants(
