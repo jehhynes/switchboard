@@ -1,7 +1,7 @@
 // The History view's model (PRD R59), which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
 // bundle can import it through `@switchboard/server/history`. Every event the server stores has a typed fact, worded by the fact's formatter
-// (target-architecture.md § 4.3). An event an earlier server logged without one is worded by the fact its type records now (`loggedFact`), or
-// else by the switches below from its type and detail. Each change an event recorded is worded by `changeLines`, and each row an earlier
+// (target-architecture.md § 4.3). An event without a recognized fact is worded by the fact its type records now (`loggedFact`), or else by the
+// switches below from its type and detail. Each change an event recorded is worded by `changeLines`, and each row an earlier
 // server logged by `loggedLines`.
 import type { Change, ConversationState, HistoryCategory, LoggedChange, HistoryEvent, HistoryFact, HistoryLine, PlainField, Session, ProviderSessionView, SessionObservation, SessionState, TicketHistory, WaitKind, WorkItemStatus } from '@switchboard/core';
 import { factLine, LOGGED_SERVER_FACTS } from '@switchboard/core/facts';
@@ -122,6 +122,7 @@ const NEEDS_YOU: ReadonlySet<string> = new Set(['unstarted', 'awaiting-approval'
 
 /** Operator commands earlier servers logged, which no command records now. */
 const OLD_COMMANDS: Record<string, { text: string; icon: string }> = {
+  register: { text: 'You registered the session', icon: 'plug' },
   retriage: { text: 'You asked to triage it again', icon: 'filter' },
   answer: { text: 'You answered the question', icon: 'comment' },
   'open-question': { text: 'You opened the question in its session', icon: 'comment-discussion' },
@@ -131,7 +132,6 @@ const OLD_COMMANDS: Record<string, { text: string; icon: string }> = {
 /** Fact types, by the type of the event that records them, whose fact holds nothing beyond its type. */
 const PLAIN_FACTS: Record<string, HistoryFact['type']> = {
   adhoc: 'adhoc-created',
-  register: 'registered',
   'run-schedule': 'schedule-run',
   approve: 'approved',
   retry: 'retried',
@@ -777,10 +777,14 @@ class Builder {
     // A follow-up's ticket words the report that queued it; an earlier server named it in the event's detail.
     const child = event.fact?.type === 'report' ? event.fact.report['childTicketId'] : detail['childTicketId'];
     const foreign = other && child !== this.history.ticket.id && !ended;
-    const fact = foreign || ended ? null : (event.fact ?? loggedFact(event, detail, this.history.ticket, { workItemId, change: sessionChange?.logged ?? undefined, state }));
-    const entry = ended
-      ? { ...base, ...this.handledEndedHeadline(skip) }
-      : { ...base, ...(foreign ? { refused: null } : fact !== null ? this.fact(event, fact, workItemId, skip) : this.headline(event, detail, skip)) };
+    const headline = ended
+      ? this.handledEndedHeadline(skip)
+      : foreign
+        ? { refused: null }
+        : this.fact(event, event.fact, workItemId, skip)
+          ?? this.fact(event, loggedFact(event, detail, this.history.ticket, { workItemId, change: sessionChange?.logged ?? undefined, state }), workItemId, skip)
+          ?? this.headline(event, detail, skip);
+    const entry = { ...base, ...headline };
     // The change lines, then any lines the headline added after them.
     const lines = [...changes.flatMap((change) => change.lines(skip)), ...entry.lines];
 
@@ -874,8 +878,10 @@ class Builder {
     }
   }
 
-  /** The headline of an event from its fact's formatter; none when the fact does not concern this ticket. */
-  fact(event: HistoryEvent, fact: HistoryFact, workItemId: number | null, skip: Set<string>): Partial<Entry> {
+  /** The fact's headline, or undefined so an event without a recognized fact can be worded from its type. */
+  fact(event: HistoryEvent, fact: HistoryFact | null, workItemId: number | null, skip: Set<string>): Partial<Entry> | undefined {
+    if (fact === null) return undefined;
+
     const line = factLine(fact, {
       ticketId: this.history.ticket.id,
       workItemId,
@@ -886,6 +892,8 @@ class Builder {
       sessions: { name: (sessionId) => this.sessionName(sessionId), waitsOn: (sessionId, detail) => this.waitsOn(sessionId, detail), limitContinues: (sessionId) => this.limitContinues(sessionId) },
       key: (ticket) => shownKey(ticket, undefined),
     });
+
+    if (line === undefined) return undefined;
 
     return line === null ? {} : this.line(line, skip);
   }

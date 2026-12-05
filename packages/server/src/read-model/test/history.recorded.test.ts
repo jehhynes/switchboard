@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { FlowEvent, HistoryFact, Playbook, Settings, TicketHistory } from '@switchboard/core';
+import type { FlowEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_SETTINGS, MESSAGES, handle, parsePlaybook, reportTools } from '@switchboard/core';
@@ -51,17 +51,6 @@ class Run {
     this.store.transaction(() =>
       handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
     );
-    this.now += MINUTE;
-  }
-
-  /** Stores an event as an earlier server recorded it, with `write`'s changes and `fact`, for a kind of event no server records now. */
-  earlier(record: { type: string; actor: 'operator' | 'server'; ticketId: number; workItemId: number; sessionId: string | null }, fact: HistoryFact, write: () => void = () => {}): void {
-    this.store.transaction(() => {
-      this.store.beginEvent({ at: this.now, triageId: null, ...record }, { logWithoutChanges: true });
-      write();
-      this.store.recordFact(fact);
-      this.store.endEvent();
-    });
     this.now += MINUTE;
   }
 
@@ -474,24 +463,6 @@ describe('History of recorded runs', () => {
     await expect(`${JSON.stringify(observations, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-logged-observations.json');
   });
 
-  it('words the events earlier servers recorded with their facts for a registered session and for a session they ended at their start', () => {
-    const run = new Run();
-
-    run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Prepare fix' });
-    run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
-    run.earlier({ type: 'register', actor: 'operator', ticketId: 1, workItemId: 1, sessionId: null }, { type: 'registered' });
-    run.earlier({ type: 'end-legacy', actor: 'server', ticketId: 1, workItemId: 1, sessionId: 's1' }, { type: 'legacy-ended' }, () => {
-      run.store.sessions.updateSession('s1', { state: 'ended', endedAt: run.now, released: true, outcome: 'stopped', outcomeDetail: 'Switchboard ended this session at its start.' });
-    });
-
-    const entries = (run.views()[0] as HistoryView).sections.flatMap((section) => section.entries);
-    const registered = entries.find((entry) => entry.text === 'You registered the session');
-
-    expect(registered).toMatchObject({ category: 'you', refused: null });
-    // The end's fact says nothing of its own, so the session's changes word it.
-    expect(entries.find((entry) => entry.text === 'session native: running → ended')).toMatchObject({ category: 'session', lines: ['Outcome: stopped, Switchboard ended this session at its start.', 'Background process released'] });
-  });
-
   it('stores a fact with every event, so none is worded from its type and detail', () => {
     const runs = [workRun(), approvalRun(), handoffRun(), triageRun(), poolRun(), handledRun(), doneCheckRun(), sessionRun(), adhocRun(), scheduleRun(), observationRun(), handledEndRun()];
     const facts = (run: Run) => {
@@ -642,7 +613,7 @@ describe('History of recorded runs', () => {
     expect(facts(scheduleRun(), 1)).toEqual(['schedule: schedule-checked', 'schedule: schedule-due', 'tick: ticked', 'session-started: session-started', 'schedule: schedule-due', 'report: report', 'run-schedule: schedule-run', 'schedule: schedule-changed', 'schedule: schedule-removed']);
     // The server's observations with no fact of their own, such as a start that waits or a lost holder, are worded from their changes.
     expect(facts(observationRun(), 1).slice(4)).toEqual(['state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'roster: observed', 'roster: observed']);
-    expect(facts(observationRun(), 2).slice(3)).toEqual(['session-start-pending: start-pending', 'session-started: session-started', 'roster: observed', 'roster: observed']);
+    expect(facts(observationRun(), 2).slice(3)).toEqual(['session-start-pending: changed', 'session-started: session-started', 'roster: observed', 'roster: observed']);
     expect(facts(observationRun(), 3).slice(-2)).toEqual(['state-observed: observed', 'session-ended: session-end-read']);
     expect(facts(handledEndRun(), 2)).toEqual(['handled: handled-reported', 'handled: handled-reported', 'worktree-found: worktree-found', 'mark-done: marked-done']);
     expect(wakes(adhocRun(), 1)).toEqual(['wake: snooze-ended']);

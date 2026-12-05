@@ -13,8 +13,6 @@ export type CommandFact =
   | { type: 'stop-asked' }
   | { type: 'deleted' }
   | { type: 'adhoc-created' }
-  /** Recorded by earlier servers, which registered sessions; History still reads these events. */
-  | { type: 'registered' }
   | { type: 'schedule-run' }
   /** A refused New session in this work item…; an accepted one is worded by the session it started. */
   | { type: 'item-session-asked' };
@@ -45,8 +43,6 @@ export function commandLine(fact: CommandFact): HistoryLine {
       return { ...you, icon: 'trash', text: 'You deleted a work item' };
     case 'adhoc-created':
       return { ...you, icon: 'add', text: 'You created a new session' };
-    case 'registered':
-      return { ...you, icon: 'plug', text: 'You registered the session' };
     case 'schedule-run':
       return { ...you, icon: 'play', text: 'You ran the schedule now' };
     case 'item-session-asked':

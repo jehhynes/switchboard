@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Exec } from '@switchboard/claude';
 import { Store } from '@switchboard/core';
-import type { SessionRunner } from '@switchboard/core';
+import type { LoggedChange, SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../app.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
@@ -14,6 +14,7 @@ import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
 import type { Snapshot } from '../read-model/snapshot.js';
+import type { HistoryView } from '../read-model/history.js';
 import { gitBashRoot, handledBody, isPastePath, reportBody, ticketBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
@@ -83,7 +84,7 @@ describe('createServerApp', () => {
     expect((app.runtime.snapshot() as { workItems: { ticket: { title: string } }[] }).workItems.map((one) => one.ticket.title)).toContain('From the page');
   });
 
-  it('opens a store that holds ended sessions earlier servers ran with claude --bg, registered or ran with codex exec, and shows each in History with nothing to open (PRD R81, R93, R107)', async () => {
+  it('shows registration and legacy endings from pre-fact History without offering to open the sessions (PRD R81, R93, R107)', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const path = join(temp.home, '.switchboard', 'switchboard.db');
     const first = await reopened();
@@ -94,37 +95,52 @@ describe('createServerApp', () => {
     await first.activity.settled();
     await first.close();
 
-    // The rows and events an earlier server wrote: each session ended, by its own event.
+    const ended = [
+      { workItemId: 1, id: 'bg', provider: 'claude', cause: 'Switchboard no longer runs Claude background sessions (claude --bg), so it ended this one. Open it in a terminal to resume it in the terminal holder.' },
+      { workItemId: 3, id: 'exec', provider: 'codex', cause: 'Switchboard no longer runs codex exec, so it ended this Codex session. Open it in a terminal to resume it with codex resume.' },
+    ] as const;
+    const registered = { workItemId: 2, id: 'reg', provider: 'claude', cause: null } as const;
     const writer = Store.open(path);
-    const old = (workItemId: number, id: string, provider: 'claude' | 'codex', type: string, fact: { type: 'registered' } | { type: 'legacy-ended' }) => {
-      writer.transaction(() => {
-        writer.beginEvent({ at: Date.now(), triageId: null, type, actor: type === 'register' ? 'operator' : 'server', ticketId: workItemId, workItemId, sessionId: null }, { logWithoutChanges: true });
+    writer.transaction(() => {
+      for (const { workItemId, id, provider, cause } of [...ended, registered]) {
         writer.sessions.insertSession({
-          id, workItemId, kind: 'task', provider, cwd: 'D:/scratch', state: 'ended', stateAt: 0, stateDetail: null, outcome: 'stopped', outcomeDetail: null, startedAt: 0, endedAt: 0,
+          id, workItemId, kind: 'task', provider, cwd: 'D:/scratch', state: 'ended', stateAt: 0, stateDetail: null, outcome: 'stopped', outcomeDetail: cause, startedAt: 0, endedAt: 0,
           released: true, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: `${id}-native`, shortId: `${id}-sh`, codeMode: false, launchId: null,
         });
-        writer.recordFact(fact);
-        writer.endEvent();
-      });
-    };
-    old(1, 'bg', 'claude', 'end-legacy', { type: 'legacy-ended' });
-    old(2, 'reg', 'claude', 'register', { type: 'registered' });
-    old(3, 'exec', 'codex', 'end-legacy', { type: 'legacy-ended' });
+      }
+    });
     writer.close();
+
+    // Earlier events had no fact or subject IDs. Their logged rows attach them to each ticket and work item.
     const raw = new DatabaseSync(path);
+    const insertEvent = raw.prepare('INSERT INTO events (at, type, actor, detail) VALUES (?, ?, ?, ?)');
+    const insertChange = raw.prepare('INSERT INTO changes (eventId, ticketId, workItemId, sessionId, entity, entityId, op, fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    const at = Date.now();
+    const endEvent = insertEvent.run(at, 'end-legacy', 'server', null).lastInsertRowid;
+    for (const { workItemId, id, cause } of ended) {
+      const fields: LoggedChange['fields'] = { state: ['running', 'ended'], outcome: [null, 'stopped'], outcomeDetail: [null, cause], released: [false, true] };
+      insertChange.run(endEvent, workItemId, workItemId, id, 'session', id, 'update', JSON.stringify(fields));
+    }
+    const registration = insertEvent.run(at, 'register', 'operator', JSON.stringify({ cwd: 'D:/scratch' })).lastInsertRowid;
+    insertChange.run(registration, 2, null, null, 'ticket', '2', 'insert', JSON.stringify({ assigned: [null, true] }));
+    insertChange.run(registration, 2, 2, null, 'workItem', '2', 'insert', JSON.stringify({ status: [null, 'running'] }));
+    insertChange.run(registration, 2, 2, 'reg', 'session', 'reg', 'insert', JSON.stringify({ kind: [null, 'task'], cwd: [null, 'D:/scratch'], state: [null, 'running'], shortId: [null, 'reg-sh'], released: [null, true] }));
     raw.exec("UPDATE sessions SET registered = 1, external = 1 WHERE id = 'reg'");
     raw.close();
 
     const app = await reopened();
     const page = app.page!.opened(false, false, 'sign-in-a');
 
-    for (const [ticketId, shortId] of [[1, 'bg-sh'], [2, 'reg-sh'], [3, 'exec-sh']] as const) {
-      const reply = await routeOf(app, TICKET_HISTORY.path)({ pageKey: page, ticketId });
-      const entries = (reply.body as { view: { sections: { entries: { shortId: string | null; links: { label: string }[] }[] }[] } }).view.sections.flatMap((section) => section.entries);
-
+    for (const { workItemId, id, cause } of [...ended, registered]) {
+      const reply = await routeOf(app, TICKET_HISTORY.path)({ pageKey: page, ticketId: workItemId });
       expect(reply.status).toBe(200);
-      expect(entries.some((entry) => entry.shortId === shortId)).toBe(true);
-      expect(entries.flatMap((entry) => entry.links).filter((link) => link.label.startsWith('Open in'))).toEqual([]);
+      const { sections } = (reply.body as { view: HistoryView }).view;
+      const section = sections.find((section) => section.workItemId === workItemId)!;
+      const entries = section.entries;
+      expect(entries.find((entry) => entry.shortId === `${id}-sh`)).toMatchObject(cause === null
+        ? { category: 'you', text: 'You registered the session', lines: ['Work item created: Running', 'Task session starting in D:/scratch'] }
+        : { category: 'session', text: `session ${id}-sh: running → ended`, lines: [`Outcome: stopped, ${cause}`, 'Background process released'] });
+      expect(sections.flatMap((section) => section.entries.flatMap((entry) => entry.links)).filter((link) => link.label.startsWith('Open in'))).toEqual([]);
     }
     // Their rows offer no terminal, resume or console.
     const shown = (app.runtime.snapshot() as unknown as { workItems: { sessions: { id: string; view: { terminal: string | null; resumeArgs: string[] | null; noConsole: string | null } }[] }[] }).workItems.flatMap((item) => item.sessions);

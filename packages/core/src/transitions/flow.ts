@@ -351,8 +351,6 @@ function recordFact(event: FlowEvent): RecordFact | null {
       return { type: 'poll-failed', source: event.source, error: event.error };
     case 'tick':
       return { type: 'ticked' };
-    case 'session-start-pending':
-      return { type: 'start-pending', message: event.message };
     case 'session-ended':
       return { type: 'session-end-read', cause: event.cause };
     case 'roster':

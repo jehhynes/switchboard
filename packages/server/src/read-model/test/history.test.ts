@@ -809,6 +809,15 @@ describe('History model', () => {
     expect(entry({ ...triaged, detail: null, fact: null })).toMatchObject({ text: 'Triage chose ', detail: null });
   });
 
+  it('words an event with an unknown stored fact from its type and detail', () => {
+    const base = approvedRun().history();
+    const triaged = base.events.find((event) => event.type === 'triage-succeeded')!;
+    const event = { ...triaged, detail: { playbook: 'dev:question' }, fact: { type: 'unknown-fact' } } as unknown as HistoryEvent;
+    const entries = historyView({ ...base, events: [event] }, T0, HISTORY_PROVIDERS).sections.flatMap((section) => section.entries);
+
+    expect(entries).toEqual([expect.objectContaining({ text: 'Triage chose dev:question', category: 'triage' })]);
+  });
+
   it('formats times and durations', () => {
     expect(timeText(new Date(2026, 9, 7, 9, 5).getTime(), new Date(2026, 9, 7, 18).getTime())).toBe('9:05 AM');
     expect(timeText(new Date(2026, 9, 7, 9, 5).getTime(), new Date(2026, 9, 8).getTime())).toBe('Wed, Oct 7, 9:05 AM');

@@ -29,7 +29,6 @@ export type RecordFact =
   | { type: 'poll-failed'; source: string; error: string }
   | { type: 'ticked' }
   | { type: 'schedule-checked' }
-  | { type: 'start-pending'; message: string }
   | { type: 'session-end-read'; cause: string }
   | { type: 'roster-read' }
   | { type: 'state-read' }
@@ -40,8 +39,6 @@ export type RecordFact =
   | { type: 'session-opened' }
   | { type: 'item-session-started' }
   | { type: 'conversation-titled'; title: string }
-  /** Earlier servers ended sessions they no longer ran at their start; History still reads these events. */
-  | { type: 'legacy-ended' }
   /** A triage's result or failure for an attempt that already ended, or whose triage or work item is gone. */
   | { type: 'triage-dropped' }
   /** The fact an event is stored with, until its transition ends; one refused without asking for anything keeps it. */
@@ -69,8 +66,8 @@ export interface FactContext {
   key: TicketKey;
 }
 
-/** A fact's History entry, or null when the fact does not concern the ticket. */
-export function factLine(fact: HistoryFact, context: FactContext): HistoryLine | null {
+/** A fact's History entry, null for a fact outside this ticket, or undefined for an unrecognized stored type. */
+export function factLine(fact: HistoryFact, context: FactContext): HistoryLine | null | undefined {
   switch (fact.type) {
     case 'snoozed':
     case 'unsnoozed':
@@ -99,7 +96,6 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'stop-asked':
     case 'deleted':
     case 'adhoc-created':
-    case 'registered':
     case 'schedule-run':
     case 'item-session-asked':
       return commandLine(fact);
@@ -124,7 +120,6 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'poll-failed':
     case 'ticked':
     case 'schedule-checked':
-    case 'start-pending':
     case 'session-end-read':
     case 'roster-read':
     case 'state-read':
@@ -136,8 +131,9 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'session-opened':
     case 'item-session-started':
     case 'conversation-titled':
-    case 'legacy-ended':
     case 'changed':
       return { category: 'ticket', icon: 'circle-small', text: '' };
   }
+
+  return undefined;
 }
