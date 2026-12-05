@@ -108,13 +108,13 @@ describe('SessionConversation', () => {
     expect(changes.map((change) => change.type)).toEqual(['message', 'message', 'reply']);
   });
 
-  it('confirms dictated messages by their tagged lines, an earlier server\'s [partial] line included, and hides a reply\'s heard tag', () => {
+  it('confirms dictated messages by their tagged lines and hides a reply\'s heard tag', () => {
     const { store, conversation, path, append, items, changes } = setup();
     const voice = { sessionId: 's1', workItemId: 7, origin: 'voice' as const, transcriptUuid: null, provisional: true, withdrawn: false, error: null, delivery: 'open' as const };
 
     store.conversations.addMessage({ ...voice, id: 'm-part', at: T0, text: 'fix the', opId: 'op1', pastedAt: T0 });
     store.conversations.addMessage({ ...voice, id: 'm-rest', at: T0 + 100, text: 'login flow on a llama', opId: 'op2', pastedAt: T0 + 100 });
-    append(user('u1', T0 + 500, '[voice] [partial] fix the'), user('u2', T0 + 600, '[voice] login flow on a llama'), assistant('a1', T0 + 1000, 'Fixed on Ollama.\n<!--heard:a llama=Ollama-->'));
+    append(user('u1', T0 + 500, '[voice] fix the'), user('u2', T0 + 600, '[voice] login flow on a llama'), assistant('a1', T0 + 1000, 'Fixed on Ollama.\n<!--heard:a llama=Ollama-->'));
     conversation.readTranscript(path);
     conversation.readTranscript(path);
 

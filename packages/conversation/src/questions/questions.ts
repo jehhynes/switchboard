@@ -814,7 +814,7 @@ export function answerMessage(entries: readonly AnswerEntry[]): string {
 }
 
 /** The tags Switchboard types before a message, which answers are read without. */
-const LEAD_TAGS = /^\s*(?:\[(?:voice|partial)\][ \t]*)+/i;
+const LEAD_TAGS = /^\s*(?:\[voice\][ \t]*)+/i;
 
 /** An open question as `resolveAnswers` reads it. */
 export interface OpenQuestion {
