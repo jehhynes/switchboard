@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { PageEvent } from '@switchboard/protocol/events';
 import { pageFeatures } from '../feature.js';
 import type { PageFeature } from '../feature.js';
 
@@ -27,7 +28,7 @@ describe('the page features (feature.ts)', () => {
     features.add({});
     features.follow('history');
     features.follow(null);
-    features.event('list', null);
+    features.event('list', null, { type: 'list' } as PageEvent);
     features.hello(7);
     features.chosen();
     features.refresh(true);
@@ -35,6 +36,19 @@ describe('the page features (feature.ts)', () => {
     features.pageDrawn();
 
     expect(calls).toEqual(['b follow history', 'a follow history', 'b follow null', 'a follow null', 'b event list undefined', 'a event list undefined', 'b hello 7', 'a hello 7', 'b chosen', 'a chosen', 'b refresh true', 'a refresh true', 'b drawn', 'a drawn', 'b pageDrawn', 'a pageDrawn']);
+  });
+
+  it("gives each feature the draw's turn end with the tab shown, false unless the page says the session left running", () => {
+    const seen: Array<[string | null, boolean]> = [];
+    const features = pageFeatures();
+
+    features.add({ follow: (shown, turnEnded) => void seen.push([shown, turnEnded]) });
+    features.follow('diff', true);
+    features.follow(null);
+    expect(seen).toEqual([
+      ['diff', true],
+      [null, false],
+    ]);
   });
 
   it('offers a press, a link or a key to the features in order, stopping at the first that takes it, and says when none did', () => {

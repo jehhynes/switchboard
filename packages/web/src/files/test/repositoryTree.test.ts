@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { patchLines, quoteText } from '../../changes/changes.js';
+import { patchLines } from '../../changes/changes.js';
+import { quoteText } from '../fileView.js';
 import { treePinned } from '../repositoryModel.js';
 import type { ChangesList } from '../../changes/changes.js';
 import { folderEntries, ignoredSet, isIgnored, newTree } from '../repositoryModel.js';
@@ -248,17 +249,15 @@ describe('the repository tree', () => {
 
     fixture.folderAnswers.set('.wip', { status: 200, body: { scopeGen: 3, dir: '.wip', paths: [], ignored: ['.wip/new.md'], more: false } });
     fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
-    for (let i = 0; i < 6; i++) await fixture.flush();
-    expect(fixture.gets.filter((url) => url.includes('&dir=.wip'))).toHaveLength(2);
+    await vi.waitFor(() => expect(fixture.gets.filter((url) => url.includes('&dir=.wip'))).toHaveLength(2));
 
     // The first read answers first and is dropped; the folder waits for Refresh's.
     releases[0]!();
-    for (let i = 0; i < 4; i++) await fixture.flush();
+    await fixture.handled((url) => url.includes('&dir=.wip'));
     expect(fixture.row('old.md')).toBeUndefined();
 
     releases[1]!();
-    for (let i = 0; i < 4; i++) await fixture.flush();
-    expect(fixture.row('new.md')).toBeDefined();
+    await vi.waitFor(() => expect(fixture.row('new.md')).toBeDefined());
     expect(fixture.row('old.md')).toBeUndefined();
   });
 
@@ -275,7 +274,7 @@ describe('the repository tree', () => {
     fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
     await fixture.flush();
     release();
-    for (let i = 0; i < 4; i++) await fixture.flush();
+    await fixture.handled((url) => url.startsWith('/v1/conversation/file?'));
     await fixture.openFilesTab();
     expect(fixture.root.querySelector('.files-view .file-overlay')).not.toBeNull();
     expect(fixture.root.querySelector('.files-view .file-overlay')!.textContent).not.toContain('Reading the file');
@@ -296,7 +295,7 @@ describe('the repository tree', () => {
     fixture.root.querySelector<HTMLElement>('.changes-tab')!.click();
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
-    for (let i = 0; i < 4; i++) await fixture.flush();
+    await fixture.handled((url) => url.startsWith('/v1/conversation/search'));
     // The Changes tree took none of it.
     expect(fixture.rows().map(([label]) => label)).not.toContain('const pool = exact();');
     await fixture.openFilesTab();
@@ -332,9 +331,8 @@ describe('the repository tree', () => {
     fixture.start();
     fixture.root.querySelector('#panel')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target=".wip/artifacts/">artifacts</a>');
     fixture.root.querySelector<HTMLElement>('#panel a.path-link[data-target=".wip/artifacts/"]')!.click();
-    for (let i = 0; i < 8; i++) await fixture.flush();
+    await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.dataset['key']).toBe('dir:.wip/artifacts'));
     expect(fixture.gets.filter((url) => url.includes('&dir='))).toEqual(['/v1/conversation/tree?pageKey=pk&dir=.wip', '/v1/conversation/tree?pageKey=pk&dir=.wip%2Fartifacts']);
-    expect((document.activeElement as HTMLElement | null)?.dataset['key']).toBe('dir:.wip/artifacts');
     expect(fixture.row('plan.md')).toBeDefined();
   });
 
@@ -342,9 +340,8 @@ describe('the repository tree', () => {
     fixture.start(900);
     fixture.root.querySelector('#panel')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target="src/match/">match</a>');
     fixture.root.querySelector<HTMLElement>('#panel a.path-link[data-target="src/match/"]')!.click();
-    for (let i = 0; i < 4; i++) await fixture.flush();
+    await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.dataset['key']).toBe('dir:src/match'));
     expect(document.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
-    expect((document.activeElement as HTMLElement | null)?.dataset['key']).toBe('dir:src/match');
   });
 
   it('focuses the folder a link names though the page draws while a folder on the way is read', async () => {
@@ -359,12 +356,11 @@ describe('the repository tree', () => {
 
     fixture.root.querySelector('#panel')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target=".wip/notes/">notes</a>');
     fixture.root.querySelector<HTMLElement>('#panel a.path-link[data-target=".wip/notes/"]')!.click();
-    for (let i = 0; i < 4; i++) await fixture.flush();
+    await vi.waitFor(() => expect(fixture.gets).toContain('/v1/conversation/tree?pageKey=pk&dir=.wip'));
     // The page draws again while .wip is read.
     source.emit('session', { session: { ...session, state: 'running' } });
     release();
-    for (let i = 0; i < 8; i++) await fixture.flush();
-    expect((document.activeElement as HTMLElement | null)?.dataset['key']).toBe('dir:.wip/notes');
+    await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.dataset['key']).toBe('dir:.wip/notes'));
   });
 
   it('says only the first matches show when a text search has more', async () => {
@@ -381,7 +377,97 @@ describe('the repository tree', () => {
     box.dispatchEvent(new Event('input', { bubbles: true }));
     vi.advanceTimersByTime(1000);
     vi.useRealTimers();
-    for (let i = 0; i < 3; i++) await fixture.flush();
-    expect(fixture.tree().querySelector('.tree-scroll')!.textContent).toContain('Only the first matches are shown. Narrow the search to see the rest.');
+    await vi.waitFor(() => expect(fixture.tree().querySelector('.tree-scroll')!.textContent).toContain('Only the first matches are shown. Narrow the search to see the rest.'));
+  });
+
+  it("keeps the Changes tab's bar and diffs when its pane resizes after the Files tab showed a file in it", async () => {
+    const observers: Array<{ callback: (entries: Array<{ target: Element }>) => void; targets: Set<Element> }> = [];
+
+    vi.stubGlobal('ResizeObserver', class {
+      readonly targets = new Set<Element>();
+
+      constructor(readonly callback: (entries: Array<{ target: Element }>) => void) {
+        observers.push(this);
+      }
+
+      observe(target: Element): void {
+        this.targets.add(target);
+      }
+
+      disconnect(): void {}
+    });
+    fixture.start();
+    await fixture.openTab();
+    await fixture.openFilesTab();
+    fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
+    await fixture.handled((url) => url.startsWith('/v1/conversation/file?'));
+    await fixture.openTab();
+
+    const pane = fixture.root.querySelector<HTMLElement>('.diff-view')!.parentElement!;
+
+    for (const observer of observers.filter((one) => one.targets.has(pane))) {
+      observer.callback([{ target: pane }]);
+    }
+
+    expect(pane.querySelector('.changes-bar .changes-more')).not.toBeNull();
+    expect(pane.querySelector('.file-overlay')).toBeNull();
+  });
+
+  it("reads the Files tab's file again only while the Files tab shows", async () => {
+    const reads = () => fixture.gets.filter((url) => url.startsWith('/v1/conversation/file?')).length;
+
+    fixture.start();
+    await fixture.openFilesTab();
+    fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
+    await fixture.handled((url) => url.startsWith('/v1/conversation/file?'));
+    await fixture.openTab();
+    document.dispatchEvent(new Event('visibilitychange'));
+    await fixture.flush();
+    expect(reads()).toBe(1);
+    await fixture.openFilesTab();
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(reads()).toBe(2));
+  });
+
+  it("opens the Changes tab of the work item the page follows to, as the column's tab, and reads its list once", async () => {
+    const { source } = fixture.start();
+
+    await fixture.openTab();
+
+    const before = fixture.listGets().filter((url) => url === '/v1/conversation/changes?pageKey=pk').length;
+
+    source.emit('scope', { scope: { ...scope(), scopeGen: 4, workItemId: 2, workItem: { ...scope().workItem!, workItemId: 2 } } });
+    await fixture.handled((url) => url === '/v1/conversation/changes?pageKey=pk', before + 1);
+    expect(fixture.listGets().filter((url) => url === '/v1/conversation/changes?pageKey=pk')).toHaveLength(before + 1);
+    expect(fixture.root.querySelector('.diff-view .changes-bar')).not.toBeNull();
+  });
+
+  it("leaves the Changes tab's search options open, and the focus where it was, when Escape is pressed while the Files tab shows", async () => {
+    fixture.start();
+    await fixture.openTab();
+    fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
+    await fixture.openFilesTab();
+
+    const filesTab = fixture.root.querySelector<HTMLElement>('[data-side="files"], [data-tab="files"]')!;
+
+    filesTab.focus();
+    filesTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.flush();
+    expect(document.activeElement).toBe(filesTab);
+    await fixture.openTab();
+    expect(fixture.root.querySelector('.diff-view:not(.files-view) .tree-options-menu')).not.toBeNull();
+  });
+
+  it("keeps the Changes tab's tree flyout open when the operator presses in the Files tab", async () => {
+    fixture.start(900);
+    await fixture.openTab();
+    fixture.root.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
+    await fixture.flush();
+    expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
+    await fixture.openFilesTab();
+    fixture.root.querySelector<HTMLElement>('.diff-view.files-view .diff-host')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await fixture.flush();
+    await fixture.openTab();
+    expect(fixture.root.querySelector('.diff-view:not(.files-view)')!.classList.contains('tree-open')).toBe(true);
   });
 });

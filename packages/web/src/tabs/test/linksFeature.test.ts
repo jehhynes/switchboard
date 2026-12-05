@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PageEvent } from '@switchboard/protocol/events';
 import type { PageRow, ScopeView } from '@switchboard/protocol';
 import { linksFeature } from '../linksFeature.js';
 import type { LinksInputs } from '../linksFeature.js';
@@ -124,10 +125,10 @@ describe('the link tabs (linksFeature.ts)', () => {
     const { feature, sent, calls } = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
 
     // Before the hello the tabs are not enabled, so the extension is not asked to embed them.
-    feature.follow!('browser');
+    feature.follow!('browser', false);
     expect(sent).toEqual([{ type: 'links' }]);
 
-    feature.event!('hello', null);
+    feature.event!('hello', null, { type: 'hello' } as PageEvent);
     expect(sent.at(-1)).toEqual({ type: 'iframe-check' });
     await tick();
     expect(calls).toContain('ready');
@@ -143,10 +144,10 @@ describe('the link tabs (linksFeature.ts)', () => {
   it('asks for a reload when the setting changes after the hello, and tells the extension the tabs are off when the page ends', async () => {
     const { feature, sent, now, page } = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
 
-    feature.event!('hello', null);
+    feature.event!('hello', null, { type: 'hello' } as PageEvent);
     await tick();
     now.enabled = false;
-    feature.event!('settings', null);
+    feature.event!('settings', null, { type: 'settings' } as PageEvent);
     expect(sent.at(-1)).toEqual({ type: 'iframe-disable' });
 
     const pane = document.createElement('div');
@@ -163,9 +164,9 @@ describe('the link tabs (linksFeature.ts)', () => {
   it("keeps a work item's link tabs as left, gives them back, and refuses a kept set in another form", async () => {
     const first = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
 
-    first.feature.event!('hello', null);
+    first.feature.event!('hello', null, { type: 'hello' } as PageEvent);
     await tick();
-    first.feature.follow!('browser');
+    first.feature.follow!('browser', false);
     first.feature.openLink(docs, 'Docs', false);
     first.feature.kind.close!({ id: `link:${issue}`, fit: 0, selected: false, unread: false, closable: true, subject: issue, tab: () => null as never, row: () => null as never });
 
@@ -181,10 +182,10 @@ describe('the link tabs (linksFeature.ts)', () => {
     const second = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
 
     second.now.row = listRow(1, { url: issue });
-    second.feature.event!('hello', null);
+    second.feature.event!('hello', null, { type: 'hello' } as PageEvent);
     await tick();
     second.feature.tabs.restore({ links: kept }, 1);
-    second.feature.follow!('browser');
+    second.feature.follow!('browser', false);
     expect(tabUrls(second.feature.kind)).toEqual([docs]);
     expect(second.feature.kind.shows()).toBe(true);
   });

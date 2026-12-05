@@ -38,6 +38,7 @@ import { fileKind, fileNote } from '../repositoryModel.js';
   });
 
 import { treePinned } from '../repositoryModel.js';
+import { PEEKS_KEPT } from '../repositoryModel.js';
 import { repositoryFixtures, STACK, session, scope, UNCOMMITTED, C2, C3, NOW } from './repositoryFixtures.js';
 
 
@@ -145,12 +146,31 @@ describe('repository reads', () => {
     await fixture.flush();
     expect(fixture.listGets().slice(before)).toEqual([`/v1/conversation/changes?pageKey=pk&from=${C2}&to=${C3}`]);
     release();
-    for (let i = 0; i < 4; i++) await fixture.flush();
+    await fixture.handled((url) => url.endsWith(`&from=${C2}&to=${C3}`));
     expect(fixture.row('left.ts')).toBeUndefined();
   });
 
-  it("keeps the files of the 20 commits opened last, reading an older one's again when it opens", async () => {
-    const shas = Array.from({ length: 21 }, (_, at) => String(at).padStart(2, '0').repeat(20));
+  it("drops a tree read for the conversation the page left, which answers before the next conversation's read", async () => {
+    let release: () => void = () => {};
+    // On a narrow page the tabs are the conversation's, so none opens, and reads, on its own after the page follows another work item.
+    const { source } = fixture.start(800);
+    const treeRead = (url: string) => url === '/v1/conversation/tree?pageKey=pk';
+
+    fixture.treeGates.push(new Promise<void>((done) => (release = done)), new Promise<void>(() => {}));
+    fixture.treeAnswers.push({ status: 200, body: { scopeGen: 3, paths: ['left.ts'], ignored: [], more: false } });
+    await fixture.openFilesTab();
+    leave(source);
+    release();
+    await fixture.handled(treeRead);
+    expect(fixture.gets.filter(treeRead)).toHaveLength(1);
+    await fixture.openFilesTab();
+    expect(fixture.gets.filter(treeRead)).toHaveLength(2);
+    expect(fixture.row('left.ts')).toBeUndefined();
+    expect(fixture.root.querySelector('.files-view .changes-tree')!.textContent).toContain('Reading the files…');
+  });
+
+  it("keeps the files of the commits opened last, up to its limit, reading an older one's again when it opens", async () => {
+    const shas = Array.from({ length: PEEKS_KEPT + 1 }, (_, at) => String(at).padStart(2, '0').repeat(20));
     const infos = shas.map((one, at) => ({ sha: one, parent: shas[at + 1] ?? C2, subject: `commit ${at}`, authored: NOW - 3600, committed: NOW - 3600, files: ['a.ts'] }));
 
     fixture.stackAnswers.push({ ...STACK, commitIds: shas, infos });
@@ -160,15 +180,16 @@ describe('repository reads', () => {
     const toggle = (at: number) => fixture.row(`commit ${at}`).querySelector<HTMLElement>('.tree-row')!.click();
     const reads = (at: number) => fixture.listGets().filter((url) => url.endsWith(`&to=${shas[at]}`)).length;
 
-    for (let at = 0; at < 21; at++) {
+    for (let at = 0; at <= PEEKS_KEPT; at++) {
       toggle(at);
       await fixture.flush();
       toggle(at);
     }
 
-    toggle(20);
+    // The second opened is the oldest kept; the first was given up.
+    toggle(1);
     await fixture.flush();
-    expect(reads(20)).toBe(1);
+    expect(reads(1)).toBe(1);
     toggle(0);
     await fixture.flush();
     expect(reads(0)).toBe(2);
@@ -192,10 +213,9 @@ describe('repository reads', () => {
     vi.useRealTimers();
     await fixture.flush();
     fixture.tree().querySelector<HTMLElement>('[data-option="matchCase"]')!.click();
-    for (let i = 0; i < 3; i++) await fixture.flush();
-    expect(fixture.rows().map(([label]) => label)).toEqual(['newer.ts', 'newer.ts']);
+    await vi.waitFor(() => expect(fixture.rows().map(([label]) => label)).toEqual(['newer.ts', 'newer.ts']));
     release();
-    for (let i = 0; i < 3; i++) await fixture.flush();
+    await fixture.handled((url) => url.startsWith('/v1/conversation/search') && url.includes('&case=0'));
     expect(fixture.rows().map(([label]) => label)).toEqual(['newer.ts', 'newer.ts']);
   });
 

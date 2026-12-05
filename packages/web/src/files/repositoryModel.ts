@@ -1,13 +1,11 @@
-import { device } from '../shell/deviceStorage.js';
-import { nextReadVersion } from './readVersion.js';
+// The repository the Changes and Files tabs show (architecture.md § Web page, Changes and Files), and what both draw it with.
 import { read as readRoute } from '../connection/call.js';
 import type { ReadAnswer } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
-import { CHANGES, FILE, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
+import { CHANGES, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
 import type { Range } from '@switchboard/protocol/changeRoutes';
 import type { FileData } from '@switchboard/protocol';
 import type { ChangesList, SearchData, StackData, TreeData } from '@switchboard/protocol';
-
 
 /** A range of the change routes: from `base`, `HEAD` or a commit, to `worktree`, `HEAD` or a commit. */
 export interface TreeRange {
@@ -220,17 +218,13 @@ export function fileNote(entry: FileOpen['entry']): string | null {
 /** What both tabs' trees read once and share: the stack, the worktree's files, its ignored folders, the uncommitted changes and commits read open. */
 const SHARED_TREE = ['stack', 'stackError', 'tree', 'ignored', 'uncommitted', 'peeks'] as const;
 
-/** The Changes and Files tabs' trees, the Files tab's reading and writing the Changes tab's shared data, so a read serves both. */
-export function sharedTrees(): Record<TreeMode, TreeState> {
-  const changes = newTree();
-  const files = newTree();
+type SharedTree = Pick<TreeState, (typeof SHARED_TREE)[number]>;
 
-  for (const key of SHARED_TREE) {
-    Object.defineProperty(files, key, { get: () => changes[key], set: (value) => ((changes as unknown as Record<string, unknown>)[key] = value), enumerable: true });
-  }
+const newShared = (): SharedTree => {
+  const { stack, stackError, tree, ignored, uncommitted, peeks } = newTree();
 
-  return { changes, files };
-}
+  return { stack, stackError, tree, ignored, uncommitted, peeks };
+};
 
 export const sameRange = (a: ChangeRange, b: ChangeRange): boolean => a.from === b.from && a.to === b.to;
 
@@ -238,64 +232,164 @@ export const sameRange = (a: ChangeRange, b: ChangeRange): boolean => a.from ===
 export const rangeOf = (list: ChangesList): ChangeRange => ({ from: list.from, to: list.to });
 export const short = (sha: string): string => sha.slice(0, 7);
 
+/** A point of a range as a quote names it: on disk, the base, HEAD or a commit, by short ID. */
+export function pointName(point: string, list: ChangesList | null): string {
+  return point === 'worktree' ? 'on disk' : point === 'base' ? (list?.base == null ? 'HEAD' : `base ${short(list.base)}`) : point === 'HEAD' ? `HEAD ${short(list?.head ?? '')}` : short(point);
+}
+
 /** Why a read gave no value: the server's sentence, or `read`'s own. */
 export function errorOf(answer: ReadAnswer<unknown>): string {
   return 'failed' in answer ? String(answer.failed.body['error']) : '';
 }
-export function onlyRange(range: ChangeRange): Range { return sameRange(range, ALL_CHANGES) ? {} : { from: range.from, to: range.to }; }
+
+/** The change routes' query for a range: nothing for every change since the base. */
+export const onlyRange = (range: ChangeRange): Range => (sameRange(range, ALL_CHANGES) ? {} : { from: range.from, to: range.to });
 
 export interface RepositoryDeps {
   requests: RequestDeps;
   key(): string | null;
   draw(): void;
-  list(): ChangesList | null;
-  range(): ChangeRange;
-  generation(): number;
-  staleBack(body: Record<string, unknown>, generation: number): boolean;
-  inView(): boolean;
-  showFiles(): void;
-  closeMenu(): void;
-  clearSelection(): void;
+  /** A list was read: the Changes tab gives its viewer the rows. */
+  listRead(): void;
+  /** The range's commit is no longer on the branch, as after a rebase: the Changes tab goes back to every change since the base. */
+  stale(): void;
 }
+
+/**
+ * The conversation's repository (architecture.md § Web page, Changes and Files), which the Changes and Files tabs share: what the list compares
+ * and the list read for it, and what the trees read once for both, the stack, the worktree's files, its ignored folders, the uncommitted
+ * changes and the commits read open, with the reads that fill them. It follows the page's work item; another one drops all of it.
+ */
 export class RepositoryModel {
   constructor(private readonly deps: RepositoryDeps) {}
 
-  private get list(): ChangesList | null { return this.deps.list(); }
+  /** The conversation followed (`followed` in main.ts): the work item shown. */
+  for: string | null = null;
+  /** Bumped when the page leaves the conversation, so a tree read for the one it left is dropped. */
+  generation = 0;
+  /** Bumped also when the range changes, so a diff or file read for another range is dropped. */
+  rangeGen = 0;
+  /** What the list compares, every change since the base until the Changes tab picks another; it lasts until the page leaves the conversation. */
+  range: ChangeRange = ALL_CHANGES;
+  /** The list as last read, whether a read is on its way, and why the last one failed. */
+  list: ChangesList | null = null;
+  loading = false;
+  error: string | null = null;
+  #listReads = 0;
+  #shared: SharedTree = newShared();
+  /** The trees over the shared reads, whose open folders are read again with the tree. */
+  #trees: TreeState[] = [];
+  /** The latest read of each ignored folder, by its path, so an older answer is dropped. */
+  readonly #ignoredReads = new Map<string, number>();
+  /** Bumped by each tree read, so an older read answering after a newer one is dropped. */
+  #treeReads = 0;
+  #stackRetry: ReturnType<typeof setTimeout> | null = null;
+  #searchGen = 0;
+  /** Each tree's latest search, by `#searchGen`, so a search of one tab's tree never drops or takes the other's. */
+  readonly #searches = new WeakMap<TreeState, number>();
+
+  /** A tab's tree: its own open rows, search and choices, over the reads both tabs share. */
+  newTree(): TreeState {
+    const tree = newTree();
+
+    for (const key of SHARED_TREE) {
+      Object.defineProperty(tree, key, { get: () => this.#shared[key], set: (value) => ((this.#shared as unknown as Record<string, unknown>)[key] = value), enumerable: true });
+    }
+
+    this.#trees.push(tree);
+    return tree;
+  }
+
+  /** Follows the page's work item: another one drops the list, the range and the trees' reads; true when it did. */
+  follow(id: string | null): boolean {
+    if (id === this.for) {
+      return false;
+    }
+
+    this.for = id;
+    this.generation++;
+    this.rangeGen++;
+    this.#listReads++;
+    this.#searchGen++;
+    this.range = ALL_CHANGES;
+    this.list = null;
+    this.loading = false;
+    this.error = null;
+    this.#shared = newShared();
+    this.#trees = [];
+
+    if (this.#stackRetry !== null) {
+      clearTimeout(this.#stackRetry);
+      this.#stackRetry = null;
+    }
+
+    return true;
+  }
+
+  /** Compares another range: the list read for the one before is dropped, and so are the diff and file reads on their way. */
+  setRange(range: ChangeRange): void {
+    this.range = range;
+    this.rangeGen++;
+    this.#listReads++;
+    this.list = null;
+    this.error = null;
+  }
+
+  /** Reads the list for the range; an answer for a range or conversation the page has left since is dropped. */
+  async readList(): Promise<void> {
+    const key = this.deps.key();
+
+    if (key === null) {
+      return;
+    }
+
+    const reading = ++this.#listReads;
+
+    this.loading = true;
+    this.deps.draw();
+
+    const answered = await readRoute(this.deps.requests, CHANGES, key, onlyRange(this.range));
+
+    if (reading !== this.#listReads) {
+      return;
+    }
+
+    this.loading = false;
+
+    // The chosen commit is no longer on the branch, as after a rebase: the list falls back to every change since the base.
+    if ('failed' in answered && answered.failed.body['stale'] === true && !sameRange(this.range, ALL_CHANGES)) {
+      this.deps.stale();
+      return;
+    }
+
+    if ('value' in answered) {
+      this.error = null;
+      this.list = answered.value;
+
+      if (sameRange(rangeOf(this.list), UNCOMMITTED)) {
+        this.#shared.uncommitted = this.list;
+      }
+
+      this.deps.listRead();
+    } else {
+      this.error = errorOf(answered);
+    }
+
+    this.deps.draw();
+  }
 
   /**
-   * Which tab the controller draws and answers now: the Changes tab or the Files tab, which share the reads and the tree's data. Only one of
-   * them shows at a time, in the column on a wide page or in the strip on a narrower one, and each keeps its own file shown, tree choices and
-   * flyout.
+   * A diff or file read answered that the range's commit is no longer on the branch: unless the page has moved on since the read began
+   * (`generation`, a {@link rangeGen}), the list goes back to every change since the base, as a list read does. True when it did.
    */
-  mode: TreeMode = 'changes';
-  readonly shownFiles: Record<TreeMode, FileOpen | null> = { changes: null, files: null };
-  readonly flyouts: Record<TreeMode, boolean> = { changes: false, files: false };
-  /** Whether the Files tab has been opened in this conversation, which reads the tree. */
-  filesOpen = false;
+  staleBack(body: Record<string, unknown>, generation: number): boolean {
+    if (body['stale'] !== true || generation !== this.rangeGen || sameRange(this.range, ALL_CHANGES)) {
+      return false;
+    }
 
-  /** The file the shown tab's file view shows: a revision in the Changes tab, a file on disk in the Files tab. */
-  get file(): FileOpen | null {
-    return this.shownFiles[this.mode];
+    this.deps.stale();
+    return true;
   }
-
-  set file(open: FileOpen | null) {
-    this.shownFiles[this.mode] = open;
-  }
-
-  /** Whether the shown tab's tree is open as a flyout while it is not pinned. */
-  get flyout(): boolean {
-    return this.flyouts[this.mode];
-  }
-
-  set flyout(open: boolean) {
-    this.flyouts[this.mode] = open;
-  }
-  /** Whether the file view's file is being read, and whether a newer read was asked for meanwhile, whose answer replaces that read's. */
-  fileReading: FileOpen | null = null;
-  fileNewer = false;
-
-  /** Each tab's tree: the stack, the worktree's files and the uncommitted changes, read once and shared, then each tab's open rows, search and choices. */
-  trees: Record<TreeMode, TreeState> = sharedTrees();
 
   /**
    * Where a file on disk has a diff, for the Files tab's Diff: the range the diffs show when it ends on disk and changes the file, else the
@@ -305,23 +399,12 @@ export class RepositoryModel {
     const changes = (list: ChangesList | null): boolean => list?.rows.some((one) => one.path === path && one.status !== 'D') === true;
 
     if (this.list !== null && this.list.to === 'worktree' && changes(this.list)) {
-      return this.deps.range();
+      return this.range;
     }
 
     // An uncommitted change is in every range to disk too, so before the Changes tab reads its list its range to disk is kept.
-    return !changes(this.tree.uncommitted) ? null : this.list === null && this.deps.range().to === 'worktree' ? this.deps.range() : UNCOMMITTED;
+    return !changes(this.#shared.uncommitted) ? null : this.list === null && this.range.to === 'worktree' ? this.range : UNCOMMITTED;
   }
-  /** Bumped when the page leaves the conversation, so a tree read for the one it left is dropped. */
-  treeGen = 0;
-  /** The latest read of each ignored folder, by its path, so an older answer is dropped. */
-  readonly ignoredReads = new Map<string, number>();
-  /** Bumped by each tree read, so an older read answering after a newer one is dropped. */
-  treeReads = 0;
-  stackRetry: ReturnType<typeof setTimeout> | null = null;
-  searchGen = 0;
-  /** Each tree's latest search, by `searchGen`, so a search of one tab's tree never drops or takes the other's. */
-  readonly searches = new WeakMap<TreeState, number>();
-  searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   /**
    * Reads the tree's answers: the stack, the worktree's files and the uncommitted changes, each kept apart from the list the diffs show, so
@@ -330,14 +413,15 @@ export class RepositoryModel {
    */
   async readTree(force = false, retry = false): Promise<void> {
     const key = this.deps.key();
-    const gen = this.treeGen;
+    const gen = this.generation;
     // A retry of the stack alone does not make an earlier full read stale.
-    const order = retry ? this.treeReads : ++this.treeReads;
+    const order = retry ? this.#treeReads : ++this.#treeReads;
 
     if (key === null) {
       return;
     }
 
+    // The list shown is the uncommitted one, which its own read keeps as the tree's.
     const uncommittedShown = this.list !== null && sameRange(rangeOf(this.list), UNCOMMITTED);
     const [stack, tree, uncommitted] = await Promise.all([
       readRoute(this.deps.requests, STACK, key, force ? { refresh: '1' } : {}),
@@ -345,41 +429,40 @@ export class RepositoryModel {
       retry || uncommittedShown ? null : readRoute(this.deps.requests, CHANGES, key, { from: UNCOMMITTED.from, to: UNCOMMITTED.to }),
     ]);
 
-    if (gen !== this.treeGen || order !== this.treeReads) {
+    // An answer for a conversation the page has left, or one a newer read overtook, is dropped.
+    if (gen !== this.generation || order !== this.#treeReads) {
       return;
     }
 
     if ('value' in stack) {
-      this.tree.stack = stack.value;
-      this.tree.stackError = null;
+      this.#shared.stack = stack.value;
+      this.#shared.stackError = null;
 
       if (stack.value.pending && !retry) {
-        this.stackRetry = setTimeout(() => {
-          this.stackRetry = null;
+        this.#stackRetry = setTimeout(() => {
+          this.#stackRetry = null;
           void this.readTree(false, true);
         }, 3_500);
       }
     } else {
-      this.tree.stackError = errorOf(stack);
+      this.#shared.stackError = errorOf(stack);
     }
 
     if (tree !== null && 'value' in tree) {
-      this.tree.tree = tree.value;
+      this.#shared.tree = tree.value;
 
       // The ignored folders read so far are read again, as the worktree's files were; a closed one is read when it opens.
-      for (const dir of [...this.tree.ignored.keys()]) {
-        this.tree.ignored.delete(dir);
+      for (const dir of [...this.#shared.ignored.keys()]) {
+        this.#shared.ignored.delete(dir);
 
-        if (this.trees.changes.open.has(`dir:${dir}`) || this.trees.files.open.has(`dir:${dir}`)) {
+        if (this.#trees.some((one) => one.open.has(`dir:${dir}`))) {
           void this.readIgnored(dir);
         }
       }
     }
 
     if (uncommitted !== null && 'value' in uncommitted) {
-      this.tree.uncommitted = uncommitted.value;
-    } else if (uncommittedShown) {
-      this.tree.uncommitted = this.list;
+      this.#shared.uncommitted = uncommitted.value;
     }
 
     this.deps.draw();
@@ -388,60 +471,62 @@ export class RepositoryModel {
   /** Reads an ignored folder's entries when it is opened in the tree, as VS Code's Explorer reads a folder only when it is opened. */
   async readIgnored(dir: string): Promise<void> {
     const key = this.deps.key();
-    const gen = this.treeGen;
+    const gen = this.generation;
 
     if (key === null) {
       return;
     }
 
     // Only the newest read of a folder is kept, so an older answer arriving after Refresh's read does not replace it.
-    const read = (this.ignoredReads.get(dir) ?? 0) + 1;
+    const read = (this.#ignoredReads.get(dir) ?? 0) + 1;
+    const shared = this.#shared;
 
-    this.ignoredReads.set(dir, read);
-    this.tree.ignored.set(dir, 'loading');
+    this.#ignoredReads.set(dir, read);
+    shared.ignored.set(dir, 'loading');
 
     const answered = await readRoute(this.deps.requests, TREE, key, { dir });
     const answer: string[] | { error: string } = 'value' in answered ? answered.value.ignored : { error: errorOf(answered) };
 
-    if (gen === this.treeGen && this.ignoredReads.get(dir) === read && this.tree.ignored.get(dir) === 'loading') {
-      this.tree.ignored.set(dir, answer);
+    if (gen === this.generation && this.#ignoredReads.get(dir) === read && shared.ignored.get(dir) === 'loading') {
+      shared.ignored.set(dir, answer);
       this.deps.draw();
     }
   }
 
-  /** Reads an expanded commit's own changes, for its files in the tree, without making them the list the diffs show. */
+  /** Reads an expanded commit's own changes, for its files in the tree, without making them the list the diffs show; the last {@link PEEKS_KEPT} are kept. */
   async peek(sha: string, parent: string): Promise<void> {
     const key = this.deps.key();
-    const gen = this.treeGen;
+    const gen = this.generation;
+    const peeks = this.#shared.peeks;
 
     if (key === null) {
       return;
     }
 
-    this.tree.peeks.delete(sha);
-    this.tree.peeks.set(sha, 'loading');
+    peeks.delete(sha);
+    peeks.set(sha, 'loading');
 
-    while (this.tree.peeks.size > PEEKS_KEPT) {
-      this.tree.peeks.delete(this.tree.peeks.keys().next().value!);
+    while (peeks.size > PEEKS_KEPT) {
+      peeks.delete(peeks.keys().next().value!);
     }
 
     const answered = await readRoute(this.deps.requests, CHANGES, key, { from: parent, to: sha });
     const answer: ChangesList | { error: string } = 'value' in answered ? answered.value : { error: errorOf(answered) };
 
-    if (gen === this.treeGen && this.tree.peeks.has(sha)) {
-      this.tree.peeks.set(sha, answer);
+    if (gen === this.generation && peeks.has(sha)) {
+      peeks.set(sha, answer);
       this.deps.draw();
     }
   }
 
-  /** Runs the search route for a tree's box text, the tree it was typed in, dropping an answer for an older search of that tree. */
-  async search(tree: TreeState = this.tree): Promise<void> {
+  /** Runs the search route for a tree's box text, dropping an answer for an older search of that tree or another conversation. */
+  async search(tree: TreeState): Promise<void> {
     const key = this.deps.key();
     const query = tree.query.trim();
-    const gen = ++this.searchGen;
-    const treeGen = this.treeGen;
+    const gen = ++this.#searchGen;
+    const treeGen = this.generation;
 
-    this.searches.set(tree, gen);
+    this.#searches.set(tree, gen);
 
     if (key === null || query === '' || !tree.text) {
       tree.search = null;
@@ -452,208 +537,22 @@ export class RepositoryModel {
     tree.search = 'running';
     tree.searchError = null;
     this.deps.draw();
-    const latest = (): boolean => this.searches.get(tree) === gen && this.treeGen === treeGen;
 
     const flag = (on: boolean) => (on ? '1' : '0');
-
     const answered = await readRoute(this.deps.requests, SEARCH, key, { gen: String(gen), q: query, case: flag(tree.matchCase), word: flag(tree.word), regex: flag(tree.regex) });
 
-    if (!latest()) {
+    if (this.#searches.get(tree) !== gen || this.generation !== treeGen) {
       return;
     }
 
     if ('value' in answered) {
       tree.search = answered.value;
-    } else if ('failed' in answered && answered.failed.status === 0) {
-      // No answer: what the search shows stays, with why.
-      tree.searchError = errorOf(answered);
     } else if ('failed' in answered && answered.failed.status !== 409) {
+      // A 409 is a newer search's on the server, whose answer comes; any other failure, the server's or none, says why.
       tree.search = null;
       tree.searchError = errorOf(answered);
     }
 
     this.deps.draw();
   }
-
-  /** The folder the tree scrolls to and focuses once its row draws (`exploreFolder`). */
-  reveal: string | null = null;
-
-  /**
-   * Opens the tree's explorer at a folder of the worktree (`dir`, worktree-relative), as a link to that folder does: every file as folders,
-   * the folder and those above it open, the tree shown, pinned or as a flyout, and the folder's row scrolled to and focused once it draws.
-   */
-  exploreFolder(dir: string): void {
-    const parts = dir.split('/').filter((part) => part !== '' && part !== '.');
-
-    this.mode = 'files';
-    this.tree.closed.delete('files');
-
-    for (let at = 1; at <= parts.length; at++) {
-      this.tree.open.add(`dir:${parts.slice(0, at).join('/')}`);
-    }
-
-    this.reveal = parts.join('/');
-    this.flyout = true;
-    this.openFiles();
-  }
-
-  /**
-   * Shows the Files tab (architecture.md § Web page, Files): its first showing in a conversation reads the tree, which the Changes tab shares.
-   * The file it showed stays.
-   */
-  openFiles(): void {
-    this.mode = 'files';
-    this.deps.closeMenu();
-
-    if (!this.filesOpen || this.tree.tree === null) {
-      void this.readTree();
-    }
-
-    this.filesOpen = true;
-    this.deps.showFiles();
-  }
-
-  /**
-   * Scrolls the tree to the folder `exploreFolder` asked for and focuses its row, once the tree is read and each ignored folder on the way to it,
-   * read in turn as the one above it lists it; a folder the tree does not list, once nothing on the way is left to read, is let go.
-   */
-  revealFolder(view: HTMLElement): void {
-    if (this.reveal === null || this.mode !== 'files' || this.tree.tree === null) {
-      return;
-    }
-
-    const key = `dir:${this.reveal}`;
-    const row = [...view.querySelectorAll<HTMLElement>('.changes-tree [data-action="tree-toggle"]')].find((one) => one.dataset['key'] === key);
-
-    // The folder itself is read too, when ignored, so it opens with its entries.
-    if (this.readOnTheWay(this.reveal) && row === undefined) {
-      return;
-    }
-
-    this.reveal = null;
-    row?.scrollIntoView?.({ block: 'center' });
-    row?.focus({ preventScroll: true });
-  }
-
-  /** Reads the next ignored folder on the way to `dir` the tree has not read; whether one is read or being read, so the reveal waits for it. */
-  readOnTheWay(dir: string): boolean {
-    const parts = dir.split('/');
-    const ignored = ignoredSet(this.tree);
-
-    for (let at = 1; at <= parts.length; at++) {
-      const folder = parts.slice(0, at).join('/');
-      const read = this.tree.ignored.get(folder);
-
-      if (read === 'loading') {
-        return true;
-      }
-
-      if (read === undefined && isIgnored(ignored, folder)) {
-        void this.readIgnored(folder);
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  /**
-   * Shows a file of the worktree as it is on disk in the Files tab, at a line, from its tree, a search result, a Markdown link, or a diff's line
-   * or File; Diff offers its diff while it is a changed file, of the list the diffs show or else of the uncommitted changes.
-   */
-  openDiskFile(path: string, line: number | null): void {
-    const list = this.list !== null && this.list.to === 'worktree' ? this.list : this.tree.uncommitted;
-    const row = list?.rows.find((one) => one.path === path && one.status !== 'D');
-
-    this.mode = 'files';
-    // At a line, as from a search result, a Markdown file shows its source there; otherwise its preview.
-    this.openFile({ path, rowPath: row?.path ?? null, side: 'disk', range: UNCOMMITTED, line, entry: { state: 'loading' }, source: line !== null });
-    this.openFiles();
-  }
-
-  openFile(open: FileOpen): void {
-    this.file = open;
-    this.deps.clearSelection();
-    this.fileNewer = false;
-    this.deps.draw();
-    void this.readFile(open);
-  }
-
-  /**
-   * Reads the file view's file again while it shows a file on disk and is in view, so a file the session changes shows its new version: after a
-   * turn ends, on a reconnect and when the page shows, and on every `poll`, which leaves a read on its way to answer rather than asking for a
-   * newer one, so a slow server still answers. A file at a commit or the base cannot change and is not read again.
-   */
-  refreshFile(poll = false): void {
-    const open = this.file;
-
-    if (open !== null && onDisk(open) && open.entry.state !== 'loading' && (this.deps.inView?.() ?? true)) {
-      void this.readFile(open, true, !poll);
-    }
-  }
-
-  /**
-   * Reads the file view's file. `again` sends the ETag it holds, so an unchanged file answers 304 and nothing is drawn, and keeps what it shows
-   * when the server does not answer. A read asked for while another is on its way, unless by a poll (`newer` false), drops that read's answer and is
-   * made once it is back. An answer for another file view, range or conversation is dropped.
-   */
-  async readFile(open: FileOpen, again = false, newer = true): Promise<void> {
-    const key = this.deps.key();
-    // The Files tab's file on disk outlives a change of the Changes tab's range, which bumps `#generation`; only leaving the conversation drops its read.
-    const disk = open === this.shownFiles.files;
-    const current = (): number => (disk ? this.treeGen : this.deps.generation());
-    const generation = current();
-
-    if (key === null) {
-      return;
-    }
-
-    if (this.fileReading === open) {
-      this.fileNewer ||= newer;
-      return;
-    }
-
-    const etag = again && open.entry.state === 'ok' ? open.entry.etag : null;
-    let entry: FileOpen['entry'] | null = null;
-
-    this.fileReading = open;
-
-    try {
-      const answered = await readRoute(this.deps.requests, FILE, key, { path: open.path, side: open.side, ...onlyRange(open.range) }, etag);
-
-      // A file read again keeps what it shows when the server could not answer, and goes only when it is gone or refused.
-      if ('unchanged' in answered || ('failed' in answered && again && answered.failed.status !== 404 && answered.failed.status !== 403)) {
-        entry = null;
-      } else if ('value' in answered) {
-        entry = { state: 'ok', data: answered.value, version: answered.etag ?? nextReadVersion(), etag: answered.etag };
-      } else {
-        if (!disk && this.deps.staleBack(answered.failed.body, generation)) {
-          return;
-        }
-
-        entry = { state: 'error', error: errorOf(answered), refused: answered.failed.status === 403 };
-      }
-    } finally {
-      if (this.fileReading === open) {
-        this.fileReading = null;
-      }
-    }
-
-    if (generation !== current() || (this.shownFiles.changes !== open && this.shownFiles.files !== open)) {
-      return;
-    }
-
-    if (this.fileNewer) {
-      this.fileNewer = false;
-      void this.readFile(open, open.entry.state !== 'loading');
-      return;
-    }
-
-    if (entry !== null && !(entry.state === 'error' && open.entry.state === 'error' && entry.error === open.entry.error)) {
-      open.entry = entry;
-      this.deps.draw();
-    }
-  }
-  get tree(): TreeState { return this.trees[this.mode]; }
-
 }

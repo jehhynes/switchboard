@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { PageEvent } from '@switchboard/protocol/events';
 import type { ArtifactView } from '@switchboard/protocol';
 import { documents } from '../documents.js';
 import type { DocumentsInputs } from '../documents.js';
@@ -89,7 +90,7 @@ describe('the documents (documents.ts)', () => {
     /** The server's closed tabs for a work item as the page state holds them after a `hello` or a `tabs` event, then the event. */
     const server = (type: 'hello' | 'tabs', workItemId: number, closed: Closed[], opId?: string): void => {
       now.tabs = { workItemId, closed, ...(opId === undefined ? {} : { opId }) };
-      feature.event!(type, null);
+      feature.event!(type, null, { type } as PageEvent);
     };
 
     /** The artifact chosen, as the work item's kept tabs keep it. */
@@ -205,10 +206,10 @@ describe('the documents (documents.ts)', () => {
     // The closed one gives way once the work item's `hello` has come, after the page put back its kept tabs.
     feature.tabs.restore(set('chat/b.md'), 1);
     expect(shownArtifact()).toBe('chat/b.md');
-    feature.event!('hello', null);
+    feature.event!('hello', null, { type: 'hello' } as PageEvent);
     expect(shownArtifact()).toBeNull();
     feature.tabs.restore(set('chat/a.md'), 1);
-    feature.event!('hello', null);
+    feature.event!('hello', null, { type: 'hello' } as PageEvent);
     expect(feature.tabs.keep()['artifact']).toBe('chat/a.md');
 
     // Another work item closes every file tab on the next draw.

@@ -69,7 +69,8 @@ import { renderOpening, renderOpeningHead, renderOpeningSide, renderOpeningTabs 
 import { fitting, opened as openedSlice, stripTabs } from './tabs/tabs.js';
 import type { TabKind, TabView } from './tabs/tabs.js';
 import { conversationKind as newConversationKind } from './conversation/conversationTab.js';
-import { changesKind as newChangesKind, filesKind as newFilesKind } from './changes/changesTabs.js';
+import { repositoryFeature } from './files/repositoryFeature.js';
+import { placeTreeMenus } from './files/repositoryView.js';
 import { historyFeature } from './history/historyFeature.js';
 import { linksFeature } from './tabs/linksFeature.js';
 import { documents as documentsFeature } from './documents/documents.js';
@@ -82,9 +83,8 @@ import { renderContextMeter } from './conversation/contextMeter.js';
 import type { ContextDetailsState, ContextMenuState } from './conversation/contextMeter.js';
 
 import { askForNotifications, notificationsAllowed, notifyNeeds, playChime } from './list/alerts.js';
-import { ChangesController, diffLayout, quoteText } from './changes/changes.js';
-import { FileViews } from './files/fileView.js';
-import { keepWrap, storedWrap } from './files/wrapPreference.js';
+import { FileViews, quoteText } from './files/fileView.js';
+import { diffLayout, keepWrap, storedWrap } from './files/wrapPreference.js';
 import { watchPictures } from './files/localLinks.js';
 import type { DiffModule } from './diff/types.js';
 import { registerFileIconLoader } from './files/fileIcons.js';
@@ -410,31 +410,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   let state: PageState = EMPTY;
   const view: PageUiState = newView();
-  // The Changes list, its menu and the session state it was last drawn at, so a turn's end reads it again (architecture.md § Web page).
-  const changes = new ChangesController({
-    requests: timers,
-    key: () => state.key,
-    draw: () => draw(),
-    showDiff: () => {
-      changesFallback = false;
-      leaving(changesKind);
-      chooseTab(changesKind);
-      draw();
-    },
-    showFiles: () => {
-      leaving(filesKind);
-      chooseTab(filesKind);
-      draw();
-    },
-    loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
-    takePane: (pane) => takePane(pane),
-    markViewed: (tick) => callRoute(MARK_VIEWED, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), ...tick }),
-    workItemId: () => state.scope?.workItemId ?? null,
-    local: () => localPage(),
-    inView: () => document.visibilityState === 'visible' && !(isPhone() && root.classList.contains('listing')) && ([changesKind, filesKind].includes(mainTab()) || (wide() && [changesKind, filesKind].includes(sideTab()))),
-    drawDiagrams: (element) => drawDiagrams(element),
-    quote: (text) => quoteInMessage(text),
-  });
   /** A quote of lines joins the end of the message being written, after a blank line, and the box takes the focus. */
   function quoteInMessage(text: string): void {
     input.value = input.value.trim() === '' ? text : `${input.value.replace(/\s+$/, '')}\n\n${text}`;
@@ -463,29 +438,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     return inside ? path.slice(folder.length + 1) : path;
   };
-  /**
-   * Opens a folder a link named, by its real path, in the Changes tab's explorer: a folder of the worktree only, which the explorer lists; any
-   * other says so in the toast.
-   */
-  const openFolder = (path: string): void => {
-    const folder = (state.scope?.cwd ?? '').replaceAll('\\', '/').replace(/\/$/, '');
-    const relative = shownPath(path);
-    const root = folder !== '' && path.replace(/\/$/, '').toLowerCase() === folder.toLowerCase();
-
-    if (!root && relative === path) {
-      toastBox.show('Only folders in this worktree open in the explorer');
-      return;
-    }
-
-    changes.exploreFolder(root ? '' : relative);
-  };
-  let changesSession: string | null = null;
-  /** Whether the Changes tab is open only as the column's fallback (`sideFallback`), so the work item's kept tabs do not open it, and read it, again. */
-  let changesFallback = false;
-  /** The session the Changes tab last followed, so a new session of the work item reads an open tab's list again. */
-  let changesSessionId: string | null = null;
-  // An open file tab, and the Changes tab's file view of a file on disk, are read again while in view, so a file the session changes shows its new version.
-  const filePoll = setInterval(() => (features.refresh(true), changes.refreshFile(true)), deps.filePollMs ?? FILE_POLL_MS);
+  /** The session state at the last draw, so a turn's end reads again what the page shows from disk. */
+  let sessionState: string | null = null;
+  // An open file tab, and the Files tab's file on disk, are read again while in view, so a file the session changes shows its new version.
+  const filePoll = setInterval(() => features.refresh(true), deps.filePollMs ?? FILE_POLL_MS);
   // File type icons, whose mapping loads the first time a list draws one (architecture.md § Web page).
   const dropFileIcons = registerFileIconLoader({ fetch: (...args) => readFetch(...args), loaded: () => draw() });
 
@@ -539,10 +495,27 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     },
     choose: () => chooseTab(conversationKind),
   });
-  const changesKind: TabKind = newChangesKind(changes);
-  const filesKind: TabKind = newFilesKind(changes);
   // The page's features (feature.ts), whose hooks the page runs in the order registered.
   const features = pageFeatures();
+  // The Changes and Files tabs (repositoryFeature.tsx), first, so their presses and keys come before the other features'.
+  const repository = features.add(repositoryFeature({
+    requests: timers,
+    page: () => state,
+    draw: () => draw(),
+    show: (kind) => {
+      leaving(kind);
+      chooseTab(kind);
+      draw();
+    },
+    loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
+    takePane: (pane) => takePane(pane),
+    markViewed: (tick) => callRoute(MARK_VIEWED, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), ...tick }),
+    local: () => localPage(),
+    drawDiagrams: (element) => drawDiagrams(element),
+    quote: (text) => quoteInMessage(text),
+    shownPath: (path) => shownPath(path),
+    say: (text) => toastBox.show(text),
+  }));
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
   // the floating layers the website frame lies under.
   const layers = pageLayers(root, { drawer: () => (view.drawer !== null ? shell.side : null), toast: shell.toast, settings: shell.settings, listDialog: shell.listDialog });
@@ -668,7 +641,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     saveTab: () => saveTab(),
     closeMore: () => void (view.tabMenu = false),
     closeTab: (id) => closeDoc(id),
-    openFolder: (path) => openFolder(path),
+    openFolder: (path) => repository.openFolder(path),
     draw: () => draw(),
     drawPane: (pane, tree) => drawPane(pane, tree),
     scrollPlaces: () => scrollPlaces(),
@@ -689,9 +662,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // History, while open, in place of a Console gone.
     fallback: () => historyKind,
   })).kind;
-  const tabKinds: readonly TabKind[] = [conversationKind, changesKind, filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
-  /** The column's tab where no other applies (`sideFallback`): History while it is open, else Changes, the column's first tab. */
-  const columnFallbacks: readonly TabKind[] = [historyKind, changesKind];
+  const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
+  /** The column's tab where no other applies (`sideFallback`): History while it is open, else the kind that opens as the column's fallback (`TabKind.openAsFallback`), Changes. */
+  const columnFallbacks: readonly TabKind[] = [historyKind, ...tabKinds.filter((kind) => kind.openAsFallback !== undefined)];
   /** The kind a name names (`TabKind.id`), as a kept tab set or a fixed tab gives it; null for none. */
   const kindNamed = (id: string): TabKind | null => tabKinds.find((kind) => kind.id === id) ?? null;
   /** The kind whose pane the conversation's pane shows, as chosen (`mainTab`), and the column's (`sideTab`). */
@@ -2457,22 +2430,17 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       drawPane(detailBody, null);
     }
 
-    const turnEnded = changesSession === 'running' && state.session?.state !== 'running';
-    // Another session of the work item can have changed the worktree, so an open Changes tab reads its list again.
-    const sessionMoved = changesSessionId !== null && changesSessionId !== (state.session?.id ?? null);
+    const turnEnded = sessionState === 'running' && state.session?.state !== 'running';
 
-    changesSession = state.session?.state ?? null;
-    changesSessionId = state.session?.id ?? null;
-    changes.follow(followed(), turnEnded || sessionMoved);
+    sessionState = state.session?.state ?? null;
 
     // The session may have changed the file shown.
     if (turnEnded) {
       features.refresh(false);
-      changes.refreshFile();
     }
 
     if (pool !== null) {
-      features.follow(null);
+      features.follow(null, turnEnded);
       layers.sync();
       mount(head, [barFrame(renderPoolHead(pool, view)), renderPoolTabs({ fit: tabFit.fit, menu: view.tabMenu, kinds: [links.pool.strip] })]);
       paneClasses(panel, ['browser-pane']);
@@ -2484,7 +2452,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     if (state.scope === null || pending !== null) {
-      features.follow(null);
+      features.follow(null, turnEnded);
       layers.sync();
       mount(head, pending === null ? null : [barFrame(renderOpeningHead(pending, view.connection)), side ? null : renderOpeningTabs(false)]);
       paneClasses(panel, []);
@@ -2510,14 +2478,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       openAsFallback();
       tabChosen = chosen;
-      changesFallback = true;
       return;
     }
 
     const strip = { fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds };
 
     // The tab shown, not under the phone's list: the History tab reads the server only while it shows, and shows its States dialog only then.
-    features.follow(isPhone() && root.classList.contains('listing') ? null : (side ? sideTab() : mainTab()).id);
+    features.follow(isPhone() && root.classList.contains('listing') ? null : (side ? sideTab() : mainTab()).id, turnEnded);
     layers.sync();
     mount(head, [barFrame(renderHeader(state, view, deps.now())), side ? null : renderTabs(mainTab().id, strip)]);
 
@@ -2579,7 +2546,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     showWaiting();
     showWantedCard();
     features.drawn();
-    changes.drop();
   };
   /**
    * Places a row's open menu at its row in the viewport: where the right click was, kept as its offset from the row, or under the row's start;
@@ -2621,39 +2587,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       cardMenu.classList.toggle('flip-y', place.flipY);
     }
   };
-  /**
-   * Fits the Changes search's options menu in the tree as far as the viewport shows it, since the tree clips it: above its button
-   * where the room below is short and the room above is longer, scrolling where neither holds it, as on a phone on its side, and no wider
-   * than the room from its button's right edge back to the tree's left, its labels cut where a narrow tree leaves less.
-   */
-  const placeTreeMenus = (): void => {
-    for (const treeMenu of root.querySelectorAll<HTMLElement>('.tree-options-menu')) {
-      const box = treeMenu.closest('.changes-tree')?.getBoundingClientRect();
-      const top = Math.max(box?.top ?? 0, 0);
-      const bottom = Math.min(box?.bottom ?? 0, document.documentElement.clientHeight);
-
-      if (box === undefined || bottom <= top || treeMenu.parentElement === null) {
-        continue;
-      }
-
-      treeMenu.classList.remove('flip-y');
-      treeMenu.style.maxHeight = '';
-
-      const inBox = (rect: DOMRect) => ({ left: rect.left - box.left, right: rect.right - box.left, top: rect.top - top, bottom: rect.bottom - top, width: rect.width, height: rect.height });
-      const place = menuPlace(inBox(treeMenu.parentElement.getBoundingClientRect()), inBox(treeMenu.getBoundingClientRect()), { width: box.width, height: bottom - top });
-
-      treeMenu.classList.toggle('flip-y', place.flipY);
-      treeMenu.style.maxHeight = `${place.maxHeight}px`;
-      treeMenu.style.maxWidth = `${Math.max(0, Math.floor(treeMenu.parentElement.getBoundingClientRect().right - box.left - 8))}px`;
-    }
-  };
   /** Opens each open menu down and to the right of its button, or the other way where the page has no room (`placeMenus`, architecture.md § Conversation view, Menus). */
   // A menu may set a wider max-width of its own, as the More menu does for its kind column.
   const fitMenus = (): void => {
     placeRowMenus();
     placeCardMenus();
     placeMenus(root, { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }, (menu) => parseFloat(getComputedStyle(menu as unknown as Element).maxWidth) || MENU_MAX_WIDTH);
-    placeTreeMenus();
+    placeTreeMenus(root);
   };
   /** The shown strip's room for its tabs (tabs.ts), measured after a draw; true when it changed, so the page draws again. A pool ticket's strip is in the head at every width. */
   const fitStripTabs = (): boolean => tabFit.measure((wide() && links.pool.shown() === null ? detailHead : head).querySelector<HTMLElement>('.tabs'));
@@ -2838,7 +2778,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    const set: TabSet = { side: sideKind.id, tab: tabKind.id, changes: changes.view.tab && !changesFallback, changesFile: changes.view.tab && !changesFallback ? changes.focusPath : null, filesTab: changes.filesOpen, filesFile: changes.filesOpen ? (changes.diskFile?.path ?? null) : null, ...features.keep() };
+    const set: TabSet = { side: sideKind.id, tab: tabKind.id, ...features.keep() };
     const key = tabSetKey(w);
 
     if (Object.keys(tabSets).at(-1) === key && JSON.stringify(tabSets[key]) === JSON.stringify(set)) {
@@ -2850,26 +2790,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     tabSetsUnkept = !device.writeJson(TABS_KEY, tabSets);
   };
-  /** Puts back a work item's kept tabs: its Changes tab, the features' parts, as its file and link tabs, then the tabs it showed. */
+  /** Puts back a work item's kept tabs: the features' parts, as its Changes, file and link tabs, then the tabs it showed. */
   const restoreTabs = (set: TabSet): void => {
-    const w = state.scope?.workItemId ?? null;
-
-    // The Changes tab follows the work item from now on, as the next draw would make it.
-    changes.follow(followed(), false);
-
-    if (set.changes) {
-      changes.openChanges(set.changesFile);
-    }
-
-    if (set.filesTab) {
-      if (set.filesFile !== null) {
-        changes.openDiskFile(set.filesFile, null);
-      } else {
-        changes.openFiles();
-      }
-    }
-
-    features.restore(set, w);
+    features.restore(set, state.scope?.workItemId ?? null);
 
     const side = kindNamed(set.side);
     const tab = kindNamed(set.tab);
@@ -2887,7 +2810,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   window.addEventListener('pagehide', () => (keepScroll(), rememberTabs()), { signal: listening.signal });
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && keepScroll(), { signal: listening.signal });
-  document.addEventListener('visibilitychange', () => (features.refresh(false), changes.refreshFile()), { signal: listening.signal });
+  document.addEventListener('visibilitychange', () => features.refresh(false), { signal: listening.signal });
 
 
   /** Draws before the next repaint, once however many events ask for it before then. */
@@ -3003,14 +2926,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 
   // ---- Selecting ----
-  /**
-   * What the Changes tab follows, as the file tabs do (documents.ts): the work item shown, so a reconnect's new page key or scope generation keeps
-   * it, and so does a new session of the same work item, as an approval, a retry or a reopen starts; null with none.
-   */
-  function followed(): string | null {
-    return state.scope === null || state.key === null ? null : String(state.scope.workItemId ?? '');
-  }
-
   /** The comment the newest `select` or `selectSession` waits to send first. */
   let flushing: Promise<unknown> | null = null;
   /**
@@ -3301,8 +3216,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     restoringTabs = true;
-    // The Changes tab follows the work item from now on, as the next draw would make it.
-    changes.follow(followed(), false);
 
     try {
       // Each kind in turn, until one opens the tab the route names.
@@ -3689,10 +3602,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       view.tabMenu = false;
     }
 
-    if (changes.click(target)) {
-      return;
-    }
-
     // A conversation's web link a feature opens itself (`PageFeature.link`), as in an embedded link tab; else it opens as links do.
     const web = target.closest<HTMLAnchorElement>('.body a[href][target="_blank"]');
 
@@ -4019,7 +3928,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   root.addEventListener('input', (event) => {
     const field = event.target as HTMLInputElement;
 
-    if (changes.input(event.target)) {
+    if (repository.input(event.target)) {
       return;
     }
 
@@ -4078,7 +3987,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   }, { signal: listening.signal });
   // The dropdown closes on a press outside the header and on Escape, which gives the focus back to its button.
   document.addEventListener('pointerdown', (event) => {
-    if (changes.pointerDown(event.target)) {
+    if (repository.pointerDown(event.target)) {
       draw();
     }
 
@@ -4109,7 +4018,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // menus close when its window loses the focus, as a desktop app's menus do. Dialogs stay.
   window.addEventListener('blur', () => {
     const open = view.picker || view.actions || view.rowMenu !== null || view.tabMenu;
-    const closed = [changes.pointerDown(null), closeCardMenus(null)].includes(true);
+    const closed = [repository.pointerDown(null), closeCardMenus(null)].includes(true);
 
     // Drop a list still on its way, and close one already drawn.
     box.cancel();
@@ -4177,12 +4086,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
         return;
       }
-    }
-
-    // The Changes tab's own keys, while the focus is in it (changes.tsx `key`).
-    if (changes.key(event)) {
-      event.preventDefault();
-      return;
     }
 
     // Enter on a focused link to a place in the same Markdown goes there, as a click does.
@@ -4259,7 +4162,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       draw();
       [...root.querySelectorAll<HTMLElement>('.qc-menu-button')].find((button) => button.dataset['card'] === card)?.focus();
       event.stopImmediatePropagation();
-    } else if (event.key === 'Escape' && (changesClosed = changes.escape()) !== null) {
+    } else if (event.key === 'Escape' && (changesClosed = repository.escape()) !== null) {
       draw();
       root.querySelector<HTMLElement>(changesClosed === 'options' ? '.tree-options-button' : changesClosed === 'more' ? '.changes-more' : '.changes-goto')?.focus();
       event.stopImmediatePropagation();
@@ -4824,13 +4727,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       if (type === 'hello' && rebound && wanted() !== null && state.scope?.workItemId === wanted() && !keep) {
         rebound = false;
 
-        if (changes.view.tab || changes.filesOpen) {
-          void changes.refresh();
-        }
-
-        // So does the file tab shown, which tries again after a failed read, and the Changes tab's file view on disk.
+        repository.reconnected();
+        // So does the file tab shown, which tries again after a failed read, and the Files tab's file on disk.
         features.refresh(false);
-        changes.refreshFile();
       }
 
       // The work item being opened has come: its conversation replaces the placeholder.
@@ -4863,11 +4762,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         } else {
           resume();
         }
-      }
-
-      // Another device ticked a changed file viewed, or cleared its tick (architecture.md § Web page).
-      if (data.type === 'viewed') {
-        changes.viewedEvent(data);
       }
 
       // settings.json changed on disk: Settings reads it again, keeping unsaved edits under the changed-on-disk warning (PRD R54).
@@ -4956,7 +4850,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       const sideShowed = sideKind.shows();
       const tabShowed = tabKind.shows();
 
-      features.event(type, before.state);
+      features.event(type, before.state, data);
 
       if (type === 'tabs' || type === 'hello') {
         sideKind = sideShowed && !sideKind.shows() ? sideFallback() : sideKind;

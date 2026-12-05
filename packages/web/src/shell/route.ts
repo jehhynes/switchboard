@@ -142,18 +142,13 @@ export function withScroll(places: Record<string, ScrollPlace>, key: string, pla
 }
 
 /**
- * A work item's tabs as this device left them: the column's and the conversation pane's tab (`side`, `tab`), whether the Changes tab was open
- * and the file it was at, so another work item and back, or a reload, brings them back, and each page feature's fields (`TabSetPart`), as
- * whether History is open, the link tabs, and the artifact shown and the file tabs (documents.ts).
+ * A work item's tabs as this device left them: the column's and the conversation pane's tab (`side`, `tab`), so another work item and back, or
+ * a reload, brings them back, and each page feature's fields (`TabSetPart`), as whether the Changes and Files tabs were open and their files
+ * (repositoryFeature.tsx), whether History is open, the link tabs, and the artifact shown and the file tabs (documents.ts).
  */
 export interface TabSet {
   side: string;
   tab: string;
-  changes: boolean;
-  changesFile: string | null;
-  /** Whether the Files tab was open, and the worktree file it showed. */
-  filesTab: boolean;
-  filesFile: string | null;
   /** The page features' fields (`TabSetPart`). */
   readonly [field: string]: unknown;
 }
@@ -174,7 +169,6 @@ export const TABS_KEY = 'switchboard.tabs';
 export const TAB_SETS_KEPT = 30;
 
 const text = (value: unknown): value is string => typeof value === 'string';
-const textOrNull = (value: unknown): value is string | null => value === null || typeof value === 'string';
 
 /** A work item's key in the kept tab sets: not a bare number, so the sets keep their order, the latest last. */
 export const tabSetKey = (workItemId: number): string => `w${workItemId}`;
@@ -196,11 +190,7 @@ export function parseTabSets(raw: string | null, parts: readonly TabSetPart[]): 
           typeof set === 'object' &&
           text(set.side) &&
           text(set.tab) &&
-          typeof set.changes === 'boolean' &&
-          textOrNull(set.changesFile) &&
-          parts.every((part) => part.valid(set)) &&
-          typeof set.filesTab === 'boolean' &&
-          textOrNull(set.filesFile),
+          parts.every((part) => part.valid(set)),
       ),
     ) as Record<string, TabSet>;
   } catch {

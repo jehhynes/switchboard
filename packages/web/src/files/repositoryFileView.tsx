@@ -7,9 +7,7 @@ import { mount } from '../shell/island.js';
 import { worktreeMarkdown } from '../changes/changesMarkdown.js';
 import type { LineRange, DiffModule } from '../diff/types.js';
 import { fileKind, fileAt, fileNote, onlyRange } from './repositoryModel.js';
-import type { FileOpen, TreeMode, ChangeRange } from './repositoryModel.js';
-
-
+import type { FileOpen } from './repositoryModel.js';
 
 /** Diff | File, in a file view whose file is a side of a change row the list shows: Diff goes to that row's diff. */
 export function FileToggle(): VNode {
@@ -33,30 +31,34 @@ export function DiffButton(): VNode {
     </button>
   );
 }
-type FileSelection = { path: string; range: LineRange; in: 'file' | 'diff' } | null;
 
+/** Lines selected in a tab's file view or in one file's diff, which Quote puts in the message. */
+export type FileSelection = { path: string; range: LineRange; in: 'file' | 'diff' } | null;
+
+/** The file view of the Changes and Files tabs, under their bar: its head in the bar, its code through the diff viewer, and Markdown, pictures and PDFs drawn by the page. */
 export class RepositoryFileView {
   readonly #code: CodeDraw;
-  constructor(private readonly deps: { key(): string | null; loadDiff(): Promise<DiffModule | null>; drawDiagrams?(element: HTMLElement): void; draw(): void; selection(): FileSelection; select(selection: FileSelection): void }) { this.#code = new CodeDraw({ loadDiff: () => deps.loadDiff() }); }
 
+  constructor(private readonly deps: { key(): string | null; loadDiff(): Promise<DiffModule | null>; drawDiagrams?(element: HTMLElement): void; draw(): void; selection(): FileSelection; select(selection: FileSelection): void }) {
+    this.#code = new CodeDraw({ loadDiff: () => deps.loadDiff() });
+  }
 
   /**
    * The bar's part for the file shown: the file viewer's head (`FileHead`), with its path and line and the revision after them, then Quote
-   * while lines are selected, Diff | File for a side of a listed change row, a Markdown file's Source, Wrap, Copy path and Open in new window;
-   * null with no file shown.
+   * while lines are selected, the tab's own control (`extra`: Diff | File for a side of a listed change row, Diff for a changed file on disk), a
+   * Markdown file's Source, Wrap, Copy path and Open in new window; null with no file shown.
    */
-  bar(file: FileOpen | null, list: ChangesList | null, rootPath: string, quoteSelected: boolean, mode: () => TreeMode, diskDiff: (path: string) => ChangeRange | null): ((wrapped: boolean) => ComponentChildren) | null {
-
+  bar(file: FileOpen | null, list: ChangesList | null, rootPath: string, quoteSelected: boolean, extra: ComponentChildren): ((wrapped: boolean) => ComponentChildren) | null {
     if (file === null) {
       return null;
     }
 
     const entry = file.entry;
     const kind = entry.state === 'ok' && fileNote(entry) === null ? fileKind(entry.data) : null;
-    const at = file.range.to === 'worktree' && file.side === 'disk' ? null : fileAt(list === null ? null : { ...list, from: file.range.from, to: file.range.to }, file.side);
+    const at = fileAt(list === null ? null : { ...list, from: file.range.from, to: file.range.to }, file.side);
     const code = kind === 'code' || (kind === 'markdown' && file.source);
     const quote = code && quoteSelected;
-    const root = (rootPath).replaceAll('\\', '/').replace(/\/$/, '');
+    const root = rootPath.replaceAll('\\', '/').replace(/\/$/, '');
     const key = this.deps.key() ?? '';
     const raw = entry.state === 'ok' && kind !== null && kind !== 'code' && kind !== 'markdown' ? `${this.#rawUrl(key, file, file.path)}&v=${encodeURIComponent(entry.version)}` : null;
 
@@ -70,7 +72,7 @@ export class RepositoryFileView {
           line={file.line}
           at={at}
           quote={quote ? { action: 'diff-quote' } : null}
-          extra={mode() === 'files' ? (diskDiff(file.path) === null ? null : <DiffButton />) : file.rowPath === null ? null : <FileToggle />}
+          extra={extra}
           source={kind === 'markdown' ? { on: file.source, action: 'file-source' } : null}
           wrap={code ? { on: wrapped, action: 'changes-wrap', className: 'icon changes-file-wrap' } : null}
           open={kind === 'markdown' && !file.source ? { action: 'artifact-window' } : raw === null ? null : { href: raw }}
@@ -182,5 +184,8 @@ export class RepositoryFileView {
   #markdown(file: FileOpen, text: string, key: string): string {
     return worktreeMarkdown(file.path, text, (path) => this.#rawUrl(key, file, path));
   }
-  drop(force = false): void { this.#code.drop(force); }
+
+  drop(force = false): void {
+    this.#code.drop(force);
+  }
 }

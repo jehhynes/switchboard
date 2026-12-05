@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { patchLines, quoteText } from '../../changes/changes.js';
+import { patchLines } from '../../changes/changes.js';
+import { quoteText } from '../fileView.js';
 import { treePinned } from '../repositoryModel.js';
 import type { ChangesList } from '../../changes/changes.js';
 import { folderEntries, ignoredSet, isIgnored, newTree } from '../repositoryModel.js';
@@ -84,6 +85,8 @@ export const scope = () => ({ kind: 'page', key: 'pk', folder: '/wt', title: 'Fi
 export function repositoryFixtures() {
   let root: HTMLElement;
   let gets: string[];
+  /** The URLs whose fetch has answered, in the order they answered. */
+  let answered: string[];
   /** What the tree route says git ignores at the top, and each ignored folder's answer, by its path. */
   let ignoredTop: string[];
   let folderAnswers: Map<string, { status: number; body: unknown }>;
@@ -125,6 +128,7 @@ export function repositoryFixtures() {
     document.body.replaceChildren(root);
     localStorage.clear();
     gets = [];
+    answered = [];
     ignoredTop = [];
     folderAnswers = new Map();
     folderGates = new Map();
@@ -148,8 +152,7 @@ export function repositoryFixtures() {
 
   const start = (width = 1400) => {
     const json = (body: unknown, status = 200) => ({ status, ok: status === 200, headers: new Headers(), json: async () => structuredClone(body) }) as unknown as Response;
-    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-      gets.push(url);
+    const respond = async (url: string, init?: RequestInit): Promise<Response> => {
 
       if (url.startsWith('/v1/conversation/stack')) {
         const answer = stackAnswers.shift() ?? STACK;
@@ -224,6 +227,14 @@ export function repositoryFixtures() {
       }
 
       return json(serverAnswer(url, init));
+    };
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      gets.push(url);
+
+      const response = await respond(url, init);
+
+      answered.push(url);
+      return response;
     });
     const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module });
     const source = FakeSource.last!;
@@ -251,6 +262,11 @@ export function repositoryFixtures() {
   const rows = () => [...tree().querySelectorAll<HTMLElement>('.tree-item')].map((one) => [one.querySelector('.tree-label')?.textContent ?? '', one.querySelector('.tree-sub')?.textContent ?? '']);
   const row = (label: string) => [...tree().querySelectorAll<HTMLElement>('.tree-item')].find((one) => one.querySelector('.tree-label')?.textContent === label)!;
   const listGets = () => gets.filter((url) => url.startsWith('/v1/conversation/changes'));
+  /** Waits until `count` requests `match` takes have answered and the page has handled the last, which it does before the next task. */
+  const handled = async (match: (url: string) => boolean, count = 1) => {
+    await vi.waitFor(() => expect(answered.filter(match).length).toBeGreaterThanOrEqual(count));
+    await flush();
+  };
 
 
   return {
@@ -281,5 +297,6 @@ export function repositoryFixtures() {
     get rows() { return rows; },
     get row() { return row; },
     get listGets() { return listGets; },
+    get handled() { return handled; },
   };
 }

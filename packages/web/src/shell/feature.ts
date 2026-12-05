@@ -1,6 +1,7 @@
 // The page's features (architecture.md § Web page, State): what the page runs of each feature it registers, in the order registered, so a
 // feature is wired by its registration alone.
 import type { StateView } from '@switchboard/protocol';
+import type { PageEvent } from '@switchboard/protocol/events';
 import type { TabSetPart } from './route.js';
 
 /** What the page runs of a feature; a feature has only the hooks it needs. */
@@ -9,9 +10,9 @@ export interface PageFeature {
   readonly tabs?: TabSetPart;
   /**
    * Follows which tab shows, on each draw: the `TabKind.id` of the column's pane on a wide page, else of the conversation's pane; null while
-   * no work item's tab shows, as under the phone's list.
+   * no work item's tab shows, as under the phone's list. `turnEnded` when the session left `running` since the last draw.
    */
-  follow?(shown: string | null): void;
+  follow?(shown: string | null, turnEnded: boolean): void;
   /** A press the page's own controls, links and tabs did not take, which the page offers last; true when it was one of the feature's. */
   click?(target: HTMLElement, event: MouseEvent): boolean;
   /**
@@ -21,8 +22,8 @@ export interface PageFeature {
   link?(url: string, name: string): boolean;
   /** A key the page's tab strips did not take; true when the feature handled it. */
   key?(event: KeyboardEvent): boolean;
-  /** A stream event the page applied, after all else it does for the event but draw, with the pinned state before it. */
-  event?(type: string, before: StateView | null): void;
+  /** A stream event the page applied (`data`), after all else it does for the event but draw, with the pinned state before it. */
+  event?(type: string, before: StateView | null, data: PageEvent): void;
   /** A `hello` showed the work item `shownItem`, after the work item's kept tabs and the route's tab are back. */
   hello?(shownItem: number | null): void;
   /**
@@ -48,11 +49,11 @@ export function pageFeatures() {
   return {
     /** Registers a feature after those registered before it, and gives it back. */
     add: <F extends PageFeature>(feature: F): F => (features.push(feature), feature),
-    follow: (shown: string | null): void => features.forEach((one) => one.follow?.(shown)),
+    follow: (shown: string | null, turnEnded = false): void => features.forEach((one) => one.follow?.(shown, turnEnded)),
     click: (target: HTMLElement, event: MouseEvent): boolean => features.some((one) => one.click?.(target, event) === true),
     link: (url: string, name: string): boolean => features.some((one) => one.link?.(url, name) === true),
     key: (event: KeyboardEvent): boolean => features.some((one) => one.key?.(event) === true),
-    event: (type: string, before: StateView | null): void => features.forEach((one) => one.event?.(type, before)),
+    event: (type: string, before: StateView | null, data: PageEvent): void => features.forEach((one) => one.event?.(type, before, data)),
     hello: (shownItem: number | null): void => features.forEach((one) => one.hello?.(shownItem)),
     chosen: (): void => features.forEach((one) => one.chosen?.()),
     refresh: (poll: boolean): void => features.forEach((one) => one.refresh?.(poll)),

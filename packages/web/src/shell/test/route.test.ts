@@ -3,6 +3,7 @@ import { parseRoute, parseScrolls, parseTabSets, routeHash, routeWith, SCROLLS_K
 import type { TabSet, TabSetPart } from '../route.js';
 import { isLinkSet } from '../../tabs/iframeBrowser.js';
 import { validDocuments } from '../../documents/documents.js';
+import { validRepositoryTabs } from '../../files/repositoryFeature.js';
 
 describe('the route', () => {
   it('reads and writes the work item, its tab and what the tab shows in the hash, and nothing for anything else', () => {
@@ -101,7 +102,10 @@ describe('the route', () => {
     const documents: TabSetPart = { valid: validDocuments, keep: () => ({}), restore: () => {} };
 
     expect(parseTabSets(JSON.stringify(sets), [documents])).toEqual(sets);
-    expect(parseTabSets(JSON.stringify({ w1: set, w2: { ...set, file: 2 }, w3: { ...set, files: [{ target: 1, line: null }] }, w4: { ...set, changes: 'yes' }, '5': set, w6: null }), [documents])).toEqual({ w1: set });
+    // The Changes and Files tabs' fields (repositoryFeature.tsx): whether each was open, and its file.
+    const repository: TabSetPart = { valid: validRepositoryTabs, keep: () => ({}), restore: () => {} };
+
+    expect(parseTabSets(JSON.stringify({ w1: set, w2: { ...set, file: 2 }, w3: { ...set, files: [{ target: 1, line: null }] }, w4: { ...set, changes: 'yes' }, '5': set, w6: null }), [documents, repository])).toEqual({ w1: set });
     // A set keeps a feature's part, one whose part the feature refuses is malformed, and one that named Status keeps the name.
     const open: TabSetPart = { valid: (kept) => kept['open'] === undefined || typeof kept['open'] === 'boolean', keep: () => ({}), restore: () => {} };
 

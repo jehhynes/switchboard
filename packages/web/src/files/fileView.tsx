@@ -13,6 +13,15 @@ import type { BodyInput, ViewKind } from './fileRenderers.js';
 import type { DiffModule, FileMount, LineRange } from '../diff/types.js';
 
 /** A file of code or text as the diff viewer's file view draws it. */
+/** The text a quote of lines puts in the composer: the path and lines, the side and the revision, and the lines in a fence. */
+export function quoteText(path: string, start: number, end: number, side: 'old' | 'new' | null, revision: string | null, lines: string[]): string {
+  const where = `${path}:${start}${end === start ? '' : `-${end}`}`;
+  const said = [side === 'old' ? 'old side' : side === 'new' ? 'new side' : null, revision].filter((one) => one !== null).join(', ');
+  const fence = lines.some((line) => line.includes('```')) ? '````' : '```';
+
+  return `\`${where}\`${said === '' ? '' : ` (${said})`}:\n${fence}\n${lines.join('\n')}\n${fence}\n`;
+}
+
 export interface CodeInput {
   /** The file and line shown: a new `version` of the same place replaces the text in place, any other place draws a new view. */
   place: string;
