@@ -312,7 +312,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       return { snapshot, model: readModel(snapshot, inputs.now, windows, options.linkKinds, options.workActions) };
     },
     onBuilt: (built) => published(built),
-    worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(switchboardFolder, 'switchboard.db'), windows } },
+    worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(switchboardFolder, 'switchboard.db'), windows, providers: runtime.providers.all().map(([id]) => id) } },
     now: deps.now,
     log: deps.log,
   });

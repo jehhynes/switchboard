@@ -39,7 +39,7 @@ describe('SnapshotBuilder', () => {
         throw new Error('built on the main thread');
       },
       onBuilt: (one) => built.push(one),
-      worker: { script: WORKER, data: { kind: 'snapshot', db: path, windows: 'C:/w' } },
+      worker: { script: WORKER, data: { kind: 'snapshot', db: path, windows: 'C:/w', providers: ['claude', 'codex'] } },
       now: Date.now,
       log: (line) => logs.push(line),
     });
@@ -66,7 +66,7 @@ describe('SnapshotBuilder', () => {
       inputs,
       inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: () => undefined,
-      worker: { script: WORKER, data: { kind: 'snapshot', db: join(dir, 'absent', 'x.db'), windows: 'C:/w' } },
+      worker: { script: WORKER, data: { kind: 'snapshot', db: join(dir, 'absent', 'x.db'), windows: 'C:/w', providers: ['claude', 'codex'] } },
       now: Date.now,
       log: (line) => logs.push(line),
     });
