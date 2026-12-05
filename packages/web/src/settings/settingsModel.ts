@@ -8,7 +8,7 @@ import { ADHOC_SOURCE_KEYS, ALERTS_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOU
 export { clone, parseConfig };
 export type { EditorConfig, Json, JsonObject };
 
-export type FieldKind = 'text' | 'integer' | 'number' | 'boolean' | 'select' | 'list' | 'prompt';
+export type FieldKind = 'text' | 'integer' | 'boolean' | 'select' | 'list' | 'prompt';
 
 export interface FieldOption {
   value: string;
@@ -20,9 +20,8 @@ export interface FieldOption {
 /**
  * A setting or playbook field: `path` is a dotted path from the settings root, or a playbook field name; `help` explains
  * it, empty for none; `placeholder` is the value that applies when it is empty; `fallback` a checkbox's value when the key is absent;
- * `listDefault` a list whose default is not empty, so an absent key shows the default and an emptied list is saved as `[]`. Adjacent checkboxes
- * with the same `group` share one row under that label. An empty text or number field shows `hint`, else "Default: <placeholder>"; `unit`
- * follows a number field, and `required` marks a field the server needs.
+ * `listDefault` a list whose default is not empty, so an absent key shows the default and an emptied list is saved as `[]`. An empty text or
+ * number field shows `hint`, else "Default: <placeholder>"; `unit` follows a number field, and `required` marks a field the server needs.
  */
 export interface Field {
   path: string;
@@ -36,18 +35,16 @@ export interface Field {
   options?: readonly FieldOption[];
   fallback?: boolean;
   listDefault?: readonly string[];
-  group?: string;
 }
 
 /**
- * A page section; an `advanced` one starts collapsed, showing `summary`, or else its fields' labels, beside its heading. A `block` section
+ * A page section; an `advanced` one starts collapsed, showing its fields' labels beside its heading. A `block` section
  * holds what Settings draws besides fields: the paired devices, or where settings.json and the config folder are.
  */
 export interface Section {
   heading: string;
   fields: readonly Field[];
   advanced?: boolean;
-  summary?: string;
   block?: 'devices' | 'file';
 }
 
@@ -108,8 +105,6 @@ export function readField(kind: FieldKind, input: string, checked = false, keepE
       return checked;
     case 'integer':
       return trimmed === '' ? undefined : /^-?\d+$/.test(trimmed) && Number.isSafeInteger(Number(trimmed)) ? Number(trimmed) : input;
-    case 'number':
-      return trimmed === '' ? undefined : /^-?\d+(\.\d+)?$/.test(trimmed) ? Number(trimmed) : input;
     case 'list': {
       const lines = input.split('\n').map((line) => line.trim()).filter((line) => line !== '');
 
@@ -1540,7 +1535,7 @@ export function settingsPage(state: EditorState, title: string, sections: readon
   const views = sections.map((section) => ({
     heading: section.heading,
     advanced: section.advanced === true,
-    summary: section.summary ?? section.fields.map((field) => field.label).join(', '),
+    summary: section.fields.map((field) => field.label).join(', '),
     ...(section.block === undefined ? {} : { block: section.block }),
     fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), errors.filter((issue) => errorField(issue, paths) === field.path).map((issue) => issue.message))),
   }));

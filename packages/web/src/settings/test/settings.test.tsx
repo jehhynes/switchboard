@@ -230,8 +230,6 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(readField('integer', ' 3 ')).toBe(3);
     expect(readField('integer', '3.5')).toBe('3.5');
     expect(readField('integer', '')).toBeUndefined();
-    expect(readField('number', '1.25')).toBe(1.25);
-    expect(readField('number', 'fast')).toBe('fast');
     expect(readField('boolean', '', true)).toBe(true);
     expect(readField('list', ' a \n\n b ')).toEqual(['a', 'b']);
     expect(readField('list', '')).toBeUndefined();

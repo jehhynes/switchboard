@@ -54,11 +54,11 @@
 .settings-toggle-summary::before { content: "· "; }
 /* A row: the label and help on the left, the control on the right; a list or a prompt takes the row's width under its label. */
 .settings-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; padding: 9px 14px; }
-.settings-row.list, .settings-row.prompt, .settings-row.group { grid-template-columns: minmax(0, 1fr); }
+.settings-row.list, .settings-row.prompt { grid-template-columns: minmax(0, 1fr); }
 .settings-row-errors { grid-column: 1 / -1; }
 .settings-caption { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
 .settings-input { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 0; }
-.settings-row.list .settings-input, .settings-row.prompt .settings-input, .settings-row.group .settings-input { align-items: stretch; }
+.settings-row.list .settings-input, .settings-row.prompt .settings-input { align-items: stretch; }
 .settings-help { margin: 0; font-size: 12px; color: var(--vscode-descriptionForeground); }
 /* An on/off setting (SwitchRow in settings.tsx): the whole row is one label, so one target, highlighted as one on hover, press and focus, and at
    least 44 px tall on a touch screen (operator decision 2026-11-27). Its checkbox is drawn as a track and a knob; the input itself is clipped to
@@ -92,9 +92,6 @@ textarea.settings-text.prompt { font-family: var(--vscode-editor-font-family, mo
 .settings-select { width: 240px; max-width: 100%; }
 .settings-name { display: flex; align-items: center; gap: 4px; width: 100%; max-width: 400px; }
 .settings-name .settings-namespace { flex: none; width: 160px; }
-.settings-row.group .settings-group { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 4px 16px; }
-.settings-check { display: inline-flex; align-items: center; gap: 4px; }
-.settings-check input[type="checkbox"] { margin: 0; }
 .settings-table-scroll { overflow-x: auto; max-width: 100%; }
 .settings-table { border-collapse: collapse; }
 .settings-table th { padding: 4px 5px; font-weight: normal; color: var(--vscode-descriptionForeground); text-align: center; white-space: nowrap; }
@@ -157,8 +154,6 @@ textarea.settings-text.prompt { font-family: var(--vscode-editor-font-family, mo
   :where(html:not(.phone)) .settings-nav-entry { min-height: 32px; margin-bottom: 4px; }
   .settings-head button.icon { min-width: 44px; min-height: 44px; }
   .settings-text, .settings-select { min-height: 44px; }
-  .settings-check input[type="checkbox"] { width: 20px; height: 20px; }
-  .settings-check { min-height: 44px; }
   .settings-toggle { min-height: 44px; }
   .settings-table button.link { min-width: 32px; min-height: 32px; text-align: left; }
   .settings-table input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }

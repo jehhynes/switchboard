@@ -1079,7 +1079,7 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
 }
 
 function SectionBlock({ state, section, view, on }: { state: EditorState; section: SectionView; view: View; on: Handlers }) {
-  const rows = runs(section.fields).map((run) => (run.length > 1 || run[0]!.field.group !== undefined ? <GroupRow views={run} heading={section.heading} on={on} /> : <FieldRow field={run[0]!} view={view} on={on} />));
+  const rows = section.fields.map((field) => <FieldRow field={field} view={view} on={on} />);
 
   if (!section.advanced) {
     return (
@@ -1303,23 +1303,6 @@ function withPlaybook(root: JsonObject, name: string, entry: Json | undefined): 
   return copy;
 }
 
-/** Splits fields into runs: each checkbox group's adjacent fields together, every other field alone. */
-function runs(fields: readonly FieldView[]): FieldView[][] {
-  const out: FieldView[][] = [];
-
-  for (const field of fields) {
-    const last = out[out.length - 1];
-
-    if (field.field.group !== undefined && last !== undefined && last[0]!.field.group === field.field.group) {
-      last.push(field);
-    } else {
-      out.push([field]);
-    }
-  }
-
-  return out;
-}
-
 const inputId = (path: string): string => `settings-field-${path.replace(/[^A-Za-z0-9_-]/g, '_')}`;
 
 function Errors({ errors }: { errors: readonly string[] }) {
@@ -1432,14 +1415,14 @@ function Input({ shown, id, typed, on }: { shown: FieldView; id: string; typed: 
     return <textarea id={id} class={`settings-text ${field.kind}`} aria-describedby={described} rows={rows} placeholder={hintOf(field)} value={value} onInput={(event) => on.edit(field, (event.currentTarget as HTMLTextAreaElement).value)}></textarea>;
   }
 
-  const numeric = field.kind === 'integer' || field.kind === 'number';
+  const numeric = field.kind === 'integer';
   const box = (
     <input
       type="text"
       id={id}
       class={`settings-text${numeric ? ' numeric' : ''}`}
       aria-describedby={described}
-      inputMode={field.kind === 'integer' ? 'numeric' : field.kind === 'number' ? 'decimal' : undefined}
+      inputMode={numeric ? 'numeric' : undefined}
       placeholder={hintOf(field)}
       required={field.required === true}
       value={value}
@@ -1464,31 +1447,6 @@ function Input({ shown, id, typed, on }: { shown: FieldView; id: string; typed: 
 /** What an empty field shows: its hint, such as an example or where its value comes from, else its default. */
 function hintOf(field: Field): string | undefined {
   return field.hint ?? (field.placeholder === undefined ? undefined : `Default: ${field.placeholder}`);
-}
-
-/** A checkbox group's row: one checkbox per field, labelled with its own name and explained by its tooltip; the group's name unless its section has it. */
-function GroupRow({ views, heading, on }: { views: FieldView[]; heading: string; on: Handlers }) {
-  const first = views[0]!.field;
-  const name = first.group ?? first.label;
-
-  return (
-    <div class="settings-row group">
-      {name === heading ? null : (
-        <div class="settings-caption">
-          <span>{name}</span>
-        </div>
-      )}
-      <div class="settings-input settings-group">
-        {views.map((shown) => (
-          <span class="settings-check" data-path={shown.field.path} title={shown.field.help === '' ? undefined : shown.field.help}>
-            <label class="settings-box"><input type="checkbox" id={inputId(shown.field.path)} checked={shown.checked} onChange={(event) => on.edit(shown.field, '', (event.currentTarget as HTMLInputElement).checked)} /></label>
-            <label for={inputId(shown.field.path)}>{shown.field.label}</label>
-            <Errors errors={shown.errors} />
-          </span>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 const KIND_FIELD: Field = { path: 'new-kind', label: 'Kind', kind: 'select', help: 'The plugin that reads the source. A second source of one kind, such as another GitHub repository, needs a name of its own.' };

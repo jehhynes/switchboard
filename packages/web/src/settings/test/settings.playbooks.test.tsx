@@ -199,7 +199,7 @@ describe('Settings playbooks (architecture.md § Web page)', () => {
     expect(host.querySelector('[data-path="template"] .settings-field-error')?.textContent).toBe('Unknown template variable: nope.');
     // An error that starts with no field's key, such as one about the reports, shows at the top of the page.
     expect(texts('.settings-page > .settings-error')).toEqual(['reports must list known reports.', 'Something else.']);
-    expect(texts('.settings-group .settings-field-error')).toEqual([]);
+    expect(host.querySelectorAll('[data-path^="reports."] .settings-field-error')).toHaveLength(0);
     expect(entry('Sessions').querySelector('.settings-errors')).toBeNull();
   });
 
