@@ -2080,6 +2080,32 @@ try {
         if (view === 'conversation' || view === 'empty') {
           const box = (selector) => evaluate('(() => { const box = document.querySelector(' + JSON.stringify(selector) + ').getBoundingClientRect(); return { x: box.left + box.width / 2, top: box.top, bottom: box.bottom }; })()');
           /**
+           * Waits until the conversation's and the page's scroll have held for 150 ms and 5 frames, up to 3 s, failing the view when that could not
+           * be shown.
+           * A drag's fling runs on for about 280 ms after the finger lifts, longer on a loaded machine, and a scroll set while it runs does not
+           * stop it, so a fixed wait can read or restore the scroll before the fling's last pixels.
+           */
+          const scrollHeld = async (after) => {
+            const still = await evaluate(`new Promise((done) => {
+              const panel = document.getElementById('panel');
+              const read = () => panel.scrollTop + ',' + document.scrollingElement.scrollTop;
+              let last = read();
+              let since = performance.now();
+              let frames = 0;
+              let ended = false;
+              const cap = setTimeout(() => { ended = true; done(false); }, 3000);
+              const look = () => {
+                if (ended) return;
+                const now = read();
+                if (now !== last) { last = now; since = performance.now(); frames = 0; } else frames++;
+                if (frames >= 5 && performance.now() - since >= 150) { clearTimeout(cap); done(true); } else requestAnimationFrame(look);
+              };
+              requestAnimationFrame(look);
+            })`, `waiting for the conversation's scroll to hold after ${after} (${name})`);
+
+            if (!still) found.push("could not show the conversation's and the page's scroll held still within 3 s after " + after);
+          };
+          /**
            * Drags a finger down from `start`, or just inside the top of `selector`, to just inside its bottom, or 200 px, whichever is shorter,
            * and answers the drag's points and the conversation's scroll just before it.
            */
@@ -2095,10 +2121,11 @@ try {
               await wait(16);
             }
             await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-            await wait(300);
+            await scrollHeld('the drag on ' + selector);
             return { x, from, to, panel };
           };
           const state = () => evaluate('JSON.stringify({ panel: document.getElementById("panel").scrollTop, page: document.scrollingElement.scrollTop, header: document.querySelector(".header").getBoundingClientRect().top })');
+          await scrollHeld('opening the view');
           const before = JSON.parse(await state());
 
           // On the conversation the finger lands on a reply's text. Chrome's emulated touch can take no pan on a single pixel row of a reply's own
@@ -2114,7 +2141,7 @@ try {
           if (view === 'conversation') {
             // The table's bottom at the conversation's, so its top is on screen whatever follows it.
             await evaluate('(() => { const panel = document.getElementById("panel"); const table = panel.querySelector(".body table"); panel.scrollTop += table.getBoundingClientRect().bottom - panel.getBoundingClientRect().bottom + 8; })()');
-            await wait(100);
+            await scrollHeld('scrolling to the table');
             const { x, top } = await box('#panel .body table');
             const end = JSON.parse(await state()).panel;
 
@@ -2124,12 +2151,12 @@ try {
               await wait(16);
             }
             await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-            await wait(300);
+            await scrollHeld('the drag on the table');
             const fromTable = JSON.parse(await state()).panel;
 
             if (!(fromTable < end)) found.push('a drag that starts on a table did not scroll the conversation: ' + end + ' to ' + fromTable);
             await evaluate('(() => { const panel = document.getElementById("panel"); panel.scrollTop = ' + scrolled.panel + '; })()');
-            await wait(100);
+            await scrollHeld('scrolling back');
           }
           const points = await drag('.header');
           const dragged = JSON.parse(await state());
