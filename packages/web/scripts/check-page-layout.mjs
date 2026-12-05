@@ -29,7 +29,8 @@
 // composer has the focus. Chrome has no display-mode emulation, so the page's standalone rules are
 // applied to every width here, and safe-area insets come from the DevTools protocol.
 // Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install. --report prints the measurements;
-// --schemes and --sizes check only some schemes and sizes, so appearance.mjs can run them at once.
+// --schemes and --sizes check only some schemes and sizes, so appearance.mjs can run them at once. A run given neither, nor --views, runs each
+// scheme at each size in a process of its own with its own browser, all at once (--jobs <n> at most at a time), and prints each one's output once it ends.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -39,6 +40,7 @@ import { PAGE_ASSETS } from '../dist/index.js';
 import { launchBrowser, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
 import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
 import { checkWait } from './check-wait.mjs';
+import { exitAfterOutput, runParts } from './check-parts.mjs';
 
 const DIFF_DIR = fileURLToPath(new URL('../dist/diff/', import.meta.url));
 
@@ -134,6 +136,22 @@ if (browsers.length === 0) {
   process.exit(2);
 }
 
+/** --jobs <n> runs at most n parts at a time; every part at once without it. */
+const jobs = process.argv.includes('--jobs') ? Number(process.argv[process.argv.indexOf('--jobs') + 1]) : Infinity;
+
+if (process.argv.includes('--jobs') && !(Number.isSafeInteger(jobs) && jobs >= 1)) {
+  console.error('--jobs takes a whole number of 1 or more.');
+  process.exit(2);
+}
+if (!['--schemes', '--sizes', '--views'].some((flag) => process.argv.includes(flag))) {
+  const args = process.argv.slice(2).filter((one, index, all) => one !== '--jobs' && all[index - 1] !== '--jobs');
+  const parts = schemes.flatMap((scheme) => [...new Set(sizeKeys)].map((size) => ({ name: scheme + ' ' + size, args: ['--schemes', scheme, '--sizes', size] })));
+  const started = Date.now();
+  const failedParts = await runParts(fileURLToPath(import.meta.url), args, parts, { jobs });
+
+  await exitAfterOutput(failedParts.length === 0 ? 0 : 1, (failedParts.length === 0 ? 'ok   ' : 'FAIL ') + parts.length + ' parts in ' + Math.round((Date.now() - started) / 1000) + ' s' + (failedParts.length === 0 ? '' : '; failed: ' + failedParts.join(', ')) + '\n');
+}
+
 // The providers as the server describes them, each with its package's own mark, read from its source rather than imported, as the page runs no
 // provider code.
 const markOf = (pkg) => /const ICON =\s*'([^']+)'/.exec(readFileSync(fileURLToPath(new URL(`../../${pkg}/src/provider.ts`, import.meta.url)), 'utf8'))[1];
@@ -157,6 +175,9 @@ const hcase = new URLSearchParams(location.search).get('hcase');
 if (hcase === 'filter') {
   const typing = setInterval(() => { const field = document.querySelector('.hist-filter'); if (field) { clearInterval(typing); field.value = 'refresh'; field.dispatchEvent(new Event('input', { bubbles: true })); } }, 20);
 }
+// The fake server's events still to come that no step asks for, which the check waits for (window.__pending).
+window.__pending = 0;
+const later = (ms, send) => { window.__pending++; setTimeout(() => { window.__pending--; send(); }, ms); };
 // The drawer view unpins the list, which is otherwise pinned as a column outside the phone's layout.
 if (view === 'drawer') localStorage.setItem('switchboard.listUnpinned', '1'); else localStorage.removeItem('switchboard.listUnpinned');
 // Every view starts as a first start: all views share one browser profile, and a start with no work item in its hash (the list's, Settings')
@@ -295,12 +316,14 @@ class FakeSource {
     this.listeners = {};
     window.__source = this;
     // The one-time notice the server sends after a holder restart that went well, shown as a toast.
-    if (view === 'notice-toast') setTimeout(() => this.emit('notice', { notice: { id: 'holder-restarted:1', text: 'Held sessions restarted and 2 sessions resumed.', at: now } }), 120);
-    setTimeout(() => this.emit('hello', { key: 'pk', groups, header, scope, sessions: open && !loading ? [session] : [], items, more: false, state: view === 'history' || view?.startsWith('history-state') ? { id: 'st', sessionId: 's', shortId: 'a3f9', endedAt: hcase === 'ended' ? now - 60000 : null, at: now - 240000, headline: 'Fix built; two tests still failing', body: 'Rebuilt the dialer registration refresh so a lapsed SIP registration renews itself.\\n\\n- **Done:** \`RegistrationMonitor\` renews 30 s before expiry; 14 of 16 tests pass.\\n- **Next:** fix \`Reconnect_AfterLapse_RestoresInbound\` and \`Renew_DuringCall_KeepsCall\`.\\n- **Needs you:** nothing yet.', stale: hcase === 'ended' ? 'session' : hcase === 'turn' ? 'turn' : null, unread: hcase !== 'ended' && hcase !== 'turn' } : view === 'tabs' ? { id: 'st', sessionId: 's', at: now, headline: 'Built', body: 'Built.', stale: null, unread: true } : null, artifacts, unread: 0, ...(view === 'links' ? { settings: { iframeBrowser: true } } : {}) }), 20);
+    if (view === 'notice-toast') later(120, () => this.emit('notice', { notice: { id: 'holder-restarted:1', text: 'Held sessions restarted and 2 sessions resumed.', at: now } }));
+    later(20, () => this.emit('hello', { key: 'pk', groups, header, scope, sessions: open && !loading ? [session] : [], items, more: false, state: view === 'history' || view?.startsWith('history-state') ? { id: 'st', sessionId: 's', shortId: 'a3f9', endedAt: hcase === 'ended' ? now - 60000 : null, at: now - 240000, headline: 'Fix built; two tests still failing', body: 'Rebuilt the dialer registration refresh so a lapsed SIP registration renews itself.\\n\\n- **Done:** \`RegistrationMonitor\` renews 30 s before expiry; 14 of 16 tests pass.\\n- **Next:** fix \`Reconnect_AfterLapse_RestoresInbound\` and \`Renew_DuringCall_KeepsCall\`.\\n- **Needs you:** nothing yet.', stale: hcase === 'ended' ? 'session' : hcase === 'turn' ? 'turn' : null, unread: hcase !== 'ended' && hcase !== 'turn' } : view === 'tabs' ? { id: 'st', sessionId: 's', at: now, headline: 'Built', body: 'Built.', stale: null, unread: true } : null, artifacts, unread: 0, ...(view === 'links' ? { settings: { iframeBrowser: true } } : {}) }));
     // The tabs view's artifacts change after the page first shows them, so each is unread until its tab shows it.
-    if (view === 'tabs') setTimeout(() => artifacts.forEach((artifact) => this.emit('artifact', { artifact: { ...artifact, updatedAt: artifact.updatedAt + 60000 } })), 120);
+    if (view === 'tabs') later(120, () => artifacts.forEach((artifact) => this.emit('artifact', { artifact: { ...artifact, updatedAt: artifact.updatedAt + 60000 } })));
     // check-resize pauses the stream (window.__paused), so a resize is shown without a redraw.
-    if (listing) setInterval(() => window.__paused || this.emit('list', { groups }), 120);
+    // Each one is counted (window.__resent), and each sample of line 2 notes the count it saw, so the check measures only once samples saw
+    // the list both before and after one.
+    if (listing) setInterval(() => { if (window.__paused) return; this.emit('list', { groups }); window.__resent++; }, 120);
   }
   addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
   removeEventListener() {}
@@ -313,9 +336,14 @@ window.EventSource = FakeSource;
 // stops (main.ts, fitListLinks), and a font load is not a list sent again.
 if (listing) {
   window.__line2 = [];
+  window.__resent = 0;
+  window.__sampledAt = new Set();
   const sample = () => {
     const lines = [...document.querySelectorAll('#list .row-line:not(.row-details)')];
-    if (lines.length > 0 && document.fonts.status === 'loaded') window.__line2.push(lines.map((line) => line.innerHTML + [...line.querySelectorAll('.pill')].map((pill) => pill.getBoundingClientRect().width).join()).join('|'));
+    if (lines.length > 0 && document.fonts.status === 'loaded') {
+      window.__sampledAt.add(window.__resent);
+      window.__line2.push(lines.map((line) => line.innerHTML + [...line.querySelectorAll('.pill')].map((pill) => pill.getBoundingClientRect().width).join()).join('|'));
+    }
     requestAnimationFrame(sample);
   };
   requestAnimationFrame(sample);
@@ -370,7 +398,7 @@ window.__posts = [];
 window.fetch = async (url, init) => {
   if (url === '/page/ping') return Response.json({ build: '', signedIn: true });
   if (String(url).endsWith('/select') || String(url).endsWith('/row-action')) window.__posts.push({ url: String(url), body: JSON.parse(init.body) });
-  if (inPlace && String(url).endsWith('/select')) setTimeout(() => window.__source.emit('hello', { key: 'pk', groups, header, scope: { kind: 'page', key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 4, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' }, sessions: [session], items: [], more: false, state: null, artifacts: [], unread: 0 }), 30);
+  if (inPlace && String(url).endsWith('/select')) later(30, () => window.__source.emit('hello', { key: 'pk', groups, header, scope: { kind: 'page', key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 4, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' }, sessions: [session], items: [], more: false, state: null, artifacts: [], unread: 0 }));
   return answer(url, init);
 };
 // The server's answers to select, seen, page-focus, page-tabs, a session's prompt read and the Held sessions' and devices' commands, in the form their declarations read, and {} for other commands.
@@ -894,9 +922,16 @@ function replyLink(target) {
   return { name: 'a link to ' + target, eval: '(() => { const link = document.createElement("a"); link.className = "path-link"; link.dataset.action = "local-file"; link.dataset.target = ' + JSON.stringify(target) + '; link.textContent = "link"; const host = document.querySelector("#panel .body") ?? document.querySelector("#panel") ?? document.getElementById("root"); host?.append(link); const placed = link.isConnected; link.click(); return placed; })()' };
 }
 
-/** A step that opens the tab `selector` names, by its tab in a strip or else by its row in that strip's More menu. */
+/**
+ * A step that opens the tab `selector` names, by its tab in a strip or else by its row in that strip's More menu, which it waits up to 2 s for;
+ * ready once the strip shows the tab or More.
+ */
 function openTab(selector) {
-  return { name: selector, eval: '(async () => { const tab = document.querySelector(' + JSON.stringify('.tabs ' + selector) + '); if (tab) { tab.click(); return true; } document.querySelector(".tab-more-button")?.click(); await new Promise((done) => setTimeout(done, 150)); const row = document.querySelector(' + JSON.stringify('.tab-menu ' + selector) + '); row?.click(); return row !== null; })()' };
+  return {
+    name: selector,
+    ready: '.tabs ' + selector + ', .tab-more-button',
+    eval: '(async () => { const tab = document.querySelector(' + JSON.stringify('.tabs ' + selector) + '); if (tab) { tab.click(); return true; } document.querySelector(".tab-more-button")?.click(); const end = Date.now() + 2000; let row; while ((row = document.querySelector(' + JSON.stringify('.tab-menu ' + selector) + ')) === null && Date.now() < end) await new Promise((done) => setTimeout(done, 16)); row?.click(); return row !== null; })()',
+  };
 }
 
 /** The steps that open the History tab from the Actions menu. */
@@ -1642,15 +1677,44 @@ const dir = mkdtempSync(join(tmpdir(), 'sb-shell-check-'));
 // still runs hears the next view's clear of the artifacts seen (the fake) and writes its own record back over it.
 const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', '--disable-features=BackForwardCache', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank']);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-/** A script that waits up to 5 s for History's filter to hold the fake's text and a group to count the entries that match it, answering whether they show. */
-const FILTERED = `new Promise((done) => {
-  const end = Date.now() + 5000;
-  const look = () => {
-    const filtered = document.querySelector('.hist-filter')?.value === 'refresh' && [...document.querySelectorAll('.hist-group-facts')].some((facts) => / of \\d+ match$/.test(facts.textContent));
-    if (filtered) done(true); else if (Date.now() > end) done(false); else requestAnimationFrame(look);
+/** How long the page stays quiet after a step, and before a view is measured, in ms. */
+const STEP_QUIET = 30;
+const VIEW_QUIET = 100;
+/**
+ * A script that waits until the page has been quiet for `ms`, two frames at least: no DOM change, no CSS transition running, its fonts loaded and
+ * no event of the fake server's still to come (the fake's `later`); or `cap` ms in all, kept by a timer, so it ends even with no frames. Answers
+ * whether it got quiet, how long it waited and how many of the fake's events were still to come.
+ */
+const quiet = (ms, cap) => `new Promise((done) => {
+  const start = performance.now();
+  let last = start;
+  let frames = 0;
+  let ended = false;
+  const observer = new MutationObserver(() => { last = performance.now(); frames = 0; });
+  const end = (still) => { if (ended) return; ended = true; clearTimeout(timer); observer.disconnect(); done({ quiet: still, ms: Math.round(performance.now() - start), pending: window.__pending }); };
+  const timer = setTimeout(() => end(false), ${cap});
+  observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  const check = () => {
+    if (ended) return;
+    const now = performance.now();
+    frames++;
+    if (window.__pending > 0 || document.fonts.status !== 'loaded' || document.getAnimations().some((one) => one instanceof CSSTransition && one.playState === 'running')) { last = now; frames = 0; }
+    if (frames >= 2 && now - last >= ${ms}) end(true); else requestAnimationFrame(check);
   };
+  requestAnimationFrame(check);
+})`;
+/** A script that waits up to `cap` ms, checking every 16 ms, until `test`, an expression, is true; answers whether it came true. */
+const until = (test, cap = 5000) => `new Promise((done) => {
+  const end = Date.now() + ${cap};
+  const look = () => { if (${test}) done(true); else if (Date.now() > end) done(false); else setTimeout(look, 16); };
   look();
 })`;
+/** A script that waits up to 5 s for an element `selector` matches, answering whether one shows. */
+const present = (selector) => until('document.querySelector(' + JSON.stringify(selector) + ') !== null');
+/** A script that waits up to 5 s for History's filter to hold the fake's text and a group to count the entries that match it, answering whether they show. */
+const FILTERED = until(`document.querySelector('.hist-filter')?.value === 'refresh' && [...document.querySelectorAll('.hist-group-facts')].some((facts) => / of \\d+ match$/.test(facts.textContent))`);
+/** A script that waits up to 3 s for line 2's samples to lie on both sides of the list sent again (the fake's __sampledAt). */
+const RESENT = until('window.__sampledAt.size >= 2', 3000);
 /** A script that scrolls each shown file view that scrolls to its end, answering whether there was one, or with `end` false back to where it was. */
 const scrollFileViews = (end) => `(() => {
   if (!${end}) { for (const [view, top] of window.shotScrolls ?? []) view.scrollTop = top; window.shotScrolls = []; return true; }
@@ -1762,32 +1826,51 @@ try {
         seenFrom = seenViewStart;
         seenViewStart = seenLog.length;
         await send('Page.navigate', { url: base + '?view=' + view + (historyCase === null ? '' : '&hcase=' + historyCase) });
-        await evaluate('new Promise((done) => { const wait = () => (document.querySelector("#root .header, #root .list-header") ? setTimeout(done, 200) : setTimeout(wait, 50)); wait(); })', `waiting for the header (${scheme} ${size.key} ${view})`);
+        await evaluate('new Promise((done) => { const wait = () => (document.querySelector("#root .header, #root .list-header") ? done() : setTimeout(wait, 50)); wait(); })', `waiting for the header (${scheme} ${size.key} ${view})`);
+        const name = [scheme, size.device, size.label, size.orientation, view].filter((one) => one !== undefined).join(' ');
+        /**
+         * Waits for the page to be quiet, noting a wait that ended at its cap with the step it followed; the view could not open when the fake's
+         * events it waits for never came.
+         */
+        const settled = async (ms, cap, after) => {
+          const result = await evaluate(quiet(ms, cap), `waiting for the page to be quiet after ${after} (${name})`);
+
+          if (result.pending > 0) missing.push(result.pending + " of the fake server's events after " + after);
+          else if (!result.quiet) console.log('     ' + name + ': not quiet ' + result.ms + ' ms after ' + after);
+        };
+
+        // Then for the fake server's first events and the page's redraws after them.
+        await settled(STEP_QUIET, 2000, 'the header');
         // The page's script, which draws the header, runs once each stylesheet index.html links has loaded or failed. The page loads a failed
         // one again in its place, which may still be loading now, so the check waits up to 5 s for every stylesheet's rules and reports one
         // still missing as a view it could not open.
         const unloaded = await evaluate('new Promise((done) => { const end = Date.now() + 5000; const unloaded = () => [...document.querySelectorAll("body > link[rel=stylesheet]")].filter((link) => { try { return link.sheet.cssRules === null; } catch { return true; } }).map((link) => link.getAttribute("href")); const wait = () => { const now = unloaded(); if (now.length === 0 || Date.now() > end) done(now); else setTimeout(wait, 50); }; wait(); })');
 
         missing.push(...unloaded.map((href) => 'stylesheet ' + href));
-        const name = [scheme, size.device, size.label, size.orientation, view].filter((one) => one !== undefined).join(' ');
         const steps = OPEN[view] ?? [];
 
         for (const step of steps) {
           // A step is a selector to click, one to open the menu of, as a right click or a long press does, at its centre, or a script to run (openTab).
+          // Each waits for what it acts on to show, and the page to be quiet after it.
           if (typeof step === 'object' && step.eval !== undefined) {
-            if (!(await evaluate(step.eval))) missing.push(step.name);
+            if (step.ready !== undefined) await evaluate(present(step.ready), `waiting for ${step.ready} (${name})`);
+            if (!(await evaluate(step.eval, `opening ${step.name} (${name})`))) missing.push(step.name);
           } else {
             const selector = typeof step === 'string' ? step : step.contextmenu;
             const act = typeof step === 'string' ? 'node.click()' : 'node.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: node.getBoundingClientRect().left + node.getBoundingClientRect().width / 2, clientY: node.getBoundingClientRect().top + node.getBoundingClientRect().height / 2 }))';
 
+            await evaluate(present(selector), `waiting for ${selector} (${name})`);
             if (!(await evaluate('(() => { const node = document.querySelector(' + JSON.stringify(selector) + '); if (node) ' + act + '; return node !== null; })()'))) missing.push(selector);
           }
-          await wait(150);
+          await settled(STEP_QUIET, 2000, typeof step === 'string' ? step : (step.name ?? step.contextmenu));
         }
 
-        await wait(200);
         // History's filter case is measured once the fake has typed its filter and History counts what matches it.
-        if (historyCase === 'filter' && view === 'history' && !(await evaluate(FILTERED))) missing.push('History filtered by "refresh"');
+        if (historyCase === 'filter' && view === 'history' && !(await evaluate(FILTERED, `waiting for History's filter (${name})`))) missing.push('History filtered by "refresh"');
+        // The view is measured once quiet for longer, so a redraw its last step started has ended.
+        await settled(VIEW_QUIET, 3000, 'opening the view');
+        // A list's line 2 is measured once the list was sent again between its samples.
+        if ((await evaluate('window.__resent !== undefined')) && !(await evaluate(RESENT, `waiting for the list sent again (${name})`))) missing.push("list sent again between line 2's samples");
         // The diff viewer loads its modules and draws each file's header after the tab opens.
         if (view === 'diffs') await evaluate('new Promise((done) => { const end = Date.now() + 10000; const wait = () => (document.querySelector(".diff-chevron") || Date.now() > end ? setTimeout(done, 300) : setTimeout(wait, 100)); wait(); })');
         // A shot's view is measured once it has settled (screenshot-environment.mjs), as a loaded machine can still be fitting a strip or loading the diff viewer.
