@@ -4,7 +4,7 @@ import { delimiter, join } from 'node:path';
 import { ATTACH_RESERVATION_MS, conversationRules, markerState, projectSlug, readMarkers } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
 import type { Exec, ExecResult } from '@switchboard/claude';
-import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, SESSION_ENDED, Store } from '@switchboard/core';
+import { BACKOFF_MS, CLI_MARGIN_MS, CONVERSATION_RETENTION, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, SESSION_ENDED, Store } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { markOf } from '@switchboard/core/group';

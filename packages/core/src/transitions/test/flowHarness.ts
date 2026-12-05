@@ -6,11 +6,15 @@ import type { PolledTicket } from '../../sources/source.js';
 import { parsePlaybook } from '../../settings/playbook.js';
 import { reportTools } from '../../reports/reports.js';
 import type { Playbook } from '../../settings/playbook.js';
-import { DEFAULT_SETTINGS } from '../../settings/settings.js';
+import { parseSettings } from '../../settings/settings.js';
 import type { Settings, SourceIdentity } from '../../settings/settings.js';
 import { Store } from '../../db/store.js';
 import { builtInSessions, PROVIDERS, providerSettings } from '../../providers/test/providers.js';
 import { migrated } from '../../db/test/migrated.js';
+
+const defaults = parseSettings('{}', PROVIDERS);
+if ('errors' in defaults) throw new Error(JSON.stringify(defaults.errors));
+const DEFAULT_SETTINGS = defaults.settings;
 
 export const T0 = Date.UTC(2026, 9, 3, 12, 0, 0);
 export const MINUTE = 60_000;

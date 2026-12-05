@@ -16,24 +16,23 @@ const triageFailed = (status: WorkItemStatus, readyAt: number | null = null) => 
 const opened = (status: WorkItemStatus) => ({ ...item(status), sessions: [{ state: 'ended' as SessionState, outcome: 'opened' as SessionOutcome | null, view: view('ended') }] });
 const ready = (status: WorkItemStatus, ...states: SessionState[]) => ({ ...item(status, ...states), readyAt: 1000 });
 
-// Stop lists each background task with a type, such as subagent, shell or code (mechanics M124).
 describe('background work after a turn', () => {
   it('counts each kind in the detail and reads it back', () => {
-    const detail = backgroundDetail(['subagent', 'shell', 'subagent', 'subagent', 'code', 'monitor']);
+    const detail = backgroundDetail({ agents: 3, shells: 1, other: 2 });
 
     expect(detail).toBe(`${BACKGROUND_DETAIL}: 3 agents, 1 shell, 2 other tasks`);
     expect(backgroundCounts({ state: 'running', stateDetail: detail })).toEqual({ agents: 3, shells: 1, other: 2 });
-    expect(backgroundCounts({ state: 'running', stateDetail: backgroundDetail(['subagent']) })).toEqual({ agents: 1, shells: 0, other: 0 });
-    expect(backgroundCounts({ state: 'running', stateDetail: backgroundDetail(['shell', 'shell']) })).toEqual({ agents: 0, shells: 2, other: 0 });
+    expect(backgroundCounts({ state: 'running', stateDetail: backgroundDetail({ agents: 1, shells: 0, other: 0 }) })).toEqual({ agents: 1, shells: 0, other: 0 });
+    expect(backgroundCounts({ state: 'running', stateDetail: backgroundDetail({ agents: 0, shells: 2, other: 0 }) })).toEqual({ agents: 0, shells: 2, other: 0 });
   });
 
   it('reads a background detail without counts', () => {
-    expect(backgroundDetail([])).toBe(BACKGROUND_DETAIL);
+    expect(backgroundDetail({ agents: 0, shells: 0, other: 0 })).toBe(BACKGROUND_DETAIL);
     expect(backgroundCounts({ state: 'running', stateDetail: BACKGROUND_DETAIL })).toEqual({ agents: 0, shells: 0, other: 0 });
   });
 
   it('finds no background work in a working, waiting or idle session', () => {
-    const detail = backgroundDetail(['subagent']);
+    const detail = backgroundDetail({ agents: 1, shells: 0, other: 0 });
 
     expect(backgroundCounts({ state: 'running', stateDetail: null })).toBeNull();
     expect(backgroundCounts({ state: 'idle', stateDetail: detail })).toBeNull();

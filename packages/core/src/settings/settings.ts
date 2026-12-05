@@ -11,31 +11,13 @@ export type PermissionMode = string;
 /** A provider's ID, which the server's provider registry resolves (PRD R22). */
 export type Provider = string;
 
-/** Codex's session defaults; `sessions.permissionMode` and `sessions.model` are Claude's. */
-export interface CodexSettings {
-  permissionMode: PermissionMode;
-  /** Empty means Codex's default model. */
-  model: string;
-}
-
-export interface SessionSettings {
+export interface SessionSettings extends Readonly<Record<string, unknown>> {
   /** The agent playbook sessions run in unless the playbook names its own. */
   provider: Provider;
   concurrency: number;
-  /** Claude's default mode. */
-  permissionMode: PermissionMode;
-  /** Empty means Claude's default model. */
-  model: string;
-  /** The Claude Code CLI the server and Open in terminal run; a bare name is looked up on the server's or the item window's PATH. */
-  claudePath: string;
-  /** The Codex CLI the server and Open in terminal run; a bare name is looked up on the server's or the item window's PATH. */
-  codexPath: string;
   /** The Node.js that Switchboard's hooks and session reports run; a bare name is looked up on the running agent's PATH. */
   nodePath: string;
-  codex: CodexSettings;
   installHooks: boolean;
-  /** Start new Claude sessions in Code Mode; every Claude session is held in the terminal holder either way (PRD R93). Experimental, off by default. */
-  codeMode: boolean;
 }
 
 export interface TriageSettings {
@@ -151,19 +133,6 @@ export interface Settings {
   alerts: AlertSettings;
   web: WebSettings;
 }
-
-/** The settings of an empty file; `sessions` holds the built-in providers' keys besides the shared ones. */
-export const DEFAULT_SETTINGS: Settings = {
-  plugins: [],
-  // Codex sessions default to its sandbox too; gh and git work there only with the operator's own Codex and git settings (mechanics M151).
-  sessions: { ...fieldDefaults(SESSIONS_FIELDS), provider: 'claude', permissionMode: 'auto', model: '', claudePath: 'claude', codexPath: 'codex', codex: { permissionMode: 'auto', model: '' }, codeMode: false } as SessionSettings,
-  triage: fieldDefaults(TRIAGE_FIELDS) as unknown as TriageSettings,
-  sources: {},
-  adhoc: { repoRoot: '', order: 0 },
-  schedules: {},
-  alerts: fieldDefaults(ALERTS_FIELDS) as unknown as AlertSettings,
-  web: fieldDefaults(WEB_FIELDS) as unknown as WebSettings,
-};
 
 /** A source's or schedule's name: it keys tickets in the store and History. */
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
@@ -482,7 +451,7 @@ const declared = (fields: readonly Field[], key: string): Field => fields.find((
 
 /**
  * The `sessions` object: the provider, the shared settings, and each key a provider declares, read by its type and set at its key. A key holds
- * at most one nested object, such as `codex.permissionMode`.
+ * at most one nested object.
  */
 function parseSessions(read: Reader, sessionsIn: Json, providers: ProviderDeclarations): SessionSettings {
   const ids = providers.map(([id]) => id);
@@ -531,7 +500,7 @@ function parseSessions(read: Reader, sessionsIn: Json, providers: ProviderDeclar
 /** `sources`: each configured source's common keys, its own keys left in `options` for its kind to check; `sources.adhoc` keeps only its repo root. */
 function parseSources(read: Reader, sourcesIn: Json): { sources: Settings['sources']; adhoc: Settings['adhoc'] } {
   const sources: Record<string, SourceSettings> = {};
-  let adhoc = DEFAULT_SETTINGS.adhoc;
+  let adhoc = { repoRoot: '', order: 0 };
   const common = new Set(SOURCE_FIELDS.map((field) => field.key));
 
   // `sources.adhoc` is read as a source's settings, so the file is refused as before, but only its repo root is kept (PRD R3).

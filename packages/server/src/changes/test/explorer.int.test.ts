@@ -1,7 +1,7 @@
+import { DEFAULT_SETTINGS } from '../../test/providers.js';
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS } from '@switchboard/core';
 import type { Settings } from '@switchboard/core';
 import { DEFAULT_EXPLORER_FOLDERS, explorerFolders, hiddenPath, insideFolders, learnExplorerFolder, shownIgnored } from '../explorer.js';
 import type { ExplorerDeps } from '../explorer.js';

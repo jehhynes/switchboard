@@ -624,7 +624,7 @@ describe('sessionView', () => {
   });
 
   it('counts the background work a turn left running, from the state detail of its Stop (mechanics M124)', () => {
-    expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: backgroundDetail(['subagent', 'subagent', 'shell']) }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'running', stateDetail: backgroundDetail(['subagent', 'subagent', 'shell']) })), true, true).background).toEqual({ agents: 2, shells: 1, other: 0 });
+    expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: backgroundDetail({ agents: 2, shells: 1, other: 0 }) }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'running', stateDetail: backgroundDetail({ agents: 2, shells: 1, other: 0 }) })), true, true).background).toEqual({ agents: 2, shells: 1, other: 0 });
     expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'running', stateDetail: null })), true, true).background).toBeNull();
     expect(sessionView(session({ codeMode: true, state: 'idle', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'idle', stateDetail: null })), true, true).background).toBeNull();
   });

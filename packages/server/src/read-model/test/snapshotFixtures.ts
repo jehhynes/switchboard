@@ -1,4 +1,5 @@
-import { DEFAULT_SETTINGS, Store } from '@switchboard/core';
+import { DEFAULT_SETTINGS } from '../../test/providers.js';
+import { Store } from '@switchboard/core';
 import type { SnapshotInputs } from '../snapshot.js';
 import { PROVIDERS } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';

@@ -4,7 +4,7 @@ import { MESSAGES } from '../flow.js';
 import { markOf } from '../../list/group.js';
 import { sessionViewOf } from '../../providers/provider.js';
 import { PROVIDERS } from '../../providers/test/providers.js';
-import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, givesUp, limitFor, MAX_ATTEMPTS, RESET_MARGIN_MS, TEXT_MARGIN_MS, waitsOnLimit } from '../limit.js';
+import { BACKOFF_MS, CLI_MARGIN_MS, givesUp, limitFor, MAX_ATTEMPTS, RESET_MARGIN_MS, TEXT_MARGIN_MS, waitsOnLimit } from '../limit.js';
 import type { LimitReading } from '../../model.js';
 import { queueWaits } from '../starts.js';
 import { queueRecords, queuedItem } from '../startsStore.js';
@@ -66,9 +66,6 @@ describe('the limit policy (architecture.md § Rate limits)', () => {
     expect(givesUp(limit, RESET + CLI_MARGIN_MS + 26 * HOUR + 1)).toBe(true);
   });
 
-  it("types Claude Code's own continue text", () => {
-    expect(CONTINUE_TEXT).toContain('Continue the task you were working on when the limit was reached');
-  });
 });
 
 describe('a held session at a limit', () => {

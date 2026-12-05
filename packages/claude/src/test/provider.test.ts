@@ -2,8 +2,8 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS, providerValues } from '@switchboard/core';
-import type { ClassifyInput, Exec, ProviderValues, Session, SessionSettings } from '@switchboard/core';
+import { fieldDefaults } from '@switchboard/core';
+import type { ClassifyInput, Exec, ProviderValues, Session } from '@switchboard/core';
 import { CLAUDE, claudeLaunch, claudeModelChoices, claudeProvider, claudeReconcile, claudeStopTarget } from '../provider.js';
 import { CLAUDE_SETTINGS } from '../settings.js';
 import type { ClaudeRunnerPorts } from '../provider.js';
@@ -14,7 +14,7 @@ import type { MarkerWatchPorts } from '../hooks/markerWatch.js';
 import type { ClaudeReportPorts } from '../sessions/reports.js';
 
 /** Claude's own settings, read from a `sessions` object as the server reads them. */
-const settings = (sessions: Partial<SessionSettings>): ProviderValues => providerValues({ ...DEFAULT_SETTINGS.sessions, ...sessions }, CLAUDE_SETTINGS);
+const settings = (sessions: ProviderValues): ProviderValues => ({ ...fieldDefaults(CLAUDE_SETTINGS.fields), ...sessions });
 /** Another provider's models, as the server's registry tells Claude which they are. */
 const foreign = (model: string): boolean => model.startsWith('gpt-');
 /** Unused: these tests run no session operation. */

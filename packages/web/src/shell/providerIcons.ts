@@ -1,13 +1,4 @@
-/**
- * The session providers' marks for the web page's headers (architecture.md § Conversation view), drawn in the current text colour from the
- * descriptors the server sends.
- */
-
-/** What a provider's mark is drawn from: its name, and SVG path data in a 24 by 24 box. */
-export interface MarkData {
-  label: string;
-  icon: string;
-}
+import type { ProviderDescriptor } from '@switchboard/core';
 
 const escape = (text: string): string => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
@@ -15,7 +6,7 @@ const escape = (text: string): string => text.replace(/[&<>"']/g, (char) => `&#$
  * A session's provider as its mark, with its name as the tooltip and the accessible name; a provider with no descriptor as its ID in text; an
  * absent one, as a conversation without a session has, as nothing.
  */
-export function providerMark(provider: string | undefined | null, mark: MarkData | undefined, className = 'provider'): string {
+export function providerMark(provider: string | undefined | null, mark: Omit<ProviderDescriptor, 'id'> | undefined, className = 'provider'): string {
   if (provider === undefined || provider === null || provider === '') {
     return '';
   }
@@ -25,6 +16,10 @@ export function providerMark(provider: string | undefined | null, mark: MarkData
   }
 
   const name = escape(mark.label);
+  const color = mark.color;
+  const style = color && /^#[a-f0-9]{6}$/i.test(color.light) && /^#[a-f0-9]{6}$/i.test(color.dark)
+    ? ` style="--provider-color: light-dark(${color.light}, ${color.dark})"`
+    : '';
 
-  return `<span class="${className}" role="img" title="${name}" aria-label="${name}"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false"><path fill="currentColor" d="${escape(mark.icon)}"/></svg></span>`;
+  return `<span class="${className}" role="img"${style} title="${name}" aria-label="${name}"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false"><path fill="currentColor" d="${escape(mark.icon)}"/></svg></span>`;
 }

@@ -7,7 +7,7 @@ import { SETUP_AT_LIMIT, waitsOnLimit } from '../transitions/limit.js';
 /** The list's groups (PRD R27): Blocked on you, Ready for review, In progress, Unstarted and Done; Snoozed is the list's own. */
 export type Group = 'blocked' | 'review' | 'progress' | 'unstarted' | 'done';
 
-/** The state detail of a `running` Claude session whose turn ended while background tasks run; a count of each kind follows it. */
+/** The state detail of a `running` session whose turn ended while background tasks run; a count of each kind follows it. */
 export const BACKGROUND_DETAIL = 'turn ended with background tasks';
 
 /** Background work a session's turn left running: subagents, shell commands and every other kind of task (mechanics M124). */
@@ -23,25 +23,10 @@ const BACKGROUND_KINDS: readonly [key: keyof BackgroundCounts, word: string][] =
   ['other', 'other task'],
 ];
 
-/**
- * The detail of a turn that ended while background tasks run, from the task types `Stop` lists (`subagent`, `shell`, `code`, `monitor` and
- * others, mechanics M124), such as `turn ended with background tasks: 2 agents, 1 shell`; without tasks, only
- * {@link BACKGROUND_DETAIL}.
- */
-export function backgroundDetail(types: readonly string[]): string {
-  if (types.length === 0) {
-    return BACKGROUND_DETAIL;
-  }
-
-  const counts: BackgroundCounts = { agents: 0, shells: 0, other: 0 };
-
-  for (const type of types) {
-    counts[type === 'subagent' ? 'agents' : type === 'shell' ? 'shells' : 'other']++;
-  }
-
+export function backgroundDetail(counts: BackgroundCounts): string {
   const parts = BACKGROUND_KINDS.filter(([key]) => counts[key] > 0).map(([key, word]) => `${counts[key]} ${word}${counts[key] === 1 ? '' : 's'}`);
 
-  return `${BACKGROUND_DETAIL}: ${parts.join(', ')}`;
+  return parts.length > 0 ? `${BACKGROUND_DETAIL}: ${parts.join(', ')}` : BACKGROUND_DETAIL;
 }
 
 /** The background work of a `running` session whose turn ended with background tasks, all zero when its detail has no counts, else null. */

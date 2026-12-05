@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { providerMark } from '../shell/providerIcons.js';
 import { mount } from '../shell/island.js';
 import { renderHeader } from '../conversation/header.js';
 import { drawSideSwitch, drawTabs } from '../tabs/test/strips.js';
@@ -215,16 +216,12 @@ describe('the label beside an icon', () => {
 });
 
 describe("Claude's provider mark", () => {
-  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) => selector!.includes('[aria-label="Claude"]')).map(([, selector, body]) => [selector!.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^.*@media[^{]*\{/s, '').trim(), body!.trim()]);
-
-  it('keeps the Claude mark orange without a background in both schemes and uses the text colour only on a pressed button', () => {
-    expect(rules).toEqual([
-      [':is(.provider, .provider-option-mark)[aria-label="Claude"]', 'color: #D97757;'],
-      ['[aria-pressed="true"] :is(.provider, .provider-option-mark)[aria-label="Claude"]', 'color: inherit;'],
-      [':is(.provider, .provider-option-mark)[aria-label="Claude"]', 'color: #C96442;'],
-    ]);
-    // Light's darker orange is in the light scheme only; the pressed rule's attribute outranks it there.
-    expect(css).toMatch(/@media \(prefers-color-scheme: light\) \{ :is\(\.provider, \.provider-option-mark\)\[aria-label="Claude"\] \{ color: #C96442; \} \}/);
+  it('uses the declared mark colour except on a pressed button', () => {
+    const host = document.createElement('div');
+    host.innerHTML = providerMark('acme', { label: 'Acme', icon: 'M0 0', color: { light: '#112233', dark: '#aabbcc' } });
+    const property = /:is\(\.provider, \.provider-option-mark\)\[style\] \{ color: var\((--[\w-]+)\); \}/.exec(css)![1]!;
+    expect(host.querySelector('span')!.style.getPropertyValue(property)).toBe('light-dark(#112233, #aabbcc)');
+    expect(css).toContain('[aria-pressed="true"] :is(.provider, .provider-option-mark)[style] { color: inherit; }');
   });
 
   it('keeps the Claude mark\'s colour in a hovered or focused menu row', () => {

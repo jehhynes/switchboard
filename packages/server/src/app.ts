@@ -4,7 +4,7 @@ import type { FSWatcher } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { builtInSource, reportTools, spawnExec, sessionFolderKey, serverBundlePath, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
-import { providerValues, SESSION_ENDED, sessionViewOf, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
+import { providerDescriptor, providerValues, SESSION_ENDED, sessionViewOf, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import type { LogLevel, CodeHost, FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
 import type { Contributions } from './contributions.js';
 import { Activity } from './activity.js';
@@ -612,7 +612,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         status: 200,
         body: {
           defaultProvider: settings.sessions.provider,
-          providers: installed.map(([id, { label, icon }]) => ({ id, label, icon })),
+          providers: installed.map(providerDescriptor),
           models: Object.fromEntries(installed.map(([id], index) => [id, models[index]!.configured])),
           modelChoices: Object.fromEntries(installed.map(([id], index) => [id, models[index]!.choices])),
           ...(installed.length === 0 ? { error: noneInstalled(registered.map(([, { label }]) => label)) } : {}),

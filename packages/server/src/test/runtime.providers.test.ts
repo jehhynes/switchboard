@@ -7,7 +7,7 @@ import type { RosterEntry } from '@switchboard/claude';
 import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CodexConversationAdapter, CodexTerminals } from '@switchboard/codex';
 import type { Json } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
-import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, MESSAGES, parsePlaybook, QUESTION_CARD, sessionViewOf, Store } from '@switchboard/core';
+import { BACKOFF_MS, CLI_MARGIN_MS, CONVERSATION_RETENTION, MESSAGES, parsePlaybook, QUESTION_CARD, sessionViewOf, Store } from '@switchboard/core';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
 import type { ContextResult, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, StopAction, StopFailure, Ticket } from '@switchboard/core';
@@ -770,7 +770,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 
     t.at(RESET + CLI_MARGIN_MS);
     await t.runtime.limits.run();
-    expect(t.typed).toEqual([`${t.id}: ${CONTINUE_TEXT}`]);
+    expect(t.typed).toEqual([`${t.id}: Your usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.`]);
     expect(t.store.sessions.session(t.id)?.rateLimit).toMatchObject({ attempts: 1, attemptedAt: RESET + CLI_MARGIN_MS, nextAt: RESET + CLI_MARGIN_MS + 5 * 60_000 });
     expect(t.logs.filter((line) => line.includes('usage limit'))).toEqual([`session ${t.id} continued after its usage limit, attempt 1`]);
 

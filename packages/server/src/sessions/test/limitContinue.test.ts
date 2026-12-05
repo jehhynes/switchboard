@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { CONTINUE_TEXT } from '@switchboard/core';
 import type { FlowEvent, Session, SessionLimit, Ticket, WorkItem } from '@switchboard/core';
 import { LimitContinue } from '../limitContinue.js';
 import type { LimitContinuePorts } from '../limitContinue.js';
@@ -49,7 +48,7 @@ describe('continuing after a usage limit (architecture.md § Rate limits)', () =
     const c = continuing([session()], { refused: 'The session is busy.' });
 
     await c.limits.run();
-    expect(c.typed.map(({ sessionId, text }) => ({ sessionId, text }))).toEqual([{ sessionId: 's1', text: CONTINUE_TEXT }]);
+    expect(c.typed.map(({ sessionId, text }) => ({ sessionId, text }))).toEqual([{ sessionId: 's1', text: expect.stringContaining('Continue the task you were working on when the limit was reached') }]);
     expect(c.sent).toEqual([{ type: 'limit-attempt', sessionId: 's1', error: 'The session is busy.' }]);
     expect(c.logs).toEqual(['session s1 continued after its usage limit, attempt 1: The session is busy.']);
     expect(c.typed[0]!.guard()).toBeNull();

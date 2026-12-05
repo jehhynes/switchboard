@@ -1,8 +1,8 @@
-import { DEFAULT_SETTINGS, Store } from '@switchboard/core';
+import { Store } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DoneSearch, monthBand, SEARCH_LIMIT, searchWords } from '../doneSearch.js';
 import { doneSince } from '../rows.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from '../../test/providers.js';
 import { buildSnapshot } from '../snapshot.js';
 import type { SnapshotInputs } from '../snapshot.js';
 import { PROVIDERS } from '../../test/helpers.js';

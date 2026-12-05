@@ -1,5 +1,5 @@
 import type { Exec, LogLevel, ProviderDeclaration, ProviderKind, Registry, ReportTool, Session, Source, SourceIcon, SourceSettings, Store } from '@switchboard/core';
-import { artifactsDir, launchOptions, providerValues, registry, RepeatedLog, sessionName, switchboardFolderOf } from '@switchboard/core';
+import { artifactsDir, launchOptions, providerDescriptor, providerValues, registry, RepeatedLog, sessionName, switchboardFolderOf } from '@switchboard/core';
 import { tracker } from './activity.js';
 import type { Activity, Track } from './activity.js';
 import type { Config } from './settings/config.js';
@@ -267,7 +267,7 @@ export class Runtime {
       guarded: this.held.guarded(),
       ...this.hooks.errors(),
       kinds: Object.fromEntries(Object.values(settings.sources).map(({ kind }) => [kind, this.deps.kindInfo?.(kind) ?? { label: kind }])),
-      providers: this.providers.all().map(([id, { label, icon }]) => ({ id, label, icon })),
+      providers: this.providers.all().map(providerDescriptor),
       now: this.deps.now(),
       configDir: this.deps.configDir,
     };

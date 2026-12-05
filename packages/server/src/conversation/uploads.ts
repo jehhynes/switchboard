@@ -14,7 +14,7 @@ const UPLOAD_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 const NAME_CHARS = 80;
 /** The names Switchboard gives attached files and pasted images; cleanup deletes only these. */
 const UPLOADED_NAME = /^(pasted-\d{8}-\d{6}-[0-9a-f]{6}\.(png|jpg|gif|webp)|attached-\d{8}-\d{6}-[0-9a-f]{6}-[A-Za-z0-9._-]+)$/;
-/** Extensions Claude Code reads as a picture, so a file named with one must be a picture it can read. */
+/** File extensions that require a supported image signature. */
 const IMAGE_EXTENSION = /\.(png|jpe?g|gif|webp)$/i;
 
 /** The picture type a file's first bytes show, of those the composer takes (PNG, JPEG, GIF, WebP), as the extension it is written with; null for any other. */
@@ -57,7 +57,7 @@ export function safeName(name: string): string {
 /**
  * Writes a file a web page attached to `dir` under a new name with its time and returns its path. A PNG, JPEG, GIF or WebP picture, known by its
  * first bytes, gets a pasted image's name, as the Conversation view writes one; any other file `attached-<time>-<random>-<its name>`. Refuses an
- * empty file, one larger than 10 MB, one named as a picture that is not one Claude can read, and a folder that is a link or junction, which could
+ * empty file, one larger than 10 MB, one with a picture extension but no supported image signature, and a folder that is a link or junction, which could
  * point the cleanup elsewhere. Deletes the files it and the Conversation view wrote there that are older than a week, and only those.
  */
 export function writeUpload(name: string, bytes: Uint8Array, now: number, dir = UPLOAD_DIR, uid: number | undefined = process.platform === 'win32' ? undefined : process.getuid?.()): { path: string; image: boolean } | { error: string } {

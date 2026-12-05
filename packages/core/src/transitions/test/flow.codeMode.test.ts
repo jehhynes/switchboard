@@ -499,7 +499,7 @@ describe('launchOptions', () => {
   it("takes a task session's playbook mode and model, and the settings' for a setup session or another provider", () => {
     const all = playbooks();
     const own = all.get('dev:question')!;
-    const s = settings({ sessions: { permissionMode: 'auto', model: 'haiku', codex: { ...settings().sessions.codex, permissionMode: 'bypassPermissions', model: 'gpt-5' } } });
+    const s = settings({ sessions: { permissionMode: 'auto', model: 'haiku', codex: { permissionMode: 'bypassPermissions', model: 'gpt-5' } } });
 
     expect(launchOptions(s, own, 'task', providerSettings('claude'))).toEqual({ permissionMode: 'plan', model: 'opus' });
     expect(launchOptions(s, own, 'setup', providerSettings('claude'))).toEqual({ permissionMode: 'auto', model: 'haiku' });

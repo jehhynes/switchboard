@@ -45,7 +45,7 @@ export const PROVIDER_LIST: Route<Record<string, never>, ProviderList> = {
   input: { parse: () => ({ value: {} }) },
   response: objectOf<ProviderList>({
     defaultProvider: stringSchema,
-    providers: arrayOf(objectOf<ProviderDescriptor>({ id: stringSchema, label: stringSchema, icon: stringSchema })),
+    providers: arrayOf(objectOf<ProviderDescriptor>({ id: stringSchema, label: stringSchema, icon: stringSchema, color: absentOr(objectOf({ dark: stringSchema, light: stringSchema })) })),
     models: recordOf(stringSchema),
     modelChoices: recordOf(arrayOf(objectOf<ModelChoice>({ id: stringSchema, label: stringSchema }))),
     error: absentOr(stringSchema),

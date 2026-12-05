@@ -1,8 +1,18 @@
-import type { LiveState } from '@switchboard/core';
+import type { BackgroundCounts, LiveState } from '@switchboard/core';
 import { BACKGROUND_DETAIL, backgroundDetail, NODE_NAME, scriptFolder } from '@switchboard/core';
 import { PERMISSION_PROMPT } from '../view.js';
 
 export { BACKGROUND_DETAIL };
+
+function backgroundTasks(types: string[]): string {
+  const counts: BackgroundCounts = { agents: 0, shells: 0, other: 0 };
+
+  for (const type of types) {
+    counts[type === 'subagent' ? 'agents' : type === 'shell' ? 'shells' : 'other']++;
+  }
+
+  return backgroundDetail(counts);
+}
 
 /** Longest error text a marker keeps. */
 export const ERROR_MESSAGE_LIMIT = 500;
@@ -339,7 +349,7 @@ export function markerState(marker: Marker): { state: LiveState; detail: string 
       return marker.notificationType !== null && WAITING_NOTIFICATIONS.has(marker.notificationType) ? { state: 'waiting', detail: null } : null;
     case 'Stop':
       // A turn that ended while background tasks remain is `running`, but not on a prompt or tool call; the detail counts each kind.
-      return marker.backgroundTasks > 0 ? { state: 'running', detail: backgroundDetail(marker.backgroundTypes) } : { state: 'idle', detail: null };
+      return marker.backgroundTasks > 0 ? { state: 'running', detail: backgroundTasks(marker.backgroundTypes) } : { state: 'idle', detail: null };
     case 'StopFailure':
       return { state: 'failed', detail: [marker.error, marker.errorMessage].filter(Boolean).join(': ') || null };
     default:

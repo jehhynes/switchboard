@@ -19,9 +19,6 @@ export const GIVE_UP_MS = 26 * 3_600_000;
 /** Why a setup session that ended at a usage limit blocks its work item, a wait rather than a failure, which Retry runs again (PRD R111). */
 export const SETUP_AT_LIMIT = 'Setup stopped at a usage limit. Retry it after the reset.';
 
-/** The text the server types to continue a session, Claude Code's own (mechanics M100). */
-export const CONTINUE_TEXT = 'Your usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.';
-
 /** The wait after `attempts` attempts with no reset time to wait for. */
 export function backoff(attempts: number): number {
   return BACKOFF_MS[Math.min(attempts, BACKOFF_MS.length - 1)]!;

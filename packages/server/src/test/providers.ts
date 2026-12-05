@@ -1,3 +1,4 @@
+import { parseSettings } from '@switchboard/core';
 import { claude } from '@switchboard/claude';
 import { codex } from '@switchboard/codex';
 import type { Contributions } from '../contributions.js';
@@ -7,3 +8,7 @@ export const BUILT_IN_PROVIDERS: Contributions['providers'] = [
   ['claude', claude()],
   ['codex', codex()],
 ];
+
+const defaults = parseSettings('{}', BUILT_IN_PROVIDERS);
+if ('errors' in defaults) throw new Error(JSON.stringify(defaults.errors));
+export const DEFAULT_SETTINGS = defaults.settings;

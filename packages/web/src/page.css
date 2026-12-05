@@ -433,13 +433,8 @@ button.picker .picker-text > * { overflow: hidden; text-overflow: ellipsis; whit
 button.picker .picker-session { font-size: 11px; line-height: 13px; font-weight: normal; color: var(--vscode-descriptionForeground); }
 button.picker > .codicon, button.picker > .provider, button.picker > .count, .header > button.icon { flex: none; }
 .provider { flex: none; display: inline-flex; align-items: center; color: var(--vscode-foreground); font-size: 16px; }
-/* Claude's mark in its brand colour, #D97757, on no background of its own: 5.6:1 on 2026 Dark's side bar (#191A1B) and 5.2:1 on its menus (#202122). It keeps
-   that colour on a hovered or focused session dropdown row, as Codex's mark keeps its own (the operator's decision). In light it stays orange, a
-   darker #C96442, 3.7:1 on 2026 Light's side bar, 3.9:1 on its menus and 3.1:1 on the selected row, where #D97757 is 2.5:1 (operator decision
-   2026-11-26). On a pressed button's blue it takes the text colour around it. */
-:is(.provider, .provider-option-mark)[aria-label="Claude"] { color: #D97757; }
-[aria-pressed="true"] :is(.provider, .provider-option-mark)[aria-label="Claude"] { color: inherit; }
-@media (prefers-color-scheme: light) { :is(.provider, .provider-option-mark)[aria-label="Claude"] { color: #C96442; } }
+:is(.provider, .provider-option-mark)[style] { color: var(--provider-color); }
+[aria-pressed="true"] :is(.provider, .provider-option-mark)[style] { color: inherit; }
 button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--vscode-icon-foreground); padding: 3px; border-radius: 4px; cursor: pointer; }
 /* Every icon button in the header, inside a menu's anchor or not, is 26 px square, as Actions is. */
 .header button.icon { justify-content: center; min-width: 26px; height: 26px; }
@@ -717,7 +712,7 @@ button.picker > .codicon-chevron-down { order: 2; }
 .artifact-frame { flex: 1; width: 100%; border: 0; background: #fff; }
 .artifact-doc { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 8px 20px calc(60px + var(--sb-end)); max-width: 900px; width: 100%; box-sizing: border-box; margin: 0 auto; }
 /* The head shows the type's icon before the title and when it changed after it. A file's tab shows what it is as a badge. A Markdown document, a state's and an artifact's or a file's alike (`md-doc`), is
-   typeset as claude-collab's artifact viewer does, in the theme's colours: 15 px text, headings, code, tables and quotes as there. */
+   typeset in the theme's colours. */
 .artifact-head .artifact-title { font-weight: 600; }
 .body.md-doc { font-size: 15px; line-height: 1.55; }
 .body.md-doc p, .body.md-doc ul, .body.md-doc ol { margin: 1em 0; }
@@ -734,7 +729,7 @@ button.picker > .codicon-chevron-down { order: 2; }
 .body.md-doc th { background: var(--vscode-editor-background); }
 .body.md-doc blockquote { margin: 0 0 12px; padding: 2px 14px; border-left: 3px solid var(--vscode-panel-border); background: none; color: var(--vscode-descriptionForeground); }
 
-/* Bullets as in Claude's VS Code extension and GitHub: a disc at the root, then a circle, then a square, in every Markdown surface, whatever list
+/* Markdown bullets: a disc at the root, then a circle, then a square, in every Markdown surface, whatever list
    (such as the conversation's timeline) the Markdown sits in, which would otherwise make its root a browser's second level. */
 .body ul { list-style-type: disc; }
 .body :is(ul, ol) ul { list-style-type: circle; }
@@ -803,7 +798,7 @@ body.artifact-window > .artifact-view { height: 100%; }
 .question-submit { padding: 4px 12px; border: none; border-radius: 4px; background: var(--vscode-button-background); color: var(--vscode-button-foreground); font-weight: 500; cursor: pointer; }
 .question-submit:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* A Codex session's pending question or approval. */
+/* A session's pending question or approval. */
 .request { margin: 8px auto; max-width: calc(var(--chat-width, 940px) - 40px); padding: 8px; border: 1px solid var(--vscode-input-border); border-radius: 8px; background: var(--vscode-input-background); }
 .request-title { display: flex; align-items: center; gap: 6px; font-weight: 500; margin-bottom: 8px; }
 .request-title .codicon { color: var(--vscode-editorWarning-foreground); }
@@ -830,7 +825,7 @@ body.artifact-window > .artifact-view { height: 100%; }
 .composer-sent[hidden] { display: none; }
 .composer-sent .codicon { color: var(--vscode-testing-iconPassed); }
 
-/* The composer, as Claude Code's input: at most 680 px wide and centred, an 8 px radius and a ring in the focus colour. */
+/* The composer: at most 680 px wide and centred, an 8 px radius and a ring in the focus colour. */
 /* The composer's edges line up with the timeline's: the same 900 px at most inside the same 20 px of padding as the conversation's scroller. */
 /* --sb-composer-pad: the composer's side padding, which question cards keep to as well. */
 .main { --sb-composer-pad: 20px; }
@@ -1072,7 +1067,7 @@ a.dialog-button { display: inline-flex; align-items: center; text-decoration: no
   .actions-menu .menu-row, .dialog-choice { min-height: 44px; height: auto; }
 }
 
-/* A prompt a Claude session waits on in its terminal (architecture.md § Web page): the screen's lines as the terminal draws them, then a button per option. */
+/* A prompt a session waits on in its terminal (architecture.md § Web page): the screen's lines as the terminal draws them, then a button per option. */
 .prompt-screen { margin: 6px 0 8px; padding: 8px 10px; max-height: 40vh; overflow: auto; border-radius: 4px; background: var(--vscode-terminal-background, var(--vscode-editor-background)); color: var(--vscode-terminal-foreground, var(--vscode-foreground)); font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; line-height: 1.35; white-space: pre; }
 .prompt-options { display: flex; flex-direction: column; gap: 4px; }
 .prompt-option { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 4px 10px; border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); border-radius: 4px; background: var(--vscode-input-background); color: var(--vscode-foreground); text-align: left; cursor: pointer; }

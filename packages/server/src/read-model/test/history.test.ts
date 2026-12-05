@@ -1,10 +1,10 @@
-import { DEFAULT_SETTINGS, MESSAGES, handle, parsePlaybook, providerValues, reportTools } from '@switchboard/core';
+import { MESSAGES, handle, parsePlaybook, providerValues, reportTools } from '@switchboard/core';
 import type { Change, FlowEvent, LoggedChange, HistoryEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT } from '@switchboard/claude';
 import { describe, expect, it } from 'vitest';
 import { durationText, historyView, outcomeText, sessionOpen, timeText } from '../history.js';
 import type { Entry } from '../history.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from '../../test/providers.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
 

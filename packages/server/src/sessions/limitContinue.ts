@@ -1,5 +1,7 @@
-import { CONTINUE_TEXT, givesUp, waitsOnLimit } from '@switchboard/core';
+import { givesUp, waitsOnLimit } from '@switchboard/core';
 import type { FlowEvent, Observations, Session, SessionLimit, Store } from '@switchboard/core';
+
+const CONTINUE_TEXT = 'Your usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.';
 
 /** The ports continuing sessions after their usage limit use. */
 export interface LimitContinuePorts {

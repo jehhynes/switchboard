@@ -4,11 +4,16 @@ import type { ProviderFields, Session } from '../model.js';
 import type { SessionSettings } from '../settings/settings.js';
 import type { Observations, Reconciled, StartAction, StartResult, StopAction, StopFailure } from './runner.js';
 
-/** A provider as the web page draws it: its ID, its name, and its mark as SVG path data in a 24 by 24 box, drawn in the text colour. */
+/** A provider's mark is SVG path data in a 24 by 24 box. Without theme colours it takes the text colour. */
 export interface ProviderDescriptor {
   id: string;
   label: string;
   icon: string;
+  color?: { light: string; dark: string };
+}
+
+export function providerDescriptor([id, { label, icon, color }]: readonly [string, ProviderDeclaration]): ProviderDescriptor {
+  return { id, label, icon, ...(color && { color }) };
 }
 
 /** A model the New session form's Model list offers: what is sent, and what it shows. */
@@ -52,12 +57,10 @@ export type ProviderValues = Readonly<Record<string, unknown>>;
 
 /** The values of `provider`'s fields in settings.json's `sessions` object, where a key with a dot names a nested object's key. */
 export function providerValues(sessions: SessionSettings, provider: ProviderSettings): ProviderValues {
-  const section = sessions as unknown as Readonly<Record<string, unknown>>;
-
   return Object.fromEntries(
     provider.fields.map((field) => {
       const dot = field.key.indexOf('.');
-      const value = dot === -1 ? section[field.key] : (section[field.key.slice(0, dot)] as Readonly<Record<string, unknown>> | undefined)?.[field.key.slice(dot + 1)];
+      const value = dot === -1 ? sessions[field.key] : (sessions[field.key.slice(0, dot)] as Readonly<Record<string, unknown>> | undefined)?.[field.key.slice(dot + 1)];
 
       return [field.key, value];
     }),
@@ -116,10 +119,7 @@ export interface ProviderSessionView {
 }
 
 /** What the server knows of a provider without running it: enough to check settings.json and draw its settings and sessions. */
-export interface ProviderDeclaration {
-  label: string;
-  /** Its mark: SVG path data in a 24 by 24 box. */
-  icon: string;
+export interface ProviderDeclaration extends Omit<ProviderDescriptor, 'id'> {
   settings: ProviderSettings;
   /** Whether a model name is one of its models, so triage in another provider uses that provider's default model instead (PRD R18). */
   ownsModel(model: string): boolean;

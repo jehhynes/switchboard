@@ -29,6 +29,12 @@ describe('the provider marks', () => {
     expect(read(claude).path).not.toBe(read(codex).path);
   });
 
+  it('uses the light and dark colours supplied with a mark', () => {
+    const mark = { label: 'Acme', icon: 'M0 0', color: { light: '#112233', dark: '#aabbcc' } };
+    expect(providerMark('acme', mark)).toContain('light-dark(#112233, #aabbcc)');
+    expect(providerMark('acme', { ...mark, color: { light: 'red; display:none', dark: '#aabbcc' } })).not.toContain('style=');
+  });
+
   it('falls back to the ID as text for a provider with no descriptor, and to nothing for none, escaping what it draws', () => {
     expect(providerMark('gemini<x>', undefined)).toBe('<span class="provider" title="Session provider">gemini&#60;x&#62;</span>');
     expect(providerMark('acme', { label: 'A<b>', icon: 'M0 0"/>' }, 'provider-option-mark')).toBe('<span class="provider-option-mark" role="img" title="A&#60;b&#62;" aria-label="A&#60;b&#62;"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false"><path fill="currentColor" d="M0 0&#34;/&#62;"/></svg></span>');
