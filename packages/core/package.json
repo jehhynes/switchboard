@@ -13,21 +13,6 @@
       "types": "./dist/time.d.ts",
       "default": "./dist/time.js"
     },
-    "./realPath": {
-      "source": "./src/files/realPath.ts",
-      "types": "./dist/files/realPath.d.ts",
-      "default": "./dist/files/realPath.js"
-    },
-    "./openFile": {
-      "source": "./src/files/openFile.ts",
-      "types": "./dist/files/openFile.d.ts",
-      "default": "./dist/files/openFile.js"
-    },
-    "./byteLimit": {
-      "source": "./src/files/byteLimit.ts",
-      "types": "./dist/files/byteLimit.d.ts",
-      "default": "./dist/files/byteLimit.js"
-    },
     "./answers": {
       "source": "./src/folders/answers.ts",
       "types": "./dist/folders/answers.d.ts",
@@ -181,7 +166,10 @@
     "test": "vitest run --coverage"
   },
   "switchboard": {
-    "testDependencies": ["@switchboard/claude", "@switchboard/codex"]
+    "testDependencies": [
+      "@switchboard/claude",
+      "@switchboard/codex"
+    ]
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

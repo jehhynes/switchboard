@@ -4,8 +4,8 @@ import type { FileHandle } from 'node:fs/promises';
 import type { ServerResponse } from 'node:http';
 import { pipeline } from 'node:stream';
 import type { FileRoute } from '@switchboard/core/route';
-import { openFileSync } from '@switchboard/core/openFile';
-import type { OpenedFd } from '@switchboard/core/openFile';
+import { openFileSync } from '../files/openFile.js';
+import type { OpenedFd } from '../files/openFile.js';
 import { ARTIFACT_CSP } from '../files/artifactFiles.js';
 
 /** A file a file route answers with: its bytes, or a file opened for it, streamed from its start and no further than `size`. */

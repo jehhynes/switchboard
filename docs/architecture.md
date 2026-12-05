@@ -10,7 +10,7 @@ npm workspaces, TypeScript strict and Node ≥ 22.13, following Ground Control's
 
 | Package | Responsibility | Depends on |
 |---|---|---|
-| `packages/core` | Domain types, source and runner interfaces, store, playbook loader and renderer, flow rules, and the real-path, open-handle and byte-limit file primitives that the server's file policies and the artifact folders share | — |
+| `packages/core` | Domain types, source and runner interfaces, store, playbook loader and renderer, flow rules | — |
 | `packages/claude` | Claude Code runner, classifier, [Code Mode sessions](#code-mode-sessions) and Claude's conversation adapter: its transcript, screen and guarded input mechanics ([Conversation](#conversation)) | core, conversation, protocol, the holder client |
 | `packages/codex` | Codex runner, classifier, run records and hooks ([Codex runner](#codex-runner)) | core, conversation, protocol, the holder client |
 | `packages/holder` | The [terminal holder](#terminal-holder): its host, client, attach client and protocol. The client imports no native module; the host is installed per build in the Switchboard folder with its native terminal dependency | core's lock check (`@switchboard/core/answers`) |
@@ -18,7 +18,7 @@ npm workspaces, TypeScript strict and Node ≥ 22.13, following Ground Control's
 | `packages/github`, `packages/zoho` | The built-in GitHub and Zoho Desk sources | core |
 | `packages/protocol` | The wire types of the conversation API and the web page's routes, and the declarations of the page stream's events with their payload schemas ([Conversation API](#conversation-api)) | core |
 | `packages/web` | The web page's front end and theme, served by the server ([Web page](#web-page)) | protocol; browser-safe core and conversation modules |
-| `packages/server` | The server: polling, flow execution, the loopback HTTP/SSE server, session reports, supervision of the terminal holder, page scopes, the conversation service and the web page's routes | core, the runners, conversation, protocol, web and holder |
+| `packages/server` | The server: polling, flow execution, the loopback HTTP/SSE server, session reports, supervision of the terminal holder, page scopes, the conversation service and the web page's routes, with the real-path, open-handle and byte-limit file primitives its file policies share (`packages/server/src/files`) | core, the runners, conversation, protocol, web and holder |
 | `apps/server` | The server's composition root and commands, bundled as one file, and the standalone build of everything `server.js install` installs | server, source, code-host and provider implementations, holder; the web page's and the browser extension's builds |
 | `extensions/chrome` | The [browser extension](#browser-extension) for GitHub project boards, embedded link tabs and the web page's Switchboard tab group | browser-safe core modules, the server's extension port |
 | `extensions/firefox` | The Firefox build of `extensions/chrome`, from the same source | `extensions/chrome` |

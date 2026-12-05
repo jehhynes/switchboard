@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
 import { ARTIFACT_SEGMENT, artifactType } from '../conversation/artifacts.js';
-import { realInsideSync } from '@switchboard/core/realPath';
+import { realInsideSync } from './realPath.js';
 
 
 /** An artifact's file, or a file an artifact uses: `<owner>/<file>` or deeper, each segment an `ARTIFACT_SEGMENT`. */

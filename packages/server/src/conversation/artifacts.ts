@@ -1,5 +1,5 @@
 import type { LogLevel } from '@switchboard/core';
-import { realInsideSync } from '@switchboard/core/realPath';
+import { realInsideSync } from '../files/realPath.js';
 import { readdirSync, readFileSync, realpathSync, statSync, watch } from 'node:fs';
 import type { Dirent, FSWatcher } from 'node:fs';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';

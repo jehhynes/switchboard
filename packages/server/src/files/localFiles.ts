@@ -4,10 +4,10 @@ import type { FileHandle } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { looksBinary, rawMime } from '../changes/changes.js';
-import { readLimited } from '@switchboard/core/byteLimit';
+import { readLimited } from './byteLimit.js';
 import type { LocalFileView } from '@switchboard/core/fileRoutes';
-import { openFile } from '@switchboard/core/openFile';
-import { realPath, under } from '@switchboard/core/realPath';
+import { openFile } from './openFile.js';
+import { realPath, under } from './realPath.js';
 
 /** The most bytes of a text, code or Markdown file the page is sent. */
 export const LOCAL_TEXT_MAX_BYTES = 4 * 1024 * 1024;

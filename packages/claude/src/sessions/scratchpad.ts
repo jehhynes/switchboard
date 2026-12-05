@@ -1,12 +1,16 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import type { Session } from '@switchboard/core';
-import { realPath } from '@switchboard/core/realPath';
 
 /** Claude Code's temporary folder name on each platform. */
 export function claudeTempName(platform: NodeJS.Platform = process.platform, uid: number | undefined = process.getuid?.()): string {
   return platform === 'win32' || uid === undefined ? 'claude' : `claude-${uid}`;
+}
+
+/** The real path of `path`, or null when it does not exist. */
+function realPath(path: string): Promise<string | null> {
+  return realpath(path).catch(() => null);
 }
 
 /** Scratchpads of this session's current and retired native IDs, without following links outside that layout. */
