@@ -1,6 +1,16 @@
-import type { WorkItem } from '../model.js';
-import type { Provider } from '../settings/settings.js';
+import type { Session, SessionKind, Ticket, WorkItem } from '../model.js';
+import type { Playbook } from '../settings/playbook.js';
+import type { PermissionMode, Provider, Settings } from '../settings/settings.js';
+import type { ProviderInstructions, ProviderSettings, SessionLaunch } from '../providers/provider.js';
+import type { Registry } from '../registry.js';
+import type { ReportTool } from '../reports/reports.js';
+import { isRootPattern, repoOf, ticketRoot } from '../git/repo.js';
+import { renderTaskPrompt, sessionContract, sessionPrompt } from '../settings/template.js';
 import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from './starts.js';
+import { HOLDER_STOPPED } from './observation.js';
+import { launchOptions, sessionReports, templateValues } from './sessionStart.js';
+import { endHeldSessions, fail, setStatus } from './statusStore.js';
+import type { StatusContext, StatusStore, StopSession } from './statusStore.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 
@@ -36,4 +46,203 @@ export function queuedItem(store: QueueStore, item: WorkItem, provider: Provider
 /** The queue's records for the scheduler; `providerOf` names the provider a work item's next session starts in. */
 export function startRecords(store: QueueStore, concurrency: number, providerOf: (item: WorkItem) => Provider): StartRecords {
   return { ...queueRecords(store, concurrency), queued: store.work.workItemsWithStatus('queued').map((item) => queuedItem(store, item, providerOf(item))) };
+}
+
+/** A session's start, with its provider's choices for it (ProviderKind.prepare). */
+export type StartSession = {
+  type: 'start-session';
+  sessionId: string;
+  workItemId: number;
+  kind: SessionKind;
+  /** The runner that starts it (PRD R22). */
+  provider: Provider;
+  cwd: string;
+  /** The repository whose clone `cwd` must be, when a `{name}` pattern resolved it; the server refuses a folder that is not a checkout. */
+  clone?: string;
+  /** The first message. */
+  prompt: string;
+  /** The report contract, appended to the system prompt. */
+  contract: string;
+  name: string;
+  permissionMode: PermissionMode;
+  model: string | null;
+} & SessionLaunch;
+
+/** The settings and provider choices a session's start reads. */
+export interface StartConfig {
+  settings: Settings;
+  playbooks: ReadonlyMap<string, Playbook>;
+  /** The report command prefix, `<sessions.nodePath> "<Switchboard folder>/server.js" report`. */
+  report: string;
+  /** The report tools, which decide the reports a session offers and apply those with a transition. */
+  reports: Registry<ReportTool>;
+  newSessionId(): string;
+  /** The choices of `provider` for a new session of it, such as IDs a restarted server finds it by (ProviderKind.prepare); none for an unknown one. */
+  prepare(provider: Provider): SessionLaunch;
+  /** The settings `provider` declares, which give a new session's permission mode and model; none for an unknown one. */
+  providerSettings(provider: Provider): ProviderSettings | undefined;
+  /** What sessions of `provider` are told about asking the operator; none for an unknown one. */
+  instructions(provider: Provider): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined;
+}
+
+/** What a start reads besides the store, and where it adds its start and the releases it causes. */
+export interface StartContext extends StartConfig, StatusContext {
+  actions: { push(action: StartSession | StopSession): void };
+}
+
+/** What a start reads and writes. */
+export interface StartStore extends StatusStore {
+  work: StatusStore['work'] & Pick<WorkQueries, 'worktreeFor' | 'reposBySource' | 'triagesFor'>;
+  sessions: StatusStore['sessions'] & Pick<SessionQueries, 'insertSession'>;
+}
+
+/** The name a session starts with, which a Code Mode session's holder label also carries. */
+export function sessionName(kind: SessionKind, item: Pick<WorkItem, 'playbook'>, ticket: Pick<Ticket, 'source' | 'sourceKey'>): string {
+  return `switchboard · ${kind === 'task' ? (item.playbook ?? 'ad-hoc') : kind} · ${ticket.source} ${ticket.sourceKey}`;
+}
+
+/** Whether a session ended at its start, refused before its first message was taken, rather than after it ran (`sessionStartFailed`). */
+function startFailed(session: Session): boolean {
+  return session.outcome === 'failed' && session.outcomeDetail !== HOLDER_STOPPED;
+}
+
+/**
+ * Starts the work item's setup or task session. The task after a setup session takes the setup session's slot (PRD R38). `fresh`, from New
+ * session in this work item… (`itemSession`), starts a task session with the operator's message as its prompt in that provider instead, never a setup.
+ * Returns the session's ID, or null when the work item failed instead.
+ */
+export function startSession(store: StartStore, context: StartContext, item: WorkItem, fresh: { prompt: string; provider: Provider } | null = null): string | null {
+  const { now, settings } = context;
+  const ticket = store.work.ticket(item.ticketId)!;
+  const source = settings.sources[ticket.source];
+  const sessions = settings.sessions;
+  const playbook = item.playbook === null ? null : (context.playbooks.get(item.playbook) ?? null);
+
+  if (item.playbook !== null && playbook === null) {
+    fail(store, now, item.id, `Playbook ${item.playbook} is not loaded.`);
+    return null;
+  }
+
+  if (playbook !== null && playbook.kind !== 'task') {
+    fail(store, now, item.id, `${playbook.name} is not a task playbook.`);
+    return null;
+  }
+
+  const worktree = store.work.worktreeFor(ticket.id);
+  const resolved = ticketRoot(settings, ticket, store.work.reposBySource());
+  const repoRoot = 'root' in resolved ? resolved.root : '';
+  // A start after Approve runs the approved prompt, as does every later one (PRD R31).
+  const approval = store.work.approval(item.id);
+  const approved = approval !== null;
+  const kind: SessionKind = fresh === null && !approved && playbook?.requiresWorktree === true && worktree === null ? 'setup' : 'task';
+  const cwd = playbook?.workdir === 'repoRoot' ? repoRoot : (worktree?.path ?? repoRoot);
+
+  // A linked worktree does not lift a refusal: the root's repository may be ambiguous or not the ticket's.
+  if (cwd === '' || 'error' in resolved) {
+    fail(store, now, item.id, 'error' in resolved ? resolved.error : `sources.${ticket.source}.repoRoot is not set.`);
+    return null;
+  }
+
+  const id = context.newSessionId();
+  const values = templateValues(ticket, repoOf(settings, ticket), store.work.triagesFor(item.id).filter((entry) => entry.playbook !== null).at(-1)?.context ?? '', context.report);
+  const interactive = item.interactive === true;
+  let prompt: string;
+
+  if (fresh !== null) {
+    prompt = fresh.prompt;
+  } else if (kind === 'setup') {
+    const template = source?.setupPrompt ?? '';
+
+    if (template === '') {
+      fail(store, now, item.id, `sources.${ticket.source}.setupPrompt is not set.`);
+      return null;
+    }
+
+    const rendered = renderTaskPrompt(template, values);
+
+    if ('error' in rendered) {
+      fail(store, now, item.id, `sources.${ticket.source}.setupPrompt: ${rendered.error}`);
+      return null;
+    }
+
+    prompt = rendered.text;
+  } else if (approval !== null) {
+    prompt = approval.prompt;
+  } else if (playbook === null) {
+    // A conversation's first message starts only its first session that takes it: a retry after a failed start sends it again, one after a
+    // session ran opens an empty conversation.
+    prompt = interactive && store.sessions.sessionsFor(item.id).some((one) => !startFailed(one)) ? '' : (item.taskPrompt ?? '');
+  } else {
+    const rendered = renderTaskPrompt(playbook.template, values);
+
+    if ('error' in rendered) {
+      fail(store, now, item.id, `Playbook ${playbook.name}: ${rendered.error}`);
+      return null;
+    }
+
+    prompt = rendered.text;
+  }
+
+  // A playbook runs its sessions in its own provider, else sessions.provider, the one its permission mode and model were checked against
+  // (playbook.ts); an explicit choice applies only while the work item has no playbook, through queued starts and retries.
+  const provider = fresh?.provider ?? (playbook === null ? (item.provider ?? sessions.provider) : (playbook.provider ?? sessions.provider));
+  const instructions = context.instructions(provider);
+  // A playbook's permission mode and model were checked against its own provider, so a new session in another takes the sessions' own.
+  const launchPlaybook = fresh !== null && provider !== (playbook?.provider ?? sessions.provider) ? null : playbook;
+  const reports = sessionReports(context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !interactive || (report !== 'done' && report !== 'approval'));
+  // Stored before the start, so a server restarted during it finds the session.
+  const launch = context.prepare(provider);
+  // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it (PRD R77).
+  const guided = kind === 'task' && !approved && fresh === null;
+  const full = sessionPrompt(prompt, id, guided ? item.guidance : null);
+
+  if (kind === 'task' && playbook !== null && fresh === null) {
+    store.work.updateWorkItem(item.id, { taskPrompt: full });
+  }
+
+  store.sessions.insertSession({
+    id,
+    workItemId: item.id,
+    kind,
+    provider,
+    nativeSessionId: launch.nativeSessionId ?? null,
+    shortId: null,
+    cwd,
+    state: 'starting',
+    stateAt: now,
+    turnAt: now,
+    stateDetail: null,
+    outcome: null,
+    outcomeDetail: null,
+    startedAt: now,
+    endedAt: null,
+    released: false,
+    releasing: false,
+    question: null,
+    reports,
+    retiredIds: [],
+    ...launch.fields,
+    launchId: launch.launchId ?? null,
+    promptless: interactive && prompt === '',
+  });
+  setStatus(store, now, item.id, { status: kind === 'task' ? 'running' : 'setup', queuedAt: null, error: null });
+  // An older app-server thread leaves its subscription (PRD R39); an older held Code Mode session keeps running (PRD R95).
+  endHeldSessions(store, context, item.id);
+  context.actions.push({
+    type: 'start-session',
+    sessionId: id,
+    workItemId: item.id,
+    kind,
+    provider,
+    cwd,
+    ...(ticket.repoRoot === '' && cwd === repoRoot && isRootPattern(source?.repoRoot ?? '') ? { clone: repoOf(settings, ticket) } : {}),
+    prompt: full,
+    contract: sessionContract(id, context.report, reports, instructions?.ask ?? null, context.reports),
+    name: interactive ? '' : sessionName(kind, item, ticket),
+    ...launchOptions(settings, launchPlaybook, kind, context.providerSettings(provider)),
+    ...(playbook === null && item.model != null ? { model: item.model } : {}),
+    ...launch,
+  });
+
+  return id;
 }

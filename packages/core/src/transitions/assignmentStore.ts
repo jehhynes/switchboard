@@ -5,14 +5,33 @@ import type { FactLog } from './historyLine.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
+import { markDone } from './statusStore.js';
+import type { StatusContext } from './statusStore.js';
 
-/** What the assignment transitions read and write: the work queries, a work item's sessions, its deletion with its activity, and History's facts. */
+/**
+ * What the assignment transitions read and write: the work queries, a work item's sessions, its deletion with its activity, and History's facts;
+ * a departing work item's done status reads its approval and ends its done check.
+ */
 export interface AssignmentStore extends FactLog<AssignmentFact> {
   work: Pick<
     WorkQueries,
-    'ticket' | 'findTicket' | 'currentTickets' | 'insertTicket' | 'updateTicket' | 'workItemsForTicket' | 'insertWorkItem' | 'updateWorkItem' | 'poolTriages' | 'runningTriages' | 'updateTriage' | 'deleteTriage'
+    | 'ticket'
+    | 'findTicket'
+    | 'currentTickets'
+    | 'insertTicket'
+    | 'updateTicket'
+    | 'workItem'
+    | 'workItemsForTicket'
+    | 'insertWorkItem'
+    | 'updateWorkItem'
+    | 'approval'
+    | 'setApprovalState'
+    | 'poolTriages'
+    | 'runningTriages'
+    | 'updateTriage'
+    | 'deleteTriage'
   >;
-  sessions: Pick<SessionQueries, 'sessionsFor' | 'doneCheck'>;
+  sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession' | 'doneCheck' | 'endDoneCheck'>;
   /** Deletes a work item with its sessions and activity, so History does not show it (PRD R10). */
   deleteWorkItem(id: number): void;
 }
@@ -20,9 +39,10 @@ export interface AssignmentStore extends FactLog<AssignmentFact> {
 /**
  * Loads the poll's records, runs it, and writes its changes in order: the released handled assignments, the fact, then each ticket write with
  * the arrival or departure it names, each reading what the writes before it stored, so a ticket the source lists twice ends as its last entry
- * says. `done` makes a departing work item done as unassigned, which the flow owns because it ends the work item's held sessions too.
+ * says. A departing work item made done ends its held sessions, whose releases go to `context.actions`.
  */
-export function applyPoll(store: AssignmentStore, event: PollEvent, now: number, done: (workItemId: number) => void): void {
+export function applyPoll(store: AssignmentStore, event: PollEvent, context: StatusContext): void {
+  const { now } = context;
   const { changes, fact } = poll({ tickets: pollTickets(store, event) }, event, now);
 
   for (const { ticketId } of changes.released) {
@@ -64,7 +84,7 @@ export function applyPoll(store: AssignmentStore, event: PollEvent, now: number,
     if (write.assignment === 'arrived') {
       applyArrival(store, id, now);
     } else if (write.assignment === 'departed') {
-      applyDeparture(store, id, now, done);
+      applyDeparture(store, id, context);
     }
   }
 }
@@ -103,7 +123,7 @@ export function applyArrival(store: AssignmentStore, ticketId: number, now: numb
   }
 }
 
-function applyDeparture(store: AssignmentStore, ticketId: number, now: number, done: (workItemId: number) => void): void {
+function applyDeparture(store: AssignmentStore, ticketId: number, context: StatusContext): void {
   const running = new Set(store.work.runningTriages().map((triage) => triage.workItemId));
   const items: DepartingItem[] = store.work
     .workItemsForTicket(ticketId)
@@ -118,9 +138,9 @@ function applyDeparture(store: AssignmentStore, ticketId: number, now: number, d
     if (change === 'delete') {
       store.deleteWorkItem(id);
     } else if (change === 'unassign') {
-      store.work.updateWorkItem(id, { unassignedAt: now });
+      store.work.updateWorkItem(id, { unassignedAt: context.now });
     } else {
-      done(id);
+      markDone(store, context, id, 'unassigned', null);
     }
   }
 }

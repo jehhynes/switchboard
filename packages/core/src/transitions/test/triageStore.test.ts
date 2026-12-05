@@ -6,14 +6,15 @@ import type { AssignmentStore } from '../assignmentStore.js';
 import type { Session, Ticket, WorkItem } from '../../model.js';
 import type { PolledTicket } from '../../sources/source.js';
 import { Store } from '../../db/store.js';
-import type { TriagedStatus, TriageFact } from '../triage.js';
+import { NOTHING_NEW } from '../triage.js';
+import type { TriageFact } from '../triage.js';
 import { applyTriageEnd, applyTriageStart } from '../triageStore.js';
 import type { TriageConfig, TriageStore } from '../triageStore.js';
 import type { WorkQueries } from '../../db/work.js';
 import { playbooks, settings } from './flowHarness.js';
 import { migrated } from '../../db/test/migrated.js';
 
-// The appliers run against an in-memory store; the Flow's callbacks are recorded here.
+// The appliers run against an in-memory store.
 
 const NOW = 1_000_000_000;
 
@@ -51,84 +52,103 @@ function itemsOf(store: Store, key: string): WorkItem[] {
   return store.work.workItemsForTicket(ticketOf(store, key).id);
 }
 
-function session(id: string, workItemId: number, state: 'running' | 'ended'): Session {
-  return { id, workItemId, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/w', state, stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: state === 'ended' ? 0 : null, released: false, releasing: false, question: null, reports: [], retiredIds: [] };
+/** A poll's context at `now`; no work item departs in these polls, so nothing stops. */
+function at(now: number) {
+  return { now, stopTarget: () => null, actions: { push: () => expect.unreachable('No session stops.') } };
 }
 
 describe('applyTriageStart and applyTriageEnd (PRD R10, R27, R34)', () => {
   const config: TriageConfig = { playbooks: playbooks(), sources: settings().sources, triage: settings().triage };
 
-  /** A triaging work item on ticket 1 with its triage started, and a status callback that records what the store held at each call. */
+  /** A triaging work item on ticket 1 with its triage started. */
   function triaging() {
     const records = open();
-    const calls: { id: number; status: TriagedStatus; playbook: string | null; triageEndedAt: (number | null)[] }[] = [];
-    const status = (id: number, next: TriagedStatus) =>
-      calls.push({ id, status: next, playbook: records.store.work.workItem(id)!.playbook, triageEndedAt: records.store.work.triagesFor(id).map((triage) => triage.endedAt) });
 
-    applyPoll(records.applier, pollOf([listed('1', 'assigned')]), NOW, () => {});
+    applyPoll(records.applier, pollOf([listed('1', 'assigned')]), at(NOW));
     const item = itemsOf(records.store, '1')[0]!;
-    const action = applyTriageStart(records.applier, config, ticketOf(records.store, '1'), item, NOW, status)!;
+    const action = applyTriageStart(records.applier, config, ticketOf(records.store, '1'), item, NOW)!;
 
-    return { ...records, item, triageId: action.triageId, calls, status };
+    return { ...records, item, triageId: action.triageId };
   }
 
   const failed = (triageId: number) => ({ type: 'triage-failed', triageId, error: 'The classifier timed out.', context: null }) as const;
 
-  it('writes the result and the playbook before calling status, which queues the work item when its playbook starts by itself', () => {
-    const { applier, item, triageId, calls, status, facts } = triaging();
+  it('writes the result and the playbook before the status, which queues the work item when its playbook starts by itself (PRD R15, R27)', () => {
+    const { store, applier, item, triageId, facts } = triaging();
+    const writes: string[] = [];
+    const work = new Proxy(store.work, {
+      get: (target, key: keyof WorkQueries) => {
+        const query = (target[key] as (...args: unknown[]) => unknown).bind(target);
 
-    applyTriageEnd(applier, config, { type: 'triage-succeeded', triageId, context: 'The context.', playbook: 'dev:develop', immediacy: null, severity: null, model: 'haiku' }, NOW + 1, status);
+        return key === 'updateTriage' || key === 'updateWorkItem' ? (...args: unknown[]) => (writes.push(`${key} ${Object.keys(args[1] as object).includes('status') ? 'status' : 'fields'}`), query(...args)) : query;
+      },
+    });
 
-    expect(calls).toEqual([{ id: item.id, status: { status: 'queued' }, playbook: 'dev:develop', triageEndedAt: [NOW + 1] }]);
+    applyTriageEnd({ ...applier, work }, config, { type: 'triage-succeeded', triageId, context: 'The context.', playbook: 'dev:develop', immediacy: null, severity: null, model: 'haiku' }, NOW + 1);
+
+    expect(writes).toEqual(['updateTriage fields', 'updateWorkItem fields', 'updateWorkItem status']);
+    expect(store.work.workItem(item.id)).toMatchObject({ status: 'queued', queuedAt: NOW + 1, statusAt: NOW + 1, playbook: 'dev:develop', error: null });
+    expect(store.work.triagesFor(item.id).map((triage) => triage.endedAt)).toEqual([NOW + 1]);
     expect(facts).toEqual([expect.objectContaining({ type: 'triaged', playbook: 'dev:develop' })]);
   });
 
-  it('calls status with the failure once, and writes nothing for the same failure arriving again', () => {
-    const { applier, item, triageId, calls, status, facts } = triaging();
+  it('leaves a work item whose playbook waits for Start unstarted, and one whose triage found nothing new unstarted with why (PRD R15, R80)', () => {
+    const waits = triaging();
 
-    applyTriageEnd(applier, config, failed(triageId), NOW + 1, status);
-    applyTriageEnd(applier, config, failed(triageId), NOW + 2, status);
+    applyTriageEnd(waits.applier, config, { type: 'triage-succeeded', triageId: waits.triageId, context: '', playbook: 'dev:question', immediacy: null, severity: null, model: null }, NOW + 1);
 
-    expect(calls).toEqual([{ id: item.id, status: { status: 'failed', error: 'The classifier timed out.' }, playbook: null, triageEndedAt: [NOW + 1] }]);
+    expect(waits.store.work.workItem(waits.item.id)).toMatchObject({ status: 'unstarted', statusAt: NOW + 1, error: null, queuedAt: null });
+
+    const stale = triaging();
+
+    applyTriageEnd(stale.applier, config, { type: 'triage-succeeded', triageId: stale.triageId, context: '', playbook: 'dev:develop', immediacy: null, severity: null, model: null, stale: true }, NOW + 1);
+
+    expect(stale.store.work.workItem(stale.item.id)).toMatchObject({ status: 'unstarted', error: NOTHING_NEW });
+  });
+
+  it('fails the work item once with the failure, and writes nothing for the same failure arriving again', () => {
+    const { store, applier, item, triageId, facts } = triaging();
+
+    applyTriageEnd(applier, config, failed(triageId), NOW + 1);
+    applyTriageEnd(applier, config, failed(triageId), NOW + 2);
+
+    expect(store.work.workItem(item.id)).toMatchObject({ status: 'failed', error: 'The classifier timed out.', statusAt: NOW + 1, playbook: null });
+    expect(store.work.triagesFor(item.id).map((triage) => triage.endedAt)).toEqual([NOW + 1]);
     expect(facts).toEqual([{ type: 'triage-failed', error: 'The classifier timed out.' }]);
   });
 
-  it('deletes a work item whose ticket left during its triage before a session, without calling status (PRD R10)', () => {
-    const { store, applier, item, triageId, calls, status } = triaging();
+  it('deletes a work item whose ticket left during its triage before a session (PRD R10)', () => {
+    const { store, applier, item, triageId } = triaging();
 
     store.work.updateWorkItem(item.id, { unassignedAt: NOW });
-    applyTriageEnd(applier, config, { type: 'triage-succeeded', triageId, context: '', playbook: 'dev:develop', immediacy: null, severity: null, model: 'haiku' }, NOW + 1, status);
+    applyTriageEnd(applier, config, { type: 'triage-succeeded', triageId, context: '', playbook: 'dev:develop', immediacy: null, severity: null, model: 'haiku' }, NOW + 1);
 
     expect(store.work.workItem(item.id)).toBeNull();
-    expect(calls).toEqual([]);
   });
 
-  it('stores a triage that cannot start before calling status with its failure (PRD R34)', () => {
+  it('stores a triage that cannot start and fails its work item with the same error (PRD R34)', () => {
     const { store, applier } = open();
-    const calls: { status: TriagedStatus; stored: (string | null)[] }[] = [];
 
-    applyPoll(applier, pollOf([listed('1', 'assigned')]), NOW, () => {});
+    applyPoll(applier, pollOf([listed('1', 'assigned')]), at(NOW));
     const item = itemsOf(store, '1')[0]!;
-    const action = applyTriageStart(applier, { ...config, playbooks: playbooks(['dev:develop']) }, ticketOf(store, '1'), item, NOW, (id, next) =>
-      calls.push({ status: next, stored: store.work.triagesFor(id).map((triage) => triage.error) }),
-    );
+    const action = applyTriageStart(applier, { ...config, playbooks: playbooks(['dev:develop']) }, ticketOf(store, '1'), item, NOW);
+    const [triage] = store.work.triagesFor(item.id);
 
     expect(action).toBeNull();
-    expect(calls).toEqual([{ status: { status: 'failed', error: expect.stringContaining('triage:github') }, stored: [expect.stringContaining('triage:github')] }]);
+    expect(triage?.error).toContain('triage:github');
+    expect(store.work.workItem(item.id)).toMatchObject({ status: 'failed', error: triage!.error, statusAt: NOW });
   });
 
   it("names a triage's missing work item or ticket as an invariant error", () => {
     const triaged = triaging();
 
-    expect(() => applyTriageEnd(missing(triaged.applier, triaged.store, 'workItem'), config, failed(triaged.triageId), NOW + 1, triaged.status)).toThrow(
-      `Work item ${triaged.item.id} of triage ${triaged.triageId} is missing.`,
-    );
+    expect(() => applyTriageEnd(missing(triaged.applier, triaged.store, 'workItem'), config, failed(triaged.triageId), NOW + 1)).toThrow(`Work item ${triaged.item.id} of triage ${triaged.triageId} is missing.`);
 
     const { store, applier } = open();
-    applyPoll(applier, pollOf([listed('1', 'pool')]), NOW, () => {});
+    applyPoll(applier, pollOf([listed('1', 'pool')]), at(NOW));
     const ticket = ticketOf(store, '1');
-    const pool = applyTriageStart(applier, config, ticket, null, NOW, () => {})!;
+    const pool = applyTriageStart(applier, config, ticket, null, NOW)!;
 
-    expect(() => applyTriageEnd(missing(applier, store, 'ticket'), config, failed(pool.triageId), NOW + 1, () => {})).toThrow(`Ticket ${ticket.id} of triage ${pool.triageId} is missing.`);
+    expect(() => applyTriageEnd(missing(applier, store, 'ticket'), config, failed(pool.triageId), NOW + 1)).toThrow(`Ticket ${ticket.id} of triage ${pool.triageId} is missing.`);
   });
 });

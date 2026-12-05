@@ -124,7 +124,7 @@ export interface ReportChanges {
   doneCheck?: string;
   /** The session whose done report, awaiting its recheck, the report replaces, so the recheck settles nothing (PRD R10). */
   doneCheckDropped?: string;
-  /** The work item a done report makes done, which the flow writes because it also ends the work item's held sessions. */
+  /** The work item a done report makes done, which the status write makes done after the report's other changes, ending its held sessions. */
   done?: number;
   /** The work item's approval, which replaces an earlier one (PRD R23). */
   approval?: Approval;

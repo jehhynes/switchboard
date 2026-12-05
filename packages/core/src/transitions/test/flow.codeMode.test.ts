@@ -173,6 +173,25 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
     expect(h.store.sessions.session(first)).toMatchObject({ state: 'idle', releasing: true, released: false });
   });
 
+  it("asks to release an older held session whose turn ended when a newer session's done report makes the work item done (PRD R10, R39)", () => {
+    const h = new Harness();
+    const first = heldTask(h);
+
+    h.report(first, { kind: 'approval', prompt: '/publish 7', summary: 'Post the answer', report: null });
+    h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null });
+
+    const second = held(h, h.act({ type: 'approve', workItemId: 1 })[1], 'launch-2');
+
+    // The first release failed, so the first session is still held and idle.
+    h.act({ type: 'stop-failed', sessionId: first, reason: 'release', message: 'The terminal holder did not answer.', shortId: `${first}-short` });
+    expect(h.store.sessions.session(first)).toMatchObject({ state: 'idle', releasing: false, released: false });
+
+    expect(h.report(second, { kind: 'done' })).toEqual({ actions: [release(first)], refused: null });
+    expect(h.item(1)).toMatchObject({ status: 'done', doneReason: 'session' });
+    expect(h.store.sessions.session(first)).toMatchObject({ releasing: true, released: false });
+    expect(h.store.sessions.session(second)).toMatchObject({ state: 'running', outcome: 'done', releasing: false });
+  });
+
   it('leaves an idle-limit end that waits for a terminal to its provider when a new turn starts, asking for no second end at its next turn end', () => {
     const h = new Harness();
     const id = heldTask(h);

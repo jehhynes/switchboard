@@ -1,4 +1,5 @@
-import type { FlowAction, StopReason } from '../transitions/flow.js';
+import type { FlowAction } from '../transitions/flow.js';
+import type { StopReason } from '../transitions/statusStore.js';
 import type { IdentityChange, LiveState, ObservedSession } from '../transitions/observation.js';
 import type { Session } from '../model.js';
 import type { PermissionMode } from '../settings/settings.js';

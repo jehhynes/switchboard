@@ -9,13 +9,14 @@ import type { Settings } from '../settings/settings.js';
 import { handledWork, startTriage, triageCancelled, triageFailed, triageSucceeded } from './triage.js';
 import type { Attempt, EndChanges, HandledWork, TriageAction, TriagedItem, TriagedStatus, TriageEvent, TriageFact } from './triage.js';
 import type { WorkQueries } from '../db/work.js';
+import { fail, queue, setStatus } from './statusStore.js';
 
 /**
  * What the triage transitions read and write: the work queries, a work item's sessions, the ticket's handled assignments, a work item's
  * deletion with its activity, and History's facts.
  */
 export interface TriageStore extends FactLog<TriageFact> {
-  work: Pick<WorkQueries, 'ticket' | 'triage' | 'workItem' | 'workItemsForTicket' | 'insertTriage' | 'updateTriage' | 'deleteTriage' | 'addLink' | 'updateWorkItem'>;
+  work: Pick<WorkQueries, 'ticket' | 'triage' | 'workItem' | 'workItemsForTicket' | 'insertTriage' | 'updateTriage' | 'deleteTriage' | 'addLink' | 'updateWorkItem' | 'setApprovalState'>;
   sessions: Pick<SessionQueries, 'sessionsFor'>;
   handled: Pick<HandledAssignmentQueries, 'registrations'>;
   /** Deletes a work item with its triages, sessions and activity, so History does not show it (PRD R10). */
@@ -29,11 +30,8 @@ export interface TriageConfig {
   triage: Pick<Settings['triage'], 'model' | 'timeoutSeconds'>;
 }
 
-/** Sets a work item's status after its triage; the flow owns status changes, which keep its clocks true (PRD R27). */
-export type StatusWrite = (workItemId: number, status: TriagedStatus) => void;
-
 /** Starts an attempt and returns the effect that runs it, or fails the work item and returns null when the attempt cannot run (PRD R34). */
-export function applyTriageStart(store: TriageStore, config: TriageConfig, ticket: Ticket, item: WorkItem | null, now: number, status: StatusWrite): TriageAction | null {
+export function applyTriageStart(store: TriageStore, config: TriageConfig, ticket: Ticket, item: WorkItem | null, now: number): TriageAction | null {
   const source = config.sources[ticket.source];
   const changes = startTriage(
     {
@@ -52,7 +50,7 @@ export function applyTriageStart(store: TriageStore, config: TriageConfig, ticke
 
   if ('failed' in changes) {
     if (item !== null) {
-      status(item.id, { status: 'failed', error: changes.failed });
+      fail(store, now, item.id, changes.failed);
     }
 
     return null;
@@ -112,9 +110,9 @@ function triagedItem(store: TriageStore, attempt: Attempt): TriagedItem | null {
 
 /**
  * Loads the attempt the event names and its work item, runs the transition, and writes what it returns in order: the fact, the triage, its
- * links, the work item's playbook, then `status`, so the status write reads the stored result. A dropped attempt writes nothing.
+ * links, the work item's playbook, then its status, so the status write reads the stored result. A dropped attempt writes nothing.
  */
-export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'playbooks' | 'sources'>, event: TriageEvent, now: number, status: StatusWrite): void {
+export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'playbooks' | 'sources'>, event: TriageEvent, now: number): void {
   const records = { attempt: attempt(store, event.triageId) };
   // An ended or deleted attempt is dropped, so its work item is not read.
   const item = records.attempt?.endedAt === null ? triagedItem(store, records.attempt) : null;
@@ -124,16 +122,16 @@ export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'p
       const ticket = records.attempt === null ? null : triageTicket(store, records.attempt);
       const playbook = taskPlaybook(config.playbooks, event.playbook);
 
-      return write(store, triageSucceeded({ ...records, item, playbook, repo: ticket?.repo ?? '', defaultRepository: ticket === null ? '' : defaultRepository(config.sources[ticket.source]) }, event, now), status);
+      return write(store, triageSucceeded({ ...records, item, playbook, repo: ticket?.repo ?? '', defaultRepository: ticket === null ? '' : defaultRepository(config.sources[ticket.source]) }, event, now), now);
     }
     case 'triage-failed':
-      return write(store, triageFailed({ ...records, item }, event, now), status);
+      return write(store, triageFailed({ ...records, item }, event, now), now);
     case 'triage-cancelled':
-      return write(store, triageCancelled({ ...records, item }, now), status);
+      return write(store, triageCancelled({ ...records, item }, now), now);
   }
 }
 
-function write(store: TriageStore, changes: EndChanges, status: StatusWrite): void {
+function write(store: TriageStore, changes: EndChanges, now: number): void {
   if ('dropped' in changes) {
     return;
   }
@@ -166,5 +164,16 @@ function write(store: TriageStore, changes: EndChanges, status: StatusWrite): vo
     store.work.updateWorkItem(item.id, { playbook: item.playbook, taskPrompt: null, error: null });
   }
 
-  status(item.id, item.status);
+  writeStatus(store, now, item.id, item.status);
+}
+
+/** A work item's status once its triage ended or could not start. */
+function writeStatus(store: TriageStore, now: number, id: number, next: TriagedStatus): void {
+  if (next.status === 'queued') {
+    queue(store, now, id);
+  } else if (next.status === 'failed') {
+    fail(store, now, id, next.error);
+  } else {
+    setStatus(store, now, id, { status: 'unstarted', error: next.error });
+  }
 }

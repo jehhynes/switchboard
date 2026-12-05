@@ -10,10 +10,12 @@ import type { SessionQueries } from '../db/sessions.js';
 import type { Settings } from '../settings/settings.js';
 import type { WorkQueries } from '../db/work.js';
 import type { Registry } from '../registry.js';
+import { markDone } from '../transitions/statusStore.js';
+import type { StatusContext } from '../transitions/statusStore.js';
 
 /** The queries a report transition reads and writes, and History's facts. */
 export interface ReportStore extends FactLog<ReportFact> {
-  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'reposBySource' | 'workItemsWithParent' | 'linkWorktree' | 'addLink' | 'setPaste' | 'updateWorkItem' | 'adhocKeys' | 'insertTicket' | 'insertWorkItem' | 'setApproval'>;
+  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'reposBySource' | 'workItemsWithParent' | 'linkWorktree' | 'addLink' | 'setPaste' | 'updateWorkItem' | 'adhocKeys' | 'insertTicket' | 'insertWorkItem' | 'setApproval' | 'approval' | 'setApprovalState'>;
   sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession' | 'doneCheck' | 'startDoneCheck' | 'endDoneCheck'>;
   conversations: Pick<ConversationQueries, 'setState'>;
 }
@@ -31,9 +33,9 @@ export interface ReportConfig {
 
 /**
  * Authorizes a session's report by its stored contract (target-architecture.md § 5.4) and applies it with its tool's transition; returns the
- * refusal, or null. `done` as for `applyReport`.
+ * refusal, or null. `context` as for `applyReport`.
  */
-export function applySessionReport(store: ReportStore, config: ReportConfig, tools: Registry<ReportTool>, session: Session, reported: { kind: string } & Record<string, unknown>, now: number, done: (workItemId: number) => void): string | null {
+export function applySessionReport(store: ReportStore, config: ReportConfig, tools: Registry<ReportTool>, session: Session, reported: { kind: string } & Record<string, unknown>, context: StatusContext): string | null {
   if (session.state === 'ended' && session.outcome === 'failed' && session.nativeSessionId === null && session.shortId === null) {
     return 'The session failed to start; retry the work item before reporting.';
   }
@@ -56,15 +58,16 @@ export function applySessionReport(store: ReportStore, config: ReportConfig, too
 
   const { kind, ...input } = reported;
 
-  return applyReport(store, config, kind, tool, session, input, now, done);
+  return applyReport(store, config, kind, tool, session, input, context);
 }
 
 /**
  * Loads the records a report transition declares, runs it, and writes the changes it returns with the report's History fact; returns the
- * refusal, or null. The caller has authorized the session's report (target-architecture.md § 5.4). `done` makes a work item done by its
- * session's report, which the flow owns because it ends the work item's held sessions too.
+ * refusal, or null. The caller has authorized the session's report (target-architecture.md § 5.4). A work item a done report makes done ends its
+ * held sessions, whose releases go to `context.actions`.
  */
-export function applyReport(store: ReportStore, config: ReportConfig, kind: string, tool: ReportTool, session: Session, input: Record<string, unknown>, now: number, done: (workItemId: number) => void): string | null {
+export function applyReport(store: ReportStore, config: ReportConfig, kind: string, tool: ReportTool, session: Session, input: Record<string, unknown>, context: StatusContext): string | null {
+  const { now } = context;
   const reads = tool.reads ?? [];
   const records: { session: Session } & Partial<ReportReads> = { session };
 
@@ -114,7 +117,7 @@ export function applyReport(store: ReportStore, config: ReportConfig, kind: stri
 
   // Another area's status change, written after the report's own changes (target-architecture.md § 4.2).
   if (outcome.changes.done !== undefined) {
-    done(outcome.changes.done);
+    markDone(store, context, outcome.changes.done, 'session', null);
   }
 
   store.recordFact({ type: 'report', report: keptReport({ kind, ...input, ...added }) });

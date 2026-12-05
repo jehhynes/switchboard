@@ -4,38 +4,37 @@ import type { AssignmentEvent } from './assignment.js';
 import { applyArrival, applyPick, applyPoll, applyRetriagePool } from './assignmentStore.js';
 import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt } from '../list/group.js';
 import { nextStart } from './starts.js';
-import { startRecords } from './startsStore.js';
-import { SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
+import { sessionName, startRecords, startSession } from './startsStore.js';
+import type { StartConfig, StartSession } from './startsStore.js';
+import { SETUP_AT_LIMIT } from './limit.js';
 import { applySchedules } from './scheduleStore.js';
 import { sourceCommand } from './sourceCommands.js';
 import type { RunScheduleEvent } from './schedule.js';
 import { builtInSource } from '../sources/builtInSources.js';
-import { isRootPattern, repoOf, repoRoots, samePath, ticketRoot } from '../git/repo.js';
-import type { PermissionMode, Provider, Settings } from '../settings/settings.js';
-import type { ApprovalState, Session, SessionKind, Ticket, WorkItem, WorkItemStatus } from '../model.js';
-import { statusChangePatch, UNSNOOZED } from './domain.js';
-import type { Applied, Made, StatusPatch } from './domain.js';
-import { keptWhenDone, returnsToApproval } from './approval.js';
+import type { Provider, Settings } from '../settings/settings.js';
+import type { Session, Ticket, WorkItem, WorkItemStatus } from '../model.js';
+import { UNSNOOZED } from './domain.js';
+import type { Applied, Made } from './domain.js';
 import type { ApproveEvent } from './approval.js';
 import type { CommandFact } from './commandHistory.js';
 import type { HistoryFact, RecordFact } from './facts.js';
 import { limitFact } from './sessionHistory.js';
 import type { SessionFact } from './sessionHistory.js';
-import { LIMIT_GAVE_UP, LIMIT_SKIPPED, SETUP_WITHOUT_WORKTREE, TURN_ENDED } from './observation.js';
+import { HOLDER_STOPPED, LIMIT_GAVE_UP, LIMIT_SKIPPED, SETUP_WITHOUT_WORKTREE, TURN_ENDED } from './observation.js';
 import type { FlowView, ObservationEvent } from './observation.js';
-import { isStartEvent, launchOptions, sessionReports, templateValues } from './sessionStart.js';
+import { isStartEvent } from './sessionStart.js';
 import type { StartEvent } from './sessionStart.js';
-import { applyLimitsDue, applyObservation, applyStart } from './observationStore.js';
-import type { SessionWrites } from './observationStore.js';
+import { applyLimitsDue, applyObservation, applyStart, ended, latest } from './observationStore.js';
+import type { ObservationContext } from './observationStore.js';
+import { block, markDone, queue, restoreApproval, returnsToItsApproval, SESSION_ENDED_MESSAGE, SESSION_ENDED_WITHOUT_APPROVAL, setStatus, stopOf, TURN_ENDED_MESSAGE, TURN_ENDED_WITHOUT_APPROVAL } from './statusStore.js';
+import type { StopReason, StopSession } from './statusStore.js';
 import { applyApprove } from './approvalStore.js';
 import type { OperatorActionEvent } from './operatorActions.js';
 import { applyOperatorAction } from './operatorActionsStore.js';
 import { applyDelete } from './deletionStore.js';
 import type { DeleteEvent } from './deletion.js';
-import type { ProviderInstructions, ProviderSettings, SessionLaunch, StopTarget } from '../providers/provider.js';
-import type { Registry } from '../registry.js';
+import type { StopTarget } from '../providers/provider.js';
 import { keptReport } from '../reports/reports.js';
-import type { ReportTool } from '../reports/reports.js';
 import { applySessionReport } from '../reports/reportsStore.js';
 import { applyHandled } from './handledStore.js';
 import type { HandledEvent } from './handledStore.js';
@@ -43,9 +42,8 @@ import { NEW_SESSION_TITLE, summarizeMessage } from './adhoc.js';
 import type { AdhocEvent } from './adhoc.js';
 import { applyMove, applyNewSession } from './adhocStore.js';
 import type { Actor, EventRecord, Store } from '../db/store.js';
-import { renderTaskPrompt, sessionContract, sessionPrompt } from '../settings/template.js';
 import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from './triage.js';
-import type { TriageAction, TriagedStatus, TriageEvent } from './triage.js';
+import type { TriageAction, TriageEvent } from './triage.js';
 import { applyTriageEnd, applyTriageStart } from './triageStore.js';
 
 export const MESSAGES = {
@@ -54,14 +52,14 @@ export const MESSAGES = {
   setupAtLimit: SETUP_AT_LIMIT,
   limitSkipped: LIMIT_SKIPPED,
   limitGaveUp: LIMIT_GAVE_UP,
-  turnEnded: 'The session finished its turn without reporting done.',
-  sessionEnded: 'The session ended without reporting done.',
-  turnEndedWithoutApproval: 'The session finished its turn without asking for approval.',
-  sessionEndedWithoutApproval: 'The session ended without asking for approval.',
+  turnEnded: TURN_ENDED_MESSAGE,
+  sessionEnded: SESSION_ENDED_MESSAGE,
+  turnEndedWithoutApproval: TURN_ENDED_WITHOUT_APPROVAL,
+  sessionEndedWithoutApproval: SESSION_ENDED_WITHOUT_APPROVAL,
   noTaskPlaybooks: NO_TASK_PLAYBOOKS,
   doneStillAssigned: 'The session reported done, but the ticket is still assigned to you.',
   nothingNew: NOTHING_NEW,
-  holderStopped: 'The terminal holder stopped.',
+  holderStopped: HOLDER_STOPPED,
 } as const;
 
 /**
@@ -82,8 +80,6 @@ export function reopenRefusal(item: Pick<WorkItem, 'id' | 'status'>, ticketItems
 
 /** A report tool's input with its kind, as the server parsed and checked it (reports.ts). */
 export type ReportInput = { kind: string } & Record<string, unknown>;
-
-export type StopReason = 'operator' | 'release';
 
 export type FlowEvent =
   | AssignmentEvent
@@ -126,52 +122,14 @@ export type FlowEvent =
   | OperatorActionEvent
   | { type: 'tick' };
 
-export type FlowAction =
-  | TriageAction
-  /** A session's start, with its provider's choices for it (ProviderKind.prepare). */
-  | ({
-      type: 'start-session';
-      sessionId: string;
-      workItemId: number;
-      kind: SessionKind;
-      /** The runner that starts it (PRD R22). */
-      provider: Provider;
-      cwd: string;
-      /** The repository whose clone `cwd` must be, when a `{name}` pattern resolved it; the server refuses a folder that is not a checkout. */
-      clone?: string;
-      /** The first message. */
-      prompt: string;
-      /** The report contract, appended to the system prompt. */
-      contract: string;
-      name: string;
-      permissionMode: PermissionMode;
-      model: string | null;
-    } & SessionLaunch)
-  /**
-   * The stop target travels with the action, because Delete removes the session's row before its stop runs. `leftovers`: ends the processes of an ended
-   * Code Mode session's last process tree that still run (PRD R95).
-   */
-  | ({ type: 'stop-session'; reason: StopReason; leftovers?: true } & StopTarget);
+export type FlowAction = TriageAction | StartSession | StopSession;
 
-export interface FlowContext {
+export interface FlowContext extends StartConfig {
   now: number;
-  settings: Settings;
-  playbooks: ReadonlyMap<string, Playbook>;
-  /** The report command prefix, `<sessions.nodePath> "<Switchboard folder>/server.js" report`. */
-  report: string;
-  /** The report tools, which decide the reports a session offers and apply those with a transition. */
-  reports: Registry<ReportTool>;
-  newSessionId(): string;
-  /** The choices of `provider` for a new session of it, such as IDs a restarted server finds it by (ProviderKind.prepare); none for an unknown one. */
-  prepare(provider: Provider): SessionLaunch;
   /** Why the operator's choice of `provider` is refused, such as one that is not registered; null when it is not. */
   providerRefusal(provider: Provider): string | null;
   /** Why an interactive session cannot start in `provider` now (ProviderKind.interactiveRefusal); null when it can. */
   interactiveRefusal(provider: Provider): string | null;
-  /** The settings `provider` declares, which give a new session's permission mode and model; none for an unknown one. */
-  providerSettings(provider: Provider): ProviderSettings | undefined;
-  /** What sessions of `provider` are told about asking the operator; none for an unknown one. */
-  instructions(provider: Provider): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined;
   /** How the session's provider holds it and what the session waits on (ProviderKind.view). */
   view(session: Session): FlowView;
   /** What stops `session`, from its provider (ProviderKind.stopTarget); null for none or an unknown provider. */
@@ -189,20 +147,6 @@ export interface FlowResult {
 }
 
 class Refusal extends Error {}
-
-/** Why a task session's turn or process ended without the done or approval report its prompt offered. */
-function endedMessage(session: Session, turn: boolean): string {
-  if (session.reports.includes('done')) {
-    return turn ? MESSAGES.turnEnded : MESSAGES.sessionEnded;
-  }
-
-  return turn ? MESSAGES.turnEndedWithoutApproval : MESSAGES.sessionEndedWithoutApproval;
-}
-
-/** Whether a session ended at its start, refused before its first message was taken, rather than after it ran (`sessionStartFailed`). */
-function startFailed(session: Session): boolean {
-  return session.outcome === 'failed' && session.outcomeDetail !== MESSAGES.holderStopped;
-}
 
 /** Start with prompt…'s trimmed prompt when it differs from the work item's stored one, else null (PRD R77). */
 function editedPrompt(store: Store, workItemId: number, prompt: string | null | undefined): string | null {
@@ -250,11 +194,6 @@ function actorOf(type: FlowEvent['type']): Actor {
 /** A stop result for a copy that a new ID retired after the stop was sent. */
 function retiredStop(session: Session, shortId: string | null | undefined): boolean {
   return shortId !== undefined && shortId !== session.shortId;
-}
-
-/** The name a session starts with, which a Code Mode session's holder label also carries. */
-export function sessionName(kind: SessionKind, item: Pick<WorkItem, 'playbook'>, ticket: Pick<Ticket, 'source' | 'sourceKey'>): string {
-  return `switchboard · ${kind === 'task' ? (item.playbook ?? 'ad-hoc') : kind} · ${ticket.source} ${ticket.sourceKey}`;
 }
 
 /** The provider a work item's next session starts in: its playbook's, else its own choice while it has none, else `sessions.provider`. */
@@ -506,22 +445,30 @@ class Flow {
   fact: HistoryFact | null = null;
   /** What the event made, for the command that sent it. */
   made: Made | null = null;
-  /** The status changes and session ends a session observation calls. */
-  private readonly writes: SessionWrites = {
-    setStatus: (id, patch, approval) => this.setStatus(id, patch, approval),
-    done: (item) => this.done(item, 'unassigned', null),
-    endRun: (item, session) => this.endRun(item, session, true),
-    finishSetup: (item, session) => this.finishSetup(item, session),
-    endHeld: (session) => this.endHeld(session),
-    release: (session) => this.release(session),
-    ended: (session) => this.ended(session),
-    stop: (session) => this.actions.push(this.stopOf(session, 'operator')),
-  };
+  /** What the areas' writes read besides the store, adding the actions they ask for to this event's. */
+  private readonly writes: ObservationContext;
 
   constructor(
     private readonly store: Store,
     private readonly context: FlowContext,
-  ) {}
+  ) {
+    // Each port is called on `context`, so a context whose ports are methods keeps its `this`.
+    this.writes = {
+      now: context.now,
+      settings: context.settings,
+      playbooks: context.playbooks,
+      report: context.report,
+      reports: context.reports,
+      newSessionId: () => context.newSessionId(),
+      prepare: (provider) => context.prepare(provider),
+      providerSettings: (provider) => context.providerSettings(provider),
+      instructions: (provider) => context.instructions(provider),
+      stopTarget: (session) => context.stopTarget(session),
+      view: (session) => context.view(session),
+      questionCard: (sessionId) => context.questionCard?.(sessionId) === true,
+      actions: this.actions,
+    };
+  }
 
   private get now(): number {
     return this.context.now;
@@ -532,7 +479,7 @@ class Flow {
     if (command !== null) return this.applied(command.apply(this.store, event, { now: this.now, schedules: this.context.settings.schedules, playbooks: this.context.playbooks, providerRefusal: (provider) => (provider === undefined ? null : this.context.providerRefusal(provider)) }));
     switch (event.type) {
       case 'poll':
-        return applyPoll(this.store, event, this.now, (workItemId) => this.done(this.storedItem(workItemId), 'unassigned', null));
+        return applyPoll(this.store, event, this.writes);
       case 'handled':
         return this.refuseWith(applyHandled(this.store, event, this.now));
       case 'poll-failed':
@@ -542,7 +489,7 @@ class Flow {
       case 'triage-succeeded':
       case 'triage-failed':
       case 'triage-cancelled':
-        return applyTriageEnd(this.store, { playbooks: this.context.playbooks, sources: this.context.settings.sources }, event, this.now, this.triaged);
+        return applyTriageEnd(this.store, { playbooks: this.context.playbooks, sources: this.context.settings.sources }, event, this.now);
       case 'session-started':
       case 'session-start-pending':
       case 'session-start-failed':
@@ -556,10 +503,8 @@ class Flow {
       case 'resuming':
       case 'resumed':
         return this.observation(event);
-      case 'report': {
-        const done = (workItemId: number) => this.done(this.storedItem(workItemId), 'session', null);
-        return this.refuseWith(applySessionReport(this.store, { settings: this.context.settings, playbooks: this.context.playbooks, newId: () => this.context.newSessionId() }, this.context.reports, this.session(event.sessionId), event.report, this.now, done));
-      }
+      case 'report':
+        return this.refuseWith(applySessionReport(this.store, { settings: this.context.settings, playbooks: this.context.playbooks, newId: () => this.context.newSessionId() }, this.context.reports, this.session(event.sessionId), event.report, this.writes));
       case 'done-checked':
         return this.doneChecked(event.sessionId, event.attempt, event.assigned);
       case 'stop-succeeded':
@@ -573,7 +518,7 @@ class Flow {
         return this.worktreeFound(event.source, event.sourceKey, event.path, event.branch);
       case 'new-session':
         this.applied(applyNewSession(this.store, event, this.interactiveRefusal(event.provider), this.now));
-        this.startSession(this.storedItem(this.made!.workItemId));
+        startSession(this.store, this.writes, this.store.work.workItem(this.made!.workItemId)!);
         return;
       case 'item-session':
         return this.itemSession(this.openItem(event.workItemId), event.prompt, event.provider);
@@ -591,7 +536,7 @@ class Flow {
         return;
       }
       case 'mark-done':
-        return this.done(this.openItem(event.workItemId), 'operator', null);
+        return markDone(this.store, this.writes, this.openItem(event.workItemId).id, 'operator', null);
       case 'reopen':
         return this.reopen(this.knownItem(event.workItemId));
       case 'retry':
@@ -701,7 +646,7 @@ class Flow {
 
     if (refused !== null) throw new Refusal(refused);
 
-    const sessionId = this.startSession(item, { prompt: message, provider: chosen });
+    const sessionId = startSession(this.store, this.writes, item, { prompt: message, provider: chosen });
 
     if (sessionId !== null) this.made = { workItemId: item.id, sessionId };
   }
@@ -728,35 +673,11 @@ class Flow {
 
   /** Triages a work item, or a pool ticket when `item` is null. */
   private startTriage(ticket: Ticket, item: WorkItem | null): void {
-    const action = applyTriageStart(this.store, { playbooks: this.context.playbooks, sources: this.context.settings.sources, triage: this.context.settings.triage }, ticket, item, this.now, this.triaged);
+    const action = applyTriageStart(this.store, { playbooks: this.context.playbooks, sources: this.context.settings.sources, triage: this.context.settings.triage }, ticket, item, this.now);
 
     if (action !== null) {
       this.actions.push(action);
     }
-  }
-
-  /** A work item's status once its triage ended or could not start. */
-  private readonly triaged = (workItemId: number, next: TriagedStatus): void => {
-    const item = this.storedItem(workItemId);
-
-    if (next.status === 'queued') {
-      this.queue(item);
-    } else if (next.status === 'failed') {
-      this.fail(item, next.error);
-    } else {
-      this.setStatus(item.id, { status: 'unstarted', error: next.error });
-    }
-  };
-
-  /** A work item an applier just read or wrote, which therefore exists. */
-  private storedItem(workItemId: number): WorkItem {
-    const item = this.store.work.workItem(workItemId);
-
-    if (item === null) {
-      throw new Error(`Work item ${workItemId} named by a poll or triage is missing.`);
-    }
-
-    return item;
   }
 
   // Sessions
@@ -773,8 +694,7 @@ class Flow {
 
   /** A session observation or start, with the History fact of what it changed. */
   private observation(event: ObservationEvent | StartEvent): void {
-    const context = { view: this.context.view, questionCard: (sessionId: string) => this.context.questionCard?.(sessionId) === true };
-    const result = isStartEvent(event) ? applyStart(this.store, context, this.writes, event, this.now) : applyObservation(this.store, context, this.writes, event, this.now);
+    const result = isStartEvent(event) ? applyStart(this.store, this.writes, event, this.now) : applyObservation(this.store, this.writes, event, this.now);
 
     if ('refused' in result) {
       throw new Refusal(result.refused);
@@ -786,7 +706,7 @@ class Flow {
   /** Settles a done report the first read could not confirm: blocked when the ticket is still assigned, else done (PRD R10). */
   private doneChecked(sessionId: string, attempt: number, assigned: boolean): void {
     const session = this.store.sessions.session(sessionId);
-    const item = session === null ? null : this.latest(session);
+    const item = session === null ? null : latest(this.store, session);
     const check = this.store.sessions.doneCheck(sessionId);
 
     // A resume, an approval report or a later done report replaced the attempt, or the status changed.
@@ -797,120 +717,10 @@ class Flow {
     this.store.sessions.endDoneCheck(sessionId);
 
     if (assigned) {
-      this.block(item, MESSAGES.doneStillAssigned);
+      block(this.store, this.now, item.id, MESSAGES.doneStillAssigned);
     } else {
-      this.done(item, 'session', null);
+      markDone(this.store, this.writes, item.id, 'session', null);
     }
-  }
-
-  /** The session's process is gone: decide setup, or settle a task that never reported. */
-  private ended(session: Session): void {
-    const item = this.latest(session);
-
-    if (item === null) {
-      return;
-    }
-
-    if (session.kind === 'setup') {
-      if (item.status !== 'setup') {
-        return;
-      }
-
-      // A usage limit is a wait, not a failure, so it blocks the work item until the operator retries after the reset (PRD R111).
-      if (item.unassignedAt === null && this.store.work.worktreeFor(item.ticketId) === null && session.rateLimit != null) {
-        this.block(item, MESSAGES.setupAtLimit);
-      } else if (item.unassignedAt === null && this.store.work.worktreeFor(item.ticketId) === null) {
-        this.fail(item, MESSAGES.setupWithoutWorktree);
-      } else {
-        this.finishSetup(item, session);
-      }
-
-      return;
-    }
-
-    // A done report with its ticket still assigned leaves the work item open until the recheck or the ticket leaving settles it.
-    if (item.unassignedAt !== null) {
-      this.done(item, 'unassigned', null);
-    } else if (session.outcome === 'done' || this.interactive(item)) {
-      return;
-    } else if (item.status === 'running') {
-      if (this.returnsToApproval(item)) {
-        this.restoreApproval(item, null);
-      } else {
-        this.endRun(item, session, false);
-      }
-    }
-  }
-
-  private finishSetup(item: WorkItem, session: Session): void {
-    if (item.unassignedAt !== null) {
-      this.done(item, 'unassigned', null);
-      return;
-    }
-
-    this.store.sessions.updateSession(session.id, { outcome: 'done' });
-
-    // A snoozed ticket's task waits in the queue until the ticket wakes or is restored (PRD R49), and a blocked one until its blockers close (PRD R90).
-    const ticket = this.store.work.ticket(item.ticketId)!;
-
-    if (ticket.snoozed || ticket.blockers.length > 0) {
-      this.queue(item);
-    } else {
-      this.startSession(item);
-    }
-  }
-
-  /**
-   * Ends a held session, or releases an app-server thread's subscription, once (PRD R39, R95). The session is `released` only once its runner
-   * confirms the end, so no observation takes a pending end for an ended session.
-   */
-  private release(session: Session): void {
-    if (session.released || session.releasing) {
-      return;
-    }
-
-    this.store.sessions.updateSession(session.id, { releasing: true });
-    this.actions.push(this.stopOf(session, 'release'));
-  }
-
-  /**
-   * A session whose turn has ended is released when it is a setup session, its work item is done, or a newer session of its work item has started
-   * (PRD R39). Its provider decides when the release ends it: a Codex thread at once, a held Claude session once it is idle past the limit (PRD R95).
-   */
-  private endHeld(session: Session): void {
-    const item = this.store.work.workItem(session.workItemId);
-
-    if (item === null) {
-      return;
-    }
-
-    // Nothing continues a limited session of a done work item or one a newer session replaced, so its wait ends (architecture.md § Rate limits).
-    if (session.rateLimit != null && (item.status === 'done' || this.store.sessions.sessionsFor(item.id).at(-1)?.id !== session.id)) {
-      this.store.sessions.updateSession(session.id, { rateLimit: null });
-      session = { ...session, rateLimit: null };
-    }
-
-    if (session.released || session.releasing || waitsOnLimit(session)) {
-      return;
-    }
-
-    if (session.kind === 'setup' || item.status === 'done' || this.store.sessions.sessionsFor(item.id).at(-1)?.id !== session.id) {
-      this.release(session);
-    }
-  }
-
-  /** Applies the end rule to the work item's live sessions whose turn has ended, as when it becomes done or a newer session starts. */
-  private endHeldSessions(workItemId: number): void {
-    for (const session of this.store.sessions.sessionsFor(workItemId)) {
-      if (TURN_ENDED.includes(session.state) && this.context.stopTarget(session) !== null) {
-        this.endHeld(session);
-      }
-    }
-  }
-
-  /** Stops or releases the session by what its provider stops it with; one its provider gives nothing, as an ended one, by its IDs alone. */
-  private stopOf(session: Session, reason: StopReason): Extract<FlowAction, { type: 'stop-session' }> {
-    return { type: 'stop-session', ...(this.context.stopTarget(session) ?? { sessionId: session.id, provider: session.provider, shortId: session.shortId }), reason };
   }
 
   private stop(item: WorkItem, sessionId: string | null): void {
@@ -924,7 +734,7 @@ class Flow {
         throw new Refusal(`Session ${sessionId} is not a running held session of the work item.`);
       }
 
-      this.actions.push(this.stopOf(older, 'operator'));
+      this.actions.push(stopOf(this.context, older, 'operator'));
       return;
     }
 
@@ -933,14 +743,14 @@ class Flow {
 
       // Processes an ended held session's last run left can block its resume, so Stop ends them (PRD R95).
       if (last !== undefined && (last.lastTree?.length ?? 0) > 0) {
-        this.actions.push({ ...this.stopOf(last, 'operator'), leftovers: true });
+        this.actions.push({ ...stopOf(this.context, last, 'operator'), leftovers: true });
         return;
       }
 
       throw new Refusal('The work item has no active session.');
     }
 
-    this.actions.push(this.stopOf(session, 'operator'));
+    this.actions.push(stopOf(this.context, session, 'operator'));
   }
 
   private stopSucceeded(sessionId: string, reason: StopReason, shortId: string | null | undefined, leftovers = false): void {
@@ -969,23 +779,23 @@ class Flow {
     });
 
     if (!stopped) {
-      this.ended({ ...session, state: 'ended' });
+      ended(this.store, this.writes, { ...session, state: 'ended' });
       return;
     }
 
-    const item = this.latest(session);
+    const item = latest(this.store, session);
 
     if (item === null) {
       return;
     }
 
     if (item.unassignedAt !== null) {
-      this.done(item, 'unassigned', null);
-    } else if (this.returnsToApproval(item)) {
+      markDone(this.store, this.writes, item.id, 'unassigned', null);
+    } else if (returnsToItsApproval(this.store, item)) {
       // A stop is not a decision on the approval, so Approve stays offered (PRD R40).
-      this.restoreApproval(item, MESSAGES.stopped);
+      restoreApproval(this.store, this.now, item.id, MESSAGES.stopped);
     } else {
-      this.block(item, MESSAGES.stopped);
+      block(this.store, this.now, item.id, MESSAGES.stopped);
     }
   }
 
@@ -997,7 +807,7 @@ class Flow {
     if (session.state === 'ended' && !leftovers) {
       return;
     }
-    const item = retiredStop(session, shortId) ? null : this.latest(session);
+    const item = retiredStop(session, shortId) ? null : latest(this.store, session);
 
     if (item !== null) {
       this.store.work.updateWorkItem(item.id, { error: `${reason === 'release' ? 'Release' : 'Stop'} failed: ${message}` });
@@ -1043,7 +853,7 @@ class Flow {
 
     // The focus stays as triage set it (PRD R79).
     this.store.work.updateWorkItem(item.id, { guidance, playbook: this.chosenPlaybook(item.playbook, this.store.work.ticket(item.ticketId)!, playbook), ...(prompt === null ? {} : { taskPrompt: prompt }) });
-    this.queue(item);
+    queue(this.store, this.now, item.id);
   }
 
   /** The playbook Start with guidance… chose, or triage's when it chose none (PRD R35). */
@@ -1069,14 +879,14 @@ class Flow {
     this.requireNoSession(item);
 
     if (this.interactive(item)) {
-      this.startSession(item);
+      startSession(this.store, this.writes, item);
       return;
     }
 
     if (failedAtTriage({ ...item, triage: this.store.work.triagesFor(item.id).at(-1) ?? null })) {
-      this.setStatus(item.id, { status: 'triaging', error: null });
+      setStatus(this.store, this.now, item.id, { status: 'triaging', error: null });
     } else {
-      this.queue(item);
+      queue(this.store, this.now, item.id);
     }
   }
 
@@ -1104,87 +914,13 @@ class Flow {
       ? item.playbook !== null || item.taskPrompt !== null ? 'unstarted' : 'triaging'
       : turnEnded ? (approval ? 'awaiting-approval' : 'finished') : 'running';
 
-    this.setStatus(item.id, { status, doneAt: null, doneReason: null, arrivedAt: null, warning: null, error: null, unassignedAt: null, queuedAt: null }, approval && !turnEnded ? 'pending' : undefined);
+    setStatus(this.store, this.now, item.id, { status, doneAt: null, doneReason: null, arrivedAt: null, warning: null, error: null, unassignedAt: null, queuedAt: null }, approval && !turnEnded ? 'pending' : undefined);
   }
 
   private requireNoSession(item: WorkItem): void {
     if (this.activeSession(item) !== null) {
       throw new Refusal('The work item has an active session.');
     }
-  }
-
-  // Status changes
-
-  /**
-   * The flow's status changes come here, so statusAt, runStartedAt and readyAt stay true (PRD R27). A change of status sets whether a run holds
-   * the work item's approval or the done work item keeps it (`approval`), so neither outlives the status it was set with.
-   */
-  private setStatus(id: number, patch: StatusPatch, approval: ApprovalState = 'none'): void {
-    const before = this.store.work.workItem(id)!;
-
-    this.store.work.updateWorkItem(id, statusChangePatch(before, patch, this.now));
-
-    if (before.status !== patch.status) {
-      this.store.work.setApprovalState(id, approval);
-    }
-  }
-
-  /** Whether a run of the work item that ends now, or its stop, returns it to its approval (PRD R34, R40). */
-  private returnsToApproval(item: WorkItem): boolean {
-    return returnsToApproval(item, this.store.work.approval(item.id));
-  }
-
-  /** A run or stop ended without a report: the earlier approval waits again, with the cause when the run did not finish. */
-  private restoreApproval(item: WorkItem, cause: string | null): void {
-    this.setStatus(item.id, { status: 'awaiting-approval', error: cause });
-  }
-
-  private queue(item: WorkItem): void {
-    this.setStatus(item.id, { status: 'queued', queuedAt: this.now, error: null });
-  }
-
-  private done(item: WorkItem, reason: 'session' | 'operator' | 'unassigned', warning: string | null): void {
-    const arrivedAt = this.store.work.ticket(item.ticketId)!.arrivedAt ?? item.createdAt;
-    const current = this.store.work.workItem(item.id)!;
-    const latest = this.store.sessions.sessionsFor(item.id).at(-1);
-    const check = latest === undefined ? null : this.store.sessions.doneCheck(latest.id);
-    // A done report, settled now or awaiting its recheck, covers the publication; any other ending keeps a waiting or approved-but-unstarted
-    // approval for Reopen (PRD R86).
-    const reported = reason === 'session' || (latest !== undefined && awaitsRecheck(current, latest, check));
-    const kept = keptWhenDone(current, this.store.work.approval(item.id), reported);
-
-    // A done work item has no done check left to settle.
-    if (check !== null) {
-      this.store.sessions.endDoneCheck(check.sessionId);
-    }
-
-    this.setStatus(item.id, { status: 'done', doneAt: this.now, doneReason: reason, warning, queuedAt: null, arrivedAt }, kept ? 'kept' : undefined);
-    this.endHeldSessions(item.id);
-  }
-
-  private fail(item: WorkItem, cause: string): void {
-    this.setStatus(item.id, { status: 'failed', error: cause, queuedAt: null });
-  }
-
-  private block(item: WorkItem, cause: string): void {
-    this.setStatus(item.id, { status: 'blocked', error: cause });
-  }
-
-  /** A run that ended without a report: `finished` for review when the prompt offered neither done nor approval, else blocked (PRD R23). */
-  private endRun(item: WorkItem, session: Session, turn: boolean): void {
-    if (session.reports.includes('done') || session.reports.includes('approval')) {
-      this.block(item, endedMessage(session, turn));
-    } else {
-      this.setStatus(item.id, { status: 'finished', error: null });
-    }
-  }
-
-  /** The session's work item when the session is its latest and it is not done (PRD R45). */
-  private latest(session: Session): WorkItem | null {
-    const item = this.store.work.workItem(session.workItemId)!;
-    const sessions = this.store.sessions.sessionsFor(item.id);
-
-    return item.status !== 'done' && sessions.at(-1)?.id === session.id ? item : null;
   }
 
   /** Whether the work item is a standalone session, which offers no done report and stays open when a turn or its session ends. */
@@ -1252,150 +988,7 @@ class Flow {
 
     // Each start leaves its work item running, set up or failed, so it is no longer queued.
     for (let id = nextStart(records(), this.now); id !== null; id = nextStart(records(), this.now)) {
-      this.startSession(this.store.work.workItem(id)!);
+      startSession(this.store, this.writes, this.store.work.workItem(id)!);
     }
   }
-
-  /**
-   * Starts the work item's setup or task session. The task after a setup session takes the setup session's slot (PRD R38). `fresh`, from New
-   * session in this work item… (`itemSession`), starts a task session with the operator's message as its prompt in that provider instead, never a setup.
-   * Returns the session's ID, or null when the work item failed instead.
-   */
-  private startSession(item: WorkItem, fresh: { prompt: string; provider: Provider } | null = null): string | null {
-    const ticket = this.store.work.ticket(item.ticketId)!;
-    const source = this.context.settings.sources[ticket.source];
-    const sessions = this.context.settings.sessions;
-    const playbook = item.playbook === null ? null : (this.context.playbooks.get(item.playbook) ?? null);
-
-    if (item.playbook !== null && playbook === null) {
-      this.fail(item, `Playbook ${item.playbook} is not loaded.`);
-      return null;
-    }
-
-    if (playbook !== null && playbook.kind !== 'task') {
-      this.fail(item, `${playbook.name} is not a task playbook.`);
-      return null;
-    }
-
-    const worktree = this.store.work.worktreeFor(ticket.id);
-    const resolved = ticketRoot(this.context.settings, ticket, this.store.work.reposBySource());
-    const repoRoot = 'root' in resolved ? resolved.root : '';
-    // A start after Approve runs the approved prompt, as does every later one (PRD R31).
-    const approval = this.store.work.approval(item.id);
-    const approved = approval !== null;
-    const kind: SessionKind = fresh === null && !approved && playbook?.requiresWorktree === true && worktree === null ? 'setup' : 'task';
-    const cwd = playbook?.workdir === 'repoRoot' ? repoRoot : (worktree?.path ?? repoRoot);
-
-    // A linked worktree does not lift a refusal: the root's repository may be ambiguous or not the ticket's.
-    if (cwd === '' || 'error' in resolved) {
-      this.fail(item, 'error' in resolved ? resolved.error : `sources.${ticket.source}.repoRoot is not set.`);
-      return null;
-    }
-
-    const id = this.context.newSessionId();
-    const values = templateValues(ticket, repoOf(this.context.settings, ticket), this.store.work.triagesFor(item.id).filter((entry) => entry.playbook !== null).at(-1)?.context ?? '', this.context.report);
-    let prompt: string;
-
-    if (fresh !== null) {
-      prompt = fresh.prompt;
-    } else if (kind === 'setup') {
-      const template = source?.setupPrompt ?? '';
-
-      if (template === '') {
-        this.fail(item, `sources.${ticket.source}.setupPrompt is not set.`);
-        return null;
-      }
-
-      const rendered = renderTaskPrompt(template, values);
-
-      if ('error' in rendered) {
-        this.fail(item, `sources.${ticket.source}.setupPrompt: ${rendered.error}`);
-        return null;
-      }
-
-      prompt = rendered.text;
-    } else if (approval !== null) {
-      prompt = approval.prompt;
-    } else if (playbook === null) {
-      // A conversation's first message starts only its first session that takes it: a retry after a failed start sends it again, one after a
-      // session ran opens an empty conversation.
-      prompt = this.interactive(item) && this.store.sessions.sessionsFor(item.id).some((one) => !startFailed(one)) ? '' : (item.taskPrompt ?? '');
-    } else {
-      const rendered = renderTaskPrompt(playbook.template, values);
-
-      if ('error' in rendered) {
-        this.fail(item, `Playbook ${playbook.name}: ${rendered.error}`);
-        return null;
-      }
-
-      prompt = rendered.text;
-    }
-
-    // A playbook runs its sessions in its own provider, else sessions.provider, the one its permission mode and model were checked against
-    // (playbook.ts); an explicit choice applies only while the work item has no playbook, through queued starts and retries.
-    const interactive = this.interactive(item);
-    const provider = fresh?.provider ?? (playbook === null ? (item.provider ?? sessions.provider) : (playbook.provider ?? sessions.provider));
-    const instructions = this.context.instructions(provider);
-    // A playbook's permission mode and model were checked against its own provider, so a new session in another takes the sessions' own.
-    const launchPlaybook = fresh !== null && provider !== (playbook?.provider ?? sessions.provider) ? null : playbook;
-    const reports = sessionReports(this.context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !interactive || (report !== 'done' && report !== 'approval'));
-    // Stored before the start, so a server restarted during it finds the session.
-    const launch = this.context.prepare(provider);
-    // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it (PRD R77).
-    const guided = kind === 'task' && !approved && fresh === null;
-    const full = sessionPrompt(prompt, id, guided ? item.guidance : null);
-
-    if (kind === 'task' && playbook !== null && fresh === null) {
-      this.store.work.updateWorkItem(item.id, { taskPrompt: full });
-    }
-
-
-    this.store.sessions.insertSession({
-      id,
-      workItemId: item.id,
-      kind,
-      provider,
-      nativeSessionId: launch.nativeSessionId ?? null,
-      shortId: null,
-      cwd,
-      state: 'starting',
-      stateAt: this.now,
-      turnAt: this.now,
-      stateDetail: null,
-      outcome: null,
-      outcomeDetail: null,
-      startedAt: this.now,
-      endedAt: null,
-      released: false,
-      releasing: false,
-      question: null,
-      reports,
-      retiredIds: [],
-      ...launch.fields,
-      launchId: launch.launchId ?? null,
-      promptless: interactive && prompt === '',
-    });
-    this.setStatus(item.id, { status: kind === 'task' ? 'running' : 'setup', queuedAt: null, error: null });
-    // An older app-server thread leaves its subscription (PRD R39); an older held Code Mode session keeps running (PRD R95).
-    this.endHeldSessions(item.id);
-    this.actions.push({
-      type: 'start-session',
-      sessionId: id,
-      workItemId: item.id,
-      kind,
-      provider,
-      cwd,
-      ...(ticket.repoRoot === '' && cwd === repoRoot && isRootPattern(source?.repoRoot ?? '') ? { clone: repoOf(this.context.settings, ticket) } : {}),
-      prompt: full,
-      contract: sessionContract(id, this.context.report, reports, instructions?.ask ?? null, this.context.reports),
-      name: this.interactive(item) ? '' : sessionName(kind, item, ticket),
-      ...launchOptions(this.context.settings, launchPlaybook, kind, this.context.providerSettings(provider)),
-      ...(playbook === null && item.model != null ? { model: item.model } : {}),
-      ...launch,
-    });
-
-    return id;
-  }
-
-
 }

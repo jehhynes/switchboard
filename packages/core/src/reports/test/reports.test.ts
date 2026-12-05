@@ -154,7 +154,7 @@ describe("loading a report transition's records", () => {
     } as unknown as ReportStore;
     const session = { ...RECORDS.session, workItemId: 3 } as Session;
 
-    expect(applyReport(store, { settings: {} as never, playbooks: new Map(), newId: () => 'q9' }, 'question', tools.get('question')!, session, { text: 'Which branch?' }, 1000, unread)).toBeNull();
+    expect(applyReport(store, { settings: {} as never, playbooks: new Map(), newId: () => 'q9' }, 'question', tools.get('question')!, session, { text: 'Which branch?' }, { now: 1000, stopTarget: unread, actions: { push: unread } })).toBeNull();
     expect(written).toEqual([
       ['s1', { question: { id: 'q9', text: 'Which branch?' } }],
       { type: 'report', report: { kind: 'question', text: 'Which branch?' } },
