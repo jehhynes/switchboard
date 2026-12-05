@@ -3,6 +3,8 @@ import { act } from 'preact/test-utils';
 import { menuRows, posts, answers, root, start, flush, click, review, hello, header, orphans } from '../../list/test/listHeaderFixtures.js';
 
 describe('devicePairing', () => {
+  /** The Pair a device dialog has its answers: New code, disabled while it asks, is enabled again. */
+  const settled = () => vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>('#list-dialog [data-action="list-dialog-go"]')?.disabled).toBe(false));
 
   it('pairs a device from this computer with a QR code and a code, lists the signed-in devices and signs one out, and offers none of it on a paired device (architecture.md § Remote access)', async () => {
     const remote = start(false);
@@ -29,8 +31,7 @@ describe('devicePairing', () => {
     hello(source);
     click('.more-actions');
     click('.more-menu [data-action="list-devices"]');
-    await flush();
-    await flush();
+    await settled();
 
     const dialog = root.querySelector('#list-dialog .dialog')!;
 
@@ -66,15 +67,13 @@ describe('devicePairing', () => {
     // New code forgets the copy; three devices or more scroll in their own area.
     answers['/page-devices'] = { status: 200, body: { devices: [phone, { ...phone, id: '4567cdef' }, own] } };
     click('#list-dialog [data-action="list-dialog-go"]');
-    await flush();
-    await flush();
+    await settled();
     expect(root.querySelector('#list-dialog .pair-address button')?.textContent).toBe('Copy');
     expect(root.querySelector('#list-dialog .pair .dialog-error')).toBeNull();
     expect(root.querySelector('#list-dialog .device-list')?.classList.contains('many')).toBe(true);
     answers['/page-devices'] = { status: 200, body: { devices: [phone, own] } };
     click('#list-dialog [data-action="list-dialog-go"]');
-    await flush();
-    await flush();
+    await settled();
     expect(dialog.textContent).toContain('It works once, for 5 more minutes.');
     expect([...dialog.querySelectorAll('.device-name')].map((one) => one.textContent)).toEqual(['Android · Chrome', 'Windows · Edge (this browser)']);
     expect(dialog.querySelector('.device-detail')?.textContent).toMatch(/^pc\.tail\.ts\.net as alex@example\.com · last used /);
@@ -85,16 +84,14 @@ describe('devicePairing', () => {
     // Sign out posts the device's ID and lists the devices again.
     answers['/page-devices'] = { status: 200, body: { devices: [own] } };
     click('#list-dialog [data-action="list-device-revoke"][data-id="0123abcd"]');
-    await flush();
-    await flush();
+    await settled();
     expect(posts.some((one) => one.url === '/v1/conversation/page-device-revoke' && one.body['id'] === '0123abcd')).toBe(true);
     expect(root.querySelectorAll('#list-dialog .device')).toHaveLength(1);
 
     // New code asks again; a refusal says why in the dialog and draws no code.
     answers['/page-pair'] = { status: 409, body: { error: 'Pairing a device needs remote access.' } };
     click('#list-dialog [data-action="list-dialog-go"]');
-    await flush();
-    await flush();
+    await settled();
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('Pairing a device needs remote access.');
     expect(root.querySelector('#list-dialog .pair-qr')).toBeNull();
     click('#list-dialog .dialog-close');
@@ -112,14 +109,12 @@ describe('devicePairing', () => {
     hello(source);
     click('.more-actions');
     click('.more-menu [data-action="list-devices"]');
-    await flush();
-    await flush();
+    await settled();
     return page;
   };
   const newCode = async () => {
     click('#list-dialog [data-action="list-dialog-go"]');
-    await flush();
-    await flush();
+    await settled();
   };
 
   it('keeps the devices listed when listing them again fails', async () => {
@@ -128,6 +123,20 @@ describe('devicePairing', () => {
     answers['/page-devices'] = { status: 500, body: { error: 'The server is busy.' } };
     await newCode();
     expect([...root.querySelectorAll('#list-dialog .device-name')].map((one) => one.textContent)).toEqual(['Android · Chrome']);
+    page.close();
+  });
+
+  it('signs out one device at a time: Sign out is disabled while a sign-out waits', async () => {
+    const page = await openPairing();
+    let release: () => void = () => {};
+
+    answers['/page-device-revoke'] = { status: 200, body: { revoked: 1 }, wait: new Promise<void>((resolve) => (release = resolve)) };
+    click('#list-dialog [data-action="list-device-revoke"][data-id="0123abcd"]');
+    expect(root.querySelector<HTMLButtonElement>('#list-dialog [data-action="list-device-revoke"]')!.disabled).toBe(true);
+    click('#list-dialog [data-action="list-device-revoke"][data-id="0123abcd"]');
+    release();
+    await settled();
+    expect(posts.filter((one) => one.url.endsWith('/page-device-revoke'))).toHaveLength(1);
     page.close();
   });
 

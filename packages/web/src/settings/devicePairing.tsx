@@ -159,7 +159,7 @@ export function devicePairing(current: () => DeviceDialog | null, show: (dialog:
   const revokeDevice = async (id: string): Promise<void> => {
     const dialog = current();
 
-    if (dialog?.kind !== 'devices' || dialog.busy) {
+    if (dialog?.kind !== 'devices') {
       return;
     }
 

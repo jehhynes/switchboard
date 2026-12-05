@@ -86,7 +86,7 @@ export function heldSessions(current: () => HeldSessionsDialog | null, show: (di
       else if (action === 'list-held-confirm' && held.stopping !== null) void heldAction('held-stop', held.stopping.session);
       else if (action === 'list-held-cancel') { held.stopping = null; void refreshHeld(held); }
       else if (action === 'list-held-stop' && !held.busy) {
-        held.stopping = held.rows?.find((row) => row.session === button!.dataset['id'] && !row.exited) ?? null;
+        held.stopping = held.rows?.find((row) => row.session === button!.dataset['id']) ?? null;
         redraw();
         dialogHost.querySelector<HTMLElement>('[data-action="list-held-cancel"]')?.focus();
       }

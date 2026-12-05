@@ -19,11 +19,13 @@ describe('heldSessions', () => {
     expect(root.querySelector('.held-row dd[title="D:/scratch/<folder>"]')?.children).toHaveLength(0);
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-held-open"][data-id="orphan"]')!.disabled).toBe(true);
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-held-stop"][data-id="exited"]')!.disabled).toBe(true);
+    // An exited session has nothing to stop: its disabled Stop asks nothing.
+    click('[data-action="list-held-stop"][data-id="exited"]');
+    expect(root.querySelector('.held-confirm')).toBeNull();
     const open = root.querySelector('[data-action="list-held-open"][data-id="owned"]');
     answers['/held-open'] = { status: 403, body: { error: 'Do this from the page on the computer that runs Switchboard.' } };
     click('[data-action="list-held-open"][data-id="owned"]');
-    await flush(); await flush();
-    expect(root.querySelector('.dialog-error')?.textContent).toBe('Do this from the page on the computer that runs Switchboard.');
+    await vi.waitFor(() => expect(root.querySelector('.dialog-error')?.textContent).toBe('Do this from the page on the computer that runs Switchboard.'));
     expect(root.querySelector('[data-action="list-held-open"][data-id="owned"]')).toBe(open);
     expect(posts.find((post) => post.url.endsWith('/held-open'))?.body).toMatchObject({ pageKey: 'pk', id: 'owned' });
     click('[data-action="list-held-stop"][data-id="orphan"]');
@@ -37,13 +39,12 @@ describe('heldSessions', () => {
     expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop the held session of gh 8?');
     answers['/held-stop'] = { status: 404, body: { error: 'No held session owned.' } };
     click('[data-action="list-held-confirm"]');
-    await flush(); await flush();
-    expect(root.querySelector('.dialog-error')?.textContent).toBe('No held session owned.');
+    await vi.waitFor(() => expect(root.querySelector('.dialog-error')?.textContent).toBe('No held session owned.'));
     click('[data-action="list-held-stop"][data-id="orphan"]');
     answers['/held-stop'] = { status: 200, body: { stopped: 'orphan' } };
     answers['/held-list'] = { status: 200, body: { held: [] } };
     click('[data-action="list-held-confirm"]');
-    await flush(); await flush();
+    await vi.waitFor(() => expect(root.querySelector('.held-dialog')?.textContent).toContain('No held sessions. They appear here while they run.'));
     expect(posts.filter((post) => post.url.endsWith('/held-stop')).map((post) => post.body['id'])).toEqual(['owned', 'orphan']);
     expect(root.querySelector('.held-dialog')?.textContent).toContain('Stopped held session orphan.');
     expect(root.querySelector('.held-dialog')?.textContent).toContain('No held sessions. They appear here while they run.');
