@@ -14,6 +14,12 @@ export function legacyDb(path: string): DatabaseSync {
   return db;
 }
 
+/** Restores the retired values on the rows chosen for a migration test. */
+export function withPickAndBlocked(db: DatabaseSync, pickId: string, blockedId: string): void {
+  db.prepare("UPDATE sessions SET kind = 'pick' WHERE id = ?").run(pickId);
+  db.prepare("UPDATE sessions SET outcome = 'blocked' WHERE id = ?").run(blockedId);
+}
+
 /** A recorded change as the row an earlier server logged for it: the row's entity, ID and operation, and the fields the change names. */
 export function loggedChange(change: Change): LoggedChange {
   const row = (entity: LoggedChange['entity'], entityId: unknown, op: LoggedChange['op'], fields: LoggedChange['fields']): LoggedChange => ({

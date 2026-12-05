@@ -1,7 +1,7 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import type { DoneCheck, Session, SessionKind, SessionLimit, SessionOutcome, SessionQuestionReport, SessionState } from '../model.js';
 import { TURN_STATES } from '../conversation/conversation.js';
-import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, textAs } from './columns.js';
+import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
 import { insertRow, updateRow } from './work.js';
 import { sessionAdded, sessionChanges } from './changes.js';
@@ -37,8 +37,7 @@ function isLimit(value: unknown): value is SessionLimit {
 const SESSION: Columns<Session> = {
   id: text,
   workItemId: number,
-  // Not checked: servers before pick sessions were removed stored `pick`.
-  kind: textAs<SessionKind>(),
+  kind: oneOf<SessionKind>({ setup: true, task: true }),
   // A provider ID, which the provider registry resolves; an unregistered one still reads, so it is not checked here.
   provider: text,
   nativeSessionId: optionalText,
@@ -48,8 +47,7 @@ const SESSION: Columns<Session> = {
   stateAt: number,
   turnAt: optionalNumber,
   stateDetail: optionalText,
-  // Not checked: the first servers stored `blocked`.
-  outcome: optional(textAs<SessionOutcome>()),
+  outcome: optional(oneOf<SessionOutcome>({ done: true, failed: true, stopped: true, opened: true })),
   outcomeDetail: optionalText,
   startedAt: number,
   endedAt: optionalNumber,

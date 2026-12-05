@@ -1036,6 +1036,9 @@ export const MIGRATIONS = [
     unixepoch('subsec') * 1000);
   UPDATE replies SET plainQuestions = 1 WHERE at < (SELECT plainQuestionsBefore FROM sessions WHERE sessions.id = replies.sessionId);
   DELETE FROM pagePrefs WHERE name = 'questionsLedgerSince';`,
+  // Pick was a pre-task step. A blocked report stopped the work without failing the session.
+  `UPDATE sessions SET kind = 'setup' WHERE kind = 'pick';
+  UPDATE sessions SET outcome = 'stopped' WHERE outcome = 'blocked';`,
 ];
 
 /** Clips the long texts of an event's detail, fact or change. */

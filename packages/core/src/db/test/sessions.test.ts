@@ -86,6 +86,8 @@ describe('decodeSession', () => {
   });
 
   it('refuses a session row whose column has the wrong type, naming the column', () => {
+    expect(() => decodeSession({ ...SESSION_ROW, kind: 'pick' })).toThrow("A sessions row's kind");
+    expect(() => decodeSession({ ...SESSION_ROW, outcome: 'blocked' })).toThrow("A sessions row's outcome");
     expect(() => decodeSession({ ...SESSION_ROW, cwd: null })).toThrow("A sessions row's cwd is not text.");
     expect(() => decodeSession({ ...SESSION_ROW, stateAt: '12' })).toThrow("A sessions row's stateAt is not a number.");
     expect(() => decodeSession({ ...SESSION_ROW, released: 2 })).toThrow("A sessions row's released is not 0 or 1.");

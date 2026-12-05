@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ownersSql, storeOwners } from './owners.js';
-import { legacyDb } from './legacyDb.js';
+import { legacyDb, withPickAndBlocked } from './legacyDb.js';
 import { MIGRATIONS, Store } from '../store.js';
 import { RECENT_FOLDER_COUNT } from '../pageState.js';
 import { migrated } from './migrated.js';
@@ -46,6 +46,24 @@ describe('Store', () => {
     store.conversations.updateReply('screen', { at: 8, source: 'transcript', transcriptUuid: 'confirmed' });
     expect(store.conversations.reply('screen')?.plainQuestions).toBe(true);
     expect(store.pageState.pagePref('questionsLedgerSince')).toBeNull();
+    store.close();
+  });
+
+  it('normalizes retired session values and preserves their outcome detail', () => {
+    const path = join(dir, 'sessions.db');
+    migrated.write(path);
+    const raw = legacyDb(path);
+    raw.exec(ownersSql([1], { pick: 1, blocked: 1, done: 1 }));
+    raw.exec("UPDATE sessions SET outcome = 'done' WHERE id = 'done'");
+    raw.exec("UPDATE sessions SET outcomeDetail = 'Waiting on a credential.' WHERE id = 'blocked'");
+    withPickAndBlocked(raw, 'pick', 'blocked');
+    raw.exec('PRAGMA user_version = ' + (MIGRATIONS.length - 1));
+    raw.close();
+
+    const store = Store.open(path);
+    expect(store.sessions.session('pick')).toMatchObject({ kind: 'setup', outcome: null });
+    expect(store.sessions.session('blocked')).toMatchObject({ kind: 'task', outcome: 'stopped', outcomeDetail: 'Waiting on a credential.' });
+    expect(store.sessions.session('done')).toMatchObject({ kind: 'task', outcome: 'done' });
     store.close();
   });
 
