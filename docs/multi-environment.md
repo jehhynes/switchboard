@@ -91,7 +91,7 @@ A prompt (R6) and New session (R122) run in the environment and project the oper
 
 Servers exchange only what the design cannot do without. Today that is one message.
 
-- **The notice is a handled assignment from another environment.** prd.md's R85 lets a session register that it already handles another ticket's current assignment, so that no duplicate work is made for it. The notice is the same registration, sent by an environment in place of a session, with the same effects and refusals.
+- **The notice is a claim from another environment.** prd.md's R85 lets a session claim another ticket's current assignment, so that no duplicate work is made for it. The notice is the same claim, sent by an environment in place of a session, with the same effects and refusals.
 - **When it is sent.** An environment that does not manage a project sends it when it creates a work item for a ticket of that project: when the operator starts the ticket there, and when a session creates the ticket and reports it (R83).
 - **What it holds.** The project's key, the source, the ticket's identity and the assignment it is for, as the source identifies that assignment. The managing environment takes the sender from the sign-in, never from the message.
 - **What the managing environment does with it.** While the ticket's assignment stays the one named, it makes no duplicate work for it and removes a duplicate work item that has never had a session. It refuses the notice when its own open work item for the ticket has had a session or has a start in flight; both work items then show, each with its environment, and the operator ends one. A notice for an assignment that is no longer the ticket's current one changes nothing.
@@ -168,7 +168,7 @@ The domain's transitions, providers, the terminal holder, the source and code ho
 ## Known gaps
 
 - **Triage in a new environment does not know what was already handled (R80).** A returning ticket started in an environment other than the one that worked it before is triaged there without the earlier work item's time and playbook, so old activity can read as new. Starting it where it was last worked, the default, avoids this.
-- **A handled assignment a session reports (R85) is not passed on.** When a session in an environment that does not manage the project reports another ticket as handled, the managing environment does not learn it.
+- **A claim a session reports (R85) is not passed on.** When a session in an environment that does not manage the project claims another ticket's assignment, the managing environment does not learn it.
 - **A ticket two sources list (R44)** is owned by the source that first stored it, in each environment separately. A start whose source the chosen environment does not hold the ticket under is refused.
 - **An environment on a tagged device cannot send a notice,** because a tagged device carries no Tailscale login and is refused as today.
 - **The browser extension asks one server,** so board pills and snoozes (R56, R66) reflect that environment alone.

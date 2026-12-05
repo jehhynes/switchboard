@@ -523,7 +523,7 @@ This entry moved, with the forum source it covered, to that source plugin's own 
 - **Publication ordering:** read-only inspection of project 3's enabled Item added workflow showed that it sets Status to New. The repository's add-issues workflow adds the issue to that project. An issue therefore stays outside scope until it moves to Dev, so a `handled` report sent after its creation and before that move reaches Switchboard first. Evidence: `.wip/handled-project-workflow.txt`. Recheck this ordering if the project automation changes.
 - **Live acceptance:** the built report CLI called an isolated hub with a synthetic originating session and real read-only GitHub assignment lookup. Registration, idempotent retry, targeted polling outside search results, zero duplicate work items, retained target audit and stale-key release refusal passed. Evidence: `.wip/handled-acceptance-result.txt`. No GitHub writes or real agent sessions ran.
 - **Limits:** this verifies the generic report and source reconciliation path. No customer case was published for this check.
-- **Current use:** handled assignments (PRD R85, architecture.md § Handled assignments (R85)). Status or project membership changes alone do not end an assignment.
+- **Current use:** claims (PRD R85, architecture.md § Claims (R85)). Status or project membership changes alone do not end an assignment.
 
 ## M46. Zoho search filtered by a custom field
 
