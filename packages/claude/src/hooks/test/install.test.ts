@@ -72,15 +72,18 @@ describe('installHooks', () => {
 });
 
 describe('readMarkers', () => {
-  it('reads markers by session ID and skips unreadable ones', () => {
+  const fields = { cwd: null, promptTool: null, backgroundTypes: [] };
+  const marker = (sessionId: string, event = 'Stop', at?: number) => ({ sessionId, event, ...fields, ...(at === undefined ? {} : { at }) });
+  it('reads current markers by session ID and skips incomplete or unreadable ones', () => {
     expect(readMarkers(join(dir, 'none')).size).toBe(0);
 
     mkdirSync(join(dir, 'activity'));
-    writeFileSync(join(dir, 'activity', 'a.json'), JSON.stringify({ sessionId: 'a', event: 'Stop' }));
+    writeFileSync(join(dir, 'activity', 'a.json'), JSON.stringify(marker('a')));
     writeFileSync(join(dir, 'activity', 'b.json'), '{');
     writeFileSync(join(dir, 'activity', 'c.json.1.tmp'), '{}');
+    writeFileSync(join(dir, 'activity', 'old.json'), JSON.stringify({ sessionId: 'old', event: 'Stop', backgroundTasks: 1 }));
 
-    expect([...readMarkers(dir)]).toEqual([['a', { sessionId: 'a', event: 'Stop' }]]);
+    expect([...readMarkers(dir)]).toEqual([['a', marker('a')]]);
   });
 
   /** Writes a marker file whose mtime is an hour old, so a read does not count it as just written. */
@@ -92,28 +95,28 @@ describe('readMarkers', () => {
   it('reads a file again only when its stat changed', () => {
     mkdirSync(join(dir, 'activity'));
     const mtime = new Date(Date.now() - 3_600_000);
-    writeOld('a.json', JSON.stringify({ sessionId: 'a', event: 'Stop' }), mtime);
+    writeOld('a.json', JSON.stringify(marker('a')), mtime);
     expect(readMarkers(dir).get('a')?.event).toBe('Stop');
 
     // Same size and mtime in the same file: the earlier read stands, which shows the file was not read again.
-    writeOld('a.json', JSON.stringify({ sessionId: 'a', event: 'Stap' }), mtime);
+    writeOld('a.json', JSON.stringify(marker('a', 'Stap')), mtime);
     expect(readMarkers(dir).get('a')?.event).toBe('Stop');
 
-    writeOld('a.json', JSON.stringify({ sessionId: 'a', event: 'StopFailure' }), mtime);
+    writeOld('a.json', JSON.stringify(marker('a', 'StopFailure')), mtime);
     expect(readMarkers(dir).get('a')?.event).toBe('StopFailure');
 
-    writeOld('a.json', JSON.stringify({ sessionId: 'a', event: 'StopFailurf' }), new Date(mtime.getTime() + 1000));
+    writeOld('a.json', JSON.stringify(marker('a', 'StopFailurf')), new Date(mtime.getTime() + 1000));
     expect(readMarkers(dir).get('a')?.event).toBe('StopFailurf');
   });
 
   it('reads a replaced file of the same size and mtime again', () => {
     mkdirSync(join(dir, 'activity'));
     const mtime = new Date(Date.now() - 3_600_000);
-    writeOld('a.json', JSON.stringify({ sessionId: 'a', event: 'Stop' }), mtime);
+    writeOld('a.json', JSON.stringify(marker('a')), mtime);
     expect(readMarkers(dir).get('a')?.event).toBe('Stop');
 
     // The hook writes a temporary file and renames it over the marker, which gives the marker a new file ID.
-    writeOld('a.json.1.tmp', JSON.stringify({ sessionId: 'a', event: 'Stap' }), mtime);
+    writeOld('a.json.1.tmp', JSON.stringify(marker('a', 'Stap')), mtime);
     renameSync(join(dir, 'activity', 'a.json.1.tmp'), join(dir, 'activity', 'a.json'));
     expect(readMarkers(dir).get('a')?.event).toBe('Stap');
   });
@@ -121,12 +124,13 @@ describe('readMarkers', () => {
   it('reads a file that failed to parse again on the next read, even with the same stat', () => {
     mkdirSync(join(dir, 'activity'));
     const mtime = new Date(Date.now() - 3_600_000);
-    writeOld('a.json', '{"sessionId":"a"x', mtime);
+    const text = JSON.stringify(marker('a'));
+    writeOld('a.json', text.slice(0, -1) + 'x', mtime);
     writeOld('n.json', 'null', mtime);
     expect(readMarkers(dir).size).toBe(0);
 
     // Same size and mtime, in the same file.
-    writeOld('a.json', '{"sessionId":"a"}', mtime);
+    writeOld('a.json', text, mtime);
     expect([...readMarkers(dir).keys()]).toEqual(['a']);
   });
 
@@ -134,10 +138,10 @@ describe('readMarkers', () => {
     mkdirSync(join(dir, 'activity'));
     const mtime = new Date(Date.now() - 3_600_000);
     const path = join(dir, 'activity', 'a.json');
-    writeOld('a.json', JSON.stringify({ sessionId: 'a', event: 'Stop' }), mtime);
+    writeOld('a.json', JSON.stringify(marker('a')), mtime);
     const before = statSync(path, { bigint: true });
 
-    writeOld('a.json.1.tmp', JSON.stringify({ sessionId: 'a', event: 'Stap' }), mtime);
+    writeOld('a.json.1.tmp', JSON.stringify(marker('a', 'Stap')), mtime);
     renameSync(join(dir, 'activity', 'a.json.1.tmp'), path);
     const after = statSync(path, { bigint: true });
 
@@ -148,22 +152,22 @@ describe('readMarkers', () => {
   it('reads a just-written file again even when its stat is unchanged', () => {
     mkdirSync(join(dir, 'activity'));
     const mtime = new Date();
-    writeOld('a.json', JSON.stringify({ sessionId: 'a', event: 'Stop' }), mtime);
+    writeOld('a.json', JSON.stringify(marker('a')), mtime);
     expect(readMarkers(dir).get('a')?.event).toBe('Stop');
 
-    writeOld('a.json', JSON.stringify({ sessionId: 'a', event: 'Stap' }), mtime);
+    writeOld('a.json', JSON.stringify(marker('a', 'Stap')), mtime);
     expect(readMarkers(dir).get('a')?.event).toBe('Stap');
   });
 
   it('drops removed files, adds new ones and reads a fixed unreadable one', () => {
     mkdirSync(join(dir, 'activity'));
-    writeOld('a.json', JSON.stringify({ sessionId: 'a', event: 'Stop' }));
+    writeOld('a.json', JSON.stringify(marker('a')));
     writeOld('b.json', '{');
     expect([...readMarkers(dir).keys()]).toEqual(['a']);
 
     rmSync(join(dir, 'activity', 'a.json'));
-    writeOld('b.json', JSON.stringify({ sessionId: 'b', event: 'Stop' }));
-    writeOld('c.json', JSON.stringify({ sessionId: 'c', event: 'Stop' }));
+    writeOld('b.json', JSON.stringify(marker('b')));
+    writeOld('c.json', JSON.stringify(marker('c')));
     expect([...readMarkers(dir).keys()].sort()).toEqual(['b', 'c']);
 
     rmSync(join(dir, 'activity'), { recursive: true });
@@ -172,18 +176,18 @@ describe('readMarkers', () => {
 
   it('keys markers by their session ID, not their file name, as before', () => {
     mkdirSync(join(dir, 'activity'));
-    writeOld('x.json', JSON.stringify({ sessionId: 'a', event: 'Stop', at: 1 }));
-    expect([...readMarkers(dir)]).toEqual([['a', { sessionId: 'a', event: 'Stop', at: 1 }]]);
+    writeOld('x.json', JSON.stringify(marker('a', 'Stop', 1)));
+    expect([...readMarkers(dir)]).toEqual([['a', marker('a', 'Stop', 1)]]);
   });
 
   it('answers every read in a pass from one read of the folder', () => {
     mkdirSync(join(dir, 'activity'));
-    writeOld('a.json', JSON.stringify({ sessionId: 'a', event: 'Stop' }));
+    writeOld('a.json', JSON.stringify(marker('a')));
 
     const seen = markerPass(() => {
       const first = readMarkers(dir);
       first.delete('a');
-      writeOld('b.json', JSON.stringify({ sessionId: 'b', event: 'Stop' }));
+      writeOld('b.json', JSON.stringify(marker('b')));
       const second = markerPass(() => readMarkers(dir));
 
       return [first.size, [...second.keys()]];
@@ -197,7 +201,7 @@ describe('readMarkers', () => {
   it('ends a pass that throws', () => {
     mkdirSync(join(dir, 'activity'));
     expect(() => markerPass(() => { readMarkers(dir); throw new Error('boom'); })).toThrow('boom');
-    writeOld('a.json', JSON.stringify({ sessionId: 'a', event: 'Stop' }));
+    writeOld('a.json', JSON.stringify(marker('a')));
     expect([...readMarkers(dir).keys()]).toEqual(['a']);
   });
 });

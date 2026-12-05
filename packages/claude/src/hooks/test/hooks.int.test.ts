@@ -41,11 +41,6 @@ describe('hook writer', () => {
     run({ session_id: 'abc-123', hook_event_name: 'Notification', notification_type: 'permission_prompt' });
     expect(written().promptTool).toBe('PowerShell');
 
-    // A permission request written before the writer recorded promptTool still gives its tool.
-    writeFileSync(markerPath(), JSON.stringify({ v: 1, sessionId: 'abc-123', event: 'PermissionRequest', at: 1, toolName: 'Bash' }));
-    run({ session_id: 'abc-123', hook_event_name: 'Notification', notification_type: 'permission_prompt' });
-    expect(written().promptTool).toBe('Bash');
-
     // A notification after any other event, or with no marker, carries none.
     run({ session_id: 'abc-123', hook_event_name: 'PostToolBatch' });
     expect(written().promptTool).toBeNull();

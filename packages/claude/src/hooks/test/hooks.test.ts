@@ -45,17 +45,7 @@ describe('planHooks', () => {
     expect(JSON.parse(upgraded.text).hooks.SessionStart).toEqual([{ hooks: [ENTRY] }, { matcher: 'compact|resume', hooks: [CONTRACT_ENTRY] }]);
     expect(planHooks(upgraded.text, HOOK, CONTRACT_HOOK, 'node')).toEqual({ unchanged: true });
 
-    // A contract hook installed for compaction only also runs after a resume; another entry of its group keeps running after compaction only.
-    const other = { type: 'command', command: 'fmt' };
-    const compactOnly = { hooks: { ...older.hooks, SessionStart: [{ hooks: [ENTRY] }, { matcher: 'compact', hooks: [CONTRACT_ENTRY, other] }] } };
-    const rematched = planHooks(JSON.stringify(compactOnly), HOOK, CONTRACT_HOOK, 'node') as { text: string };
 
-    expect(JSON.parse(rematched.text).hooks.SessionStart).toEqual([{ hooks: [ENTRY] }, { matcher: 'compact', hooks: [other] }, { matcher: 'compact|resume', hooks: [CONTRACT_ENTRY] }]);
-    expect(planHooks(rematched.text, HOOK, CONTRACT_HOOK, 'node')).toEqual({ unchanged: true });
-
-    const alone = { hooks: { ...older.hooks, SessionStart: [{ hooks: [ENTRY] }, { matcher: 'compact', hooks: [CONTRACT_ENTRY] }] } };
-
-    expect(JSON.parse((planHooks(JSON.stringify(alone), HOOK, CONTRACT_HOOK, 'node') as { text: string }).text).hooks.SessionStart).toEqual([{ hooks: [ENTRY] }, { matcher: 'compact|resume', hooks: [CONTRACT_ENTRY] }]);
   });
 
   it("gives Switchboard's entries a new sessions.nodePath in place, keeping the other entries and keys", () => {
@@ -115,7 +105,7 @@ describe('planHooks', () => {
 });
 
 describe('markerState', () => {
-  const marker = (patch: Partial<Marker>): Marker => ({ sessionId: 's', event: null, notificationType: null, source: null, toolName: null, backgroundTasks: 0, error: null, errorMessage: null, ...patch });
+  const marker = (patch: Partial<Marker>): Marker => ({ sessionId: 's', cwd: null, promptTool: null, backgroundTypes: [], event: null, notificationType: null, source: null, toolName: null, backgroundTasks: 0, error: null, errorMessage: null, ...patch });
 
   it.each([
     [{ event: 'UserPromptSubmit' }, { state: 'running', detail: null }],
@@ -137,7 +127,6 @@ describe('markerState', () => {
     [{ event: 'Notification', notificationType: 'agent_needs_input' }, { state: 'waiting', detail: null }],
     [{ event: 'Notification', notificationType: 'idle_prompt' }, null],
     [{ event: 'Stop' }, { state: 'idle', detail: null }],
-    [{ event: 'Stop', backgroundTasks: 2 }, { state: 'running', detail: BACKGROUND_DETAIL }],
     [{ event: 'Stop', backgroundTasks: 4, backgroundTypes: ['subagent', 'shell', 'subagent', 'code'] }, { state: 'running', detail: `${BACKGROUND_DETAIL}: 2 agents, 1 shell, 1 other task` }],
     [{ event: 'Stop', backgroundTasks: 0, backgroundTypes: [] }, { state: 'idle', detail: null }],
     [{ event: 'StopFailure', error: 'rate_limit', errorMessage: 'API Error' }, { state: 'failed', detail: 'rate_limit: API Error' }],
@@ -149,12 +138,10 @@ describe('markerState', () => {
 
   // Claude notifies `permission_prompt` about 5 seconds after the permission request of a question as well as of a tool call (mechanics M57).
   it("gives a permission_prompt notification the detail of the permission request's tool it carries", () => {
-    const notification = (promptTool?: string | null) => markerState(marker({ event: 'Notification', notificationType: 'permission_prompt', ...(promptTool === undefined ? {} : { promptTool }) }));
+    const notification = (promptTool: string | null) => markerState(marker({ event: 'Notification', notificationType: 'permission_prompt', promptTool }));
 
     expect(notification('PowerShell')).toEqual({ state: 'waiting', detail: PERMISSION_PROMPT });
     expect(notification('AskUserQuestion')).toEqual({ state: 'waiting', detail: null });
     expect(notification(null)).toEqual({ state: 'waiting', detail: null });
-    // A marker written before the writer recorded the tool says nothing, so a waiting permission prompt keeps the roster's detail.
-    expect(notification()).toBeNull();
   });
 });

@@ -226,7 +226,7 @@ export function writeMarker(session: { nativeSessionId: string | null; launchId?
   const dir = join(home, '.switchboard', 'activity');
 
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, `${session.nativeSessionId}.json`), JSON.stringify({ sessionId: session.nativeSessionId, launch: session.launchId, startSource: null, ...fields }));
+  writeFileSync(join(dir, `${session.nativeSessionId}.json`), JSON.stringify({ sessionId: session.nativeSessionId, launch: session.launchId, startSource: null, cwd: null, promptTool: null, backgroundTypes: [], ...fields }));
 }
 
 /** The start of Claude's output in a held terminal with Code Mode on (mechanics M63). */

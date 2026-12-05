@@ -36,8 +36,7 @@ try {
       if (payload.hook_event_name === 'Notification') {
         try {
           const previous = JSON.parse(readFileSync(marker, 'utf8'));
-          // A permission request written before the writer recorded promptTool still names its tool.
-          promptTool = previous.event === 'PermissionRequest' ? (text(previous.promptTool) ?? text(previous.toolName)) : previous.event === 'Notification' ? text(previous.promptTool) : null;
+          promptTool = previous.event === 'PermissionRequest' || previous.event === 'Notification' ? text(previous.promptTool) : null;
         } catch {}
       }
 
@@ -186,7 +185,7 @@ export type HookPlan = { text: string } | { unchanged: true } | { error: string 
 
 /**
  * Adds Switchboard's hook entries to each event that lacks them, keeping every other entry, including Ground Control's: the
- * activity writer to every event in {@link HOOK_EVENTS}, and the contract hook to `SessionStart` after compaction. The contract
+ * activity writer to every event in {@link HOOK_EVENTS}, and the contract hook to `SessionStart` after compaction or resume. The contract
  * hook runs synchronously, because Claude reads its output. An entry of Switchboard's, found by its script, gets `nodePath`
  * (`sessions.nodePath`) as its command. An entry that runs a script of another Switchboard folder whose server is gone (`stale`) is
  * removed, with its group when nothing else is left in it. `text` is the settings file's content, or null when it does not exist.
@@ -263,15 +262,7 @@ export function planHooks(text: string | null, hookPath: string, contractPath: s
     const group = groups[index] as Json & { hooks: unknown[] };
     const entries = group.hooks.map((other) => (isOurEntry(other, path) && (other as Json)['command'] !== nodePath ? { ...(other as Json), command: nodePath } : other));
 
-    // A group of an older matcher, such as the contract hook's `compact`, gets the new one; when it holds other entries, Switchboard's moves to a
-    // group of its own, so the others keep running on what they ran on.
-    if (matcher !== null && group['matcher'] !== matcher) {
-      const ours = entries.filter((other) => isOurEntry(other, path));
-      const others = entries.filter((other) => !isOurEntry(other, path));
-
-      hooks[event] = [...groups.flatMap((other, at) => (at !== index ? [other] : others.length === 0 ? [] : [{ ...group, hooks: others }])), { ...group, matcher, hooks: ours }];
-      changed++;
-    } else if (entries.some((other, at) => other !== group.hooks[at])) {
+    if (entries.some((other, at) => other !== group.hooks[at])) {
       hooks[event] = groups.map((other, at) => (at === index ? { ...group, hooks: entries } : other));
       changed++;
     }
@@ -286,16 +277,16 @@ export interface Marker {
   event: string | null;
   /** When the hook wrote the marker. */
   at?: number;
-  /** The session's working directory; markers written before Switchboard recorded it have none. */
-  cwd?: string | null;
+  /** The session's working directory. */
+  cwd: string | null;
   notificationType: string | null;
   source: string | null;
   toolName: string | null;
-  /** The tool of the permission request a `PermissionRequest` or a `Notification` after it waits on; markers from before Switchboard recorded it have none. */
-  promptTool?: string | null;
+  /** The tool of the permission request a `PermissionRequest` or a `Notification` after it waits on. */
+  promptTool: string | null;
   backgroundTasks: number;
-  /** The type of each background task `Stop` listed, such as `subagent` or `shell`; markers from before Switchboard recorded it have none. */
-  backgroundTypes?: string[];
+  /** The type of each background task `Stop` listed, such as `subagent` or `shell`. */
+  backgroundTypes: string[];
   error: string | null;
   errorMessage: string | null;
   /** The `SWITCHBOARD_LAUNCH` of a Code Mode session's process; absent for other sessions (PRD R93). */
@@ -308,7 +299,7 @@ const WAITING_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
 const WAITING_NOTIFICATIONS = new Set(['permission_prompt', 'worker_permission_prompt', 'agent_needs_input']);
 
 /** A permission request for a tool other than a question or a plan is a permission prompt (mechanics M57). */
-function permissionDetail(tool: string | null | undefined): string | null {
+function permissionDetail(tool: string | null): string | null {
   return typeof tool === 'string' && !WAITING_TOOLS.has(tool) ? PERMISSION_PROMPT : null;
 }
 
@@ -336,9 +327,8 @@ export function markerState(marker: Marker): { state: LiveState; detail: string 
     case 'PreToolUse':
       return marker.toolName !== null && WAITING_TOOLS.has(marker.toolName) ? { state: 'waiting', detail: null } : null;
     case 'Notification':
-      // A notification written before the writer recorded promptTool cannot tell its wait, so the roster's waitingFor decides.
       if (marker.notificationType === 'permission_prompt') {
-        return marker.promptTool === undefined ? null : { state: 'waiting', detail: permissionDetail(marker.promptTool) };
+        return { state: 'waiting', detail: permissionDetail(marker.promptTool) };
       }
 
       // A subagent's permission prompt: the hook writer skips subagent events, so its permission request leaves no marker.

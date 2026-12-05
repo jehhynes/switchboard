@@ -27,8 +27,7 @@ describe('background work after a turn', () => {
     expect(backgroundCounts({ state: 'running', stateDetail: backgroundDetail(['shell', 'shell']) })).toEqual({ agents: 0, shells: 2, other: 0 });
   });
 
-  it('gives an older marker without types the plain detail, with no counts', () => {
-    expect(backgroundDetail(undefined)).toBe(BACKGROUND_DETAIL);
+  it('reads a background detail without counts', () => {
     expect(backgroundDetail([])).toBe(BACKGROUND_DETAIL);
     expect(backgroundCounts({ state: 'running', stateDetail: BACKGROUND_DETAIL })).toEqual({ agents: 0, shells: 0, other: 0 });
   });

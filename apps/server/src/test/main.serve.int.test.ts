@@ -135,7 +135,7 @@ describe('server entry point', () => {
 
     expect(refused).toMatchObject({ code: 3, stderr: 'Refused: Unknown session s1.\n' });
     expect(JSON.parse(readFileSync(join(home, '.claude', 'settings.json'), 'utf8')).hooks.Stop).toHaveLength(1);
-    expect(JSON.parse(readFileSync(join(home, '.codex', 'hooks.json'), 'utf8')).hooks.Stop).toHaveLength(1);
+    expect(JSON.parse(readFileSync(join(home, '.codex', 'hooks.json'), 'utf8')).hooks.SessionStart).toHaveLength(1);
 
     await stopAndWait();
     expect((await server.exited).code).toBe(0);

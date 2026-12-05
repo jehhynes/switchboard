@@ -349,7 +349,7 @@ let made: string[];
 
 function marker(sessionId: string, fields: Record<string, unknown>): void {
   mkdirSync(join(switchboardFolder, 'activity'), { recursive: true });
-  writeFileSync(join(switchboardFolder, 'activity', `${sessionId}.json`), JSON.stringify({ v: 1, sessionId, at: clock, notificationType: null, source: null, toolName: null, backgroundTasks: 0, error: null, errorMessage: null, ...fields }));
+  writeFileSync(join(switchboardFolder, 'activity', `${sessionId}.json`), JSON.stringify({ v: 1, sessionId, at: clock, notificationType: null, source: null, toolName: null, cwd: null, promptTool: null, backgroundTasks: 0, backgroundTypes: [], error: null, errorMessage: null, ...fields }));
 }
 
 function runner(extra: Partial<CodeModeRunnerDeps> = {}): CodeModeRunner {

@@ -25,11 +25,11 @@ const BACKGROUND_KINDS: readonly [key: keyof BackgroundCounts, word: string][] =
 
 /**
  * The detail of a turn that ended while background tasks run, from the task types `Stop` lists (`subagent`, `shell`, `code`, `monitor` and
- * others, mechanics M124), such as `turn ended with background tasks: 2 agents, 1 shell`; without types, as from an older hook writer, only
+ * others, mechanics M124), such as `turn ended with background tasks: 2 agents, 1 shell`; without tasks, only
  * {@link BACKGROUND_DETAIL}.
  */
-export function backgroundDetail(types: readonly string[] | undefined): string {
-  if (types === undefined || types.length === 0) {
+export function backgroundDetail(types: readonly string[]): string {
+  if (types.length === 0) {
     return BACKGROUND_DETAIL;
   }
 

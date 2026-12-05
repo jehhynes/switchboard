@@ -140,7 +140,12 @@ function readFolder(dir: string): Map<string, Marker> {
       if (entry === undefined || entry.mtimeMs !== mtimeMs || entry.size !== stat.size || entry.ino !== stat.ino || entry.readAt - entry.mtimeMs < RECENT_WRITE_MS) {
         const readAt = Date.now();
         // A failed read or parse is not kept, so the next read tries the file again.
-        const marker = JSON.parse(readFileSync(path, 'utf8')) as Marker;
+        const marker = JSON.parse(readFileSync(path, 'utf8')) as Marker | null;
+
+        if (marker === null || typeof marker.sessionId !== 'string' || (marker.cwd !== null && typeof marker.cwd !== 'string') ||
+            (marker.promptTool !== null && typeof marker.promptTool !== 'string') || !Array.isArray(marker.backgroundTypes)) {
+          continue;
+        }
 
         entry = { mtimeMs, size: stat.size, ino: stat.ino, readAt, marker };
       }
