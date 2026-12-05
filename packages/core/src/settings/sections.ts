@@ -24,11 +24,11 @@ export const SESSIONS_FIELDS: readonly Field[] = [
   { key: 'provider', label: 'Default agent', type: 'select', help: 'The agent playbook and ad-hoc sessions run in.' },
   { key: 'concurrency', label: 'Sessions at once', type: 'integer', help: '1 to 10. A start waits as queued while this many sessions run.', default: 2, min: 1, max: 10 },
   { key: 'nodePath', label: 'Node.js path', type: 'path', help: 'The Node.js that hooks and session reports run: its full path, with no spaces, when the agents’ PATH does not include it.', default: 'node' },
-  { key: 'installHooks', label: 'Install hooks', type: 'boolean', help: 'Add Switchboard’s hooks to your Claude and Codex settings, so the list shows when a session waits for you.', default: true },
+  { key: 'installHooks', label: 'Install hooks', type: 'boolean', help: 'Add Switchboard’s hooks to each agent’s settings, so the list shows when a session waits for you.', default: true },
 ];
 
 export const TRIAGE_FIELDS: readonly Field[] = [
-  { key: 'model', label: 'Model', type: 'text', help: 'Triage runs in the default agent; a model of the other agent falls back to its default.', default: '', hint: "Agent's default" },
+  { key: 'model', label: 'Model', type: 'text', help: 'Triage runs in the default agent, with its default model when this names another agent’s model.', default: '', hint: "Agent's default" },
   { key: 'concurrency', label: 'Triages at once', type: 'integer', default: 2, min: 1 },
   { key: 'timeoutSeconds', label: 'Give up after', type: 'integer', help: 'A triage that takes longer fails, and its ticket waits for the next poll.', default: 180, min: 1, unit: 's' },
 ];
