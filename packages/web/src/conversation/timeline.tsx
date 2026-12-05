@@ -67,9 +67,9 @@ function AnswerReference({ card, lines: answered }: { card: string; lines: Ledge
  * What a reply draws from the view: open, the folds opened (read in full, and added to for the newest reply), with olds naming those of this
  * reply, so a fold opened or closed draws it again.
  */
-type ReplyProps = { item: ReplyView; earlier: ReplyView | null; open: Set<string>; folds: string; stamped: boolean; card: string | null; briefReplies: boolean; latest: boolean };
+type ReplyProps = { item: ReplyView; earlier: ReplyView | null; open: Set<string>; folds: string; stamped: boolean; card: string | null; foldReplyDetails: boolean; latest: boolean };
 
-function Reply({ item, earlier, open: opened, stamped: shown, card: cardHtml, briefReplies, latest }: ReplyProps) {
+function Reply({ item, earlier, open: opened, stamped: shown, card: cardHtml, foldReplyDetails, latest }: ReplyProps) {
   const card = cardHtml === null ? null : trusted(cardHtml);
   if (item.kind === 'note') {
     return (
@@ -92,12 +92,12 @@ function Reply({ item, earlier, open: opened, stamped: shown, card: cardHtml, br
   // shows twice.
   const folded = passage !== null && detailsOf(opening, passage) !== null && hasDetails(unasked(opening), unasked(passage));
   // Opening a reply is for good: an open reply has nothing to fold it again. The newest reply is open until a newer reply makes it fold.
-  const expanded = !folded || !briefReplies || latest || opened.has(`more:${item.id}`);
+  const expanded = !folded || !foldReplyDetails || latest || opened.has(`more:${item.id}`);
   // Only the text that ends the reply can end in the card's questions, which it leaves out; questions before the details fold into one line.
   const markdownPart = (text: string, last: boolean): string => (card === null ? renderMarkdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, last));
   // With Fold reply details on, details that follow the primary response draw in the fade's box, opened or not, so opening the reply, or
   // folding the newest once a newer reply comes, moves none of its lines; only the box's height and mask change.
-  const rest = folded && briefReplies && passage !== null ? detailsOf(opening, passage) : null;
+  const rest = folded && foldReplyDetails && passage !== null ? detailsOf(opening, passage) : null;
   const trailing = rest !== null && rest.trim() !== '';
   const body = passage === null ? markdownPart(opening, true) : replyBody(opening, passage, !expanded || trailing, markdownPart);
   const more = (expanded && !trailing) || passage === null ? '' : detailsPreview(opening, passage, markdownPart);
@@ -354,7 +354,7 @@ export function timelineInputs(state: PageState, view: PageUiState, now: number)
     state.questions,
     state.connected,
     state.more,
-    state.briefReplies,
+    state.foldReplyDetails,
     state.messageTimes,
     JSON.stringify(view.newDraft),
     JSON.stringify(view.prompt),
@@ -393,11 +393,11 @@ export function renderTimeline(state: PageState, view: PageUiState, now: number 
   // The newest reply, not an aside or a note, which Fold reply details leaves open until a newer one comes (PRD R96).
   const newest = [...entries].reverse().find((entry) => entry.type === 'reply' && entry.item.kind === 'reply');
   const latest = newest?.type === 'reply' ? newest.item.id : null;
-  const briefReplies = state.briefReplies;
+  const foldReplyDetails = state.foldReplyDetails;
   const replyRow = (item: ReplyView, earlier: ReplyView | null, shown: boolean, isLatest: boolean): VNode => {
     const card = item.kind === 'reply' ? cardHtml(`reply:${item.id}`, links, view, state, canAnswer) : null;
 
-    return <KeptReply key={item.id} item={item} earlier={earlier} open={view.open} folds={foldsOf(view.open, item.id, card !== null)} stamped={shown} card={card} briefReplies={briefReplies} latest={isLatest} />;
+    return <KeptReply key={item.id} item={item} earlier={earlier} open={view.open} folds={foldsOf(view.open, item.id, card !== null)} stamped={shown} card={card} foldReplyDetails={foldReplyDetails} latest={isLatest} />;
   };
   const rows = entries.flatMap((entry) => {
     if (entry.type === 'artifact') {

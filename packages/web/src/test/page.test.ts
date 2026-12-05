@@ -46,7 +46,7 @@ describe('question cards', () => {
 
 describe('question cards in replies', () => {
   const ending = 'Before I go on:\n\n1. Port?\n   - A) 1\n   - B) 2';
-  const pageState = (items: Array<MessageView | ReplyView>) => applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items, more: false, state: null, artifacts: [], settings: { briefReplies: true } });
+  const pageState = (items: Array<MessageView | ReplyView>) => applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items, more: false, state: null, artifacts: [], settings: { foldReplyDetails: true } });
 
   it('leaves questions that end a reply out of its text, folds ones written mid-message, and keeps a card open under a message that answers nothing', () => {
     const host = document.createElement('div');
@@ -205,7 +205,7 @@ describe('question cards in replies', () => {
 
 describe('drawing', () => {
   // The page's state with these items, as a hello brings them.
-  const pageState = (items: Array<MessageView | ReplyView>) => applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items, more: false, state: null, artifacts: [], settings: { briefReplies: true } });
+  const pageState = (items: Array<MessageView | ReplyView>) => applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items, more: false, state: null, artifacts: [], settings: { foldReplyDetails: true } });
 
   it('shows a reply once unfolded when its primary response is not at the start', () => {
     const host = document.createElement('div');
@@ -350,7 +350,7 @@ describe('drawing', () => {
     // A reply that does not start with its primary response, as an older reply's passage, shows as written once opened.
     expect(shape('r2')).toEqual(['', '', '']);
     expect(host.querySelector('li[data-id="r2"] > .body')!.textContent!.match(/Fixed it\./g)).toHaveLength(1);
-    host.innerHTML = html(renderTimeline({ ...pageState(items), briefReplies: false }, newView()));
+    host.innerHTML = html(renderTimeline({ ...pageState(items), foldReplyDetails: false }, newView()));
     expect(shape('r1')).toEqual(['reply-primary', 'reply-details']);
   });
 

@@ -73,19 +73,17 @@ const questions = viewOf<QuestionsView>({ sessionId: stringSchema, open: numberS
  * page keeps its own.
  */
 export interface PageSettings {
-  briefReplies?: boolean;
+  foldReplyDetails?: boolean;
   messageTimes?: boolean;
   iframeBrowser?: boolean;
-  expandReplies?: boolean;
   diffLayout?: string;
   diffWrap?: string;
 }
 
 const settings = objectOf<PageSettings>({
-  briefReplies: absentOr(booleanSchema),
+  foldReplyDetails: absentOr(booleanSchema),
   messageTimes: absentOr(booleanSchema),
   iframeBrowser: absentOr(booleanSchema),
-  expandReplies: absentOr(booleanSchema),
   diffLayout: absentOr(stringSchema),
   diffWrap: absentOr(stringSchema),
 });

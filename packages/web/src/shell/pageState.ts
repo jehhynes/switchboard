@@ -32,7 +32,7 @@ export interface PageState {
   /** The session's questions as the server keeps them (PRD R103): the open count, the oldest open card and the card drafts; null before the server sent them. */
   questions: QuestionsView | null;
   /** Fold reply details (`voice.briefReplies`) and Show message times and notes (`web.messageTimes`), from the `hello` and each `settings` event. */
-  briefReplies: boolean;
+  foldReplyDetails: boolean;
   messageTimes: boolean;
   iframeBrowser?: boolean;
   /** The diff viewer's settings (`web.diffLayout`, `web.diffWrap`), from the `hello` and each `settings` event. */
@@ -40,7 +40,7 @@ export interface PageState {
   diffWrap: 'auto' | 'on' | 'off';
 }
 
-export const EMPTY: PageState = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], tabs: null, unread: 0, questions: null, briefReplies: false, messageTimes: false, diffLayout: 'auto', diffWrap: 'auto' };
+export const EMPTY: PageState = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], tabs: null, unread: 0, questions: null, foldReplyDetails: false, messageTimes: false, diffLayout: 'auto', diffWrap: 'auto' };
 
 /** The diff viewer's settings an event carries, each kept as it was when the event lacks it or names a value the page does not know. */
 function diffSettings(settings: PageSettings | undefined, state: PageState): Pick<PageState, 'diffLayout' | 'diffWrap'> {
@@ -104,7 +104,7 @@ export function applyEvent(state: PageState, event: PageEvent, local = true): Pa
         tabs: event.scope?.workItemId == null ? null : { workItemId: event.scope.workItemId, tab: event.tabs?.tab ?? null, closed: event.tabs?.closed ?? [] },
         unread: event.unread ?? 0,
         questions: event.questions ?? null,
-        briefReplies: event.settings?.briefReplies ?? state.briefReplies,
+        foldReplyDetails: event.settings?.foldReplyDetails ?? state.foldReplyDetails,
         messageTimes: event.settings?.messageTimes ?? state.messageTimes,
         iframeBrowser: event.settings?.iframeBrowser === true,
         ...diffSettings(event.settings, state),
@@ -141,7 +141,7 @@ export function applyEvent(state: PageState, event: PageEvent, local = true): Pa
     case 'questions':
       return event.questions.sessionId === state.scope?.sessionId ? { ...state, questions: event.questions } : state;
     case 'settings':
-      return { ...state, briefReplies: event.settings?.briefReplies === true, messageTimes: event.settings?.messageTimes === true, iframeBrowser: event.settings?.iframeBrowser === true, ...diffSettings(event.settings, state) };
+      return { ...state, foldReplyDetails: event.settings?.foldReplyDetails === true, messageTimes: event.settings?.messageTimes === true, iframeBrowser: event.settings?.iframeBrowser === true, ...diffSettings(event.settings, state) };
     default:
       return state;
   }

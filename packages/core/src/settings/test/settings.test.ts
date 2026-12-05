@@ -103,7 +103,7 @@ describe('parseSettings', () => {
     });
   });
 
-  it('reads voice.briefReplies, off by default, and the voice.expandReplies it replaced as its inverse while briefReplies is absent', () => {
+  it('reads the fold reply details setting and defaults it to off', () => {
     const brief = (voice: Record<string, unknown>) => {
       const result = parseSettings(JSON.stringify({ voice }), PROVIDERS);
 
@@ -112,12 +112,7 @@ describe('parseSettings', () => {
 
     expect(brief({})).toBe(false);
     expect(brief({ briefReplies: true })).toBe(true);
-    expect(brief({ expandReplies: false })).toBe(true);
-    expect(brief({ expandReplies: true })).toBe(false);
-    // briefReplies wins over the old key once it is written.
-    expect(brief({ expandReplies: false, briefReplies: false })).toBe(false);
     expect(brief({ briefReplies: 'yes' })).toEqual(['voice.briefReplies must be true or false.']);
-    expect(brief({ expandReplies: 1 })).toEqual(['voice.expandReplies must be true or false.']);
   });
 
   it('refuses a web port outside 0 to 65535 and other web keys', () => {

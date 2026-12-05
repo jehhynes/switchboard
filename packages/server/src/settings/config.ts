@@ -10,7 +10,7 @@ import {
   templateError,
   TRIAGE_VARIABLES,
 } from '@switchboard/core';
-import type { Issue, Json, JsonObject, Playbook, PlaybookError, Provider, ProviderDeclarations, Result, Settings, SourceIdentity, SourceSettings } from '@switchboard/core';
+import type { Issue, Json, Playbook, PlaybookError, Provider, ProviderDeclarations, Result, Settings, SourceIdentity, SourceSettings } from '@switchboard/core';
 import { noKind, pluginSet } from '../sources/plugins.js';
 import type { PluginSet } from '../sources/plugins.js';
 
@@ -298,24 +298,6 @@ export interface SettingsFile {
   error: string | null;
 }
 
-/**
- * settings.json's value with `voice.expandReplies`, which Brief replies replaced, moved to its inverse `voice.briefReplies` unless that is set, so
- * the editors show Brief replies as the server reads it and their next save writes only the new key; a value that is not true or false, old or new,
- * is left for the editors to show as an error.
- */
-export function withBriefReplies(value: Json): Json {
-  const isRecord = (one: Json | undefined): one is JsonObject => typeof one === 'object' && one !== null && !Array.isArray(one);
-  const voice = isRecord(value) ? value['voice'] : undefined;
-
-  if (!isRecord(value) || !isRecord(voice) || typeof voice['expandReplies'] !== 'boolean') {
-    return value;
-  }
-
-  const { expandReplies, ...rest } = voice;
-
-  return { ...value, voice: 'briefReplies' in rest ? rest : { ...rest, briefReplies: !expandReplies } };
-}
-
 /** Reads settings.json for the settings editor, valid or not. */
 export function readSettingsFile(configDir: string): SettingsFile {
   const path = settingsPath(configDir);
@@ -327,7 +309,7 @@ export function readSettingsFile(configDir: string): SettingsFile {
   }
 
   try {
-    return { ...file, value: withBriefReplies(JSON.parse(text)) };
+    return { ...file, value: JSON.parse(text) };
   } catch (error) {
     return { ...file, value: null, error: `settings.json is not valid JSON: ${(error as Error).message}` };
   }

@@ -312,7 +312,6 @@
     "value": {
       "voice": {
         "briefReplies": "x",
-        "expandReplies": "y",
         "needsYouSound": 2,
         "other": 1
       }
@@ -321,11 +320,6 @@
       {
         "path": "voice.other",
         "message": "voice.other is not a setting.",
-        "scope": "file"
-      },
-      {
-        "path": "voice.expandReplies",
-        "message": "voice.expandReplies must be true or false.",
         "scope": "file"
       },
       {
@@ -342,11 +336,6 @@
     "placed": [
       {
         "message": "voice.other is not a setting.",
-        "field": null,
-        "page": "display"
-      },
-      {
-        "message": "voice.expandReplies must be true or false.",
         "field": null,
         "page": "display"
       },

@@ -263,7 +263,7 @@ describe('createServerApp', () => {
     await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
     // The page's view reads the settings again too.
     writeSettings({ sessions: { installHooks: false, concurrency: 3 }, voice: { briefReplies: true } });
-    await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings\n') && frame.includes('"briefReplies":true')) ? true : null));
+    await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings\n') && frame.includes('"foldReplyDetails":true')) ? true : null));
   });
 
   it('reads, checks and saves settings.json with its playbooks for the Settings window, refusing a stale version', async () => {

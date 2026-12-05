@@ -186,11 +186,11 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   });
 
   it('types a message and a slash command without tags', async () => {
-    const settings = { briefReplies: true, expandReplies: false, diffLayout: 'auto' as const, diffWrap: 'auto' as const, messageTimes: false };
+    const settings = { foldReplyDetails: true, diffLayout: 'auto' as const, diffWrap: 'auto' as const, messageTimes: false };
     const { service, held, open, body, store } = setupSend(new FakeHeld(), { viewSettings: () => settings });
     const mine = open(2);
 
-    expect(mine.frames[0]).toMatchObject({ type: 'hello', settings: { briefReplies: true } });
+    expect(mine.frames[0]).toMatchObject({ type: 'hello', settings: { foldReplyDetails: true } });
     expect(mine.frames[0]).not.toHaveProperty('voice');
     expect(await sendVia(service, body(mine.key, { text: '/x why' }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', text: '/x why', origin: 'typed' } } });
     await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
@@ -244,7 +244,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await service.poll();
     expect(mine.frames.filter((frame) => frame.type === 'reply').at(-1)).toMatchObject({ reply: { primaryResponse: 'Done.' } });
     // An event goes to the one window named.
-    service.notify(mine.key, SETTINGS, { settings: { briefReplies: true } });
+    service.notify(mine.key, SETTINGS, { settings: { foldReplyDetails: true } });
     expect(mine.frames.at(-1)).toMatchObject({ type: 'settings' });
     expect(theirs.frames.some((frame) => frame.type === 'settings') || theirs.frames.some((frame) => JSON.stringify(frame).includes('Done.'))).toBe(false);
   });
@@ -259,7 +259,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
     writeFileSync(join(dir, 'projects', projectSlug('D:/w12'), 'n2.jsonl'), `${JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: new Date(NOW).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] } })}\n`);
     await service.poll();
-    service.notify(key, SETTINGS, { settings: { briefReplies: true } });
+    service.notify(key, SETTINGS, { settings: { foldReplyDetails: true } });
 
     const decoded = frames.map((frame) => decodePageEvent(frame.name, frame.data));
 

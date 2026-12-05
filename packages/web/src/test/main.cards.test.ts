@@ -1129,7 +1129,7 @@ describe('the page in use', () => {
     const paragraphs = (count: number) => Array.from({ length: count }, (_, index) => `Line ${index + 1}.`).join('\n\n');
 
     // The newest reply shows whole, with no fade to fit, until a newer one comes.
-    hello(source, { items: [reply('r1', 2, { opening: `Short.\n\n${paragraphs(3)}`, primaryResponse: 'Short.' }), reply('r2', 3, { opening: `Long.\n\n${paragraphs(6)}`, primaryResponse: 'Long.' }), reply('n1', 4, { opening: 'Next.' })], settings: { briefReplies: true } });
+    hello(source, { items: [reply('r1', 2, { opening: `Short.\n\n${paragraphs(3)}`, primaryResponse: 'Short.' }), reply('r2', 3, { opening: `Long.\n\n${paragraphs(6)}`, primaryResponse: 'Long.' }), reply('n1', 4, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
     expect(observed.map((text) => text.closest<HTMLElement>('li.reply')!.dataset['id'])).toEqual(['r1', 'r2']);
     fit!(observed.map((target) => ({ target })));
 
@@ -1173,7 +1173,7 @@ describe('the page in use', () => {
   it('opens a folded reply for good on a click on its fade, with no Show less', () => {
     const { page, source } = start();
 
-    hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { briefReplies: true } });
+    hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
     root.querySelector<HTMLElement>('li[data-id="r1"] .reply-fade')!.focus();
     click('li[data-id="r1"] .reply-fade');
     expect(root.querySelector('li[data-id="r1"] .reply-details')!.closest('.reply-fade')).toBeNull();
@@ -1192,7 +1192,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     const folded = (id: string) => root.querySelector(`li[data-id="${id}"]`)!.classList.contains('folded');
 
-    hello(source, { items: [reply('r1', 2, { opening: 'First.\n\nDetails of r1.', primaryResponse: 'First.' })], settings: { briefReplies: true } });
+    hello(source, { items: [reply('r1', 2, { opening: 'First.\n\nDetails of r1.', primaryResponse: 'First.' })], settings: { foldReplyDetails: true } });
     expect(folded('r1')).toBe(false);
     expect(shownText()).toContain('Details of r1.');
     source.emit('reply', { reply: reply('r2', 3, { opening: 'Second.\n\nDetails of r2.', primaryResponse: 'Second.' }) });
@@ -1212,7 +1212,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     const folded = () => root.querySelector('li[data-id="r1"]')!.classList.contains('folded');
 
-    hello(source, { items: [reply('r1', 2, { opening: 'Fixed it.\n\nSee [the log](https://example.com/log) for more.', primaryResponse: 'Fixed it.' }), reply('n1', 3, { opening: 'Next.' })], settings: { briefReplies: true } });
+    hello(source, { items: [reply('r1', 2, { opening: 'Fixed it.\n\nSee [the log](https://example.com/log) for more.', primaryResponse: 'Fixed it.' }), reply('n1', 3, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
     const link = root.querySelector<HTMLAnchorElement>('li[data-id="r1"] .reply-fade a')!;
     const followed: boolean[] = [];
 
@@ -1232,7 +1232,7 @@ describe('the page in use', () => {
     const keyOn = (target: Element, init: KeyboardEventInit) => target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
     const items = ['r1', 'r2', 'r3', 'r4'].map((id, index) => reply(id, index + 1, { opening: `See [the PR](https://example.com/${id}).\n\nDetails of ${id}.`, primaryResponse: `See [the PR](https://example.com/${id}).` }));
 
-    hello(source, { items: [...items, reply('n1', 5, { opening: 'Next.' })], settings: { briefReplies: true } });
+    hello(source, { items: [...items, reply('n1', 5, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
     // A link in the primary response opens as a link and leaves the reply folded.
     const link = root.querySelector<HTMLAnchorElement>('li[data-id="r1"] .reply-primary a')!;
     const opened: boolean[] = [];
@@ -1273,10 +1273,10 @@ describe('the page in use', () => {
     hello(source, { items });
     expect(shownText()).toContain('Whole reply.');
     expect(stamps()).toBe(1);
-    source.emit('settings', { settings: { briefReplies: true, messageTimes: true, diffLayout: 'auto', diffWrap: 'auto' } });
+    source.emit('settings', { settings: { foldReplyDetails: true, messageTimes: true, diffLayout: 'auto', diffWrap: 'auto' } });
     expect(shownText()).not.toContain('Whole reply.');
     expect(stamps()).toBe(3);
-    source.emit('settings', { settings: { briefReplies: false, messageTimes: false, diffLayout: 'auto', diffWrap: 'auto' } });
+    source.emit('settings', { settings: { foldReplyDetails: false, messageTimes: false, diffLayout: 'auto', diffWrap: 'auto' } });
     expect(shownText()).toContain('Whole reply.');
     expect(stamps()).toBe(1);
     // The header offers neither, and nothing posts them.
@@ -1291,10 +1291,10 @@ describe('the page in use', () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
     const paired = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false });
 
-    hello(FakeSource.last!, { items, settings: { briefReplies: false, messageTimes: false } });
+    hello(FakeSource.last!, { items, settings: { foldReplyDetails: false, messageTimes: false } });
     expect(shownText()).toContain('Whole reply.');
     expect(stamps()).toBe(1);
-    FakeSource.last!.emit('settings', { settings: { briefReplies: true, messageTimes: true, diffLayout: 'auto', diffWrap: 'auto' } });
+    FakeSource.last!.emit('settings', { settings: { foldReplyDetails: true, messageTimes: true, diffLayout: 'auto', diffWrap: 'auto' } });
     expect(shownText()).not.toContain('Whole reply.');
     expect(stamps()).toBe(3);
     paired.close();
@@ -1303,7 +1303,7 @@ describe('the page in use', () => {
   it('opens the session dropdown, selects another work item, pages back, and folds a focused reply', async () => {
     const { page, source } = start();
 
-    hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { briefReplies: true } });
+    hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
     expect(root.querySelector('#panel')!.textContent).toContain('Short.');
     click('[data-action="more"]');
     expect(shownText()).toContain('Whole reply.');

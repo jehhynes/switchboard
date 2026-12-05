@@ -1015,12 +1015,12 @@ describe('the Changes list', () => {
   it('lays the diffs out as the settings say, and again when they change', async () => {
     const { source } = start();
 
-    source.emit('settings', { settings: { briefReplies: false, diffLayout: 'split', diffWrap: 'on' } });
+    source.emit('settings', { settings: { foldReplyDetails: false, diffLayout: 'split', diffWrap: 'on' } });
     await openRow(0);
     expect(root.querySelector('[data-action="diff-layout"], [data-action="diff-wrap"]')).toBeNull();
     expect(changesMounts[0]).toMatchObject({ layout: 'split', wrap: true });
 
-    source.emit('settings', { settings: { briefReplies: false, diffLayout: 'stacked', diffWrap: 'off' } });
+    source.emit('settings', { settings: { foldReplyDetails: false, diffLayout: 'stacked', diffWrap: 'off' } });
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked false');
   });
 
@@ -1116,7 +1116,7 @@ describe('the Changes list', () => {
     expect(localStorage.getItem('switchboard.diffWrap')).toBe('off');
 
     // The device's choice outlasts a change to web.diffWrap.
-    source.emit('settings', { settings: { briefReplies: false, diffLayout: 'auto', diffWrap: 'on' } });
+    source.emit('settings', { settings: { foldReplyDetails: false, diffLayout: 'auto', diffWrap: 'on' } });
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked false');
 
     wrapButton().click();
@@ -1159,7 +1159,7 @@ describe('the Changes list', () => {
     localStorage.setItem('switchboard.diffWrap', 'sometimes');
     const { source } = start();
 
-    source.emit('settings', { settings: { briefReplies: false, diffLayout: 'stacked', diffWrap: 'off' } });
+    source.emit('settings', { settings: { foldReplyDetails: false, diffLayout: 'stacked', diffWrap: 'off' } });
     await openRow(0);
     expect(changesMounts[0]).toMatchObject({ layout: 'stacked', wrap: false });
   });

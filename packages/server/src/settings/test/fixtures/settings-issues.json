@@ -568,7 +568,6 @@
     "value": {
       "voice": {
         "briefReplies": "x",
-        "expandReplies": "y",
         "needsYouSound": 2,
         "other": 1
       }
@@ -620,7 +619,7 @@
           "messageTimes": false
         }
       },
-      "settingsError": "voice.other is not a setting. voice.expandReplies must be true or false. voice.briefReplies must be true or false. voice.needsYouSound must be true or false.",
+      "settingsError": "voice.other is not a setting. voice.briefReplies must be true or false. voice.needsYouSound must be true or false.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -629,11 +628,6 @@
       {
         "path": "voice.other",
         "message": "voice.other is not a setting.",
-        "scope": "file"
-      },
-      {
-        "path": "voice.expandReplies",
-        "message": "voice.expandReplies must be true or false.",
         "scope": "file"
       },
       {
@@ -647,68 +641,6 @@
         "scope": "file"
       }
     ],
-    "disabled": []
-  },
-  {
-    "name": "expandReplies alone",
-    "value": {
-      "voice": {
-        "expandReplies": false
-      }
-    },
-    "load": {
-      "settings": {
-        "plugins": [],
-        "sessions": {
-          "provider": "claude",
-          "concurrency": 2,
-          "model": "",
-          "permissionMode": "auto",
-          "claudePath": "claude",
-          "codeMode": false,
-          "codexPath": "codex",
-          "codex": {
-            "model": "",
-            "permissionMode": "auto"
-          },
-          "nodePath": "node",
-          "installHooks": true
-        },
-        "triage": {
-          "model": "",
-          "concurrency": 2,
-          "timeoutSeconds": 180
-        },
-        "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
-        "schedules": {},
-        "alerts": {
-          "surface": "auto"
-        },
-        "voice": {
-          "briefReplies": true,
-          "needsYouSound": true
-        },
-        "web": {
-          "port": 47616,
-          "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
-          "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
-          "messageTimes": false
-        }
-      },
-      "settingsError": null,
-      "settingsWarnings": [],
-      "playbooks": [],
-      "playbookErrors": []
-    },
-    "check": [],
     "disabled": []
   },
   {

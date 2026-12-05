@@ -100,11 +100,9 @@ export interface AlertSettings {
 export interface ViewSettings {
   iframeBrowser?: boolean;
   /** Fold reply details (`voice.briefReplies`). */
-  briefReplies: boolean;
+  foldReplyDetails: boolean;
   /** Show message times and notes (`web.messageTimes`). */
   messageTimes: boolean;
-  /** The inverse of `briefReplies`, which builds of the retired VS Code extension from before Brief replies read. */
-  expandReplies: boolean;
   diffLayout: DiffLayoutSetting;
   diffWrap: DiffWrapSetting;
 }
@@ -430,7 +428,7 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   const { sources, adhoc } = parseSources(read, read.section(root, 'sources', 'sources'));
   const schedules = parseSchedules(read, read.section(root, 'schedules', 'schedules'));
   const alerts = parseAlerts(read, read.section(root, 'alerts', 'alerts'));
-  const voice = parseVoice(read, read.section(root, 'voice', 'voice'));
+  const voice = readFields(read, read.section(root, 'voice', 'voice'), 'voice', VOICE_FIELDS) as unknown as VoiceSettings;
   const web = parseWeb(read, read.section(root, 'web', 'web'));
 
   return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, sources, adhoc, schedules, alerts, voice, web } };
@@ -484,11 +482,11 @@ function fieldValue(read: Reader, section: Json, key: string, path: string, fiel
 }
 
 /**
- * A section's declared fields, after refusing a key it does not declare or `extra` lists, in declaration order; `own` reads the keys that
+ * A section's declared fields, after refusing a key it does not declare; `fields are read in declaration order; `own` reads the keys that
  * hold more than their type says, such as a list of host names.
  */
-function readFields(read: Reader, section: Json, path: string, fields: readonly Field[], own: Readonly<Record<string, () => unknown>> = {}, extra: readonly string[] = []): Record<string, unknown> {
-  read.unknown(section, [...fields.map((field) => field.key), ...extra], path);
+function readFields(read: Reader, section: Json, path: string, fields: readonly Field[], own: Readonly<Record<string, () => unknown>> = {}): Record<string, unknown> {
+  read.unknown(section, fields.map((field) => field.key), path);
 
   return Object.fromEntries(fields.map((field) => [field.key, own[field.key]?.() ?? fieldValue(read, section, field.key, path, field)]));
 }
@@ -615,20 +613,6 @@ function parseSchedules(read: Reader, schedulesIn: Json): Record<string, Schedul
 
 function parseAlerts(read: Reader, alertsIn: Json): AlertSettings {
   return readFields(read, alertsIn, 'alerts', ALERTS_FIELDS) as unknown as AlertSettings;
-}
-
-function parseVoice(read: Reader, voiceIn: Json): VoiceSettings {
-  const brief = declared(VOICE_FIELDS, 'briefReplies');
-
-  return readFields(
-    read,
-    voiceIn,
-    'voice',
-    VOICE_FIELDS,
-    // voice.expandReplies, which Brief replies replaced, still counts as its inverse in a file with no voice.briefReplies.
-    { briefReplies: () => read.boolean(voiceIn, 'briefReplies', 'voice', !read.boolean(voiceIn, 'expandReplies', 'voice', !fieldDefault(brief))) },
-    ['expandReplies'],
-  ) as unknown as VoiceSettings;
 }
 
 function parseWeb(read: Reader, webIn: Json): WebSettings {
