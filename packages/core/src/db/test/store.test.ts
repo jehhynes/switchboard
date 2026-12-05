@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ownersSql, storeOwners } from './owners.js';
-import { legacyDb, withPickAndBlocked } from './legacyDb.js';
+import { beforeClaims, legacyDb, withPickAndBlocked } from './legacyDb.js';
 import { MIGRATIONS, Store } from '../store.js';
 import { RECENT_FOLDER_COUNT } from '../pageState.js';
 import { migrated } from './migrated.js';
@@ -18,6 +18,42 @@ describe('Store', () => {
 
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('keeps complete claims and their History and drops claims missing a work item or playbook', () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE claims ('));
+    expect(version).toBeGreaterThan(0);
+    const path = join(dir, 'claims.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(ownersSql([1]));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO handledAssignments (ticketId, key, at, sessionId, workItemId, playbook) VALUES
+        (1, 'keep', 5, 's1', 7, 'dev:fix'), (1, 'no item', 6, 's2', NULL, 'dev:fix'), (1, 'no playbook', 7, 's3', 9, NULL);
+      UPDATE tickets SET handledAssignmentKey = 'keep' WHERE id = 1;
+      INSERT INTO events (id, at, type, actor, ticketId, fact) VALUES
+        (10, 1, 'handled', 'session', 1, '{"type":"handled-reported","release":false}'),
+        (11, 2, 'poll', 'source', 1, '{"type":"handled-released","released":[{"ticketId":1,"reason":"unassigned"}]}');
+      INSERT INTO eventChanges (eventId, write, ticketId, change) VALUES
+        (11, 0, 1, '{"type":"handled","ticketId":1,"key":null,"ended":true}');`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect(store.claims.forTicket(1)).toEqual([{ ticketId: 1, key: 'keep', at: 5, sessionId: 's1', workItemId: 7, playbook: 'dev:fix' }]);
+    expect(store.work.ticket(1)?.claimKey).toBe('keep');
+    const history = store.ticketHistory(1)!.events;
+    expect(history.find((event) => event.id === 10)).toMatchObject({ type: 'claim', fact: { type: 'claim-reported', release: false } });
+    expect(history.find((event) => event.id === 11)).toMatchObject({
+      fact: { type: 'claim-released', released: [{ ticketId: 1, reason: 'unassigned' }] },
+      changes: [[{ type: 'claim', key: null, released: true }]],
+    });
+    store.close();
+
+    const db = legacyDb(path);
+    const insert = db.prepare("INSERT INTO claims (ticketId, key, at, sessionId, workItemId, playbook) VALUES (1, 'new', 8, 's4', ?, ?)");
+    expect(() => insert.run(null, 'dev:fix')).toThrow('NOT NULL');
+    expect(() => insert.run(7, null)).toThrow('NOT NULL');
+    db.close();
   });
 
   it("drops the withdrawn pastes with every History entry and change about one, keeping the approval's draft and other events (PRD R60)", () => {
@@ -61,6 +97,7 @@ describe('Store', () => {
     const path = join(dir, 'questions.db');
     migrated.write(path);
     const raw = legacyDb(path);
+    beforeClaims(raw);
     raw.exec('PRAGMA user_version = ' + MIGRATIONS.findIndex((migration) => migration.includes("'questionsLedgerSince'")));
     raw.exec(`INSERT INTO pagePrefs (name, value) VALUES ('questionsLedgerSince', '10'), ('kept', '1');`);
     raw.close();
@@ -75,6 +112,7 @@ describe('Store', () => {
     const path = join(dir, 'sessions.db');
     migrated.write(path);
     const raw = legacyDb(path);
+    beforeClaims(raw);
     raw.exec(ownersSql([1], { pick: 1, blocked: 1, done: 1 }));
     raw.exec("UPDATE sessions SET outcome = 'done' WHERE id = 'done'");
     raw.exec("UPDATE sessions SET outcomeDetail = 'Waiting on a credential.' WHERE id = 'blocked'");
@@ -459,7 +497,7 @@ describe('Store', () => {
     raw.close();
 
     const reopened = Store.open(path);
-    expect(reopened.work.findTicket('github', '1')).toEqual({ id: 1, source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, handledAssignmentKey: null, snoozeComment: null, blockers: [] });
+    expect(reopened.work.findTicket('github', '1')).toEqual({ id: 1, source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, claimKey: null, snoozeComment: null, blockers: [] });
     reopened.close();
   });
 

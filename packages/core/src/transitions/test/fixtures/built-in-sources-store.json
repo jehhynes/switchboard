@@ -149,7 +149,7 @@
         "arrivedAt": 1792072980000,
         "snoozedUntil": null,
         "adhocKey": null,
-        "handledAssignmentKey": null,
+        "claimKey": null,
         "snoozeComment": null,
         "blockers": [],
         "repo": ""
@@ -263,7 +263,7 @@
         "arrivedAt": 1792073040000,
         "snoozedUntil": null,
         "adhocKey": null,
-        "handledAssignmentKey": null,
+        "claimKey": null,
         "snoozeComment": null,
         "blockers": [],
         "repo": ""
@@ -426,7 +426,7 @@
         "arrivedAt": 1792073160000,
         "snoozedUntil": null,
         "adhocKey": "3",
-        "handledAssignmentKey": null,
+        "claimKey": null,
         "snoozeComment": null,
         "blockers": [],
         "repo": ""
@@ -789,7 +789,7 @@
         "arrivedAt": 1792073220000,
         "snoozedUntil": null,
         "adhocKey": null,
-        "handledAssignmentKey": null,
+        "claimKey": null,
         "snoozeComment": null,
         "blockers": [],
         "repo": ""
@@ -940,7 +940,7 @@
         "arrivedAt": 1792073280000,
         "snoozedUntil": null,
         "adhocKey": null,
-        "handledAssignmentKey": null,
+        "claimKey": null,
         "snoozeComment": null,
         "blockers": [],
         "repo": ""
@@ -1102,7 +1102,7 @@
         "arrivedAt": 1792166400000,
         "snoozedUntil": null,
         "adhocKey": null,
-        "handledAssignmentKey": null,
+        "claimKey": null,
         "snoozeComment": null,
         "blockers": [],
         "repo": ""
@@ -1328,7 +1328,7 @@
         "arrivedAt": 1792073760000,
         "snoozedUntil": null,
         "adhocKey": null,
-        "handledAssignmentKey": null,
+        "claimKey": null,
         "snoozeComment": null,
         "blockers": [],
         "repo": ""
@@ -1480,7 +1480,7 @@
         "arrivedAt": 1792073700000,
         "snoozedUntil": null,
         "adhocKey": null,
-        "handledAssignmentKey": null,
+        "claimKey": null,
         "snoozeComment": null,
         "blockers": [],
         "repo": ""

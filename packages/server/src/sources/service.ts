@@ -9,14 +9,14 @@ import { pollResult } from './poll.js';
 
 /** How many failed polls in a row show a source's error (architecture.md § Web page, List header). */
 export const POLL_FAILURES_SHOWN = 2;
-/** How long a done, link, ticket or handled report waits for the source read that checks it (PRD R10, R52, R83, R85). */
+/** How long a done, link, ticket or claim report waits for the source read that checks it (PRD R10, R52, R83, R85). */
 export const REPORT_CHECK_MS = 6_000;
 /** The flow events a source read ends in. */
 export type SourceEvent = Extract<FlowEvent, { type: 'poll' | 'poll-failed' | 'worktree-found' }>;
 
 /** What the sources service reads and writes in the store: the on/off states, and the tickets and worktrees its reads concern. */
 export type SourceStore = Pick<Store, 'enabledSources' | 'setSourceEnabled' | 'keepSourceStates'> & {
-  work: Pick<Store['work'], 'fillDefaultRepository' | 'currentTickets' | 'handledTickets' | 'ticketByUrl' | 'reposBySource' | 'openRepos' | 'findTicket' | 'worktreeFor'>;
+  work: Pick<Store['work'], 'fillDefaultRepository' | 'currentTickets' | 'claimedTickets' | 'ticketByUrl' | 'reposBySource' | 'openRepos' | 'findTicket' | 'worktreeFor'>;
 };
 
 export interface SourcesDeps {
@@ -130,7 +130,7 @@ export class SourcesService {
     if (refusal !== null) return { error: refusal };
     for (const [name, source] of sources) {
       const result = await this.operation(name, async () => {
-        // The owning source reads any board, so a registered issue that left its board can still be released.
+        // The owning source reads any board, so a claimed issue that left its board can still be released.
         const lookup = await this.assignmentRead(source, url, name === owner);
         if (lookup === null) return null;
         if ('error' in lookup) return { error: lookup.error };
@@ -344,7 +344,7 @@ export class SourcesService {
     // A copy, so the source's result is not changed.
     let tickets = 'error' in result ? [] : [...result.tickets];
     if (!('error' in result)) {
-      for (const ticket of store.work.handledTickets(name)) {
+      for (const ticket of store.work.claimedTickets(name)) {
         const assignment = await this.assignmentRead(source, ticket.url, true);
         if (assignment === null || 'error' in assignment) {
           const error = assignment === null ? `The ${name} source cannot read the assignment of ${ticket.ref}.` : assignment.error;
@@ -353,7 +353,7 @@ export class SourcesService {
           }
           return null;
         }
-        assignments.push({ ticketId: ticket.id, expectedKey: ticket.handledAssignmentKey!, key: assignment.assignmentKey });
+        assignments.push({ ticketId: ticket.id, expectedKey: ticket.claimKey!, key: assignment.assignmentKey });
         const at = tickets.findIndex((entry) => entry.sourceKey === ticket.sourceKey);
         if (at !== -1) tickets[at] = { ...tickets[at]!, assigned: assignment.assigned };
         else tickets.push({ sourceKey: ticket.sourceKey, ref: assignment.ticket.ref, ...(assignment.ticket.number === undefined ? {} : { number: assignment.ticket.number }), repo: assignment.ticket.repo, title: assignment.ticket.title, url: assignment.ticket.url, sourceId: ticket.sourceId, assigned: assignment.assigned, pool: false, sortAt: ticket.sortAt, enteredAt: null });

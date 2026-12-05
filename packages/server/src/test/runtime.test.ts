@@ -25,81 +25,82 @@ import { appServerRunner, busyWith, until } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { WORK_ACTIONS } from './workActions.js';
 
-describe('handled assignment reports', () => {
+describe('claim reports', () => {
   const url = 'https://github.com/acme/widgets/issues/7';
   const lookup = (key: string | null = 'I:A', assigned = true) => ({ ticket: { sourceKey: '7', ref: '#7', number: '7', repo: '', title: 'Fix', url, open: true }, assignmentKey: key, assigned });
   async function ready() {
     const h = setup();
     h.runtime.send({ type: 'adhoc', prompt: 'Prepare a fix', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
+    h.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
     h.source.assignmentAt = vi.fn(async () => lookup());
     return h;
   }
 
-  it('registers, reads targets absent from search, and admits a reassignment between polls', async () => {
+  it('claims, reads targets absent from search, and admits a reassignment between polls', async () => {
     const { runtime, activity, store, source } = await ready();
-    expect(await runtime.handled('s1', url, null)).toEqual({ assignmentKey: 'I:A' });
+    expect(await runtime.claim('s1', url, null)).toEqual({ assignmentKey: 'I:A' });
     const ticket = store.work.findTicket('github', '7')!;
     expect(ticket.number).toBe('7');
     await runtime.sources.poll('github');
-    expect(store.work.ticket(ticket.id)).toMatchObject({ number: '7', assigned: true, handledAssignmentKey: 'I:A' });
+    expect(store.work.ticket(ticket.id)).toMatchObject({ number: '7', assigned: true, claimKey: 'I:A' });
     expect(store.work.workItemsForTicket(ticket.id)).toHaveLength(0);
     source.assignmentAt = async () => lookup('I:B');
     await runtime.sources.poll('github');
     await activity.settled();
-    expect(store.work.ticket(ticket.id)?.handledAssignmentKey).toBeNull();
+    expect(store.work.ticket(ticket.id)?.claimKey).toBeNull();
     expect(store.work.workItemsForTicket(ticket.id)).toHaveLength(1);
     runtime.stop(); store.close();
   });
 
-  it("rereads a registered ticket through its own source whatever board it is on, so leaving the board does not fail the poll (PRD R85)", async () => {
+  it("rereads a claimed ticket through its own source whatever board it is on, so leaving the board does not fail the poll (PRD R85)", async () => {
     const { runtime, store, source } = await ready();
-    expect(await runtime.handled('s1', url, null)).toEqual({ assignmentKey: 'I:A' });
+    expect(await runtime.claim('s1', url, null)).toEqual({ assignmentKey: 'I:A' });
     expect(source.assignmentAt).toHaveBeenLastCalledWith(url, false);
     source.assignmentAt = vi.fn(async (_url: string, anyBoard?: boolean) => (anyBoard === true ? lookup('I:A', false) : null));
     await runtime.sources.poll('github');
 
     expect(source.assignmentAt).toHaveBeenCalledWith(url, true);
     expect(runtime.snapshot().errors.sources).toEqual({});
-    expect(store.work.findTicket('github', '7')).toMatchObject({ assigned: false, handledAssignmentKey: 'I:A' });
+    expect(store.work.findTicket('github', '7')).toMatchObject({ assigned: false, claimKey: 'I:A' });
 
     // The owning source releases it off the board, too.
-    expect(await runtime.handled('s1', url, 'I:A')).toEqual({ assignmentKey: null });
-    expect(store.work.findTicket('github', '7')).toMatchObject({ handledAssignmentKey: null });
+    expect(await runtime.claim('s1', url, 'I:A')).toEqual({ assignmentKey: null });
+    expect(store.work.findTicket('github', '7')).toMatchObject({ claimKey: null });
     runtime.stop(); store.close();
   });
 
   it('uses fresh eligibility on release instead of stale stored assignment', async () => {
     const { runtime, store, source } = await ready();
-    await runtime.handled('s1', url, null);
+    await runtime.claim('s1', url, null);
     await runtime.sources.poll('github');
     source.assignmentAt = async () => lookup(null, false);
-    expect(await runtime.handled('s1', url, 'I:A')).toEqual({ assignmentKey: null });
+    expect(await runtime.claim('s1', url, 'I:A')).toEqual({ assignmentKey: null });
     const ticket = store.work.findTicket('github', '7')!;
-    expect(store.work.ticket(ticket.id)).toMatchObject({ assigned: false, handledAssignmentKey: null });
+    expect(store.work.ticket(ticket.id)).toMatchObject({ assigned: false, claimKey: null });
     expect(store.work.workItemsForTicket(ticket.id)).toHaveLength(0);
     runtime.stop(); store.close();
   });
 
-  it('keeps every ticket unchanged when a handled assignment read fails', async () => {
+  it('keeps every ticket unchanged when a claim read fails', async () => {
     const { runtime, store, source } = await ready();
-    await runtime.handled('s1', url, null);
+    await runtime.claim('s1', url, null);
     await runtime.sources.poll('github');
     const ticket = store.work.findTicket('github', '7')!;
     source.result = { tickets: [issue('9')] };
     source.assignmentAt = async () => ({ error: 'offline' });
     await runtime.sources.poll('github');
-    expect(store.work.ticket(ticket.id)).toMatchObject({ assigned: true, handledAssignmentKey: 'I:A' });
+    expect(store.work.ticket(ticket.id)).toMatchObject({ assigned: true, claimKey: 'I:A' });
     expect(store.work.findTicket('github', '9')).toBeNull();
-    expect(await runtime.handled('s1', url, null)).toEqual({ refused: 'offline' });
+    expect(await runtime.claim('s1', url, null)).toEqual({ refused: 'offline' });
     runtime.stop(); store.close();
   });
 
-  it('does not apply a timed-out registration when the lookup eventually returns', async () => {
+  it('does not apply a timed-out claim when the lookup eventually returns', async () => {
     const { runtime, activity, store, source, late } = await ready();
     const gate = deferred();
     source.assignmentAt = async () => { await gate.promise; return lookup(); };
-    const report = runtime.handled('s1', url, null);
+    const report = runtime.claim('s1', url, null);
     late.resolve();
     expect(await report).toHaveProperty('refused');
     gate.resolve();
@@ -108,12 +109,12 @@ describe('handled assignment reports', () => {
     runtime.stop(); store.close();
   });
 
-  it('serializes a registration lookup with polling', async () => {
+  it('serializes a claim lookup with polling', async () => {
     const { runtime, store, source } = await ready();
     const entered = deferred();
     const gate = deferred();
     source.assignmentAt = async () => { entered.resolve(); await gate.promise; return lookup(); };
-    const report = runtime.handled('s1', url, null);
+    const report = runtime.claim('s1', url, null);
     await entered.promise;
     await runtime.sources.poll('github');
     expect(source.polls).toBe(0);
@@ -127,11 +128,11 @@ describe('handled assignment reports', () => {
   it('refuses unsupported, unassigned and closed targets', async () => {
     const { runtime, store, source } = await ready();
     source.assignmentAt = async () => null;
-    expect(await runtime.handled('s1', url, null)).toHaveProperty('refused');
+    expect(await runtime.claim('s1', url, null)).toHaveProperty('refused');
     source.assignmentAt = async () => lookup(null);
-    expect(await runtime.handled('s1', url, null)).toHaveProperty('refused');
+    expect(await runtime.claim('s1', url, null)).toHaveProperty('refused');
     source.assignmentAt = async () => ({ ...lookup(), ticket: { ...lookup().ticket, open: false } });
-    expect(await runtime.handled('s1', url, null)).toHaveProperty('refused');
+    expect(await runtime.claim('s1', url, null)).toHaveProperty('refused');
     expect(store.work.findTicket('github', '7')).toBeNull();
     runtime.stop(); store.close();
   });

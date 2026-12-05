@@ -16,7 +16,7 @@ import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import type { HistoryView } from '../read-model/history.js';
-import { gitBashRoot, handledBody, reportBody, ticketBody } from '../sessions/report.js';
+import { gitBashRoot, claimBody, reportBody, ticketBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { RuntimeDeps } from '../runtime.js';

@@ -1494,10 +1494,10 @@
               "at": 1791378780000,
               "category": "report",
               "icon": "issues",
-              "text": "Registered the assignment as already handled",
+              "text": "Claimed the assignment",
               "lines": [
                 "Switchboard first saw the ticket",
-                "Assignment already handled by another session"
+                "Assignment claimed by another session"
               ],
               "detail": null,
               "shortId": null,
@@ -1515,9 +1515,9 @@
               "at": 1791378840000,
               "category": "report",
               "icon": "issues",
-              "text": "Released the handled assignment",
+              "text": "Released the claim",
               "lines": [
-                "Assignment no longer handled by another session"
+                "Claim released"
               ],
               "detail": null,
               "shortId": null,

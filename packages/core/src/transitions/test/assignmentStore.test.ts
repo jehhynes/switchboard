@@ -30,7 +30,7 @@ function pollOf(tickets: PolledTicket[], assignments?: PollEvent['assignments'])
 function open() {
   const store = migrated.open();
   const facts: (AssignmentFact | TriageFact)[] = [];
-  const applier: Applier = { work: store.work, sessions: store.sessions, handled: store.handled, deleteWorkItem: (id) => store.deleteWorkItem(id), recordFact: (fact) => facts.push(fact) };
+  const applier: Applier = { work: store.work, sessions: store.sessions, claims: store.claims, deleteWorkItem: (id) => store.deleteWorkItem(id), recordFact: (fact) => facts.push(fact) };
 
   return { store, applier, facts };
 }
@@ -112,18 +112,18 @@ describe('applyPoll (PRD R7, R10, R85)', () => {
     expect(context.actions).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'claude', shortId: null, reason: 'release' }]);
   });
 
-  it('clears a released handled assignment before the ticket is written, so the returned ticket arrives with a work item (PRD R85)', () => {
+  it('clears a released claim before the ticket is written, so the returned ticket arrives with a work item (PRD R85)', () => {
     const { store, applier, facts } = open();
 
     applyPoll(applier, pollOf([listed('1', 'neither')]), at(NOW));
     const { id } = ticketOf(store, '1');
-    store.work.updateTicket(id, { handledAssignmentKey: 'ada' });
+    store.work.updateTicket(id, { claimKey: 'ada' });
 
     applyPoll(applier, pollOf([listed('1', 'assigned')], [{ ticketId: id, expectedKey: 'ada', key: null }]), at(NOW + 1));
 
-    expect(ticketOf(store, '1')).toMatchObject({ assigned: true, handledAssignmentKey: null });
+    expect(ticketOf(store, '1')).toMatchObject({ assigned: true, claimKey: null });
     expect(itemsOf(store, '1')).toEqual([expect.objectContaining({ status: 'triaging' })]);
-    expect(facts).toEqual([{ type: 'handled-released', released: [{ ticketId: id, reason: 'unassigned' }] }]);
+    expect(facts).toEqual([{ type: 'claim-released', released: [{ ticketId: id, reason: 'unassigned' }] }]);
   });
 
   it('names an arriving ticket that is not stored as an invariant error', () => {

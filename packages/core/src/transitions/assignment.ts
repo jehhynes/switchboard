@@ -13,7 +13,7 @@ import type { PolledTicket } from '../sources/source.js';
  * (target-architecture.md § 4.2).
  */
 
-/** A handled assignment's key as the poll read it again; `key` is null when the ticket is no longer assigned to the operator (PRD R85). */
+/** A claim's key as the poll read it again; `key` is null when the ticket is no longer assigned to the operator (PRD R85). */
 export interface AssignmentRead {
   ticketId: number;
   expectedKey: string;
@@ -32,10 +32,10 @@ export type RetriagePoolEvent = { type: 'retriage-pool'; ticketId: number };
 export type AssignmentEvent = PollEvent | PickEvent | RetriagePoolEvent;
 
 /** A stored ticket as the poll reads it. */
-export type KnownTicket = Pick<Ticket, 'id' | 'source' | 'sourceKey' | 'assigned' | 'pool' | 'arrivedAt' | 'handledAssignmentKey'>;
+export type KnownTicket = Pick<Ticket, 'id' | 'source' | 'sourceKey' | 'assigned' | 'pool' | 'arrivedAt' | 'claimKey'>;
 
 export interface PollRecords {
-  /** The stored tickets the poll names by key or by handled assignment, and the source's tickets assigned or in the pool. */
+  /** The stored tickets the poll names by key or by claim, and the source's tickets assigned or in the pool. */
   tickets: readonly KnownTicket[];
 }
 
@@ -46,19 +46,19 @@ export type TicketWrite =
   | { id: number | null; sourceKey: string; patch: Partial<NewTicket>; pool: 'left' | 'entered' | null; assignment: 'arrived' | 'departed' | null };
 
 export interface PollChanges {
-  /** Handled assignments the poll found unassigned or reassigned, which end before the ticket writes (PRD R85). */
+  /** Claims the poll found unassigned or reassigned, to release before writing the tickets (PRD R85). */
   released: { ticketId: number; reason: 'unassigned' | 'reassigned' }[];
   tickets: TicketWrite[];
 }
 
 /** The ticket that entered the assigned state, and its open work items. */
 export interface ArrivalRecords {
-  ticket: Pick<Ticket, 'id' | 'handledAssignmentKey'>;
+  ticket: Pick<Ticket, 'id' | 'claimKey'>;
   open: readonly Pick<WorkItem, 'id' | 'unassignedAt'>[];
 }
 
 export interface ArrivalChanges {
-  /** The new work item, or null when the ticket has an open one or a handled assignment. */
+  /** The new work item, or null when the ticket has an open one or a claim. */
   insert: NewWorkItem | null;
   /** Open work items whose deferred unassignment no longer applies. */
   resumed: number[];
@@ -132,15 +132,15 @@ function arrivedAt(known: Pick<KnownTicket, 'arrivedAt'> | null, entry: PolledTi
  * PRD R7, R47, R85, R88: stores what the poll read, and names each ticket that entered or left the assigned state or the pool. A ticket the
  * source holds as assigned or in the pool that the poll leaves out has left both, since the source confirmed it before the poll completed.
  */
-export function poll({ tickets }: PollRecords, event: PollEvent, now: number): { changes: PollChanges; fact: Extract<AssignmentFact, { type: 'handled-released' }> | null } {
+export function poll({ tickets }: PollRecords, event: PollEvent, now: number): { changes: PollChanges; fact: Extract<AssignmentFact, { type: 'claim-released' }> | null } {
   const released: PollChanges['released'] = [];
-  const handled = new Map(tickets.map((ticket) => [ticket.id, ticket.handledAssignmentKey]));
+  const claimKeys = new Map(tickets.map((ticket) => [ticket.id, ticket.claimKey]));
 
   for (const read of event.assignments ?? []) {
     const ticket = tickets.find((entry) => entry.id === read.ticketId);
 
-    if (ticket?.source === event.source && handled.get(ticket.id) === read.expectedKey && read.key !== read.expectedKey) {
-      handled.set(ticket.id, null);
+    if (ticket?.source === event.source && claimKeys.get(ticket.id) === read.expectedKey && read.key !== read.expectedKey) {
+      claimKeys.set(ticket.id, null);
       released.push({ ticketId: ticket.id, reason: read.key === null ? 'unassigned' : 'reassigned' });
     }
   }
@@ -176,7 +176,7 @@ export function poll({ tickets }: PollRecords, event: PollEvent, now: number): {
       continue;
     }
 
-    // A ticket whose handled assignment ended returns to the operator's work (PRD R85).
+    // A ticket whose claim was released returns to the operator's work (PRD R85).
     const returned = known.id !== null && released.some((release) => release.ticketId === known.id);
 
     writes.push({
@@ -196,15 +196,15 @@ export function poll({ tickets }: PollRecords, event: PollEvent, now: number): {
     }
   }
 
-  return { changes: { released, tickets: writes }, fact: released.length === 0 ? null : { type: 'handled-released', released } };
+  return { changes: { released, tickets: writes }, fact: released.length === 0 ? null : { type: 'claim-released', released } };
 }
 
 /**
  * PRD R7, R48: a ticket that entered the assigned state gets a work item, unless it already has an open one, such as a picked pool ticket's,
- * which continues, or another session's handled assignment holds it (PRD R85).
+ * which continues, or another session's claim holds it (PRD R85).
  */
 export function arrival({ ticket, open }: ArrivalRecords, now: number): ArrivalChanges {
-  if (ticket.handledAssignmentKey != null) {
+  if (ticket.claimKey != null) {
     return { insert: null, resumed: [] };
   }
 

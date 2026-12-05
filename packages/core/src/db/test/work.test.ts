@@ -25,7 +25,7 @@ const TICKET_ROW = {
   arrivedAt: 4,
   snoozedUntil: null,
   adhocKey: null,
-  handledAssignmentKey: null,
+  claimKey: null,
   snoozeComment: null,
   blockers: '[{"url":"https://example.com/acme/app/6","ref":"#6","title":"Blocker"}]',
   repo: 'acme/app',
@@ -502,17 +502,17 @@ describe('WorkQueries', () => {
     expect(log.changes).toEqual([]);
   });
 
-  it('deletes a bare ticket, and refuses one with a work item, triage, worktree, link or handled assignment, deleting nothing', () => {
+  it('deletes a bare ticket, and refuses one with a work item, triage, worktree, link or claim, deleting nothing', () => {
     const work = new WorkQueries(db, recorder());
     const bare = work.insertTicket(NEW_TICKET);
-    const handled = work.insertTicket({ ...NEW_TICKET, sourceKey: '8', handledAssignmentKey: 'a1' });
+    const claim = work.insertTicket({ ...NEW_TICKET, sourceKey: '8', claimKey: 'a1' });
     const linked = work.insertTicket({ ...NEW_TICKET, sourceKey: '9' });
 
     work.addLink({ ticketId: linked.id, label: 'PR', target: 'https://example.com/acme/app/pull/8', reportedAt: 3, mentioned: false });
 
-    expect(() => work.deleteBareTicket(handled.id)).toThrow(`Ticket ${handled.id} has a handled assignment.`);
+    expect(() => work.deleteBareTicket(claim.id)).toThrow(`Ticket ${claim.id} has a claim.`);
     expect(() => work.deleteBareTicket(linked.id)).toThrow(`Ticket ${linked.id} has work items, triages, a worktree or links.`);
-    expect(work.ticket(handled.id)).not.toBeNull();
+    expect(work.ticket(claim.id)).not.toBeNull();
     expect(work.ticket(linked.id)).not.toBeNull();
     work.deleteBareTicket(bare.id);
     expect(work.ticket(bare.id)).toBeNull();

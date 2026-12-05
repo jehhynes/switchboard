@@ -15,7 +15,7 @@ import { call } from '../lifecycle/http.js';
 import { listenHttp } from '../routes/http.js';
 import { declared } from '../routes/test/declared.js';
 import type { Snapshot } from '../read-model/snapshot.js';
-import { gitBashRoot, handledBody, reportBody, ticketBody } from '../sessions/report.js';
+import { gitBashRoot, claimBody, reportBody, ticketBody } from '../sessions/report.js';
 import { openStream, tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { Reply } from '../routes/http.js';

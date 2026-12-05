@@ -27,8 +27,8 @@ export function importanceRank(immediacy: Immediacy | null, severity: Severity |
 
 export interface Ticket {
   id: number;
-  /** The operator assignment another session already handles; null until explicitly reported. */
-  handledAssignmentKey?: string | null;
+  /** The operator assignment claimed by another session; null until explicitly reported. */
+  claimKey?: string | null;
   source: string;
   /** The key people use, such as an issue number. */
   sourceKey: string;

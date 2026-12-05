@@ -36,8 +36,8 @@ import type { DeleteEvent } from './deletion.js';
 import type { StopTarget } from '../providers/provider.js';
 import { keptReport } from '../reports/reports.js';
 import { applySessionReport } from '../reports/reportsStore.js';
-import { applyHandled } from './handledStore.js';
-import type { HandledEvent } from './handledStore.js';
+import { applyClaim } from './claimStore.js';
+import type { ClaimEvent } from './claimStore.js';
 import { NEW_SESSION_TITLE, summarizeMessage } from './adhoc.js';
 import type { AdhocEvent } from './adhoc.js';
 import { applyMove, applyNewSession } from './adhocStore.js';
@@ -64,9 +64,9 @@ export const MESSAGES = {
 
 /**
  * Why a work item cannot be reopened, or null (PRD R86): it must be done, its ticket's latest work item with no open one, and its ticket not
- * registered as handled by another session, whose work the scheduler would not start.
+ * claimed by another session, whose work the scheduler would not start.
  */
-export function reopenRefusal(item: Pick<WorkItem, 'id' | 'status'>, ticketItems: readonly Pick<WorkItem, 'id' | 'status'>[], ticket: Pick<Ticket, 'handledAssignmentKey'>): string | null {
+export function reopenRefusal(item: Pick<WorkItem, 'id' | 'status'>, ticketItems: readonly Pick<WorkItem, 'id' | 'status'>[], ticket: Pick<Ticket, 'claimKey'>): string | null {
   if (item.status !== 'done') {
     return 'The work item is not done.';
   }
@@ -75,7 +75,7 @@ export function reopenRefusal(item: Pick<WorkItem, 'id' | 'status'>, ticketItems
     return 'Only the latest work item of a ticket with no open work item can be reopened.';
   }
 
-  return ticket.handledAssignmentKey == null ? null : "Another session handles the ticket's assignment.";
+  return ticket.claimKey == null ? null : "Another session claims the ticket's assignment.";
 }
 
 /** A report tool's input with its kind, as the server parsed and checked it (reports.ts). */
@@ -83,7 +83,7 @@ export type ReportInput = { kind: string } & Record<string, unknown>;
 
 export type FlowEvent =
   | AssignmentEvent
-  | HandledEvent
+  | ClaimEvent
   | { type: 'poll-failed'; source: string; error: string }
   | TriageEvent
   | StartEvent
@@ -176,7 +176,7 @@ function actorOf(type: FlowEvent['type']): Actor {
     case 'report':
     case 'ticket':
       return 'session';
-    case 'handled':
+    case 'claim':
       return 'session';
     case 'poll':
     case 'poll-failed':
@@ -230,8 +230,8 @@ function factOf(store: Store, event: FlowEvent): HistoryFact | null {
       return { type: 'limit-found', limit: limitFact(event.limit) };
     case 'limit-attempt':
       return { type: 'limit-attempted', attempt: (store.sessions.session(event.sessionId)?.rateLimit?.attempts ?? 0) + 1, error: event.error };
-    case 'handled':
-      return { type: 'handled-reported', release: event.release };
+    case 'claim':
+      return { type: 'claim-reported', release: event.release };
     case 'worktree-found':
       return { type: 'worktree-found', path: event.path, branch: event.branch };
     default:
@@ -328,7 +328,7 @@ function recordRequest(store: Store, fact: HistoryFact | null): void {
 /** The ticket, work item and session an event names, when it names one that exists. */
 function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId' | 'workItemId' | 'sessionId'> {
   const none = { ticketId: null, workItemId: null, sessionId: null };
-  if (event.type === 'handled') return { ...none, ticketId: store.work.findTicket(event.source, event.sourceKey)?.id ?? null };
+  if (event.type === 'claim') return { ...none, ticketId: store.work.findTicket(event.source, event.sourceKey)?.id ?? null };
   const ofItem = (workItemId: number | null, sessionId: string | null = null) => {
     const item = workItemId === null ? null : store.work.workItem(workItemId);
     return item === null ? none : { ticketId: item.ticketId, workItemId: item.id, sessionId };
@@ -420,10 +420,10 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
       throw error;
     }
 
-    flow.endUnownedHandling();
+    flow.releaseUnownedClaims();
     flow.schedule();
 
-    // A transition that writes through the store, such as a poll's handled-assignment release, records its fact itself.
+    // A transition that writes through the store, such as a poll's claim release, records its fact itself.
     const fact = known ?? flow.fact ?? (store.factRecorded() ? null : recordFact(event));
 
     // An event that changed nothing and is not always logged has no entry to word.
@@ -478,8 +478,8 @@ class Flow {
     switch (event.type) {
       case 'poll':
         return applyPoll(this.store, event, this.writes);
-      case 'handled':
-        return this.refuseWith(applyHandled(this.store, event, this.now));
+      case 'claim':
+        return this.refuseWith(applyClaim(this.store, event, this.now));
       case 'poll-failed':
         return;
       case 'tick':
@@ -573,19 +573,19 @@ class Flow {
   }
 
   /**
-   * Ends each handled assignment whose reporting work item is done or deleted, and gives a still-assigned ticket a work item, so no ticket
-   * stays hidden after the work that handled it ends (PRD R85).
+   * Releases each claim whose reporting work item is done or deleted, and gives a still-assigned ticket a work item, so no ticket
+   * stays hidden after its reporting work item ends (PRD R85).
    */
-  endUnownedHandling(): void {
-    for (const ticket of this.store.work.handledTickets()) {
-      const registration = this.store.handled.registrations(ticket.id).find((entry) => entry.key === ticket.handledAssignmentKey);
-      const reporter = registration?.workItemId == null ? null : this.store.work.workItem(registration.workItemId);
+  releaseUnownedClaims(): void {
+    for (const ticket of this.store.work.claimedTickets()) {
+      const owner = this.store.claims.owner(ticket.id, ticket.claimKey!);
+      const reporter = owner === null ? null : this.store.work.workItem(owner);
 
       if (reporter !== null && reporter.status !== 'done') {
         continue;
       }
 
-      this.store.work.endHandling(ticket.id);
+      this.store.work.releaseClaim(ticket.id);
 
       if (ticket.assigned) {
         applyArrival(this.store, ticket.id, this.now);
@@ -957,7 +957,7 @@ class Flow {
 
       const ticket = this.store.work.ticket(item.ticketId)!;
 
-      if (!busy.has(item.id) && !busyTickets.has(ticket.id) && !ticket.snoozed && ticket.handledAssignmentKey == null) {
+      if (!busy.has(item.id) && !busyTickets.has(ticket.id) && !ticket.snoozed && ticket.claimKey == null) {
         start(ticket, item);
       }
     }
@@ -967,7 +967,7 @@ class Flow {
         return;
       }
 
-      if (!ticket.snoozed && ticket.handledAssignmentKey == null && this.store.work.poolTriages(ticket.id).length === 0 && !this.hasOpenWorkItem(ticket.id)) {
+      if (!ticket.snoozed && ticket.claimKey == null && this.store.work.poolTriages(ticket.id).length === 0 && !this.hasOpenWorkItem(ticket.id)) {
         start(ticket, null);
       }
     }

@@ -72,40 +72,43 @@ function texts(entries: Entry[]): string[] {
 }
 
 describe('History model', () => {
-  it('explains handled registration and release without exposing assignment keys', () => {
+  it('explains claim and release without exposing assignment keys', () => {
     const run = new Run();
     run.send({ type: 'new-session', repoRoot: 'D:/repo', prompt: 'Prepare fix' });
+    run.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
-    const event = { type: 'handled' as const, sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:opaque-event-id', release: false, assigned: false };
+    const event = { type: 'claim' as const, sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:opaque-event-id', release: false, assigned: false };
     run.send(event);
     run.send({ ...event, release: true });
     const view = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_PROVIDERS);
     const entries = view.sections.flatMap((section) => section.entries);
-    expect(texts(entries)).toContain('Registered the assignment as already handled');
-    expect(texts(entries)).toContain('Released the handled assignment');
+    expect(texts(entries)).toContain('Claimed the assignment');
+    expect(texts(entries)).toContain('Released the claim');
     expect(JSON.stringify(entries)).not.toContain('opaque-event-id');
   });
-  it('says a handled assignment ended with the reporting work item, not what ended that work item (PRD R85)', () => {
+  it('says a claim ended with the reporting work item, not what ended that work item (PRD R85)', () => {
     const run = new Run();
     run.send({ type: 'new-session', repoRoot: 'D:/repo', prompt: 'Prepare fix' });
+    run.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
-    run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: false });
+    run.send({ type: 'claim', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: false });
     run.send({ type: 'mark-done', workItemId: 1 });
     const entries = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_PROVIDERS).sections.flatMap((section) => section.entries);
-    expect(texts(entries)).toEqual(['Registered the assignment as already handled', 'The session that handled this assignment ended']);
+    expect(texts(entries)).toEqual(['Claimed the assignment', 'Claim released when the reporting work item ended']);
   });
-  it('words only the ticket entry as the release when the ended registration gives an assigned ticket a work item (PRD R85)', () => {
+  it('words only the ticket entry as the release when the ended claim gives an assigned ticket a work item (PRD R85)', () => {
     const run = new Run();
     run.send({ type: 'new-session', repoRoot: 'D:/repo', prompt: 'Prepare fix' });
+    run.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
-    run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: true });
+    run.send({ type: 'claim', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: true });
     run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
     run.send({ type: 'mark-done', workItemId: 1 });
     const sections = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_PROVIDERS).sections;
-    const ended = sections.flatMap((section) => section.entries).filter((entry) => entry.text === 'The session that handled this assignment ended');
+    const ended = sections.flatMap((section) => section.entries).filter((entry) => entry.text === 'Claim released when the reporting work item ended');
     expect(ended).toHaveLength(1);
     expect(sections.find((section) => section.key === 'ticket')!.entries).toContain(ended[0]);
-    expect(sections.filter((section) => section.key !== 'ticket').flatMap((section) => texts(section.entries))).not.toContain('The session that handled this assignment ended');
+    expect(sections.filter((section) => section.key !== 'ticket').flatMap((section) => texts(section.entries))).not.toContain('Claim released when the reporting work item ended');
   });
   it('says when a schedule came due and when its open run kept it from making another (PRD R82)', () => {
     const store = migrated.open();
@@ -511,8 +514,8 @@ describe('History model', () => {
               { ...ticket, type: 'snoozed', snoozed: true, until: T0 + MINUTE },
               { ...ticket, type: 'snoozed', snoozed: null, until: T0 + 2 * MINUTE },
               { ...ticket, type: 'snoozed', snoozed: false, until: null },
-              { ...ticket, type: 'handled', key: 'I:A' },
-              { ...ticket, type: 'handled', key: null },
+              { ...ticket, type: 'claim', key: 'I:A' },
+              { ...ticket, type: 'claim', key: null },
               { ...ticket, type: 'source-id', sourceId: 'task' },
               { ...ticket, type: 'worktree-added', path: 'D:/wt/77', branch: '77-fix' },
               { ...ticket, type: 'worktree-moved', path: 'D:/wt/78' },
@@ -540,8 +543,8 @@ describe('History model', () => {
         'Snoozed indefinitely',
         `Snoozed until ${timeText(T0 + MINUTE)}`,
         'Snooze ended',
-        'Assignment already handled by another session',
-        'Assignment no longer handled by another session',
+        'Assignment claimed by another session',
+        'Claim released',
         'Worktree linked: D:/wt/77 (77-fix)',
         'Worktree: D:/wt/78',
         'Branch: 77-fix → —',

@@ -37,7 +37,7 @@ export interface AssignmentStore extends FactLog<AssignmentFact> {
 }
 
 /**
- * Loads the poll's records, runs it, and writes its changes in order: the released handled assignments, the fact, then each ticket write with
+ * Loads the poll's records, runs it, and writes its changes in order: the released claims, the fact, then each ticket write with
  * the arrival or departure it names, each reading what the writes before it stored, so a ticket the source lists twice ends as its last entry
  * says. A departing work item made done ends its held sessions, whose releases go to `context.actions`.
  */
@@ -46,7 +46,7 @@ export function applyPoll(store: AssignmentStore, event: PollEvent, context: Sta
   const { changes, fact } = poll({ tickets: pollTickets(store, event) }, event, now);
 
   for (const { ticketId } of changes.released) {
-    store.work.updateTicket(ticketId, { handledAssignmentKey: null });
+    store.work.updateTicket(ticketId, { claimKey: null });
   }
 
   if (fact !== null) {
@@ -89,7 +89,7 @@ export function applyPoll(store: AssignmentStore, event: PollEvent, context: Sta
   }
 }
 
-/** The stored tickets the poll names by key or by handled assignment, and the source's tickets assigned or in the pool, in ID order. */
+/** The stored tickets the poll names by key or by claim, and the source's tickets assigned or in the pool, in ID order. */
 function pollTickets(store: AssignmentStore, event: PollEvent): KnownTicket[] {
   const tickets = new Map<number, KnownTicket>();
   const add = (ticket: KnownTicket | null) => {

@@ -8,7 +8,7 @@ import { linkKindRegistry } from '@switchboard/core/linkKinds';
 import { githubLinkKinds } from '@switchboard/github/links';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { ATTACH_TIMEOUT_MS, BUILT_IN_ACTIONS, BUILT_IN_PROVIDERS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, handledBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody, workActionRegistry } from '@switchboard/server';
+import { ATTACH_TIMEOUT_MS, BUILT_IN_ACTIONS, BUILT_IN_PROVIDERS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, claimBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody, workActionRegistry } from '@switchboard/server';
 
 declare const __SWITCHBOARD_VERSION__: string | undefined;
 
@@ -117,13 +117,13 @@ async function ticket(home: string, argv: readonly string[]): Promise<number> {
 
 /** Exit codes: 0 recorded, 1 usage, 2 no server, 3 refused (architecture.md § Session reports). */
 async function report(home: string, argv: readonly string[]): Promise<number> {
-  if (argv[0] === 'handled') {
-    const body = handledBody(argv, REPORT_TOOLS);
+  if (argv[0] === 'claim') {
+    const body = claimBody(argv, REPORT_TOOLS);
     if (body === null) {
-      process.stderr.write(`Usage: ${usageLine('handled', REPORT_TOOLS.get('handled')!)}\n`);
+      process.stderr.write(`Usage: ${usageLine('claim', REPORT_TOOLS.get('claim')!)}\n`);
       return 1;
     }
-    const reply = await postCommand(home, '/handled', { ...body, environment: callerEnvironment() }, REPORT_TIMEOUT_MS);
+    const reply = await postCommand(home, '/claim', { ...body, environment: callerEnvironment() }, REPORT_TIMEOUT_MS);
     if (reply === null) { process.stderr.write(`${noServer(home)}.\n`); return 2; }
     if (reply.status !== 200) { process.stderr.write(`Refused: ${reply.error ?? reply.status}\n`); return reply.status === 400 ? 1 : 3; }
     process.stdout.write(`${JSON.stringify(reply.body)}\n`);

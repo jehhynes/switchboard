@@ -601,9 +601,10 @@ describe('sessions', () => {
     h.triaged(h.poll(issue('7'))[0], 'dev:question');
     h.act({ type: 'mark-done', workItemId: 1 });
     const sessionId = h.started(h.act({ type: 'adhoc', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo', start: true })[0]);
-    h.act({ type: 'handled', sessionId, source: 'github', sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url: 'https://github.com/acme/widgets/issues/7', key: 'issue:assignment-1', release: false, assigned: true });
+    h.store.work.updateWorkItem(h.store.sessions.session(sessionId)!.workItemId, { playbook: 'dev:develop' });
+    h.act({ type: 'claim', sessionId, source: 'github', sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url: 'https://github.com/acme/widgets/issues/7', key: 'issue:assignment-1', release: false, assigned: true });
 
-    expect(h.send({ type: 'reopen', workItemId: 1 }).refused).toBe("Another session handles the ticket's assignment.");
+    expect(h.send({ type: 'reopen', workItemId: 1 }).refused).toBe("Another session claims the ticket's assignment.");
     expect(h.status(1)).toBe('done');
   });
 

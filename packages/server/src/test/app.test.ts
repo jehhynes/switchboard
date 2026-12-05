@@ -15,7 +15,7 @@ import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
 import type { Snapshot } from '../read-model/snapshot.js';
-import { gitBashRoot, handledBody, reportBody, ticketBody } from '../sessions/report.js';
+import { gitBashRoot, claimBody, reportBody, ticketBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import { BUILT_IN_PROVIDERS } from '../runtime.js';
@@ -43,10 +43,10 @@ function parseAction(body: unknown) {
 }
 
 describe('parseReport and reportBody', () => {
-  it('parses handled registration and conditional release, refusing missing values', () => {
-    expect(handledBody(['handled', 's1', 'https://github.com/o/r/issues/1'])).toEqual({ sessionId: 's1', url: 'https://github.com/o/r/issues/1', releaseKey: null });
-    expect(handledBody(['handled', 's1', 'https://github.com/o/r/issues/1', '--release=I:A'])).toMatchObject({ releaseKey: 'I:A' });
-    for (const args of [[], ['handled'], ['handled', '--session', 'https://x'], ['handled', 's1', 'file:///x'], ['handled', 's1', 'https://x', '--release'], ['handled', 's1', 'https://x', '--release=']]) expect(handledBody(args)).toBeNull();
+  it('parses claim and conditional release, refusing missing values', () => {
+    expect(claimBody(['claim', 's1', 'https://github.com/o/r/issues/1'])).toEqual({ sessionId: 's1', url: 'https://github.com/o/r/issues/1', releaseKey: null });
+    expect(claimBody(['claim', 's1', 'https://github.com/o/r/issues/1', '--release=I:A'])).toMatchObject({ releaseKey: 'I:A' });
+    for (const args of [[], ['claim'], ['claim', '--session', 'https://x'], ['claim', 's1', 'file:///x'], ['claim', 's1', 'https://x', '--release'], ['claim', 's1', 'https://x', '--release=']]) expect(claimBody(args)).toBeNull();
   });
   it('reads the report commands', () => {
     expect(reportBody(['stage', 's1', 'Writing', 'tests'])).toEqual({ sessionId: 's1', kind: 'stage', stage: 'Writing tests' });
@@ -340,7 +340,7 @@ describe('createServerApp', () => {
 
     expect(paused.busy).toEqual([]);
     await expect(routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).rejects.toThrow(Paused);
-    await expect(routeOf(app, '/handled')({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
+    await expect(routeOf(app, '/claim')({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
     await expect(routeOf(app, '/ticket')({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
     paused.resume();
 
@@ -479,11 +479,11 @@ describe('createServerApp', () => {
     expect(settingsLogs()).toEqual([]);
   });
 
-  it('has no route for VS Code windows or the dock, which no longer connect: no claim, open, window command, Claude background session, Open in Switchboard, window History, Expand replies, action, source toggle or poll', async () => {
+  it('has no route for VS Code windows or the dock, which no longer connect: no open, window command, Claude background session, Open in Switchboard, window History, Expand replies, action, source toggle or poll', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();
 
-    for (const route of ['/claim', '/open', '/open/withdraw', '/window', '/window/withdraw', '/background', '/background/check', '/open-url', '/history', '/v1/conversation/open-file', '/v1/conversation/new-conversation', '/v1/conversation/expand-replies', '/action', '/sources', '/poll']) {
+    for (const route of ['/open', '/open/withdraw', '/window', '/window/withdraw', '/background', '/background/check', '/open-url', '/history', '/v1/conversation/open-file', '/v1/conversation/new-conversation', '/v1/conversation/expand-replies', '/action', '/sources', '/poll']) {
       expect(app.routes.find((one) => one.route.path === route), route).toBeUndefined();
     }
 
@@ -509,7 +509,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, '/ticket')({ sessionId, url: 'https://github.com/o/r/issues/1', environment: copy(native) })).toEqual({ status: 409, body: { error: 'No enabled source has https://github.com/o/r/issues/1 on its board.' } });
   });
 
-  it('registers and releases a handled assignment through the HTTP route, refusing bad requests', async () => {
+  it('claims and releases an assignment through the HTTP route, refusing bad requests', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
     const url = 'https://github.com/o/r/issues/7';
     const source = { name: 'github', poll: async () => ({ tickets: [] }), keyOfBranch: () => null, context: async () => ({ context: '' }), assignmentAt: async () => ({ ticket: { sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url, open: true }, assignmentKey: 'I:A', assigned: false }) };
@@ -518,12 +518,13 @@ describe('createServerApp', () => {
     await toggleSource(app, { name: 'github', enabled: true });
     runningSession(app, 'D:/repo');
     const sessionId = app.runtime.snapshot().workItems[0]!.sessions[0]!.id;
+    app.runtime['deps'].store.work.updateWorkItem(1, { playbook: 'dev:fix' });
     for (const body of [{}, { sessionId, url: 'file:///x' }, { sessionId, url, releaseKey: '' }, { sessionId, url, releaseKey: 1 }]) {
-      expect((await routeOf(app, '/handled')(body)).status).toBe(400);
+      expect((await routeOf(app, '/claim')(body)).status).toBe(400);
     }
-    expect(await routeOf(app, '/handled')({ sessionId, url })).toEqual({ status: 200, body: { assignmentKey: 'I:A' } });
-    expect((await routeOf(app, '/handled')({ sessionId, url, releaseKey: 'wrong' })).status).toBe(409);
-    expect(await routeOf(app, '/handled')({ sessionId, url, releaseKey: 'I:A' })).toEqual({ status: 200, body: { assignmentKey: null } });
+    expect(await routeOf(app, '/claim')({ sessionId, url })).toEqual({ status: 200, body: { assignmentKey: 'I:A' } });
+    expect((await routeOf(app, '/claim')({ sessionId, url, releaseKey: 'wrong' })).status).toBe(409);
+    expect(await routeOf(app, '/claim')({ sessionId, url, releaseKey: 'I:A' })).toEqual({ status: 200, body: { assignmentKey: null } });
   });
 
   it('reloads settings and playbooks when settings.json changes', async () => {

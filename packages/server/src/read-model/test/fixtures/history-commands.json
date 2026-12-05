@@ -1374,7 +1374,7 @@
       "repo": "app",
       "status": "Running",
       "tone": null,
-      "playbook": null,
+      "playbook": "dev:fix",
       "facts": [
         "Yours since 9:12 AM",
         "1 work item, 1 session, 6m"
@@ -1386,14 +1386,14 @@
         {
           "key": "w2",
           "workItemId": 2,
-          "title": "Session",
+          "title": "dev:fix",
           "status": "Running",
           "tone": null,
           "facts": [
             "Created 9:12 AM",
             "1 session, 6m"
           ],
-          "prompt": "Prepare fix",
+          "prompt": null,
           "entries": [
             {
               "key": "12:2",
@@ -1524,10 +1524,10 @@
               "at": 1791378840000,
               "category": "report",
               "icon": "issues",
-              "text": "Registered the assignment as already handled",
+              "text": "Claimed the assignment",
               "lines": [
                 "Switchboard first saw the ticket",
-                "Assignment already handled by another session"
+                "Assignment claimed by another session"
               ],
               "detail": null,
               "shortId": null,
@@ -1545,9 +1545,9 @@
               "at": 1791378900000,
               "category": "report",
               "icon": "issues",
-              "text": "Released the handled assignment",
+              "text": "Released the claim",
               "lines": [
-                "Assignment no longer handled by another session"
+                "Claim released"
               ],
               "detail": null,
               "shortId": null,

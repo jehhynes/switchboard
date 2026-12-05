@@ -47,8 +47,8 @@ export function loggedChange(change: Change): LoggedChange {
       return ticket({ blockers: [change.from, change.to] });
     case 'snoozed':
       return ticket({ ...(change.snoozed === null ? {} : { snoozed: [!change.snoozed, change.snoozed] }), snoozedUntil: [null, change.until] });
-    case 'handled':
-      return ticket({ handledAssignmentKey: [null, change.key] });
+    case 'claim':
+      return ticket({ claimKey: [null, change.key] });
     case 'source-id':
       return ticket({ sourceId: [null, change.sourceId] });
     case 'work-item-added':
@@ -108,6 +108,7 @@ export function loggedHistory(history: TicketHistory): TicketHistory {
  * `triageId` column, and `eventChanges` with no foreign key or index by event.
  */
 export function withoutOwnedEventChanges(db: DatabaseSync): void {
+  beforeClaims(db);
   db.exec(`UPDATE events SET detail = json_object('triageId', triageId) WHERE triageId IS NOT NULL;
     ALTER TABLE events DROP COLUMN triageId;
     CREATE TABLE eventChangesBefore (id INTEGER PRIMARY KEY AUTOINCREMENT, eventId INTEGER NOT NULL, write INTEGER NOT NULL, ticketId INTEGER NOT NULL, workItemId INTEGER, change TEXT NOT NULL);
@@ -339,4 +340,9 @@ export function withoutApprovalRecords(db: DatabaseSync): void {
       (SELECT prompt, summary, draft, held FROM approvals WHERE approvals.workItemId = workItems.id)
       WHERE id IN (SELECT workItemId FROM approvals);
     DROP TABLE approvals;`);
+}
+
+/** Restores the table and column names used before claims. */
+export function beforeClaims(db: DatabaseSync): void {
+  db.exec('ALTER TABLE tickets RENAME COLUMN claimKey TO handledAssignmentKey; ALTER TABLE claims RENAME TO handledAssignments;');
 }

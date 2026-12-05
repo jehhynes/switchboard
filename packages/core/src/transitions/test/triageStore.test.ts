@@ -32,7 +32,7 @@ function pollOf(tickets: PolledTicket[], assignments?: PollEvent['assignments'])
 function open() {
   const store = migrated.open();
   const facts: (AssignmentFact | TriageFact)[] = [];
-  const applier: Applier = { work: store.work, sessions: store.sessions, handled: store.handled, deleteWorkItem: (id) => store.deleteWorkItem(id), recordFact: (fact) => facts.push(fact) };
+  const applier: Applier = { work: store.work, sessions: store.sessions, claims: store.claims, deleteWorkItem: (id) => store.deleteWorkItem(id), recordFact: (fact) => facts.push(fact) };
 
   return { store, applier, facts };
 }

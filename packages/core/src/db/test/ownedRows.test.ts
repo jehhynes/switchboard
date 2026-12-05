@@ -67,7 +67,7 @@ const OLD_ROWS = `
   INSERT INTO viewedFiles (workItemId, path, hash, at) VALUES (1, 'src/a.ts', 'h1', 1), (2, 'src/b.ts', 'h2', 1), (9, 'src/c.ts', 'h3', 1);
   INSERT INTO links (ticketId, label, target, reportedAt) VALUES (1, 'PR', 'https://example.test/pr/1', 1);
   INSERT INTO worktrees (ticketId, path, branch, linkedBy) VALUES (1, 'D:/acme-wt', 'fix-one', 'report');
-  INSERT INTO handledAssignments (ticketId, key, at, sessionId, workItemId, playbook) VALUES (2, 'assign-1', 1, 'z1', 1, NULL);
+  INSERT INTO handledAssignments (ticketId, key, at, sessionId, workItemId, playbook) VALUES (2, 'assign-1', 1, 'z1', 1, 'dev:fix');
   INSERT INTO events (id, at, type, actor, ticketId, workItemId, sessionId) VALUES (101, 1, 'start', 'operator', 1, 1, NULL), (102, 1, 'poll', 'source', 1, NULL, NULL), (103, 1, 'start', 'operator', 2, 2, NULL);
   INSERT INTO changes (id, eventId, ticketId, workItemId, entity, entityId, op, fields) VALUES (201, 101, 1, 1, 'workItem', '1', 'update', '{}'), (202, 103, 2, 2, 'workItem', '2', 'update', '{}');
   INSERT INTO historyRevisions (ticketId, revision) VALUES (1, 4), (2, 3);
@@ -110,7 +110,10 @@ function rowsOf(path: string): Record<string, Map<string, Record<string, unknown
     const rowid = (raw.prepare(`SELECT COUNT(*) AS n FROM pragma_table_info('${table}') WHERE pk > 0`).get() as { n: number }).n > 1 || table === 'sqlite_sequence' ? '' : 'rowid AS "(rowid)", ';
     const rows = raw.prepare(`SELECT ${rowid}* FROM ${table}`).all() as Record<string, unknown>[];
 
-    all[table] = new Map(rows.map((row) => [(KEYS[table] ?? ((one) => `${one['id']}`))(row), row]));
+    if (table === 'sqlite_sequence') {
+      for (const row of rows) if (row['name'] === 'handledAssignments') row['name'] = 'claims';
+    }
+    all[table === 'handledAssignments' ? 'claims' : table] = new Map(rows.map((row) => [(KEYS[table] ?? ((one) => `${one['id']}`))(row), row]));
   }
 
   raw.close();

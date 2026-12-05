@@ -36,7 +36,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
         `  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.`,
         `  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.`,
         `- node "C:/h/server.js" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.`,
-        `- node "C:/h/server.js" report handled s-1 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.`,
+        `- node "C:/h/server.js" report claim s-1 <ticket url> [--release <assignment key>], only when a skill directs it: claim another ticket's current assignment before publishing it to the work queue; save the returned assignment key for an explicit release.`,
         ``,
         `When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question.`,
       ].join('\n'),
@@ -50,7 +50,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
         '- R stage s-2 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.',
         '  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.',
         '- R link s-2 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.',
-        "- R handled s-2 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.",
+        "- R claim s-2 <ticket url> [--release <assignment key>], only when a skill directs it: claim another ticket's current assignment before publishing it to the work queue; save the returned assignment key for an explicit release.",
         '',
         'When the work is finished, end your turn; the operator reviews it.',
         '',
@@ -82,7 +82,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
         '- R stage s-6 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.',
         '  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.',
         '- R done s-6, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.',
-        "- R handled s-6 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.",
+        "- R claim s-6 <ticket url> [--release <assignment key>], only when a skill directs it: claim another ticket's current assignment before publishing it to the work queue; save the returned assignment key for an explicit release.",
       ].join('\n'),
     );
   });
@@ -93,7 +93,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
     expect(contract.split('\n').filter((line) => line.startsWith('- R '))).toEqual([
       '- R stage s-4 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.',
       '- R link s-4 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.',
-      "- R handled s-4 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.",
+      "- R claim s-4 <ticket url> [--release <assignment key>], only when a skill directs it: claim another ticket's current assignment before publishing it to the work queue; save the returned assignment key for an explicit release.",
     ]);
     expect(contract).not.toContain('task');
   });

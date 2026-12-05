@@ -23,7 +23,7 @@ export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', '
   return [
     `Report to Switchboard with these commands:`,
     ...Object.keys(lines).filter((kind) => reports.includes(kind)).flatMap((kind) => lines[kind]!),
-    `- ${REPORT} handled ${id} <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.`,
+    `- ${REPORT} claim ${id} <ticket url> [--release <assignment key>], only when a skill directs it: claim another ticket's current assignment before publishing it to the work queue; save the returned assignment key for an explicit release.`,
     ...finish,
     ``,
     `When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question.`,

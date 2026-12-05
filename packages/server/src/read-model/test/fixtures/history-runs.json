@@ -2630,7 +2630,7 @@
       ]
     }
   ],
-  "handled": [
+  "claim": [
     {
       "key": "app 1",
       "title": "Prepare fix",
@@ -2638,7 +2638,7 @@
       "repo": "app",
       "status": "Running",
       "tone": null,
-      "playbook": null,
+      "playbook": "dev:fix",
       "facts": [
         "Yours since 9:00 AM",
         "1 work item, 1 session, 5m"
@@ -2650,14 +2650,14 @@
         {
           "key": "w1",
           "workItemId": 1,
-          "title": "Session",
+          "title": "dev:fix",
           "status": "Running",
           "tone": null,
           "facts": [
             "Created 9:00 AM",
             "1 session, 5m"
           ],
-          "prompt": "Prepare fix",
+          "prompt": null,
           "entries": [
             {
               "key": "2:1",
@@ -2788,10 +2788,10 @@
               "at": 1791378120000,
               "category": "report",
               "icon": "issues",
-              "text": "Registered the assignment as already handled",
+              "text": "Claimed the assignment",
               "lines": [
                 "Switchboard first saw the ticket",
-                "Assignment already handled by another session"
+                "Assignment claimed by another session"
               ],
               "detail": null,
               "shortId": null,
@@ -2809,7 +2809,7 @@
               "at": 1791378240000,
               "category": "ticket",
               "icon": "issues",
-              "text": "Handled assignment ended: unassigned",
+              "text": "Claim released: unassigned",
               "lines": [],
               "detail": null,
               "shortId": null,
@@ -2867,10 +2867,10 @@
               "at": 1791378180000,
               "category": "report",
               "icon": "issues",
-              "text": "Registered the assignment as already handled",
+              "text": "Claimed the assignment",
               "lines": [
                 "Switchboard first saw the ticket",
-                "Assignment already handled by another session"
+                "Assignment claimed by another session"
               ],
               "detail": null,
               "shortId": null,
@@ -2888,7 +2888,7 @@
               "at": 1791378240000,
               "category": "ticket",
               "icon": "issues",
-              "text": "Handled assignment ended: assigned again",
+              "text": "Claim released: assigned again",
               "lines": [],
               "detail": null,
               "shortId": null,

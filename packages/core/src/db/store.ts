@@ -6,7 +6,7 @@ import type { Link, Session, Ticket, Triage, WorkItem, Worktree } from '../model
 import { ownPrompt } from '../list/group.js';
 import type { ConversationState } from '../conversation/conversation.js';
 import { ConversationQueries } from './conversation.js';
-import { HandledAssignmentQueries } from './handledAssignments.js';
+import { ClaimQueries } from './claims.js';
 import { ScheduleStateQueries } from './scheduleStates.js';
 import { OperationQueries } from './operations.js';
 import { AccessQueries } from './access.js';
@@ -1043,6 +1043,43 @@ export const MIGRATIONS = [
   DELETE FROM events WHERE id IN (SELECT id FROM pasteEvents);
   DROP TABLE pasteEvents;
   DROP TABLE IF EXISTS pastes;`,
+  // Claims retain their reporting work item and playbook, even after the work item is deleted (R85).
+  `ALTER TABLE tickets RENAME COLUMN handledAssignmentKey TO claimKey;
+  CREATE TABLE claims (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticketId INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+    key TEXT NOT NULL, at INTEGER NOT NULL, sessionId TEXT NOT NULL,
+    workItemId INTEGER NOT NULL, playbook TEXT NOT NULL,
+    UNIQUE (ticketId, key)
+  );
+  INSERT INTO claims SELECT * FROM handledAssignments WHERE workItemId IS NOT NULL AND playbook IS NOT NULL;
+  DELETE FROM sqlite_sequence WHERE name = 'claims';
+  UPDATE sqlite_sequence SET name = 'claims' WHERE name = 'handledAssignments';
+  DROP TABLE handledAssignments;
+  UPDATE events SET type = 'claim', refused = CASE refused
+    WHEN 'Only the current session of an open work item can report a handled assignment.' THEN 'Only the current session of an open work item can report a claim.'
+    WHEN 'No handled assignment was registered for this ticket.' THEN 'This ticket has no claim.'
+    WHEN 'The handled assignment changed; the release was not applied.' THEN 'The claim changed; the release was not applied.'
+    WHEN 'This session registered an earlier assignment; it cannot register the returned work.' THEN 'This session claimed an earlier assignment; it cannot claim the returned work.'
+    WHEN 'This assignment was already released or another assignment is registered.' THEN 'This assignment was already released or another assignment is claimed.'
+    WHEN 'This ticket already has started work; resolve it before registering the assignment.' THEN 'This ticket already has started work; resolve it before claiming the assignment.'
+    ELSE refused END WHERE type = 'handled';
+  UPDATE events SET refused = 'Claiming requires an open ticket assigned to the operator.'
+    WHERE type = 'report' AND refused = 'Registration requires an open ticket assigned to the operator.'
+      AND (json_extract(detail, '$.kind') = 'handled' OR json_extract(fact, '$.report.kind') = 'handled');
+  UPDATE events SET refused = 'Another session claims the ticket''s assignment.'
+    WHERE type = 'reopen' AND refused = 'Another session handles the ticket''s assignment.';
+  UPDATE events SET fact = json_set(fact, '$.type', replace(json_extract(fact, '$.type'), 'handled-', 'claim-'))
+    WHERE json_extract(fact, '$.type') IN ('handled-reported', 'handled-released');
+  UPDATE events SET detail = json_remove(json_set(detail, '$.claimReleased', json_extract(detail, '$.handledEnded')), '$.handledEnded')
+    WHERE json_type(detail, '$.handledEnded') = 'array';
+  UPDATE events SET detail = json_set(detail, '$.kind', 'claim') WHERE type = 'report' AND json_extract(detail, '$.kind') = 'handled';
+  UPDATE events SET fact = json_set(fact, '$.report.kind', 'claim') WHERE type = 'report' AND json_extract(fact, '$.report.kind') = 'handled';
+  UPDATE eventChanges SET change = CASE WHEN json_extract(change, '$.ended') THEN
+      json_set(json_remove(change, '$.ended'), '$.type', 'claim', '$.released', json('true'))
+    ELSE json_set(change, '$.type', 'claim') END WHERE json_extract(change, '$.type') = 'handled';
+  UPDATE changes SET fields = json_remove(json_set(fields, '$.claimKey', json_extract(fields, '$.handledAssignmentKey')), '$.handledAssignmentKey')
+    WHERE entity = 'ticket' AND json_type(fields, '$.handledAssignmentKey') = 'array';`,
 ];
 
 /** Clips the long texts of an event's detail, fact or change. */
@@ -1142,8 +1179,8 @@ export class Store {
   readonly sessions: SessionQueries;
   /** Code Mode sessions' conversations, states and what belongs to them, written outside the activity log. */
   readonly conversations: ConversationQueries;
-  /** Handled-assignment registrations (architecture.md § Store). */
-  readonly handled: HandledAssignmentQueries;
+  /** Assignment claims (architecture.md § Store). */
+  readonly claims: ClaimQueries;
   /** Commands that created work, by sign-in, command and operation ID (architecture.md § Store). */
   readonly operations: OperationQueries;
   /** Each schedule's last check (architecture.md § Store). */
@@ -1164,7 +1201,7 @@ export class Store {
     this.work = new WorkQueries(db, recorder);
     this.sessions = new SessionQueries(db, recorder);
     this.conversations = new ConversationQueries(db, this.sessions);
-    this.handled = new HandledAssignmentQueries(db);
+    this.claims = new ClaimQueries(db);
     this.operations = new OperationQueries(db);
     this.schedules = new ScheduleStateQueries(db);
   }

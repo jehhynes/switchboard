@@ -167,9 +167,9 @@ describe('SourcesService', () => {
     expect(levels).toEqual(['error']);
   });
 
-  it('fails the poll and sends no tickets when a handled ticket\'s assignment cannot be read', async () => {
+  it('fails the poll and sends no tickets when a claimed ticket\'s assignment cannot be read', async () => {
     const { store, source, service, events } = setup();
-    store.work.insertTicket(ticket('github', '7', { handledAssignmentKey: 'I:A' }));
+    store.work.insertTicket(ticket('github', '7', { claimKey: 'I:A' }));
     source.result = { tickets: [issue('9')] };
     source.assignmentAt = async () => ({ error: 'offline' });
 
@@ -178,12 +178,12 @@ describe('SourcesService', () => {
     expect(events).toEqual([{ type: 'poll-failed', source: 'github', error: 'offline' }]);
   });
 
-  it("applies handled assignments and leaves out another source's issue without changing the source's result", async () => {
+  it("applies claims and leaves out another source's issue without changing the source's result", async () => {
     const cfg = config();
     cfg.settings.sources['personal'] = { ...cfg.settings.sources['github']! };
     const { store, source, service, events } = setup(cfg, { personal: new FakeSource() });
-    store.work.insertTicket(ticket('github', '7', { handledAssignmentKey: 'I:A' }));
-    store.work.insertTicket(ticket('github', '8', { handledAssignmentKey: 'I:A' }));
+    store.work.insertTicket(ticket('github', '7', { claimKey: 'I:A' }));
+    store.work.insertTicket(ticket('github', '8', { claimKey: 'I:A' }));
     store.work.insertTicket(ticket('personal', '9'));
     source.result = { tickets: [issue('7'), issue('9')] };
     const before = structuredClone(source.result);

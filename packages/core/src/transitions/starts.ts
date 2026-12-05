@@ -22,7 +22,7 @@ export type LiveSession = Pick<Session, 'id' | 'shortId' | 'state' | 'provider' 
 
 /** A queued work item, with its ticket and the provider its next session starts in. */
 export type QueuedItem = Pick<WorkItem, 'id' | 'ticketId' | 'queuedAt'> & {
-  ticket: Pick<Ticket, 'snoozed' | 'blockers' | 'handledAssignmentKey'>;
+  ticket: Pick<Ticket, 'snoozed' | 'blockers' | 'claimKey'>;
   provider: Provider;
 };
 
@@ -86,10 +86,10 @@ export function queueWaits({ concurrency, live }: QueueRecords, item: QueuedItem
 
 /**
  * The queued work item to start next, in queue order, or null when none can start: the first with nothing to wait for whose ticket no other
- * session handles (PRD R85). The caller starts it and asks again with the records that start changed, so a start takes its slot and its turn.
+ * session claims (PRD R85). The caller starts it and asks again with the records that start changed, so a start takes its slot and its turn.
  */
 export function nextStart(records: StartRecords, now: number): number | null {
   const order = [...records.queued].sort((a, b) => a.queuedAt! - b.queuedAt! || a.id - b.id);
 
-  return order.find((item) => item.ticket.handledAssignmentKey == null && queueWaits(records, item, now).length === 0)?.id ?? null;
+  return order.find((item) => item.ticket.claimKey == null && queueWaits(records, item, now).length === 0)?.id ?? null;
 }

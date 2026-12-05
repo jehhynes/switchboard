@@ -14,7 +14,7 @@ import type { RouteContext, RouteHandler } from '../routes/http.js';
 import { declared } from '../routes/test/declared.js';
 import { SOURCE_SET } from '@switchboard/protocol/listHeaderRoutes';
 import type { Snapshot } from '../read-model/snapshot.js';
-import { gitBashRoot, handledBody, reportBody, ticketBody } from '../sessions/report.js';
+import { gitBashRoot, claimBody, reportBody, ticketBody } from '../sessions/report.js';
 import { appServerRunner, tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { Runtime, RuntimeDeps } from '../runtime.js';

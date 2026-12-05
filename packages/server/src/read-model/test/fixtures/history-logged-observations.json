@@ -840,7 +840,7 @@
       ]
     }
   ],
-  "handledEnd": [
+  "claimRelease": [
     {
       "key": "app 1",
       "title": "Prepare fix",
@@ -998,10 +998,10 @@
               "at": 1791378060000,
               "category": "report",
               "icon": "issues",
-              "text": "Registered the assignment as already handled",
+              "text": "Claimed the assignment",
               "lines": [
                 "Switchboard first saw the ticket",
-                "Assignment already handled by another session"
+                "Assignment claimed by another session"
               ],
               "detail": null,
               "shortId": null,
@@ -1019,14 +1019,14 @@
               "at": 1791378120000,
               "category": "report",
               "icon": "issues",
-              "text": "Released the handled assignment",
+              "text": "Released the claim",
               "lines": [],
               "detail": null,
               "shortId": null,
               "links": [],
               "tone": "error",
               "reconstructed": false,
-              "refused": "The handled assignment changed; the release was not applied.",
+              "refused": "The claim changed; the release was not applied.",
               "stateChange": false,
               "stateId": null,
               "body": null,
@@ -1065,7 +1065,7 @@
               "at": 1791378300000,
               "category": "ticket",
               "icon": "issues",
-              "text": "The session that handled this assignment ended",
+              "text": "Claim released when the reporting work item ended",
               "lines": [],
               "detail": null,
               "shortId": null,

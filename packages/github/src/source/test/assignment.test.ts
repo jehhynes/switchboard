@@ -24,7 +24,7 @@ describe('operator assignment identity', () => {
     const json: unknown = JSON.parse(readFileSync(new URL('./fixtures/assignment.json', import.meta.url), 'utf8'));
     expect(await readAssignment(config, vi.fn<Gh>().mockResolvedValue({ json }), WIDGETS_7)).toMatchObject({ assignmentKey: 'I1:event-1', assigned: true, ticket: { sourceKey: '7', open: true } });
   });
-  it('uses event identity, independent of status, and answers null for an issue off the board unless the source reads a registered ticket (PRD R85)', async () => {
+  it('uses event identity, independent of status, and answers null for an issue off the board unless the source reads a claimed ticket (PRD R85)', async () => {
     const data = issue();
     const gh = vi.fn<Gh>().mockResolvedValue(response(data));
     const source = new GithubSource(config, gh);

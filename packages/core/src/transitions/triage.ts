@@ -1,3 +1,4 @@
+import type { Claim } from '../db/claims.js';
 import type { NewTriage } from './domain.js';
 import { focusUrl } from './focus.js';
 import type { HistoryLine } from './historyLine.js';
@@ -102,18 +103,13 @@ export interface EarlierWork extends Pick<WorkItem, 'id' | 'playbook' | 'doneAt'
   taskStarts: readonly number[];
 }
 
-/** A handled-assignment registration of the ticket, with the reporting work item's playbook when known (PRD R85). */
-export interface HandledRegistration {
-  at: number;
-  playbook: string | null;
-}
 
 /**
  * PRD R80: the latest earlier work item of the ticket and when it took in the ticket's activity: the start of its first task session that the
  * runner started, or when the operator marked it done without one. A work item with neither, such as one unassigned during setup, did not act
- * on it. A handled-assignment registration counts as the reporting work item taking in the ticket's activity when it registered (PRD R85).
+ * on it. A claim counts as the reporting work item taking in the ticket's activity when it claimed (PRD R85).
  */
-export function handledWork(itemId: number, items: readonly EarlierWork[], registrations: readonly HandledRegistration[]): HandledWork | null {
+export function handledWork(itemId: number, items: readonly EarlierWork[], claims: readonly Pick<Claim, 'at' | 'playbook'>[]): HandledWork | null {
   let latest: HandledWork | null = null;
 
   for (const other of items) {
@@ -124,9 +120,9 @@ export function handledWork(itemId: number, items: readonly EarlierWork[], regis
     }
   }
 
-  for (const registration of registrations) {
-    if (latest === null || registration.at > latest.at) {
-      latest = { at: registration.at, playbook: registration.playbook };
+  for (const claim of claims) {
+    if (latest === null || claim.at > latest.at) {
+      latest = { at: claim.at, playbook: claim.playbook };
     }
   }
 

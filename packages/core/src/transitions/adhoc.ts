@@ -167,7 +167,7 @@ export interface MoveRecords {
   playbook: ReportedPlaybook | null;
   /** The target source's playbook namespace, empty for none. */
   namespace: string;
-  /** The target ticket when Switchboard already has it, and whether it holds nothing: no work item, handled assignment, worktree, link or pool triage. */
+  /** The target ticket when Switchboard already has it, and whether it holds nothing: no work item, claim, worktree, link or pool triage. */
   existing: { id: number; bare: boolean } | null;
 }
 

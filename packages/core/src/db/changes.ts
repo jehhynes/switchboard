@@ -23,8 +23,8 @@ export type Change = ChangeOwner &
     | { type: 'blockers'; from: TicketBlocker[]; to: TicketBlocker[] }
     /** `snoozed` null when only the snooze's end changed; `until` the new end when it changed, else null. */
     | { type: 'snoozed'; snoozed: boolean | null; until: number | null }
-    /** `ended`: the handling ended because the work item that reported it is done or deleted (PRD R85). */
-    | { type: 'handled'; key: string | null; ended?: true }
+    /** `released`: the claim was released because the work item that reported it is done or deleted (PRD R85). */
+    | { type: 'claim'; key: string | null; released?: true }
     /** History has no words for it; a task ticket whose parent work item was deleted gets `task` (PRD R68). */
     | { type: 'source-id'; sourceId: string | null }
     | { type: 'work-item-added'; status: WorkItemStatus; playbook: string | null }
@@ -98,7 +98,7 @@ export function ticketChanges(before: Ticket, after: Ticket): Change[] {
     }),
     ...field('ref'),
     ...field('adhocKey'),
-    ...when(!same(before.handledAssignmentKey, after.handledAssignmentKey), { ...owner, type: 'handled', key: after.handledAssignmentKey ?? null }),
+    ...when(!same(before.claimKey, after.claimKey), { ...owner, type: 'claim', key: after.claimKey ?? null }),
     ...when(!same(before.blockers, after.blockers), { ...owner, type: 'blockers', from: before.blockers, to: after.blockers }),
     ...field('repo'),
     ...field('number'),

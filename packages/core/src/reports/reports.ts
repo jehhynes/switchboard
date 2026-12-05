@@ -390,7 +390,7 @@ const link = reportTool({
   history: (detail) => ({ icon: 'link', text: `Linked ${str(detail['label'])}`, links: [{ label: str(detail['label']), target: str(detail['target']) }], says: ['*'] }),
 });
 
-const handled = reportTool({
+const claim = reportTool({
   args: [
     { key: 'url', meta: 'ticket url', type: 'url', kept: true },
     { key: 'releaseKey', flag: 'release', meta: 'assignment key', type: 'text', optional: true },
@@ -398,7 +398,7 @@ const handled = reportTool({
   offer: 'skill',
   usage: true,
   contract:
-    "- {{report}} handled {{session.id}} <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.",
+    "- {{report}} claim {{session.id}} <ticket url> [--release <assignment key>], only when a skill directs it: claim another ticket's current assignment before publishing it to the work queue; save the returned assignment key for an explicit release.",
 });
 
 const playbook = reportTool({
@@ -495,7 +495,7 @@ const ticket = reportTool({
 export function reportTools(): Registry<ReportTool> {
   const tools = registry<ReportTool>();
 
-  for (const [kind, entry] of Object.entries({ stage, worktree, done, approval, link, handled, playbook, task, question, ticket })) {
+  for (const [kind, entry] of Object.entries({ stage, worktree, done, approval, link, claim, playbook, task, question, ticket })) {
     tools.add(kind, entry);
   }
 

@@ -76,7 +76,7 @@ export interface Source {
   ticketAt?(url: string): Promise<TicketLookup | null>;
   /**
    * Actual operator assignment, independent of status; null for another source's URL, or, unless `anyBoard`, for an issue outside the
-   * source's board (PRD R85). A registered ticket is read with `anyBoard`, so leaving the board does not fail the poll.
+   * source's board (PRD R85). A claimed ticket is read with `anyBoard`, so leaving the board does not fail the poll.
    */
   assignmentAt?(url: string, anyBoard?: boolean): Promise<AssignmentLookup | null>;
 }

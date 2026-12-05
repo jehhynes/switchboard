@@ -53,9 +53,9 @@ export function ticketBody(argv: readonly string[], tools: Registry<ReportTool> 
   return argv[0] === 'ticket' ? (cliBody(tools.get('ticket')!, argv, null) as { sessionId: string; url: string; playbook: string | null } | null) : null;
 }
 
-/** The body of `report handled <sessionId> <url> [--release <assignment key>]` (PRD R85), or null for bad usage. */
-export function handledBody(argv: readonly string[], tools: Registry<ReportTool> = reportTools()): { sessionId: string; url: string; releaseKey: string | null } | null {
-  return argv[0] === 'handled' ? (cliBody(tools.get('handled')!, argv, null) as { sessionId: string; url: string; releaseKey: string | null } | null) : null;
+/** The body of `report claim <sessionId> <url> [--release <assignment key>]` (PRD R85), or null for bad usage. */
+export function claimBody(argv: readonly string[], tools: Registry<ReportTool> = reportTools()): { sessionId: string; url: string; releaseKey: string | null } | null {
+  return argv[0] === 'claim' ? (cliBody(tools.get('claim')!, argv, null) as { sessionId: string; url: string; releaseKey: string | null } | null) : null;
 }
 
 /** A body from `report <kind> <sessionId> …` for a report the server takes at `/report`, or null for bad usage. `root` is the Git Bash root the CLI ran under. */

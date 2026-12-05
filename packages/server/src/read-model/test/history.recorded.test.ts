@@ -1,8 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type { FlowEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_SETTINGS, MESSAGES, handle, parsePlaybook, providerValues, reportTools } from '@switchboard/core';
+import { DEFAULT_SETTINGS, MESSAGES, MIGRATIONS, Store, handle, parsePlaybook, providerValues, reportTools } from '@switchboard/core';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { historyView } from '../history.js';
@@ -228,14 +231,15 @@ function poolRun(): Run {
   return run;
 }
 
-/** A handled assignment the poll releases, once unassigned and once assigned again (PRD R85). */
-function handledRun(): Run {
+/** A claim the poll releases, once unassigned and once assigned again (PRD R85). */
+function claimRun(): Run {
   const run = new Run();
 
   run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Prepare fix' });
+  run.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
-  run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: false });
-  run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '78', ref: '#78', repo: '', title: 'Other', url: ticket('78').url, key: 'I:B', release: false, assigned: false });
+  run.send({ type: 'claim', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: false });
+  run.send({ type: 'claim', sessionId: 's1', source: 'github', sourceKey: '78', ref: '#78', repo: '', title: 'Other', url: ticket('78').url, key: 'I:B', release: false, assigned: false });
   run.send({ type: 'poll', source: 'github', tickets: [], assignments: [{ ticketId: 2, expectedKey: 'I:A', key: null }, { ticketId: 3, expectedKey: 'I:B', key: 'I:C' }] });
 
   return run;
@@ -322,9 +326,10 @@ function adhocRun(): Run {
   run.send({ type: 'poll', source: 'github', tickets: [{ ...ISSUE, title: 'Inbox badge counts twice' }] });
   run.send({ type: 'poll', source: 'github', tickets: [] });
   run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Prepare fix' });
+  run.store.work.updateWorkItem(2, { playbook: 'dev:fix' });
   run.send({ type: 'session-started', sessionId: 's2', nativeSessionId: 'native-r', shortId: 'rrr00000' });
-  run.send({ type: 'handled', sessionId: 's2', source: 'github', sourceKey: '79', ref: '#79', repo: '', title: 'Other', url: ticket('79').url, key: 'I:A', release: false, assigned: false });
-  run.send({ type: 'handled', sessionId: 's2', source: 'github', sourceKey: '79', ref: '#79', repo: '', title: 'Other', url: ticket('79').url, key: 'I:A', release: true, assigned: false });
+  run.send({ type: 'claim', sessionId: 's2', source: 'github', sourceKey: '79', ref: '#79', repo: '', title: 'Other', url: ticket('79').url, key: 'I:A', release: false, assigned: false });
+  run.send({ type: 'claim', sessionId: 's2', source: 'github', sourceKey: '79', ref: '#79', repo: '', title: 'Other', url: ticket('79').url, key: 'I:A', release: true, assigned: false });
   run.send({ type: 'adhoc', prompt: 'Tidy the docs', repoRoot: 'D:/git/app' });
   run.send({ type: 'start', workItemId: 3, prompt: '  Tidy the docs and the README.  ' });
 
@@ -399,14 +404,15 @@ function observationRun(): Run {
   return run;
 }
 
-/** A handled assignment whose reporting work item ends, a release refused, a worktree found twice, and conversations (PRD R85, R122). */
-function handledEndRun(): Run {
+/** A claim whose reporting work item ends, a release refused, a worktree found twice, and conversations (PRD R85, R122). */
+function claimReleaseRun(): Run {
   const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions, installHooks: true } });
 
   run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Prepare fix' });
+  run.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
-  run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: true });
-  run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:B', release: true, assigned: true });
+  run.send({ type: 'claim', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: true });
+  run.send({ type: 'claim', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:B', release: true, assigned: true });
   run.send({ type: 'worktree-found', source: 'github', sourceKey: '77', path: 'D:/git/app.worktrees/fix', branch: 'fix' });
   run.send({ type: 'worktree-found', source: 'github', sourceKey: '77', path: 'D:/git/app.worktrees/other', branch: 'other' });
   run.send({ type: 'mark-done', workItemId: 1 });
@@ -415,6 +421,49 @@ function handledEndRun(): Run {
   run.send({ type: 'item-session', workItemId: 3, prompt: 'And the inbox?' });
 
   return run;
+}
+
+type RecordedHistory = Omit<TicketHistory, 'ticket'> & {
+  ticket: Omit<TicketHistory['ticket'], 'claimKey'> & { handledAssignmentKey: string | null };
+};
+
+/** Replay the recorded ticket keys and activity log through the store upgrade before rendering the historical view. */
+function upgradedViews(histories: RecordedHistory[], now: number): HistoryView[] {
+  const dir = mkdtempSync(join(tmpdir(), 'switchboard-history-'));
+  try {
+    const path = join(dir, 'history.db');
+    const db = new DatabaseSync(path);
+    try {
+      const version = MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE claims ('));
+      db.exec(`PRAGMA foreign_keys = OFF; BEGIN; ${MIGRATIONS.slice(0, version).join(';')}; PRAGMA user_version = ${version};`);
+      const ticket = db.prepare('INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot, handledAssignmentKey) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+      const event = db.prepare('INSERT OR IGNORE INTO events (id, at, type, actor, ticketId, workItemId, sessionId, detail, refused) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      const change = db.prepare('INSERT INTO changes (eventId, ticketId, workItemId, sessionId, entity, entityId, op, fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+      for (const history of histories) {
+        const t = history.ticket;
+        ticket.run(t.id, t.source, t.sourceKey, t.title, t.url, Number(t.assigned), t.repoRoot, t.handledAssignmentKey);
+        for (const e of history.events) {
+          event.run(e.id, e.at, e.type, e.actor, e.ticketId, e.workItemId, e.sessionId, e.detail === null ? null : JSON.stringify(e.detail), e.refused);
+          for (const c of e.logged) change.run(e.id, t.id, c.workItemId, c.sessionId, c.entity, c.entityId, c.op, JSON.stringify(c.fields));
+        }
+      }
+      db.exec('COMMIT');
+    } finally {
+      db.close();
+    }
+    const store = Store.open(path);
+    try {
+      return histories.map((history) => {
+        const { handledAssignmentKey: _, ...ticket } = history.ticket;
+        const upgraded = store.ticketHistory(ticket.id)!;
+        return historyView({ ...history, ticket: { ...ticket, claimKey: upgraded.ticket.claimKey ?? null }, events: upgraded.events }, now, HISTORY_PROVIDERS);
+      });
+    } finally {
+      store.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 describe('History of recorded runs', () => {
@@ -427,8 +476,8 @@ describe('History of recorded runs', () => {
     vi.useRealTimers();
   });
 
-  it('reads the same for notes, triage, the pool, reports, approvals, done checks and handled assignments', async () => {
-    const views = { work: workRun().views(), approval: approvalRun().views(), handoff: handoffRun().views(), triage: triageRun().views(), pool: poolRun().views(), handled: handledRun().views(), doneCheck: doneCheckRun().views() };
+  it('reads the same for notes, triage, the pool, reports, approvals, done checks and claims', async () => {
+    const views = { work: workRun().views(), approval: approvalRun().views(), handoff: handoffRun().views(), triage: triageRun().views(), pool: poolRun().views(), claim: claimRun().views(), doneCheck: doneCheckRun().views() };
 
     await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-runs.json');
   });
@@ -439,21 +488,21 @@ describe('History of recorded runs', () => {
     await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-commands.json');
   });
 
-  it('reads the same for session observations, handled assignments that end, and the server\'s other events', async () => {
-    const views = { observation: observationRun().views(), handledEnd: handledEndRun().views() };
+  it('reads the same for session observations, claims that end, and the server\'s other events', async () => {
+    const views = { observation: observationRun().views(), claimRelease: claimReleaseRun().views() };
 
     await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-observations.json');
   });
 
-  it('reads those runs as logged before facts the same as before', async () => {
-    // Each run's History as a server before facts and recorded changes logged it: no facts, a poll's handled-assignment releases in its detail,
+  it('renders recorded History from before facts after upgrading the database', async () => {
+    // Each run's History as a server before facts and recorded changes logged it: no facts, a poll's claim releases in its detail,
     // and each row it wrote as a logged change. Those servers also registered sessions and ended, at their start, the sessions they no longer ran,
     // which the runs above no longer do, so these views are kept apart from theirs.
-    const logged = JSON.parse(readFileSync(new URL('./fixtures/history-logged.json', import.meta.url), 'utf8')) as { nows: Record<string, number>; runs: Record<string, TicketHistory[]> };
-    const views = (run: string) => logged.runs[run]!.map((history) => historyView(history, logged.nows[run]!, HISTORY_PROVIDERS));
-    const runs = { work: views('work'), approval: views('approval'), handoff: views('handoff'), triage: views('triage'), pool: views('pool'), handled: views('handled'), doneCheck: views('doneCheck') };
+    const logged = JSON.parse(readFileSync(new URL('./fixtures/history-logged.json', import.meta.url), 'utf8')) as { nows: Record<string, number>; runs: Record<string, RecordedHistory[]> };
+    const views = (run: string) => upgradedViews(logged.runs[run]!, logged.nows[run]!);
+    const runs = { work: views('work'), approval: views('approval'), handoff: views('handoff'), triage: views('triage'), pool: views('pool'), claim: views('handled'), doneCheck: views('doneCheck') };
     const commands = { session: views('session'), adhoc: views('adhoc'), schedule: views('schedule') };
-    const observations = { observation: views('observation'), handledEnd: views('handledEnd') };
+    const observations = { observation: views('observation'), claimRelease: views('handledEnd') };
 
     await expect(`${JSON.stringify(runs, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-logged-runs.json');
     await expect(`${JSON.stringify(commands, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-logged-commands.json');
@@ -461,7 +510,7 @@ describe('History of recorded runs', () => {
   });
 
   it('stores a fact with every event, so none is worded from its type and detail', () => {
-    const runs = [workRun(), approvalRun(), handoffRun(), triageRun(), poolRun(), handledRun(), doneCheckRun(), sessionRun(), adhocRun(), scheduleRun(), observationRun(), handledEndRun()];
+    const runs = [workRun(), approvalRun(), handoffRun(), triageRun(), poolRun(), claimRun(), doneCheckRun(), sessionRun(), adhocRun(), scheduleRun(), observationRun(), claimReleaseRun()];
     const facts = (run: Run) => {
       const found: string[] = [];
 
@@ -563,7 +612,7 @@ describe('History of recorded runs', () => {
     expect(facts(poolRun(), 1)).toEqual(['poll: polled', 'pick: picked', 'retriage-pool: pool-retriaged', 'triage-succeeded: triaged', 'pick: picked', 'pick: picked', 'poll: polled']);
     expect(facts(poolRun(), 2)).toEqual(['poll: polled', 'triage-failed: triage-failed', 'retriage-pool: pool-retriaged', 'triage-succeeded: triaged', 'pick: picked']);
     expect(facts(poolRun(), 4).at(-1)).toBe('triage-succeeded: triaged');
-    expect(facts(handledRun(), 2).at(-1)).toBe('poll: handled-released');
+    expect(facts(claimRun(), 2).at(-1)).toBe('poll: claim-released');
     // Session starts, stops, limits and observations, and the operator's commands, record their facts; a refused command records what was asked.
     expect(facts(sessionRun(), 1).slice(2)).toEqual([
       'start: started',
@@ -602,14 +651,14 @@ describe('History of recorded runs', () => {
     // A ticket report records whether it moved the work, and a refused one what it asked.
     expect(facts(adhocRun(), 1).slice(0, 6)).toEqual(['adhoc: adhoc-created', 'session-started: session-started', 'ticket: ticket-reported', 'ticket: ticket-reported', 'ticket: ticket-reported', 'worktree-found: worktree-found']);
     expect(facts(adhocRun(), 2)).toEqual(['new-session: session-opened', 'session-started: session-started']);
-    expect(facts(adhocRun(), 3)).toEqual(['handled: handled-reported', 'handled: handled-reported']);
+    expect(facts(adhocRun(), 3)).toEqual(['claim: claim-reported', 'claim: claim-reported']);
     // A schedule's first sighting, and the work the tick started, are worded from their changes.
     expect(facts(scheduleRun(), 1)).toEqual(['schedule: schedule-checked', 'schedule: schedule-due', 'tick: ticked', 'session-started: session-started', 'schedule: schedule-due', 'report: report', 'run-schedule: schedule-run', 'schedule: schedule-changed', 'schedule: schedule-removed']);
     // The server's observations with no fact of their own, such as a start that waits or a lost holder, are worded from their changes.
     expect(facts(observationRun(), 1).slice(4)).toEqual(['state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'roster: observed', 'roster: observed']);
     expect(facts(observationRun(), 2).slice(3)).toEqual(['session-start-pending: changed', 'session-started: session-started', 'roster: observed', 'roster: observed']);
     expect(facts(observationRun(), 3).slice(-2)).toEqual(['state-observed: observed', 'session-ended: session-end-read']);
-    expect(facts(handledEndRun(), 2)).toEqual(['handled: handled-reported', 'handled: handled-reported', 'worktree-found: worktree-found', 'mark-done: marked-done']);
+    expect(facts(claimReleaseRun(), 2)).toEqual(['claim: claim-reported', 'claim: claim-reported', 'worktree-found: worktree-found', 'mark-done: marked-done']);
     expect(wakes(adhocRun(), 1)).toEqual(['wake: snooze-ended']);
 
     // One roster read records each session it changed, on either ticket, with its state before and after; a roster's limit reading is not a marker's.

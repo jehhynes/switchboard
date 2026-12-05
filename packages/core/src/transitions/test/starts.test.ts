@@ -27,7 +27,7 @@ function live(id: string, item: number, ticket: number, change: { state?: LiveSe
 
 /** Queued work item `id` of ticket `ticket`, queued at `queuedAt`, starting in the acme provider. */
 function queued(id: number, ticket: number, change: Partial<QueuedItem['ticket']> & { queuedAt?: number; provider?: string } = {}): QueuedItem {
-  return { id, ticketId: ticket, queuedAt: change.queuedAt ?? NOW - id, provider: change.provider ?? 'acme', ticket: { snoozed: change.snoozed ?? false, blockers: change.blockers ?? [], handledAssignmentKey: change.handledAssignmentKey ?? null } };
+  return { id, ticketId: ticket, queuedAt: change.queuedAt ?? NOW - id, provider: change.provider ?? 'acme', ticket: { snoozed: change.snoozed ?? false, blockers: change.blockers ?? [], claimKey: change.claimKey ?? null } };
 }
 
 /** A usage limit of the session's provider that resets at `resetsAt`, which the session waits on while its turn has ended. */
@@ -138,8 +138,8 @@ describe('nextStart', () => {
     expect(nextStart(records([], [queued(5, 5, { queuedAt: NOW }), queued(4, 4, { queuedAt: NOW }), queued(3, 3, { queuedAt: NOW + 1 })]), NOW)).toBe(4);
   });
 
-  it('skips a ticket whose assignment another session handles, though its row shows no wait (PRD R85)', () => {
-    const items = [queued(1, 1, { handledAssignmentKey: 'acme:1', queuedAt: NOW - 10 }), queued(2, 2)];
+  it('skips a ticket whose assignment another session claims, though its row shows no wait (PRD R85)', () => {
+    const items = [queued(1, 1, { claimKey: 'acme:1', queuedAt: NOW - 10 }), queued(2, 2)];
 
     expect(queueWaits(records([]), items[0]!, NOW)).toEqual([]);
     expect(nextStart(records([], items), NOW)).toBe(2);

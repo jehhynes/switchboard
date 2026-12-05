@@ -1,4 +1,4 @@
-import type { HandledAssignmentQueries } from '../db/handledAssignments.js';
+import type { ClaimQueries } from '../db/claims.js';
 import type { FactLog } from './historyLine.js';
 import type { Ticket, Triage, WorkItem } from '../model.js';
 import { taskPlaybook } from '../settings/playbook.js';
@@ -12,13 +12,13 @@ import type { WorkQueries } from '../db/work.js';
 import { fail, queue, setStatus } from './statusStore.js';
 
 /**
- * What the triage transitions read and write: the work queries, a work item's sessions, the ticket's handled assignments, a work item's
+ * What the triage transitions read and write: the work queries, a work item's sessions, the ticket's claims, a work item's
  * deletion with its activity, and History's facts.
  */
 export interface TriageStore extends FactLog<TriageFact> {
   work: Pick<WorkQueries, 'ticket' | 'triage' | 'workItem' | 'workItemsForTicket' | 'insertTriage' | 'updateTriage' | 'deleteTriage' | 'addLink' | 'updateWorkItem' | 'setApprovalState'>;
   sessions: Pick<SessionQueries, 'sessionsFor'>;
-  handled: Pick<HandledAssignmentQueries, 'registrations'>;
+  claims: Pick<ClaimQueries, 'forTicket'>;
   /** Deletes a work item with its triages, sessions and activity, so History does not show it (PRD R10). */
   deleteWorkItem(id: number): void;
 }
@@ -67,13 +67,7 @@ function handled(store: TriageStore, item: WorkItem): HandledWork | null {
     doneReason: other.doneReason,
     taskStarts: store.sessions.sessionsFor(other.id).filter((session) => session.kind === 'task' && session.shortId !== null).map((session) => session.startedAt),
   }));
-  const registrations = store.handled.registrations(item.ticketId).map((registration) => ({
-    at: registration.at,
-    // Registrations logged before the event kept the playbook take it from the reporter while it exists.
-    playbook: registration.playbook ?? (registration.workItemId === null ? null : (store.work.workItem(registration.workItemId)?.playbook ?? null)),
-  }));
-
-  return handledWork(item.id, items, registrations);
+  return handledWork(item.id, items, store.claims.forTicket(item.ticketId));
 }
 
 /** A triage's ticket, which is never deleted while the triage exists. */

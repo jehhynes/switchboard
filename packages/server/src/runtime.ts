@@ -1029,17 +1029,17 @@ export class Runtime {
     return { key: `${found.source} ${ticket.sourceKey}`, contract: this.sessionContract(session) };
   }
 
-  async handled(sessionId: string, url: string, releaseKey: string | null, environment: Readonly<Record<string, string>> = {}): Promise<{ assignmentKey: string | null } | { refused: string }> {
+  async claim(sessionId: string, url: string, releaseKey: string | null, environment: Readonly<Record<string, string>> = {}): Promise<{ assignmentKey: string | null } | { refused: string }> {
     const refuse = (refused: string) => {
-      this.refuseReport(sessionId, { kind: 'handled', url, releaseKey }, refused);
+      this.refuseReport(sessionId, { kind: 'claim', url, releaseKey }, refused);
       return { refused };
     };
     const result = await this.sources.withAssignment(url, (name, lookup) => {
       const retired = this.callerRefused(sessionId, environment);
       if (retired !== null) return refuse(retired);
-      if (releaseKey === null && (!lookup.ticket.open || lookup.assignmentKey === null)) return refuse('Registration requires an open ticket assigned to the operator.');
+      if (releaseKey === null && (!lookup.ticket.open || lookup.assignmentKey === null)) return refuse('Claiming requires an open ticket assigned to the operator.');
       const key = releaseKey ?? lookup.assignmentKey!;
-      const { refused } = this.send({ type: 'handled', sessionId, source: name, ...lookup.ticket, url: lookup.ticket.url, key, release: releaseKey !== null, assigned: lookup.assigned });
+      const { refused } = this.send({ type: 'claim', sessionId, source: name, ...lookup.ticket, url: lookup.ticket.url, key, release: releaseKey !== null, assigned: lookup.assigned });
       return refused === null ? { assignmentKey: releaseKey === null ? key : null } : { refused };
     });
     return 'error' in result ? refuse(result.error) : result.value;

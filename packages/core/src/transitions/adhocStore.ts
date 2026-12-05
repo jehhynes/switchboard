@@ -97,8 +97,8 @@ function moveRecords(store: AdhocStore, context: MoveContext, event: TicketEvent
   const ticket = stored(store.work.ticket(item.ticketId), `Ticket ${item.ticketId}`);
   const playbook = event.playbook === null ? null : (context.playbooks.get(event.playbook) ?? null);
   const existing = store.work.findTicket(event.source, event.sourceKey);
-  const bare = ({ id, handledAssignmentKey }: Ticket) =>
-    handledAssignmentKey == null && store.work.workItemsForTicket(id).length === 0 && store.work.worktreeFor(id) === null && store.work.linksFor(id).length === 0 && store.work.poolTriages(id).length === 0;
+  const bare = ({ id, claimKey }: Ticket) =>
+    claimKey == null && store.work.workItemsForTicket(id).length === 0 && store.work.worktreeFor(id) === null && store.work.linksFor(id).length === 0 && store.work.poolTriages(id).length === 0;
 
   return {
     session,

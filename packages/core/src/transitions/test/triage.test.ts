@@ -163,10 +163,10 @@ describe('earlier handling (PRD R80, R85)', () => {
     expect(handledWork(9, [earlier(1, { taskStarts: [NOW - 50, NOW - 90] }), earlier(2, { doneReason: 'operator', doneAt: NOW - 70 }), earlier(9, { taskStarts: [NOW] })], [])).toEqual({ at: NOW - 70, playbook: 'support:p2' });
   });
 
-  it('ignores work items that took in nothing, and lets a later handled-assignment registration win', () => {
+  it('ignores work items that took in nothing, and lets a later claim win', () => {
     expect(handledWork(9, [earlier(1, { doneReason: 'unassigned', doneAt: NOW - 10 })], [])).toBeNull();
     expect(handledWork(9, [earlier(1, { taskStarts: [NOW - 50] })], [{ at: NOW - 60, playbook: 'dev:develop' }])).toEqual({ at: NOW - 50, playbook: 'support:p1' });
-    expect(handledWork(9, [earlier(1, { taskStarts: [NOW - 50] })], [{ at: NOW - 40, playbook: null }])).toEqual({ at: NOW - 40, playbook: null });
+    expect(handledWork(9, [earlier(1, { taskStarts: [NOW - 50] })], [{ at: NOW - 40, playbook: 'dev:develop' }])).toEqual({ at: NOW - 40, playbook: 'dev:develop' });
   });
 });
 

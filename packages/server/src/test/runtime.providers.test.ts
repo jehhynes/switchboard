@@ -177,7 +177,7 @@ describe('ticket reports (PRD R83)', () => {
     expect(runtime.sources.setEnabled('personal', false)).toBeNull();
     source.ticketAt = async () => found();
     expect(await runtime.ticket('s1', URL.toUpperCase().replace('HTTPS://GITHUB.COM', 'https://github.com'), null, claudeCopy(NATIVE))).toEqual({ refused: `${URL.toUpperCase().replace('HTTPS://GITHUB.COM', 'https://github.com')} belongs to personal, which is off. Turn it on in the header.` });
-    expect(await runtime.handled('s1', URL, null, claudeCopy(NATIVE))).toEqual({ refused: `${URL} belongs to personal, which is off. Turn it on in the header.` });
+    expect(await runtime.claim('s1', URL, null, claudeCopy(NATIVE))).toEqual({ refused: `${URL} belongs to personal, which is off. Turn it on in the header.` });
     expect(runtime.sources.setEnabled('personal', true)).toBeNull();
     source.ticketAt = async () => ({ error: 'offline' });
     expect(await runtime.ticket('s1', 'https://github.com/o/r/issues/9', null, claudeCopy(NATIVE))).toEqual({ refused: 'offline' });

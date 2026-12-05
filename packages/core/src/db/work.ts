@@ -102,7 +102,7 @@ const TICKET: Columns<Ticket> = {
   arrivedAt: optionalNumber,
   snoozedUntil: optionalNumber,
   adhocKey: optionalText,
-  handledAssignmentKey: optionalText,
+  claimKey: optionalText,
   snoozeComment: optionalText,
   blockers: json(isBlockers, 'a JSON list of blockers'),
   repo: text,
@@ -268,7 +268,7 @@ export class WorkQueries {
   readonly #ticketByUrl: StatementSync;
   readonly #tickets: StatementSync;
   readonly #currentTickets: StatementSync;
-  readonly #handledTickets: StatementSync;
+  readonly #claimedTickets: StatementSync;
   readonly #snoozedTickets: StatementSync;
   readonly #dueSnoozes: StatementSync;
   readonly #poolTickets: StatementSync;
@@ -316,7 +316,7 @@ export class WorkQueries {
     this.#ticketByUrl = db.prepare("SELECT * FROM tickets WHERE url <> '' AND url = ? COLLATE NOCASE ORDER BY id LIMIT 1");
     this.#tickets = db.prepare('SELECT * FROM tickets WHERE source = ? ORDER BY id');
     this.#currentTickets = db.prepare('SELECT * FROM tickets WHERE source = ? AND (assigned = 1 OR pool = 1) ORDER BY id');
-    this.#handledTickets = db.prepare('SELECT * FROM tickets WHERE (:source IS NULL OR source = :source) AND handledAssignmentKey IS NOT NULL ORDER BY id');
+    this.#claimedTickets = db.prepare('SELECT * FROM tickets WHERE (:source IS NULL OR source = :source) AND claimKey IS NOT NULL ORDER BY id');
     this.#snoozedTickets = db.prepare('SELECT * FROM tickets WHERE snoozed = 1 AND (snoozedUntil IS NULL OR snoozedUntil > ?) ORDER BY id');
     this.#dueSnoozes = db.prepare('SELECT * FROM tickets WHERE snoozed = 1 AND snoozedUntil IS NOT NULL AND snoozedUntil <= ? ORDER BY id');
     this.#poolTickets = db.prepare('SELECT * FROM tickets WHERE pool = 1 ORDER BY sortAt IS NULL, sortAt, id');
@@ -330,7 +330,7 @@ export class WorkQueries {
       "UPDATE tickets SET repo = ?, number = CASE WHEN number = '' AND instr(ref, '#') > 0 THEN substr(ref, instr(ref, '#') + 1) ELSE number END WHERE source = ? AND repo = '' AND instr(sourceKey, '#') = 0",
     );
     this.#fillDefaultRepository = db.prepare('INSERT OR IGNORE INTO sourceDefaultRepositories (source, repo) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM tickets WHERE source = ?)');
-    this.#openRepos = db.prepare('SELECT DISTINCT repo FROM tickets WHERE source = ? AND (assigned = 1 OR pool = 1 OR handledAssignmentKey IS NOT NULL) ORDER BY repo');
+    this.#openRepos = db.prepare('SELECT DISTINCT repo FROM tickets WHERE source = ? AND (assigned = 1 OR pool = 1 OR claimKey IS NOT NULL) ORDER BY repo');
     this.#workItem = db.prepare('SELECT * FROM workItems WHERE id = ?');
     this.#workItemsForTicket = db.prepare('SELECT * FROM workItems WHERE ticketId = ? ORDER BY id');
     this.#workItemsWithParent = db.prepare('SELECT * FROM workItems WHERE parentId = ? ORDER BY id');
@@ -410,7 +410,7 @@ export class WorkQueries {
   }
 
   insertTicket(ticket: NewTicket): Ticket {
-    const row = { adhocKey: null, repo: '', number: '', handledAssignmentKey: null, snoozeComment: null, blockers: [], ...ticket };
+    const row = { adhocKey: null, repo: '', number: '', claimKey: null, snoozeComment: null, blockers: [], ...ticket };
     const inserted = { id: insertRow(this.#statements, 'tickets', TICKET, row), ...row };
 
     this.#record(() => ticketAdded(inserted));
@@ -422,11 +422,11 @@ export class WorkQueries {
     updateRow(this.#statements, this.#recorder, 'tickets', TICKET, id, patch, decodeTicket, ticketChanges);
   }
 
-  /** Ends the ticket's handled assignment because the work item that reported it is done or deleted (PRD R85). */
-  endHandling(id: number): void {
-    const ended = (before: Ticket, after: Ticket) => ticketChanges(before, after).map((change): Change => (change.type === 'handled' ? { ...change, ended: true } : change));
+  /** Releases the ticket's claim because the work item that reported it is done or deleted (PRD R85). */
+  releaseClaim(id: number): void {
+    const released = (before: Ticket, after: Ticket) => ticketChanges(before, after).map((change): Change => (change.type === 'claim' ? { ...change, released: true } : change));
 
-    updateRow(this.#statements, this.#recorder, 'tickets', TICKET, id, { handledAssignmentKey: null }, decodeTicket, ended);
+    updateRow(this.#statements, this.#recorder, 'tickets', TICKET, id, { claimKey: null }, decodeTicket, released);
   }
 
   ticket(id: number): Ticket | null {
@@ -461,9 +461,9 @@ export class WorkQueries {
     return this.#currentTickets.all(source).map(decodeTicket);
   }
 
-  /** Tickets with a handled assignment, of one source or of all. */
-  handledTickets(source: string | null = null): Ticket[] {
-    return this.#handledTickets.all({ source }).map(decodeTicket);
+  /** Tickets with a claim, of one source or of all. */
+  claimedTickets(source: string | null = null): Ticket[] {
+    return this.#claimedTickets.all({ source }).map(decodeTicket);
   }
 
   /** Tickets snoozed at `now`: indefinitely, or until a later time. */
@@ -514,7 +514,7 @@ export class WorkQueries {
     this.#fillDefaultRepository.run(source, repo, source);
   }
 
-  /** Each source's repositories with a ticket that is assigned, in the pool or registered, for worktree linking (PRD R25). */
+  /** Each source's repositories with a ticket that is assigned, in the pool or claimed, for worktree linking (PRD R25). */
   openRepos(source: string): string[] {
     return this.#openRepos.all(source).map(decodeRepo);
   }
@@ -699,12 +699,12 @@ export class WorkQueries {
   }
 
   /**
-   * Deletes a ticket that has no work item, triage, worktree, link or handled assignment, outside the activity log; throws, deleting nothing,
+   * Deletes a ticket that has no work item, triage, worktree, link or claim, outside the activity log; throws, deleting nothing,
    * when it has one.
    */
   deleteBareTicket(id: number): void {
-    if (this.ticket(id)?.handledAssignmentKey != null) {
-      throw new Error(`Ticket ${id} has a handled assignment.`);
+    if (this.ticket(id)?.claimKey != null) {
+      throw new Error(`Ticket ${id} has a claim.`);
     }
 
     if (number.read(this.#ticketReferences.get({ id })?.['n'], 'tickets', 'n') > 0) {

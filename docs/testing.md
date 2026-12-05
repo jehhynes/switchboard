@@ -228,9 +228,9 @@ No provider-choice test starts a real agent: server and package tests use fake r
 - Use a fake only where a stub of one answer per call cannot express the case, such as a stateful protocol peer, a terminal or an event stream, and say why in its comment.
 - Never run a skill that claims or writes to a source, such as a support-case skill, in a test or a live check, and never Pick or Approve a support work item. Test picks with fake runners.
 
-## Handled assignments
+## Claims
 
-Test handled-assignment rules (R85) in core with arbitrary source and playbook names, and GitHub's event interpretation in the GitHub adapter. Live acceptance uses isolated storage, real read-only GitHub assignment queries and the report CLI; it changes no source assignments or project status.
+Test claim rules (R85) in core with arbitrary source and playbook names, and GitHub's event interpretation in the GitHub adapter. Live acceptance uses isolated storage, real read-only GitHub assignment queries and the report CLI; it changes no source assignments or project status.
 
 ## Source plugins
 

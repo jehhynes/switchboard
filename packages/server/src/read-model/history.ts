@@ -176,8 +176,8 @@ interface Shown {
   session: boolean;
   /** A session's short ID before and after; null when it did not change. */
   shortId: [unknown, unknown] | null;
-  /** Whether it ended a handled assignment because the work item that reported it ended (PRD R85). */
-  handledEnded: boolean;
+  /** Whether it released a claim because the work item that reported it ended (PRD R85). */
+  claimReleased: boolean;
   /** Its lines, without the fields in `skip`, or `*` for all but a session's start. */
   lines: (skip: ReadonlySet<string>) => string[];
   /** The row an earlier server logged; null for a recorded change. */
@@ -192,7 +192,7 @@ const ENTITIES: Record<Exclude<Change['type'], 'field'>, LoggedChange['entity']>
   title: 'ticket',
   blockers: 'ticket',
   snoozed: 'ticket',
-  handled: 'ticket',
+  claim: 'ticket',
   'source-id': 'ticket',
   'work-item-added': 'workItem',
   status: 'workItem',
@@ -240,9 +240,9 @@ function loggedFact(event: HistoryEvent, detail: Record<string, unknown>, ticket
     // A refused comment's text is blank.
     case 'comment':
       return { type: 'commented', text: text('text') ?? '' };
-    // Servers before facts kept a poll's handled-assignment releases in its detail (PRD R85).
+    // Servers before facts kept a poll's claim releases in its detail (PRD R85).
     case 'poll':
-      return Array.isArray(detail['assignmentChanges']) ? { type: 'handled-released', released: detail['assignmentChanges'] as { ticketId: number; reason: 'unassigned' | 'reassigned' }[] } : null;
+      return Array.isArray(detail['assignmentChanges']) ? { type: 'claim-released', released: detail['assignmentChanges'] as { ticketId: number; reason: 'unassigned' | 'reassigned' }[] } : null;
     case 'report':
       return { type: 'report', report: { ...detail, kind: str(detail['kind']) } };
     case 'triage-succeeded':
@@ -270,8 +270,8 @@ function loggedFact(event: HistoryEvent, detail: Record<string, unknown>, ticket
     }
     case 'limit-attempt':
       return { type: 'limit-attempted', attempt: detail['attempt'] as number, error: detail['error'] == null ? null : str(detail['error']) };
-    case 'handled':
-      return { type: 'handled-reported', release: detail['release'] === true };
+    case 'claim':
+      return { type: 'claim-reported', release: detail['release'] === true };
     // Only the move names the ad-hoc key; a refusal or a retry is a request.
     case 'ticket':
       return { type: 'ticket-reported', source: str(detail['source']), sourceKey: str(detail['sourceKey']), playbook: text('playbook'), from: typeof detail['adhocKey'] === 'string' ? { sourceKey: detail['adhocKey'], repoRoot: ticket.repoRoot } : null };
@@ -430,7 +430,7 @@ class Builder {
       state: change.type === 'session-state' ? change.state : change.type === 'session-added' ? [null, change.state] : null,
       session: change.type === 'session-state' || change.type === 'short-id',
       shortId: change.type === 'short-id' ? [change.from, change.to] : null,
-      handledEnded: change.type === 'handled' && change.ended === true,
+      claimReleased: change.type === 'claim' && change.released === true,
       lines: (skip) => this.changeLines(change, skip),
       logged: null,
     };
@@ -448,7 +448,7 @@ class Builder {
       state: change.entity === 'session' ? (fields['state'] ?? null) : null,
       session: change.entity === 'session' && change.op === 'update' && ('state' in fields || 'stateDetail' in fields || 'shortId' in fields),
       shortId: change.entity === 'session' ? (fields['shortId'] ?? null) : null,
-      handledEnded: false,
+      claimReleased: false,
       lines: (skip) => this.loggedLines(change, skip),
       logged: change,
     };
@@ -529,8 +529,8 @@ class Builder {
         return all ? [] : [`Link added: ${change.label}`];
       case 'triage-discarded':
         return ['Pool triage discarded'];
-      case 'handled':
-        return says('handledAssignmentKey') ? [] : [change.key === null ? 'Assignment no longer handled by another session' : 'Assignment already handled by another session'];
+      case 'claim':
+        return says('claimKey') ? [] : [change.key === null ? 'Claim released' : 'Assignment claimed by another session'];
       case 'status':
         return says('status') ? [] : [change.to === 'done' ? `Done: ${(change.doneReason === null ? undefined : DONE_WORDS[change.doneReason]?.toLowerCase()) ?? 'done'}` : `Status: ${STATUS_WORDS[change.from]} → ${STATUS_WORDS[change.to]}`];
       case 'error':
@@ -616,8 +616,8 @@ class Builder {
       const [before, after] = fields[field]!;
 
       switch (`${change.entity}.${field}`) {
-        case 'ticket.handledAssignmentKey':
-          lines.push(after === null ? 'Assignment no longer handled by another session' : 'Assignment already handled by another session');
+        case 'ticket.claimKey':
+          lines.push(after === null ? 'Claim released' : 'Assignment claimed by another session');
           break;
         case 'workItem.status':
           lines.push(
@@ -771,12 +771,12 @@ class Builder {
     const other = event.workItemId !== null ? event.workItemId !== workItemId : event.ticketId !== null && event.ticketId !== this.history.ticket.id;
     // The event that ended the reporting work item is about another ticket, so this ticket's entry names only the release (PRD R85). An
     // earlier server noted the tickets in the event's detail.
-    const ended = workItemId === null && (changes.some((change) => change.handledEnded) || this.handledEnded(detail));
+    const ended = workItemId === null && (changes.some((change) => change.claimReleased) || this.claimReleased(detail));
     // A follow-up's ticket words the report that queued it; an earlier server named it in the event's detail.
     const child = event.fact?.type === 'report' ? event.fact.report['childTicketId'] : detail['childTicketId'];
     const foreign = other && child !== this.history.ticket.id && !ended;
     const headline = ended
-      ? this.handledEndedHeadline(skip)
+      ? this.claimReleasedHeadline(skip)
       : foreign
         ? { refused: null }
         : this.fact(event, event.fact, workItemId, skip)
@@ -834,13 +834,13 @@ class Builder {
     return entity === 'triage' ? 'triage' : entity === 'session' || entity === 'workItem' ? 'session' : 'ticket';
   }
 
-  handledEnded(detail: Record<string, unknown>): boolean {
-    return Array.isArray(detail['handledEnded']) && detail['handledEnded'].includes(this.history.ticket.id);
+  claimReleased(detail: Record<string, unknown>): boolean {
+    return Array.isArray(detail['claimReleased']) && detail['claimReleased'].includes(this.history.ticket.id);
   }
 
-  handledEndedHeadline(skip: Set<string>): Partial<Entry> {
-    skip.add('handledAssignmentKey');
-    return { category: 'ticket', icon: 'issues', text: 'The session that handled this assignment ended' };
+  claimReleasedHeadline(skip: Set<string>): Partial<Entry> {
+    skip.add('claimKey');
+    return { category: 'ticket', icon: 'issues', text: 'Claim released when the reporting work item ended' };
   }
 
   /** The entry's text, category, icon and links from its event; fields its text covers go in `skip`. An empty text takes the first change's line. */

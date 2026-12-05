@@ -18,7 +18,7 @@ function listed(key: string, state: 'assigned' | 'pool' | 'neither', change: Par
 
 /** Stored ticket `id` of the acme source with key `${id}`. */
 function known(id: number, state: 'assigned' | 'pool' | 'neither', change: Partial<KnownTicket> = {}): KnownTicket {
-  return { id, source: 'acme', sourceKey: `${id}`, assigned: state === 'assigned', pool: state === 'pool', arrivedAt: NOW - 1000, handledAssignmentKey: null, ...change };
+  return { id, source: 'acme', sourceKey: `${id}`, assigned: state === 'assigned', pool: state === 'pool', arrivedAt: NOW - 1000, claimKey: null, ...change };
 }
 
 function pollOf(tickets: PolledTicket[], assignments?: PollEvent['assignments']): PollEvent {
@@ -125,11 +125,11 @@ describe('poll (PRD R7, R47, R88)', () => {
   });
 });
 
-describe('handled assignments in a poll (PRD R85)', () => {
-  const handled = known(5, 'neither', { handledAssignmentKey: 'k1' });
+describe('claims in a poll (PRD R85)', () => {
+  const claim = known(5, 'neither', { claimKey: 'k1' });
 
   it('releases an assignment the poll read as unassigned or reassigned, and a ticket assigned again returns as an arrival', () => {
-    const { changes, fact } = poll({ tickets: [handled, known(6, 'neither', { handledAssignmentKey: 'k2' })] }, pollOf([listed('5', 'assigned')], [
+    const { changes, fact } = poll({ tickets: [claim, known(6, 'neither', { claimKey: 'k2' })] }, pollOf([listed('5', 'assigned')], [
       { ticketId: 5, expectedKey: 'k1', key: 'k9' },
       { ticketId: 6, expectedKey: 'k2', key: null },
     ]), NOW);
@@ -139,11 +139,11 @@ describe('handled assignments in a poll (PRD R85)', () => {
       { ticketId: 6, reason: 'unassigned' },
     ]);
     expect(changes.tickets).toMatchObject([{ id: 5, assignment: 'arrived' }]);
-    expect(fact).toEqual({ type: 'handled-released', released: changes.released });
+    expect(fact).toEqual({ type: 'claim-released', released: changes.released });
   });
 
   it('releases an assignment once when the poll reads it twice', () => {
-    const { changes } = poll({ tickets: [handled] }, pollOf([], [
+    const { changes } = poll({ tickets: [claim] }, pollOf([], [
       { ticketId: 5, expectedKey: 'k1', key: null },
       { ticketId: 5, expectedKey: 'k1', key: 'k9' },
     ]), NOW);
@@ -152,7 +152,7 @@ describe('handled assignments in a poll (PRD R85)', () => {
   });
 
   it('keeps an assignment whose key is unchanged, changed since the read, or of another source', () => {
-    const { changes, fact } = poll({ tickets: [handled, known(6, 'neither', { handledAssignmentKey: 'k3', source: 'other' })] }, pollOf([], [
+    const { changes, fact } = poll({ tickets: [claim, known(6, 'neither', { claimKey: 'k3', source: 'other' })] }, pollOf([], [
       { ticketId: 5, expectedKey: 'k1', key: 'k1' },
       { ticketId: 5, expectedKey: 'k0', key: null },
       { ticketId: 6, expectedKey: 'k3', key: null },
@@ -166,19 +166,19 @@ describe('handled assignments in a poll (PRD R85)', () => {
 
 describe('arrival (PRD R7, R48)', () => {
   it('creates a triaging work item for a ticket with no open one, as for a ticket assigned again after its work item is done', () => {
-    expect(arrival({ ticket: { id: 3, handledAssignmentKey: null }, open: [] }, NOW)).toEqual({
+    expect(arrival({ ticket: { id: 3, claimKey: null }, open: [] }, NOW)).toEqual({
       insert: expect.objectContaining({ ticketId: 3, status: 'triaging', playbook: null, createdAt: NOW, statusAt: NOW, runStartedAt: NOW, queuedAt: null, unassignedAt: null }),
       resumed: [],
     });
   });
 
   it('continues an open work item, such as a picked one, clearing a deferred unassignment', () => {
-    expect(arrival({ ticket: { id: 3, handledAssignmentKey: null }, open: [{ id: 8, unassignedAt: NOW - 10 }] }, NOW)).toEqual({ insert: null, resumed: [8] });
-    expect(arrival({ ticket: { id: 3, handledAssignmentKey: null }, open: [{ id: 8, unassignedAt: null }] }, NOW)).toEqual({ insert: null, resumed: [] });
+    expect(arrival({ ticket: { id: 3, claimKey: null }, open: [{ id: 8, unassignedAt: NOW - 10 }] }, NOW)).toEqual({ insert: null, resumed: [8] });
+    expect(arrival({ ticket: { id: 3, claimKey: null }, open: [{ id: 8, unassignedAt: null }] }, NOW)).toEqual({ insert: null, resumed: [] });
   });
 
-  it("creates nothing for a ticket another session's handled assignment holds (PRD R85)", () => {
-    expect(arrival({ ticket: { id: 3, handledAssignmentKey: 'k1' }, open: [] }, NOW)).toEqual({ insert: null, resumed: [] });
+  it("creates nothing for a ticket another session's claim holds (PRD R85)", () => {
+    expect(arrival({ ticket: { id: 3, claimKey: 'k1' }, open: [] }, NOW)).toEqual({ insert: null, resumed: [] });
   });
 });
 
@@ -279,11 +279,11 @@ describe('History (PRD R59)', () => {
     expect(assignmentLine({ type: 'pool-retriaged' }, 4, key)).toEqual({ category: 'you', icon: 'filter', text: 'You asked to triage the pool ticket again', tone: 'accent' });
   });
 
-  it('words a released handled assignment on its own ticket only, saying the key it cleared (PRD R85)', () => {
-    const fact = { type: 'handled-released', released: [{ ticketId: 5, reason: 'reassigned' }, { ticketId: 6, reason: 'unassigned' }] } as const satisfies AssignmentFact;
+  it('words a released claim on its own ticket only, saying the key it cleared (PRD R85)', () => {
+    const fact = { type: 'claim-released', released: [{ ticketId: 5, reason: 'reassigned' }, { ticketId: 6, reason: 'unassigned' }] } as const satisfies AssignmentFact;
 
-    expect(assignmentLine(fact, 5, key)).toEqual({ category: 'ticket', icon: 'issues', text: 'Handled assignment ended: assigned again', says: ['handledAssignmentKey'] });
-    expect(assignmentLine(fact, 6, key)).toMatchObject({ text: 'Handled assignment ended: unassigned' });
+    expect(assignmentLine(fact, 5, key)).toEqual({ category: 'ticket', icon: 'issues', text: 'Claim released: assigned again', says: ['claimKey'] });
+    expect(assignmentLine(fact, 6, key)).toMatchObject({ text: 'Claim released: unassigned' });
     expect(assignmentLine(fact, 7, key)).toBeNull();
   });
 

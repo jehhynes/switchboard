@@ -197,12 +197,12 @@ export function ticketRoute(tools: Registry<ReportTool>): ControlRoute<SkillRepo
   };
 }
 
-/** The handled report (PRD R85): the assignment the session handled, released with `releaseKey`; 409 with the refusal. */
-export function handledRoute(tools: Registry<ReportTool>): ControlRoute<SkillReport, { assignmentKey: string | null }, 'POST'> {
+/** The claim report (PRD R85): the assignment the session claimed, released with `releaseKey`; 409 with the refusal. */
+export function claimRoute(tools: Registry<ReportTool>): ControlRoute<SkillReport, { assignmentKey: string | null }, 'POST'> {
   return {
     method: 'POST',
-    path: '/handled',
-    input: skillReport(tools, 'handled', 'Expected {sessionId, url, releaseKey?}.'),
+    path: '/claim',
+    input: skillReport(tools, 'claim', 'Expected {sessionId, url, releaseKey?}.'),
     response: objectOf<{ assignmentKey: string | null }>({ assignmentKey: nullOr(stringSchema) }),
     access: token,
   };
