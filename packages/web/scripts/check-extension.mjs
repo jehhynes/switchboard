@@ -133,8 +133,10 @@ if (process.argv.includes('--find-chromium')) {
 }
 await withExtensionBrowser({
   command,
+  // Ubuntu 24.04 forbids the unprivileged user namespaces Chromium's sandbox needs, and Chromium aborts there; Playwright's own launches drop the
+  // sandbox for the same reason.
   args: (profile, port) => [
-    '--headless=new', '--disable-background-networking', '--disable-component-update', '--disable-sync',
+    '--no-sandbox', '--headless=new', '--disable-background-networking', '--disable-component-update', '--disable-sync',
     '--no-first-run', '--disable-default-apps', '--remote-debugging-port=0', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
     '--proxy-server=http://127.0.0.1:' + port, '--proxy-bypass-list=<-loopback>',
     '--user-data-dir=' + profile, '--disable-extensions-except=' + dist, '--load-extension=' + dist, 'about:blank',
