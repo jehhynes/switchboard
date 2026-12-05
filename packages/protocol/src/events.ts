@@ -59,7 +59,7 @@ const message = viewOf<MessageView>({
   delivery: nullOr(oneOf('open', 'sent', 'uncertain', 'unconfirmed', 'not-sent', 'refused')),
   error: nullOr(stringSchema),
 });
-const reply = viewOf<ReplyView>({ type: oneOf('reply'), id: stringSchema, sessionId: stringSchema, at: numberSchema, ord: numberSchema, provisional: booleanSchema, opening: stringSchema, plainQuestions: absentOr(booleanSchema) });
+const reply = viewOf<ReplyView>({ type: oneOf('reply'), id: stringSchema, sessionId: stringSchema, at: numberSchema, ord: numberSchema, provisional: booleanSchema, opening: stringSchema });
 /** A message or a reply, by its `type`. */
 const item: Schema<ItemView> = {
   parse: (value) => ((value as { type?: unknown } | null)?.type === 'reply' ? reply.parse(value) : message.parse(value)),

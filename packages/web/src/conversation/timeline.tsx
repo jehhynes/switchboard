@@ -83,10 +83,9 @@ function Reply({ item, earlier, open: opened, stamped: shown, card: cardHtml, fo
   // click or a tap on it, or Enter or Space on the fade, opens it. The newest reply shows whole until a newer one comes. The primary response
   // keeps its place when the whole reply shows.
   // A reply with no [details] line is all primary response, question markup included, which shows no more than the text does.
-  const questionText = item.plainQuestions === true ? (text: string) => text : stripQuestionMarkup;
-  const passage = item.kind === 'reply' && item.primaryResponse !== null && item.primaryResponse.trim() !== '' ? questionText(item.primaryResponse) : null;
+  const passage = item.kind === 'reply' && item.primaryResponse !== null && item.primaryResponse.trim() !== '' ? stripQuestionMarkup(item.primaryResponse) : null;
   // Question ids and withdraw lines are for the view and the session, not the operator.
-  const opening = questionText(item.opening);
+  const opening = stripQuestionMarkup(item.opening);
   // The questions that end a reply show in its card, so they alone leave nothing to fold.
   const unasked = (text: string): string => (card === null ? text : withoutEndingQuestions(text));
   // A reply that does not start with its primary response, as an older reply's [speak] passage can, shows whole and never folds, so no text

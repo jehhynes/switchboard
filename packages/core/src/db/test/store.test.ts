@@ -20,32 +20,17 @@ describe('Store', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('keeps older questions in the reply text and retains cards at the stored boundary', () => {
+  it('drops the question ledger start date an earlier server stored', () => {
     const path = join(dir, 'questions.db');
     migrated.write(path);
     const raw = legacyDb(path);
-    raw.exec('ALTER TABLE replies DROP COLUMN plainQuestions; ALTER TABLE sessions DROP COLUMN plainQuestionsBefore');
-    const version = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN plainQuestions'));
-    raw.exec('PRAGMA user_version = ' + version);
-    raw.exec(ownersSql([1], { s: 1 }));
-    raw.exec(`INSERT INTO pagePrefs (name, value) VALUES ('questionsLedgerSince', '10');
-      INSERT INTO replies (id, sessionId, workItemId, at, kind, opening, source, withdrawn, ord) VALUES
-        ('old', 's', 1, 9, 'reply', 'Which port?', 'transcript', 0, 1),
-        ('new', 's', 1, 10, 'reply', 'Which colour?', 'transcript', 0, 2);`);
+    raw.exec('PRAGMA user_version = ' + MIGRATIONS.findIndex((migration) => migration.includes("'questionsLedgerSince'")));
+    raw.exec(`INSERT INTO pagePrefs (name, value) VALUES ('questionsLedgerSince', '10'), ('kept', '1');`);
     raw.close();
 
     const store = Store.open(path);
-    expect(store.conversations.reply('old')).toMatchObject({ opening: 'Which port?', plainQuestions: true });
-    expect(store.conversations.reply('new')).toMatchObject({ opening: 'Which colour?' });
-    expect(store.conversations.reply('new')?.plainQuestions).toBeUndefined();
-    const imported = { id: 'imported', sessionId: 's', workItemId: 1, at: 9, kind: 'reply', opening: 'Which name?', source: 'transcript', answers: null, replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: 'late' } as const;
-    expect(store.conversations.addReply(imported)).toBe(true);
-    expect(store.conversations.reply('imported')?.plainQuestions).toBe(true);
-    expect(store.conversations.addReply({ ...imported, id: 'screen', at: 11, source: 'screen', transcriptUuid: null })).toBe(true);
-    expect(store.conversations.reply('screen')?.plainQuestions).toBeUndefined();
-    store.conversations.updateReply('screen', { at: 8, source: 'transcript', transcriptUuid: 'confirmed' });
-    expect(store.conversations.reply('screen')?.plainQuestions).toBe(true);
     expect(store.pageState.pagePref('questionsLedgerSince')).toBeNull();
+    expect(store.pageState.pagePref('kept')).toBe('1');
     store.close();
   });
 

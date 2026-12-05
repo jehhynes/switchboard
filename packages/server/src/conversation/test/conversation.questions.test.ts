@@ -9,8 +9,6 @@ import { ConversationService, sessionView, typedText } from '../conversation.js'
 import type { ConversationServiceDeps } from '../conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '@switchboard/conversation';
 import type { InputOutcome } from '@switchboard/claude';
-import { HELLO } from '@switchboard/protocol/events';
-import { CONVERSATION_HISTORY } from '@switchboard/protocol/viewRoutes';
 import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
@@ -39,27 +37,6 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       return context;
     };
     const messageOf = (answer: { body: unknown }) => (answer.body as { message: { id: string; text: string } }).message;
-
-    it('sends a stored older question as plain text in hello and conversation history', () => {
-      const { store, service, open } = setupSend();
-      const opening = '1. Which region? {#region}\n   - A) East\n   - B) West';
-
-      ask(store, 'older', opening);
-      store.conversations.updateReply('older', { at: NOW - 1, plainQuestions: true });
-      ask(store);
-
-      const older = { type: 'reply', id: 'older', opening, plainQuestions: true };
-      const { key, frames } = open(2);
-
-      expect(HELLO.payload.parse(frames.find((frame) => frame.type === 'hello'))).toMatchObject({
-        value: { items: [older, { id: 'q1', opening: ASK }], questions: { open: 2 } },
-      });
-
-      const history = service.history(key, { scopeGen: 1, sessionId: 's2', before: 'q1' });
-
-      expect(history.status).toBe(200);
-      expect(CONVERSATION_HISTORY.response.parse(history.body)).toMatchObject({ value: { items: [older] } });
-    });
 
     it("counts a work item's waiting questions for its list row, as the chip does, and sends the pages their list again when the count changes (PRD R103)", async () => {
       let counter: ConversationService | null = null;

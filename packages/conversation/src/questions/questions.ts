@@ -744,7 +744,7 @@ export type QuestionState = 'open' | 'answered' | 'withdrawn' | 'replaced' | 'di
 /** A conversation item as `questionLedger` reads it: a message with its text and stored answers, or a reply with the text a card is drawn from. */
 export type LedgerItem =
   | { type: 'message'; id: string; text: string; withdrawn: boolean; delivery?: string | null; provisional?: boolean; at: number; answers?: StoredAnswer[] | null }
-  | { type: 'reply'; id: string; kind: 'reply' | 'aside' | 'note'; opening: string; rewrittenBy: string | null; withdrawn: boolean; at: number; plainQuestions?: boolean };
+  | { type: 'reply'; id: string; kind: 'reply' | 'aside' | 'note'; opening: string; rewrittenBy: string | null; withdrawn: boolean; at: number };
 
 /** One question of a card and how it stands. */
 export interface LedgerQuestion {
@@ -952,7 +952,7 @@ export function questionLedger(
     }
 
 
-    if (item.kind !== 'reply' || item.withdrawn || item.plainQuestions === true) {
+    if (item.kind !== 'reply' || item.withdrawn) {
       continue;
     }
 

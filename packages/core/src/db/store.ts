@@ -1028,14 +1028,8 @@ export const MIGRATIONS = [
   CREATE INDEX eventChangesByEvent ON eventChanges (eventId);
   CREATE INDEX eventChangesByTicket ON eventChanges (ticketId);
   CREATE INDEX eventChangesByWorkItem ON eventChanges (workItemId);`,
-  // Keep older questions in their original Markdown, including replies still to be imported for those sessions.
-  `ALTER TABLE sessions ADD COLUMN plainQuestionsBefore REAL;
-  ALTER TABLE replies ADD COLUMN plainQuestions INTEGER NOT NULL DEFAULT 0;
-  UPDATE sessions SET plainQuestionsBefore = COALESCE(
-    (SELECT CASE WHEN CAST(value AS REAL) > 0 THEN CAST(value AS REAL) END FROM pagePrefs WHERE name = 'questionsLedgerSince'),
-    unixepoch('subsec') * 1000);
-  UPDATE replies SET plainQuestions = 1 WHERE at < (SELECT plainQuestionsBefore FROM sessions WHERE sessions.id = replies.sessionId);
-  DELETE FROM pagePrefs WHERE name = 'questionsLedgerSince';`,
+  // The question ledger's start date, which nothing reads any more.
+  `DELETE FROM pagePrefs WHERE name = 'questionsLedgerSince';`,
   // Pick was a pre-task step. A blocked report stopped the work without failing the session.
   `UPDATE sessions SET kind = 'setup' WHERE kind = 'pick';
   UPDATE sessions SET outcome = 'stopped' WHERE outcome = 'blocked';`,

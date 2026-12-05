@@ -68,10 +68,6 @@ describe('question cards in replies', () => {
     expect(host.querySelector('.question-card .qc-option')).not.toBeNull();
     host.innerHTML = html(renderTimeline(fresh([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'port B' })]), newView()));
     expect(host.querySelector('.question-card.qc-collapsed .qc-progress')?.textContent).toBe('Question answered');
-    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: ending, plainQuestions: true })]), newView()));
-    expect(host.querySelector('.question-card')).toBeNull();
-    expect(host.querySelector('.questions-fold')).toBeNull();
-    expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).toContain('Port?');
   });
 
   it("shows a status's questions on the Status tab as plain Markdown, with no card or fold", () => {

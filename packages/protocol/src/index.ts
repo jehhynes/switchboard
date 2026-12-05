@@ -141,8 +141,6 @@ export interface ReplyView {
   withdrawn: boolean;
   unread: boolean;
   primaryResponse: string | null;
-  /** The reply presents questions in its Markdown. */
-  plainQuestions?: boolean;
 }
 
 export type ItemView = MessageView | ReplyView;
