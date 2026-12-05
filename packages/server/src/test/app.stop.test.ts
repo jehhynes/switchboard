@@ -6,7 +6,7 @@ import { Store } from '@switchboard/core';
 import type { Source } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../app.js';
-import { ClaudeConversationAdapter } from '../conversation/claudeConversation.js';
+import { ClaudeConversationAdapter } from '@switchboard/claude';
 import { busyWith, until } from './helpers.js';
 import { fakeCodex, noCli, temp, toggleSource, writeSettings } from './appFixtures.js';
 import { deferred, fakeRunner, issue } from './runtimeFixtures.js';

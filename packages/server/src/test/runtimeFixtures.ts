@@ -15,7 +15,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { Git } from '../git/command.js';
 import type { HolderConnection } from '../sessions/holder.js';
-import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
 import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, BUILT_IN_PROVIDERS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
@@ -27,6 +26,7 @@ import { questionIndex } from '../conversation/questions.js';
 import { appServerRunner, PROVIDERS } from './helpers.js';
 import { declaredAnswers } from '../conversation/test/sessionRouteCalls.js';
 import { migrated } from './migrated.js';
+import { claudeService } from './claudeService.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12);
 /** The variables of a shell in the Claude copy `nativeSessionId`, which the report and register commands send (mechanics M63). */
@@ -472,7 +472,7 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
   const context = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner(codeMode) });
   const { runtime, activity, store } = context;
   const sleeps: number[] = [];
-  const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+  const service = declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
     activity: context.activity,
     store,
     pageScopes: new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: join(home, 'windows'), newKey: () => 'k' }),

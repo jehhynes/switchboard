@@ -2,13 +2,12 @@ import { appendFileSync, copyFileSync, mkdtempSync, readFileSync, rmSync, writeF
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { storeOwners } from './owners.js';
+import type { ConversationChange, ConversationDeps } from '@switchboard/conversation';
+import { storeOwners } from '../../test/owners.js';
 import { COPIED_HEAD_BYTES, SessionConversation, TYPED_LATE_MS, UNCONFIRMED, typedTogether } from '../conversation.js';
-import { transcriptEnd } from '../transcript/transcript.js';
-import type { ConversationDeps } from '../log.js';
-import type { ConversationChange } from '../log.js';
-import type { ScreenRead } from '../terminal/screen.js';
-import { migrated } from './migrated.js';
+import { transcriptEnd } from '../../transcript/transcript.js';
+import type { ScreenRead } from '../../terminal/screen.js';
+import { migrated } from '../../test/migrated.js';
 
 let dir: string;
 
@@ -556,7 +555,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
 
   describe('a reply with a table, which the screen draws as a box or as records', () => {
     // Replies of 2026-11-24 and 2026-11-25 that showed twice until their screen copies were withdrawn (mechanics M175); the records one scrubbed.
-    const fixture = (name: string): string => readFileSync(join(import.meta.dirname, 'fixtures', 'tables', name), 'utf8');
+    const fixture = (name: string): string => readFileSync(join(import.meta.dirname, '..', '..', 'test', 'fixtures', 'tables', name), 'utf8');
 
     for (const name of ['box', 'records']) {
       const raw = fixture(`${name}.md`).trimEnd();
@@ -698,7 +697,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     const { conversation, path, items, changes } = setup();
 
     // Scrubbed lines of a real transcript: the notice is the earlier run's last queue line, dated three days before the resumed run's message.
-    copyFileSync(join(import.meta.dirname, 'fixtures', 'transcripts', 'agents-stopped.jsonl'), path);
+    copyFileSync(join(import.meta.dirname, '..', '..', 'test', 'fixtures', 'transcripts', 'agents-stopped.jsonl'), path);
     conversation.readTranscript(path);
 
     const shown = items();
@@ -718,7 +717,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
 
     // Scrubbed lines of a real transcript (mechanics M140): at the limit Claude Code queues `/rate-limit-options` and receives it as no user
     // line; at the reset it queues its continue text and receives it as a meta line. The two limits were days apart and are retimed here.
-    copyFileSync(join(import.meta.dirname, 'fixtures', 'transcripts', 'usage-limit.jsonl'), path);
+    copyFileSync(join(import.meta.dirname, '..', '..', 'test', 'fixtures', 'transcripts', 'usage-limit.jsonl'), path);
     conversation.readTranscript(path);
 
     expect(items().map((item) => [item.type, item.type === 'message' ? item.text : item.opening, item.type === 'message' && item.provisional, item.withdrawn])).toEqual([
@@ -1215,7 +1214,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
 
 describe('a typed message no transcript line confirms', () => {
   const typed = { sessionId: 's1', workItemId: 7, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, error: null, delivery: 'sent' as const };
-  const fixture = (name: string): string => join(import.meta.dirname, 'fixtures', 'transcripts', name);
+  const fixture = (name: string): string => join(import.meta.dirname, '..', '..', 'test', 'fixtures', 'transcripts', name);
   const pasted = (at: number): number => Date.parse('2026-11-25T14:18:35.742Z') + at;
   const shots = ['"C:\\Users\\Operator\\Pictures\\shot-1.png"', '"C:\\Users\\Operator\\Pictures\\shot-2.png"', '"C:\\Users\\Operator\\Pictures\\shot-3.png"'];
 

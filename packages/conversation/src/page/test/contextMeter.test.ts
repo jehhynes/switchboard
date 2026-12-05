@@ -2,8 +2,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { claudeContext, claudeModel, clockTime, codexContext, contextLevel, contextLines, renderContextMeter, timeAgo, tokens, windowName } from '../contextMeter.js';
-import type { ContextDetails } from '../contextMeter.js';
+import { clockTime, codexContext, contextLevel, contextLines, renderContextMeter, timeAgo, tokens, windowName } from '../contextMeter.js';
+import type { ContextDetails, ContextView } from '../contextMeter.js';
+
+/** A Claude Sonnet 4.6 session's context: a 200k window that compacts by itself at 167k (mechanics M105). */
+const sonnet = (used: number): ContextView => ({ used, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' });
+/** A context of a model whose window is not known. */
+const unknownModel = (used: number, model: string): ContextView => ({ used, window: null, compactAt: null, model });
 
 let dir: string;
 
@@ -18,44 +23,11 @@ afterEach(() => {
 const assistant = (read: number, extra: Record<string, unknown> = {}, model = 'claude-opus-5-5') =>
   JSON.stringify({ type: 'assistant', ...extra, message: { model, content: [{ type: 'text', text: 'ok' }], usage: { input_tokens: 2, cache_creation_input_tokens: 300, cache_read_input_tokens: read, output_tokens: 40 } } });
 
-describe('claudeModel', () => {
-  it("knows Claude Code's windows by canonical ID, through dates, provider prefixes and the [1m] suffix, and no other model", () => {
-    expect(claudeModel('claude-opus-5-5')).toEqual({ window: 1_000_000, maxOutput: 128_000, long: 1_000_000 });
-    expect(claudeModel('claude-sonnet-4-5-20250929')?.window).toBe(200_000);
-    expect(claudeModel('us.anthropic.claude-sonnet-4-5-20250929-v1:0')?.window).toBe(200_000);
-    expect(claudeModel('claude-sonnet-4-6[1m]')?.window).toBe(1_000_000);
-    // The suffix does not lengthen a model with no long window.
-    expect(claudeModel('claude-opus-4-1[1m]')?.window).toBe(200_000);
-    expect(claudeModel('gpt-5')).toBeNull();
-    expect(claudeModel('opus')).toBeNull();
-    expect(claudeModel(null)).toBeNull();
-  });
-});
-
-describe('claudeContext', () => {
-  it("puts the auto-compact threshold where Claude Code's panel does: the window less up to 20,000 reserved output and 13,000", () => {
-    expect(claudeContext(124_000, 'claude-sonnet-4-6')).toEqual({ used: 124_000, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' });
-    // Observed: a claude-opus-5-5 session compacted by itself at 966,902 and 969,719 tokens (mechanics M105).
-    expect(claudeContext(500_000, 'claude-opus-5-5').compactAt).toBe(967_000);
-    expect(claudeContext(10_000, 'claude-3-5-haiku').compactAt).toBe(167_000);
-    // A threshold the session compacted at by itself replaces the default only below it.
-    expect(claudeContext(10_000, 'claude-opus-5-5', 300_000).compactAt).toBe(300_000);
-    expect(claudeContext(10_000, 'claude-sonnet-4-6', 190_000).compactAt).toBe(167_000);
-  });
-
-  it('reads a size past the standard window as the long window, and an unknown model as an unknown window', () => {
-    expect(claudeContext(250_000, 'claude-sonnet-4-6')).toMatchObject({ window: 1_000_000, compactAt: 967_000 });
-    // A model with no long window keeps its own, full past it.
-    expect(claudeContext(250_000, 'claude-opus-4-1')).toMatchObject({ window: 200_000 });
-    expect(claudeContext(5_000, 'claude-next-9')).toEqual({ used: 5_000, window: null, compactAt: null, model: 'claude-next-9' });
-  });
-});
-
 describe('contextLevel and contextLines', () => {
   it('fills toward the auto-compact threshold, warning from 80% of it and full from 95%', () => {
-    expect(contextLevel(claudeContext(100_000, 'claude-sonnet-4-6'))).toBe('ok');
-    expect(contextLevel(claudeContext(133_600, 'claude-sonnet-4-6'))).toBe('warn');
-    expect(contextLevel(claudeContext(158_650, 'claude-sonnet-4-6'))).toBe('full');
+    expect(contextLevel(sonnet(100_000))).toBe('ok');
+    expect(contextLevel(sonnet(133_600))).toBe('warn');
+    expect(contextLevel(sonnet(158_650))).toBe('full');
     // Codex gives no threshold, so the window counts.
     expect(contextLevel(codexContext(200_000, 258_400))).toBe('ok');
     expect(contextLevel(codexContext(210_000, 258_400))).toBe('warn');
@@ -64,10 +36,10 @@ describe('contextLevel and contextLines', () => {
   });
 
   it('says the size against the window, what is left until auto-compact, and to compact once it warns', () => {
-    expect(contextLines(claudeContext(124_000, 'claude-sonnet-4-6'))).toEqual(['Context: 62% · 124k / 200k tokens', '26% left until auto-compact at about 167k.']);
-    expect(contextLines(claudeContext(150_000, 'claude-sonnet-4-6'))).toEqual(['Context: 75% · 150k / 200k tokens', '10% left until auto-compact at about 167k.', 'Context is nearly full. Run /compact soon.']);
+    expect(contextLines(sonnet(124_000))).toEqual(['Context: 62% · 124k / 200k tokens', '26% left until auto-compact at about 167k.']);
+    expect(contextLines(sonnet(150_000))).toEqual(['Context: 75% · 150k / 200k tokens', '10% left until auto-compact at about 167k.', 'Context is nearly full. Run /compact soon.']);
     expect(contextLines(codexContext(62_000, 258_400))).toEqual(['Context: 24% · 62k / 258k tokens']);
-    expect(contextLines(claudeContext(5_000, 'claude-next-9'))).toEqual(['Context: 5k tokens; the context window of claude-next-9 is unknown.']);
+    expect(contextLines(unknownModel(5_000, 'claude-next-9'))).toEqual(['Context: 5k tokens; the context window of claude-next-9 is unknown.']);
     expect(contextLines(null)).toEqual(["Context size unknown: it shows after the session's next reply."]);
     expect([tokens(950), tokens(1_499), tokens(967_000), tokens(1_000_000), tokens(1_250_000)]).toEqual(['950', '1k', '967k', '1M', '1.3M']);
   });
@@ -78,7 +50,7 @@ describe('renderContextMeter', () => {
   const actions = (html: string): string[] => [...html.matchAll(/data-context="([^"]+)"/g)].map((match) => match[1]!);
 
   it('draws only the ring, its details in its tooltip and accessible name, its arc as long as the fill and its level as a class', () => {
-    const html = renderContextMeter(claudeContext(150_000, 'claude-sonnet-4-6'));
+    const html = renderContextMeter(sonnet(150_000));
 
     expect(html).toMatch(/^<button[^>]*><svg[^>]*>.*<\/svg><\/button>$/);
     expect(html.replace(/<[^>]*>/g, '')).toBe('');
@@ -98,7 +70,7 @@ describe('renderContextMeter', () => {
   });
 
   it('opens a menu with the details and Compact, which asks to confirm, and offers no Compact to a session the composer cannot talk to', () => {
-    const view = claudeContext(124_000, 'claude-sonnet-4-6');
+    const view = sonnet(124_000);
     const open = renderContextMeter(view, 'open', true);
 
     expect(attr(open, 'aria-expanded')).toBe('true');
@@ -125,7 +97,7 @@ describe('renderContextMeter', () => {
     };
 
     it('offers Show details, says it is loading, shows a failure with Try again, and leaves Compact where it was', () => {
-      const view = claudeContext(124_000, 'claude-sonnet-4-6');
+      const view = sonnet(124_000);
 
       expect(renderContextMeter(view, 'open', true, { state: 'loading' }, now)).toContain('<div class="context-line" role="status">Loading details…</div>');
       expect(actions(renderContextMeter(view, 'open', true, { state: 'loading' }, now))).toEqual(['toggle', 'compact']);
@@ -190,6 +162,6 @@ describe('renderContextMeter', () => {
   });
 
   it('escapes a model name in its details', () => {
-    expect(renderContextMeter(claudeContext(1, '<img src=x>'))).not.toContain('<img');
+    expect(renderContextMeter(unknownModel(1, '<img src=x>'))).not.toContain('<img');
   });
 });

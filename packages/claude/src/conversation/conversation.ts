@@ -1,17 +1,15 @@
 import { createHash } from 'node:crypto';
 import type { ConversationMessage, TranscriptCheckpoint } from '@switchboard/core';
-import { ScreenHold } from './replies/screenHold.js';
-import type { HoldOptions } from './replies/screenHold.js';
-import { ScreenReader } from './terminal/screenReader.js';
-import { pasteText } from './terminal/input.js';
-import { parseReply, stripAside } from './replies/tags.js';
-import { stripMessageTags } from './replies/messageTags.js';
-import { drawnKeysOf, keyOf } from './replies/replyMatching.js';
-import { imageLines, imagePasted, parseLine, readHead, readLines, readLinesBefore, transcriptEnd } from './transcript/transcript.js';
-import type { TranscriptEntry } from './transcript/transcript.js';
-import type { ScreenRead } from './terminal/screen.js';
-import { ConversationLog } from './log.js';
-import type { ConversationDeps, Via } from './log.js';
+import { ConversationLog, parseReply, stripAside, stripMessageTags } from '@switchboard/conversation';
+import type { ConversationDeps, Via } from '@switchboard/conversation';
+import { ScreenHold } from './screenHold.js';
+import type { HoldOptions } from './screenHold.js';
+import { drawnKeysOf, keyOf } from './replyMatching.js';
+import { ScreenReader } from '../terminal/screenReader.js';
+import { pasteText } from '../terminal/input.js';
+import type { ScreenRead } from '../terminal/screen.js';
+import { imageLines, imagePasted, parseLine, readHead, readLines, readLinesBefore, transcriptEnd } from '../transcript/transcript.js';
+import type { TranscriptEntry } from '../transcript/transcript.js';
 
 /** What a Code Mode session's conversation reaches: the log's deps, how long a screen copy is held, and how much one transcript read holds. */
 export interface SessionConversationDeps extends ConversationDeps {

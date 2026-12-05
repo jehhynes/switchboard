@@ -5,11 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundDetail, CONVERSATION_RETENTION, sessionViewOf, Store } from '@switchboard/core';
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/claude';
-import { ConversationService, sessionView, typedText } from '../conversation.js';
+import { sessionView, typedText } from '../conversation.js';
 import { Activity } from '../../activity.js';
-import type { ConversationServiceDeps } from '../conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '@switchboard/conversation';
-import type { InputOutcome } from '@switchboard/conversation';
+import type { InputOutcome } from '@switchboard/claude';
 import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
@@ -25,6 +24,8 @@ import { openPageFile } from '../../files/localFiles.js';
 import { PROVIDERS } from '../../test/helpers.js';
 import { declaredAnswers } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
+import { claudeService } from '../../test/claudeService.js';
+import type { ClaudeServiceDeps } from '../../test/claudeService.js';
 
 export let dir: string;
 
@@ -142,7 +143,7 @@ export class FakeHeld {
 /** Waits for typing to settle: each screen read replays it in xterm, which waits on a real timer, so the wait has no budget of its own below the test's. */
 export const settled = (check: () => void) => vi.waitFor(check, { timeout: 15_000 });
 
-export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServiceDeps> = {}) {
+export function setupSend(held = new FakeHeld(), extra: Partial<ClaudeServiceDeps> = {}) {
   const store = migrated.open();
   const view = world();
   let keys = 0;
@@ -153,7 +154,7 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServ
   let hooks = true;
   const activity = new Activity();
   const make = () =>
-    declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity,
       store,
       pageScopes: scopes,

@@ -1,8 +1,6 @@
 import type { ConversationMessage, LogLevel, Session } from '@switchboard/core';
 import type { ConversationChange } from './log.js';
 import type { ContextDetails, ContextView } from './page/contextMeter.js';
-import type { SlashCommand } from './transcript/transcript.js';
-import type { PromptKey, ScreenPrompt } from './terminal/prompt.js';
 
 /** The server's hold on a session's input: it waits for an end, stop or resume in progress and defers a release while it is held. */
 export type Reservation = { release(): void } | { refused: string };
@@ -58,17 +56,50 @@ export interface ConversationSink {
   note(text: string): void;
 }
 
+/** No key is written to a session while a key was typed in an attached terminal this recently. */
+export const TYPING_PAUSE_MS = 1_500;
+
 /** A screen read of a held session from the holder; null when the holder is not connected or does not serve snapshots. */
 export type ReadHeldScreen = (session: string, scrollback: number) => Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null } | null>;
+
+/** Thrown by a write to a held session when the holder refused it, so nothing of it reached the session. */
+export class NotWritten extends Error {}
 
 /** Typing into held sessions (architecture.md § Typing a message): the server's input reservation and the holder's `write`. */
 export interface HeldInput {
   reserve(sessionId: string, launch: string | null): Promise<Reservation>;
-  /** With `ifRev`, a snapshot's revision, the holder types only while the screen is still the one read. */
+  /** With `ifRev`, a snapshot's revision, the holder types only while the screen is still the one read. Rejects with `NotWritten` when nothing was written. */
   write(session: string, data: string, ifRev?: number): Promise<{ rev: number }>;
   /** Why the holder cannot take `write`, as one from an older build cannot; null when it can. */
   cannotType(): string | null;
 }
+
+/** A slash command a session offers: a built-in or one of its skills, without its slash. */
+export interface SlashCommand {
+  name: string;
+  description: string;
+}
+
+/**
+ * A prompt a session shows in its terminal and waits on, as the web page shows it (architecture.md § Web page): a permission prompt, an
+ * AskUserQuestion form or a start prompt such as folder trust, read from the visible screen (mechanics M70, M102).
+ */
+export interface ScreenPrompt {
+  /** A hash of the prompt's lines, which a key names, so a key goes only to the prompt the operator saw. */
+  id: string;
+  /** The prompt as the terminal draws it, from below the rule above it to the screen's last line, trailing blank lines left out. */
+  lines: string[];
+  /**
+   * Its options, each answered by its digit; "Type something", which needs typing, is left out. A start prompt's options are unnumbered, so
+   * their keys are their positions, answered by moving the cursor and Enter (`TerminalPrompts.keys`).
+   */
+  options: Array<{ key: string; label: string; selected: boolean }>;
+  /** A question form's tab strip ("← ☐ Color ✔ Submit →") is shown, so → moves to the next question or to Submit. */
+  next: boolean;
+}
+
+/** A key the page may send to a prompt: an option's digit, Escape, or → on a question form. */
+export type PromptKey = `${number}` | 'escape' | 'next';
 
 /** A session's screen read as a prompt: the prompt it shows, or null when it shows none, with the rows it was read from. */
 export interface PromptScreen {

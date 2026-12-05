@@ -8,7 +8,7 @@ import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/
 import { ConversationService, sessionView, typedText } from '../conversation.js';
 import type { ConversationServiceDeps } from '../conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '@switchboard/conversation';
-import type { InputOutcome } from '@switchboard/conversation';
+import type { InputOutcome } from '@switchboard/claude';
 import { HELLO } from '@switchboard/protocol/events';
 import { CONVERSATION_HISTORY } from '@switchboard/protocol/viewRoutes';
 import { readModel } from '../../read-model/readModel.js';

@@ -5,7 +5,6 @@ import type { ConversationMessage, ConversationReply, ConversationState, Provide
 import { artifactsDir, backgroundCounts, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
 import { ArtifactFolder, ConversationLog, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, NotWritten, answerMessage, cardSteps, currentStep, messageTags, questionKey, resolveAnswers } from '@switchboard/conversation';
-import type { UsageWindow } from '@switchboard/conversation';
 import type { CardDraft, CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
 import type { MessageAnswer } from '@switchboard/core';
 import { carriedCards, dismissedAt, questionIndex } from './questions.js';
@@ -25,7 +24,7 @@ import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND 
 import { operationKey, record, repeated } from '../routes/operations.js';
 import type { ReplyTo } from '../routes/http.js';
 import type { StreamEvent } from '@switchboard/core/event';
-import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, PromptKey, ReadHeldScreen, ScreenPrompt, SlashCommand, PromptScreen, TerminalPrompts } from '@switchboard/conversation';
+import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, PromptKey, ScreenPrompt, SlashCommand, PromptScreen, TerminalPrompts } from '@switchboard/conversation';
 import { SESSION_RELAUNCHED } from '../runtime.js';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
@@ -42,9 +41,7 @@ import { providerChoiceError } from '../new-session/newSession.js';
 import type { PageHeader, PageListGroup } from '../read-model/readModel.js';
 import { EARLIER_SESSION, GONE_ITEM, NOT_IN_SESSION, outOfScope, pageClosed, refusal } from '../access/pageScopes.js';
 import type { PageScope, PageScopes } from '../access/pageScopes.js';
-import { ClaudeConversationAdapter } from './claudeConversation.js';
 import { SessionTitles } from './sessionTitles.js';
-export { ansiTheme, claudePaths } from './claudeConversation.js';
 
 export type { CardDraftView, QuestionsView } from '@switchboard/protocol';
 
@@ -255,7 +252,7 @@ const RESTARTED_UNTYPED = 'The server restarted before typing the message. Send 
 const CARD_GONE = 'That card is no longer in the conversation.';
 
 export interface ConversationServiceDeps {
-  /** The adapters besides Claude's, given where they write each session's conversation. */
+  /** The providers' adapters, given where they write each session's conversation; the first that supports a session serves it. */
   adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink): ConversationAdapter[];
   store: Store;
   /** The server's running operations: each typed message runs under it from when it is stored until its outcome (architecture.md § Server lifecycle). */
@@ -265,24 +262,15 @@ export interface ConversationServiceDeps {
   projectsDir: string;
   /** Codex's home, `CODEX_HOME` or `~/.codex`, whose `session_index.jsonl` names its threads; without it a Codex session has no CLI name. */
   codexHome?: string;
-  /** Claude's global config, whose theme says whether inline code is palette blue. */
-  claudeConfig: string;
-  /** The most one read of a Claude transcript holds at once; `READ_LINES_BYTES` by default, smaller in tests. */
-  transcriptReadBytes?: number;
-  screen: ReadHeldScreen;
   input: HeldInput;
   /** Whether the server follows the session's turns now; its provider refuses interactive sessions otherwise (`ProviderKind.interactiveRefusal`). */
   tracked(session: Session): boolean;
   now(): number;
-  /** Waits between screen reads while a message is typed; a timer by default. */
+  /** Waits between screen reads while a prompt's cursor moves; a timer by default. */
   sleep?(ms: number): Promise<void>;
   newId(): string;
   /** The report tools, whose History lines a ticket's History shows; the built-ins without it. */
   reports?: Registry<ReportTool>;
-  /**
-   * Asks Claude Code once for the plan usage windows (architecture.md § Context meter); without it no Claude plan usage is read, as in tests.
-   */
-  claudeUsage?(): Promise<{ windows: UsageWindow[] } | { error: string }>;
   /**
    * Starts a new session of the work item with `prompt`, the operator's first message, as New session in this work item… on the page does (architecture.md
    * § Web page): the session, or why it was refused. `made` runs with the session in the transaction that makes it.
@@ -294,7 +282,6 @@ export interface ConversationServiceDeps {
   stateAdded?(): void;
   /** A message was added to a work item's conversation, whose first titles a standalone session. */
   messageAdded?(workItemId: number, text: string): void;
-  providerTitle?(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
   /** Resumes an ended Codex app-server session before a message typed to it is sent (PRD R107); why not, or null. */
   resume?(sessionId: string): Promise<string | null>;
   /** The settings the view and the web page read, which a `hello` carries; without it a `hello` carries none. */
@@ -332,8 +319,8 @@ export const QUESTIONS_SETTLE_MS = 40;
 type Send = <N extends string, T>(event: StreamEvent<N, T>, payload: NoInfer<T>) => void;
 
 /**
- * The conversation layer in the server (architecture.md § Conversation): it follows every live Code Mode session's transcript, and its screen while it
- * works, keeps the conversation in the store, and serves each window the conversation of its own work item's current session only.
+ * The conversation layer in the server (architecture.md § Conversation): it follows every live session's conversation through its provider's
+ * adapter, keeps the conversation in the store, and serves each window the conversation of its own work item's current session only.
  */
 export class ConversationService {
   readonly #adapters: ConversationAdapter[];
@@ -360,7 +347,7 @@ export class ConversationService {
     const changed: ConversationChanged = (id, change) => this.#changed(id, change);
     const sink = (session: Session): ConversationSink =>
       new ConversationLog(session.id, session.workItemId, { store: this.deps.store.conversations, now: () => this.deps.now(), newId: () => this.deps.newId(), log: (line, level) => this.deps.log(line, level), onChange: (change) => changed(session.id, change) });
-    this.#adapters = [new ClaudeConversationAdapter(deps, changed), ...(deps.adapters?.(changed, sink) ?? [])];
+    this.#adapters = deps.adapters?.(changed, sink) ?? [];
 
     for (const message of deps.store.conversations.openMessages()) {
       this.#leftOpen.set(message.sessionId, [...(this.#leftOpen.get(message.sessionId) ?? []), message]);

@@ -1,5 +1,6 @@
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
-import { stripMessageTags } from '../replies/messageTags.js';
+import { stripMessageTags } from '@switchboard/conversation';
+import type { SlashCommand } from '@switchboard/conversation';
 
 /**
  * One transcript entry the conversation shows: a reply Claude wrote, a message Claude received, or a message the operator sent while Claude was
@@ -343,12 +344,6 @@ function readBytes(path: string, from: number, length: number): Buffer {
   } finally {
     closeSync(fd);
   }
-}
-
-/** A slash command a session offers: a built-in or one of its skills, without its slash. */
-export interface SlashCommand {
-  name: string;
-  description: string;
 }
 
 /** The longest skill description the command list keeps. */

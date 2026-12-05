@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { imagePasted, parseLine, readHead, readLines, readLinesBefore, transcriptEnd } from '../transcript.js';
+import { imagePasted, parseLine, readHead, readLines, readLinesBefore, transcriptEnd, typedText } from '../transcript.js';
 
 describe('parseLine', () => {
   it('reads nothing from what is not an entry object', () => {
@@ -200,5 +200,11 @@ describe('imagePasted', () => {
     expect(imagePasted('[Image #1] [Image #2]', `${shot(1)}\n${shot(2)}`)).toBe(false);
     // A line with more than a path is text.
     expect(imagePasted('[Image #1]Look', `Look\nsee ${shot(2)}`)).toBe(false);
+  });
+});
+
+describe('typedText', () => {
+  it("reads a message an earlier server typed with its spoken-reply tags as the operator's words", () => {
+    expect(typedText('[voice] fix the')).toBe('fix the');
   });
 });

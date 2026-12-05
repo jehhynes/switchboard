@@ -1,27 +1,7 @@
 import { createHash } from 'node:crypto';
 import headless from '@xterm/headless';
+import type { PromptKey, ScreenPrompt } from '@switchboard/conversation';
 import { menuCursor } from './input.js';
-
-/**
- * A prompt Claude Code shows in its terminal and waits on, as the web page shows it (architecture.md § Web page): a permission prompt, an
- * AskUserQuestion form or a start prompt such as folder trust, read from the visible screen in the classic renderer (mechanics M70, M102).
- */
-export interface ScreenPrompt {
-  /** A hash of the prompt's lines, which a key names, so a key goes only to the prompt the operator saw. */
-  id: string;
-  /** The prompt as the terminal draws it, from below the rule above it to the screen's last line, trailing blank lines left out. */
-  lines: string[];
-  /**
-   * Its options, each answered by its digit; "Type something", which needs typing, is left out. A start prompt's options are unnumbered, so
-   * their keys are their positions, answered by moving the cursor and Enter (`promptInput`).
-   */
-  options: Array<{ key: string; label: string; selected: boolean }>;
-  /** A question form's tab strip ("← ☐ Color ✔ Submit →") is shown, so → moves to the next question or to Submit. */
-  next: boolean;
-}
-
-/** A key the page may send to a prompt: an option's digit, Escape, or → on a question form. */
-export type PromptKey = `${number}` | 'escape' | 'next';
 
 const RULE = /^\s*[─━]{10,}/;
 const OPTION = /^\s*(❯\s*)?(\d)\.\s+(.*?)\s*$/;

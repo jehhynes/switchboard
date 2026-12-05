@@ -1,4 +1,4 @@
-import { splitRewrite } from './tags.js';
+import { splitRewrite } from '@switchboard/conversation';
 
 /**
  * An ordered list item's number at the start of its line. Claude Code numbers a list nested in another "a.", "b.", … and one nested deeper "i.",

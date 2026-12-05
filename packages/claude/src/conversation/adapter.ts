@@ -2,9 +2,15 @@ import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { builtInSource, seconds, sessionName } from '@switchboard/core';
 import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
-import { findTranscript } from '@switchboard/claude';
-import { joinMessages, pasteText, promptInput, readPrompt, samePrompt, screenRows, SessionCommands, SessionConversation, SessionInput, SNAPSHOT_SCROLLBACK, TranscriptContext, readSnapshot, stepsText, transcriptDetails } from '@switchboard/conversation';
-import type { ContextDetails, ContextView, ConversationAdapter, ConversationChanged, ConversationStore, DeliveryOutcome, HeldInput, InputSteps, ReadHeldScreen, ResolveGuard, SendGuard, SlashCommand, TerminalPrompts, UsageWindow } from '@switchboard/conversation';
+import type { ContextDetails, ContextView, ConversationAdapter, ConversationChanged, ConversationStore, DeliveryOutcome, HeldInput, ReadHeldScreen, ResolveGuard, SendGuard, SlashCommand, TerminalPrompts, UsageWindow } from '@switchboard/conversation';
+import { findTranscript } from '../sessions/transcript.js';
+import { joinMessages, pasteText, SessionInput, stepsText } from '../terminal/input.js';
+import type { InputSteps } from '../terminal/input.js';
+import { promptInput, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
+import { readSnapshot, SNAPSHOT_SCROLLBACK } from '../terminal/screen.js';
+import { SessionCommands } from '../transcript/commands.js';
+import { TranscriptContext, transcriptDetails } from '../transcript/context.js';
+import { SessionConversation } from './conversation.js';
 
 const SCREEN_AFTER_MS = 5_000;
 const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';

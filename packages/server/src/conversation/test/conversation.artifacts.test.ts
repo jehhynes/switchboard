@@ -7,11 +7,10 @@ import type { ConversationMessage, Session as StoredSession } from '@switchboard
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, START_PROMPT } from '@switchboard/claude';
 import { HolderClient } from '@switchboard/holder';
 import { Host } from '@switchboard/holder/host';
-import { ConversationService, sessionView, typedText } from '../conversation.js';
+import { sessionView, typedText } from '../conversation.js';
 import { Activity } from '../../activity.js';
-import type { ConversationServiceDeps } from '../conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '@switchboard/conversation';
-import type { InputOutcome } from '@switchboard/conversation';
+import type { InputOutcome } from '@switchboard/claude';
 import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
@@ -34,6 +33,8 @@ import { PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { migrated } from '../../test/migrated.js';
+import { claudeService } from '../../test/claudeService.js';
+import type { ClaudeServiceDeps } from '../../test/claudeService.js';
 
 describe('ConversationService artifacts', () => {
   /** World 2 and 3 as in `world`, with their sessions in this test's folder, so their artifact folders are real. */
@@ -51,7 +52,7 @@ describe('ConversationService artifacts', () => {
     const logged: string[] = [];
     const tagged: Array<[string, string]> = [];
     let changed: ConversationChanged | null = null;
-    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       adapters: (one) => {
         changed = one;
@@ -308,7 +309,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const held = new FakeHeld();
     const focus: Array<[string, boolean]> = [];
     let id = 0;
-    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,
@@ -617,7 +618,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   it("shows the page its session's permission prompt from the screen and presses only that prompt's keys, under the input reservation", async () => {
     const { store, service, openPage, held } = setup();
     const page = openPage();
-    const prompt = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'conversation', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
+    const prompt = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'claude', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
     const ask = (body: Record<string, unknown> = {}) => promptVia(service, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3', ...body });
     const press = (key: string, opId: string, id: string) => promptKeyVia(service, { pageKey: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
 
@@ -657,7 +658,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   it('presses a prompt key through the holder only while its screen is the one checked, so output after the check refuses it', async () => {
     const { store, service, openPage, held } = setup();
     const page = openPage();
-    const prompt = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'conversation', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
+    const prompt = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'claude', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
     const typed: string[] = [];
     let emit: (data: string) => void = () => undefined;
     const host = new Host({
@@ -708,7 +709,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   it("shows the page a start prompt, such as folder trust, and answers an unnumbered option with the arrows and Enter (R41)", async () => {
     const { store, service, openPage, held } = setup();
     const page = openPage();
-    const trust = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'conversation', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'trust.txt'), 'utf8').split('\n');
+    const trust = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'claude', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'trust.txt'), 'utf8').split('\n');
     const ask = () => promptVia(service, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' });
     const press = (key: string, opId: string, id: string) => promptKeyVia(service, { pageKey: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
 
@@ -776,7 +777,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const store = migrated.open();
     const view = world();
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => 'pk' });
-    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,

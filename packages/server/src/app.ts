@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, watch, writeFileSync } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
-import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
+import { ClaudeConversationAdapter, claudePaths, claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { builtInSource, reportTools, sessionFolderKey, serverBundlePath, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
 import { providerValues, SESSION_ENDED, sessionViewOf, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import type { LogLevel, CodeHost, FlowEvent, ProviderDeclarations, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
@@ -21,7 +21,7 @@ import { doneOr, handleArtifact, handleFileRoute, handleRoute, handleUpload } fr
 import type { PageBrowser, ReplyTo, RouteHandler, RouteReply } from './routes/http.js';
 import { Runtime } from './runtime.js';
 import type { RuntimeDeps } from './runtime.js';
-import { ConversationService, claudePaths } from './conversation/conversation.js';
+import { ConversationService } from './conversation/conversation.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { PageConsole } from './sessions/console.js';
 import { attachSession } from './sessions/sessionOps.js';
@@ -382,10 +382,28 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     size: (session, cols, rows) => runtime.held.size(session, cols, rows),
     log: deps.log,
   });
+  const claude = claudePaths(claudeRoot, homedir(), Boolean(process.env['CLAUDE_CONFIG_DIR']));
+  const providerTitle = (workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void => {
+    runtime.send({ type: 'conversation-title', workItemId, text: title, origin });
+  };
+  const input = { reserve: (sessionId: string, launch: string | null) => runtime.reserveInput(sessionId, launch), write: (session: string, data: string, ifRev?: number) => runtime.held.write(session, data, false, ifRev), cannotType: () => runtime.held.cannotType() };
   const conversation: ConversationService = new ConversationService({
     activity,
     reports: deps.reports,
-    adapters: (_changed, sink) => [new CodexConversationAdapter({ appServer: runtime.appServer, runner: runtime.codexAppServer, store, sink, now: deps.now, log: deps.log, requestsChanged: () => conversation.sessionsChanged(), providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }) })],
+    adapters: (changed, sink) => [
+      new ClaudeConversationAdapter({
+        store,
+        ...claude,
+        screen: (session, scrollback) => runtime.held.screen(session, scrollback),
+        input,
+        claudeUsage: claudeUsageOnce(() => readUsage(config.settings.sessions.claudePath, deps.claudeSettings, deps.exec)),
+        now: deps.now,
+        newId: randomUUID,
+        providerTitle,
+        log: deps.log,
+      }, changed),
+      new CodexConversationAdapter({ appServer: runtime.appServer, runner: runtime.codexAppServer, store, sink, now: deps.now, log: deps.log, requestsChanged: () => conversation.sessionsChanged(), providerTitle }),
+    ],
     store,
     pageScopes: scopes,
     switchboardFolder: switchboardFolder,
@@ -396,12 +414,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       );
     },
     viewSettings: () => viewSettings(),
-    ...claudePaths(claudeRoot, homedir(), Boolean(process.env['CLAUDE_CONFIG_DIR'])),
+    projectsDir: claude.projectsDir,
     codexHome: runtime.codexHome,
-    screen: (session, scrollback) => runtime.held.screen(session, scrollback),
-    input: { reserve: (sessionId, launch) => runtime.reserveInput(sessionId, launch), write: (session, data, ifRev) => runtime.held.write(session, data, false, ifRev), cannotType: () => runtime.held.cannotType() },
+    input,
     tracked: (session) => runtime.providers.get(session.provider)?.interactiveRefusal() == null,
-    claudeUsage: claudeUsageOnce(() => readUsage(config.settings.sessions.claudePath, deps.claudeSettings, deps.exec)),
     now: deps.now,
     newId: randomUUID,
     resume: (sessionId) => {
@@ -462,7 +478,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         runtime.send({ type: 'conversation-title', workItemId, text });
       }
     },
-    providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }),
     log: deps.log,
   });
   /** A finished build: windows bound to a new work item start from empty, and every stream gets the new views. */

@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CONTEXT_TAIL_BYTES, TranscriptContext, contextOfLine, transcriptDetails } from '../context.js';
-import { tokens } from '../../page/contextMeter.js';
+import { CONTEXT_TAIL_BYTES, TranscriptContext, claudeContext, claudeModel, contextOfLine, transcriptDetails } from '../context.js';
+import { tokens } from '@switchboard/conversation';
 
 let dir: string;
 
@@ -78,5 +78,38 @@ describe('TranscriptContext', () => {
     expect(contextOfLine(JSON.stringify({ type: 'user', message: { content: 'usage' } }))).toBeNull();
     expect(contextOfLine('{"usage": ')).toBeNull();
     expect(contextOfLine(JSON.stringify({ type: 'assistant', message: { model: 'claude-opus-5-5', usage: {} } }))).toBeNull();
+  });
+});
+
+describe('claudeModel', () => {
+  it("knows Claude Code's windows by canonical ID, through dates, provider prefixes and the [1m] suffix, and no other model", () => {
+    expect(claudeModel('claude-opus-5-5')).toEqual({ window: 1_000_000, maxOutput: 128_000, long: 1_000_000 });
+    expect(claudeModel('claude-sonnet-4-5-20250929')?.window).toBe(200_000);
+    expect(claudeModel('us.anthropic.claude-sonnet-4-5-20250929-v1:0')?.window).toBe(200_000);
+    expect(claudeModel('claude-sonnet-4-6[1m]')?.window).toBe(1_000_000);
+    // The suffix does not lengthen a model with no long window.
+    expect(claudeModel('claude-opus-4-1[1m]')?.window).toBe(200_000);
+    expect(claudeModel('gpt-5')).toBeNull();
+    expect(claudeModel('opus')).toBeNull();
+    expect(claudeModel(null)).toBeNull();
+  });
+});
+
+describe('claudeContext', () => {
+  it("puts the auto-compact threshold where Claude Code's panel does: the window less up to 20,000 reserved output and 13,000", () => {
+    expect(claudeContext(124_000, 'claude-sonnet-4-6')).toEqual({ used: 124_000, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' });
+    // Observed: a claude-opus-5-5 session compacted by itself at 966,902 and 969,719 tokens (mechanics M105).
+    expect(claudeContext(500_000, 'claude-opus-5-5').compactAt).toBe(967_000);
+    expect(claudeContext(10_000, 'claude-3-5-haiku').compactAt).toBe(167_000);
+    // A threshold the session compacted at by itself replaces the default only below it.
+    expect(claudeContext(10_000, 'claude-opus-5-5', 300_000).compactAt).toBe(300_000);
+    expect(claudeContext(10_000, 'claude-sonnet-4-6', 190_000).compactAt).toBe(167_000);
+  });
+
+  it('reads a size past the standard window as the long window, and an unknown model as an unknown window', () => {
+    expect(claudeContext(250_000, 'claude-sonnet-4-6')).toMatchObject({ window: 1_000_000, compactAt: 967_000 });
+    // A model with no long window keeps its own, full past it.
+    expect(claudeContext(250_000, 'claude-opus-4-1')).toMatchObject({ window: 200_000 });
+    expect(claudeContext(5_000, 'claude-next-9')).toEqual({ used: 5_000, window: null, compactAt: null, model: 'claude-next-9' });
   });
 });

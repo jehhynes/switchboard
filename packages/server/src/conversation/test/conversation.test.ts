@@ -4,10 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { backgroundDetail, sessionViewOf } from '@switchboard/core';
 import type { Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/claude';
-import { ConversationService, sessionView } from '../conversation.js';
+import { sessionView } from '../conversation.js';
 import { Activity } from '../../activity.js';
-import type { ConversationServiceDeps } from '../conversation.js';
-import { SessionConversation } from '@switchboard/conversation';
+import { SessionConversation } from '@switchboard/claude';
 import type { UsageWindow } from '@switchboard/conversation';
 import { PageScopes } from '../../access/pageScopes.js';
 import type { WorkItemView } from '../../read-model/snapshot.js';
@@ -17,6 +16,8 @@ import { dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conve
 import { PROVIDERS } from '../../test/helpers.js';
 import { commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
+import { claudeService } from '../../test/claudeService.js';
+import type { ClaudeServiceDeps } from '../../test/claudeService.js';
 
 describe('standalone sessions on the page (architecture.md § Window scope)', () => {
   function setup() {
@@ -28,7 +29,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     const held = new FakeHeld();
     let id = 0;
     const titles: Array<{ workItemId: number; title: string; origin: string }> = [];
-    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,
@@ -183,7 +184,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
 });
 
 describe('ConversationService', () => {
-  function setup(held = new FakeHeld(), extra: Partial<ConversationServiceDeps> = {}) {
+  function setup(held = new FakeHeld(), extra: Partial<ClaudeServiceDeps> = {}) {
     const store = migrated.open();
     const view = world();
     let keys = 0;
@@ -191,7 +192,7 @@ describe('ConversationService', () => {
     const projects = join(dir, 'projects');
     const logs: string[] = [];
     let id = 0;
-    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,
@@ -625,7 +626,7 @@ describe('the Claude conversation poll (mechanics M165)', () => {
       });
     };
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => 'k1' });
-    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, pageScopes: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), tracked: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
+    const service = declaredAnswers(claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, pageScopes: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), tracked: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
     const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: 'busy', ref: '#busy', sourceId: null, title: 'Busy', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' } as never);
     const workItem = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
 

@@ -20,3 +20,7 @@ export * from './sessions/scratchpad.js';
 export * from './sessions/terminal.js';
 export * from './hooks/markerWatch.js';
 export * from './sessions/reports.js';
+export { ClaudeConversationAdapter, claudePaths } from './conversation/adapter.js';
+export type { ClaudeConversationDeps } from './conversation/adapter.js';
+export { SessionConversation } from './conversation/conversation.js';
+export type { InputOutcome } from './terminal/input.js';

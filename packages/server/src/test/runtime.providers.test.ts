@@ -16,7 +16,6 @@ import type { ContextResult, Playbook, PolledTicket, PollResult, Session, Sessio
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
-import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
 import { BUILT_IN_PROVIDERS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
@@ -29,6 +28,7 @@ import { CodexConversationAdapter } from '../conversation/codexConversation.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
+import { claudeService } from './claudeService.js';
 
 describe('focus (PRD R79)', () => {
   const ISSUE = 'https://github.com/o/r/issues/7';
@@ -451,7 +451,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     runtime = h.runtime;
-    const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = claudeService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: h.activity,
       store: h.store,
       pageScopes: new PageScopes({ store: { workItem: (id) => h.store.work.workItem(id), ticket: (id) => h.store.work.ticket(id), sessionsFor: (workItemId) => h.store.sessions.sessionsFor(workItemId) }, windows: join(home, 'windows'), newKey: () => 'k' }),

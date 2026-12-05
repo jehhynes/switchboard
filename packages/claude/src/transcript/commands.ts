@@ -1,5 +1,5 @@
 import { readLines, skillListing } from './transcript.js';
-import type { SlashCommand } from './transcript.js';
+import type { SlashCommand } from '@switchboard/conversation';
 
 /**
  * Built-in commands the composer lists before the session's skills: those that finish without opening a menu in the terminal, which the view

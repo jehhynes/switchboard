@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "Claude Code runner and classifier: Code Mode sessions in the terminal holder, hooks, transcripts, limits and one-shot triage. Must not import vscode.",
+  "description": "Claude Code runner and classifier: Code Mode sessions in the terminal holder, hooks, transcripts, the conversation adapter (transcript, screen and guarded input), limits and one-shot triage. Must not import vscode.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -23,7 +23,8 @@
   "dependencies": {
     "@switchboard/core": "*",
     "@switchboard/holder": "*",
-    "@switchboard/conversation": "*"
+    "@switchboard/conversation": "*",
+    "@xterm/headless": "6.0.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

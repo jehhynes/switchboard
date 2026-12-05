@@ -1,5 +1,6 @@
 import { MAX_MESSAGE_CHARS } from '@switchboard/core';
 import type { LogLevel } from '@switchboard/core';
+import { NotWritten, TYPING_PAUSE_MS } from '@switchboard/conversation';
 /**
  * Typing a message into a held session (architecture.md § Typing a message), from claude-collab's `session.js`: one input transaction per
  * message, serialized per session, which a message queued while it waits to be pasted joins. It waits until no menu is open, the input box holds
@@ -15,8 +16,6 @@ import { imagePasted, typedText, unwrapPasted } from '../transcript/transcript.j
 
 /** Gap between a paste and its Enter; an Enter too soon after a paste can be dropped, and is retried. */
 export const PASTE_SETTLE_MS = 60;
-/** No message is typed while a key was typed in an attached terminal this recently. */
-export const TYPING_PAUSE_MS = 1_500;
 /** How often a waiting message checks the screen again. */
 export const GUARD_POLL_MS = 200;
 /** How often the transcript is read for a typed message between screen checks: it is a local file, so a sent message shows as sent at once. */
@@ -476,9 +475,6 @@ export async function pasteAndSubmit(text: string, io: SubmitIo, options: Submit
 
   return { enterAt, enterAttempts: attempts, submitted: !pending() };
 }
-
-/** Thrown by `SessionInputDeps.write` when the holder refused the write, so nothing of it reached the session. */
-export class NotWritten extends Error {}
 
 /**
  * What became of a typed message: `sent` once the transcript has it, or when the input box no longer holds it; `not-sent` when nothing was typed,
