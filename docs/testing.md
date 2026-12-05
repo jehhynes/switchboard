@@ -120,7 +120,7 @@ jsdom has no layout, scrolling, fonts or service worker, so a Vitest test can ma
 | The fonts asked for again load, and the tabs go back to their widths | Browser only (R124) |
 | The incomplete page's Reload page reloads it | Browser only (R124); jsdom cannot navigate |
 | A real service worker, network and clock: a hung start paints within 4.5 s; over a slow network with a 3 s flap a message goes once, no banner shows and nothing reloads | Browser only (R124) |
-| Settings closes on Escape after the page is live again | Browser only (R54); Vitest tests Escape on a dialog, not after a reconnect |
+| Settings closes on Escape after the page is live again | [main.open.test.ts](../packages/web/src/test/main.open.test.ts) |
 | The open work item's columns do not move while it opens; the list and panel are drawn dimmed; the theme's colours hold after a stylesheet retry | Browser only (R124, R109) |
 | Update ready sits clear of the last item and on top of Settings; Signed out covers the work items | Browser only (R116, R124) |
 | The boot screen's colours follow the system's scheme | Browser only (R124); [index.test.ts](../packages/web/src/pwa/test/index.test.ts) checks its CSS text |

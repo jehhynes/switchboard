@@ -36,7 +36,7 @@ describe('the page in use', () => {
     vi.useRealTimers();
   });
 
-  const start = (loadDiagrams: () => Promise<boolean> = async () => false) => {
+  const start = (loadDiagrams: () => Promise<boolean> = async () => false, build: string | null = null) => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
@@ -49,7 +49,7 @@ describe('the page in use', () => {
     });
     const mermaid = vi.fn(loadDiagrams);
     const opened: string[] = [];
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed });
+    const page = startPage(root, { build, linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed });
 
     return { page, source: FakeSource.last!, mermaid, opened };
   };
@@ -360,6 +360,28 @@ describe('the page in use', () => {
     click('button.send');
     await vi.advanceTimersByTimeAsync(0);
     expect(sends().at(-1)!.body['opId']).not.toBe(first);
+    page.close();
+  });
+
+  it('closes Settings on Escape after reconnecting to a new build', async () => {
+    vi.useFakeTimers();
+    answers['/page/ping'] = { status: 200, body: { build: 'b2', signedIn: true } };
+    const { page, source } = start(undefined, 'b1');
+
+    hello(source);
+    source.emit('error', {});
+    await vi.advanceTimersByTimeAsync(BACKOFF_MS[0]! * (1 + JITTER));
+    expect(FakeSource.last).not.toBe(source);
+    hello(FakeSource.last!, { key: 'pk2' });
+    expect(root.querySelector('.conn-dot.live')).not.toBeNull();
+    expect(root.querySelector('.conn-update')).not.toBeNull();
+    click('[data-action="list-more"]');
+    click('[data-action="list-settings"]');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(root.querySelector('.settings[role="dialog"]')).not.toBeNull();
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(root.querySelector('.settings')).toBeNull();
+    expect(root.querySelector('[role="dialog"][aria-modal="true"]')).toBeNull();
     page.close();
   });
 

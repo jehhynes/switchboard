@@ -655,7 +655,7 @@ describe('drawing', () => {
     // The label before the number is a part of its own, which page.css hides from view, as the logo stands for it.
     const logos = ['github', 'zoho', 'wiki'];
 
-    expect([...root.querySelectorAll('.row-line .pill.ticket')].map((pill, index) => [pill.querySelector('.source-logo')!.classList.contains(logos[index]!), pill.querySelector('.key-label')?.textContent, pill.querySelector('.pill-text')!.textContent])).toEqual([
+    expect([...root.querySelectorAll('.row-line .pill.ticket')].map((pill, index) => [pill.firstElementChild?.matches(`.source-logo.${logos[index]}`), pill.querySelector('.key-label')?.textContent, pill.querySelector('.pill-text')!.textContent])).toEqual([
       [true, 'gh ', 'gh 21517'],
       [true, 'zd ', 'zd 7'],
       [true, 'wiki ', 'wiki 7'],
