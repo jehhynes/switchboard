@@ -24,7 +24,7 @@ import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND 
 import { operationKey, record, repeated } from '../routes/operations.js';
 import type { ReplyTo } from '../routes/http.js';
 import type { StreamEvent } from '@switchboard/core/event';
-import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, PromptKey, ScreenPrompt, SlashCommand, PromptScreen, TerminalPrompts } from '@switchboard/conversation';
+import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, PromptKey, ScreenPrompt, SlashCommand, PromptScreen, TerminalPrompts, TitleReader } from '@switchboard/conversation';
 import { SESSION_RELAUNCHED } from '../runtime.js';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
@@ -258,10 +258,8 @@ export interface ConversationServiceDeps {
   /** The server's running operations: each typed message runs under it from when it is stored until its outcome (architecture.md § Server lifecycle). */
   activity: Activity;
   pageScopes: PageScopes;
-  /** Claude's `projects` folder, under `CLAUDE_CONFIG_DIR` or `~/.claude`. */
-  projectsDir: string;
-  /** Codex's home, `CODEX_HOME` or `~/.codex`, whose `session_index.jsonl` names its threads; without it a Codex session has no CLI name. */
-  codexHome?: string;
+  /** Each provider's reader of the names its CLI gives sessions, by the provider's ID (architecture.md § Web page, Earlier sessions). */
+  titles: ReadonlyMap<string, TitleReader>;
   input: HeldInput;
   /** Whether the server follows the session's turns now; its provider refuses interactive sessions otherwise (`ProviderKind.interactiveRefusal`). */
   tracked(session: Session): boolean;
@@ -343,7 +341,7 @@ export class ConversationService {
   constructor(private readonly deps: ConversationServiceDeps) {
     // Shared with the runtime; made now, so retention carries unresolved questions from the first item it deletes.
     questionIndex(deps.store);
-    this.#titles = new SessionTitles({ projectsDir: deps.projectsDir, ...(deps.codexHome === undefined ? {} : { codexHome: deps.codexHome }), now: deps.now });
+    this.#titles = new SessionTitles({ readers: deps.titles });
     const changed: ConversationChanged = (id, change) => this.#changed(id, change);
     const sink = (session: Session): ConversationSink =>
       new ConversationLog(session.id, session.workItemId, { store: this.deps.store.conversations, now: () => this.deps.now(), newId: () => this.deps.newId(), log: (line, level) => this.deps.log(line, level), onChange: (change) => changed(session.id, change) });

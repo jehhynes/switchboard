@@ -291,7 +291,7 @@ A ticket's own tab and pill use its source's icon and key from the row, not a li
 
 ### 8.1 The provider interface
 
-A provider owns everything that knows its CLI. Inside the module that is separate parts — launching, observing, input, conversation reading, terminal, reports — each built from the ports it uses, assembled into the interface below; it is not one class that holds them all. Code that now lives in the server (`codexConversation.ts`, `codexTerminal.ts`, `models.ts`, `sessionTitles.ts`) and in core (launch preparation, permission modes, model-family tests) moves into the provider's module.
+A provider owns everything that knows its CLI. Inside the module that is separate parts — launching, observing, input, conversation reading, terminal, reports — each built from the ports it uses, assembled into the interface below; it is not one class that holds them all. The conversation adapters, Codex's Console terminal and the session title readers have moved from the server into the providers' modules; core's launch preparation, permission modes and model-family tests move there too.
 
 The interface is `ProviderKind`, since `Provider` is the provider ID type ([provider.ts](../packages/core/src/providers/provider.ts)). Runtime's constructor builds the provider registry ([runtime.ts](../packages/server/src/runtime.ts)) until the Codex app-server connection the Codex provider shares moves out of Runtime; then the composition root registers the providers.
 

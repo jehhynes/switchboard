@@ -18,3 +18,4 @@ export * from './app-server/threadStop.js';
 export * from './sessions/terminal.js';
 export * from './sessions/console.js';
 export * from './conversation/adapter.js';
+export * from './conversation/titles.js';

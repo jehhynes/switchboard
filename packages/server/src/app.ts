@@ -3,11 +3,12 @@ import { existsSync, mkdirSync, watch, writeFileSync } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
-import { ClaudeConversationAdapter, claudePaths, claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
+import { ClaudeConversationAdapter, claudePaths, ClaudeTitles, claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { builtInSource, reportTools, sessionFolderKey, serverBundlePath, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
 import { providerValues, SESSION_ENDED, sessionViewOf, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import type { LogLevel, CodeHost, FlowEvent, ProviderDeclarations, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
+import type { TitleReader } from '@switchboard/conversation';
 import { Activity } from './activity.js';
 import { DoneSearch } from './read-model/doneSearch.js';
 import { readModel } from './read-model/readModel.js';
@@ -413,8 +414,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       );
     },
     viewSettings: () => viewSettings(),
-    projectsDir: claude.projectsDir,
-    codexHome: runtime.codexHome,
+    titles: new Map<string, TitleReader>([
+      ['claude', new ClaudeTitles({ projectsDir: claude.projectsDir, now: deps.now })],
+      ['codex', runtime.codexTitles],
+    ]),
     input,
     tracked: (session) => runtime.providers.get(session.provider)?.interactiveRefusal() == null,
     now: deps.now,

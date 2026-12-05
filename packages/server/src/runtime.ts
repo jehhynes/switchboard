@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { CLAUDE, claudeProvider, CODE_MODE_IDLE_MS } from '@switchboard/claude';
 import type { ClaudeReportPorts, ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, ResumeLaunch } from '@switchboard/claude';
-import { CODEX, codexProvider, AppServer, AppServerRunner, CodexConversationAdapter, CodexTerminals } from '@switchboard/codex';
+import { CODEX, codexProvider, AppServer, AppServerRunner, CodexConversationAdapter, CodexTerminals, CodexTitles } from '@switchboard/codex';
 import type { CodexConversationDeps, CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, IdentityChange, ObservedSession, Observations, PermissionMode, Session, SessionRunner, SessionState, Source, SourceSettings, StopAction, StopFailure, Store, Ticket, Triage, Worktree } from '@switchboard/core';
@@ -112,7 +112,8 @@ export class Runtime {
   /** The providers a session can run in, by ID, in display order (PRD R22). */
   readonly providers: Registry<ProviderKind> = registry();
   readonly codexAppServer: AppServerRunner;
-  readonly codexHome: string;
+  /** The names Codex gives its threads (architecture.md § Web page, Earlier sessions). */
+  readonly codexTitles: CodexTitles;
   /** Codex's terminal app held per app-server session for the web page's console (architecture.md § Codex runner). */
   readonly codexTerminals: CodexTerminals;
   /** The sources the operator turned on, their polls and their reads. */
@@ -173,7 +174,7 @@ export class Runtime {
 
     const hooks = () => this.config.settings.sessions.installHooks;
     const codex = deps.codex ?? { codexHome: join(deps.home, '.codex'), env: {} };
-    this.codexHome = codex.codexHome;
+    this.codexTitles = new CodexTitles({ codexHome: codex.codexHome });
     const claudePath = () => this.config.settings.sessions.claudePath;
     const nodePath = () => this.config.settings.sessions.nodePath;
     const codexPath = () => this.config.settings.sessions.codexPath;

@@ -4,12 +4,13 @@ import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundDetail, CONVERSATION_RETENTION, sessionViewOf } from '@switchboard/core';
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
-import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, START_PROMPT } from '@switchboard/claude';
+import { BACKGROUND_DETAIL, ClaudeTitles, PERMISSION_PROMPT, projectSlug, START_PROMPT } from '@switchboard/claude';
+import { CodexTitles } from '@switchboard/codex';
 import { HolderClient } from '@switchboard/holder';
 import { Host } from '@switchboard/holder/host';
 import { sessionView, typedText } from '../conversation.js';
 import { Activity } from '../../activity.js';
-import type { ConversationAdapter, ConversationChanged } from '@switchboard/conversation';
+import type { ConversationAdapter, ConversationChanged, TitleReader } from '@switchboard/conversation';
 import type { InputOutcome } from '@switchboard/claude';
 import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
@@ -314,7 +315,10 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       store,
       pageScopes: scopes,
       projectsDir: join(dir, 'projects'),
-      codexHome: join(dir, 'codex'),
+      titles: new Map<string, TitleReader>([
+        ['claude', new ClaudeTitles({ projectsDir: join(dir, 'projects'), now: () => NOW })],
+        ['codex', new CodexTitles({ codexHome: join(dir, 'codex') })],
+      ]),
       claudeConfig: join(dir, '.claude.json'),
       screen: async (session) => held.screen(session),
       input: held,

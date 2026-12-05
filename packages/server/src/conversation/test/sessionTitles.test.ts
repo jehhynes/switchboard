@@ -1,73 +1,47 @@
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import type { Session } from '@switchboard/core';
 import { SessionTitles } from '../sessionTitles.js';
 
-let dir: string;
-let now = 0;
+const session = (id: string, provider: string, nativeSessionId: string) => ({ id, provider, nativeSessionId, retiredIds: [], cwd: 'D:/repo' });
 
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'server-session-titles-'));
-  now = 1_000;
-});
+/** Title readers whose names the test sets, by native session ID, with the sessions each was asked for. */
+function readers() {
+  const names = new Map<string, string>();
+  const asked: string[] = [];
+  const reader = (provider: string) => ({
+    title: (one: Pick<Session, 'nativeSessionId'>) => {
+      asked.push(`${provider} ${one.nativeSessionId}`);
+      return names.get(one.nativeSessionId!) ?? null;
+    },
+  });
 
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
-
-const lines = (...entries: object[]): string => entries.map((entry) => JSON.stringify(entry) + '\n').join('');
-const claude = (id: string, nativeSessionId: string | null, retiredIds: string[] = []) => ({ id, provider: 'claude' as const, nativeSessionId, retiredIds, cwd: 'D:/repo' });
-const codex = (id: string, nativeSessionId: string) => ({ id, provider: 'codex' as const, nativeSessionId, retiredIds: [], cwd: 'D:/repo' });
-const titles = () => new SessionTitles({ projectsDir: join(dir, 'projects'), codexHome: join(dir, 'codex'), now: () => now });
-
-function transcript(id: string, text: string): string {
-  mkdirSync(join(dir, 'projects', 'D--repo'), { recursive: true });
-  const path = join(dir, 'projects', 'D--repo', `${id}.jsonl`);
-
-  writeFileSync(path, text);
-  return path;
+  return { names, asked, readers: new Map([['alpha', reader('alpha')], ['beta', reader('beta')]]) };
 }
 
 describe('the name each CLI gives a session (architecture.md § Web page, Earlier sessions)', () => {
-  it("reads a Claude session's name from its transcript and counts each change of a shown name in version", () => {
-    const path = transcript('n1', lines({ type: 'ai-title', aiTitle: 'First guess' }));
-    const names = titles();
+  it("asks the session's own provider's reader and counts each change of a shown name in version", () => {
+    const r = readers();
+    const titles = new SessionTitles({ readers: r.readers });
 
-    expect(names.title(claude('s1', 'n1'))).toBe('First guess');
-    expect(names.title(claude('s1', 'n1'))).toBe('First guess');
-    expect(names.version).toBe(0);
-    appendFileSync(path, lines({ type: 'custom-title', customTitle: 'Chosen' }));
-    expect(names.title(claude('s1', 'n1'))).toBe('Chosen');
-    expect(names.version).toBe(1);
-    appendFileSync(path, lines({ type: 'custom-title', customTitle: 'Renamed' }));
-    expect(names.title(claude('s1', 'n1'))).toBe('Renamed');
-    expect(names.version).toBe(2);
+    r.names.set('n1', 'First guess');
+    expect(titles.title(session('s1', 'alpha', 'n1'))).toBe('First guess');
+    expect(titles.title(session('s1', 'alpha', 'n1'))).toBe('First guess');
+    expect(titles.version).toBe(0);
+    r.names.set('n1', 'Chosen');
+    expect(titles.title(session('s1', 'alpha', 'n1'))).toBe('Chosen');
+    expect(titles.version).toBe(1);
+    expect(titles.title(session('s2', 'beta', 'n2'))).toBeNull();
+    r.names.set('n2', 'Named');
+    expect(titles.title(session('s2', 'beta', 'n2'))).toBe('Named');
+    expect(titles.version).toBe(2);
+    expect(r.asked).toEqual(['alpha n1', 'alpha n1', 'alpha n1', 'beta n2', 'beta n2']);
   });
 
-  it('forgets old names when a larger file replaces the Codex index', () => {
-    mkdirSync(join(dir, 'codex'));
-    const index = join(dir, 'codex', 'session_index.jsonl');
-    const names = titles();
+  it('gives a session of a provider without a reader no name', () => {
+    const r = readers();
 
-    writeFileSync(index, lines({ id: 't1', thread_name: 'Old', updated_at: '' }));
-    expect(names.title(codex('s1', 't1'))).toBe('Old');
-    writeFileSync(index, lines({ id: 't2', thread_name: 'Another thread with a long name', updated_at: '' }, { id: 't1', thread_name: 'Rewritten', updated_at: '' }));
-    expect(names.title(codex('s1', 't1'))).toBe('Rewritten');
-    writeFileSync(index, lines({ id: 't2', thread_name: 'Another thread with a long name, now longer still', updated_at: '' }));
-    expect(names.title(codex('s1', 't1'))).toBeNull();
-  });
-
-  it('uses the latest name when the Codex index names a thread twice', () => {
-    mkdirSync(join(dir, 'codex'));
-    const index = join(dir, 'codex', 'session_index.jsonl');
-    const names = titles();
-
-    expect(names.title(codex('s1', 't1'))).toBeNull();
-    writeFileSync(index, lines({ id: 't1', thread_name: 'Greet user', updated_at: '' }, { id: 't2', thread_name: 'Other', updated_at: '' }));
-    expect(names.title(codex('s1', 't1'))).toBe('Greet user');
-    appendFileSync(index, lines({ id: 't1', thread_name: 'Renamed thread', updated_at: '' }));
-    expect(names.title(codex('s1', 't1'))).toBe('Renamed thread');
-    expect(names.title(codex('s2', 't2'))).toBe('Other');
-    // Without a Codex home no thread has a name.
-    expect(new SessionTitles({ projectsDir: dir, now: () => now }).title(codex('s1', 't1'))).toBeNull();
+    r.names.set('n1', 'Named');
+    expect(new SessionTitles({ readers: r.readers }).title(session('s1', 'gamma', 'n1'))).toBeNull();
+    expect(r.asked).toEqual([]);
   });
 });
