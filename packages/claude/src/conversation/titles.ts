@@ -1,38 +1,37 @@
-// The name Claude Code gives a session (architecture.md § Web page, Earlier sessions), read from its transcript and cached by file size, so only
-// what was appended since is read and a rename shows on the page's next poll.
-import { jsonObject, readTail } from '@switchboard/conversation';
-import type { Tail } from '@switchboard/conversation';
+// The name Claude Code gives a session (architecture.md § Web page, Earlier sessions), read from its transcript through a cursor the session's
+// other reads also feed, so only what was appended since is read and a rename shows on the page's next poll.
 import type { Session } from '@switchboard/core';
-import { findTranscript } from '../sessions/transcript.js';
+import type { ClaudeTranscripts, TranscriptCursor, TranscriptFile, TranscriptLine } from '../transcript/file.js';
 
 /** How long a Claude session whose transcript was not found waits before it is looked for again. */
 export const TRANSCRIPT_RETRY_MS = 10_000;
 
 /** A Claude transcript's names so far: the latest `custom-title` (from /rename or a launch's --name) and the latest `ai-title`. */
-interface ClaudeTail extends Tail {
+interface Names {
+  file: TranscriptFile;
+  cursor: TranscriptCursor;
   manual: string | null;
   auto: string | null;
 }
 
 export interface ClaudeTitlesDeps {
-  /** Claude's `projects` folder. */
-  projectsDir: string;
+  transcripts: Pick<ClaudeTranscripts, 'file'>;
   now(): number;
 }
 
 /** Each Claude session's name: its transcript's latest `custom-title`, else its latest `ai-title`; null while it has none. */
 export class ClaudeTitles {
-  #tails = new Map<string, ClaudeTail | { missingAt: number }>();
+  #names = new Map<string, Names | { missingAt: number }>();
 
   constructor(private readonly deps: ClaudeTitlesDeps) {}
 
-  /** The newest transcript of the session that has a name: its own, else one it was resumed or forked from. */
+  /** The newest transcript of the session that has a name: its own, else one it was resumed from. */
   title(session: Pick<Session, 'nativeSessionId' | 'retiredIds' | 'cwd'>): string | null {
     const ids = [...(session.nativeSessionId === null ? [] : [session.nativeSessionId]), ...[...session.retiredIds].reverse()];
 
     for (const id of ids) {
-      const tail = this.#tail(id, session.cwd);
-      const title = tail === null ? null : (tail.manual ?? tail.auto);
+      const names = this.#read(id, session.cwd);
+      const title = names === null ? null : (names.manual ?? names.auto);
 
       if (title !== null) {
         return title;
@@ -42,31 +41,47 @@ export class ClaudeTitles {
     return null;
   }
 
-  #tail(nativeId: string, cwd: string): ClaudeTail | null {
-    let tail = this.#tails.get(nativeId);
+  /** The transcript's names after one more bounded batch of it. */
+  #read(nativeId: string, cwd: string): Names | null {
+    let names = this.#names.get(nativeId);
 
-    if (tail === undefined || ('missingAt' in tail && this.deps.now() - tail.missingAt >= TRANSCRIPT_RETRY_MS)) {
-      const found = findTranscript(this.deps.projectsDir, cwd, nativeId);
+    if (names === undefined || ('missingAt' in names && this.deps.now() - names.missingAt >= TRANSCRIPT_RETRY_MS)) {
+      const file = this.deps.transcripts.file(cwd, nativeId);
 
-      tail = found === null ? { missingAt: this.deps.now() } : { path: found.path, offset: 0, size: -1, mtimeMs: -1, manual: null, auto: null };
-      this.#tails.set(nativeId, tail);
+      if (file === null) {
+        names = { missingAt: this.deps.now() };
+      } else {
+        const found: Names = { file, cursor: file.cursor({ at: 0 }, (lines, restarted) => readNames(found, lines, restarted)), manual: null, auto: null };
+
+        names = found;
+      }
+
+      this.#names.set(nativeId, names);
     }
 
-    if ('missingAt' in tail) {
+    if ('missingAt' in names) {
       return null;
     }
 
-    const claude = tail;
+    names.file.readBatch(names.cursor);
 
-    readTail(claude, () => { claude.manual = null; claude.auto = null; }, (line) => {
-      if (!line.includes('-title"')) return;
-      const entry = jsonObject(line);
-      const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null);
+    return names;
+  }
+}
 
-      if (entry?.['type'] === 'custom-title') claude.manual = text(entry['customTitle']) ?? claude.manual;
-      else if (entry?.['type'] === 'ai-title') claude.auto = text(entry['aiTitle']) ?? claude.auto;
-    });
+function readNames(names: Names, lines: readonly TranscriptLine[], restarted: boolean): void {
+  if (restarted) {
+    names.manual = null;
+    names.auto = null;
+  }
 
-    return claude;
+  const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null);
+
+  for (const line of lines) {
+    if (!line.text.includes('-title"')) continue;
+    const entry = line.json;
+
+    if (entry?.['type'] === 'custom-title') names.manual = text(entry['customTitle']) ?? names.manual;
+    else if (entry?.['type'] === 'ai-title') names.auto = text(entry['aiTitle']) ?? names.auto;
   }
 }

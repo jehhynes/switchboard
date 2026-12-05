@@ -1,4 +1,5 @@
-import { readLines, skillListing } from './transcript.js';
+import { skillListing } from './transcript.js';
+import type { TranscriptCursor, TranscriptFile, TranscriptLine } from './file.js';
 import type { SlashCommand } from '@switchboard/protocol';
 
 /**
@@ -12,57 +13,57 @@ export const BUILT_IN_COMMANDS: readonly SlashCommand[] = [
 
 /**
  * A session's slash commands (architecture.md § Slash commands): the built-ins, then the skills its transcript's `skill_listing` attachments name,
- * in their order. The transcript is read on from where the last call stopped, and from its start when the session's transcript file changes.
+ * in their order. The transcript is read from its start, through a cursor the session's other reads also feed, and again from its start when
+ * the session's transcript file changes or is replaced.
  */
 export class SessionCommands {
-  #path: string | null = null;
-  #offset = 0;
+  #file: TranscriptFile | null = null;
+  #cursor: TranscriptCursor | null = null;
   readonly #skills = new Map<string, string>();
 
-  /** `readBytes`: the most one transcript read holds at once; `READ_LINES_BYTES` by default. */
-  constructor(private readonly readBytes?: number) {}
-
-  list(path: string | null): SlashCommand[] {
-    if (path !== this.#path) {
-      this.#path = path;
-      this.#offset = 0;
-      this.#skills.clear();
+  /** The commands, after the transcript is read to its end in bounded batches. */
+  async list(file: TranscriptFile | null): Promise<SlashCommand[]> {
+    if (file !== this.#file) {
+      this.close();
+      this.#file = file;
+      this.#cursor = file?.cursor({ at: 0 }, (lines, restarted) => this.#read(lines, restarted)) ?? null;
     }
 
-    // Read to the transcript's end, a bounded segment at a time (mechanics M165).
-    while (path !== null) {
-      const read = readLines(path, this.#offset, this.readBytes);
-
-      if (read === null || (read.lines.length === 0 && read.offset === this.#offset)) {
-        break;
-      }
-
-      // A shorter file than the one read so far is read again from its start.
-      if (read.offset < this.#offset) {
-        this.#skills.clear();
-      }
-
-      this.#offset = read.offset;
-
-      for (const line of read.lines) {
-        const listing = skillListing(line);
-
-        if (listing === null) {
-          continue;
-        }
-
-        if (listing.initial) {
-          this.#skills.clear();
-        }
-
-        for (const skill of listing.skills) {
-          this.#skills.set(skill.name, skill.description);
-        }
-      }
+    if (this.#cursor !== null) {
+      await file!.read(this.#cursor);
     }
 
     const builtIn = new Set(BUILT_IN_COMMANDS.map((command) => command.name));
 
     return [...BUILT_IN_COMMANDS, ...[...this.#skills].filter(([name]) => !builtIn.has(name)).map(([name, description]) => ({ name, description }))];
+  }
+
+  close(): void {
+    this.#cursor?.close();
+    this.#cursor = null;
+    this.#file = null;
+    this.#skills.clear();
+  }
+
+  #read(lines: readonly TranscriptLine[], restarted: boolean): void {
+    if (restarted) {
+      this.#skills.clear();
+    }
+
+    for (const line of lines) {
+      const listing = skillListing(line);
+
+      if (listing === null) {
+        continue;
+      }
+
+      if (listing.initial) {
+        this.#skills.clear();
+      }
+
+      for (const skill of listing.skills) {
+        this.#skills.set(skill.name, skill.description);
+      }
+    }
   }
 }

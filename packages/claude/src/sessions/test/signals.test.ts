@@ -7,6 +7,7 @@ import { MESSAGES } from '@switchboard/core';
 import { ClaudeSignals, LIMIT_READ_MS } from '../signals.js';
 import type { ClaudeSignalPorts } from '../signals.js';
 import { projectSlug } from '../transcript.js';
+import { ClaudeTranscripts } from '../../transcript/file.js';
 import { heldRecord } from '../record.js';
 
 const NOW = 1_800_000_000_000;
@@ -47,7 +48,7 @@ function signals(sessions: Session[], markers: { held?: Record<string, MarkerRea
     session: (id) => sessions.find((one) => one.id === id) ?? null,
     held: { markers: vi.fn((asked: Session[]) => new Map(Object.entries(markers.held ?? {}).filter(([id]) => asked.some((one) => one.nativeSessionId === id)))), observe: vi.fn(reads.held ?? running) },
     repeated: { warn: (_key, line) => warnings.push(line), recovered: () => {} },
-    projects,
+    transcripts: new ClaudeTranscripts(projects),
     readRoster: vi.fn(async () => {}),
     onHolderGone: (listener) => gone.push(listener),
     screen: () => screen(),

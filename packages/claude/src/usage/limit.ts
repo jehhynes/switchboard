@@ -1,5 +1,5 @@
-import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 import type { LimitReading } from '@switchboard/core';
+import type { TranscriptFile } from '../transcript/file.js';
 
 /** How much of a transcript's end is read for the current turn's limit lines (mechanics M100). */
 const TAIL_BYTES = 512 * 1024;
@@ -200,34 +200,7 @@ export function limitFromTranscript(lines: Line[], now: number): LimitReading | 
   return { ...reading, cli, ...(reading.resetsAt === null && waitAt !== null ? { resetsAt: waitAt, exact: false } : {}) };
 }
 
-/** Reads the end of the transcript at `path` and its current turn's limit, or null when there is none or the file cannot be read. */
-export function readTranscriptLimit(path: string, now: number): LimitReading | null {
-  let fd: number | null = null;
-
-  try {
-    fd = openSync(path, 'r');
-
-    const size = fstatSync(fd).size;
-    const length = Math.min(size, TAIL_BYTES);
-    const buffer = Buffer.alloc(length);
-
-    readSync(fd, buffer, 0, length, size - length);
-
-    const text = buffer.toString('utf8');
-    const lines = (length < size ? text.slice(text.indexOf('\n') + 1) : text).split('\n').flatMap((line) => {
-      try {
-        return line.trim() === '' ? [] : [record(JSON.parse(line))];
-      } catch {
-        return [];
-      }
-    });
-
-    return limitFromTranscript(lines, now);
-  } catch {
-    return null;
-  } finally {
-    if (fd !== null) {
-      closeSync(fd);
-    }
-  }
+/** Reads the end of the transcript and its current turn's limit, or null when there is none or the file cannot be read. */
+export function readTranscriptLimit(file: TranscriptFile, now: number): LimitReading | null {
+  return limitFromTranscript(file.tail(TAIL_BYTES).flatMap((line) => (line.json === null ? [] : [line.json])), now);
 }

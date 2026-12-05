@@ -8,14 +8,13 @@ import { drawnKeysOf, keyOf } from './replyMatching.js';
 import { ScreenReader } from '../terminal/screenReader.js';
 import { pasteText } from '../terminal/input.js';
 import type { ScreenRead } from '../terminal/screen.js';
-import { imageLines, imagePasted, parseLine, readHead, readLines, readLinesBefore, transcriptEnd } from '../transcript/transcript.js';
+import { imageLines, imagePasted, parseLine } from '../transcript/transcript.js';
 import type { TranscriptEntry } from '../transcript/transcript.js';
+import type { TranscriptCursor, TranscriptFile, TranscriptLine } from '../transcript/file.js';
 
-/** What a Code Mode session's conversation reaches: the log's deps, how long a screen copy is held, and how much one transcript read holds. */
+/** What a Code Mode session's conversation reaches: the log's deps and how long a screen copy is held. */
 export interface SessionConversationDeps extends ConversationDeps {
   hold?: HoldOptions;
-  /** The most one transcript read holds at once; `READ_LINES_BYTES` by default. */
-  readBytes?: number;
 }
 
 /** After a resize, the screen is read again only after this long, and then whatever it shows counts as read (claude-collab findings). */
@@ -98,7 +97,10 @@ export class SessionConversation extends ConversationLog {
   #screenSize: string | null = null;
   #resizedAt: number | null = null;
   readonly #seen = new Set<string>();
-  readonly #readBytes: number | undefined;
+  /** The transcript file the conversation reads, its cursor there, and the checkpoint past what it read. */
+  #file: TranscriptFile | null = null;
+  #cursor: TranscriptCursor | null = null;
+  #checkpoint: TranscriptCheckpoint | null = null;
 
   constructor(
     sessionId: string,
@@ -106,7 +108,6 @@ export class SessionConversation extends ConversationLog {
     deps: SessionConversationDeps,
   ) {
     super(sessionId, workItemId, deps);
-    this.#readBytes = deps.readBytes;
     this.#hold = new ScreenHold((text, at, aside, via, replaces) => this.publish(text, at, aside, via, replaces), deps.hold);
     this.#reader = new ScreenReader((text, aside, replaces) => this.#hold.screen(text, aside, replaces), deps.now);
 
@@ -135,16 +136,25 @@ export class SessionConversation extends ConversationLog {
     }
   }
 
-  /** Reads what the transcript added since the checkpoint, following the session to a new transcript file. */
-  readTranscript(path: string | null): void {
-    if (path === null) {
-      return;
+  /**
+   * Reads the session's transcript from `file` on, from the stored checkpoint, following the session to a new transcript file; the file's reads
+   * then feed the conversation. Returns the cursor, or null while the session has no transcript.
+   */
+  follow(file: TranscriptFile | null): TranscriptCursor | null {
+    if (file === null) {
+      return null;
     }
+
+    if (file === this.#file) {
+      return this.#cursor;
+    }
+
+    this.#cursor?.close();
 
     let checkpoint = this.deps.store.checkpoint(this.sessionId);
 
-    if (checkpoint === null || !sameFile(checkpoint.transcript, path)) {
-      checkpoint = this.#switchTo(path, checkpoint);
+    if (checkpoint === null || !sameFile(checkpoint.transcript, file.path)) {
+      checkpoint = this.#switchTo(file, checkpoint);
     }
 
     // After a server restart, the lines read before it rebuild the index `#answered` follows.
@@ -152,30 +162,43 @@ export class SessionConversation extends ConversationLog {
       this.#indexed = true;
 
       if (checkpoint.offset > 0) {
-        for (const line of readLinesBefore(path, checkpoint.offset, INDEX_TAIL_BYTES)) {
+        for (const line of file.lines(checkpoint.offset - INDEX_TAIL_BYTES, checkpoint.offset)) {
           this.#index(parseLine(line));
         }
       }
     }
 
-    // Each segment is bounded, so a transcript far behind is read to its end in pieces rather than in one string (mechanics M165).
-    for (let next: TranscriptCheckpoint | null = checkpoint; next !== null; ) {
-      next = this.#readSegment(path, next);
-    }
+    this.#file = file;
+    this.#checkpoint = checkpoint;
+    this.#cursor = file.cursor({ at: checkpoint.offset }, (lines, _restarted, offset) => this.#import(lines, offset));
+
+    return this.#cursor;
   }
 
-  /** Reads and imports one segment of the lines after the checkpoint and returns the checkpoint past them, or null once nothing was read. */
-  #readSegment(path: string, checkpoint: TranscriptCheckpoint): TranscriptCheckpoint | null {
-    const read = readLines(path, checkpoint.offset, this.#readBytes);
+  /**
+   * Follows `file` and reads one bounded batch of what the transcript added, for the conversation and the `also` cursors of the same file, which
+   * share the batch's decode; returns whether more may be left for any of them.
+   */
+  readTranscript(file: TranscriptFile | null, also: readonly TranscriptCursor[] = []): boolean {
+    const cursor = this.follow(file);
 
-    if (read === null || (read.lines.length === 0 && read.offset === checkpoint.offset)) {
-      return null;
-    }
+    return file !== null && file.readBatch(cursor === null ? also : [cursor, ...also]);
+  }
 
+  /** Stops reading the transcript. */
+  close(): void {
+    this.#cursor?.close();
+    this.#cursor = null;
+    this.#file = null;
+  }
+
+  /** Imports a batch of the transcript's lines and stores the checkpoint past them. */
+  #import(lines: readonly TranscriptLine[], offset: number): void {
+    const checkpoint = this.#checkpoint!;
     let { lastUuid, lastAt } = checkpoint;
 
     // Line order is the conversation's order; the lines' timestamps are not in order (claude-collab findings 2026-11-19).
-    for (const line of read.lines) {
+    for (const line of lines) {
       const parsed = parseLine(line);
       const { entry, assistantAt, uuid, parent, at, received } = parsed;
 
@@ -190,23 +213,26 @@ export class SessionConversation extends ConversationLog {
 
       // An entry is read once, also across a restart and a transcript replaced by a shorter copy.
       if (entry !== null && (entry.uuid === null || (!this.#seen.has(entry.uuid) && !this.deps.store.hasTranscriptEntry(this.sessionId, entry.uuid)))) {
+        this.answers = entry.kind === 'reply' ? this.#answered(parent) : null;
+        try {
+          this.#entry(entry);
+        } finally {
+          this.answers = null;
+        }
+
+        // Seen once stored, so an entry a failed store write left out is read again.
         if (entry.uuid !== null) {
           this.#seen.add(entry.uuid);
         }
-
-        this.answers = entry.kind === 'reply' ? this.#answered(parent) : null;
-        this.#entry(entry);
-        this.answers = null;
       } else if (entry === null && received !== null) {
         this.#withdrawSent(received);
       }
     }
 
-    const next = { sessionId: this.sessionId, transcript: path, offset: read.offset, lastUuid, lastAt };
+    const next = { sessionId: this.sessionId, transcript: checkpoint.transcript, offset, lastUuid, lastAt };
 
     this.deps.store.setCheckpoint(next);
-
-    return next;
+    this.#checkpoint = next;
   }
 
   /**
@@ -214,13 +240,14 @@ export class SessionConversation extends ConversationLog {
    * `/resume` its entries are history copied from another conversation, older than the last entry read, so the reader starts at its end and the
    * view says the conversation continued from another session.
    */
-  #switchTo(path: string, previous: TranscriptCheckpoint | null): TranscriptCheckpoint {
+  #switchTo(file: TranscriptFile, previous: TranscriptCheckpoint | null): TranscriptCheckpoint {
+    const { path } = file;
     let offset = 0;
 
     if (previous !== null) {
       // Copied history comes first in the new file; a first line longer than the part read is copied history too, as a new file starts small.
-      const head = readHead(path, COPIED_HEAD_BYTES);
-      const copied = (head.length === 0 && transcriptEnd(path) > 0) || head.some((line) => {
+      const head = file.lines(0, COPIED_HEAD_BYTES);
+      const copied = (head.length === 0 && file.end() > 0) || head.some((line) => {
         const { at } = parseLine(line);
 
         return at !== null && previous.lastAt !== null && at < previous.lastAt;
@@ -241,7 +268,7 @@ export class SessionConversation extends ConversationLog {
       }
 
       if (copied) {
-        offset = transcriptEnd(path);
+        offset = file.end();
         this.note('Continued from an earlier session.');
       }
 
@@ -254,7 +281,7 @@ export class SessionConversation extends ConversationLog {
     this.#indexed = true;
 
     if (offset > 0) {
-      for (const line of readLinesBefore(path, offset, INDEX_TAIL_BYTES)) {
+      for (const line of file.lines(offset - INDEX_TAIL_BYTES, offset)) {
         this.#index(parseLine(line));
       }
     }

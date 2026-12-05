@@ -1,6 +1,6 @@
-import { closeSync, openSync, readSync, statSync } from 'node:fs';
 import { stripMessageTags } from '@switchboard/conversation';
 import type { SlashCommand } from '@switchboard/protocol';
+import type { TranscriptLine } from './file.js';
 
 /**
  * One transcript entry the conversation shows: a reply Claude wrote, a message Claude received, or a message the operator sent while Claude was
@@ -114,17 +114,11 @@ export function typedText(text: string): string {
  * findings 2026-11-17). `assistantAt` is set for every assistant line, which a screen copy's withdrawal needs. `received` is the text of any
  * user line or queued command, shown or not, so a sent message Claude received as something else is withdrawn.
  */
-export function parseLine(line: string): { entry: TranscriptEntry | null; assistantAt: number | null; uuid: string | null; parent: string | null; at: number | null; received: string | null } {
-  let raw: unknown;
+export function parseLine(line: TranscriptLine): { entry: TranscriptEntry | null; assistantAt: number | null; uuid: string | null; parent: string | null; at: number | null; received: string | null } {
+  const raw = line.json;
   const none = { entry: null, assistantAt: null, uuid: null, parent: null, at: null, received: null };
 
-  try {
-    raw = JSON.parse(line);
-  } catch {
-    return none;
-  }
-
-  if (!isObject(raw)) {
+  if (raw === null) {
     return none;
   }
 
@@ -203,149 +197,6 @@ export function parseLine(line: string): { entry: TranscriptEntry | null; assist
   return { ...none, ...line_, at };
 }
 
-/** The most `readLines` reads at once, unless a single line is longer; callers read segment after segment to the end of the file. */
-export const READ_LINES_BYTES = 8 * 1024 * 1024;
-
-/**
- * Reads the complete lines appended to a transcript since `offset`, up to about `most` bytes of them, so a transcript of hundreds of megabytes
- * is read over several calls rather than into one buffer and one string, which V8 refuses past about 512 MB (mechanics M165). A line longer
- * than `most` is read whole. A line still being written waits for its newline.
- */
-export function readLines(path: string, offset: number, most = READ_LINES_BYTES): { lines: string[]; offset: number } | null {
-  let size: number;
-
-  try {
-    size = statSync(path).size;
-  } catch {
-    return null;
-  }
-
-  // The file was replaced by a shorter one; read it again from the start.
-  const from = size < offset ? 0 : offset;
-
-  if (size === from) {
-    return { lines: [], offset: from };
-  }
-
-  const fd = openSync(path, 'r');
-  let buffer: Buffer;
-  let end: number;
-
-  try {
-    // A window with no line end, short of the file's end, holds part of one long line: read a window twice as long.
-    for (let length = Math.min(size - from, most); ; length = Math.min(size - from, length * 2)) {
-      buffer = Buffer.alloc(length);
-      let read = 0;
-
-      while (read < length) {
-        const count = readSync(fd, buffer, read, length - read, from + read);
-
-        if (count === 0) break;
-        read += count;
-      }
-
-      buffer = buffer.subarray(0, read);
-      end = buffer.lastIndexOf(10);
-
-      if (end !== -1 || read < length || from + length >= size) break;
-    }
-  } finally {
-    closeSync(fd);
-  }
-
-  if (end === -1) {
-    return { lines: [], offset: from };
-  }
-
-  return { lines: buffer.subarray(0, end).toString('utf8').split('\n').filter((line) => line.trim() !== ''), offset: from + end + 1 };
-}
-
-/**
- * The complete lines of a transcript that end at or before `offset` and start no more than `bytes` before it; a line cut by that window is left
- * out. Empty when the transcript cannot be read.
- */
-export function readLinesBefore(path: string, offset: number, bytes: number): string[] {
-  const end = Math.min(offset, sizeOf(path) ?? 0);
-  const from = Math.max(0, end - bytes);
-
-  if (end <= from) {
-    return [];
-  }
-
-  const buffer = readBytes(path, from, end - from);
-  // A piece after the last line end is a line still being written, or one `offset` cuts.
-  const lines = buffer.subarray(0, buffer.lastIndexOf(10) + 1).toString('utf8').split('\n');
-
-  // The window's first piece starts inside a line, unless the window starts the file or a line.
-  if (from > 0 && readBytes(path, from - 1, 1)[0] !== 10) {
-    lines.shift();
-  }
-
-  return lines.filter((line) => line.trim() !== '');
-}
-
-/** The complete lines among a transcript's first `bytes`, or none when it cannot be read. */
-export function readHead(path: string, bytes: number): string[] {
-  const size = sizeOf(path) ?? 0;
-  const buffer = readBytes(path, 0, Math.min(size, bytes));
-  const end = buffer.lastIndexOf(10);
-
-  return end === -1 ? [] : buffer.subarray(0, end).toString('utf8').split('\n').filter((line) => line.trim() !== '');
-}
-
-/** The offset just past a transcript's last complete line: where a reader that skips everything written so far starts. 0 when it has none. */
-export function transcriptEnd(path: string): number {
-  const size = sizeOf(path) ?? 0;
-
-  for (let end = size; end > 0; ) {
-    const from = Math.max(0, end - TAIL_CHUNK_BYTES);
-    const at = readBytes(path, from, end - from).lastIndexOf(10);
-
-    if (at !== -1) {
-      return from + at + 1;
-    }
-
-    end = from;
-  }
-
-  return 0;
-}
-
-/** How much of a transcript's end `transcriptEnd` reads at a time, looking for its last line end. */
-const TAIL_CHUNK_BYTES = 64 * 1024;
-
-function sizeOf(path: string): number | null {
-  try {
-    return statSync(path).size;
-  } catch {
-    return null;
-  }
-}
-
-/** `length` bytes of a file from `from`, or none when it cannot be read. */
-function readBytes(path: string, from: number, length: number): Buffer {
-  if (length <= 0) {
-    return Buffer.alloc(0);
-  }
-
-  let fd: number;
-
-  try {
-    fd = openSync(path, 'r');
-  } catch {
-    return Buffer.alloc(0);
-  }
-
-  try {
-    const buffer = Buffer.alloc(length);
-    const read = readSync(fd, buffer, 0, length, from);
-
-    return buffer.subarray(0, read);
-  } finally {
-    closeSync(fd);
-  }
-}
-
 /** The longest skill description the command list keeps. */
 const DESCRIPTION_CHARS = 300;
 
@@ -353,20 +204,14 @@ const DESCRIPTION_CHARS = 300;
  * The skills a `skill_listing` attachment line names, each with its description from the listing's `- name: description` lines, and whether the
  * listing is the whole list (`isInitial`) or adds to and updates the one before (mechanics M88); null for any other line.
  */
-export function skillListing(line: string): { initial: boolean; skills: SlashCommand[] } | null {
-  if (!line.includes('"skill_listing"')) {
+export function skillListing(line: TranscriptLine): { initial: boolean; skills: SlashCommand[] } | null {
+  if (!line.text.includes('"skill_listing"')) {
     return null;
   }
 
-  let raw: unknown;
+  const raw = line.json;
 
-  try {
-    raw = JSON.parse(line);
-  } catch {
-    return null;
-  }
-
-  if (!isObject(raw) || raw['type'] !== 'attachment' || !isObject(raw['attachment']) || raw['attachment']['type'] !== 'skill_listing') {
+  if (raw === null || raw['type'] !== 'attachment' || !isObject(raw['attachment']) || raw['attachment']['type'] !== 'skill_listing') {
     return null;
   }
 

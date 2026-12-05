@@ -1,9 +1,8 @@
-import { statSync } from 'node:fs';
 import { MESSAGES, observeRunners, QUESTION_CARD, waitsOnLimit } from '@switchboard/core';
 import type { FlowEvent, LimitReading, ObservedSession, Observations, RepeatedLog, Session, SessionRunner } from '@switchboard/core';
 import { markerPass } from '../hooks/install.js';
 import { readTranscriptLimit } from '../usage/limit.js';
-import { findTranscript } from './transcript.js';
+import type { ClaudeTranscripts } from '../transcript/file.js';
 import { isHeld } from './record.js';
 
 /** How long after a turn end each marker read still reads the transcript for a limit written after the turn's Stop (mechanics M100). */
@@ -19,8 +18,8 @@ export interface ClaudeSignalPorts {
   held: Pick<SessionRunner, 'markers' | 'observe'>;
   /** Warns once of a read that keeps failing, and says when it works again. */
   repeated: Pick<RepeatedLog, 'warn' | 'recovered'>;
-  /** Claude's projects folder, which holds the transcripts. */
-  projects: string;
+  /** Claude's transcripts. */
+  transcripts: Pick<ClaudeTranscripts, 'file'>;
   /** Reads every session's state again; only it can decide a session whose process may have ended or taken a new ID. */
   readRoster(): Promise<void>;
   /** Calls `listener` when no terminal holder holds the lock any more, as a lookup before a start finds. */
@@ -154,19 +153,13 @@ export class ClaudeSignals {
       return null;
     }
 
-    const found = findTranscript(this.ports.projects, session.cwd, session.nativeSessionId);
+    const file = this.ports.transcripts.file(session.cwd, session.nativeSessionId);
 
-    if (found === null) {
+    if (file === null) {
       return null;
     }
 
-    let key: string;
-
-    try {
-      key = `${found.path} ${statSync(found.path).size}`;
-    } catch {
-      return null;
-    }
+    const key = `${file.path} ${file.size()}`;
 
     if (!always && this.#limitReads.get(session.id) === key) {
       return null;
@@ -174,7 +167,7 @@ export class ClaudeSignals {
 
     this.#limitReads.set(session.id, key);
 
-    return readTranscriptLimit(found.path, this.ports.now());
+    return readTranscriptLimit(file, this.ports.now());
   }
 
   /** A limit line written after a turn end's marker, such as Claude Code's own wait just after its Stop, or a new reset time (mechanics M100). */

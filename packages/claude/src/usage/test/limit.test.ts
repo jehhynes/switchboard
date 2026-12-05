@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { limitFromTranscript, readTranscriptLimit, resetFromText } from '../limit.js';
+import { TranscriptFile } from '../../transcript/file.js';
 
 // 2026-11-20 12:34 PM in New York (UTC-5).
 const NOW = Date.UTC(2026, 10, 20, 17, 34, 30);
@@ -114,7 +115,7 @@ describe('readTranscriptLimit', () => {
     const path = join(dir, 'session.jsonl');
 
     writeFileSync(path, [JSON.stringify({ type: 'user', message: { content: 'x'.repeat(600_000) } }), JSON.stringify(prompt), 'not json', JSON.stringify(usage), ''].join('\n'));
-    expect(readTranscriptLimit(path, NOW)).toMatchObject({ resetsAt: RESET });
-    expect(readTranscriptLimit(join(dir, 'missing.jsonl'), NOW)).toBeNull();
+    expect(readTranscriptLimit(new TranscriptFile(path), NOW)).toMatchObject({ resetsAt: RESET });
+    expect(readTranscriptLimit(new TranscriptFile(join(dir, 'missing.jsonl')), NOW)).toBeNull();
   });
 });

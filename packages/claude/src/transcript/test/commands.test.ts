@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BUILT_IN_COMMANDS, SessionCommands } from '../commands.js';
-import { skillListing } from '../transcript.js';
+import { skillListing as listingOf } from '../transcript.js';
+import { TranscriptFile, TranscriptLine } from '../file.js';
+
+const skillListing = (text: string) => listingOf(new TranscriptLine(text));
 
 let dir: string;
 
@@ -52,36 +55,52 @@ describe('skillListing', () => {
 });
 
 describe('SessionCommands', () => {
-  it('lists the built-ins, then the skills of the whole listing and its later additions, reading only what was added since', () => {
+  const files = new Map<string, TranscriptFile>();
+  const fileOf = (path: string): TranscriptFile => files.get(path) ?? files.set(path, new TranscriptFile(path)).get(path)!;
+
+  beforeEach(() => files.clear());
+
+  it('lists the built-ins, then the skills of the whole listing and its later additions, reading only what was added since', async () => {
     const path = join(dir, 'a.jsonl');
     const commands = new SessionCommands();
 
     writeFileSync(path, '');
-    expect(commands.list(path)).toEqual(BUILT_IN_COMMANDS);
+    expect(await commands.list(fileOf(path))).toEqual(BUILT_IN_COMMANDS);
     expect(BUILT_IN_COMMANDS.map((command) => command.name)).toEqual(['clear', 'compact']);
 
     appendFileSync(path, `${listing(true, [['hello7', 'Say hello seven'], ['init', 'Initialize a new CLAUDE.md file']])}\n`);
-    expect(commands.list(path).map((command) => command.name)).toEqual(['clear', 'compact', 'hello7', 'init']);
+    expect((await commands.list(fileOf(path))).map((command) => command.name)).toEqual(['clear', 'compact', 'hello7', 'init']);
 
     // An addition updates a description in place and adds a skill at the end; a line still being written waits.
     appendFileSync(path, `${listing(false, [['hello7', 'Say hello, seven'], ['demo-video', 'Record a video']])}\n${listing(true, [['only', 'x']]).slice(0, 40)}`);
-    expect(commands.list(path)).toEqual([...BUILT_IN_COMMANDS, { name: 'hello7', description: 'Say hello, seven' }, { name: 'init', description: 'Initialize a new CLAUDE.md file' }, { name: 'demo-video', description: 'Record a video' }]);
+    expect(await commands.list(fileOf(path))).toEqual([...BUILT_IN_COMMANDS, { name: 'hello7', description: 'Say hello, seven' }, { name: 'init', description: 'Initialize a new CLAUDE.md file' }, { name: 'demo-video', description: 'Record a video' }]);
 
     // A new whole listing replaces the skills, and a built-in named as a skill is listed once.
     appendFileSync(path, `\n${listing(true, [['compact', 'Skill named as a built-in'], ['sb-plan', 'Plan']])}\n`);
-    expect(commands.list(path).map((command) => command.name)).toEqual(['clear', 'compact', 'sb-plan']);
+    expect((await commands.list(fileOf(path))).map((command) => command.name)).toEqual(['clear', 'compact', 'sb-plan']);
   });
 
-  it('starts over for another transcript file, as after /clear, and lists only the built-ins without one', () => {
+  it('starts over for another transcript file, as after /clear, and lists only the built-ins without one', async () => {
     const first = join(dir, 'a.jsonl');
     const second = join(dir, 'b.jsonl');
     const commands = new SessionCommands();
 
     writeFileSync(first, `${listing(true, [['hello7', 'Say hello seven']])}\n`);
     writeFileSync(second, '{"type":"user"}\n');
-    expect(commands.list(first).map((command) => command.name)).toEqual(['clear', 'compact', 'hello7']);
-    expect(commands.list(second).map((command) => command.name)).toEqual(['clear', 'compact']);
-    expect(commands.list(null).map((command) => command.name)).toEqual(['clear', 'compact']);
-    expect(commands.list(join(dir, 'missing.jsonl')).map((command) => command.name)).toEqual(['clear', 'compact']);
+    expect((await commands.list(fileOf(first))).map((command) => command.name)).toEqual(['clear', 'compact', 'hello7']);
+    expect((await commands.list(fileOf(second))).map((command) => command.name)).toEqual(['clear', 'compact']);
+    expect((await commands.list(null)).map((command) => command.name)).toEqual(['clear', 'compact']);
+    expect((await commands.list(fileOf(join(dir, 'missing.jsonl')))).map((command) => command.name)).toEqual(['clear', 'compact']);
+  });
+
+  it('drops the skills read before when the transcript is replaced by a shorter copy, and reads the copy from its start', async () => {
+    const path = join(dir, 'a.jsonl');
+    const commands = new SessionCommands();
+
+    writeFileSync(path, `${listing(true, [['hello7', 'Say hello seven'], ['init', 'Initialize']])}\n`);
+    expect((await commands.list(fileOf(path))).map((command) => command.name)).toEqual(['clear', 'compact', 'hello7', 'init']);
+
+    writeFileSync(path, `${listing(false, [['demo', 'Demo']])}\n`);
+    expect((await commands.list(fileOf(path))).map((command) => command.name)).toEqual(['clear', 'compact', 'demo']);
   });
 });

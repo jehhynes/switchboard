@@ -9,10 +9,10 @@ import { NotWritten, TYPING_PAUSE_MS } from '@switchboard/conversation';
  * once the transcript has it. A message the transcript does not confirm is settled from the screen: still in the input box, it is cleared from
  * there and not sent; gone from it, it was sent.
  */
-import { closeSync, fstatSync, openSync, readSync, statSync } from 'node:fs';
 import headless from '@xterm/headless';
 import type { Line } from './screenReader.js';
 import { imagePasted, typedText, unwrapPasted } from '../transcript/transcript.js';
+import type { TranscriptCursor, TranscriptFile, TranscriptLine } from '../transcript/file.js';
 
 /** Gap between a paste and its Enter; an Enter too soon after a paste can be dropped, and is retried. */
 export const PASTE_SETTLE_MS = 60;
@@ -162,21 +162,19 @@ export function leftOfMessage(draft: string, pasted: string): boolean {
  * Claude Code writes for a message typed while it works, before it takes it. A paste of several lines is recorded inside `pasted_content` tags. Claude Code saves a message as it takes it, before it redraws, so
  * this confirms a message even while the screen lags. The caller bounds `lines`: the transcript's tail, or what it added since the paste.
  */
-export function sentInTranscript(lines: string[], text: string, since: number): boolean {
+export function sentInTranscript(lines: readonly TranscriptLine[], text: string, since: number): boolean {
   const want = text.trim();
 
   for (let index = lines.length - 1; index >= 0; index--) {
     const line = lines[index]!;
 
-    if (!line.includes('"user"') && !line.includes('"queue-operation"')) {
+    if (!line.text.includes('"user"') && !line.text.includes('"queue-operation"')) {
       continue;
     }
 
-    let entry: { type?: unknown; operation?: unknown; content?: unknown; isSidechain?: unknown; isMeta?: unknown; origin?: { kind?: unknown }; timestamp?: unknown; message?: { content?: unknown } };
+    const entry = line.json as { type?: unknown; operation?: unknown; content?: unknown; isSidechain?: unknown; isMeta?: unknown; origin?: { kind?: unknown }; timestamp?: unknown; message?: { content?: unknown } } | null;
 
-    try {
-      entry = JSON.parse(line) as typeof entry;
-    } catch {
+    if (entry === null) {
       continue;
     }
 
@@ -211,102 +209,47 @@ export function sentInTranscript(lines: string[], text: string, since: number): 
   return false;
 }
 
-/** The end of a transcript as lines, or none when it cannot be read. */
-export function transcriptTail(path: string): string[] {
-  let fd: number;
-
-  try {
-    fd = openSync(path, 'r');
-  } catch {
-    return [];
-  }
-
-  try {
-    const size = fstatSync(fd).size;
-    const length = Math.min(size, TRANSCRIPT_TAIL_BYTES);
-    const buffer = Buffer.alloc(length);
-
-    readSync(fd, buffer, 0, length, size - length);
-
-    return buffer.toString('utf8').split('\n');
-  } finally {
-    closeSync(fd);
-  }
-}
-
 /**
  * Reads a transcript forward from where it ended when a message was pasted, only what was added since the last read, for the message's line. Claude
  * Code can write more than `TRANSCRIPT_TAIL_BYTES` just after a message's line, such as the API request it makes for it, so the tail alone can miss
  * the line. A new transcript file, as after `/clear`, is read from its start.
  */
 export class TranscriptWatch {
-  #path: string | null;
-  #offset: number;
+  #file: TranscriptFile | null;
+  #cursor: TranscriptCursor | null = null;
   #found = false;
 
-  constructor(path: string | null) {
-    this.#path = path;
-    this.#offset = path === null ? 0 : sizeOf(path);
+  constructor(file: TranscriptFile | null, private readonly text: string, private readonly since: number) {
+    this.#file = file;
+    this.#cursor = file === null ? null : this.#follow(file, file.size());
   }
 
-  /** Whether the transcript at `path` now has `text` as a message written at or after `since`, as `sentInTranscript` reads it. */
-  sent(path: string | null, text: string, since: number): boolean {
-    if (this.#found || path === null) {
+  /** Whether the transcript `file` now has the message written at or after `since`, as `sentInTranscript` reads it. */
+  sent(file: TranscriptFile | null): boolean {
+    if (this.#found || file === null) {
       return this.#found;
     }
 
-    if (path !== this.#path) {
-      this.#path = path;
-      this.#offset = 0;
+    if (file !== this.#file) {
+      this.close();
+      this.#file = file;
+      this.#cursor = this.#follow(file, 0);
     }
 
-    const size = sizeOf(path);
-
-    // Replaced by a shorter copy: read again from its start.
-    if (size < this.#offset) {
-      this.#offset = 0;
-    }
-
-    if (size === this.#offset) {
-      return false;
-    }
-
-    let fd: number;
-
-    try {
-      fd = openSync(path, 'r');
-    } catch {
-      return false;
-    }
-
-    let buffer: Buffer;
-
-    try {
-      buffer = Buffer.alloc(size - this.#offset);
-      buffer = buffer.subarray(0, readSync(fd, buffer, 0, buffer.length, this.#offset));
-    } finally {
-      closeSync(fd);
-    }
-
-    // A line still being written waits for its newline.
-    const end = buffer.lastIndexOf(10);
-
-    if (end === -1) {
-      return false;
-    }
-
-    this.#offset += end + 1;
-    this.#found = sentInTranscript(buffer.subarray(0, end).toString('utf8').split('\n'), text, since);
+    file.readBatch(this.#cursor!);
 
     return this.#found;
   }
-}
 
-function sizeOf(path: string): number {
-  try {
-    return statSync(path).size;
-  } catch {
-    return 0;
+  close(): void {
+    this.#cursor?.close();
+    this.#cursor = null;
+  }
+
+  #follow(file: TranscriptFile, at: number): TranscriptCursor {
+    return file.cursor({ at }, (lines) => {
+      this.#found ||= sentInTranscript(lines, this.text, this.since);
+    });
   }
 }
 
@@ -530,7 +473,7 @@ export interface SessionInputDeps {
   /** Types into the session through the holder; resolves the revision after the write. Rejects with `NotWritten` when nothing was written. */
   write(data: string): Promise<{ rev: number }>;
   /** The session's transcript file now, or null while it has none. */
-  transcriptPath(): string | null;
+  transcript(): TranscriptFile | null;
   /** Why the message can no longer go to the session, such as that it ended; null while it can. A message can give its own. */
   check(): string | null;
   /** The server's input reservation, which waits for an end, stop or resume in progress and defers a release while it is held. A message can give its own. */
@@ -719,9 +662,9 @@ export class SessionInput {
 
   /** Whether the transcript has the message pasted at `since`: in what was added since its paste, with `watch`, or in its tail. */
   #sent(pasted: string, since: number, watch?: TranscriptWatch): boolean {
-    const path = this.deps.transcriptPath();
+    const file = this.deps.transcript();
 
-    return path !== null && (watch?.sent(path, pasted, since) === true || sentInTranscript(transcriptTail(path), pasted, since));
+    return file !== null && (watch?.sent(file) === true || sentInTranscript(file.tail(TRANSCRIPT_TAIL_BYTES), pasted, since));
   }
 
   /**
@@ -901,7 +844,7 @@ export class SessionInput {
     const pasted = messages.length === 1 ? pasteText(messages[0]!.text, transaction.command) : joinMessages(messages.map((one) => one.text));
 
     const since = this.deps.now();
-    const watch = new TranscriptWatch(this.deps.transcriptPath());
+    const watch = new TranscriptWatch(this.deps.transcript(), pasted, since);
     const sent = (): boolean => {
       const found = this.#sent(pasted, since, watch);
 
@@ -993,6 +936,7 @@ export class SessionInput {
       // Something was written, so the screen says whether the message went.
       return attempted ? await this.#settle(pasted, since, check, (error as Error).message, steps, watch) : { delivery: 'not-sent', error: (error as Error).message };
     } finally {
+      watch.close();
       ready.release();
     }
   }

@@ -21,7 +21,7 @@ import type { ClaudeServiceDeps } from '../../test/claudeService.js';
 import { heldRecord } from '@switchboard/claude';
 
 describe('standalone sessions on the page (architecture.md § Window scope)', () => {
-  function setup() {
+  function setup(transcriptReadBytes?: number) {
     const store = migrated.open();
     const view = world();
     let keys = 0;
@@ -35,6 +35,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
       store,
       pageScopes: scopes,
       projectsDir: projects,
+      ...(transcriptReadBytes === undefined ? {} : { transcriptReadBytes }),
       claudeConfig: join(dir, '.claude.json'),
       screen: async (session) => held.screen(session),
       input: held,
@@ -98,33 +99,36 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     expect(context.titles).toEqual([{ workItemId: id, title: 'Build regression', origin: 'provider-manual' }]);
   });
 
-  it('reads the title of a transcript the conversation cannot read, and the sessions after it, logging the failure once', async () => {
-    const context = setup();
+  it('reads the title of a transcript the conversation cannot store, several batches past the failure, and the sessions after it, logging the failure once', async () => {
+    const context = setup(256);
     const first = context.standalone('big');
     const second = context.standalone('small');
-    context.transcript('n-big', [JSON.stringify({ type: 'ai-title', aiTitle: 'Too big to read' })]);
+    const filler = Array.from({ length: 10 }, (_, n) => JSON.stringify({ type: 'system', subtype: 'informational', content: `Line ${n} `.padEnd(100, '.') }));
+    context.transcript('n-big', [...filler, JSON.stringify({ type: 'ai-title', aiTitle: 'Too big to read' })]);
     context.transcript('n-small', [JSON.stringify({ type: 'ai-title', aiTitle: 'Read after it' })]);
-    // As for a transcript over V8's string limit, which the conversation's read cannot decode (mechanics M165).
-    const read = SessionConversation.prototype.readTranscript;
-    const spy = vi.spyOn(SessionConversation.prototype, 'readTranscript').mockImplementation(function (this: SessionConversation, path) {
-      if (this.sessionId === 'big') throw new RangeError('Cannot create a string longer than 0x1fffffe8 characters');
-      read.call(this, path);
+    const store = context.store.conversations;
+    const setCheckpoint = store.setCheckpoint.bind(store);
+    const spy = vi.spyOn(store, 'setCheckpoint').mockImplementation((checkpoint) => {
+      if (checkpoint.sessionId === 'big' && checkpoint.offset > 0) throw new Error('database disk image is malformed');
+      setCheckpoint(checkpoint);
     });
 
     try {
       await context.service.poll();
-      context.transcript('n-big', [JSON.stringify({ type: 'ai-title', aiTitle: 'Too big to read' }), JSON.stringify({ type: 'custom-title', customTitle: 'Renamed' })]);
+      // Sessions are read side by side, so the first poll hears their titles in either order.
+      expect(context.titles).toHaveLength(2);
+      expect(context.titles).toEqual(expect.arrayContaining([
+        { workItemId: first, title: 'Too big to read', origin: 'provider-auto' },
+        { workItemId: second, title: 'Read after it', origin: 'provider-auto' },
+      ]));
+      context.transcript('n-big', [...filler, JSON.stringify({ type: 'ai-title', aiTitle: 'Too big to read' }), JSON.stringify({ type: 'custom-title', customTitle: 'Renamed' })]);
       await context.service.poll();
     } finally {
       spy.mockRestore();
     }
 
-    expect(context.titles).toEqual([
-      { workItemId: first, title: 'Too big to read', origin: 'provider-auto' },
-      { workItemId: second, title: 'Read after it', origin: 'provider-auto' },
-      { workItemId: first, title: 'Renamed', origin: 'provider-manual' },
-    ]);
-    expect(context.logs.filter((line) => line.includes('conversation read failed'))).toEqual(['session big conversation read failed: RangeError: Cannot create a string longer than 0x1fffffe8 characters']);
+    expect(context.titles.slice(2)).toEqual([{ workItemId: first, title: 'Renamed', origin: 'provider-manual' }]);
+    expect(context.logs.filter((line) => line.includes('conversation read failed'))).toEqual(['session big conversation read failed: Error: database disk image is malformed']);
   });
 
   it("keeps work items separate and refuses another page's sessions and a stale scope generation", async () => {
@@ -411,10 +415,12 @@ describe('ConversationService', () => {
   describe('a transcript more than one bounded read behind (mechanics M165)', () => {
     const replies = (reply: (uuid: string, text: string) => string, count: number, from = 0) => Array.from({ length: count }, (_, n) => reply(`r${from + n}`, `Reply ${from + n}, ${'padding '.repeat(10)}`));
 
-    it('reads a backlog past one read to the end so the last question counts', () => {
+    it('reads a backlog past one read to the end before a turn end is decided, so the last question counts', async () => {
       const { service, transcript, reply, store } = setup(new FakeHeld(), { transcriptReadBytes: 256 });
 
       transcript('D:/w12', 'n2', [...replies(reply, 20), reply('q', 'Which one?\n\n- A) This\n- B) That')]);
+      // The turn end's own read is one bounded batch; the rest is read first, in batches that let other work run.
+      await service.catchUp('s2');
       service.readNow(['s2']);
 
       const items = store.conversations.conversation('s2', null, 50).items;

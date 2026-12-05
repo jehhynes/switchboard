@@ -26,3 +26,4 @@ export type { ClaudeConversationDeps } from './conversation/adapter.js';
 export { SessionConversation } from './conversation/conversation.js';
 export type { InputOutcome } from './terminal/input.js';
 export { ClaudeTitles, TRANSCRIPT_RETRY_MS } from './conversation/titles.js';
+export { ClaudeTranscripts } from './transcript/file.js';

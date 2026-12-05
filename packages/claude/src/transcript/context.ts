@@ -1,5 +1,5 @@
-import { closeSync, openSync, readSync, statSync } from 'node:fs';
 import type { ContextParts, ContextView } from '@switchboard/protocol';
+import type { TranscriptCursor, TranscriptFile, TranscriptLine } from './file.js';
 
 /** A Claude model's context window and the output it reserves, as Claude Code's model table gives them (mechanics M105). */
 interface ClaudeModel {
@@ -92,7 +92,7 @@ const count = (value: unknown): number => (typeof value === 'number' && Number.i
  * line, the size after it, null when it gives none, and for an automatic one, `autoAt`, the size it compacted at; null for any other line. A
  * request also gives its tokens by kind and its effort where the line has one (undocumented); a boundary, when it was written and its trigger.
  */
-export function contextOfLine(line: string): {
+export function contextOfLine(line: TranscriptLine): {
   used: number | null;
   model?: string | null;
   autoAt?: number;
@@ -100,19 +100,13 @@ export function contextOfLine(line: string): {
   effort?: string | null;
   compacted?: { at: number; trigger: 'auto' | 'manual' | null };
 } | null {
-  if (!line.includes('"usage"') && !line.includes('compact_boundary')) {
+  if (!line.text.includes('"usage"') && !line.text.includes('compact_boundary')) {
     return null;
   }
 
-  let raw: unknown;
+  const raw = line.json;
 
-  try {
-    raw = JSON.parse(line);
-  } catch {
-    return null;
-  }
-
-  if (!isObject(raw) || raw['isSidechain'] === true) {
+  if (raw === null || raw['isSidechain'] === true) {
     return null;
   }
 
@@ -149,34 +143,10 @@ export function contextOfLine(line: string): {
  * main-chain request's model, effort and tokens by kind, and the latest compaction, each from the last `CONTEXT_TAIL_BYTES` of the file only,
  * null when not there.
  */
-export function transcriptDetails(path: string | null): { model: string | null; effort: string | null; parts: ContextParts | null; compacted: { at: number; trigger: 'auto' | 'manual' | null } | null } {
+export function transcriptDetails(file: TranscriptFile | null): { model: string | null; effort: string | null; parts: ContextParts | null; compacted: { at: number; trigger: 'auto' | 'manual' | null } | null } {
   const details = { model: null as string | null, effort: null as string | null, parts: null as ContextParts | null, compacted: null as { at: number; trigger: 'auto' | 'manual' | null } | null };
 
-  if (path === null) {
-    return details;
-  }
-
-  let text: string;
-
-  try {
-    const size = statSync(path).size;
-    const start = Math.max(0, size - CONTEXT_TAIL_BYTES);
-    const buffer = Buffer.alloc(size - start);
-    const fd = openSync(path, 'r');
-
-    try {
-      readSync(fd, buffer, 0, buffer.length, start);
-    } finally {
-      closeSync(fd);
-    }
-
-    text = buffer.toString('utf8');
-  } catch {
-    return details;
-  }
-
-  // A read from inside the file starts mid-line; that line does not parse and is passed over.
-  for (const line of text.split('\n')) {
+  for (const line of file?.tail(CONTEXT_TAIL_BYTES) ?? []) {
     const found = contextOfLine(line);
 
     if (found?.parts !== undefined) {
@@ -195,74 +165,54 @@ export function transcriptDetails(path: string | null): { model: string | null; 
  * A Claude session's context size, read from its transcript (architecture.md § Context meter): the latest main-chain request's size, the first
  * time from the last `CONTEXT_TAIL_BYTES` of the file and then from what was appended, so a server restart reads it again without a turn, and the
  * size its latest automatic compaction happened at, the session's own threshold. A new transcript file, after `/clear` or a resume, starts
- * unknown.
+ * unknown, and so does a replaced one, read again from its tail.
  */
 export class TranscriptContext {
-  #path: string | null = null;
-  #offset = 0;
+  #file: TranscriptFile | null = null;
+  #cursor: TranscriptCursor | null = null;
   #used: number | null = null;
   #model: string | null = null;
   #autoAt: number | null = null;
 
-  read(path: string | null): ContextView | null {
-    if (path !== this.#path) {
-      this.#path = path;
-      this.#offset = -1;
+  /** The context as read so far, after one more bounded batch of the transcript. */
+  read(file: TranscriptFile | null): ContextView | null {
+    if (file !== this.#file) {
+      this.close();
+      this.#file = file;
+      this.#cursor = file?.cursor({ tail: CONTEXT_TAIL_BYTES }, (lines, restarted) => this.#read(lines, restarted)) ?? null;
+    }
+
+    if (this.#cursor !== null) {
+      file!.readBatch(this.#cursor);
+    }
+
+    return this.#used === null ? null : claudeContext(this.#used, this.#model, this.#autoAt);
+  }
+
+  close(): void {
+    this.#cursor?.close();
+    this.#cursor = null;
+    this.#file = null;
+    this.#used = null;
+    this.#model = null;
+    this.#autoAt = null;
+  }
+
+  #read(lines: readonly TranscriptLine[], restarted: boolean): void {
+    if (restarted) {
       this.#used = null;
       this.#model = null;
       this.#autoAt = null;
     }
 
-    if (path === null) {
-      return null;
-    }
+    for (const line of lines) {
+      const found = contextOfLine(line);
 
-    let size: number;
-
-    try {
-      size = statSync(path).size;
-    } catch {
-      return this.#view();
-    }
-
-    // The file was replaced by a shorter one, or is read for the first time: from its end.
-    if (this.#offset < 0 || size < this.#offset) {
-      this.#offset = Math.max(0, size - CONTEXT_TAIL_BYTES);
-      this.#used = null;
-    }
-
-    if (size > this.#offset) {
-      const buffer = Buffer.alloc(size - this.#offset);
-      const fd = openSync(path, 'r');
-
-      try {
-        readSync(fd, buffer, 0, buffer.length, this.#offset);
-      } finally {
-        closeSync(fd);
-      }
-
-      const end = buffer.lastIndexOf(10);
-
-      if (end !== -1) {
-        // A first read from inside the file starts mid-line; that line does not parse and is passed over.
-        for (const line of buffer.subarray(0, end).toString('utf8').split('\n')) {
-          const found = contextOfLine(line);
-
-          if (found !== null) {
-            this.#used = found.used;
-            this.#model = found.model ?? this.#model;
-            this.#autoAt = found.autoAt ?? this.#autoAt;
-          }
-        }
-
-        this.#offset += end + 1;
+      if (found !== null) {
+        this.#used = found.used;
+        this.#model = found.model ?? this.#model;
+        this.#autoAt = found.autoAt ?? this.#autoAt;
       }
     }
-
-    return this.#view();
-  }
-
-  #view(): ContextView | null {
-    return this.#used === null ? null : claudeContext(this.#used, this.#model, this.#autoAt);
   }
 }

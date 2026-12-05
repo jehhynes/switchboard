@@ -1,8 +1,8 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { imagePasted, parseLine, readHead, readLines, readLinesBefore, transcriptEnd, typedText } from '../transcript.js';
+import { TranscriptLine } from '../file.js';
+import { imagePasted, parseLine as parseEntry, typedText } from '../transcript.js';
+
+const parseLine = (text: string) => parseEntry(new TranscriptLine(text));
 
 describe('parseLine', () => {
   it('reads nothing from what is not an entry object', () => {
@@ -81,105 +81,6 @@ describe('parseLine on messages', () => {
     expect(parseLine(JSON.stringify({ type: 'user', uuid: 'u', timestamp: at, origin: { kind: 'human' }, message: { content: several } }))).toMatchObject({ entry: { kind: 'message', text: several } });
     expect(parseLine(JSON.stringify({ type: 'attachment', uuid: 'q', timestamp: at, attachment: { type: 'queued_command', prompt: several, commandMode: 'prompt', origin: { kind: 'human' } } }))).toMatchObject({ entry: { kind: 'message', text: several, queued: true } });
     expect(parseLine(JSON.stringify({ type: 'user', uuid: 'u', timestamp: at, origin: { kind: 'human' }, message: { content: `[voice] I got this: ${several}` } }))).toMatchObject({ entry: { kind: 'message', text: `I got this: ${several}` } });
-  });
-});
-
-describe('readLines', () => {
-  it('reads whole transcript lines over several calls when they exceed the read limit', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'transcript-'));
-    const path = join(dir, 't.jsonl');
-    const lines = Array.from({ length: 20 }, (_, n) => `line ${n}`);
-
-    try {
-      writeFileSync(path, lines.map((line) => `${line}\n`).join(''));
-      const read: string[] = [];
-      let offset = 0;
-
-      for (let calls = 1; ; calls++) {
-        const next = readLines(path, offset, 32)!;
-        // Each call stops at a line end within 32 bytes of where it started.
-        expect(next.offset - offset).toBeLessThanOrEqual(32);
-        read.push(...next.lines);
-        if (next.offset === offset) break;
-        offset = next.offset;
-        expect(calls).toBeLessThan(20);
-      }
-
-      expect(read).toEqual(lines);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it('reads a line longer than the read limit whole once it is written', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'transcript-'));
-    const path = join(dir, 't.jsonl');
-    const long = 'x'.repeat(100);
-
-    try {
-      writeFileSync(path, `a\n${long}`);
-      expect(readLines(path, 0, 8)).toEqual({ lines: ['a'], offset: 2 });
-      // Not written whole: it waits for its newline.
-      expect(readLines(path, 2, 8)).toEqual({ lines: [], offset: 2 });
-      writeFileSync(path, `a\n${long}\nb\n`);
-      // The window that first holds its end holds what follows too.
-      expect(readLines(path, 2, 8)).toEqual({ lines: [long, 'b'], offset: 105 });
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it('reads a file that was replaced by a shorter one again from its start', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'transcript-'));
-    const path = join(dir, 't.jsonl');
-
-    try {
-      writeFileSync(path, 'a\nb\n');
-      expect(readLines(path, 0)).toEqual({ lines: ['a', 'b'], offset: 4 });
-      writeFileSync(path, 'c\n');
-      expect(readLines(path, 4)).toEqual({ lines: ['c'], offset: 2 });
-      expect(readLines(path, 2)).toEqual({ lines: [], offset: 2 });
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
-
-describe('reading part of a transcript', () => {
-  it('reads the lines before an offset within a window, leaving out a line the window cuts, and the lines of its start', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'transcript-'));
-    const path = join(dir, 't.jsonl');
-
-    try {
-      writeFileSync(path, 'first\nsecond\nthird\nhalf');
-      // Lines end at 6, 13 and 19; 'half' is still being written.
-      expect(readLinesBefore(path, 23, 1_000)).toEqual(['first', 'second', 'third']);
-      expect(readLinesBefore(path, 19, 16)).toEqual(['second', 'third']);
-      expect(readLinesBefore(path, 19, 13)).toEqual(['second', 'third']);
-      expect(readLinesBefore(path, 15, 9)).toEqual(['second']);
-      expect(readLinesBefore(join(dir, 'missing.jsonl'), 20, 100)).toEqual([]);
-      expect(readHead(path, 9)).toEqual(['first']);
-      expect(readHead(path, 1_000)).toEqual(['first', 'second', 'third']);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("finds the end of a transcript's last complete line, past a line longer than one read", () => {
-    const dir = mkdtempSync(join(tmpdir(), 'transcript-'));
-    const path = join(dir, 't.jsonl');
-
-    try {
-      writeFileSync(path, `a\n${'x'.repeat(200_000)}`);
-      expect(transcriptEnd(path)).toBe(2);
-      writeFileSync(path, `a\n${'x'.repeat(200_000)}\n`);
-      expect(transcriptEnd(path)).toBe(200_003);
-      writeFileSync(path, 'no line end');
-      expect(transcriptEnd(path)).toBe(0);
-      expect(transcriptEnd(join(dir, 'missing.jsonl'))).toBe(0);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });
 

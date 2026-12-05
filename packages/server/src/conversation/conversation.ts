@@ -2306,7 +2306,7 @@ export class ConversationService {
    * `commands` (`COMMANDS`, architecture.md § Slash commands): the slash commands the window's current session offers, for the composer's list:
    * the built-ins, then the skills its transcript lists. Refused as `history` is: 403 outside the scope, 409 for a stale `scopeGen`. It only reads.
    */
-  commands(pageKey: string, { scopeGen, sessionId }: SessionRead): ReplyTo<typeof COMMANDS> {
+  async commands(pageKey: string, { scopeGen, sessionId }: SessionRead): Promise<ReplyTo<typeof COMMANDS>> {
     const refused = refusal(this.#page(pageKey), scopeGen, sessionId, true);
 
     if (refused !== null) {
@@ -2314,7 +2314,7 @@ export class ConversationService {
     }
 
     const session = this.deps.store.sessions.session(sessionId);
-    const list = session === null ? [] : this.#adapter(session)?.commands(session) ?? [];
+    const list = session === null ? [] : ((await this.#adapter(session)?.commands(session)) ?? []);
 
     return { status: 200, body: { commands: list } };
   }

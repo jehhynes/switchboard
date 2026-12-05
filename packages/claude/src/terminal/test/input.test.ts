@@ -4,7 +4,10 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_MESSAGE_CHARS } from '@switchboard/core';
 import { NotWritten } from '@switchboard/conversation';
-import { CLEAR_LINE, NOT_CLEARED, NOT_TAKEN, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript } from '../input.js';
+import { CLEAR_LINE, NOT_CLEARED, NOT_TAKEN, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript as sentIn } from '../input.js';
+import { TranscriptFile, TranscriptLine } from '../../transcript/file.js';
+
+const sentInTranscript = (lines: string[], text: string, since: number): boolean => sentIn(lines.map((line) => new TranscriptLine(line)), text, since);
 import type { InputOutcome, InputSteps, SubmitScreen } from '../input.js';
 
 let dir: string;
@@ -188,9 +191,11 @@ class FakeSession {
   readonly writes: string[] = [];
   clock = T0;
   readonly transcript: string;
+  readonly file: TranscriptFile;
 
   constructor() {
     this.transcript = join(dir, 'session.jsonl');
+    this.file = new TranscriptFile(this.transcript);
     writeFileSync(this.transcript, `${user('earlier', T0 - 60_000)}\n`);
   }
 
@@ -237,7 +242,7 @@ class FakeSession {
       deps: {
         snapshot: async () => ({ data: drawn(this.box.split('\n').join('\r\n  '), this.menu), cols: 40, rows: 8, rev: this.rev, keyAt: this.keyAt }),
         write: async (data: string) => this.write(data),
-        transcriptPath: () => this.transcript,
+        transcript: () => this.file,
         check: () => null,
         reserve: async () => {
           reservations.taken++;

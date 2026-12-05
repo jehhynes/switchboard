@@ -500,6 +500,7 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
   const context = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner(codeMode) });
   const { runtime, activity, store } = context;
   const sleeps: number[] = [];
+  let ids = 0;
   const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
     activity: context.activity,
     store,
@@ -511,7 +512,7 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
     tracked: () => true,
     now: () => T0,
     sleep: async (ms) => { sleeps.push(ms); await new Promise((resolve) => setImmediate(resolve)); },
-    newId: () => String(sleeps.length),
+    newId: () => String(++ids),
     log: () => {},
   }));
 

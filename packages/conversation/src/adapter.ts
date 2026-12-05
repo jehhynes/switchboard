@@ -109,7 +109,7 @@ export interface ConversationAdapter {
   catchUp?(session: Session): Promise<void>;
   send(session: Session, message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void;
   resolve(message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: ResolveGuard): void;
-  commands(session: Session): SlashCommand[];
+  commands(session: Session): SlashCommand[] | Promise<SlashCommand[]>;
   cannotSend(session: Session): string | null;
   close(): void;
   requests?(session: Session): NativeRequest[];

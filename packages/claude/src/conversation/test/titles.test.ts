@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ClaudeTitles, TRANSCRIPT_RETRY_MS } from '../titles.js';
+import { ClaudeTranscripts } from '../../transcript/file.js';
 
 let dir: string;
 let now = 0;
@@ -16,7 +17,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 const lines = (...entries: object[]): string => entries.map((entry) => JSON.stringify(entry) + '\n').join('');
 const claude = (_id: string, nativeSessionId: string | null, retiredIds: string[] = []) => ({ nativeSessionId, retiredIds, cwd: 'D:/repo' });
-const titles = () => new ClaudeTitles({ projectsDir: join(dir, 'projects'), now: () => now });
+const titles = () => new ClaudeTitles({ transcripts: new ClaudeTranscripts(join(dir, 'projects')), now: () => now });
 
 function transcript(id: string, text: string): string {
   mkdirSync(join(dir, 'projects', 'D--repo'), { recursive: true });

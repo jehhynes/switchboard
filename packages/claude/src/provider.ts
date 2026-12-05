@@ -24,6 +24,7 @@ import { claudeSettingsPath, installHooks } from './hooks/install.js';
 import type { ProviderContribution, ProviderPorts, ProviderRuntime } from '@switchboard/conversation';
 import type { HolderLookup } from '@switchboard/holder';
 import { ClaudeTitles } from './conversation/titles.js';
+import { ClaudeTranscripts } from './transcript/file.js';
 import { ClaudeConversationAdapter, claudePaths } from './conversation/adapter.js';
 import type { ClaudeConversationDeps } from './conversation/adapter.js';
 import { claudeUsageOnce, readUsage } from './usage/usage.js';
@@ -138,11 +139,12 @@ export function claudeProvider(deps: {
   foreign: (model: string) => boolean;
   held: Omit<HeldResumePorts, 'runner'>;
   stops: Omit<ClaudeStopPorts, 'held'>;
-  signals: Omit<ClaudeSignalPorts, 'held'>;
+  signals: Omit<ClaudeSignalPorts, 'held' | 'transcripts'>;
   markers: Omit<MarkerWatchPorts, 'read'>;
   reports: ClaudeReportPorts;
   runners: ClaudeRunnerPorts;
-  conversation: Pick<ClaudeConversationDeps, 'projectsDir' | 'claudeConfig'>;
+  /** Claude's projects folder, which holds the transcripts, and its global config. */
+  conversation: { projectsDir: string; claudeConfig: string };
 }): ClaudeProvider {
   const { held: heldRunner, nodePath, ...holder } = deps.runners;
   const projects = join(dirname(deps.settingsPath), 'projects');
@@ -161,10 +163,12 @@ export function claudeProvider(deps: {
   const held = new HeldResume({ ...deps.held, runner });
   const reports = new ClaudeReports(deps.reports);
   const stops = new ClaudeStop({ ...deps.stops, held: runner });
-  const signals = new ClaudeSignals({ ...deps.signals, held: runner });
+  // One reader per transcript file for every part that reads it.
+  const transcripts = new ClaudeTranscripts(deps.conversation.projectsDir);
+  const signals = new ClaudeSignals({ ...deps.signals, held: runner, transcripts });
   const markers = new MarkerWatch({ ...deps.markers, read: () => signals.read() });
   const usage = claudeUsageOnce(() => readUsage(holder.claudePath(), deps.settingsPath, deps.exec));
-  const titles = new ClaudeTitles({ projectsDir: deps.conversation.projectsDir, now: holder.now });
+  const titles = new ClaudeTitles({ transcripts, now: holder.now });
 
   return {
     localRoots: (session) => scratchpadRoots(session),
@@ -182,7 +186,7 @@ export function claudeProvider(deps: {
     models: async (settings, named) => ({ configured: claudeSettings(settings).model, choices: claudeModelChoices(settings, named, deps.foreign) }),
     classify: (input, settings) => classify({ ...input, claudePath: claudeSettings(settings).claudePath, settingsPath: deps.settingsPath }, deps.exec),
     prepare: claudeLaunch,
-    conversation: ({ changed, ...ports }) => new ClaudeConversationAdapter({ ...ports, ...deps.conversation, claudeUsage: usage }, changed),
+    conversation: ({ changed, ...ports }) => new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, claudeUsage: usage }, changed),
     start: (action) => runner.start(action),
     reconcile: (sessions) => claudeReconcile(sessions, runner, held),
     installHooks: async () => {
@@ -237,7 +241,7 @@ function claudePorts(ports: ProviderPorts<HolderLookup>, options: ClaudeOptions)
     foreign: (model) => ports.others().some(([, other]) => other.ownsModel(model)),
     held: { holder: ports.holder, holderRecord: ports.holderRecord, session: sessions.session, launch: ports.resumeLaunch, lanes, hooks: ports.hooks, readRoster: ports.readRoster, guard: ports.guard, send: ports.send, run: (work) => ports.run(RESUMING, work), log: ports.log },
     stops: { session: sessions.session, lanes, idleMs: ports.idleMs, now: ports.now, log: ports.log },
-    signals: { started: sessions.started, active: sessions.active, session: sessions.session, repeated: ports.repeated, projects: join(dirname(settingsPath), 'projects'), readRoster: ports.readRoster, onHolderGone: ports.onHolderGone, screen: ports.terminals.screen, send: ports.send, now: ports.now, log: ports.log },
+    signals: { started: sessions.started, active: sessions.active, session: sessions.session, repeated: ports.repeated, readRoster: ports.readRoster, onHolderGone: ports.onHolderGone, screen: ports.terminals.screen, send: ports.send, now: ports.now, log: ports.log },
     markers: { switchboardFolder: ports.switchboardFolder, nativeSessionIds: sessions.nativeIds, active: ports.running, ...(options.pruneMs === undefined ? {} : { pruneMs: options.pruneMs }), log: ports.log },
     reports: { contract: ports.contract, rules: ports.rules, readRoster: ports.readRoster },
     runners: {
