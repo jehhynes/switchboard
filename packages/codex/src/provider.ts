@@ -16,7 +16,7 @@ import type { ProviderContribution, ProviderPorts, ProviderRuntime, TitleReader 
 import type { HolderLookup } from '@switchboard/holder';
 import { AppServer } from './app-server/appServer.js';
 import { AppServerRunner } from './app-server/appServerRunner.js';
-import { CodexTerminals } from './sessions/console.js';
+import { CodexTerminals, consoleTerminalId } from './sessions/console.js';
 import { CodexTitles } from './conversation/titles.js';
 import { CodexConversationAdapter } from './conversation/adapter.js';
 import type { CodexConversationDeps } from './conversation/adapter.js';
@@ -116,7 +116,7 @@ export function codexSession(session: Session, threads: Pick<ThreadResume, 'resu
     : {
         resume: () => threads.resume(session.id),
         resumedElsewhere: () => threads.resumedElsewhere(session.id),
-        terminal: () => ({ kind: 'client', open: () => consoles.ensure(session.id), close: () => consoles.end(session.id) }),
+        terminal: () => ({ kind: 'client', id: consoleTerminalId(session.id), open: () => consoles.ensure(session.id), close: () => consoles.end(session.id) }),
       };
 }
 

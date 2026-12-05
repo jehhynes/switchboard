@@ -188,6 +188,7 @@ describe("a Codex session's operations (PRD R107)", () => {
     const terminal = provider.session(stored({ state: 'idle', providerRecord: threadRecord(null) })).terminal?.();
 
     if (terminal?.kind !== 'client') throw new Error(`A thread's Console terminal is a client, not ${JSON.stringify(terminal)}.`);
+    expect(terminal.id).toBe('s1/console');
     await terminal.open();
     expect(terminals.ensure.mock.calls).toEqual([['s1']]);
     expect(terminals.end).not.toHaveBeenCalled();

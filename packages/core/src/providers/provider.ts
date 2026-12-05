@@ -174,11 +174,11 @@ export interface StopTarget {
 }
 
 /**
- * The terminal the web page's Console shows for a session, held in the terminal holder under the session's ID (PRD R95, R107): the session's own
+ * The terminal the web page's Console shows for a session, held in the terminal holder under its own ID, `id` (PRD R95, R107): the session's own
  * process, which ends with the session and starts again only when it resumes, or a second client of the session, which ends without it. A client
  * starts when a console asks for it (`open`, which rejects with why not) and `close` ends it, if the holder holds it.
  */
-export type SessionTerminal = { kind: 'session' } | { kind: 'client'; open(): Promise<void>; close(): Promise<void> };
+export type SessionTerminal = { kind: 'session'; id: string } | { kind: 'client'; id: string; open(): Promise<void>; close(): Promise<void> };
 
 /** What the server can do with one session through its provider; an operation the session cannot do is left out. */
 export interface SessionOps {

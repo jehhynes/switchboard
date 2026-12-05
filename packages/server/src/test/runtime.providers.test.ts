@@ -664,6 +664,99 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
   });
 });
 
+describe("Codex's Console terminal, a terminal of its own beside its thread (architecture.md § Codex runner)", () => {
+  const INSTALLED = 'cccccccccccccccc';
+
+  // The tests above replace the Codex terminals' end; these run the real one.
+  beforeEach(() => vi.restoreAllMocks());
+
+  /** A Codex session s1 in a turn of its thread, which has a turn, so its Console terminal can join it; the thread's stops are counted. */
+  async function inTurn() {
+    const stops: string[] = [];
+    const codexAppServer: SessionRunner = {
+      start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
+      observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) }),
+      markers: () => new Map(),
+      stop: async (target) => (stops.push(target.sessionId), null),
+      reconcile: async () => [],
+      installHooks: async () => null,
+    };
+    const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => ({
+      close: () => {},
+      send(message) {
+        if (message['id'] === undefined || message['method'] === undefined) return;
+        const result = message['method'] === 'thread/turns/list' ? { data: [{ id: 'turn-1' }] } : {};
+        queueMicrotask(() => receive({ id: message['id'], result: result as Json }));
+      },
+    }) });
+    const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer, appServer });
+
+    h.runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    await h.activity.settled();
+    h.runtime.flow.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
+
+    const item = h.store.sessions.session('s1')!.workItemId;
+    const terminal = () => h.runtime.providers.get('codex')!.session(h.store.sessions.session('s1')!).terminal!();
+
+    expect(h.store.work.workItem(item)).toMatchObject({ status: 'running' });
+    return { ...h, stops, item, terminal, appServer };
+  }
+
+  it('starts under its own ID, owned by the session, and its exit neither ends the thread nor blocks the work item', async () => {
+    const h = await inTurn();
+    const terminal = h.terminal();
+
+    await (terminal.kind === 'client' ? terminal.open() : Promise.reject(new Error('Not a client terminal')));
+    expect(h.holder.spawns.map((one) => [one.session, one.owner])).toEqual([[terminal.id, { session: 's1', workItemId: h.item, key: `adhoc ${h.item}`, nativeSessionId: 's1-thread', role: 'console' }]]);
+    expect(terminal.id).not.toBe('s1');
+
+    // The operator ends Codex's terminal app, as with Ctrl+C at its prompt; the server reads its sessions and the holder's terminals again.
+    h.holder.exit(terminal.id, 0);
+    await h.runtime.roster.read();
+    h.runtime.wake();
+    await h.activity.settled();
+
+    expect(h.stops).toEqual([]);
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'running', released: false, releasing: false });
+    expect(h.store.work.workItem(h.item)).toMatchObject({ status: 'running', error: null });
+    expect(h.runtime.held.sessions()).toMatchObject([{ terminal: terminal.id, session: 's1', role: 'console', state: 'running', orphan: false }]);
+
+    // The console starts it again.
+    await (terminal.kind === 'client' ? terminal.open() : undefined);
+    expect(h.holder.spawns.map((one) => one.session)).toEqual([terminal.id, terminal.id]);
+    h.runtime.stop(); h.store.close(); h.appServer.close();
+  });
+
+  it('ends in a holder restart without stopping the thread or blocking the work item, and is not resumed', async () => {
+    mkdirSync(join(home, '.switchboard', 'holder', INSTALLED), { recursive: true });
+    writeFileSync(join(home, '.switchboard', 'holder', INSTALLED, 'holder.js'), '');
+    writeFileSync(join(home, '.switchboard', 'holder', 'current.json'), JSON.stringify({ build: INSTALLED }));
+
+    const h = await inTurn();
+    const terminal = h.terminal();
+
+    await (terminal.kind === 'client' ? terminal.open() : undefined);
+    await h.runtime.roster.read();
+
+    // The holder process is replaced as `HolderLink` replaces it; this one keeps answering as the new holder.
+    const link = h.runtime['holder'];
+    const connection = await link.find(false);
+
+    if (!('holder' in connection)) throw new Error('no holder');
+    link.restart = async () => connection;
+
+    expect(h.runtime.held.restart()).toBeNull();
+    await h.activity.settled();
+
+    expect(h.holder.entries.map((one) => [one.session, one.exitedAt === null])).toEqual([[terminal.id, false]]);
+    expect(h.stops).toEqual([]);
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'running', released: false, releasing: false });
+    expect(h.store.work.workItem(h.item)).toMatchObject({ status: 'running', error: null });
+    expect(h.runtime.held.state()?.restart).toEqual({ state: 'done', at: T0, resumed: 0, failed: [], error: null });
+    h.runtime.stop(); h.store.close(); h.appServer.close();
+  });
+});
+
 describe('rate limits (architecture.md § Rate limits)', () => {
   const RESET = T0 + 2 * 3_600_000;
   const prompt = { type: 'user', message: { role: 'user', content: 'Go.' }, origin: { kind: 'human' } };

@@ -33,6 +33,11 @@ export interface CodexTerminalsDeps {
   platform?: NodeJS.Platform;
 }
 
+/** The terminal holder's ID of a session's Codex terminal: its own, beside the session's, since the terminal is a second client of the thread. */
+export function consoleTerminalId(sessionId: string): string {
+  return `${sessionId}/console`;
+}
+
 /** The control socket of the daemon in a Codex home, as `codex resume --remote` names it. */
 export function controlSocket(codexHome: string): string {
   return `unix://${join(codexHome, 'app-server-control', 'app-server-control.sock').replaceAll('\\', '/')}`;
@@ -50,7 +55,8 @@ export function noCodexTerminal(session: Session): string | null {
 /**
  * Codex's own terminal app held in the terminal holder for an app-server session (architecture.md § Codex runner), started the first time a
  * console asks for it and ended with the session: `codex resume --no-alt-screen --remote <control socket> <thread>`, a second client of the
- * thread the server drives, under the Switchboard session ID. A start and an end of one session run one at a time, in the order asked.
+ * thread the server drives, under a terminal ID of its own (`consoleTerminalId`), with the session as its owner and `console` as its role. A start
+ * and an end of one session run one at a time, in the order asked.
  */
 export class CodexTerminals {
   readonly #queues = new Map<string, Promise<unknown>>();
@@ -117,7 +123,9 @@ export class CodexTerminals {
       throw new Error('error' in found ? found.error : 'The terminal holder did not start.');
     }
 
-    if ((await found.holder.list()).some((entry) => entry.session === sessionId && entry.exitedAt === null)) {
+    const terminal = consoleTerminalId(sessionId);
+
+    if ((await found.holder.list()).some((entry) => entry.session === terminal && entry.exitedAt === null)) {
       return;
     }
 
@@ -129,7 +137,7 @@ export class CodexTerminals {
     const env = cliEnvironment(this.deps.environment ?? process.env);
 
     const spawned = found.holder.spawn({
-      session: sessionId,
+      session: terminal,
       label: this.deps.label(session!),
       owner: { session: sessionId, workItemId: session!.workItemId, key: this.deps.workItemKey(session!.workItemId), nativeSessionId: session!.nativeSessionId, role: 'console' },
       file: executableFile(codexPath, this.deps.platform),
@@ -177,11 +185,13 @@ export class CodexTerminals {
       return;
     }
 
+    const terminal = consoleTerminalId(sessionId);
+
     try {
-      const live = (await found.holder.list()).some((entry) => entry.session === sessionId && entry.exitedAt === null);
+      const live = (await found.holder.list()).some((entry) => entry.session === terminal && entry.exitedAt === null);
 
       if (live) {
-        await found.holder.kill(sessionId);
+        await found.holder.kill(terminal);
         this.#unconfirmed.delete(sessionId);
         this.deps.log(`session ${sessionId}: ended its Codex terminal`);
       }
@@ -190,7 +200,7 @@ export class CodexTerminals {
     } catch (error) {
       const message = (error as Error).message;
 
-      if (message === `No session ${sessionId} is held.`) {
+      if (message === `No session ${terminal} is held.`) {
         this.#unended.delete(sessionId);
       } else {
         this.#unended.add(sessionId);

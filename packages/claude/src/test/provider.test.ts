@@ -152,7 +152,7 @@ describe("a Claude session's operations (PRD R95)", () => {
     const ops = claude.session(stored({ state: 'idle' }));
 
     expect(Object.keys(ops).sort()).toEqual(['attach', 'authorizeReport', 'resume', 'terminal']);
-    expect(ops.terminal?.()).toEqual({ kind: 'session' });
+    expect(ops.terminal?.()).toEqual({ kind: 'session', id: 's1' });
     expect(await ops.attach?.()).toEqual({ port: 4100, token: 't', session: 's1' });
     expect(held.reserved).toEqual(['s1']);
     expect(await ops.resume?.()).toBeNull();

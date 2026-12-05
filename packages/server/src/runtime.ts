@@ -137,7 +137,7 @@ export class Runtime {
       lanes: this.lanes,
       ops,
       stop: (session) => this.flow.send({ type: 'stop', workItemId: session.workItemId, sessionId: session.id }).refused,
-      orphans: { stop: (target) => this.holder.kill(target.sessionId) },
+      kill: (terminal) => this.holder.kill(terminal),
       track: (reason, work) => this.track(reason === 'end' ? ENDING : 'the terminal holder is restarting', work),
       changed,
       now: deps.now,

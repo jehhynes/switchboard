@@ -89,17 +89,18 @@ function setup() {
 const tick = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
 
 describe('Codex terminals in the holder', () => {
-  it("starts Codex's terminal app on the session's thread once, inline and on the daemon's control socket, under the Switchboard session ID", async () => {
+  it("starts Codex's terminal app on the session's thread once, inline and on the daemon's control socket, under a terminal ID of its own", async () => {
     const t = setup();
 
     await t.terminals.ensure('s1');
     await t.terminals.ensure('s1');
-    expect(t.calls).toEqual(['holder true', 'spawn s1', 'holder true']);
+    expect(t.calls).toEqual(['holder true', 'spawn s1/console', 'holder true']);
 
     const [spawn] = t.spawns;
 
+    // The terminal has an ID of its own beside its session's, which its owner data names.
     expect(spawn).toMatchObject({
-      session: 's1',
+      session: 's1/console',
       label: 'switchboard · ad-hoc · adhoc 1 thread-1',
       owner: { session: 's1', workItemId: 1, key: 'adhoc 1', nativeSessionId: 'thread-1', role: 'console' },
       file: '/Codex/bin/codex.exe',
@@ -115,10 +116,10 @@ describe('Codex terminals in the holder', () => {
   it('starts a new terminal in place of one that exited, as after Ctrl+C at its idle prompt', async () => {
     const t = setup();
 
-    t.entries.push(entry('s1', true));
+    t.entries.push(entry('s1/console', true));
     await t.terminals.ensure('s1');
-    expect(t.calls).toEqual(['holder true', 'spawn s1']);
-    expect(t.entries).toEqual([entry('s1')]);
+    expect(t.calls).toEqual(['holder true', 'spawn s1/console']);
+    expect(t.entries).toEqual([entry('s1/console')]);
   });
 
   it('refuses a session with no thread, an ended or released one, a thread with no turn yet, and a holder that does not start', async () => {
@@ -148,17 +149,17 @@ describe('Codex terminals in the holder', () => {
     const t = setup();
 
     await t.terminals.end('s1');
-    t.entries.push(entry('s1'));
+    t.entries.push(entry('s1/console'));
     await t.terminals.end('s1');
     await t.terminals.end('s1');
-    expect(t.calls).toEqual(['holder false', 'holder false', 'kill s1', 'holder false']);
+    expect(t.calls).toEqual(['holder false', 'holder false', 'kill s1/console', 'holder false']);
     expect(t.logs).toEqual(['session s1: ended its Codex terminal']);
 
     t.lookup({ gone: true });
     await t.terminals.end('s1');
     t.lookup(null);
-    t.entries.splice(0, 1, entry('s1'));
-    t.failKill('No session s1 is held.');
+    t.entries.splice(0, 1, entry('s1/console'));
+    t.failKill('No session s1/console is held.');
     await t.terminals.end('s1');
     expect(t.terminals.unended()).toEqual([]);
     t.failKill('The terminal holder did not answer within 5 seconds.');
@@ -197,9 +198,9 @@ describe('Codex terminals in the holder', () => {
     // An end before the terminal shows finds none, and still counts it as possibly running.
     await t.terminals.end('s1');
     expect(t.terminals.unended()).toEqual(['s1']);
-    t.entries.push(entry('s1'));
+    t.entries.push(entry('s1/console'));
     await t.terminals.end('s1');
-    expect(t.calls.filter((call) => call.startsWith('kill'))).toEqual(['kill s1']);
+    expect(t.calls.filter((call) => call.startsWith('kill'))).toEqual(['kill s1/console']);
     expect(t.terminals.unended()).toEqual([]);
 
     holder.spawn = async () => {
@@ -226,12 +227,12 @@ describe('Codex terminals in the holder', () => {
     const ended = t.terminals.end('s1');
 
     await tick();
-    expect(t.calls).toEqual(['holder true', 'spawn s1']);
+    expect(t.calls).toEqual(['holder true', 'spawn s1/console']);
     gate.open();
     await ensured;
     await ended;
-    expect(t.calls).toEqual(['holder true', 'spawn s1', 'holder false', 'kill s1']);
-    expect(t.entries).toEqual([entry('s1', true)]);
+    expect(t.calls).toEqual(['holder true', 'spawn s1/console', 'holder false', 'kill s1/console']);
+    expect(t.entries).toEqual([entry('s1/console', true)]);
   });
 
   it('waits for an end of the session in progress, then refuses the session it ended', async () => {
@@ -260,6 +261,6 @@ describe('Codex terminals in the holder', () => {
     t.sessions.set('s1', codex({ launchId: 'L2' }));
     gate.open();
     await expect(ensured).rejects.toThrow('The session was resumed; open the console again.');
-    expect(t.calls).toEqual(['holder true', 'spawn s1', 'holder false', 'kill s1']);
+    expect(t.calls).toEqual(['holder true', 'spawn s1/console', 'holder false', 'kill s1/console']);
   });
 });

@@ -102,7 +102,7 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
 
   it("prints the server's list as a table, orphans with no work item, exited sessions without idle time", async () => {
     const sessions = [
-      serverSession('o1', { orphan: true, key: 'gh 7', nativeSessionId: null }),
+      serverSession('o1', { orphan: true, workItemId: null, key: 'gh 7', nativeSessionId: null }),
       serverSession('s1', { workItemId: 1, state: 'idle', memoryBytes: 300 * 1024 * 1024, clients: 2 }),
       serverSession('s2', { workItemId: 2, key: null, state: 'exited', exitedAt: NOW, idleSince: NOW - 125 * 60_000 }),
     ];
@@ -263,6 +263,28 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
     expect(await run('stop', '--all')).toBe(0);
     expect(state.out).toMatch(/^Terminal holder: pid 34000, build 61663226176fa458, protocol 1; it is from an older build[^\n]*\nThis held session ends with it; each can be resumed afterwards:\nWork item +Switchboard ID[^\n]*\nadhoc 1 +s1 [^\n]*\nRun `holder stop --all --yes` to end them and the terminal holder\.\n$/);
     expect(state).toMatchObject({ posts: [{ path: '/holder/list', body: {} }], kills: [], shutdowns: 0, killedTrees: [], closed: true });
+  });
+
+  it("stop --all says a Console terminal ends while its session keeps running, not that it can be resumed, with the server up or down", async () => {
+    const console1 = serverSession('s3/console', { session: 's3', role: 'console', workItemId: 3, key: 'adhoc 3' });
+    const up = cli((path, body) => (path === '/holder/list' ? { status: 200, error: null, body: { sessions: [serverSession('s1', { workItemId: 1 }), console1], holder: OLDER } } : { status: 200, error: null, body: { stopped: (body as { id: string }).id } }), [entry('s1')], undefined, OLDER);
+
+    expect(await up.run('stop', '--all')).toBe(0);
+    expect(up.state.out).toMatch(/\nThis held session ends with it; each can be resumed afterwards:\nWork item[^\n]*\nadhoc 1 +s1 [^\n]*\nThis Console terminal ends with it; its session keeps running:\nWork item[^\n]*\nadhoc 3 +s3 [^\n]*\nRun /);
+
+    const yes = cli((path, body) => (path === '/holder/list' ? { status: 200, error: null, body: { sessions: [console1], holder: OLDER } } : { status: 200, error: null, body: { stopped: (body as { id: string }).id } }), [], undefined, OLDER);
+
+    expect(await yes.run('stop', '--all', '--yes')).toBe(0);
+    expect(yes.state.posts).toContainEqual({ path: '/holder/stop', body: { id: 's3/console' } });
+    expect(yes.state.out).not.toContain('resumed');
+    expect(yes.state.out).toContain('This Console terminal ends with it; its session keeps running:\n');
+    expect(yes.state.out).toContain('Ended the Console terminal of session s3; the session keeps running.\n');
+
+    const down = cli('The Switchboard server is not running', [entry('s3/console', { owner: { session: 's3', workItemId: 3, key: 'adhoc 3', nativeSessionId: 'thread-3', role: 'console' } })], undefined, OLDER);
+
+    expect(await down.run('stop', '--all')).toBe(0);
+    expect(down.state.out).not.toContain('resumed');
+    expect(down.state.out).toContain('This Console terminal ends with it; its session keeps running:\n');
   });
 
   it('stop --all --yes stops each live session through the server, then asks the holder to exit', async () => {

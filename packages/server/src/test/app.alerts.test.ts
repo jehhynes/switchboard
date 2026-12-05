@@ -174,7 +174,7 @@ describe('createServerApp', () => {
       welcome: { protocol: 2, build: 'b', pid: 4243 },
       compatible: true,
       spawn: async () => ({ session: 's', pid: 1 }),
-      list: async () => [{ session: 'held-1', label: 'l', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false }],
+      list: async () => [{ session: 'held-1', label: 'l', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 'held-1', workItemId: 1, key: null, nativeSessionId: null, role: 'agent' }, starting: false }],
       kill: async () => 0,
       screen: async () => ({ head: '', text: '' }),
       snapshot: async () => { throw new Error('Unexpected snapshot'); },
@@ -319,7 +319,7 @@ describe('createServerApp', () => {
   it("runs server.js with sessions.nodePath as a Code Mode session's held terminal, and opens a held session's terminal in the terminal app (PRD R95)", async () => {
     writeSettings({ sessions: { installHooks: false, nodePath: '/opt/node/bin/node' }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const logs: string[] = [];
-    const entry = { session: 'held-1', label: 'l', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false };
+    const entry = { session: 'held-1', label: 'l', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 'held-1', workItemId: 1, key: null, nativeSessionId: null, role: 'agent' }, starting: false };
     const connection = {
       welcome: { protocol: 2, build: 'b', pid: 4243 },
       compatible: true,

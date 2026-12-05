@@ -1,6 +1,7 @@
 import type { PageStateQueries } from '@switchboard/core';
 import type { Snapshot } from './snapshot.js';
 import type { HeldSession } from '../sessions/held.js';
+import { isClientTerminal } from '../sessions/held.js';
 import { errorNotices, setupNotices } from './rows.js';
 
 /**
@@ -262,7 +263,9 @@ export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'work
   if (restart?.state === 'running') {
     notices.push({ id: 'holder-restarting', class: 'transient', text: 'Restarting held sessions on the installed build…', dismiss: null });
   } else if (holder.older) {
-    const live = (snapshot.held ?? []).filter((one) => one.exitedAt === null);
+    // A client terminal, such as a Console terminal, ends without its session, which the restart neither stops nor resumes.
+    const live = (snapshot.held ?? []).filter((one) => one.exitedAt === null && !isClientTerminal(one));
+    const clients = (snapshot.held ?? []).filter((one) => one.exitedAt === null && isClientTerminal(one)).length;
     const sessionOf = (id: string) => snapshot.workItems.flatMap((item) => item.sessions.map((session) => ({ item, session }))).find((entry) => entry.session.id === id);
     const resumed = live.filter((one) => !one.orphan && (sessionOf(one.session)?.session.state ?? 'ended') !== 'ended');
     const busy = resumed.filter((one) => ['starting', 'running', 'waiting'].includes(sessionOf(one.session)!.session.state));
@@ -273,10 +276,11 @@ export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'work
       return one.key === null ? title : `${title} (${one.key})`;
     };
     const parts = [
-      live.length === 0 ? 'No held session is running.' : '',
+      live.length === 0 && clients === 0 ? 'No held session is running.' : '',
       resumed.length === 0 ? '' : `Restarting stops ${resumed.length === 1 ? 'the held session' : `the ${resumed.length} held sessions`} and resumes ${resumed.length === 1 ? 'it' : 'them'} on the installed build.`,
       busy.length === 0 ? '' : `${busy.length === 1 ? 'This session is' : 'These sessions are'} not idle, so the restart interrupts ${busy.length === 1 ? 'its turn' : 'their turns'}: ${busy.map(name).join(', ')}.`,
       others === 0 ? '' : `${plural(others, resumed.length === 0 ? 'held session' : 'other held session', resumed.length === 0 ? 'held sessions' : 'other held sessions')} ${others === 1 ? 'ends and is' : 'end and are'} not resumed.`,
+      clients === 0 ? '' : `${plural(clients, 'Console terminal ends', 'Console terminals end')}; ${clients === 1 ? 'its session keeps' : 'their sessions keep'} running.`,
     ];
 
     notices.push({

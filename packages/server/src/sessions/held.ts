@@ -1,10 +1,18 @@
 import type { SessionEntry } from '@switchboard/holder';
 
-/** A session the terminal holder lists, joined with the store when the server reads it (architecture.md § Visibility of held sessions). */
+/**
+ * A terminal the terminal holder lists, joined with the store by its owner data's session when the server reads it (architecture.md § Visibility of
+ * held sessions).
+ */
 export interface HeldSession {
-  /** The Switchboard session ID the holder holds it under. */
+  /** The ID the holder holds the terminal under. */
+  terminal: string;
+  /** The Switchboard session the terminal belongs to, from its owner data; the terminal's own ID for one spawned without owner data. */
   session: string;
+  /** The terminal's part in its session, from its owner data: `agent` for the session's own process, `console` for a client of it; null without owner data. */
+  role: string | null;
   label: string;
+  /** The session's work item, from the store, else from the holder's owner data. */
   workItemId: number | null;
   /** The work item's key, `<source> <source key>`, from the store, else from the holder's owner data. */
   key: string | null;
@@ -54,12 +62,24 @@ export function heldTexts(one: HeldSession, now: number): { item: string; native
   };
 }
 
-/** The holder's own view of a session, without the store, as `server.js holder list` shows it while the server is down. */
+/** Whether a held terminal is a client of its session, such as Codex's Console terminal, which ends without the session, rather than its own process. */
+export function isClientTerminal(one: Pick<HeldSession, 'role'>): boolean {
+  return one.role !== null && one.role !== 'agent';
+}
+
+/** The Switchboard session a held terminal belongs to, from its owner data; null for one spawned without owner data, which belongs to none. */
+export function ownerOf(one: Pick<HeldSession, 'session' | 'role'>): string | null {
+  return one.role === null ? null : one.session;
+}
+
+/** The holder's own view of a terminal, without the store, as `server.js holder list` shows it while the server is down. */
 export function heldFromHolder(entry: SessionEntry): HeldSession {
   return {
-    session: entry.session,
+    terminal: entry.session,
+    session: entry.owner?.session ?? entry.session,
+    role: entry.owner?.role ?? null,
     label: entry.label,
-    workItemId: null,
+    workItemId: entry.owner?.workItemId ?? null,
     key: entry.owner?.key ?? null,
     nativeSessionId: entry.owner?.nativeSessionId ?? null,
     cwd: entry.cwd,
@@ -74,25 +94,25 @@ export function heldFromHolder(entry: SessionEntry): HeldSession {
 }
 
 /**
- * The held session `id` names: a Switchboard session ID, a Claude session ID, current or one of `retired`, or its first 8 characters. Refuses
- * an ID that names none, or a prefix that names several.
+ * The held terminal `id` names: its holder ID, its Switchboard session ID, a Claude session ID, current or one of `retired`, or its first 8
+ * characters. Refuses an ID that names none, or a prefix that names several.
  */
-export function findHeld<T extends Pick<HeldSession, 'session' | 'nativeSessionId'>>(held: readonly T[], id: string, retired: (entry: T) => readonly string[] = () => []): T | { refused: string; status: 404 | 409 } {
-  const ids = (entry: T) => [entry.session, ...(entry.nativeSessionId === null ? [] : [entry.nativeSessionId]), ...retired(entry)];
-  const exact = held.find((entry) => ids(entry).includes(id));
+export function findHeld<T extends Pick<HeldSession, 'terminal' | 'session' | 'nativeSessionId'>>(held: readonly T[], id: string, retired: (entry: T) => readonly string[] = () => []): T | { refused: string; status: 404 | 409 } {
+  const ids = (entry: T) => [entry.terminal, entry.session, ...(entry.nativeSessionId === null ? [] : [entry.nativeSessionId]), ...retired(entry)];
+  const exact = held.find((entry) => entry.terminal === id) ?? held.find((entry) => ids(entry).includes(id));
 
   if (exact !== undefined) {
     return exact;
   }
 
-  const prefixed = id.length === 8 ? held.filter((entry) => ids(entry).some((one) => one !== entry.session && one.startsWith(id))) : [];
+  const prefixed = id.length === 8 ? held.filter((entry) => ids(entry).some((one) => one !== entry.terminal && one !== entry.session && one.startsWith(id))) : [];
 
   if (prefixed.length === 1) {
     return prefixed[0]!;
   }
 
   if (prefixed.length > 1) {
-    return { refused: `${id} matches more than one held session: ${prefixed.map((entry) => entry.session).join(', ')}.`, status: 409 };
+    return { refused: `${id} matches more than one held session: ${prefixed.map((entry) => entry.terminal).join(', ')}.`, status: 409 };
   }
 
   return { refused: `No held session ${id}.`, status: 404 };

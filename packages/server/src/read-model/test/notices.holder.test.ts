@@ -9,7 +9,7 @@ import { WORK_ACTIONS } from '../../test/workActions.js';
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.switchboard\\windows';
 describe('readModel holder notice (architecture.md § Restarting the holder)', () => {
-  const held = (session: string, patch: Partial<HeldSession> = {}): HeldSession => ({ session, label: '', workItemId: 7, key: 'gh 107', nativeSessionId: null, cwd: 'D:/git/widgets', state: 'idle', idleSince: NOW, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false, ...patch });
+  const held = (session: string, patch: Partial<HeldSession> = {}): HeldSession => ({ terminal: session, session, role: 'agent', label: '', workItemId: 7, key: 'gh 107', nativeSessionId: null, cwd: 'D:/git/widgets', state: 'idle', idleSince: NOW, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false, ...patch });
   const older = { build: 'aaaaaaaaaaaaaaaa', installed: 'bbbbbbbbbbbbbbbb', older: true, restart: null };
 
   const holderOf = (view: { notices: Notice[] }) => view.notices.find((one) => one.id.startsWith('holder-'));
@@ -59,6 +59,19 @@ describe('readModel holder notice (architecture.md § Restarting the holder)', (
     expect(confirmOf(holderOf(none))?.detail).toBe('No held session is running.');
     expect(confirmOf(holderOf(readModel(snapshot([], { holder: older, held: [held('o1', { orphan: true, workItemId: null })] }), NOW, W, LINK_KINDS, WORK_ACTIONS)))?.detail).toBe('1 held session ends and is not resumed.');
     expect(holderOf(readModel(snapshot([], { holder: { ...older, installed: 'cccccccccccccccc' } }), NOW, W, LINK_KINDS, WORK_ACTIONS))?.id).toBe('holder-older:cccccccccccccccc');
+  });
+
+  it("neither counts nor names a session whose only held terminal is a client of it, such as Codex's Console terminal, which the restart does not stop", () => {
+    const items = [item(7, { sessions: [session({ id: 's1', state: 'idle' })] }), item(8, { sessions: [session({ id: 's2', workItemId: 8, state: 'running' })] })];
+    const view = readModel(snapshot(items, { holder: older, held: [held('s1'), held('s2/console', { session: 's2', role: 'console', workItemId: 8, key: 'gh 108' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
+
+    expect(holderOf(view)?.text).toBe('Switchboard runs held sessions on an older build. Restart to update; the session stops and resumes.');
+    expect(confirmOf(holderOf(view))?.detail).toBe('Restarting stops the held session and resumes it on the installed build. 1 Console terminal ends; its session keeps running.');
+
+    const consoles = readModel(snapshot([items[1]!], { holder: older, held: [held('s2/console', { session: 's2', role: 'console', workItemId: 8 }), held('s3/console', { session: 's3', role: 'console', workItemId: 9 })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
+
+    expect(holderOf(consoles)?.text).toBe('Switchboard runs held sessions on an older build. Restart to update.');
+    expect(confirmOf(holderOf(consoles))?.detail).toBe('2 Console terminals end; their sessions keep running.');
   });
 
   it('offers no restart while one runs, sends a restart that went well once as a toast, and keeps a failed one until dismissed', () => {

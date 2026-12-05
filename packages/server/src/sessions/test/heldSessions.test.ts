@@ -31,9 +31,13 @@ afterEach(async () => {
 
 const label = (key: string, native: string) => `switchboard · ad-hoc · ${key} ${native}`;
 
-function entry(session: string, exited = false): SessionEntry {
-  return { session, label: 'l', pid: 900, cwd: 'D:/git/widgets', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? T0 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null, starting: false, owner: null };
+/** A terminal the holder lists under the ID `terminal`, spawned for session `session`'s work item 1 in `role`, as Switchboard spawns every one. */
+function entry(terminal: string, exited = false, role = 'agent', session = terminal): SessionEntry {
+  return { session: terminal, label: 'l', pid: 900, cwd: 'D:/git/widgets', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? T0 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null, starting: false, owner: { session, workItemId: 1, key: null, nativeSessionId: null, role } };
 }
+
+/** The ID a test's Console terminal of session `session` is held under. */
+const consoleOf = (session: string) => `${session}/console`;
 
 /** A holder connection that lists `entries`. */
 function connection(entries: SessionEntry[], build = 'b'): HolderConnection {
@@ -61,17 +65,20 @@ class ConsoleOps implements SessionOps {
   readonly opened: string[] = [];
   readonly closed: string[] = [];
 
-  constructor(private readonly sessionId: string) {}
+  /** `ended` is what the holder does when the provider ends the terminal. */
+  constructor(private readonly sessionId: string, private readonly ended: () => void = () => {}) {}
 
   terminal(): SessionTerminal {
     return {
       kind: 'client',
+      id: consoleOf(this.sessionId),
       open: () => {
         this.opened.push(this.sessionId);
         return Promise.resolve();
       },
       close: () => {
         this.closed.push(this.sessionId);
+        this.ended();
         return Promise.resolve();
       },
     };
@@ -109,7 +116,8 @@ function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
     nodePath: () => 'node',
     store: { sessions: { session: (id) => stored.get(id) ?? null }, work: { workItem: (id) => items.get(id) ?? null, ticket: (id) => (items.has(id) ? ({ source: 'adhoc', sourceKey: String(id) } as Ticket) : null) } },
     lanes,
-    ops: (one) => ops.get(one.id) ?? {},
+    // A session's Console shows its own process unless the test gives its provider's operations.
+    ops: (one) => ops.get(one.id) ?? { terminal: () => ({ kind: 'session', id: one.id }) },
     stop: (one) => {
       flowStops.push(one.id);
       void lanes.end(one.id, ENDING, async () => {
@@ -119,12 +127,10 @@ function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
       });
       return null;
     },
-    orphans: {
-      stop: async (target) => {
-        kills.push(target.sessionId);
-        exit(target.sessionId);
-        return null;
-      },
+    kill: async (terminal) => {
+      kills.push(terminal);
+      exit(terminal);
+      return null;
     },
     track: (reason, work) => void tracked.push({ reason, done: work() }),
     changed: () => {},
@@ -151,8 +157,8 @@ describe('held sessions (PRD R94)', () => {
     await h.held.read();
 
     expect(h.held.sessions()).toEqual([
-      { session: 'gone-1', label: 'Display text', workItemId: null, key: 'gh 7', nativeSessionId: 'aaaabbbb-0000', cwd: 'D:/git/widgets', state: 'live', idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: true },
-      { session: 's1', label: label('adhoc 1', 'old-native'), workItemId: 1, key: 'adhoc 1', nativeSessionId: CLAUDE, cwd: 'D:/git/widgets', state: 'running', idleSince: T0 + 9, memoryBytes: 300 * 1024 * 1024, clients: 2, exitedAt: null, exitCode: null, orphan: false },
+      { terminal: 'gone-1', session: 'gone-1', role: 'agent', label: 'Display text', workItemId: null, key: 'gh 7', nativeSessionId: 'aaaabbbb-0000', cwd: 'D:/git/widgets', state: 'live', idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: true },
+      { terminal: 's1', session: 's1', role: 'agent', label: label('adhoc 1', 'old-native'), workItemId: 1, key: 'adhoc 1', nativeSessionId: CLAUDE, cwd: 'D:/git/widgets', state: 'running', idleSince: T0 + 9, memoryBytes: 300 * 1024 * 1024, clients: 2, exitedAt: null, exitCode: null, orphan: false },
     ]);
     expect(h.logs.filter((line) => line.startsWith('held session'))).toEqual(['held session gone-1 has no work item: Display text']);
   });
@@ -244,16 +250,16 @@ describe('held sessions (PRD R94)', () => {
       const h = older();
       const order: string[] = [];
       const flowStop = h.deps.stop;
-      const orphanStop = h.deps.orphans.stop;
+      const orphanStop = h.deps.kill;
 
       h.entries.push(entry('s1'), entry('s2'), entry('o1'));
       h.deps.stop = (one) => {
         order.push(`stop ${one.id}`);
         return flowStop(one);
       };
-      h.deps.orphans.stop = (target, reason) => {
-        order.push(`stop ${target.sessionId}`);
-        return orphanStop(target, reason);
+      h.deps.kill = (terminal) => {
+        order.push(`stop ${terminal}`);
+        return orphanStop(terminal);
       };
       h.link.restart = async () => {
         order.push('restart');
@@ -332,7 +338,7 @@ describe('held sessions (PRD R94)', () => {
       });
       return null;
     };
-    h.deps.orphans.stop = async () => ({ error: 'The process did not exit.' });
+    h.deps.kill = async () => ({ error: 'The process did not exit.' });
     h.entries.push(entry('s1'), { ...entry('o1'), owner: { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: `${CLAUDE.slice(0, 8)}-other`, role: 'agent' } }, entry('x1', true));
 
     expect(await h.held.stop('nope')).toEqual({ refused: 'No held session nope.', status: 404 });
@@ -519,11 +525,11 @@ describe("a held session in the page's console (architecture.md § Web page)", (
 
 describe('a Console terminal through its provider (PRD R107)', () => {
   it("ends a session's Console terminal on a holder Stop through the provider's own operations, which may read their object", async () => {
-    const ops = new ConsoleOps('s1');
     const h = harness([session({ state: 'idle' })]);
+    const ops = new ConsoleOps('s1', () => h.entries.splice(0));
 
     h.ops.set('s1', ops);
-    h.entries.push(entry('s1'));
+    h.entries.push(entry(consoleOf('s1'), false, 'console', 's1'));
 
     expect(await h.held.stop('s1')).toEqual({ stopped: 's1' });
     expect(ops.closed).toEqual(['s1']);
@@ -535,7 +541,7 @@ describe('a Console terminal through its provider (PRD R107)', () => {
     const ops = ['s1', 's2', 's3', 's4'].map((id) => new ConsoleOps(id));
 
     ops.forEach((one, index) => h.ops.set(`s${index + 1}`, one));
-    h.entries.push(entry('s1'), entry('s2'), entry('s3'), entry('s4'));
+    h.entries.push(...['s1', 's2', 's3', 's4'].map((id) => entry(consoleOf(id), false, 'console', id)));
     await h.held.read();
     await Promise.all(h.tracked.map((one) => one.done));
     expect(h.tracked.map((one) => one.reason)).toEqual(['end', 'end']);
@@ -546,7 +552,7 @@ describe('a Console terminal through its provider (PRD R107)', () => {
   it("ends no terminal of an ended session whose Console shows the session's own process, which the holder lists as an orphan", async () => {
     const h = harness([session({ state: 'ended' })]);
 
-    h.ops.set('s1', { terminal: () => ({ kind: 'session' }) });
+    h.ops.set('s1', { terminal: () => ({ kind: 'session', id: 's1' }) });
     h.entries.push(entry('s1'));
     await h.held.read();
     expect(h.tracked).toEqual([]);
@@ -560,7 +566,7 @@ describe('a Console terminal through its provider (PRD R107)', () => {
     let found = 0;
 
     h.ops.set('s1', ops);
-    h.ops.set('s2', { terminal: () => ({ kind: 'session' }) });
+    h.ops.set('s2', { terminal: () => ({ kind: 'session', id: 's2' }) });
     h.link.found = { gone: true };
     h.deps.holder.find = async () => {
       found++;
@@ -577,7 +583,7 @@ describe('a Console terminal through its provider (PRD R107)', () => {
   it('refuses the view with why when the Console terminal does not start', async () => {
     const h = harness([session({ state: 'idle' })]);
 
-    h.ops.set('s1', { terminal: () => ({ kind: 'client', open: () => Promise.reject(new Error('The session has ended. Resume it to send a message.')), close: async () => {} }) });
+    h.ops.set('s1', { terminal: () => ({ kind: 'client', id: consoleOf('s1'), open: () => Promise.reject(new Error('The session has ended. Resume it to send a message.')), close: async () => {} }) });
     await expect(h.held.view('s1', { onSize: () => undefined, onData: () => undefined, onReplayed: () => undefined, onExit: () => undefined, onClose: () => undefined })).rejects.toThrow('The session has ended. Resume it to send a message.');
   });
 
@@ -589,8 +595,8 @@ describe('a Console terminal through its provider (PRD R107)', () => {
     h.link.connected = connection(h.entries);
     h.link.installed = 'cccccccccccccccc';
     h.ops.set('s1', ops);
-    h.ops.set('s2', { terminal: () => ({ kind: 'session' }), attach: async () => (attached.push('s2'), { port: 4100, token: TOKEN, session: 's2' }) });
-    h.entries.push(entry('s1'), entry('s2'));
+    h.ops.set('s2', { terminal: () => ({ kind: 'session', id: 's2' }), attach: async () => (attached.push('s2'), { port: 4100, token: TOKEN, session: 's2' }) });
+    h.entries.push(entry(consoleOf('s1'), false, 'console', 's1'), entry('s2'));
     h.link.restart = async () => ({ holder: h.link.connected! });
 
     expect(h.held.restart()).toBeNull();
@@ -599,6 +605,102 @@ describe('a Console terminal through its provider (PRD R107)', () => {
     expect(h.flowStops).toEqual(['s2']);
     expect(attached).toEqual(['s2']);
     expect(h.held.state()?.restart).toMatchObject({ state: 'done', resumed: 1, failed: [] });
+  });
+});
+
+describe('terminals of their own (architecture.md § Terminal holder)', () => {
+  it("joins a terminal to the session its owner data names, not to its own ID, and joins none without owner data", async () => {
+    const h = harness([session({ state: 'idle', nativeSessionId: 'thread-1' }), session({ id: 's2', workItemId: 2 })]);
+
+    h.ops.set('s1', new ConsoleOps('s1'));
+    // The deleted session's terminal names work item 1, which the store still holds.
+    h.entries.push(entry(consoleOf('s1'), false, 'console', 's1'), { ...entry('s2'), owner: null }, entry('deleted'));
+    await h.held.read();
+
+    expect(h.held.sessions().map((one) => [one.terminal, one.session, one.role, one.workItemId, one.nativeSessionId, one.state, one.orphan])).toEqual([
+      ['s2', 's2', null, null, null, 'live', true],
+      ['deleted', 'deleted', 'agent', 1, null, 'live', true],
+      [consoleOf('s1'), 's1', 'console', 1, 'thread-1', 'idle', false],
+    ]);
+    expect(h.held.live('s1')?.session).toBe(consoleOf('s1'));
+  });
+
+  it("types into and resizes the session's Console terminal, not a terminal under the session's ID", async () => {
+    const h = harness([session({ state: 'idle' })]);
+    const calls: string[] = [];
+
+    h.ops.set('s1', new ConsoleOps('s1'));
+    h.link.connected = {
+      ...connection(h.entries),
+      write: async (id, data) => (calls.push(`write ${id} ${data}`), { rev: 1 }),
+      size: async (id, cols, rows) => (calls.push(`size ${id} ${cols}x${rows}`), { rev: 1 }),
+    };
+
+    await h.held.size('s1', 100, 30);
+    await h.held.write('s1', 'k', true);
+    expect(calls).toEqual([`size ${consoleOf('s1')} 100x30`, `write ${consoleOf('s1')} k`]);
+    await expect(h.held.write('gone', 'k')).rejects.toThrow(new NotWritten('The session is gone.'));
+  });
+
+  it("ends a client terminal in the holder without stopping its active session through the flow when its provider names no such terminal", async () => {
+    const h = harness([session({ state: 'running' })]);
+
+    h.ops.set('s1', {});
+    h.entries.push(entry(consoleOf('s1'), false, 'console', 's1'));
+
+    expect(await h.held.stop('s1')).toEqual({ stopped: 's1' });
+    expect(h.kills).toEqual([consoleOf('s1')]);
+    expect(h.flowStops).toEqual([]);
+  });
+
+  it("never stops a session for a terminal without owner data that has the session's ID, in a Stop or a holder restart", async () => {
+    const h = harness([session({ state: 'running' })]);
+
+    h.link.connected = connection(h.entries);
+    h.link.installed = 'cccccccccccccccc';
+    h.link.restart = async () => ({ holder: h.link.connected! });
+    h.entries.push({ ...entry('s1'), owner: null });
+
+    expect(await h.held.stop('s1')).toEqual({ stopped: 's1' });
+    expect(h.kills).toEqual(['s1']);
+
+    h.entries.push({ ...entry('s1'), owner: null });
+    expect(h.held.restart()).toBeNull();
+    await Promise.all(h.tracked.map((one) => one.done));
+    expect(h.kills).toEqual(['s1', 's1']);
+    expect(h.flowStops).toEqual([]);
+    expect(h.stored.get('s1')).toMatchObject({ state: 'running' });
+    expect(h.held.state()?.restart).toMatchObject({ state: 'done', resumed: 0, failed: [], error: null });
+  });
+
+  it("refuses a Stop of a Console terminal its provider could not end, which the holder still lists", async () => {
+    const h = harness([session({ state: 'running' })]);
+
+    // The provider's end logs the failure and leaves the terminal running.
+    h.ops.set('s1', { terminal: () => ({ kind: 'client', id: consoleOf('s1'), open: async () => {}, close: async () => {} }) });
+    h.entries.push(entry(consoleOf('s1'), false, 'console', 's1'));
+
+    expect(await h.held.stop('s1')).toEqual({ refused: `Stop of held terminal ${consoleOf('s1')} failed; it is still held.`, status: 409 });
+    expect(h.flowStops).toEqual([]);
+    expect(h.stored.get('s1')).toMatchObject({ state: 'running' });
+  });
+
+  it('stops no session and resumes nothing for the client terminals a holder restart ends', async () => {
+    const h = harness([session({ state: 'running' })]);
+
+    h.link.connected = connection(h.entries);
+    h.link.installed = 'cccccccccccccccc';
+    h.link.restart = async () => ({ holder: h.link.connected! });
+    // The provider of s1 names no terminal, and the session of the other is gone, so only the terminals' owner data tells what they are.
+    h.ops.set('s1', {});
+    h.entries.push(entry(consoleOf('s1'), false, 'console', 's1'), entry(consoleOf('gone'), false, 'console', 'gone'));
+
+    expect(h.held.restart()).toBeNull();
+    await Promise.all(h.tracked.map((one) => one.done));
+    expect(h.flowStops).toEqual([]);
+    expect(h.kills).toEqual([consoleOf('gone'), consoleOf('s1')]);
+    expect(h.stored.get('s1')).toMatchObject({ state: 'running' });
+    expect(h.held.state()?.restart).toMatchObject({ state: 'done', resumed: 0, failed: [], error: null });
   });
 });
 
@@ -660,8 +762,8 @@ describe('orphans across holder and server versions (architecture.md § Visibili
     spawner.close();
     h.link.found = { holder: client };
     // The orphan stop ends the process in the holder, as Claude's held-session runner does.
-    h.deps.orphans.stop = async (target) => {
-      await client.kill(target.sessionId);
+    h.deps.kill = async (terminal) => {
+      await client.kill(terminal);
       return null;
     };
 

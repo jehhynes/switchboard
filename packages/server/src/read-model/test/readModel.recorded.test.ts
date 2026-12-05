@@ -181,8 +181,8 @@ describe('the read model of a stored list', () => {
       sources: ['github'],
       kinds: { github: { label: 'GitHub' } },
       held: [
-        { session: 'o1', label: 'switchboard · ad-hoc · adhoc 9 9273f594-1111', workItemId: null, key: 'adhoc 9', nativeSessionId: '9273f594-1111', cwd: 'D:/scratch', state: 'live', idleSince: T0 - 3 * 60_000, memoryBytes: 52_428_800, clients: 0, exitedAt: null, exitCode: null, orphan: true },
-        { session: 'bbbb2222', label: 'switchboard · dev:fix · gh 105 bbbb2222-native', workItemId: store.sessions.session('bbbb2222')!.workItemId, key: 'gh 105', nativeSessionId: 'bbbb2222-native', cwd: 'D:/git/app/.worktrees/105', state: 'waiting', idleSince: T0 - 125 * 60_000, memoryBytes: 314_572_800, clients: 1, exitedAt: null, exitCode: null, orphan: false },
+        { terminal: 'o1', session: 'o1', role: 'agent', label: 'switchboard · ad-hoc · adhoc 9 9273f594-1111', workItemId: null, key: 'adhoc 9', nativeSessionId: '9273f594-1111', cwd: 'D:/scratch', state: 'live', idleSince: T0 - 3 * 60_000, memoryBytes: 52_428_800, clients: 0, exitedAt: null, exitCode: null, orphan: true },
+        { terminal: 'bbbb2222', session: 'bbbb2222', role: 'agent', label: 'switchboard · dev:fix · gh 105 bbbb2222-native', workItemId: store.sessions.session('bbbb2222')!.workItemId, key: 'gh 105', nativeSessionId: 'bbbb2222-native', cwd: 'D:/git/app/.worktrees/105', state: 'waiting', idleSince: T0 - 125 * 60_000, memoryBytes: 314_572_800, clients: 1, exitedAt: null, exitCode: null, orphan: false },
       ],
       now: T0,
     };

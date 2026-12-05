@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { HolderClient, PROTOCOL, parseHolderRecord, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
-import { findHeld, heldFromHolder, heldTexts } from './held.js';
+import { findHeld, heldFromHolder, heldTexts, isClientTerminal } from './held.js';
 import type { HeldSession } from './held.js';
 
 const USAGE = 'Usage:\n  holder list\n  holder stop <Switchboard session ID, Claude session ID or its first 8 characters>\n  holder stop --all [--yes]\n';
@@ -188,7 +188,7 @@ export async function runHolder(argv: readonly string[], deps: HolderCliDeps): P
       return 3;
     }
 
-    await holder.kill(found.session);
+    await holder.kill(found.terminal);
     deps.out(`Stopped held session ${found.session}.\n`);
     return 0;
   } catch (error) {
@@ -228,7 +228,13 @@ async function stopAll(confirmed: boolean, deps: HolderCliDeps): Promise<number>
     const told = server ? (reply.body as { installed?: string | null }).installed : undefined;
 
     deps.out(holderLine(holder.welcome, told !== undefined ? told : deps.installed()));
-    deps.out(live.length === 0 ? 'It holds no live session.\n' : `${live.length === 1 ? 'This held session ends' : `These ${live.length} held sessions end`} with it; each can be resumed afterwards:\n${heldTable(live, deps.now())}`);
+    // A client terminal, such as a Console terminal, ends without its session, which keeps running and needs no resume.
+    const sessions = live.filter((one) => !isClientTerminal(one));
+    const clients = live.filter(isClientTerminal);
+
+    deps.out(live.length === 0 ? 'It holds no live session.\n' : '');
+    deps.out(sessions.length === 0 ? '' : `${sessions.length === 1 ? 'This held session ends' : `These ${sessions.length} held sessions end`} with it; each can be resumed afterwards:\n${heldTable(sessions, deps.now())}`);
+    deps.out(clients.length === 0 ? '' : `${clients.length === 1 ? 'This Console terminal ends' : `These ${clients.length} Console terminals end`} with it; ${clients.length === 1 ? 'its session keeps' : 'their sessions keep'} running:\n${heldTable(clients, deps.now())}`);
 
     if (!confirmed) {
       deps.out(`Run \`holder stop --all --yes\` to end ${live.length === 0 ? 'the terminal holder' : 'them and the terminal holder'}.\n`);
@@ -236,14 +242,16 @@ async function stopAll(confirmed: boolean, deps: HolderCliDeps): Promise<number>
     }
 
     for (const one of live) {
-      const stopped = server ? await deps.post('/holder/stop', { id: one.session }) : await holder.kill(one.session).then(() => null, (error: Error) => error.message);
+      const stopped = server ? await deps.post('/holder/stop', { id: one.terminal }) : await holder.kill(one.terminal).then(() => null, (error: Error) => error.message);
+
+      const name = isClientTerminal(one) ? `The Console terminal of session ${one.session}` : `Held session ${one.session}`;
 
       if (typeof stopped === 'string') {
-        deps.err(`Held session ${one.session} did not stop: ${stopped}\n`);
+        deps.err(`${name} did not stop: ${stopped}\n`);
       } else if (stopped !== null && stopped.status !== 200) {
-        deps.err(`Held session ${one.session} did not stop: ${stopped.error ?? `status ${stopped.status}`}\n`);
+        deps.err(`${name} did not stop: ${stopped.error ?? `status ${stopped.status}`}\n`);
       } else {
-        deps.out(`Stopped held session ${one.session}.\n`);
+        deps.out(isClientTerminal(one) ? `Ended the Console terminal of session ${one.session}; the session keeps running.\n` : `Stopped held session ${one.session}.\n`);
       }
     }
 

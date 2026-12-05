@@ -84,7 +84,8 @@ export function claudeSession(session: Session, held: Pick<HeldResume, 'attach'>
 
       return 'refused' in result ? result.refused : null;
     },
-    terminal: () => ({ kind: 'session' }),
+    // The holder holds Claude's process under the Switchboard session ID, which `server.js attach` names.
+    terminal: () => ({ kind: 'session', id: session.id }),
   };
 }
 

@@ -36,8 +36,9 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   describe('attach (PRD R95)', () => {
     const HOLDER = { port: 4100, token: 'holder-token', session: 's1' };
 
+    /** Claude's process of `session`, as its runner spawns it: under the session's ID, which its owner data names. */
     function held(session: string, exited = false): SessionEntry {
-      return { session, label: 'l', pid: 900, cwd: 'D:/git/widgets', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? T0 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null, owner: null, starting: false };
+      return { session, label: 'l', pid: 900, cwd: 'D:/git/widgets', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? T0 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null, owner: { session, workItemId: 1, key: null, nativeSessionId: null, role: 'agent' }, starting: false };
     }
 
     /** A held Code Mode session s1 and a holder whose list the test sets; `now` is settable. */

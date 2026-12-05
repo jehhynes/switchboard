@@ -247,7 +247,7 @@ export const CODE_MODE_BANNER = `Claude Code\n${CODE_MODE_ON}\n`;
 
 /**
  * The terminal holder with Claude in it, answering as the holder's `Host` does: a fake, since the runner reads its list across calls. A spawn
- * lists the session and starts Claude as observed: the Code Mode line under its banner (mechanics M63) and the SessionStart marker its hook
+ * lists the terminal under the ID it gives, and a spawn of Claude's own process (owner role `agent`) starts Claude as observed: the Code Mode line under its banner (mechanics M63) and the SessionStart marker its hook
  * writes with the launch (`SWITCHBOARD_LAUNCH`). An exited session stays listed, as the holder keeps it until a spawn replaces it.
  */
 export class FakeHolder implements HolderConnection {
@@ -302,7 +302,8 @@ export class FakeHolder implements HolderConnection {
     });
     this.screens.set(request.session, output);
 
-    if (this.exitCode === null) {
+    // Only Claude's own process writes hook markers; a client of a session, such as Codex's Console terminal, writes none.
+    if (this.exitCode === null && request.owner?.role === 'agent') {
       writeMarker({ nativeSessionId, launchId: request.env['SWITCHBOARD_LAUNCH'] ?? null }, { v: 1, event: 'SessionStart', at, cwd: request.cwd, source: resumed === -1 ? 'startup' : 'resume', startSource: resumed === -1 ? null : 'resume' });
     }
 

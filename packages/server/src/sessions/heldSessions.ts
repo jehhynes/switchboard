@@ -1,10 +1,10 @@
-import type { LogLevel, Session, SessionOps, SessionRunner, Store } from '@switchboard/core';
+import type { LogLevel, Session, SessionOps, SessionTerminal, Store } from '@switchboard/core';
 import { SESSION_ENDED } from '@switchboard/core';
 import { existsSync } from 'node:fs';
 import { HolderError, Viewer, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
-import { findHeld, heldFromHolder } from './held.js';
+import { findHeld, heldFromHolder, isClientTerminal, ownerOf } from './held.js';
 import type { HeldSession, HolderRestartState, HolderState } from './held.js';
 import { olderHolder } from './holderCli.js';
 import type { HolderLink } from './holder.js';
@@ -45,8 +45,8 @@ export interface HeldSessionsDeps {
   ops(session: Session): SessionOps;
   /** Stops an active session through the flow, as Stop does; why not, or null. */
   stop(session: Session): string | null;
-  /** Ends the held process of an orphan in the holder, as for any held session's stop. */
-  orphans: Pick<SessionRunner, 'stop'>;
+  /** Ends a held terminal in the holder directly, as for an orphan; why not, or null. */
+  kill(terminal: string): Promise<{ error: string } | null>;
   /** Runs `work` as an operation the restart and stop wait for, as a session's end when `reason` is `end`. */
   track(reason: 'end' | 'restart', work: () => Promise<void>): void;
   /** The held sessions or the holder's state changed, so the web page needs a new snapshot. */
@@ -56,8 +56,9 @@ export interface HeldSessionsDeps {
 }
 
 /**
- * The terminal holder's sessions as the server sees them (PRD R94): the holder's last list joined with the store, the web page's console and
- * typing through the holder's connection, the holder's own stops, and the holder's restart onto the installed build.
+ * The terminal holder's terminals as the server sees them (PRD R94): the holder's last list joined with the store by each terminal's owner data,
+ * the web page's console and typing into each session's terminal through the holder's connection, the holder's own stops, and the holder's
+ * restart onto the installed build.
  */
 export class HeldSessions {
   /** The holder's last list (PRD R94); a failed read keeps it. */
@@ -150,19 +151,17 @@ export class HeldSessions {
         const live = this.sessions().filter((one) => one.exitedAt === null);
 
         for (const one of live) {
-          const stored = store.sessions.session(one.session);
-
-          // A Console terminal ends without its session, and the console starts it again, so it needs no resume.
-          if (!one.orphan && stored?.state !== 'ended' && (stored === null || this.deps.ops(stored).terminal?.().kind !== 'client') && !keys.has(one.session)) {
+          // A client terminal, such as a Console terminal, ends without its session, and the console starts it again, so it needs no resume.
+          if (!one.orphan && !isClientTerminal(one) && store.sessions.session(one.session)?.state !== 'ended' && !keys.has(one.session)) {
             keys.set(one.session, one.key);
           }
         }
 
         for (const one of live) {
-          const stopped = await this.stop(one.session);
+          const stopped = await this.stop(one.terminal);
 
           if ('refused' in stopped) {
-            this.deps.log(`holder restart: held session ${one.session} did not stop: ${stopped.refused}`, 'warn');
+            this.deps.log(`holder restart: held session ${one.terminal} did not stop: ${stopped.refused}`, 'warn');
           }
         }
 
@@ -215,8 +214,16 @@ export class HeldSessions {
    */
   async screen(session: string, scrollback: number): Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null } | null> {
     const holder = this.deps.holder.connected();
+    const terminal = this.terminalOf(session);
 
-    return holder === null || !holder.compatible ? null : holder.snapshot(session, scrollback);
+    return holder === null || !holder.compatible || terminal === null ? null : holder.snapshot(terminal.id, scrollback);
+  }
+
+  /** The terminal the session's provider says the Console shows for it; null for a session that is gone or that the holder never holds. */
+  private terminalOf(sessionId: string): SessionTerminal | null {
+    const session = this.deps.store.sessions.session(sessionId);
+
+    return session === null ? null : (this.deps.ops(session).terminal?.() ?? null);
   }
 
   /** Why the connected holder cannot type into its sessions, as one from an older build cannot; null when it can or none is connected, which a write then reports. */
@@ -227,16 +234,19 @@ export class HeldSessions {
   }
 
   /**
-   * Watches a held session for the web page's console (architecture.md § Web page) on a connection of its own, which never resizes the session;
-   * rejects with why when no holder runs, it is from an older build or it does not hold the session. It starts a holder only for a session whose
-   * provider starts a Console terminal.
+   * Watches a session's terminal for the web page's console (architecture.md § Web page) on a connection of its own, which never resizes it;
+   * rejects with why when the session has none, no holder runs, it is from an older build or it does not hold the terminal. It starts a holder only
+   * for a session whose provider starts a Console terminal.
    */
   async view(session: string, handlers: HeldViewHandlers): Promise<{ close(): void }> {
-    const stored = this.deps.store.sessions.session(session);
-    const terminal = stored === null ? undefined : this.deps.ops(stored).terminal?.();
+    const terminal = this.terminalOf(session);
+
+    if (terminal === null) {
+      throw new Error(this.deps.store.sessions.session(session) === null ? 'The session is gone.' : 'The session has no console.');
+    }
 
     // A session's Console terminal starts the first time a console asks for it, or again after it exited.
-    if (terminal?.kind === 'client') {
+    if (terminal.kind === 'client') {
       await terminal.open();
     }
 
@@ -253,7 +263,7 @@ export class HeldSessions {
 
     return Viewer.open({
       ...record,
-      session,
+      session: terminal.id,
       onSize: (cols, rows) => handlers.onSize(cols, rows),
       onData: (data) => handlers.onData(data),
       onReplayed: () => handlers.onReplayed(),
@@ -262,7 +272,7 @@ export class HeldSessions {
     });
   }
 
-  /** Resizes a held session for the web page's console that types into it, without attaching (architecture.md § Web page). */
+  /** Resizes a session's terminal for the web page's console that types into it, without attaching (architecture.md § Web page). */
   async size(session: string, cols: number, rows: number): Promise<void> {
     const holder = this.deps.holder.connected();
 
@@ -271,16 +281,27 @@ export class HeldSessions {
     }
 
     try {
-      await holder.size(session, cols, rows);
+      await holder.size(this.typedTerminal(session), cols, rows);
     } catch (error) {
       throw error instanceof HolderError && (error.refused || error.notSent) ? new NotWritten(error.message) : error;
     }
   }
 
+  /** The holder's ID of the terminal input to the session goes to; refused as not written when it has none. */
+  private typedTerminal(session: string): string {
+    const terminal = this.terminalOf(session);
+
+    if (terminal === null) {
+      throw new NotWritten(this.deps.store.sessions.session(session) === null ? 'The session is gone.' : 'The session has no terminal.');
+    }
+
+    return terminal.id;
+  }
+
   /**
-   * Types into a held session through the connection the roster reads keep (architecture.md § Typing a message); `key` marks a key typed in the
-   * web page's console, which counts as a key typed in a terminal. With `ifRev`, a snapshot's revision, the holder refuses the input once the
-   * screen has changed since.
+   * Types into a session's terminal through the connection the roster reads keep (architecture.md § Typing a message); `key` marks a key typed
+   * in the web page's console, which counts as a key typed in a terminal. With `ifRev`, a snapshot's revision, the holder refuses the input once
+   * the screen has changed since.
    */
   async write(session: string, data: string, key = false, ifRev?: number): Promise<{ rev: number }> {
     const holder = this.deps.holder.connected();
@@ -294,7 +315,7 @@ export class HeldSessions {
     }
 
     try {
-      return await holder.write(session, data, key, ifRev);
+      return await holder.write(this.typedTerminal(session), data, key, ifRev);
     } catch (error) {
       // A refusal or a request never sent did nothing; a connection lost after the request may have delivered the input.
       throw error instanceof HolderError && (error.refused || error.notSent) ? new NotWritten(error.message) : error;
@@ -334,19 +355,19 @@ export class HeldSessions {
     this.error = null;
     this.entries = [...entries];
 
-    // A Console terminal whose end failed, or that a stopped server left, may keep its ended session running, as a Codex terminal keeps its thread
+    // A client terminal whose end failed, or that a stopped server left, may keep its ended session running, as a Codex terminal keeps its thread
     // loaded, so it is ended again; a session still releasing is left to its release.
-    for (const entry of entries.filter((one) => one.exitedAt === null && !this.deps.lanes.ending(one.session))) {
-      const session = this.deps.store.sessions.session(entry.session);
+    for (const one of entries.map(heldFromHolder).filter((held) => held.exitedAt === null && isClientTerminal(held) && !this.deps.lanes.ending(held.session))) {
+      const session = this.deps.store.sessions.session(one.session);
       const terminal = session === null || !(session.state === 'ended' || session.released) ? undefined : this.deps.ops(session).terminal?.();
 
-      if (terminal?.kind === 'client') {
+      if (terminal?.kind === 'client' && terminal.id === one.terminal) {
         this.deps.track('end', () => terminal.close());
       }
     }
 
-    for (const held of this.sessions().filter((one) => one.orphan && !this.orphansLogged.has(one.session))) {
-      this.orphansLogged.add(held.session);
+    for (const held of this.sessions().filter((one) => one.orphan && !this.orphansLogged.has(one.terminal))) {
+      this.orphansLogged.add(held.terminal);
       this.deps.log(`held session ${held.session} has no work item: ${held.label}`, 'warn');
     }
 
@@ -410,9 +431,11 @@ export class HeldSessions {
     return lanes.typing(sessionId);
   }
 
-  /** The holder's last entry of the session while its process runs, from the last read. */
+  /** The holder's last entry of the session's terminal while it runs, from the last read. */
   live(sessionId: string): SessionEntry | undefined {
-    return this.entries.find((entry) => entry.session === sessionId && entry.exitedAt === null);
+    const terminal = this.terminalOf(sessionId);
+
+    return terminal === null ? undefined : this.entries.find((entry) => entry.session === terminal.id && entry.exitedAt === null);
   }
 
   /** Takes the idle times a roster read found (PRD R95); a session whose read was stale keeps the time read before. */
@@ -421,19 +444,21 @@ export class HeldSessions {
   }
 
   /**
-   * The holder's last list joined with the store, orphans first. An orphan is a live process whose session is no active session of the store; a
-   * known older session still held, such as one whose end waits for its terminal, is not one, nor is a session whose resume spawn runs.
+   * The holder's last list joined with the store by each terminal's owner data, orphans first. An orphan is a live terminal whose session is no
+   * active session of the store; a known older session still held, such as one whose end waits for its terminal, is not one, nor is a session
+   * whose resume spawn runs. A terminal spawned without owner data belongs to no session.
    */
   sessions(): HeldSession[] {
     const store = this.deps.store;
     const joined = this.entries.map((entry): HeldSession => {
       const own = heldFromHolder(entry);
-      const session = store.sessions.session(entry.session);
+      const session = entry.owner === null ? null : store.sessions.session(entry.owner.session);
       const active = session !== null && session.state !== 'ended';
-      const orphan = entry.exitedAt === null && !active && !this.deps.lanes.isResuming(entry.session);
+      const orphan = entry.exitedAt === null && !active && !(entry.owner !== null && this.deps.lanes.isResuming(entry.owner.session));
 
+      // A terminal of no stored session names its work item while the store still holds it.
       if (session === null) {
-        return { ...own, orphan };
+        return { ...own, workItemId: own.workItemId !== null && store.work.workItem(own.workItemId) !== null ? own.workItemId : null, orphan };
       }
 
       const item = store.work.workItem(session.workItemId);
@@ -445,7 +470,8 @@ export class HeldSessions {
         key: ticket === null ? own.key : `${ticket.source} ${ticket.sourceKey}`,
         nativeSessionId: session.nativeSessionId ?? own.nativeSessionId,
         state: active ? session.state : own.state,
-        idleSince: (active ? this.idleSince.get(entry.session) : undefined) ?? own.idleSince,
+        // The roster read measures the session's own process; a client terminal shows its own activity.
+        idleSince: (active && !isClientTerminal(own) ? this.idleSince.get(own.session) : undefined) ?? own.idleSince,
         orphan,
       };
     });
@@ -461,9 +487,10 @@ export class HeldSessions {
   }
 
   /**
-   * `POST /holder/stop` (PRD R94): stops the held session `id` names, a Switchboard session ID, a Claude session ID, current or retired, or its
-   * first 8 characters. An active session stops through the flow, as Stop does, so its result reaches the flow before an attach decides; an orphan
-   * ends in the holder directly.
+   * `POST /holder/stop` (PRD R94): stops the held terminal `id` names, a terminal ID, a Switchboard session ID, a Claude session ID, current or
+   * retired, or its first 8 characters. An active session's own process stops through the flow, as Stop does, so its result reaches the flow
+   * before an attach decides; a client terminal, such as a Console terminal, ends without its session, through its provider; an orphan ends in
+   * the holder directly.
    */
   async stop(id: string): Promise<{ stopped: string } | { refused: string; status: 404 | 409 }> {
     const store = this.deps.store;
@@ -471,9 +498,14 @@ export class HeldSessions {
 
     for (;;) {
       await this.read();
-      found = findHeld(this.sessions(), id, (entry) => store.sessions.session(entry.session)?.retiredIds ?? []);
+      found = findHeld(this.sessions(), id, (entry) => {
+        const owner = ownerOf(entry);
 
-      const resume = 'refused' in found ? undefined : this.deps.lanes.resumeOf(found.session);
+        return owner === null ? [] : (store.sessions.session(owner)?.retiredIds ?? []);
+      });
+
+      const owner = 'refused' in found ? null : ownerOf(found);
+      const resume = owner === null ? undefined : this.deps.lanes.resumeOf(owner);
 
       // A session whose resume spawn runs is still ended in the store, so the stop waits for the resume and then stops it through the flow.
       if (resume === undefined) {
@@ -491,18 +523,22 @@ export class HeldSessions {
       return { refused: `Held session ${found.session} has exited.`, status: 409 };
     }
 
-    const session = store.sessions.session(found.session);
-    const terminal = session === null ? undefined : this.deps.ops(session).terminal?.();
+    // A terminal spawned without owner data belongs to no session, so it is never stopped as one, whatever its ID.
+    const owner = ownerOf(found);
+    const session = owner === null ? null : store.sessions.session(owner);
+    const client = isClientTerminal(found);
+    const terminal = session === null || !client ? undefined : this.deps.ops(session).terminal?.();
 
-    // A session's held Console terminal is only a view of it, which ends without stopping the session's turn.
-    if (terminal?.kind === 'client') {
+    // A client terminal is only a view of its session, which ends without stopping the session's turn; its provider ends the one it started.
+    if (terminal?.kind === 'client' && terminal.id === found.terminal) {
       await terminal.close();
       await this.read();
 
-      return { stopped: session!.id };
+      // Its provider logs an end that failed and ends it again later; this Stop reports it.
+      return this.entries.some((entry) => entry.session === found.terminal && entry.exitedAt === null) ? { refused: `Stop of held terminal ${found.terminal} failed; it is still held.`, status: 409 } : { stopped: found.session };
     }
 
-    if (session !== null && session.state !== 'ended') {
+    if (!client && session !== null && session.state !== 'ended') {
       const refused = this.deps.stop(session);
 
       if (refused !== null) {
@@ -524,12 +560,14 @@ export class HeldSessions {
       return { refused: error?.startsWith('Stop failed') ? error : `Stop of held session ${session.id} failed; it is still held.`, status: 409 };
     }
 
-    // An attach of the session waits for the kill, as for any stop of a held session.
-    const stopping = this.deps.orphans.stop({ sessionId: found.session, shortId: session?.shortId ?? null }, 'operator');
+    const stopping = this.deps.kill(found.terminal);
 
-    await this.deps.lanes.end(found.session, ENDING, async () => {
-      await stopping;
-    });
+    // An attach of the session waits for the kill of its own process, as for any stop of a held session.
+    if (!client && owner !== null) {
+      await this.deps.lanes.end(found.session, ENDING, async () => {
+        await stopping;
+      });
+    }
 
     const failure = await stopping;
 

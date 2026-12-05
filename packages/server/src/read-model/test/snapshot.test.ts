@@ -83,7 +83,7 @@ function stored(patch: Partial<Session>, status: WorkItemStatus): { store: Store
 function views(patch: Partial<Session>, status: WorkItemStatus) {
   const { store, session } = stored(patch, status);
   const shown = sessionViewOf(BUILT_IN_PROVIDERS, session);
-  const held = [{ session: 's1', label: 'gh 7', workItemId: 1, key: 'gh 7', nativeSessionId: session.nativeSessionId, cwd: 'D:/git/app', state: session.state, idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false }];
+  const held = [{ terminal: 's1', session: 's1', role: 'agent', label: 'gh 7', workItemId: 1, key: 'gh 7', nativeSessionId: session.nativeSessionId, cwd: 'D:/git/app', state: session.state, idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false }];
   const snapshot = buildSnapshot(store, { ...inputs(), held }, BUILT_IN_PROVIDERS);
   const item = snapshot.workItems[0]!;
   const list = readModel(snapshot, T0, 'C:/w', LINK_KINDS, WORK_ACTIONS);
