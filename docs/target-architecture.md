@@ -132,7 +132,7 @@ Making a provider or code host loadable later means adding it to the loader; the
 |---|---|
 | Ticket | Comes from a source: a polling source's ticket (source name and key), or one of the built-in sources that do not poll, ad-hoc prompts and schedules (one ticket per schedule, keyed by its name; each run is a work item of it, R82). The built-in sources have their own requirements (R6, R68, R82, R83) and no poll or triage context. Their reserved names stay in `tickets.source`, because ticket keys, VS Code workspace names (R126) and `{{ticket.source}}` show them, and one module reads them, so no other shared code tests a source's name. |
 | Work item | Unchanged in meaning. An approval is a record of its own: prompt, summary, draft and state (`pending`, `kept` or `none`). `pending` means the approval waits, and keeps waiting during a resumed run; `kept` preserves it for Reopen; `none` means neither. Waiting and approved are read from the work item's status ([model.ts](../packages/core/src/model.ts)). |
-| Session | The common record: ID, work item, kind, provider ID, launch, observed state and detail, outcome, timestamps, the reports its contract offers, its limit. Everything a provider needs to recover it is in the provider's own record (§8.2). `codeMode`, `withoutCodeMode`, `execution`, `lastTree`, `instructionsHash`, `retiredIds` and the rest leave the shared type. |
+| Session | The common record: ID, work item, kind, provider ID, native and retired IDs, launch, process tree, observed state and detail, outcome, timestamps, the reports its contract offers, its limit. What only its provider reads is in the provider's own record (§8.2). `codeMode`, `withoutCodeMode`, `execution`, `instructionsHash` and the rest leave the shared type. |
 | Claim | A relation of its own (claiming work item, target ticket, assignment key), written with its History entry, replacing reads of audit JSON (R85). Whether a claim is released is derived from `tickets.claimKey`: a claimed key other than the current key is released. The ticket's key is cleared only when the assignment ends; no ended time is stored. |
 | Schedule state | Per schedule: when it was last checked and the definition that check used, so a restart gives one catch-up run and a changed or re-added schedule does not run for past times (R82). |
 | Done check | A typed pending confirmation with an attempt token, replacing the English prefix in `outcomeDetail` (R10). |
@@ -355,7 +355,7 @@ Both built-in providers implement every non-optional member. Shared code offers 
 interface ProviderRecord { version: number; data: unknown } // stored per session; only its provider reads it
 ```
 
-Native and retired IDs, the held launch, whether Code Mode is on, the process tree, the transcript checkpoint, the instruction hash and compaction ID all live here. The session's observed state, its outcome and its limit stay in the common record.
+Whether Code Mode is on, the transcript checkpoint, the instruction hash and compaction ID live here. The session's observed state, its outcome and its limit stay in the common record, and so do its native and retired IDs, its launch and its process tree, because shared code reads them: Delete, observation, the conversation, the console, limits and the snapshot.
 
 ### 8.3 Session service
 
