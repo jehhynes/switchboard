@@ -10,6 +10,8 @@ import type { ThreadSettings } from '../app-server/threadSettings.js';
 import { isThread } from '../view.js';
 
 const UNKNOWN = 'Codex did not confirm delivery. Switchboard will check its history; check the terminal before resending.';
+/** The labels of an approval's decisions Codex names; another decision shows by its name. */
+const DECISIONS: Record<string, string> = { accept: 'Allow once', acceptForSession: 'Allow for this session', decline: 'Deny', cancel: 'Cancel' };
 
 export interface CodexConversationDeps {
   appServer: AppServer;
@@ -248,7 +250,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       const file = this.#toolItems.get(`${session.id}:${String(params['itemId'])}`);
       const diffs = Array.isArray(file?.['changes']) ? file['changes'].map(object).map(change => `${String(change['path'] ?? '')}\n${String(change['diff'] ?? '')}`).join('\n\n') : '';
       const title = [String(params['command'] ?? params['reason'] ?? (question ? 'Codex has a question' : 'Codex needs permission')), diffs, params['additionalPermissions'] === undefined ? '' : JSON.stringify(params['additionalPermissions']), params['networkApprovalContext'] === undefined ? '' : JSON.stringify(params['networkApprovalContext'])].filter(Boolean).join('\n\n');
-      this.#requests.set(id, { sessionId: session.id, generation: this.deps.appServer.generation, nativeId: event['id'], method, params, view: { id, kind: question ? 'question' : permission && available.length > 0 ? 'permission' : 'unsupported', title, questions, decisions: available } });
+      this.#requests.set(id, { sessionId: session.id, generation: this.deps.appServer.generation, nativeId: event['id'], method, params, view: { shape: 'request', id, kind: question ? 'question' : permission && available.length > 0 ? 'permission' : 'unsupported', title, questions, decisions: available.map(decision => ({ id: decision, label: DECISIONS[decision] ?? decision })) } });
       this.deps.requestsChanged();
     }
   }
@@ -257,7 +259,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     const request = this.#requests.get(id);
     if (request === undefined || request.sessionId !== session.id || request.generation !== this.deps.appServer.generation) throw new Error('This Codex request is no longer pending.');
     if (request.view.kind === 'permission') {
-      if (typeof answer !== 'string' || !request.view.decisions.includes(answer)) throw new Error('Choose one of the offered decisions.');
+      if (typeof answer !== 'string' || !request.view.decisions.some(decision => decision.id === answer)) throw new Error('Choose one of the offered decisions.');
       await this.deps.appServer.respond(request.nativeId, { decision: answer });
     } else if (request.view.kind === 'question') {
       const answers = object(answer);

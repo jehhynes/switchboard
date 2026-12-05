@@ -1,7 +1,7 @@
 import type { LogLevel } from '@switchboard/core';
 import { MAX_MESSAGE_CHARS, plainError, REFUSAL, RepeatedLog, SESSION_ENDED } from '@switchboard/core';
 import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switchboard/core';
-import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, ProviderSessionView, Store } from '@switchboard/core';
+import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, ProviderSessionView, Store, TerminalPrompt } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
@@ -81,7 +81,8 @@ export interface SessionView {
   /** `full`: a live conversation; `read-only`: ended or unobserved; `none`: no adapter. */
   conversation: 'full' | 'read-only' | 'none';
   reason: string | null;
-  requests?: NativeRequest[];
+  /** What it waits on the operator to answer: its provider's questions and approvals, or a prompt in its terminal while the page can read it. */
+  interactions: (NativeRequest | TerminalPrompt)[];
   /**
    * While the session waits for a usage or rate limit to reset (architecture.md § Rate limits): when it resumes, and `retry` when that is the server's
    * next attempt rather than the reset.
@@ -145,7 +146,7 @@ export function stateView(state: ConversationState, session: Session | null, sho
  * `session` as the page's composer and dropdown show it, from `shown`, its provider's view of it; `tracked`: the server follows its turns now
  * (`ProviderKind.followsTurns`).
  */
-export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, tracked: boolean): Omit<SessionView, 'context'> {
+export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, tracked: boolean): Omit<SessionView, 'context' | 'interactions'> {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
   // A message to an ended session may resume it first (PRD R107); an ended session the server attaches to resumes through its attach terminal.
@@ -559,10 +560,13 @@ export class ConversationService {
 
   #view(session: Session, current: boolean): SessionView {
     const adapter = this.#adapter(session);
-    const view = { ...sessionView(session, this.deps.providerView(session), current, this.deps.tracked(session)), context: adapter?.context?.(session) ?? null };
+    const shown = this.deps.providerView(session);
+    // A prompt in the terminal goes to the page only when its adapter reads the prompts its sessions show.
+    const interactions = [...(adapter?.requests?.(session) ?? []), ...(adapter?.prompts === undefined ? [] : shown.pending)];
+    const view = { ...sessionView(session, shown, current, this.deps.tracked(session)), context: adapter?.context?.(session) ?? null, interactions };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter?.requests === undefined) return view;
-    return { ...view, requests: adapter.requests(session), reason: adapter.cannotSend(session) ?? view.reason };
+    return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
   }
 
   /** `answer` (`ANSWER`): answers a native request the page's current session waits on; 409 for one no longer pending, with the reason. */
@@ -1104,9 +1108,7 @@ export class ConversationService {
       return { refused: { status: 409, body: { error: "This session's prompts are not shown on the page." } } };
     }
 
-    const view = sessionView(session, this.deps.providerView(session), true, this.deps.tracked(session));
-
-    if (view.state !== 'waiting' || view.waitingFor === null) {
+    if (!this.deps.providerView(session).pending.some((one) => one.shape === 'terminal-prompt')) {
       return { refused: { status: 409, body: { error: 'The session is not waiting on a prompt.' } } };
     }
 
@@ -1827,7 +1829,7 @@ export class ConversationService {
       return view;
     }
 
-    return { ...view, conversation: view.conversation === 'none' ? 'none' : 'read-only', reason: view.conversation === 'none' ? view.reason : EARLIER_SESSION, ...(view.requests === undefined ? {} : { requests: [] }) };
+    return { ...view, conversation: view.conversation === 'none' ? 'none' : 'read-only', reason: view.conversation === 'none' ? view.reason : EARLIER_SESSION, interactions: [] };
   }
 
   /** Sends each window its current session when its view differs from the one it was last sent. */

@@ -485,14 +485,16 @@ describe('drawing', () => {
   });
 
   it('says what the turn waits for: Starting or Thinking with the spinner, and the answer or permission the terminal asks for instead of Thinking', () => {
-    expect(html(turnRow(session({ state: 'starting' }), true))).toContain('Starting…');
-    expect(html(turnRow(session({ state: 'running' }), true))).toContain('codicon-modifier-spin');
-    expect(html(turnRow(session({ state: 'running' }), false))).toBe('');
-    // A Codex request's card stands in for the row, even before the session's waiting state comes.
-    expect(html(turnRow(session({ state: 'running', provider: 'codex', requests: [{ id: 'q', title: 'Pick', kind: 'question', questions: [], decisions: [] }] }), true))).toBe('');
-    expect(html(turnRow(session({ state: 'waiting', waitingFor: 'question' }), true))).toMatch(/codicon-question[\s\S]*Waiting for your answer/);
-    expect(html(turnRow(session({ state: 'waiting', waitingFor: 'permission' }), false))).toMatch(/codicon-shield[\s\S]*Waiting for permission/);
-    expect(html(turnRow(session({ state: 'waiting', waitingFor: 'permission' }), true))).not.toContain('Thinking');
+    expect(html(turnRow(session({ state: 'starting' }), true, 'Claude'))).toContain('Starting…');
+    expect(html(turnRow(session({ state: 'running' }), true, 'Claude'))).toContain('codicon-modifier-spin');
+    expect(html(turnRow(session({ state: 'running' }), false, 'Claude'))).toBe('');
+    // A request's card stands in for the row, even before the session's waiting state comes.
+    expect(html(turnRow(session({ state: 'running', interactions: [{ shape: 'request', id: 'q', title: 'Pick', kind: 'question', questions: [], decisions: [] }] }), true, 'Codex'))).toBe('');
+    expect(html(turnRow(session({ state: 'waiting', waitingFor: 'question', interactions: [{ shape: 'request', id: 'q', title: 'Pick', kind: 'question', questions: [], decisions: [] }] }), true, 'Codex'))).toBe('');
+    // A prompt in the terminal does not: the row says who asks there.
+    expect(html(turnRow(session({ state: 'waiting', waitingFor: 'question', interactions: [{ shape: 'terminal-prompt', title: 'Claude asks you' }] }), true, 'Claude'))).toMatch(/codicon-question[\s\S]*Waiting for your answer[\s\S]*Claude asks in its terminal; answer it there\./);
+    expect(html(turnRow(session({ state: 'waiting', waitingFor: 'permission' }), false, 'Codex'))).toMatch(/codicon-shield[\s\S]*Waiting for permission[\s\S]*Codex asks in its terminal/);
+    expect(html(turnRow(session({ state: 'waiting', waitingFor: 'permission' }), true, 'Claude'))).not.toContain('Thinking');
   });
 
   it('says how many background agents and shells run after the turn ended, with the spinner, when no turn row is due', () => {

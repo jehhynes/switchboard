@@ -1,5 +1,5 @@
 // The Chat tab (architecture.md § Web page): the cards of questions carried past retention, our messages, the replies with their primary
-// responses and question cards, artifact rows, the turn row, and the prompt or Codex request the session waits on.
+// responses and question cards, artifact rows, the turn row, and the prompt or request the session waits on.
 import type { VNode } from 'preact';
 import { fullTime } from '../shell/formatTime.js';
 import { metaLine, stamped, voiceMark } from './messageMeta.js';
@@ -350,6 +350,7 @@ export function timelineInputs(state: PageState, view: PageUiState, now: number)
     state.items,
     state.artifacts,
     state.session,
+    askerOf(state),
     state.scope,
     state.questions,
     state.connected,
@@ -388,7 +389,7 @@ export function renderTimeline(state: PageState, view: PageUiState, now: number 
   const links = pageLedger(state);
   // After the newest item, so replies written mid-turn show above it.
   const shownPrompt = view.prompt !== null && view.prompt.sessionId === state.session.id ? view.prompt : null;
-  const spinner = turnRow(state.session, inTurn(state.session) || awaitingReply(state.items, state.session), shownPrompt?.prompt != null) ?? backgroundRow(state.session);
+  const spinner = turnRow(state.session, inTurn(state.session) || awaitingReply(state.items, state.session), askerOf(state), shownPrompt?.prompt != null) ?? backgroundRow(state.session);
   let lastDay: number | null = null;
   // The newest reply, not an aside or a note, which Fold reply details leaves open until a newer one comes (PRD R96).
   const newest = [...entries].reverse().find((entry) => entry.type === 'reply' && entry.item.kind === 'reply');
@@ -428,7 +429,8 @@ export function renderTimeline(state: PageState, view: PageUiState, now: number 
 
     return divider === null ? [row] : [divider, row];
   });
-  const requests = state.session.requests ?? [];
+  const requests = state.session.interactions.filter((one) => one.shape === 'request');
+  const terminalPrompt = state.session.interactions.find((one) => one.shape === 'terminal-prompt');
   const stillOpen = stillOpenCards(state, links);
 
   return (
@@ -451,23 +453,31 @@ export function renderTimeline(state: PageState, view: PageUiState, now: number 
       )}
       {requests.length > 0
         ? requests.map((request) => renderRequest(request, view.requestValues))
-        : shownPrompt?.prompt != null && state.session.state === 'waiting'
-          ? renderPrompt(shownPrompt.prompt, state.session.waitingFor, shownPrompt.sending)
+        : shownPrompt?.prompt != null && terminalPrompt !== undefined
+          ? renderPrompt(shownPrompt.prompt, terminalPrompt.title, state.session.waitingFor, shownPrompt.sending)
           : null}
     </>
   );
 }
 
+/** Who asks in the session's terminal: its provider's name as the server describes it, else its ID. */
+function askerOf(state: PageState): string {
+  const provider = state.session?.provider;
+
+  return state.header?.providers.find((one) => one.id === provider)?.label ?? provider ?? 'The session';
+}
+
 /**
  * The row at the end of the timeline while the session is in a turn: "Starting…" or "Thinking…" with the spinner while it works on a reply;
  * while it waits on the operator in the terminal, "Waiting for your answer", "Waiting for permission" or "Waiting in the terminal" with a still
- * icon in the warning colour, since the page has no terminal to open. A Codex request the page answers draws its own card instead.
+ * icon in the warning colour, and `who` asks there. A request the page answers draws its own card instead.
  */
-export function turnRow(session: PageState['session'], awaiting: boolean, prompted = false): VNode | null {
-  if (session?.state === 'waiting' && session.waitingFor !== null && (session.requests ?? []).length === 0) {
+export function turnRow(session: PageState['session'], awaiting: boolean, who: string, prompted = false): VNode | null {
+  const requested = session?.interactions.some((one) => one.shape === 'request') === true;
+
+  if (session?.state === 'waiting' && session.waitingFor !== null && !requested) {
     const label = session.waitingFor === 'question' ? 'Waiting for your answer' : session.waitingFor === 'permission' ? 'Waiting for permission' : 'Waiting in the terminal';
     const icon = session.waitingFor === 'permission' ? 'shield' : session.waitingFor === 'question' ? 'question' : 'terminal';
-    const who = session.provider === 'codex' ? 'Codex' : 'Claude';
 
     return (
       <li class="working waiting" role="status" key="turn">
@@ -480,8 +490,8 @@ export function turnRow(session: PageState['session'], awaiting: boolean, prompt
     );
   }
 
-  // A Codex request draws its own card, which may come before the session's waiting state.
-  if (!awaiting || session === null || (session.requests ?? []).length > 0) {
+  // A request draws its own card, which may come before the session's waiting state.
+  if (!awaiting || session === null || requested) {
     return null;
   }
 
@@ -513,13 +523,11 @@ export function backgroundRow(session: PageState['session']): VNode | null {
 }
 
 /**
- * A permission prompt or question form a Claude session waits on in its terminal, as its screen shows it (architecture.md § Web page): the
- * prompt's lines, a button per numbered option, which presses its digit, Next (→) on a question form, and Cancel (Esc). Typed answers stay in the
- * terminal, so the note says to answer there only when no option shows.
+ * A permission prompt, question form or start prompt a session waits on in its terminal, as its screen shows it (architecture.md § Web page),
+ * under its provider's `title`: the prompt's lines, a button per numbered option, which presses its digit, Next (→) on a question form, and
+ * Cancel (Esc). Typed answers stay in the terminal, so the note says to answer there only when no option shows.
  */
-export function renderPrompt(prompt: ScreenPrompt, waitingFor: string | null, sending: boolean): VNode {
-  const title = waitingFor === 'permission' ? 'Claude asks for permission' : 'Claude asks you';
-
+export function renderPrompt(prompt: ScreenPrompt, title: string, waitingFor: string | null, sending: boolean): VNode {
   return (
     <div class="request question-card prompt-card" data-key="prompt" key="prompt" role="group" aria-label={title}>
       <div class="request-title">
@@ -548,11 +556,9 @@ export function renderPrompt(prompt: ScreenPrompt, waitingFor: string | null, se
   );
 }
 
-const DECISIONS: Record<string, string> = { accept: 'Allow once', acceptForSession: 'Allow for this session', decline: 'Deny', cancel: 'Cancel' };
-
 /**
- * A Codex session's pending request: a permission with its decisions as buttons, or questions with their options and a field for a typed
- * answer, a secret one hidden; one the page cannot answer says to answer it in the terminal.
+ * A request a session asks through its provider's protocol: a permission with its decisions as buttons under the provider's labels, or questions
+ * with their options and a field for a typed answer, a secret one hidden; one the page cannot answer says to answer it in the terminal.
  */
 export function renderRequest(request: NativeRequest, values: ReadonlyMap<string, string>): VNode {
   const head = (
@@ -577,8 +583,8 @@ export function renderRequest(request: NativeRequest, values: ReadonlyMap<string
         {head}
         <div class="request-actions">
           {request.decisions.map((decision) => (
-            <button type="button" class="request-button" data-action="request-decision" data-request={request.id} data-decision={decision}>
-              {DECISIONS[decision] ?? decision}
+            <button type="button" class="request-button" data-action="request-decision" data-request={request.id} data-decision={decision.id}>
+              {decision.label}
             </button>
           ))}
         </div>

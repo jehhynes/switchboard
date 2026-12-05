@@ -286,18 +286,20 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("shows a Claude session's permission prompt from its screen while it waits, and presses the option clicked for that prompt", async () => {
+  it("shows a session's permission prompt from its screen under its provider's title while it waits, and presses the option clicked for that prompt", async () => {
     const { page, source } = start();
     const prompt = { id: 'p1', lines: [' Bash command', ' echo hi', ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No', ' Esc to cancel'], options: [{ key: '1', label: 'Yes', selected: true }, { key: '2', label: 'No', selected: false }], next: false };
 
     answers['/prompt-key'] = { status: 200, body: { done: true } };
     answers['/prompt'] = { status: 200, body: { prompt } };
-    hello(source, { sessions: [session({ state: 'waiting', waitingFor: 'permission' })] });
+    hello(source, { sessions: [session({ provider: 'claude', state: 'waiting', waitingFor: 'permission', interactions: [{ shape: 'terminal-prompt', title: 'Claude wants to run a command' }] })] });
     await flush();
     await flush();
     expect(posts.find((post) => post.url.endsWith('/prompt'))?.body).toMatchObject({ sessionId: 's', scopeGen: 3 });
     expect(root.querySelector('.prompt-screen')!.textContent).toContain('Do you want to proceed?');
     expect([...root.querySelectorAll('.prompt-card [data-action="prompt-key"]')].map((button) => button.textContent)).toEqual(['1 Yes', '2 No', 'Cancel (Esc)']);
+    expect(root.querySelector('.prompt-card')!.getAttribute('aria-label')).toBe('Claude wants to run a command');
+    expect(root.querySelector('.prompt-card .request-title')!.textContent).toContain('Claude wants to run a command');
     expect(root.querySelector('.working-detail')!.textContent).toBe('Claude asks in its terminal; answer it below.');
 
     click('.prompt-card [data-prompt-key="2"]');
@@ -317,7 +319,7 @@ describe('the page in use', () => {
 
     answers['/prompt-key'] = { status: 200, body: { done: true } };
     answers['/prompt'] = { status: 200, body: { prompt } };
-    hello(source, { sessions: [session({ state: 'waiting', waitingFor: 'start-prompt' })] });
+    hello(source, { sessions: [session({ provider: 'claude', state: 'waiting', waitingFor: 'start-prompt', interactions: [{ shape: 'terminal-prompt', title: 'Claude asks you' }] })] });
     await flush();
     await flush();
     expect([...root.querySelectorAll('.prompt-card [data-action="prompt-key"]')].map((button) => button.textContent)).toEqual(['1 No, exit', '2 Yes, I trust this folder', 'Cancel (Esc)']);
@@ -326,6 +328,23 @@ describe('the page in use', () => {
     click('.prompt-card [data-prompt-key="2"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/prompt-key'))?.body).toMatchObject({ sessionId: 's', launch: 'L', prompt: 'p2', key: '2' });
+    page.close();
+  });
+
+  it("reads no screen for a waiting session whose provider sends no terminal prompt, and names the provider that asks in its terminal", async () => {
+    const { page, source } = start();
+
+    answers['/prompt'] = { status: 200, body: { prompt: { id: 'p3', lines: [' Do you want to proceed?'], options: [{ key: '1', label: 'Yes', selected: true }], next: false } } };
+    hello(source, { sessions: [session({ provider: 'claude', state: 'waiting', waitingFor: 'permission' })] });
+    await flush();
+    await flush();
+    expect(posts.filter((post) => post.url.endsWith('/prompt'))).toEqual([]);
+    expect(root.querySelector('.prompt-card')).toBeNull();
+    expect(root.querySelector('.working-detail')!.textContent).toBe('Claude asks in its terminal; answer it there.');
+
+    source.emit('session', { session: session({ provider: 'codex', state: 'waiting', waitingFor: 'permission' }) });
+    await flush();
+    expect(root.querySelector('.working-detail')!.textContent).toBe('Codex asks in its terminal; answer it there.');
     page.close();
   });
 

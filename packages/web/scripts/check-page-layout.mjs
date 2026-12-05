@@ -277,7 +277,7 @@ if (narrow !== null) document.head.insertAdjacentHTML('beforeend', '<style>#list
 // A title longer than any header here fits, so the header shows how much of it is left beside the main control.
 const longTitle = 'Call Center dialer stops receiving incoming calls when its registration lapses';
 const scope = open && !loading ? { kind: 'page', key: 'k', folder: 'D:/w', title: longTitle, scopeGen: 3, workItem: { workItemId: 1, title: longTitle, sessionId: 's', state: 'idle', conversation: 'full', unread: 0, sessionTitle: 'switchboard · dev:build · github 1' }, workItemId: 1, cwd: 'D:/w', sessionId: 's' } : null;
-const session = { id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, ...(view === 'limited' ? { limit: { until: now + 5_400_000, retry: false } } : {}), ...(view === 'context' ? { provider: 'claude', context: { used: 120000, window: 200000, compactAt: 167000, model: 'claude-opus-4-5' } } : { context: { used: 618_000, window: 1_000_000, compactAt: 967_000, model: 'claude-opus-5-5' } }) };
+const session = { id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], ...(view === 'limited' ? { limit: { until: now + 5_400_000, retry: false } } : {}), ...(view === 'context' ? { provider: 'claude', context: { used: 120000, window: 200000, compactAt: 167000, model: 'claude-opus-4-5' } } : { context: { used: 618_000, window: 1_000_000, compactAt: 967_000, model: 'claude-opus-5-5' } }) };
 // The context meter's details (architecture.md § Context meter), as the server answers them for a Claude session.
 // Reset times in each of timeAt's forms, whatever the day the check runs: today's (11:59 PM), another day's this year (Wednesday, September 30, or
 // the 29th on that day) and next year's, the longest.
@@ -296,7 +296,7 @@ for (let i = 0; view !== 'empty' && open && !loading && i < 30; i++) {
 // Asides follow it and no message, which would answer it.
 if (open && view?.startsWith('questions')) items.splice(0, items.length, ...items.filter((item, index) => index < 2 || item.type === 'reply').map((item, index) => (index < 2 ? item : { ...item, kind: 'aside' })));
 if (open && view?.startsWith('questions')) items[1].opening = 'I need two decisions.\\n\\n1. **Renewal lead.** How early should the registration renew? {#renew}\\n   - A) 30 s before expiry\\n   - B) At half the lifetime\\n2. Keep the old route? {#keep-route}\\n   - A) Keep\\n   - B) Remove';
-if (view === 'questions') Object.assign(session, { state: 'waiting', waitingFor: 'permission' });
+if (view === 'questions') Object.assign(session, { state: 'waiting', waitingFor: 'permission', provider: 'claude', interactions: [{ shape: 'terminal-prompt', title: 'Claude asks for permission', asks: 'Claude asks to approve a tool call in the Code Mode session.' }] });
 if (view === 'questions-ended') Object.assign(session, { state: 'ended', provider: 'codex' });
 // The conversation ends with a message the transcript did not show, so its Send again is measured as a touch target.
 if (open && view === 'conversation') items.push({ type: 'message', id: 'm-lost', sessionId: 's', workItemId: 1, at: now - 30000, ord: 100, provisional: false, withdrawn: false, origin: 'typed', text: 'Can we make these notices bigger?', delivery: 'unconfirmed', error: 'The transcript does not show this message.' });

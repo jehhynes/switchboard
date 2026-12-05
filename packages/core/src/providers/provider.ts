@@ -86,13 +86,22 @@ export interface TerminalDescriptor {
 /** What a waiting session waits on: a prompt before it starts (PRD R41), a permission prompt or the operator's answer (PRD R70). */
 export type WaitKind = 'start-prompt' | 'permission' | 'question';
 
-/** A prompt the session waits on in its terminal, which the operator answers there (PRD R41, R70): who asks what, for the row's tooltip. */
+/**
+ * A prompt the session waits on in its terminal (PRD R41, R70), which the page reads from its screen and answers key by key, or the operator answers
+ * in the terminal.
+ */
 export interface TerminalPrompt {
   shape: 'terminal-prompt';
+  /** The page's card heading, such as "Claude asks for permission". */
+  title: string;
+  /** Who asks what, naming the session's mode, for the row's tooltip. */
   asks: string;
 }
 
-/** What a session waits on the operator to answer; a provider's questions and approvals of its own protocol reach the page as conversation cards. */
+/**
+ * What a session waits on the operator to answer, from its stored state; questions and approvals a provider asks through its own protocol come
+ * from its conversation adapter (`ConversationAdapter.requests`).
+ */
 export type PendingInteraction = TerminalPrompt;
 
 /**

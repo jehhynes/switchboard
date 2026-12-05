@@ -3703,11 +3703,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   }, { signal: listening.signal });
 
-  /** Answers a Codex request: a permission with its decision, questions with every answer given; the server checks it is still pending. */
+  /** Answers a request: a permission with its decision, questions with every answer given; the server checks it is still pending. */
   const answerRequest = async (requestId: string, decision: string | null): Promise<void> => {
-    const request = state.session?.requests?.find((one) => one.id === requestId);
+    const request = state.session?.interactions.find((one) => one.shape === 'request' && one.id === requestId);
 
-    if (request === undefined || state.session === null) {
+    if (request?.shape !== 'request' || state.session === null) {
       return;
     }
 
@@ -3733,7 +3733,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const reply = await callRoute(ANSWER, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: state.session.id, requestId, answer: answer ?? {} });
 
     if ('failed' in reply) {
-      showError(String(reply.failed.body['error'] ?? 'Codex did not confirm the answer. Check its terminal.'));
+      showError(String(reply.failed.body['error'] ?? 'The session did not confirm the answer. Check its terminal.'));
     }
   };
 
@@ -3845,8 +3845,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 
   // ---- Prompts in the terminal (architecture.md § Web page) ----
-  /** Whether the session shown waits on a permission prompt, a question or a start prompt in its terminal, which the page reads from its screen. */
-  const promptWanted = (): boolean => state.session !== null && state.session.state === 'waiting' && state.session.waitingFor !== null && state.session.provider !== 'codex' && document.visibilityState !== 'hidden';
+  /** Whether the session shown waits on a prompt in its terminal, which the page reads from its screen while it shows. */
+  const promptWanted = (): boolean => state.session?.interactions.some((one) => one.shape === 'terminal-prompt') === true && document.visibilityState !== 'hidden';
   let promptAsking = false;
   const readPrompt = async (): Promise<void> => {
     if (!promptWanted() || promptAsking || state.session === null) {

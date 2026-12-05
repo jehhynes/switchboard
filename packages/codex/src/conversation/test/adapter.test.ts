@@ -137,16 +137,22 @@ describe("Codex's conversation adapter (architecture.md § Codex runner)", () =>
     expect(c.logs).toEqual(['Codex conversation unavailable: Error: closed']);
   });
 
-  it("lists a question or approval of the current connection's generation, answers it with a valid answer only, and drops it once resolved", async () => {
+  it("lists a question or approval of the current connection's generation with its decisions' labels, answers it with a valid answer only, and drops it once resolved", async () => {
     const c = setup();
 
     c.emit(recorded.question);
-    c.emit({ method: 'item/commandExecution/requestApproval', id: 4, params: { threadId: 'thread-1', command: 'npm test', availableDecisions: ['accept', 'decline'] } });
+    c.emit({ method: 'item/commandExecution/requestApproval', id: 4, params: { threadId: 'thread-1', command: 'npm test', availableDecisions: ['accept', 'acceptForSession', 'decline', 'cancel', 'later'] } });
     c.emit({ method: 'mcpServer/elicitation/request', id: 5, params: { threadId: 'thread-1', reason: 'Choose in terminal' } });
     const [question, permission, other] = c.adapter.requests(thread());
 
     expect([question?.kind, permission?.kind, other?.kind]).toEqual(['question', 'permission', 'unsupported']);
-    expect(permission).toMatchObject({ id: '1:4', title: 'npm test', decisions: ['accept', 'decline'] });
+    expect(permission).toMatchObject({
+      shape: 'request',
+      id: '1:4',
+      title: 'npm test',
+      // A decision Codex adds later shows by its own name.
+      decisions: [{ id: 'accept', label: 'Allow once' }, { id: 'acceptForSession', label: 'Allow for this session' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Cancel' }, { id: 'later', label: 'later' }],
+    });
     await expect(c.adapter.answer(thread(), permission!.id, 'always')).rejects.toThrow('Choose one of the offered decisions.');
     await expect(c.adapter.answer(thread(), question!.id, {})).rejects.toThrow('Answer every question.');
     await expect(c.adapter.answer(thread(), other!.id, 'x')).rejects.toThrow('Answer this Codex request in its terminal.');

@@ -1,6 +1,7 @@
 // The page stream's events (architecture.md § Web page): each is declared once, and the page decodes every frame by its declaration.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodePageEvent, PAGE_EVENTS } from '@switchboard/protocol/events';
+import type { NativeRequest, TerminalPrompt } from '@switchboard/protocol';
 import { startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { artifact, FakeSource, listGroup, listRow, message, scope, session, serverAnswer } from './pageFixtures.js';
@@ -23,6 +24,20 @@ describe('the page stream events', () => {
     expect(decodePageEvent('artifact', JSON.stringify({ artifact: { path: 'chat/a.md' } }))).toEqual({ error: 'artifact: artifact: title: Expected text.' });
     expect(decodePageEvent('artifact', JSON.stringify({ artifact: artifact('chat/a.md', 'markdown', 'md') }))).toEqual({ value: { type: 'artifact', artifact: artifact('chat/a.md', 'markdown', 'md') } });
     expect(decodePageEvent('later', JSON.stringify({ anything: true }))).toBeNull();
+  });
+
+  it("decodes a session's interactions by their shape, and refuses a session without them or a decision without its label", () => {
+    const prompt: TerminalPrompt = { shape: 'terminal-prompt', title: 'Claude asks for permission' };
+    const request: NativeRequest = { shape: 'request', id: 'r1', title: 'Run npm test?', kind: 'permission', questions: [], decisions: [{ id: 'accept', label: 'Allow once' }] };
+
+    expect(decodePageEvent('session', JSON.stringify({ session: session({ interactions: [prompt, request] }) }))).toEqual({ value: { type: 'session', session: session({ interactions: [prompt, request] }) } });
+    expect(decodePageEvent('session', JSON.stringify({ session: { ...session(), interactions: undefined } }))).toEqual({ error: 'session: session: interactions: Expected a list.' });
+    expect(decodePageEvent('session', JSON.stringify({ session: session({ interactions: [{ ...request, decisions: ['accept'] }] as never }) }))).toEqual({ error: 'session: session: interactions: [0] decisions: [0] Expected an object.' });
+    expect(decodePageEvent('session', JSON.stringify({ session: session({ interactions: [{ shape: 'terminal-prompt' }] as never }) }))).toEqual({ error: 'session: session: interactions: [0] title: Expected text.' });
+    // A question the card would draw without its questions or their options.
+    expect(decodePageEvent('session', JSON.stringify({ session: session({ interactions: [{ ...request, kind: 'question', questions: undefined }] as never }) }))).toEqual({ error: 'session: session: interactions: [0] questions: Expected a list.' });
+    expect(decodePageEvent('session', JSON.stringify({ session: session({ interactions: [{ ...request, kind: 'question', questions: [{ id: 'port', question: 'Port?' }] }] as never }) }))).toEqual({ error: 'session: session: interactions: [0] questions: [0] options: Expected a list.' });
+    expect(decodePageEvent('session', JSON.stringify({ session: session({ interactions: [{ ...request, kind: 'later' }] as never }) }))).toMatchObject({ error: expect.stringContaining('session: session: interactions: [0] kind:') });
   });
 
   it("decodes the selected work item's one entry, or none, and refuses a list of entries", () => {

@@ -62,7 +62,7 @@ const groups = [{ key: 'progress', title: 'In progress', glyph: '\u{ea70}', empt
 // The list header's one source, whose kind's logo the key shows.
 const header = { notices: [], sources: [{ kind: 'github', label: 'GitHub', icon: ${JSON.stringify(GITHUB_ICON)}, enabled: true, title: 'GitHub', sources: [{ name: 'github', enabled: true }] }], repoRoots: [], schedules: [], providers: [] };
 const scope = { kind: 'page', key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
-const session = { id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null };
+const session = { id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [] };
 const items = replies.flatMap((reply, i) => [
   { type: 'message', id: 'm-' + reply.id, sessionId: 's', workItemId: 1, at: now - 100000 + i * 2000, ord: i * 2, provisional: false, withdrawn: false, origin: 'typed', text: 'Where are we?', delivery: 'sent', error: null },
   { type: 'reply', id: reply.id, sessionId: 's', at: now - 99000 + i * 2000, ord: i * 2 + 1, provisional: false, kind: 'reply', answers: null, opening: primary + '\n\n' + reply.details, rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: primary },

@@ -181,7 +181,7 @@ describe('the page', () => {
     const icons: FileIconMap = { source: 'test', file: 0, fileNames: { dockerfile: 6 }, fileExtensions: { md: 1, html: 2, json: 3, svg: 4, ts: 5 }, languageIds: {}, languages: { names: {}, extensions: {}, patterns: [] }, icons: Array.from({ length: 7 }, (_, at) => [String.fromCharCode(0xe000 + at), '#ffffff', '#000000'] as [string, string, string]) };
     const fetch = vi.fn(async (url: string, init?: unknown) => answer(200, url === '/page/file-icons.json' ? icons : url.startsWith('/v1/conversation/changes') ? list : serverAnswer(url, init)));
     const artifacts = ['notes.md', 'chart.html', 'data.json', 'x.zzz', 'more.md', 'last.svg', 'old.md'].map((path, at) => ({ path, owner: 'chat', kind: 'note', title: path, ext: path.split('.').pop(), type: 'file', updatedAt: 1_000 + at }));
-    const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null };
+    const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [] };
     const scope = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
 
     document.body.replaceChildren(root);

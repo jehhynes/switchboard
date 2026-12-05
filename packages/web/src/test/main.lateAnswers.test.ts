@@ -4,6 +4,7 @@ import { drawAtOnce } from './drawAtOnce.js';
 import { listGroup, listRow, message, sendAnswer, reply, session, scope, FakeSource, serverAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
 import { LINK_KINDS } from './linkKinds.js';
+import type { NativeRequest } from '@switchboard/protocol';
 
 describe('the page against late answers', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -151,16 +152,17 @@ describe('the page against late answers', () => {
     page.close();
   });
 
-  it("answers a Codex session's permission and questions with the answer command", async () => {
+  it("answers a session's permission under its provider's labels and its questions with the answer command", async () => {
     const { page, source } = start(/never/);
-    const requests = [
-      { id: 'q1', title: 'Codex asks', kind: 'question', questions: [{ id: 'port', question: 'Port?', options: ['8765', '8799'] }, { id: 'key', question: 'Key?', options: [], secret: true }], decisions: [] },
-      { id: 'p1', title: 'Run npm test?', kind: 'permission', questions: [], decisions: ['accept', 'decline'] },
-      { id: 'u1', title: 'Something else', kind: 'unsupported', questions: [], decisions: [] },
+    const interactions: NativeRequest[] = [
+      { shape: 'request', id: 'q1', title: 'Codex asks', kind: 'question', questions: [{ id: 'port', question: 'Port?', options: ['8765', '8799'] }, { id: 'key', question: 'Key?', options: [], secret: true }], decisions: [] },
+      { shape: 'request', id: 'p1', title: 'Run npm test?', kind: 'permission', questions: [], decisions: [{ id: 'accept', label: 'Run it this once' }, { id: 'decline', label: 'Refuse' }] },
+      { shape: 'request', id: 'u1', title: 'Something else', kind: 'unsupported', questions: [], decisions: [] },
     ];
 
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: scopeOf(1, 3, 's1'), sessions: [session({ id: 's1', provider: 'codex', state: 'waiting', waitingFor: 'question', requests } as never)], items: [], more: false, state: null, artifacts: [] });
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: scopeOf(1, 3, 's1'), sessions: [session({ id: 's1', provider: 'codex', state: 'waiting', waitingFor: 'question', interactions })], items: [], more: false, state: null, artifacts: [] });
     expect(root.querySelector('#panel')!.textContent).toContain('Answer it in the terminal.');
+    expect([...root.querySelectorAll('[data-action="request-decision"]')].map((button) => button.textContent)).toEqual(['Run it this once', 'Refuse']);
     expect(root.querySelector<HTMLInputElement>('.request-field[data-field="q1:key"]')!.type).toBe('password');
     root.querySelector<HTMLElement>('[data-action="request-decision"][data-decision="accept"]')!.click();
     await flush();

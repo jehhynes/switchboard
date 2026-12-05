@@ -123,9 +123,9 @@ export interface SessionView {
   current: boolean;
   conversation: 'full' | 'read-only' | 'none';
   reason: string | null;
-  /** `codex` for a Codex app-server session, whose native questions and approvals come as `requests`. */
   provider?: string;
-  requests?: NativeRequest[];
+  /** What the session waits on the operator to answer: its provider's questions and approvals, or a prompt in its terminal. */
+  interactions: Interaction[];
   /** While the session waits for a usage or rate limit to reset: when it resumes, and `retry` for the server's next attempt. */
   /** `throttle` for a provider's rate limit rather than a usage limit (architecture.md § Rate limits). */
   limit: { until: number; retry: boolean; throttle?: boolean } | null;
@@ -138,14 +138,26 @@ export interface SessionView {
   background: BackgroundCounts | null;
 }
 
-/** A Codex app-server session's pending question or approval, answered with the `answer` command. */
+/** A question or approval a session asks through its provider's own protocol, answered with the `answer` command. */
 export interface NativeRequest {
+  shape: 'request';
   id: string;
   title: string;
   kind: 'question' | 'permission' | 'unsupported';
   questions: Array<{ id: string; question: string; options: string[]; secret?: boolean }>;
-  decisions: string[];
+  /** An approval's decisions, each with the label its button shows; `answer` sends its `id`. */
+  decisions: Array<{ id: string; label: string }>;
 }
+
+/** A prompt the session shows in its terminal, which the page reads with `prompt` and answers with `prompt-key`. */
+export interface TerminalPrompt {
+  shape: 'terminal-prompt';
+  /** The card's heading, such as "Claude asks for permission". */
+  title: string;
+}
+
+/** Something a session waits on the operator to answer. */
+export type Interaction = NativeRequest | TerminalPrompt;
 
 /** An earlier session of a conversation, as the web page's dropdown lists it. */
 export interface SessionEntry {

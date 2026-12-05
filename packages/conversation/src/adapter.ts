@@ -38,11 +38,13 @@ export interface ResolveGuard {
 
 /** A question or approval a provider asks through its own protocol, answered on the page. */
 export interface NativeRequest {
+  shape: 'request';
   id: string;
   title: string;
   kind: 'question' | 'permission' | 'unsupported';
   questions: Array<{ id: string; question: string; options: string[]; secret?: boolean }>;
-  decisions: string[];
+  /** An approval's decisions, each with the label its button shows; `answer` names one by `id`. */
+  decisions: Array<{ id: string; label: string }>;
 }
 
 export type ConversationChanged = (sessionId: string, change: ConversationChange) => void;

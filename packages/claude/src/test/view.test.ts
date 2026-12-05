@@ -39,15 +39,16 @@ describe("a Claude session's view (PRD R93, R95)", () => {
     }
   });
 
-  it('tells a start prompt and a permission prompt from a question, and says what each prompt asks in the mode it runs in (PRD R22, R41, R70)', () => {
+  it('tells a start prompt and a permission prompt from a question, heads each card, and says what each prompt asks in the mode it runs in (PRD R22, R41, R70)', () => {
     const waiting = (stateDetail: string | null, patch: Partial<Session> = {}) => claudeView(session({ state: 'waiting', stateDetail, ...patch }));
-    const prompt = (asks: string) => [{ shape: 'terminal-prompt', asks }];
+    const prompt = (title: string, asks: string) => [{ shape: 'terminal-prompt', title, asks }];
 
-    expect(waiting(START_PROMPT)).toMatchObject({ waitsOn: 'start-prompt', pending: prompt('Claude asks before the Code Mode session starts, such as to trust the folder.') });
-    expect(waiting(START_PROMPT, { providerRecord: heldRecord(false) }).pending).toEqual(prompt("Claude asks before the session starts, such as to approve the project's MCP servers."));
-    expect(waiting(PERMISSION_PROMPT)).toMatchObject({ waitsOn: 'permission', pending: prompt('Claude asks to approve a tool call in the Code Mode session.') });
-    expect(waiting(PERMISSION_PROMPT, { providerRecord: heldRecord(false) }).pending).toEqual(prompt('Claude asks to approve a tool call.'));
-    expect(waiting(null)).toMatchObject({ waitsOn: 'question', pending: [] });
+    expect(waiting(START_PROMPT)).toMatchObject({ waitsOn: 'start-prompt', pending: prompt('Claude asks you', 'Claude asks before the Code Mode session starts, such as to trust the folder.') });
+    expect(waiting(START_PROMPT, { providerRecord: heldRecord(false) }).pending).toEqual(prompt('Claude asks you', "Claude asks before the session starts, such as to approve the project's MCP servers."));
+    expect(waiting(PERMISSION_PROMPT)).toMatchObject({ waitsOn: 'permission', pending: prompt('Claude asks for permission', 'Claude asks to approve a tool call in the Code Mode session.') });
+    expect(waiting(PERMISSION_PROMPT, { providerRecord: heldRecord(false) }).pending).toEqual(prompt('Claude asks for permission', 'Claude asks to approve a tool call.'));
+    // A question form shows in its terminal too, so the page reads it from the screen.
+    expect(waiting(null)).toMatchObject({ waitsOn: 'question', pending: prompt('Claude asks you', 'Claude asks you a question in the Code Mode session.') });
     expect(claudeView(session({ stateDetail: PERMISSION_PROMPT }))).toMatchObject({ waitsOn: null, pending: [] });
   });
 });

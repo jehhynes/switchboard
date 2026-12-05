@@ -21,14 +21,13 @@ export function claudeView(session: Session): ProviderSessionView {
   // A held session runs without Code Mode when sessions.codeMode was off at its start (PRD R93).
   const mode = record?.codeMode === true ? 'Code Mode' : null;
   const waitsOn = waitOf(session);
-  const prompt = asks(waitsOn, mode);
 
   return {
     displayId: session.shortId,
     ...(held ? { console: { ...CLAUDE_TERMINAL, attach: { mode } } } : {}),
     messageResumes: false,
     waitsOn,
-    pending: prompt === null ? [] : [{ shape: 'terminal-prompt', asks: prompt }],
+    pending: waitsOn === null ? [] : [{ shape: 'terminal-prompt', title: waitsOn === 'permission' ? 'Claude asks for permission' : 'Claude asks you', asks: asks(waitsOn, mode) }],
     held,
     noMessages: held ? null : NOT_HELD,
     noConsole: held ? null : NOT_HELD,
@@ -44,13 +43,13 @@ function waitOf(session: Session): WaitKind | null {
 }
 
 /** What a prompt in its terminal asks, naming the session's mode, which the row does not show (PRD R22). */
-function asks(waitsOn: WaitKind | null, mode: string | null): string | null {
+function asks(waitsOn: WaitKind, mode: string | null): string {
   switch (waitsOn) {
     case 'start-prompt':
       return mode !== null ? `Claude asks before the ${mode} session starts, such as to trust the folder.` : "Claude asks before the session starts, such as to approve the project's MCP servers.";
     case 'permission':
       return `Claude asks to approve a tool call${mode !== null ? ` in the ${mode} session` : ''}.`;
-    default:
-      return null;
+    case 'question':
+      return `Claude asks you a question${mode !== null ? ` in the ${mode} session` : ''}.`;
   }
 }

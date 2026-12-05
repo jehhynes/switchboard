@@ -630,10 +630,15 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const ask = (body: Record<string, unknown> = {}) => promptVia(service, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3', ...body });
     const press = (key: string, opId: string, id: string) => promptKeyVia(service, { pageKey: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
 
+    const interactions = () => (service.hello(page.key) as { sessions: Array<{ interactions: unknown[] }> }).sessions[0]!.interactions;
+
     service.select(page.key, { workItemId: 3 });
     held.shown = prompt;
     expect((await ask()).body).toEqual({ error: 'The session is not waiting on a prompt.' });
+    expect(interactions()).toEqual([]);
     store.sessions.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
+    // The page reads the screen because its session says it waits on a prompt there, under the title its provider gives.
+    expect(interactions()).toEqual([expect.objectContaining({ shape: 'terminal-prompt', title: 'Claude asks for permission' })]);
 
     const shown = ((await ask()).body as { prompt: { id: string; options: Array<{ key: string }> } }).prompt;
 
@@ -663,11 +668,13 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(held.writes).toHaveLength(2);
   });
 
-  it('refuses to show or press a prompt when the session has no terminal prompt adapter', async () => {
-    const { service, openPage, scopes } = setup();
+  it('refuses to show or press a prompt when the session has no terminal prompt adapter, and sends the page none to read', async () => {
+    const { store, service, openPage, scopes } = setup();
     const page = openPage();
 
+    store.sessions.updateSession('s1', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
     expect(service.select(page.key, { workItemId: 1 }).status).toBe(200);
+    expect((service.hello(page.key) as { sessions: Array<{ interactions: unknown[] }> }).sessions[0]!.interactions).toEqual([]);
     const input = { pageKey: page.key, scopeGen: scopes.scope(page.key)!.scopeGen, sessionId: 's1' };
     const refused = { status: 409, body: { error: "This session's prompts are not shown on the page." } };
 

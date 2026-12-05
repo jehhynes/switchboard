@@ -94,7 +94,7 @@ describe('the conversation status row and question card', () => {
   it('says to answer here or in the terminal on a prompt card with options', () => {
     const card = document.createElement('div');
 
-    card.innerHTML = html(renderPrompt({ id: 'p1', lines: [' Do you want to proceed?', ' ❯ 1. Yes', '   2. No'], options: [{ key: '1', label: 'Yes', selected: true }, { key: '2', label: 'No', selected: false }], next: false }, 'permission', false));
+    card.innerHTML = html(renderPrompt({ id: 'p1', lines: [' Do you want to proceed?', ' ❯ 1. Yes', '   2. No'], options: [{ key: '1', label: 'Yes', selected: true }, { key: '2', label: 'No', selected: false }], next: false }, 'Claude asks for permission', 'permission', false));
     expect(card.querySelectorAll('.prompt-option:not(.secondary)')).toHaveLength(2);
     expect(card.querySelector('.prompt-note')!.textContent).toBe('Answer here or in the terminal.');
   });
@@ -102,7 +102,7 @@ describe('the conversation status row and question card', () => {
   it('says to answer in the terminal on a prompt card without options', () => {
     const card = document.createElement('div');
 
-    card.innerHTML = html(renderPrompt({ id: 'p2', lines: [' Type your answer:'], options: [], next: false }, 'question', false));
+    card.innerHTML = html(renderPrompt({ id: 'p2', lines: [' Type your answer:'], options: [], next: false }, 'Claude asks you', 'question', false));
     expect(card.querySelectorAll('.prompt-option:not(.secondary)')).toHaveLength(0);
     expect(card.querySelector('.prompt-note')!.textContent).toBe('Answer it in the terminal.');
   });

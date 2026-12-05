@@ -6,7 +6,7 @@ import type { StreamRoute } from '@switchboard/core/route';
 import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from '@switchboard/core/schema';
 import type { Result, Schema } from '@switchboard/core/schema';
 import { actionIdSchema } from '@switchboard/core/rowRoutes';
-import type { ArtifactView, InfoNotice, ItemView, MessageView, PageAction, PageGroup, PageHeader, PageNotice, PageRow, QuestionsView, ReplyView, ScopeView, SessionEntry, SessionState, SessionView, SourceGroup, StateView, WorkItemEntry } from './index.js';
+import type { ArtifactView, InfoNotice, Interaction, ItemView, MessageView, NativeRequest, PageAction, PageGroup, PageHeader, PageNotice, PageRow, QuestionsView, ReplyView, ScopeView, SessionEntry, SessionState, SessionView, SourceGroup, StateView, TerminalPrompt, WorkItemEntry } from './index.js';
 
 const SESSION_STATES: SessionState[] = ['starting', 'running', 'waiting', 'idle', 'ended'];
 
@@ -45,7 +45,20 @@ const scope = viewOf<ScopeView>({
   workItemId: nullOr(numberSchema),
   sessionId: nullOr(stringSchema),
 });
-const session = viewOf<SessionView>({ id: stringSchema, state: oneOf(...SESSION_STATES), current: booleanSchema });
+const request = viewOf<NativeRequest>({
+  shape: oneOf('request'),
+  id: stringSchema,
+  title: stringSchema,
+  kind: oneOf('question', 'permission', 'unsupported'),
+  questions: arrayOf(viewOf<NativeRequest['questions'][number]>({ id: stringSchema, question: stringSchema, options: arrayOf(stringSchema) })),
+  decisions: arrayOf(viewOf<NativeRequest['decisions'][number]>({ id: stringSchema, label: stringSchema })),
+});
+const terminalPrompt = viewOf<TerminalPrompt>({ shape: oneOf('terminal-prompt'), title: stringSchema });
+/** A request or a prompt in the terminal, by its `shape`. */
+const interaction: Schema<Interaction> = {
+  parse: (value) => ((value as { shape?: unknown } | null)?.shape === 'terminal-prompt' ? terminalPrompt.parse(value) : request.parse(value)),
+};
+const session = viewOf<SessionView>({ id: stringSchema, state: oneOf(...SESSION_STATES), current: booleanSchema, interactions: arrayOf(interaction) });
 const message = viewOf<MessageView>({
   type: oneOf('message'),
   id: stringSchema,

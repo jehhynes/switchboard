@@ -36,7 +36,7 @@ const groups = [{ key: 'progress', title: 'In progress', glyph: '\u{ea70}', empt
 // The list header's one source, whose kind's logo the keys show.
 const header = { notices: [], sources: [{ kind: 'github', label: 'GitHub', icon: GITHUB_ICON, enabled: true, title: 'GitHub', sources: [{ name: 'github', enabled: true }] }], repoRoots: [], schedules: [], providers: [] };
 const scopeOf = (id) => ({ kind: 'page', key: 'k', folder: 'D:/w', title: titles[id - 1], scopeGen: id, workItem: { workItemId: id, title: titles[id - 1], sessionId: 's' + id, state: 'idle', conversation: 'full', unread: 0 }, workItemId: id, cwd: 'D:/w', sessionId: 's' + id });
-const session = (id) => ({ id: 's' + id, title: 'Task session', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null });
+const session = (id) => ({ id: 's' + id, title: 'Task session', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [] });
 const items = (id) => Array.from({ length: 30 }, (_, i) => [
   { type: 'message', id: 'm' + id + '-' + i, sessionId: 's' + id, workItemId: id, at: now - 100_000 + i * 2_000, ord: i * 2, provisional: false, withdrawn: false, origin: 'typed', text: 'Work item ' + id + ': message ' + i, delivery: 'sent', error: null },
   { type: 'reply', id: 'r' + id + '-' + i, sessionId: 's' + id, at: now - 99_000 + i * 2_000, ord: i * 2 + 1, provisional: false, kind: 'reply', answers: null, opening: 'Reply ' + i + ' about ' + titles[id - 1] + '.', rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: null },
