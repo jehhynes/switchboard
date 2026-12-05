@@ -329,7 +329,7 @@ export class HeldSessions {
     this.entries = [...entries];
 
     // A Console terminal whose end failed, or that a stopped server left, may keep its ended session running, as a Codex terminal keeps its thread
-    // loaded, so it is ended again; a session still releasing is left to its release, which a new turn can cancel.
+    // loaded, so it is ended again; a session still releasing is left to its release.
     for (const entry of entries.filter((one) => one.exitedAt === null && !this.deps.lanes.ending(one.session))) {
       const session = this.deps.store.sessions.session(entry.session);
       const terminal = session === null || !(session.state === 'ended' || session.released) ? undefined : this.deps.ops(session).terminal?.();
