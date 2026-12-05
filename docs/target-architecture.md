@@ -92,7 +92,7 @@ Two kinds of extension point exist, as on the `environments` branch.
 
 | Registry | Entries today |
 |---|---|
-| Report tools (§5.4) | stage, worktree, done, approval, link, playbook, paste, task, question, ticket, handled |
+| Report tools (§5.4) | stage, worktree, done, approval, link, playbook, task, question, ticket, handled |
 | Work item actions (§10.4) | Start, Start with guidance…, Start with prompt…, Approve, Retry, Stop session, Mark done, Reopen, Snooze…, Unsnooze, Add comment…, the moves, Delete, pool Start and Triage again, the opens |
 | Tabs (§11.2) | Chat, Changes, Files, History, Console, artifacts, local files, link tabs |
 | Settings pages (§11.4) | Sessions, Triage, Sources, Playbooks, Schedules, Alerts and display, Devices, Advanced |
@@ -166,7 +166,7 @@ Each transition returns at most one typed fact per event, which its write record
 ### 4.4 Persistence
 
 - One SQLite database. Query modules per area — work, sessions, conversation, access, page state — with explicit row codecs and prepared statements, in place of one `Store` class with a generic patch API and conversion chosen by column name ([store.ts:664](../packages/core/src/db/store.ts#L664)).
-- A fresh schema. Rows a work item owns exclusively — its triages, sessions and their provider records, pastes, comments, conversation and page state — cascade when it is deleted. Delete (R120) and the unstarted-item removal (R10) stay transitions for everything else: they keep the ticket's links, worktree and its record of the deletion, remove only the item's own History, detach follow-up work items, end handled-assignment registrations and clear an orphaned snooze. Before a session row goes, the transition asks its provider for an opaque stop target and puts it in the stop effect, so a session mid-start is still ended. Constraints enforce the cheap invariants: one open work item per ticket, valid statuses.
+- A fresh schema. Rows a work item owns exclusively — its triages, sessions and their provider records, comments, conversation and page state — cascade when it is deleted. Delete (R120) and the unstarted-item removal (R10) stay transitions for everything else: they keep the ticket's links, worktree and its record of the deletion, remove only the item's own History, detach follow-up work items, end handled-assignment registrations and clear an orphaned snooze. Before a session row goes, the transition asks its provider for an opaque stop target and puts it in the stop effect, so a session mid-start is still ended. Constraints enforce the cheap invariants: one open work item per ticket, valid statuses.
 - An importer, separate from the runtime, converts an existing database once. Legacy shapes are read there and nowhere else.
 - The operations table makes retries safe across reconnects and server restarts: New session, sends and row commands look up their operation ID before acting, replacing several 100-entry in-memory maps keyed by a page key that changes on reconnect ([conversation.ts:2042](../packages/server/src/conversation/conversation.ts#L2042)).
 
@@ -403,7 +403,7 @@ The native terminal workarounds ([close.ts](../packages/holder/src/close.ts), [n
 
 | State | Owner |
 |---|---|
-| Tickets, work items, approvals, triages, links, worktrees, pastes, comments, handled assignments, snoozes, review order, History facts | Domain tables |
+| Tickets, work items, approvals, triages, links, worktrees, comments, handled assignments, snoozes, review order, History facts | Domain tables |
 | Source on/off, per-source identity | Sources service |
 | Common session record, operations | Session service |
 | Native IDs, launch evidence, checkpoints | Each provider's record |
@@ -457,7 +457,7 @@ Events are a closed list of declarations whose payloads both ends parse ([event.
 
 ### 10.3 The list's read model
 
-One projection builds the page's rows from the store: query the visible work items once, batch-load their sessions, triages, links, pastes, comments and return counts, apply the group, mark, turn and control rules, and emit the row shape the page draws. The intermediate list layer goes; the extension's cards come from the same build. The row's wire type is fixed and typed — title line, metadata line, detail line, offered actions — and a source, provider or link contributes to it only through its descriptor: source icon and key, provider label, link view.
+One projection builds the page's rows from the store: query the visible work items once, batch-load their sessions, triages, links, comments and return counts, apply the group, mark, turn and control rules, and emit the row shape the page draws. The intermediate list layer goes; the extension's cards come from the same build. The row's wire type is fixed and typed — title line, metadata line, detail line, offered actions — and a source, provider or link contributes to it only through its descriptor: source icon and key, provider label, link view.
 
 One build generation advances on every input change and every synchronous build; a build publishes only if no later generation has, so an older build never replaces a newer one ([snapshotBuilder.ts:68](../packages/server/src/read-model/snapshotBuilder.ts#L68) can publish out of order today). Keep the worker only if the batched projection still needs it to meet the page's latency.
 
