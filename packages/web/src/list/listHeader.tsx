@@ -1334,26 +1334,16 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
         }
 
         break;
-      case 'model':
-        dialog.model = field.value;
-        break;
-      case 'otherModel':
-        dialog.otherModel = field.value;
-        break;
-      case 'prompt':
-        dialog.prompt = field.value;
-        break;
       case 'run':
         if (field.checked && RUN_AS.some((one) => one.value === field.value)) {
           dialog.run = field.value as RunAs;
         }
 
         break;
-      case 'schedule':
-        dialog.schedule = field.value;
-        break;
       default:
-        return;
+        // Every other field, such as the prompt or the schedule to run, is a text the form keeps under the field's name.
+        if (!Object.hasOwn(dialog, name) || typeof dialog[name as keyof NewSessionDialog] !== 'string') return;
+        (dialog as unknown as Record<string, string>)[name] = field.value;
     }
 
     redraw();
