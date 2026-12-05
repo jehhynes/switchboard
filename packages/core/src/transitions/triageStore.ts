@@ -171,3 +171,47 @@ function writeStatus(store: TriageStore, now: number, id: number, next: TriagedS
     setStatus(store, now, id, { status: 'unstarted', error: next.error });
   }
 }
+
+/** What the triage queue reads besides a triage's start: the running triages, the work items waiting for one and the pool's tickets. */
+export interface TriageQueueStore extends TriageStore {
+  work: TriageStore['work'] & Pick<WorkQueries, 'runningTriages' | 'workItemsWithStatus' | 'poolTickets' | 'poolTriages'>;
+}
+
+/** Triages work items, then pool tickets that have no triage yet, up to `triage.concurrency` at once (PRD R47); adds each attempt's effect to `actions`. */
+export function scheduleTriages(store: TriageQueueStore, config: TriageConfig & { triage: Pick<Settings['triage'], 'concurrency'> }, actions: { push(action: TriageAction): void }, now: number): void {
+  const running = store.work.runningTriages();
+  const busy = new Set(running.map((triage) => triage.workItemId));
+  // A work item waits for a pool triage still running on its ticket (`droppedPoolTriages`).
+  const busyTickets = new Set(running.filter((triage) => triage.workItemId === null).map((triage) => triage.ticketId));
+  let free = config.triage.concurrency - running.length;
+  const start = (ticket: Ticket, item: WorkItem | null) => {
+    const action = applyTriageStart(store, config, ticket, item, now);
+
+    if (action !== null) {
+      actions.push(action);
+      free -= 1;
+    }
+  };
+
+  for (const item of store.work.workItemsWithStatus('triaging')) {
+    if (free <= 0) {
+      return;
+    }
+
+    const ticket = store.work.ticket(item.ticketId)!;
+
+    if (!busy.has(item.id) && !busyTickets.has(ticket.id) && !ticket.snoozed && ticket.claimKey == null) {
+      start(ticket, item);
+    }
+  }
+
+  for (const ticket of store.work.poolTickets()) {
+    if (free <= 0) {
+      return;
+    }
+
+    if (!ticket.snoozed && ticket.claimKey == null && store.work.poolTriages(ticket.id).length === 0 && !store.work.workItemsForTicket(ticket.id).some((item) => item.status !== 'done')) {
+      start(ticket, null);
+    }
+  }
+}

@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import type { Playbook } from '../../settings/playbook.js';
+import { SETUP_AT_LIMIT } from '../limit.js';
+import { editedPrompt, itemSession, markedDone, reopen, retry, start } from '../workItemCommands.js';
+import type { ReopenRecords } from '../workItemCommands.js';
+
+// The transitions run on records built here: no store, no providers, no harness.
+
+const PLAYBOOKS = new Map<string, Pick<Playbook, 'kind' | 'name'>>([
+  ['dev:develop', { kind: 'task', name: 'dev:develop' }],
+  ['dev:review', { kind: 'task', name: 'dev:review' }],
+  ['dev:triage', { kind: 'triage', name: 'dev:triage' }],
+]);
+
+describe('Start (PRD R31, R35, R77)', () => {
+  const unstarted = { id: 4, status: 'unstarted' as const, playbook: 'dev:develop', taskPrompt: null };
+  const START = { type: 'start', workItemId: 4 } as const;
+
+  it('writes the trimmed guidance and the chosen playbook, else keeps triage’s', () => {
+    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, guidance: '  Keep it small. ', playbook: 'dev:review' })).toEqual({
+      changes: { workItem: { id: 4, patch: { guidance: 'Keep it small.', playbook: 'dev:review' } } },
+    });
+    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, guidance: '   ' })).toEqual({ changes: { workItem: { id: 4, patch: { guidance: null, playbook: 'dev:develop' } } } });
+  });
+
+  it('writes an edited prompt of a work item without a playbook, and refuses one for a work item that runs its playbook’s', () => {
+    const adhoc = { ...unstarted, playbook: null, taskPrompt: 'Fix the build' };
+
+    expect(start({ item: adhoc, ticket: { source: 'adhoc' }, playbooks: PLAYBOOKS }, { ...START, prompt: 'Fix the build and the docs' })).toMatchObject({ changes: { workItem: { patch: { taskPrompt: 'Fix the build and the docs' } } } });
+    // The stored prompt sent again is no edit.
+    expect(start({ item: adhoc, ticket: { source: 'adhoc' }, playbooks: PLAYBOOKS }, { ...START, prompt: ' Fix the build ' })).not.toHaveProperty('changes.workItem.patch.taskPrompt');
+    expect(editedPrompt(adhoc, ' Fix the build ')).toBeNull();
+    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, prompt: 'Something else' })).toEqual({ refused: "The work item runs its playbook's prompt." });
+  });
+
+  it('refuses a playbook it cannot choose, a work item that is not unstarted, a done one and an unknown one', () => {
+    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, playbook: 'dev:triage' })).toHaveProperty('refused');
+    expect(start({ item: { ...unstarted, status: 'queued' }, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'The work item is not unstarted.' });
+    expect(start({ item: { ...unstarted, status: 'done' }, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'The work item is done.' });
+    expect(start({ item: null, ticket: null, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'Unknown work item 4.' });
+  });
+});
+
+describe('Retry and Mark done (PRD R34, R111)', () => {
+  const RETRY = { type: 'retry', workItemId: 4 } as const;
+  const failed = { id: 4, status: 'failed' as const, error: 'Playbook dev:develop is not loaded.', interactive: false };
+
+  it('queues a failed work item, triages one that failed at triage, and starts a standalone session again at once', () => {
+    expect(retry({ item: failed, active: false, triage: null }, RETRY)).toEqual({ changes: { next: 'queue' } });
+    expect(retry({ item: failed, active: false, triage: { error: 'The classifier timed out.' } }, RETRY)).toEqual({ changes: { next: 'triage' } });
+    expect(retry({ item: { ...failed, status: 'blocked', error: SETUP_AT_LIMIT }, active: false, triage: null }, RETRY)).toEqual({ changes: { next: 'queue' } });
+    expect(retry({ item: { ...failed, interactive: true }, active: false, triage: { error: 'x' } }, RETRY)).toEqual({ changes: { next: 'start' } });
+  });
+
+  it('refuses a work item that has not failed, has an active session, is done or is unknown', () => {
+    expect(retry({ item: { ...failed, status: 'blocked', error: 'Stopped by you.' }, active: false, triage: null }, RETRY)).toEqual({ refused: 'The work item has not failed.' });
+    expect(retry({ item: failed, active: true, triage: null }, RETRY)).toEqual({ refused: 'The work item has an active session.' });
+    expect(retry({ item: { ...failed, status: 'done' }, active: false, triage: null }, RETRY)).toEqual({ refused: 'The work item is done.' });
+    expect(retry({ item: null, active: false, triage: null }, RETRY)).toEqual({ refused: 'Unknown work item 4.' });
+  });
+
+  it('marks only an open work item done', () => {
+    const MARK = { type: 'mark-done', workItemId: 4 } as const;
+
+    expect(markedDone({ id: 4, status: 'blocked' }, MARK)).toEqual({ changes: { done: 4 } });
+    expect(markedDone({ id: 4, status: 'done' }, MARK)).toEqual({ refused: 'The work item is done.' });
+    expect(markedDone(null, MARK)).toEqual({ refused: 'Unknown work item 4.' });
+  });
+});
+
+describe('Reopen (PRD R86)', () => {
+  const REOPEN = { type: 'reopen', workItemId: 4 } as const;
+  const OPENED = { doneAt: null, doneReason: null, arrivedAt: null, warning: null, error: null, unassignedAt: null, queuedAt: null };
+
+  function records(change: Partial<ReopenRecords> = {}): ReopenRecords {
+    return {
+      item: { id: 4, status: 'done', interactive: false, playbook: 'dev:develop', taskPrompt: null },
+      ticketItems: [{ id: 4, status: 'done' }],
+      ticket: { claimKey: null },
+      latest: { id: 's1', kind: 'task', state: 'idle', outcome: 'stopped' },
+      approval: null,
+      ...change,
+    };
+  }
+
+  it('opens where the work stands: finished after its turn, running in a turn, waiting for a kept approval, holding it in a turn', () => {
+    expect(reopen(records(), REOPEN)).toEqual({ changes: { session: { id: 's1', patch: { outcome: null, outcomeDetail: null } }, status: { status: 'finished', ...OPENED } } });
+    expect(reopen(records({ latest: { id: 's1', kind: 'task', state: 'running', outcome: null } }), REOPEN)).toEqual({ changes: { session: null, status: { status: 'running', ...OPENED } } });
+    expect(reopen(records({ approval: { state: 'kept' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'awaiting-approval' } } });
+    expect(reopen(records({ approval: { state: 'kept' }, latest: { id: 's1', kind: 'task', state: 'running', outcome: null } }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' }, approval: 'pending' } });
+    // An approval not kept, as after a done report, does not wait again.
+    expect(reopen(records({ approval: { state: 'none' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'finished' } } });
+  });
+
+  it('waits for Start or triage without a task session, keeps an opened outcome, and runs a standalone session', () => {
+    expect(reopen(records({ latest: { id: 's1', kind: 'setup', state: 'ended', outcome: 'done' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'unstarted' } } });
+    expect(reopen(records({ item: { id: 4, status: 'done', interactive: false, playbook: null, taskPrompt: null }, latest: null }), REOPEN)).toEqual({ changes: { session: null, status: { status: 'triaging', ...OPENED } } });
+    expect(reopen(records({ latest: { id: 's1', kind: 'task', state: 'idle', outcome: 'opened' } }), REOPEN)).toMatchObject({ changes: { session: null } });
+    expect(reopen(records({ item: { id: 4, status: 'done', interactive: true, playbook: null, taskPrompt: 'hi' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' } } });
+  });
+
+  it('refuses an open work item, an earlier one of its ticket, a claimed ticket and an unknown work item', () => {
+    expect(reopen(records({ item: { id: 4, status: 'blocked', interactive: false, playbook: 'dev:develop', taskPrompt: null } }), REOPEN)).toEqual({ refused: 'The work item is not done.' });
+    expect(reopen(records({ ticketItems: [{ id: 4, status: 'done' }, { id: 7, status: 'done' }] }), REOPEN)).toEqual({ refused: 'Only the latest work item of a ticket with no open work item can be reopened.' });
+    expect(reopen(records({ ticket: { claimKey: 'assignment-1' } }), REOPEN)).toEqual({ refused: "Another session claims the ticket's assignment." });
+    expect(reopen(records({ item: null, ticket: null }), REOPEN)).toEqual({ refused: 'Unknown work item 4.' });
+  });
+});
+
+describe('New session in this work item… (PRD R17)', () => {
+  const ASK = { type: 'item-session', workItemId: 4, prompt: '  Look at the logs. ' } as const;
+  const item = { id: 4, status: 'finished' as const };
+
+  it('starts with the trimmed message in the chosen provider, else the work item’s', () => {
+    expect(itemSession({ item, ticketSessions: [{ state: 'ended' }, { state: 'idle' }], provider: 'claude' }, ASK)).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'claude' } });
+    expect(itemSession({ item, ticketSessions: [], provider: 'claude' }, { ...ASK, provider: 'codex' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex' } });
+  });
+
+  it('refuses a blank message, a work item whose work has not started, a ticket with a session in a turn, and a done or unknown work item', () => {
+    expect(itemSession({ item, ticketSessions: [], provider: 'claude' }, { ...ASK, prompt: ' ' })).toEqual({ refused: 'Write the first message of the new conversation.' });
+    expect(itemSession({ item: { id: 4, status: 'queued' }, ticketSessions: [], provider: 'claude' }, ASK)).toEqual({ refused: 'A new conversation starts only in a work item whose work has started and is not done.' });
+    expect(itemSession({ item, ticketSessions: [{ state: 'running' }], provider: 'claude' }, ASK)).toEqual({ refused: 'A session of this work item is in a turn. Wait for it to end, or stop it, before starting a new conversation.' });
+    expect(itemSession({ item: { id: 4, status: 'done' }, ticketSessions: [], provider: 'claude' }, ASK)).toEqual({ refused: 'The work item is done.' });
+    expect(itemSession({ item: null, ticketSessions: [], provider: 'claude' }, ASK)).toEqual({ refused: 'Unknown work item 4.' });
+  });
+});

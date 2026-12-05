@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { legacyDb, withHubActor, loggedHistory } from './legacyDb.js';
-import { recordRefusal } from '../../transitions/flow.js';
+import { recordRefusal } from '../../transitions/eventLog.js';
 import { MIGRATIONS, Store } from '../store.js';
 import type { HistoryEvent } from '../store.js';
 import { Harness, MINUTE, T0, issue, settings } from '../../transitions/test/flowHarness.js';

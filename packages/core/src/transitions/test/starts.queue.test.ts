@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { usedSlots, queueWaits } from '../starts.js';
 import { liveSessions, queueRecords, queuedItem } from '../startsStore.js';
-import { itemProvider } from '../flow.js';
+import { itemProvider } from '../starts.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {

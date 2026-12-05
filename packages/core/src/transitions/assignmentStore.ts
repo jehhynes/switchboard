@@ -1,5 +1,5 @@
-import { arrival, departure, droppedPoolTriages, pick, poll, retriagePool } from './assignment.js';
-import type { DepartingItem, KnownTicket, PickEvent, PollEvent, PoolRecords, RetriagePoolEvent } from './assignment.js';
+import { arrival, departure, droppedPoolTriages, pick, poll, retriagePool, worktreeFound } from './assignment.js';
+import type { DepartingItem, KnownTicket, PickEvent, PollEvent, PoolRecords, RetriagePoolEvent, WorktreeFoundEvent } from './assignment.js';
 import type { AssignmentFact } from './assignmentHistory.js';
 import type { FactLog } from './historyLine.js';
 import type { Playbook } from '../settings/playbook.js';
@@ -188,4 +188,14 @@ export function applyRetriagePool(store: AssignmentStore, event: RetriagePoolEve
 
   store.recordFact(outcome.fact);
   return null;
+}
+
+/** Links a worktree found by the source's branch convention to its ticket when the ticket has none. */
+export function applyWorktreeFound(work: Pick<WorkQueries, 'findTicket' | 'worktreeFor' | 'linkWorktree'>, event: WorktreeFoundEvent): void {
+  const ticket = work.findTicket(event.source, event.sourceKey);
+  const link = worktreeFound({ ticket, linked: ticket !== null && work.worktreeFor(ticket.id) !== null }, event);
+
+  if (link !== null) {
+    work.linkWorktree(link);
+  }
 }

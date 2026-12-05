@@ -1,7 +1,9 @@
 export { nothingNew } from './transitions/triage.js';
 export type { ActedOn, TriageChoice } from './transitions/triage.js';
 export * from './transitions/flow.js';
-export type { StopReason } from './transitions/statusStore.js';
+export { recordRefusal } from './transitions/eventLog.js';
+export type { StopReason } from './transitions/sessionStop.js';
+export { reopenRefusal } from './transitions/workItemCommands.js';
 export * from './transitions/observation.js';
 export { NEW_SESSION_TITLE, summarizeMessage } from './transitions/adhoc.js';
 export * from './transitions/focus.js';
@@ -59,4 +61,4 @@ export * from './routes/extensionRoutes.js';
 export * from './routes/deviceRoutes.js';
 export * from './routes/heldRoutes.js';
 export * from './routes/fileRoutes.js';
-export { launchOptions } from './transitions/sessionStart.js';
+export { launchOptions, sessionName } from './transitions/sessionStart.js';

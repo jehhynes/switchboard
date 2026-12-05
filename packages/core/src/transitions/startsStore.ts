@@ -6,12 +6,14 @@ import type { Registry } from '../registry.js';
 import type { ReportTool } from '../reports/reports.js';
 import { isRootPattern, repoOf, ticketRoot } from '../git/repo.js';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from '../settings/template.js';
+import { itemProvider, nextStart } from './starts.js';
 import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from './starts.js';
 import { HOLDER_STOPPED } from './observation.js';
 import { Refusal } from './domain.js';
-import { launchOptions, sessionReports, templateValues } from './sessionStart.js';
+import { launchOptions, sessionName, sessionReports, templateValues } from './sessionStart.js';
 import { endHeldSessions, fail, setStatus } from './statusStore.js';
-import type { StatusContext, StatusStore, StopSession } from './statusStore.js';
+import type { StatusContext, StatusStore } from './statusStore.js';
+import type { StopSession } from './sessionStop.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 
@@ -95,11 +97,6 @@ export interface StartContext extends StartConfig, StatusContext {
 export interface StartStore extends StatusStore {
   work: StatusStore['work'] & Pick<WorkQueries, 'worktreeFor' | 'reposBySource' | 'triagesFor'>;
   sessions: StatusStore['sessions'] & Pick<SessionQueries, 'insertSession'>;
-}
-
-/** The name a session starts with, which a Code Mode session's holder label also carries. */
-export function sessionName(kind: SessionKind, item: Pick<WorkItem, 'playbook'>, ticket: Pick<Ticket, 'source' | 'sourceKey'>): string {
-  return `switchboard · ${kind === 'task' ? (item.playbook ?? 'ad-hoc') : kind} · ${ticket.source} ${ticket.sourceKey}`;
 }
 
 /** Whether a session ended at its start, refused before its first message was taken, rather than after it ran (`sessionStartFailed`). */
@@ -251,4 +248,17 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   });
 
   return id;
+}
+
+/**
+ * Starts queued work items in order while slots are free, skipping a ticket with another session in a turn (PRD R17, R38). A session holds a
+ * slot only while its work item runs, so a question, an approval, a block, Done and Snoozed do not stall the queue.
+ */
+export function scheduleStarts(store: StartStore & QueueStore, context: StartContext): void {
+  const records = () => startRecords(store, context.settings.sessions.concurrency, (item) => itemProvider(context.settings, context.playbooks, item));
+
+  // Each start leaves its work item running, set up or failed, so it is no longer queued.
+  for (let id = nextStart(records(), context.now); id !== null; id = nextStart(records(), context.now)) {
+    startSession(store, context, store.work.workItem(id)!);
+  }
 }

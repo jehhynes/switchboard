@@ -130,3 +130,8 @@ export function templateValues(ticket: Ticket, repo: string, context: string, re
     report,
   };
 }
+
+/** The name a session starts with, which a Code Mode session's holder label also carries. */
+export function sessionName(kind: SessionKind, item: Pick<WorkItem, 'playbook'>, ticket: Pick<Ticket, 'source' | 'sourceKey'>): string {
+  return `switchboard · ${kind === 'task' ? (item.playbook ?? 'ad-hoc') : kind} · ${ticket.source} ${ticket.sourceKey}`;
+}

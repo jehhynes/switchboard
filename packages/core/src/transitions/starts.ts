@@ -1,7 +1,8 @@
 import { holdsSlot } from '../list/group.js';
 import { providerLimitUntil } from './limit.js';
 import type { QueueWait, Session, SessionState, Ticket, WorkItem } from '../model.js';
-import type { Provider } from '../settings/settings.js';
+import type { Playbook } from '../settings/playbook.js';
+import type { Provider, Settings } from '../settings/settings.js';
 
 /**
  * Starts and the queue: what holds a queued work item back, and which one starts next (PRD R17, R38, R49, R90, R111). The rows' wait reasons
@@ -92,4 +93,11 @@ export function nextStart(records: StartRecords, now: number): number | null {
   const order = [...records.queued].sort((a, b) => a.queuedAt! - b.queuedAt! || a.id - b.id);
 
   return order.find((item) => item.ticket.claimKey == null && queueWaits(records, item, now).length === 0)?.id ?? null;
+}
+
+/** The provider a work item's next session starts in: its playbook's, else its own choice while it has none, else `sessions.provider`. */
+export function itemProvider(settings: Pick<Settings, 'sessions'>, playbooks: ReadonlyMap<string, Playbook>, item: Pick<WorkItem, 'playbook' | 'provider'>): Provider {
+  const playbook = item.playbook === null ? null : (playbooks.get(item.playbook) ?? null);
+
+  return playbook === null ? (item.provider ?? settings.sessions.provider) : ((playbook.kind === 'task' ? playbook.provider : null) ?? settings.sessions.provider);
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { itemProvider, MESSAGES } from '../flow.js';
+import { MESSAGES } from '../flow.js';
+import { itemProvider } from '../starts.js';
 import { launchOptions } from '../sessionStart.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
 import { providerSettings, STUB_PROVIDERS } from '../../providers/test/providers.js';

@@ -1,5 +1,6 @@
-import { adhocInsert, moveToTicket, newSession, nextAdhocKey, prompt } from './adhoc.js';
-import type { AdhocChanges, AdhocInsert, MoveRecords, NewAdhoc, NewSessionEvent, PromptEvent, TicketEvent } from './adhoc.js';
+import { adhocInsert, conversationTitle, moveToTicket, newSession, nextAdhocKey, prompt } from './adhoc.js';
+import type { AdhocChanges, AdhocInsert, ConversationTitleEvent, MoveRecords, NewAdhoc, NewSessionEvent, PromptEvent, TicketEvent } from './adhoc.js';
+import { sessionName } from './sessionStart.js';
 import type { AssignmentFact } from './assignmentHistory.js';
 import type { CommandFact } from './commandHistory.js';
 import type { Applied, SourceCommands } from './domain.js';
@@ -134,4 +135,16 @@ export function applyMove(store: AdhocStore, context: MoveContext, event: Ticket
   }
 
   return { made: null, fact: outcome.fact };
+}
+
+/** Loads a standalone session's work item and ticket, and writes the title the event gives them, if any. */
+export function applyConversationTitle(work: Pick<WorkQueries, 'workItem' | 'ticket' | 'updateTicket' | 'updateWorkItem'>, event: ConversationTitleEvent): void {
+  const item = work.workItem(event.workItemId);
+  const ticket = item === null ? null : work.ticket(item.ticketId);
+  const changes = conversationTitle({ item, ticket, sessionName: item === null || ticket === null ? '' : sessionName('task', item, ticket) }, event);
+
+  if (changes !== null) {
+    work.updateTicket(changes.ticket.id, { title: changes.ticket.title });
+    work.updateWorkItem(changes.workItem.id, changes.workItem.patch);
+  }
 }

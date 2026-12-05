@@ -8,17 +8,11 @@ import { statusChangePatch } from './domain.js';
 import type { StatusPatch } from './domain.js';
 import { TURN_ENDED } from './observation.js';
 import { waitsOnLimit } from './limit.js';
+import { stopSession } from './sessionStop.js';
+import type { StopReason, StopSession } from './sessionStop.js';
 
 // A work item's status changes and the held-session ends they cause. Each area that settles a work item calls these after its own writes
 // (target-architecture.md § 4.2).
-
-export type StopReason = 'operator' | 'release';
-
-/**
- * A session's stop or release. The stop target travels with it, because Delete removes the session's row before its stop runs. `leftovers`: ends
- * the processes of an ended Code Mode session's last process tree that still run (PRD R95).
- */
-export type StopSession = { type: 'stop-session'; reason: StopReason; leftovers?: true } & StopTarget;
 
 /** What the status writes read and write. */
 export interface StatusStore {
@@ -119,7 +113,7 @@ export function markDone(store: StatusStore, context: StatusContext, id: number,
 
 /** Stops or releases the session by what its provider stops it with; one its provider gives nothing, as an ended one, by its IDs alone. */
 export function stopOf(context: Pick<StatusContext, 'stopTarget'>, session: Session, reason: StopReason): StopSession {
-  return { type: 'stop-session', ...(context.stopTarget(session) ?? { sessionId: session.id, provider: session.provider, shortId: session.shortId }), reason };
+  return stopSession({ session, target: context.stopTarget(session) }, reason);
 }
 
 /**

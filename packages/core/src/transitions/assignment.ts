@@ -2,7 +2,7 @@ import { awaitsRecheck } from '../list/group.js';
 import type { AssignmentFact } from './assignmentHistory.js';
 import type { Playbook } from '../settings/playbook.js';
 import { playbookRefusal } from '../settings/playbook.js';
-import type { DoneCheck, Session, Ticket, Triage, WorkItem } from '../model.js';
+import type { DoneCheck, Session, Ticket, Triage, WorkItem, Worktree } from '../model.js';
 import { UNSNOOZED } from './domain.js';
 import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
 import type { PolledTicket } from '../sources/source.js';
@@ -29,6 +29,8 @@ export type PollEvent = { type: 'poll'; source: string; tickets: PolledTicket[];
 export type PickEvent = { type: 'pick'; ticketId: number; guidance?: string | null; playbook?: string | null };
 /** Triage again for a pool ticket whose triage failed or chose wrongly (PRD R47). */
 export type RetriagePoolEvent = { type: 'retriage-pool'; ticketId: number };
+/** A worktree the server found by the source's branch convention for one of its tickets. */
+export type WorktreeFoundEvent = { type: 'worktree-found'; source: string; sourceKey: string; path: string; branch: string };
 export type AssignmentEvent = PollEvent | PickEvent | RetriagePoolEvent;
 
 /** A stored ticket as the poll reads it. */
@@ -298,4 +300,9 @@ export function retriagePool(records: PoolRecords): Outcome<{ deleted: number[] 
   const refused = poolRefusal(records) ?? (records.triages.some((triage) => triage.endedAt === null) ? 'Triage is already running.' : null);
 
   return refused === null ? { changes: { deleted: records.triages.map((triage) => triage.id) }, fact: { type: 'pool-retriaged' } } : { refused };
+}
+
+/** A found worktree links to its ticket unless the ticket has one; null when it changes nothing. */
+export function worktreeFound({ ticket, linked }: { ticket: Pick<Ticket, 'id'> | null; linked: boolean }, event: WorktreeFoundEvent): Omit<Worktree, 'id'> | null {
+  return ticket === null || linked ? null : { ticketId: ticket.id, path: event.path, branch: event.branch, linkedBy: 'convention' };
 }

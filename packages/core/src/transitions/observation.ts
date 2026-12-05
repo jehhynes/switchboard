@@ -79,6 +79,8 @@ export type WorkStep =
   | { type: 'status'; patch: StatusPatch; approval?: 'pending' }
   /** Done, because its ticket left the operator (PRD R10). */
   | { type: 'done' }
+  /** Done by its session's report, once a second read of the ticket no longer lists it (PRD R10). */
+  | { type: 'reported-done' }
   /** A run that ended without a report (PRD R23). */
   | { type: 'end-run'; session: Session }
   /** A setup session's end with its worktree: the task follows (PRD R25). */

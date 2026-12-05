@@ -7,6 +7,10 @@ import type { StartEvent } from './sessionStart.js';
 import { limitFact } from './sessionHistory.js';
 import type { ObservedFact, SessionObservation } from './sessionHistory.js';
 import { givesUp, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
+import { doneChecked } from './doneCheck.js';
+import type { DoneCheckedEvent } from './doneCheck.js';
+import { stop, stopFailed, stopSucceeded } from './sessionStop.js';
+import type { StopCandidate, StopEvent, StopResultEvent } from './sessionStop.js';
 import { startSession } from './startsStore.js';
 import type { StartContext, StartStore } from './startsStore.js';
 import { block, endHeld, endRun, fail, markDone, queue, release, restoreApproval, returnsToItsApproval, setStatus, stopOf } from './statusStore.js';
@@ -74,6 +78,9 @@ function write(store: ObservationStore, context: ObservationContext, steps: read
             break;
           case 'done':
             markDone(store, context, step.item.id, 'unassigned', null);
+            break;
+          case 'reported-done':
+            markDone(store, context, step.item.id, 'session', null);
             break;
           case 'end-run':
             endRun(store, context.now, step.item.id, step.step.session, true);
@@ -287,4 +294,39 @@ export function applyLimitsDue(store: ObservationStore, context: ObservationCont
       write(store, context, stopWaiting(session, latest(store, session), LIMIT_GAVE_UP));
     }
   }
+}
+
+/** Loads Stop's records, asking each session's provider what stops it, and adds the stop it asks for to the event's actions; returns the refusal, or null. */
+export function applyStop(store: ObservationStore, context: ObservationContext, event: StopEvent): string | null {
+  const candidate = (session: Session | null | undefined): StopCandidate | null => (session == null ? null : { session, target: context.stopTarget(session) });
+  const item = store.work.workItem(event.workItemId);
+  const outcome = stop({ item, latest: item === null ? null : candidate(store.sessions.sessionsFor(item.id).at(-1)), named: event.sessionId === undefined ? null : candidate(store.sessions.session(event.sessionId)) }, event);
+
+  if ('refused' in outcome) {
+    return outcome.refused;
+  }
+
+  context.actions.push(outcome.changes.stop);
+  return null;
+}
+
+/** Applies the result of a stop or release the server ran; refuses one for a session the store does not hold. */
+export function applyStopResult(store: ObservationStore, context: ObservationContext, event: StopResultEvent, now: number): string | null {
+  const session = store.sessions.session(event.sessionId);
+  const item = session === null ? null : latest(store, session);
+  const outcome = event.type === 'stop-succeeded' ? stopSucceeded({ session, item, approval: item === null ? null : store.work.approval(item.id) }, event, now) : stopFailed({ session, item }, event);
+
+  if ('refused' in outcome) {
+    return outcome.refused;
+  }
+
+  write(store, context, outcome.changes);
+  return null;
+}
+
+/** Applies the server's second read of a ticket whose session reported done (PRD R10). */
+export function applyDoneChecked(store: ObservationStore, context: ObservationContext, event: DoneCheckedEvent): void {
+  const session = store.sessions.session(event.sessionId);
+
+  write(store, context, doneChecked({ session, item: session === null ? null : latest(store, session), check: store.sessions.doneCheck(event.sessionId) }, event));
 }

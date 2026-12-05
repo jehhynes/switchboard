@@ -12,7 +12,7 @@ export type ClaimEvent = { type: 'claim'; sessionId: string; source: string; sou
 
 /** What a claim report reads and writes: the session and its work item, the ticket and its open work items, the claims, and History's detail. */
 export interface ClaimStore extends AssignmentStore {
-  work: AssignmentStore['work'] & Pick<WorkQueries, 'workItem'>;
+  work: AssignmentStore['work'] & Pick<WorkQueries, 'workItem' | 'claimedTickets' | 'releaseClaim'>;
   sessions: AssignmentStore['sessions'] & Pick<SessionQueries, 'session'>;
   claims: Pick<ClaimQueries, 'released' | 'claimedBy' | 'owner' | 'claim'>;
 }
@@ -52,4 +52,25 @@ export function applyClaim(store: ClaimStore, event: ClaimEvent, now: number): s
   store.work.updateTicket(ticket.id, { claimKey: event.key });
   store.claims.claim({ ticketId: ticket.id, key: event.key, at: now, sessionId: session.id, workItemId: origin.id, playbook: origin.playbook });
   return null;
+}
+
+/**
+ * Releases each claim whose reporting work item is done or deleted, and gives a still-assigned ticket a work item, so no ticket stays hidden
+ * after its reporting work item ends (PRD R85).
+ */
+export function releaseUnownedClaims(store: ClaimStore, now: number): void {
+  for (const ticket of store.work.claimedTickets()) {
+    const owner = store.claims.owner(ticket.id, ticket.claimKey!);
+    const reporter = owner === null ? null : store.work.workItem(owner);
+
+    if (reporter !== null && reporter.status !== 'done') {
+      continue;
+    }
+
+    store.work.releaseClaim(ticket.id);
+
+    if (ticket.assigned) {
+      applyArrival(store, ticket.id, now);
+    }
+  }
 }

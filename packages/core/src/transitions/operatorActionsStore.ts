@@ -1,5 +1,6 @@
 import type { FactLog } from './historyLine.js';
 import { comment, move, resetPosition, restore, snooze } from './operatorActions.js';
+import { UNSNOOZED } from './domain.js';
 import type { Outcome } from './domain.js';
 import type { OperatorActionEvent, OperatorActionFact, OrderChanges, ReviewCandidate, TicketChanges } from './operatorActions.js';
 import type { WorkQueries } from '../db/work.js';
@@ -52,4 +53,11 @@ function candidate(store: OperatorActionStore, workItemId: number): ReviewCandid
   const item = store.workItem(workItemId);
 
   return item === null ? null : { id: item.id, status: item.status, readyAt: item.readyAt, snoozed: store.ticket(item.ticketId)!.snoozed, triage: store.triagesFor(item.id).at(-1) ?? null };
+}
+
+/** Ends every snooze whose wake time has passed, so the ticket returns to its group on the next event (PRD R49). */
+export function wakeSnoozes(work: Pick<WorkQueries, 'dueSnoozes' | 'updateTicket'>, now: number): void {
+  for (const ticket of work.dueSnoozes(now)) {
+    work.updateTicket(ticket.id, UNSNOOZED);
+  }
 }

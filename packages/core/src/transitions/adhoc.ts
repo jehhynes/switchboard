@@ -24,6 +24,8 @@ export type NewSessionEvent = { type: 'new-session'; repoRoot: string; provider?
  * the report names one (PRD R83).
  */
 export type TicketEvent = { type: 'ticket'; sessionId: string; source: string; sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; playbook: string | null };
+/** A title for a standalone session's conversation: its provider's, as `origin` says, or its first message's when absent (architecture.md § Standalone sessions). */
+export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'provider-manual' | 'provider-auto' };
 export type AdhocEvent = PromptEvent | NewSessionEvent | TicketEvent;
 
 /** The prompt's first non-empty line, which titles an ad-hoc ticket. */
@@ -229,4 +231,30 @@ export function moveToTicket(records: MoveRecords | null, event: TicketEvent): O
     },
     fact: { ...reported, from: { sourceKey: ticket.sourceKey, repoRoot: ticket.repoRoot } },
   };
+}
+
+export interface TitleRecords {
+  item: Pick<WorkItem, 'id' | 'interactive' | 'lastProviderName' | 'titleOrigin'> | null;
+  ticket: Pick<Ticket, 'id' | 'source' | 'title'> | null;
+  /** The name a task session of the work item starts with, which a provider's own title of it repeats. */
+  sessionName: string;
+}
+
+export interface TitleChanges {
+  ticket: { id: number; title: string };
+  workItem: { id: number; patch: Pick<NewWorkItem, 'titleOrigin'> & Partial<Pick<NewWorkItem, 'lastProviderName'>> };
+}
+
+/**
+ * Keeps a standalone session's label current with its provider, preferring a manually chosen provider name; its first message titles it only
+ * while it has the new session's title. Null when the title stays.
+ */
+export function conversationTitle({ item, ticket, sessionName }: TitleRecords, event: ConversationTitleEvent): TitleChanges | null {
+  if (item === null || ticket === null || builtInSource(ticket.source)?.conversationTitles !== true || item.interactive !== true) return null;
+  const { origin } = event;
+  const title = origin === undefined ? summarizeMessage(event.text) : event.text.trim();
+  if (title === '' || (title === item.lastProviderName && origin === item.titleOrigin) || (origin !== undefined && title === sessionName) || (origin === undefined && ticket.title !== NEW_SESSION_TITLE)) return null;
+  if (origin === 'provider-auto' && item.titleOrigin === 'provider-manual') return null;
+  if (origin === undefined && item.titleOrigin?.startsWith('provider')) return null;
+  return { ticket: { id: ticket.id, title }, workItem: { id: item.id, patch: { titleOrigin: origin ?? 'generated', ...(origin === undefined ? {} : { lastProviderName: title }) } } };
 }
