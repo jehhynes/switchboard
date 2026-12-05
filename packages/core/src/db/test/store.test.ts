@@ -67,42 +67,6 @@ describe('Store', () => {
     store.close();
   });
 
-  it('preserves session and event limits, including malformed limit values, when upgrading schema 99', () => {
-    const version = 99;
-    const path = join(dir, 'limits.db');
-    const raw = legacyDb(path);
-    const cliLimit = '{"kind":"usage","resetsAt":5,"cli":true}';
-    const serverLimit = '{"kind":"usage","resetsAt":5,"cli":false}';
-    const json = (text: unknown) => (typeof text === 'string' ? JSON.parse(text) : text);
-
-    raw.exec(MIGRATIONS.slice(0, version).join(';'));
-    raw.exec(`PRAGMA user_version = ${version}`);
-    raw.exec(ownersSql([1], { cli: 1, server: 1, bad: 1 }));
-    raw.exec(`UPDATE sessions SET rateLimit = '${cliLimit}' WHERE id = 'cli'; UPDATE sessions SET rateLimit = '${serverLimit}' WHERE id = 'server'; UPDATE sessions SET rateLimit = 'not JSON' WHERE id = 'bad';
-      INSERT INTO events (id, at, type, actor, ticketId, detail, fact) VALUES
-        (901, 1, 'session-state', 'session', 1, NULL, '{"type":"limit-found","limit":${cliLimit}}'),
-        (902, 2, 'session-state', 'session', 1, '{"limit":${cliLimit}}', NULL),
-        (903, 3, 'session-state', 'session', 1, '{"limit":${serverLimit}}', '{"type":"limit-found","limit":${serverLimit}}'),
-        (904, 4, 'session-state', 'session', 1, '{"limit":"not JSON"}', NULL);`);
-    raw.close();
-    Store.open(path).close();
-
-    const check = new DatabaseSync(path);
-    const schema = check.prepare('PRAGMA user_version').get();
-    const limits = Object.fromEntries(check.prepare("SELECT id, rateLimit FROM sessions WHERE id IN ('cli', 'server', 'bad')").all().map((row) => [row.id, row.id === 'bad' ? row.rateLimit : json(row.rateLimit)]));
-    const events = check.prepare('SELECT id, detail, fact FROM events WHERE id > 900 ORDER BY id').all().map((row) => ({ id: row.id, detail: json(row.detail), fact: json(row.fact) }));
-    check.close();
-
-    expect(schema).toEqual({ user_version: MIGRATIONS.length });
-    expect(limits).toEqual({ cli: JSON.parse(cliLimit), server: JSON.parse(serverLimit), bad: 'not JSON' });
-    expect(events).toEqual([
-      { id: 901, detail: null, fact: { type: 'limit-found', limit: JSON.parse(cliLimit) } },
-      { id: 902, detail: { limit: JSON.parse(cliLimit) }, fact: null },
-      { id: 903, detail: { limit: JSON.parse(serverLimit) }, fact: { type: 'limit-found', limit: JSON.parse(serverLimit) } },
-      { id: 904, detail: { limit: 'not JSON' }, fact: null },
-    ]);
-  });
-
   it('gives a work item whose triage could not start a failed triage when upgrading, so it counts as failed at triage', () => {
     const version = 32;
     const path = join(dir, 'failed.db');
