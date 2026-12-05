@@ -233,8 +233,6 @@ export function applySnoozedRows(
 export interface BoardWatch {
   /** Applies the snoozed set now, reading it first when it is older than `REFRESH_MS`; the page's pass (`watchPage`) runs it as GitHub renders. */
   update(): void;
-  /** Reads the snoozed set now and applies it, as after a snooze from the page. */
-  refresh(): void;
   stop(): void;
 }
 
@@ -310,7 +308,6 @@ export function watchBoard(doc: Document, read: () => Promise<string[] | null>, 
 
   return {
     update,
-    refresh,
     stop: () => {
       clearInterval(timer);
       doc.removeEventListener('visibilitychange', onVisible);

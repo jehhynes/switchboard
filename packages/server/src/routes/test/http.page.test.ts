@@ -28,7 +28,7 @@ import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from 
 import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 import type { ChangesList } from '@switchboard/protocol';
 import type { Route } from '@switchboard/core';
-import { BOARD_TICKETS, IFRAME, SNOOZE, SNOOZED, UNSNOOZE } from '@switchboard/core';
+import { BOARD_TICKETS, IFRAME, SNOOZED } from '@switchboard/core';
 import { handleExtensionRoute } from '../extension.js';
 import { declared } from './declared.js';
 import { artifactFile } from '../../files/artifactFiles.js';
@@ -81,13 +81,6 @@ function send(port: number, method: string, path: string, headers: Record<string
 /** The 200 body of an extension route's read on the page port, held to the route's declaration. */
 async function read(port: number, route: Route<unknown, unknown>, headers: Record<string, string>): Promise<unknown> {
   const reply = await send(port, 'GET', route.path, headers);
-
-  return declared(route, { status: reply.status, body: JSON.parse(reply.body) }).body;
-}
-
-/** The 200 body of an extension route's post on the page port, held to the route's declaration. */
-async function posted(port: number, route: Route<unknown, unknown>, headers: Record<string, string>, body: unknown): Promise<unknown> {
-  const reply = await send(port, 'POST', route.path, headers, body);
 
   return declared(route, { status: reply.status, body: JSON.parse(reply.body) }).body;
 }
@@ -169,7 +162,6 @@ describe('the web page routes', () => {
     writeFileSync(join(folder, 'chat', 'page.html'), '<script>1</script>');
     writeFileSync(join(folder, 'chat', 'page', 'my shot #1.png'), 'png');
 
-    const browserPosts: unknown[] = [];
     const page: PageRoutes = {
       access: new PageAccess(store.access),
       remote: () => remoteAccess,
@@ -208,14 +200,6 @@ describe('the web page routes', () => {
       extensionRoutes: [
         handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls: ['https://github.com/o/r/issues/1'] } })),
         handleExtensionRoute(BOARD_TICKETS, async () => ({ status: 200, body: { cards: [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:new-dev', group: 'progress' as const, snoozed: false, workItemId: 7 }] } })),
-        handleExtensionRoute(SNOOZE, async ({ url, until }) => {
-          browserPosts.push({ snooze: url, until });
-          return url.endsWith('/2') ? { status: 200, body: { done: true } as const } : { status: 404, body: { error: `Switchboard has no ticket for ${url}.` } };
-        }),
-        handleExtensionRoute(UNSNOOZE, async ({ url }) => {
-          browserPosts.push({ unsnooze: url });
-          return url.endsWith('/2') ? { status: 200, body: { done: true } as const } : { status: 404, body: { error: `Switchboard has no ticket for ${url}.` } };
-        }),
         handleExtensionRoute(IFRAME, async (_input, { loopback }) => ({ status: 200, body: loopback ? { enabled: iframe.enabled, origins: [] } : { enabled: iframe.enabled } })),
       ],
       conversation: (key, write) => {
@@ -294,7 +278,7 @@ describe('the web page routes', () => {
     const link = await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` });
     const url = new URL(JSON.parse(link.body).url as string);
 
-    return { posted, contexts, reads, uploaded, uploadLogs, closed, consoles, url, folder, installed, browserPosts, iframe, access: page.access, open: () => page.opened() };
+    return { posted, contexts, reads, uploaded, uploadLogs, closed, consoles, url, folder, installed, iframe, access: page.access, open: () => page.opened() };
   }
 
   it('serves a read-only server log tail only to a signed-in page with a valid line count', async () => {
@@ -917,8 +901,8 @@ describe('the web page routes', () => {
     expect((await download({ ...ts, Cookie: paired })).status).toBe(403);
   });
 
-  it("serves the browser extension's download and routes through the page's origin to a signed-in browser, taking posts only from an extension (PRD R121)", async () => {
-    const { url, browserPosts, access, iframe } = await serve();
+  it("serves the browser extension's download and routes through the page's origin to a signed-in browser (PRD R121)", async () => {
+    const { url, access, iframe } = await serve();
     const localCookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
     const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'Tailscale-User-Login': 'alex@example.com' };
     const download = async (headers: Record<string, string>) => {
@@ -977,61 +961,12 @@ describe('the web page routes', () => {
     expect(await read(http.port, SNOOZED, { ...ts, Cookie: phone })).toEqual({ urls: ['https://github.com/o/r/issues/1'] });
     expect((await send(http.port, 'GET', '/v1/browser/other', { ...ts, Cookie: phone })).status).toBe(404);
 
-    // A post comes from an extension with JSON, never from a web page, the page's own origin included.
-    const extension = { ...ts, Cookie: phone, Origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop', 'Content-Type': 'application/json' };
-
-    const fromPage = await send(http.port, 'POST', '/v1/browser/snooze', { ...extension, Origin: 'https://pc.tail.ts.net' }, { url: 'https://github.com/o/r/issues/2', until: null });
-
-    expect([fromPage.status, JSON.parse(fromPage.body)]).toEqual([403, { error: 'forbidden origin', code: 'wrong-origin' }]);
-    expect((await send(http.port, 'POST', '/v1/browser/snooze', { ...extension, 'Content-Type': 'text/plain' }, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(415);
-    expect((await send(http.port, 'POST', '/v1/browser/snooze', { ...extension, Cookie: localCookie }, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(401);
-    expect((await send(http.port, 'POST', '/v1/browser/cards', extension, {})).status).toBe(404);
-    expect((await send(http.port, 'GET', '/v1/browser/snooze', { ...ts, Cookie: phone })).status).toBe(404);
-    expect(JSON.parse((await send(http.port, 'POST', '/v1/browser/snooze', extension, { url: 'https://github.com/o/r/issues/2', until: 'soon' })).body)).toEqual({ error: 'Expected {url, until}, where until is epoch milliseconds or null.', code: 'invalid-input' });
-    expect(browserPosts).toEqual([]);
-    expect((await send(http.port, 'POST', '/v1/browser/unsnooze', { ...extension, Origin: 'https://pc.tail.ts.net' }, { url: 'https://github.com/o/r/issues/2' })).status).toBe(403);
-    expect((await send(http.port, 'POST', '/v1/browser/unsnooze', { ...extension, Cookie: localCookie }, { url: 'https://github.com/o/r/issues/2' })).status).toBe(401);
-    expect(JSON.parse((await send(http.port, 'POST', '/v1/browser/unsnooze', extension, { url: 7 })).body)).toEqual({ error: 'Expected {url}.', code: 'invalid-input' });
-    expect(browserPosts).toEqual([]);
-    expect(await posted(http.port, SNOOZE, extension, { url: 'https://github.com/o/r/issues/2', until: 5 })).toEqual({ done: true });
-    expect(await posted(http.port, UNSNOOZE, extension, { url: 'https://github.com/o/r/issues/2' })).toEqual({ done: true });
-    expect((await send(http.port, 'POST', '/v1/browser/unsnooze', { ...extension, Origin: 'moz-extension://5f1e' }, { url: 'https://github.com/o/r/issues/9' })).status).toBe(404);
-    expect(browserPosts).toEqual([{ snooze: 'https://github.com/o/r/issues/2', until: 5 }, { unsnooze: 'https://github.com/o/r/issues/2' }, { unsnooze: 'https://github.com/o/r/issues/9' }]);
-
-    // A device that remote access stops allowing while its post's body is read is refused before the handler runs.
-    for (const [path, body] of [['/v1/browser/snooze', { url: 'https://github.com/o/r/issues/2', until: null }], ['/v1/browser/unsnooze', { url: 'https://github.com/o/r/issues/2' }]] as const) {
-      const text = JSON.stringify(body);
-      const reply = new Promise<{ status: number; body: string }>((resolve, reject) => {
-        const outbound = request({ host: '127.0.0.1', port: http.port, method: 'POST', path, headers: { ...extension, 'Content-Length': String(text.length) } }, (response) => {
-          let answer = '';
-
-          response.setEncoding('utf8');
-          response.on('data', (chunk: string) => (answer += chunk));
-          response.on('end', () => resolve({ status: response.statusCode ?? 0, body: answer }));
-        });
-
-        outbound.on('error', reject);
-        outbound.write(text.slice(0, 5));
-        // The server has checked the request's headers once it holds the first bytes of its body.
-        setTimeout(() => {
-          remoteAccess = { hosts: [], logins: [] };
-          outbound.end(text.slice(5));
-        }, 100);
-      });
-      const refused = await reply;
-
-      expect([refused.status, JSON.parse(refused.body)]).toEqual([403, { error: 'Remote access no longer allows this device.', code: 'device-not-allowed' }]);
-      remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
-    }
-
-    expect(browserPosts).toHaveLength(3);
+    expect((await send(http.port, 'POST', '/v1/browser/cards', { ...ts, Cookie: phone, Origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop', 'Content-Type': 'application/json' }, {})).status).toBe(404);
 
     // Once remote access no longer allows the device, nothing is served to it.
     remoteAccess = { hosts: [], logins: [] };
     expect((await send(http.port, 'GET', '/v1/browser/iframe', { ...ts, Cookie: phone })).status).toBe(403);
     expect((await send(http.port, 'GET', '/v1/browser/cards', { ...ts, Cookie: phone })).status).toBe(403);
-    expect((await send(http.port, 'POST', '/v1/browser/snooze', extension, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(403);
-    expect(browserPosts).toHaveLength(3);
   });
 
   it('ends a paired device\'s open page when remote access no longer allows its host or login, and keeps the others', async () => {

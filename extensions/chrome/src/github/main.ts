@@ -5,8 +5,6 @@ import { updateCardMenus } from './menu.js';
 import { watchPage } from './observer.js';
 import { pageOpenUrl, watchPillClicks } from './open.js';
 import { boardTicketsByIssue, watchPills } from './pills.js';
-import { snoozeMenus } from './snooze.js';
-import type { SnoozeAnswer } from './snooze.js';
 
 const board = watchBoard(document, async () => {
   const urls = await chrome.runtime.sendMessage({ type: 'snoozed' }).catch(() => null);
@@ -27,12 +25,6 @@ const pills = watchPills(
   Date.now,
   (result) => (tickets = boardTicketsByIssue(result ?? [])),
 );
-
-const ask = async (message: object): Promise<SnoozeAnswer> => {
-  const answer = await chrome.runtime.sendMessage(message).catch(() => null);
-
-  return typeof answer === 'object' && answer !== null ? (answer as SnoozeAnswer) : { error: 'The Switchboard extension did not answer.' };
-};
 
 // The web page's origin: this computer's, or the one whose server gave this copy (PRD R121). Read ahead, so a click opens its tab while it still
 // counts as the operator's.
@@ -71,21 +63,12 @@ const open = (ticketUrl: string): void => {
   readPage();
 };
 
-const snooze = snoozeMenus(
-  document,
-  { snooze: (url, until) => ask({ type: 'snooze', url, until }), unsnooze: (url) => ask({ type: 'unsnooze', url }) },
-  () => {
-    board.refresh();
-    pills.refresh();
-  },
-);
-
 // layoutStart.ts applied the layout at document_start and has watched it since the DOM was parsed; the page's one pass takes it over.
 document.dispatchEvent(new Event(LAYOUT_HANDOFF));
 const layout = watchLayout(document, pageStorage(window));
 
 watchPage(document, {
-  immediate: [() => updateCardMenus(document, (url) => tickets.get(issueKey(url) ?? ''), snooze, open)],
+  immediate: [() => updateCardMenus(document, (url) => tickets.get(issueKey(url) ?? ''), open)],
   coalesced: [board.update, pills.update, layout.update],
 });
 

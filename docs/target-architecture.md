@@ -606,7 +606,7 @@ Folders, not a plugin system:
 | `bridge` | One table of message handlers per transport, each with decode, authorize and handle, registered before any await. |
 | `embedding` | The extension-hosted view, site frames, holes, leases (R125). Every server check has a deadline and runs outside the rules queue, so expiry and removal always run (§15). |
 | `tabGroup` | The Switchboard tab group (R123), classifying with the registered link kinds. |
-| `github` | Board snooze, pills, card menus, issue and pull request layout (R56, R66, R67, R69, R127), with one coalesced DOM observer in place of four. |
+| `github` | Hidden snoozed cards, pills, the card menu's Open in Switchboard, issue and pull request layout (R56, R67, R69, R127), with one coalesced DOM observer in place of four. |
 | `chromium`, `firefox` | Two entries, each listing the folders it includes. Each manifest is generated from what its entry includes, replacing a Firefox build that subtracts Chrome's permissions and rewrites its CSS URLs ([firefox.mjs:17](../extensions/firefox/src/firefox.mjs#L17)). |
 
 The embedding wire format — URL rules, hole shapes, limits — has one definition in `shared`, used by the page and the extension, which still validates everything it receives.

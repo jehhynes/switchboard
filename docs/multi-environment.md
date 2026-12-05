@@ -171,7 +171,7 @@ The domain's transitions, providers, the terminal holder, the source and code ho
 - **A claim a session reports (R85) is not passed on.** When a session in an environment that does not manage the project claims another ticket's assignment, the managing environment does not learn it.
 - **A ticket two sources list (R44)** is owned by the source that first stored it, in each environment separately. A start whose source the chosen environment does not hold the ticket under is refused.
 - **An environment on a tagged device cannot send a notice,** because a tagged device carries no Tailscale login and is refused as today.
-- **The browser extension asks one server,** so board pills and snoozes (R56, R66) reflect that environment alone.
+- **The browser extension asks one server,** so its pills and hidden snoozed cards (R56, R67) reflect that environment alone.
 - **A token for another environment is readable by the page's script,** where the page's own cookie is not. The page runs no third-party code and artifacts are sandboxed apart, which limits what can read it.
 - **No retry elsewhere.** A work item whose environment is off waits for it.
 

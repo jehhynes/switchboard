@@ -49,7 +49,6 @@ describe('background handlers', () => {
       if (url.endsWith('remote.json')) return Response.json({ origin: 'https://server.example.com' });
       if (url.endsWith('/snoozed')) return Response.json({ urls: ['https://github.com/acme/project/issues/1'] });
       if (url.endsWith('/cards')) return Response.json({ cards: [] });
-      if (url.endsWith('/snooze') || url.endsWith('/unsnooze')) return Response.json({ done: true });
       throw new Error(`Unexpected fetch: ${url}`);
     });
     vi.stubGlobal('fetch', fetch);
@@ -63,8 +62,9 @@ describe('background handlers', () => {
     expect(await request(runtime[0]!, { type: 'server' })).toEqual({ origin: 'https://server.example.com', page: 'https://server.example.com' });
     expect(await request(runtime[0]!, { type: 'snoozed' })).toEqual(['https://github.com/acme/project/issues/1']);
     expect(await request(runtime[0]!, { type: 'cards' })).toEqual([]);
-    expect(await request(runtime[0]!, { type: 'snooze', url: 'https://github.com/acme/project/issues/1', until: null })).toEqual({ done: true });
-    expect(await request(runtime[0]!, { type: 'unsnooze', url: 'https://github.com/acme/project/issues/1' })).toEqual({ done: true });
+    // The extension snoozes nothing: the web page does.
+    expect(runtime[0]!({ type: 'snooze', url: 'https://github.com/acme/project/issues/1', until: null }, {}, () => {})).toBe(false);
+    expect(runtime[0]!({ type: 'unsnooze', url: 'https://github.com/acme/project/issues/1' }, {}, () => {})).toBe(false);
     expect(await request(external[0]!, { type: 'links' }, { origin: 'https://server.example.com' })).toEqual({ links: true });
     expect(await request(external[0]!, { type: 'links' }, { origin: 'https://other.example.com' })).toEqual({ error: 'Only the Switchboard page can ask this.' });
     expect(await request(external[0]!, { type: 'unknown' })).toBeNull();

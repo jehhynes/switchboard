@@ -246,7 +246,7 @@ This entry moved, with the forum source it covered, to that source plugin's own 
   - The page's `no-cors` POSTs reached the endpoint with the page's `Origin` and `Content-Type: text/plain;charset=UTF-8` (the JSON type is dropped) or `text/plain`, and the page got an opaque response. The hub's Origin and content-type checks refuse both.
   - The page's `cors` `GET /snoozed` reached the endpoint and `fetch` rejected, because the reply has no CORS header.
 - **Not verified:** the operator's branded Chrome (154), which no longer accepts `--load-extension`, so the extension was not loaded there; a page on a public origin such as `https://github.com`, because the experiment's page was on a loopback origin, to which Chrome's local network access rules for public pages do not apply; and GitHub's live board DOM. The experiment ran before the button was limited to cards that `GET /cards` lists; that limit is tested in jsdom only.
-- **Current use:** the hub's `POST /snooze` checks (architecture.md § Hub lifecycle) and the extension's snooze request (architecture.md § Browser extension).
+- **Used until 2026-12-05:** the server's `POST /snooze` and `POST /unsnooze` checks and the extension's snooze request, removed with snoozing from a board card (PRD R66).
 
 ## M24. The background service's job state and `reply` request
 
@@ -617,7 +617,7 @@ This entry moved, with the forum source it covered, to that source plugin's own 
   - Differences from Chrome: a new tab's `tab.url` is `about:blank` during its first `onBeforeNavigate`, and Firefox has no `pendingUrl`; a new tab commits `about:blank` first without `onBeforeNavigate`. With a plain `tabs.update`, the query-marked URL from a loopback server answering in under 5 ms committed before the load restarted, leaving an extra history entry with the mark. With `loadReplace: true`, in four runs against that server and one whose reply to the marked URL took 1 second, the marked load was aborted 6–15 ms after it started, and the tab's history held only the unmarked URL with its own bookmark; whether `loadReplace` or the timing prevented the marked entry was not determined. Back skips the `#switchboard-tab` entry, because `browser.navigation.requireUserInteraction` is on by default.
   - A rerun with the built manifest's `http://127.0.0.1/*` and only the port changed in the scripts read `/snoozed` and `/cards`, snoozed a card, removed a bookmark mark and replaced a tab of the same kind as above.
 - **Not verified:** a link from the dock through the desktop's URL handler to a running Firefox; a permanent install of the `.xpi` in Developer Edition or Nightly and whether it prompts for or withholds the host permissions; github.com and its live content security policy; a `vscode://` link from Firefox; Duplicate, Reopen closed tab, session restore and several windows; a mouse drag out of the group.
-- **Current use:** the Firefox manifest's host permission without a port (architecture.md § Browser extension) and the hub's `moz-extension://` Origin check (architecture.md § Hub lifecycle).
+- **Current use:** the Firefox manifest's host permission without a port (architecture.md § Browser extension). The server's `moz-extension://` Origin check was used until 2026-12-05, when snoozing from a board card (PRD R66) was removed.
 
 ## M53. The Firefox dev loop and addons.mozilla.org's checks
 

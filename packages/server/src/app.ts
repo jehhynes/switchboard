@@ -54,7 +54,7 @@ import { localFileRoutes } from './files/localFileRoutes.js';
 import { ARTIFACT } from '@switchboard/core/fileRoutes';
 import { spawnEnvironment } from './lifecycle/processEnvironment.js';
 import { PageTargets } from './alerts/pageTargets.js';
-import { BOARD_TICKETS, IFRAME, SNOOZE, SNOOZED, UNSNOOZE } from '@switchboard/core';
+import { BOARD_TICKETS, IFRAME, SNOOZED } from '@switchboard/core';
 import { handleExtensionRoute } from './routes/extension.js';
 import type { ExtensionRouteHandler } from './routes/extension.js';
 import { browserExtensionZip } from './install/browserExtension.js';
@@ -770,18 +770,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleRoute(HOLDER_RESTART_CONTROL, async ({ detail }) => restartHolder(detail)),
   ];
 
-  // What the browser extension reads and posts, on the extension port and through the web page's origin (architecture.md § Browser
-  // extension). A URL no ticket in scope has gets 404, and a snooze or unsnooze the core refuses 409 with its reason.
-  const byUrl = (url: string, act: (ticketId: number) => string | null): RouteReply<{ done: true }> => {
-    const ticket = store.work.ticketInScopeByUrl(url);
-
-    return ticket === null ? { status: 404, body: { error: `Switchboard has no ticket for ${url}.` } } : doneOr(act(ticket.id));
-  };
+  // What the browser extension reads, on the extension port and through the web page's origin (architecture.md § Browser extension).
   const extensionRoutes: ExtensionRouteHandler[] = [
     handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls: store.work.snoozedTickets(deps.now()).flatMap((ticket) => (ticket.url === '' ? [] : [ticket.url])) } })),
     handleExtensionRoute(BOARD_TICKETS, async () => ({ status: 200, body: { cards: views().model.cards } })),
-    handleExtensionRoute(SNOOZE, async ({ url, until }) => byUrl(url, (ticketId) => runtime.flow.send({ type: 'snooze', ticketId, until }).refused)),
-    handleExtensionRoute(UNSNOOZE, async ({ url }) => byUrl(url, (ticketId) => runtime.flow.send({ type: 'restore', ticketId }).refused)),
     // The extension port also names this computer's page origins, which the extension checks a frame's page against and opens.
     handleExtensionRoute(IFRAME, async (_input, { loopback }) => {
       const enabled = config.settings.web.iframeBrowser;

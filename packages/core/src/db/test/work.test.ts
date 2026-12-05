@@ -261,7 +261,6 @@ describe('WorkQueries', () => {
     });
     expect(work.findTicket('acme', '8')).toMatchObject({ assigned: false, pool: true });
     expect(work.ticketByUrl('HTTPS://example.com/acme/app/8')).toMatchObject({ sourceKey: '8' });
-    expect(work.ticketInScopeByUrl('https://example.com/acme/app/7')).toMatchObject({ sourceKey: '7' });
     expect(work.tickets('acme').map((one) => one.sourceKey)).toEqual(['7', '8']);
     expect(work.currentTickets('acme').map((one) => one.sourceKey)).toEqual(['7', '8']);
     expect(work.poolTickets().map((one) => one.sourceKey)).toEqual(['8']);

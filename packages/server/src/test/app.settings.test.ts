@@ -4,7 +4,7 @@ import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Exec } from '@switchboard/claude';
-import { IFRAME, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SNOOZE, SNOOZED, Store, UNSNOOZE } from '@switchboard/core';
+import { IFRAME, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SNOOZED, Store } from '@switchboard/core';
 import type { ExtensionRoute } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -212,35 +212,6 @@ describe('createServerApp', () => {
     closers.push(() => app.close());
 
     expect(await extension(app, SNOOZED)).toEqual({ status: 200, body: { urls: ['https://github.com/o/r/issues/1', 'https://github.com/o/r/issues/2'] } });
-  });
-
-  it('snoozes and unsnoozes an assigned or pool ticket by URL, ignoring case, and finds no ticket out of scope (PRD R66)', async () => {
-    writeSettings({ sessions: { installHooks: false } });
-    const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
-    const ticket = (sourceKey: string, assigned: boolean, pool: boolean) =>
-      store.work.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: 't', url: `https://github.com/O/r/issues/${sourceKey}`, assigned, pool, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
-
-    ticket('1', true, false);
-    ticket('2', false, true);
-    ticket('3', false, false);
-    store.close();
-
-    const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, now: () => 1000 } });
-    closers.push(() => app.close());
-
-    const done = { status: 200, body: { done: true } };
-
-    expect(await extension(app, SNOOZE, { url: 'https://github.com/o/r/issues/1', until: 5000 })).toEqual(done);
-    expect(await extension(app, SNOOZE, { url: 'https://github.com/O/r/issues/2', until: null }, false)).toEqual(done);
-    expect(await extension(app, SNOOZE, { url: 'https://github.com/O/r/issues/3', until: null })).toEqual({ status: 404, body: { error: 'Switchboard has no ticket for https://github.com/O/r/issues/3.' } });
-    expect(await extension(app, SNOOZE, { url: 'https://github.com/O/r/issues/1', until: 1000 })).toEqual({ status: 409, body: { error: 'The snooze time has passed.' } });
-    expect(await extension(app, SNOOZE, { url: 'https://github.com/O/r/issues/1' })).toEqual({ status: 400, body: { error: 'Expected {url, until}, where until is epoch milliseconds or null.', code: 'invalid-input' } });
-    expect(await extension(app, SNOOZED)).toEqual({ status: 200, body: { urls: ['https://github.com/O/r/issues/1', 'https://github.com/O/r/issues/2'] } });
-
-    expect(await extension(app, UNSNOOZE, { url: 'https://github.com/o/r/issues/1' })).toEqual(done);
-    expect(await extension(app, UNSNOOZE, { url: 'https://github.com/O/r/issues/3' })).toEqual({ status: 404, body: { error: 'Switchboard has no ticket for https://github.com/O/r/issues/3.' } });
-    expect(await extension(app, UNSNOOZE, { url: '' })).toEqual({ status: 400, body: { error: 'Expected {url}.', code: 'invalid-input' } });
-    expect(await extension(app, SNOOZED)).toEqual({ status: 200, body: { urls: ['https://github.com/O/r/issues/2'] } });
   });
 
   it("answers the iframe check with web.iframeBrowser, naming the page's origins only on the extension port (PRD R125)", async () => {

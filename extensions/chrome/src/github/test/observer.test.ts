@@ -7,7 +7,6 @@ import { pageStorage, watchLayout } from '../layout.js';
 import { updateCardMenus } from '../menu.js';
 import { PASS_MS, watchPage } from '../observer.js';
 import { boardTicketsByIssue, watchPills } from '../pills.js';
-import type { SnoozeMenus } from '../snooze.js';
 
 const CARD_MENU = readFileSync(join(import.meta.dirname, 'fixtures', 'card-menu.html'), 'utf8');
 
@@ -74,14 +73,13 @@ describe('watchPage', () => {
     let tickets = new Map<string, BoardTicket>();
     const snoozedRead = vi.fn(async () => [] as string[]);
     const cardsRead = vi.fn(async () => [ticket]);
-    const snooze = { choose: vi.fn(), unsnooze: vi.fn(), stop: vi.fn() } as unknown as SnoozeMenus;
 
     document.body.innerHTML = CARD_MENU;
     const board = watchBoard(document, snoozedRead, () => 0);
     const pills = watchPills(document, cardsRead, () => 0, (result) => (tickets = boardTicketsByIssue(result ?? [])));
     const layout = watchLayout(document, pageStorage(window), () => '/orgs/github/projects/4');
     const page = watchPage(document, {
-      immediate: [() => updateCardMenus(document, (url) => tickets.get(issueKey(url) ?? ''), snooze, () => {})],
+      immediate: [() => updateCardMenus(document, (url) => tickets.get(issueKey(url) ?? ''), () => {})],
       coalesced: [board.update, pills.update, layout.update],
     });
     stops.push(page.stop, board.stop, pills.stop, layout.stop);
@@ -95,10 +93,10 @@ describe('watchPage', () => {
     document.body.append(document.querySelector<HTMLTemplateElement>('template#menu')!.content.cloneNode(true));
     await vi.advanceTimersByTimeAsync(0);
     const items = () => [...document.querySelectorAll('#__primerPortalRoot__ .switchboard-menu-item')].map((item) => item.textContent);
-    expect(items()).toEqual(['Open in Switchboard', 'Snooze in Switchboard…']);
+    expect(items()).toEqual(['Open in Switchboard']);
     await vi.advanceTimersByTimeAsync(PASS_MS);
 
-    expect(items()).toEqual(['Open in Switchboard', 'Snooze in Switchboard…']);
+    expect(items()).toEqual(['Open in Switchboard']);
     expect(document.querySelectorAll('[data-board-card-id] .switchboard-pill')).toHaveLength(1);
     expect(snoozedRead).toHaveBeenCalledTimes(1);
     expect(cardsRead).toHaveBeenCalledTimes(1);

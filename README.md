@@ -44,7 +44,7 @@ Meanwhile a feature request waits for you to press Start. Once it has a plan, th
 - **Talk to it.** Dictate into the composer with your browser's speech recognition in Chrome, Edge or Safari, then edit and send.
 - **Start without a ticket.** Start a session from a prompt in a folder you choose, and it joins the same list.
 - **Pick from a queue.** A source can have a pool of unclaimed tickets, each triaged in advance, for you to pick from.
-- **GitHub project boards.** A browser extension marks the cards Switchboard is working on with their status and playbook, and adds Snooze and Open in Switchboard.
+- **GitHub project boards.** A browser extension marks the cards Switchboard is working on with their status and playbook, hides snoozed cards, and adds Open in Switchboard.
 - **Schedules.** Run a playbook every morning, every Monday or on demand, with no ticket at all.
 - **Claude Code and Codex.** Pick the provider per playbook.
 

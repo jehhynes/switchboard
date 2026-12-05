@@ -43,79 +43,16 @@ export function extensionRoutesByPath(handlers: readonly ExtensionRouteHandler[]
   return byPath;
 }
 
-const MAX_BODY_BYTES = 16 * 1024;
-
-function readBody(request: IncomingMessage): Promise<string | null> {
-  return new Promise((resolve) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-
-    request.on('data', (chunk: Buffer) => {
-      size += chunk.length;
-
-      if (size <= MAX_BODY_BYTES) {
-        chunks.push(chunk);
-      }
-    });
-    request.on('end', () => resolve(size > MAX_BODY_BYTES ? null : Buffer.concat(chunks).toString('utf8')));
-    request.on('error', () => resolve(null));
-  });
-}
-
 /**
- * Reads the JSON body of a request from the Chrome or Firefox extension's background script, or the refusal for any other sender. A web page
- * cannot send it: its JSON content type needs a CORS preflight, which fails because neither port sends CORS headers, and its Origin is not
- * an extension. A body that is not a JSON object reads as `{}`, which the route's input refuses.
+ * Answers a request for an extension route on either port, once the port has checked its Host or sign-in: a `GET` with its query as input,
+ * 404 for another method.
  */
-async function readExtensionBody(request: IncomingMessage): Promise<{ body: unknown } | { reply: Reply }> {
-  const origin = request.headers.origin ?? '';
-  const contentType = (request.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase();
-
-  if (!origin.startsWith('chrome-extension://') && !origin.startsWith('moz-extension://')) {
-    request.resume();
-
-    return { reply: { status: 403, body: { error: 'forbidden origin', code: REFUSAL.origin } } };
-  }
-
-  if (contentType !== 'application/json') {
-    request.resume();
-
-    return { reply: { status: 415, body: { error: 'Expected Content-Type: application/json.' } } };
-  }
-
-  const text = await readBody(request);
-  let body: unknown;
-
-  try {
-    body = text === null ? null : JSON.parse(text);
-  } catch {
-    body = null;
-  }
-
-  return { body: typeof body === 'object' && body !== null && !Array.isArray(body) ? body : {} };
-}
-
-/**
- * Answers a request for an extension route on either port, once the port has checked its Host or sign-in: 404 for another method, a
- * `GET` with its query as input, a `POST` from an extension with its JSON body. `allowed`, checked once a body is read, refuses a paired device
- * that remote access no longer allows.
- */
-export async function answerExtension(handler: ExtensionRouteHandler, request: IncomingMessage, query: URLSearchParams, context: ExtensionContext, allowed: () => boolean = () => true): Promise<Reply> {
+export async function answerExtension(handler: ExtensionRouteHandler, request: IncomingMessage, query: URLSearchParams, context: ExtensionContext): Promise<Reply> {
   if (request.method !== handler.route.method) {
     request.resume();
 
     return { status: 404, body: { error: 'not found' } };
   }
 
-  if (request.method === 'GET') {
-    return handler.answer(Object.fromEntries(query), context);
-  }
-
-  const read = await readExtensionBody(request);
-
-  if ('reply' in read) {
-    return read.reply;
-  }
-
-  return allowed() ? handler.answer(read.body, context) : { status: 403, body: { error: 'Remote access no longer allows this device.', code: REFUSAL.device } };
+  return handler.answer(Object.fromEntries(query), context);
 }

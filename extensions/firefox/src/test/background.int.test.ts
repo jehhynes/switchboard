@@ -30,12 +30,12 @@ describe('packaged background startup', () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(runtime).toHaveLength(1);
     const respond = vi.fn();
+    for (const message of [{ type: 'server' }, { type: 'cards' }, { type: 'snoozed' }]) expect(runtime[0]!(message, {}, respond)).toBe(true);
     for (const message of [
-      { type: 'server' }, { type: 'cards' }, { type: 'snoozed' },
+      null, { type: 'missing' },
       { type: 'snooze', url: 'https://github.com/acme/project/issues/1', until: null },
       { type: 'unsnooze', url: 'https://github.com/acme/project/issues/1' },
-    ]) expect(runtime[0]!(message, {}, respond)).toBe(true);
-    for (const message of [null, { type: 'missing' }, { type: 'snooze' }, { type: 'unsnooze' }]) {
+    ]) {
       expect(runtime[0]!(message, {}, respond)).toBe(false);
     }
     if (browser === 'chrome') {

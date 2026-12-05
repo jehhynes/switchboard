@@ -179,14 +179,14 @@ export function applyPills(root: ParentNode, tickets: ReadonlyMap<string, BoardT
 
 /**
  * Keeps the pills on a GitHub project's cards and table rows while GitHub renders it. Reads the board tickets only while a board or
- * table is on the page, when one appears, every `REFRESH_MS`, when the tab becomes visible and on `refresh`. A failed read removes every pill.
+ * table is on the page, when one appears, every `REFRESH_MS`, and when the tab becomes visible. A failed read removes every pill.
  */
 export function watchPills(
   doc: Document,
   read: () => Promise<BoardTicket[] | null>,
   now: () => number = Date.now,
   onTickets: (tickets: BoardTicket[] | null) => void = () => {},
-): { update(): void; refresh(): void; stop(): void } {
+): { update(): void; stop(): void } {
   let tickets = new Map<string, BoardTicket>();
   let readAt = -Infinity;
   let reads = 0;
@@ -230,7 +230,6 @@ export function watchPills(
 
   return {
     update,
-    refresh,
     stop: () => {
       clearInterval(timer);
       doc.removeEventListener('visibilitychange', onVisible);

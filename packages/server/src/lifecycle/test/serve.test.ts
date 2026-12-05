@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { createServer as createHttpServer, request } from 'node:http';
+import { createServer as createHttpServer } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { BOARD_TICKETS, serverRecordPath, parseServerRecord, SETTINGS_CHECK, SNOOZE, SNOOZED, switchboardFolderOf, UNSNOOZE } from '@switchboard/core';
+import { BOARD_TICKETS, serverRecordPath, parseServerRecord, SETTINGS_CHECK, SNOOZED, switchboardFolderOf } from '@switchboard/core';
 import type { BoardTicket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findServer } from '../discover.js';
@@ -139,12 +139,8 @@ describe('runServer', () => {
   });
 
   it("serves the app's extension routes on the page's origin with the page's sign-in (architecture.md § Browser extension)", async () => {
-    const snoozed: unknown[] = [];
     const app = pageApp({
-      extensionRoutes: [
-        handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls: ['https://github.com/o/r/issues/1'] } })),
-        handleExtensionRoute(SNOOZE, async (input) => (snoozed.push(input), { status: 200, body: { done: true } })),
-      ],
+      extensionRoutes: [handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls: ['https://github.com/o/r/issues/1'] } }))],
     });
     const server = served(await serve({ app: async () => app, browserPort: null }));
     const { port, token } = server.record;
@@ -152,17 +148,12 @@ describe('runServer', () => {
     const signIn = await fetch(`http://127.0.0.1:${port}${link.pathname}${link.search}`, { redirect: 'manual' });
     const cookie = String(signIn.headers.get('set-cookie')).split(';')[0]!;
     const page = `http://127.0.0.1:${port}`;
-    const snooze = { url: 'https://github.com/o/r/issues/1', until: null };
-    const post = (headers: Record<string, string>) => fetch(`${page}${SNOOZE.path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(snooze) });
 
     expect((await fetch(`${page}${SNOOZED.path}`)).status).toBe(401);
 
     const read = await fetch(`${page}${SNOOZED.path}`, { headers: { Cookie: cookie } });
 
     expect([read.status, await read.json()]).toEqual([200, { urls: ['https://github.com/o/r/issues/1'] }]);
-    expect((await post({ Cookie: cookie, Origin: page })).status).toBe(403);
-    expect((await post({ Cookie: cookie, Origin: 'chrome-extension://abc' })).status).toBe(200);
-    expect(snoozed).toEqual([snooze]);
   });
 
   it('refuses new requests once stopping and closes the app only after the requests it is answering', async () => {
@@ -286,13 +277,10 @@ describe('runServer', () => {
 
   describe('extension port', () => {
     const cards: BoardTicket[] = [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:qa-failure', group: 'blocked', snoozed: false }];
-    const done = { status: 200, body: { done: true } } as const;
-    const app = (urls: string[], snooze: (url: string, until: number | null) => void = () => {}, unsnooze: (url: string) => void = () => {}): ServerApp => ({
+    const app = (urls: string[]): ServerApp => ({
       extensionRoutes: [
         handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls } })),
         handleExtensionRoute(BOARD_TICKETS, async () => ({ status: 200, body: { cards } })),
-        handleExtensionRoute(SNOOZE, async ({ url, until }) => (snooze(url, until), done)),
-        handleExtensionRoute(UNSNOOZE, async ({ url }) => (unsnooze(url), done)),
       ],
       busy: () => false,
       close: () => {},
@@ -361,32 +349,6 @@ describe('runServer', () => {
 
       await server.stop('test');
       expect(await released(extensionPort)).toBe(true);
-    });
-
-    it('passes a snooze and an unsnooze from the extension port to the app (PRD R66)', async () => {
-      const calls: unknown[][] = [];
-      const { port: extensionPort } = await onFreePort(
-        async (port, log) => served(await serve({ browserPort: port, log, app: async () => app([], (url, until) => void calls.push(['snooze', url, until]), (url) => void calls.push(['unsnooze', url])) })),
-        null,
-      );
-      const post = (path: string, body: unknown) =>
-        new Promise<number>((resolve, reject) => {
-          const headers = { 'Content-Type': 'application/json', Origin: 'chrome-extension://abc' };
-          const outbound = request({ host: '127.0.0.1', port: extensionPort, method: 'POST', path, headers }, (response) => {
-            response.resume();
-            resolve(response.statusCode ?? 0);
-          });
-
-          outbound.on('error', reject);
-          outbound.end(JSON.stringify(body));
-        });
-
-      expect(await post('/snooze', { url: 'https://github.com/o/r/issues/1', until: null })).toBe(200);
-      expect(await post('/unsnooze', { url: 'https://github.com/o/r/issues/1' })).toBe(200);
-      expect(calls).toEqual([
-        ['snooze', 'https://github.com/o/r/issues/1', null],
-        ['unsnooze', 'https://github.com/o/r/issues/1'],
-      ]);
     });
 
     it("serves the web page on the app's web.port unless the options name another port, and stops serving it when stopped", async () => {

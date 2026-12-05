@@ -801,14 +801,14 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     }
 
     // The browser extension's routes through the page's origin, with the page's sign-in, which the extension's requests carry as the browser's
-    // own (architecture.md § Browser extension). A post must come from an extension, as on the extension port.
+    // own (architecture.md § Browser extension).
     if (path.startsWith(EXTENSION_PATH)) {
       const handler = extensionRoutes.get(path);
 
       if (handler === undefined) {
         json(response, 404, { error: 'not found' });
       } else {
-        answerExtension(handler, request, url.searchParams, { loopback: false }, stillAllowed).then(
+        answerExtension(handler, request, url.searchParams, { loopback: false }).then(
           (reply) => json(response, reply.status, reply.body),
           (error: unknown) => failed(response, error),
         );

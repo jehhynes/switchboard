@@ -1,4 +1,4 @@
-import { BOARD_TICKETS, IFRAME, SNOOZE, SNOOZED, UNSNOOZE, loopbackPath } from '@switchboard/core/extensionRoutes';
+import { BOARD_TICKETS, IFRAME, SNOOZED, loopbackPath } from '@switchboard/core/extensionRoutes';
 import type { ExtensionRoute } from '@switchboard/core/extensionRoutes';
 
 /** The server's extension port; equal to `EXTENSION_PORT` in @switchboard/core and the manifest's host permission. */
@@ -50,14 +50,12 @@ export async function withinDeadline<T>(route: ExtensionRoute<unknown, unknown>,
 /** Fetches a URL with the signal that ends the call at its deadline. */
 export type FetchWithSignal = (url: string, signal: AbortSignal) => Promise<Response>;
 
-/** Where the extension reads and posts to the server. */
+/** Where the extension reads from the server. */
 export interface ServerRoutes {
   /** The web page's HTTPS origin on another device (PRD R121), or null for the server on this computer. */
   origin: string | null;
   snoozed: string;
   cards: string;
-  snooze: string;
-  unsnooze: string;
 }
 
 /** The server on this computer: its extension port. */
@@ -65,8 +63,6 @@ export const LOCAL_ROUTES: ServerRoutes = {
   origin: null,
   snoozed: loopbackUrl(SNOOZED),
   cards: loopbackUrl(BOARD_TICKETS),
-  snooze: loopbackUrl(SNOOZE),
-  unsnooze: loopbackUrl(UNSNOOZE),
 };
 
 
@@ -93,7 +89,7 @@ export const REMOTE_FILE = 'remote.json';
 
 /** The server reached through the web page's origin on another device, whose browser routes take the page's sign-in cookie. */
 export function remoteRoutes(origin: string): ServerRoutes {
-  return { origin, snoozed: `${origin}${SNOOZED.path}`, cards: `${origin}${BOARD_TICKETS.path}`, snooze: `${origin}${SNOOZE.path}`, unsnooze: `${origin}${UNSNOOZE.path}` };
+  return { origin, snoozed: `${origin}${SNOOZED.path}`, cards: `${origin}${BOARD_TICKETS.path}` };
 }
 
 /**

@@ -1167,23 +1167,6 @@ describe('Store', () => {
     expect(store.work.tickets('github')).toHaveLength(1);
   });
 
-  it('finds an assigned or pool ticket by URL ignoring case, and no ticket out of scope or without a URL', () => {
-    const store = migrated.open();
-    const add = (sourceKey: string, url: string, assigned: boolean, pool: boolean) =>
-      store.work.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: sourceKey, url, assigned, pool, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' }).id;
-
-    add('1', 'https://github.com/o/r/issues/1', false, false);
-    const assigned = add('2', 'https://github.com/O/R/issues/2', true, false);
-    const pool = add('3', 'https://github.com/o/r/issues/3', false, true);
-    add('4', '', true, false);
-
-    expect(store.work.ticketInScopeByUrl('https://github.com/o/r/issues/2')?.id).toBe(assigned);
-    expect(store.work.ticketInScopeByUrl('https://github.com/o/r/issues/3')?.id).toBe(pool);
-    expect(store.work.ticketInScopeByUrl('https://github.com/o/r/issues/1')).toBeNull();
-    expect(store.work.ticketInScopeByUrl('')).toBeNull();
-    expect(store.work.ticketInScopeByUrl('https://github.com/o/r/issues/9')).toBeNull();
-  });
-
   it('throws when an update matches no row', () => {
     const store = migrated.open();
 

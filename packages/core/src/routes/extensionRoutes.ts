@@ -2,9 +2,9 @@
 // on the web page's origin under `/v1/browser/`. The extension's service worker calls them; the page does not.
 import { MARK_TITLES } from '../list/group.js';
 import type { BoardTicket, Group, Mark } from '../list/group.js';
-import { COMMAND_MS, READ_MS } from './route.js';
+import { READ_MS } from './route.js';
 import type { Route } from './route.js';
-import { absentOr, arrayOf, booleanSchema, expecting, nullOr, numberSchema, objectOf, oneOf, stringSchema, trueSchema } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, nullOr, objectOf, oneOf, stringSchema } from './schema.js';
 import type { Schema } from './schema.js';
 
 /** Where the extension's routes live on the web page's origin, each under its name; the extension port serves each at `/<name>`. */
@@ -15,8 +15,8 @@ export function loopbackPath(route: ExtensionRoute<unknown, unknown>): string {
   return `/${route.path.slice(EXTENSION_PATH.length)}`;
 }
 
-/** A route of the browser extension's, which the server serves on both ports. */
-export type ExtensionRoute<I, O, M extends 'GET' | 'POST' = 'GET' | 'POST'> = Route<I, O, M> & { access: { extension: true } };
+/** A read of the browser extension's, which the server serves on both ports. */
+export type ExtensionRoute<I, O> = Route<I, O, 'GET'> & { access: { extension: true } };
 
 /** No page key, from this computer's extension port or with the page's sign-in from a paired device. */
 const access = { localOnly: false, extension: true } as const;
@@ -24,10 +24,8 @@ const access = { localOnly: false, extension: true } as const;
 /** A read's query, whose parameters the server ignores. */
 const noInput: Schema<Record<string, never>> = objectOf<Record<string, never>>({});
 
-const url: Schema<string> = { parse: (value) => (typeof value === 'string' && value !== '' ? { value } : { error: 'Expected a URL.' }) };
-
 /** The URLs of the snoozed tickets (PRD R56). */
-export const SNOOZED: ExtensionRoute<Record<string, never>, { urls: string[] }, 'GET'> = {
+export const SNOOZED: ExtensionRoute<Record<string, never>, { urls: string[] }> = {
   method: 'GET',
   path: `${EXTENSION_PATH}snoozed`,
   input: noInput,
@@ -49,38 +47,13 @@ const boardTicket = objectOf<BoardTicket>({
 });
 
 /** Each polled ticket's card on a GitHub board or table: playbook, group, mark, stripe, links and work item (PRD R67, R69, R121). */
-export const BOARD_TICKETS: ExtensionRoute<Record<string, never>, { cards: BoardTicket[] }, 'GET'> = {
+export const BOARD_TICKETS: ExtensionRoute<Record<string, never>, { cards: BoardTicket[] }> = {
   method: 'GET',
   path: `${EXTENSION_PATH}cards`,
   input: noInput,
   response: objectOf<{ cards: BoardTicket[] }>({ cards: arrayOf(boardTicket) }),
   access,
   timeoutMs: READ_MS,
-};
-
-/** What the server answers a snooze or unsnooze it did; 404 for a URL no ticket in scope has, 409 with the core's refusal. */
-const done = objectOf<{ done: true }>({ done: trueSchema });
-
-export type UrlSnooze = { url: string; until: number | null };
-
-/** Snoozes the ticket with this URL until `until`, epoch milliseconds, or indefinitely for null (PRD R66). */
-export const SNOOZE: ExtensionRoute<UrlSnooze, { done: true }, 'POST'> = {
-  method: 'POST',
-  path: `${EXTENSION_PATH}snooze`,
-  input: expecting('Expected {url, until}, where until is epoch milliseconds or null.', objectOf<UrlSnooze>({ url, until: nullOr(numberSchema) })),
-  response: done,
-  access,
-  timeoutMs: COMMAND_MS,
-};
-
-/** Ends the snooze of the ticket with this URL (PRD R66). */
-export const UNSNOOZE: ExtensionRoute<{ url: string }, { done: true }, 'POST'> = {
-  method: 'POST',
-  path: `${EXTENSION_PATH}unsnooze`,
-  input: expecting('Expected {url}.', objectOf<{ url: string }>({ url })),
-  response: done,
-  access,
-  timeoutMs: COMMAND_MS,
 };
 
 export type IframeState = {
@@ -91,7 +64,7 @@ export type IframeState = {
 };
 
 /** Whether embedded link tabs are on, and on the extension port the page origins the server vouches for (PRD R69, R125). */
-export const IFRAME: ExtensionRoute<Record<string, never>, IframeState, 'GET'> = {
+export const IFRAME: ExtensionRoute<Record<string, never>, IframeState> = {
   method: 'GET',
   path: `${EXTENSION_PATH}iframe`,
   input: noInput,

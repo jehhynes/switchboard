@@ -51,14 +51,14 @@ describe('readSnoozed', () => {
 
     expect(await readSnoozed(fetchUrl, remoteRoutes('https://pc.tail.ts.net'))).toEqual([]);
     expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('https://pc.tail.ts.net/v1/browser/snoozed', expect.any(AbortSignal));
-    expect(remoteRoutes('https://pc.tail.ts.net')).toEqual({ origin: 'https://pc.tail.ts.net', snoozed: 'https://pc.tail.ts.net/v1/browser/snoozed', cards: 'https://pc.tail.ts.net/v1/browser/cards', snooze: 'https://pc.tail.ts.net/v1/browser/snooze', unsnooze: 'https://pc.tail.ts.net/v1/browser/unsnooze' });
+    expect(remoteRoutes('https://pc.tail.ts.net')).toEqual({ origin: 'https://pc.tail.ts.net', snoozed: 'https://pc.tail.ts.net/v1/browser/snoozed', cards: 'https://pc.tail.ts.net/v1/browser/cards' });
   });
 
   it('takes the remote routes from remote.json only for an HTTPS origin, and the loopback ones otherwise', async () => {
     const url = 'chrome-extension://id/remote.json';
     const fetchUrl = vi.fn(reply(200, '{"origin":"https://PC.tail.ts.net"}'));
 
-    expect(await readRoutes(fetchUrl, url)).toEqual({ origin: 'https://pc.tail.ts.net', snoozed: 'https://pc.tail.ts.net/v1/browser/snoozed', cards: 'https://pc.tail.ts.net/v1/browser/cards', snooze: 'https://pc.tail.ts.net/v1/browser/snooze', unsnooze: 'https://pc.tail.ts.net/v1/browser/unsnooze' });
+    expect(await readRoutes(fetchUrl, url)).toEqual({ origin: 'https://pc.tail.ts.net', snoozed: 'https://pc.tail.ts.net/v1/browser/snoozed', cards: 'https://pc.tail.ts.net/v1/browser/cards' });
     expect(fetchUrl).toHaveBeenCalledExactlyOnceWith(url);
     // The build loaded from dist has no remote.json, which Chrome fails to fetch.
     expect(await readRoutes(async () => Promise.reject(new TypeError('Failed to fetch')), url)).toBe(LOCAL_ROUTES);

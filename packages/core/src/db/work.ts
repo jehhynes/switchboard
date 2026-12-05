@@ -264,7 +264,6 @@ export class WorkQueries {
   readonly #statements: Statements;
   readonly #ticket: StatementSync;
   readonly #findTicket: StatementSync;
-  readonly #ticketInScopeByUrl: StatementSync;
   readonly #ticketByUrl: StatementSync;
   readonly #tickets: StatementSync;
   readonly #currentTickets: StatementSync;
@@ -312,7 +311,6 @@ export class WorkQueries {
     this.#recorder = recorder;
     this.#ticket = db.prepare('SELECT * FROM tickets WHERE id = ?');
     this.#findTicket = db.prepare('SELECT * FROM tickets WHERE source = ? AND sourceKey = ?');
-    this.#ticketInScopeByUrl = db.prepare("SELECT * FROM tickets WHERE url <> '' AND url = ? COLLATE NOCASE AND (assigned = 1 OR pool = 1) ORDER BY id LIMIT 1");
     this.#ticketByUrl = db.prepare("SELECT * FROM tickets WHERE url <> '' AND url = ? COLLATE NOCASE ORDER BY id LIMIT 1");
     this.#tickets = db.prepare('SELECT * FROM tickets WHERE source = ? ORDER BY id');
     this.#currentTickets = db.prepare('SELECT * FROM tickets WHERE source = ? AND (assigned = 1 OR pool = 1) ORDER BY id');
@@ -440,11 +438,6 @@ export class WorkQueries {
   /** The schedule's ticket (PRD R82). */
   scheduleTicket(name: string): Ticket | null {
     return this.findTicket(SCHEDULE_SOURCE, name);
-  }
-
-  /** The assigned or pool ticket with this URL, ignoring case, as a GitHub URL's owner and repository do. */
-  ticketInScopeByUrl(url: string): Ticket | null {
-    return this.#oneTicket(this.#ticketInScopeByUrl, url);
   }
 
   /** The ticket with this URL in any source, ignoring case, as a GitHub URL's owner and repository do; the oldest when several. */
