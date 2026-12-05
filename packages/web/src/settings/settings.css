@@ -41,7 +41,7 @@
 .settings-note { margin: 4px 0; color: var(--vscode-editorWarning-foreground); }
 .settings-error, .settings-field-error { margin: 4px 0; color: var(--vscode-errorForeground); }
 .settings-field-error { display: block; margin: 0; }
-.settings-message, .settings-notice { margin: 8px 0; }
+.settings-message { margin: 8px 0; }
 .settings-nav-message { display: none; }
 .settings-page-title h2:focus { outline: none; }
 /* Three levels: the page's title, a section's heading over its card, and a setting's label with its help under it (architecture.md § Settings). */

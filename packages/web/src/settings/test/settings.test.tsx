@@ -826,7 +826,41 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     expect(button('Save').disabled).toBe(readDue);
   });
 
-  it('stays open with the notice when the config folder changes while Save closes Settings', async () => {
+  it('keeps the draft when the config folder changes, but offers only Discard, since the draft was for the other folder', async () => {
+    const { pane } = await opened();
+
+    type('sessions.model', 'opus');
+    answers['page-settings-read'] = { status: 200, body: config({}, { configDir: 'D:/other' }) };
+    await pane.reload();
+    await settle();
+    expect(pane.state()?.draft).toEqual({ sessions: { installHooks: false, model: 'opus' } });
+    expect(host.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them and open Settings again to load it.');
+    expect(button('Save').disabled).toBe(true);
+    expect(button('Discard').disabled).toBe(false);
+    host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
+    await settle(CHECK_DELAY_MS);
+    expect(named('page-settings-save')).toEqual([]);
+  });
+
+  it('saves nothing when the config folder changes while a save waits for its check', async () => {
+    const { pane } = await opened();
+
+    answers['page-settings-check'] = (async () => {
+      answers['page-settings-read'] = { status: 200, body: config({}, { configDir: 'D:/other' }) };
+      answers['page-settings-check'] = { status: 200, body: { issues: [] } };
+      await pane.reload();
+      return { status: 200, body: { issues: [] } };
+    }) as unknown as () => Answer;
+    type('sessions.model', 'opus');
+    // Saved before the edit's check ran, the save waits for it.
+    host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
+    await settle(CHECK_DELAY_MS);
+    expect(pane.state()?.config.configDir).toBe('D:/other');
+    expect(named('page-settings-save')).toEqual([]);
+    expect(host.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them and open Settings again to load it.');
+  });
+
+  it('stays open when the config folder changed after Save wrote the draft and before Settings read the file again', async () => {
     const { pane, closed } = await opened();
 
     answers['page-settings-save'] = () => {
@@ -837,10 +871,11 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     host.querySelector<HTMLButtonElement>('.settings-close')!.click();
     host.querySelector<HTMLButtonElement>('.settings-ask .dialog-button.primary')!.click();
     await settle(CHECK_DELAY_MS);
-    expect(named('page-settings-save')).toHaveLength(1);
+    // The save went to the folder the draft was read from.
+    expect(named('page-settings-save').map((one) => one.body['configDir'])).toEqual(['C:/home/.switchboard']);
     expect(pane.isOpen()).toBe(true);
     expect(closed).not.toHaveBeenCalled();
-    expect(host.querySelector('.settings-notice')?.textContent).toBe('The config folder changed to D:/other. Unsaved changes were discarded.');
+    expect(pane.state()?.config.configDir).toBe('D:/other');
   });
 
   it('closes on a press on the dimmed backdrop as Close does, asking first over unsaved changes, and not on a press inside the dialog', async () => {
@@ -917,20 +952,11 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Devices', 'Advanced']);
   });
 
-  it('says why when the server does not answer, and discards the draft with a notice when the config folder changes', async () => {
+  it('says why when the server does not answer', async () => {
     answers['page-settings-read'] = { status: 0, body: { error: 'The server did not answer: offline' } };
-    const { pane } = await opened();
+    await opened();
 
     expect(host.querySelector('.settings-message')?.textContent).toBe('The server did not answer: offline');
-
-    answers['page-settings-read'] = { status: 200, body: config({}) };
-    await pane.reload();
-    type('sessions.model', 'opus');
-    answers['page-settings-read'] = { status: 200, body: config({}, { configDir: 'D:/other' }) };
-    await pane.reload();
-    await settle();
-    expect(host.querySelector('.settings-notice')?.textContent).toBe('The config folder changed to D:/other. Unsaved changes were discarded.');
-    expect(pane.state()?.draft).toBeNull();
   });
 
   it("leaves a playbook's errors off General, shows a null value as empty, and shows a failed read in the navigation for a phone", async () => {

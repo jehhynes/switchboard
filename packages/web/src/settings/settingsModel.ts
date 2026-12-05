@@ -168,6 +168,8 @@ export class EditorState {
   draft: JsonObject | null = null;
   /** The file version the draft started from, null for a missing file. */
   draftVersion: string | null = null;
+  /** The config folder the draft started from, null without a draft. */
+  draftConfigDir: string | null = null;
   /** The last check's errors and warnings for the whole draft, each at its settings path. */
   issues: readonly Issue[] = [];
   /** A refused save's errors, or the check errors that stopped a save; shown in the bar until the next edit, discard or successful save. */
@@ -350,6 +352,7 @@ export class EditorState {
   setDraft(value: JsonObject): void {
     if (this.draft === null) {
       this.draftVersion = this.config.settings.version;
+      this.draftConfigDir = this.config.configDir;
     }
 
     this.draft = value;
@@ -358,15 +361,16 @@ export class EditorState {
   dropDraft(): void {
     this.draft = null;
     this.draftVersion = null;
+    this.draftConfigDir = null;
   }
 
   get dirty(): boolean {
     return this.draft !== null && JSON.stringify(this.draft) !== (this.config.settings.value === undefined ? 'null' : JSON.stringify(this.config.settings.value));
   }
 
-  /** Whether settings.json changed on disk after the draft started, so the server refuses to save the draft. */
+  /** Whether settings.json changed on disk, or the config folder changed, after the draft started, so the server refuses to save the draft. */
   get changedOnDisk(): boolean {
-    return this.draft !== null && this.draftVersion !== this.config.settings.version;
+    return this.draft !== null && (this.draftVersion !== this.config.settings.version || this.draftConfigDir !== this.config.configDir);
   }
 
   /** Takes a successful save of `sent` at `version`; a draft edited since continues from that version. */

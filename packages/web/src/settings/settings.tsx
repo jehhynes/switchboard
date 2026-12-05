@@ -44,8 +44,6 @@ interface View {
   collapsed: Set<string>;
   /** Why settings.json could not be read, or null. */
   error: string | null;
-  /** What a read discarded, or null. */
-  notice: string | null;
   /** The Advanced sections the operator opened, by page and heading, so a redraw keeps them open. */
   opened: Set<string>;
   /** The fields that had errors at the last draw, so a new error opens its Advanced section once. */
@@ -83,7 +81,7 @@ export interface Settings {
 
 /** Settings drawn into `host`: the navigation, the page and the bar, and a phone's list that drills into each page. */
 export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
-  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, notice: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE() };
+  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE() };
   let state: EditorState | null = null;
   let loads = 0;
   let seq = 0;
@@ -239,10 +237,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     const shown = state?.signature();
 
     if (state === null) {
-      state = new EditorState(config);
-    } else if (state.config.configDir !== config.configDir) {
-      // The draft and its version belong to the old folder, and a save could overwrite an identical file in the new one.
-      view.notice = `The config folder changed to ${config.configDir}. Unsaved changes were discarded.`;
       state = new EditorState(config);
     } else {
       state.refresh(config);
@@ -540,7 +534,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       await check();
     }
 
-    if (state !== current) {
+    // A read during the check can find the file or the config folder changed.
+    if (state !== current || current.changedOnDisk) {
       return false;
     }
 
@@ -558,7 +553,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     let answer: Called<SettingsSaved>;
 
     try {
-      answer = await call(deps.post, SETTINGS_SAVE, { value: sent, version: current.draftVersion, configDir: current.config.configDir });
+      // The folder the draft was read from, which the server refuses once it uses another.
+      answer = await call(deps.post, SETTINGS_SAVE, { value: sent, version: current.draftVersion, configDir: current.draftConfigDir! });
     } finally {
       current.saving = false;
     }
@@ -596,8 +592,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
   /** Saves the draft when it differs from the file; a Save during another saves the draft as it is once that one succeeds, and stops on its refusal. True when the file holds the draft. */
   const save = async (): Promise<boolean> => {
     const current = state;
-    // Neither an edit made while the save ran nor a draft a changed config folder discarded is in the file.
-    const holdsDraft = (): boolean => current !== null && state === current && !current.dirty;
+    const folder = current?.config.configDir;
+    // Neither an edit made while the save ran nor a draft saved to a config folder the server no longer uses is in its file.
+    const holdsDraft = (): boolean => current !== null && state === current && !current.dirty && current.config.configDir === folder;
 
     while (saving !== null) {
       // The bar shows the refusal; the same draft would be refused again.
@@ -832,7 +829,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       view.navPath = [];
       view.expanded.clear();
       view.collapsed.clear();
-      view.notice = null;
       view.error = null;
       redraw();
       host.querySelector<HTMLElement>('.settings-nav button.current, .settings-close')?.focus();
@@ -904,7 +900,6 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
             {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <Nav state={state} view={view} on={on} />}
           </nav>
           <div class="settings-page">
-            {view.notice === null ? null : <p class="settings-notice">{view.notice}</p>}
             {page === null ? <p class="settings-message">{view.error ?? 'Reading the settings…'}</p> : <Page key={state!.page} state={state!} page={page} view={view} on={on} />}
           </div>
         </div>
