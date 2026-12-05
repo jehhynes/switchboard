@@ -4,7 +4,7 @@ import { heldSessions as createHeldSessions, HeldDialog } from '../console/heldS
 import type { HeldSessionsDialog } from '../console/heldSessions.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
 import type { ComponentChildren, VNode } from 'preact';
-import { providerMark } from '@switchboard/conversation/providerIcons';
+import { providerMark } from '../shell/providerIcons.js';
 import { mount } from '../shell/island.js';
 import { LogViewer } from '../log/logViewer.js';
 import { GrowingText } from '../dialogs/grow.js';
@@ -12,7 +12,7 @@ import { AppShortcut } from './appShortcut.js';
 import { EXTENSION_DOWNLOAD } from '@switchboard/core/pageRoutes';
 import { trusted } from '../markdown/trusted.js';
 import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';
-import { fullTime } from '@switchboard/conversation/messageMeta';
+import { fullTime } from '../shell/formatTime.js';
 import { timeAgo, timeAt } from '@switchboard/core/time';
 import type { NoticeAction, PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
 import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ComponentChild } from 'preact';
-import { stampTime } from '@switchboard/conversation/messageMeta';
+import { stampTime } from '../../conversation/messageMeta.js';
 import { mount } from '../../shell/island.js';
 import { EMPTY } from '../../shell/pageState.js';
 import type { PageState } from '../../shell/pageState.js';
 import { newView } from '../../shell/pageUiState.js';
-import { renderMicButton } from '@switchboard/conversation/voiceControls';
+import { renderMicButton } from '../../conversation/voiceControls.js';
 import { FileBody } from '../../files/fileView.js';
 import { renderHistory } from '../../history/history.js';
 import type { HistoryHead } from '../../history/history.js';

@@ -1,11 +1,14 @@
 // The Chat tab (architecture.md § Web page): the cards of questions carried past retention, our messages, the replies with their primary
 // responses and question cards, artifact rows, the turn row, and the prompt or Codex request the session waits on.
 import type { VNode } from 'preact';
-import { fullTime, metaLine, stamped, voiceMark } from '@switchboard/conversation/messageMeta';
-import { detailsOf, hasDetails, replyBody } from '@switchboard/conversation/replyBody';
-import { answerBrief, plain, questionBrief, questionLedger, stripQuestionMarkup, withoutEndingQuestions } from '@switchboard/conversation/questions';
-import type { LedgerItem, LedgerQuestion, QuestionLedger } from '@switchboard/conversation/questions';
-import { isAnswerMessage, renderAnswersBubble, renderQuestionCard } from '@switchboard/conversation/questionCard';
+import { fullTime } from '../shell/formatTime.js';
+import { metaLine, stamped, voiceMark } from './messageMeta.js';
+import { detailsOf, hasDetails, replyBody } from './replyBody.js';
+import { answerBrief, questionBrief, stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
+import { plain, questionLedger } from '@switchboard/conversation/questions';
+import type { LedgerItem, QuestionLedger } from '@switchboard/conversation/questions';
+import type { ArtifactView, LedgerQuestion, MessageView, NativeRequest, QuestionsView, ReplyView, ScreenPrompt } from '@switchboard/protocol';
+import { isAnswerMessage, renderAnswersBubble, renderQuestionCard } from './questionCard.js';
 import { ArtifactIcon } from '../files/artifactIcon.js';
 import { awaitingReply, inTurn, sessionEnd, timeline } from './timelineModel.js';
 import type { PageState } from '../shell/pageState.js';
@@ -17,10 +20,9 @@ import type { PageUiState } from '../shell/pageUiState.js';
 import { trusted } from '../markdown/trusted.js';
 import { kept } from '../shell/island.js';
 import { backgroundLabel } from '@switchboard/core/group';
-import type { ArtifactView, MessageView, NativeRequest, QuestionsView, ReplyView, ScreenPrompt } from '@switchboard/protocol';
 
 /**
- * One of our messages: its bubble over its meta line (`metaLine`, from packages/conversation). A failed delivery always shows; with
+ * One of our messages: its bubble over its meta line. A failed delivery always shows; with
  * message details on, a dictated message's mark too. A message with no meta line has its time as the bubble's tooltip.
  */
 function Message({ item, stamped: shown, details, answered }: { item: MessageView; stamped: boolean; details: boolean; answered: LedgerQuestion[] }) {
@@ -311,7 +313,7 @@ export function cardNote(state: PageState): string | null {
   return session?.state === 'ended' && session.conversation === 'read-only' ? 'Resume the session to answer.' : (session?.reason ?? 'The session has ended.');
 }
 
-/** The card with this key, drawn by the renderer in packages/conversation; null for a reply that asks no questions. */
+/** The card with this key, or null for a reply that asks no questions. */
 export function cardOf(key: string, ledger: QuestionLedger, view: PageUiState, state: PageState, canAnswer: boolean): VNode | null {
   const html = cardHtml(key, ledger, view, state, canAnswer);
 

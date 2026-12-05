@@ -1,12 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PAGE_ASSETS } from '@switchboard/web';
 import { applyEvent, EMPTY } from '../shell/pageState.js';
 import { awaitingReply, inTurn, timeline } from '../conversation/timelineModel.js';
 import { parseQuestions, resolveAnswers } from '@switchboard/conversation/questions';
 import { newView } from '../shell/pageUiState.js';
-import { renderMicButton } from '@switchboard/conversation/voiceControls';
 import { markdownBody } from '../markdown/markdown.js';
 
 import { renderHistory } from '../history/history.js';
@@ -15,7 +14,6 @@ import { renderHeader } from '../conversation/header.js';
 import { drawSideSwitch, drawTabs } from '../tabs/test/strips.js';
 import { renderList } from '../list/list.js';
 import { html } from './html.js';
-import { renderMicButton as viewMicButton } from '@switchboard/conversation/voiceControls';
 import { renderMarkdown } from '../markdown/markdown.js';
 import { startPage } from '../main.js';
 import { DETAIL_MIN } from '../shell/layout.js';
@@ -136,7 +134,7 @@ describe('question cards in replies', () => {
 
   it("draws a tab's unread dot as a badge on its icon's top-right corner, ringed in the tab's fill, and the dropdown's dot alike, so the dot leaves the tab's width as it was", () => {
     const page = readFileSync(join(__dirname, '../page.css'), 'utf8');
-    const picker = readFileSync(createRequire(import.meta.url).resolve('@switchboard/conversation/picker.css'), 'utf8');
+    const picker = readFileSync(join(__dirname, '../conversation/picker.css'), 'utf8');
 
     expect(page).toContain('.tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 -4px 0 -9px; box-shadow: 0 0 0 1.5px var(--sb-tab-strip); }');
     expect(page).toContain('.tab:is(.selected, :hover, .open) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--sb-tab-surface); }');
@@ -166,8 +164,12 @@ describe('question cards in replies', () => {
     expect(options.map((one) => one.textContent)).toEqual(['8765RecommendedThe default.', '8799']);
     expect(options.map((one) => [...one.children].map((child) => child.className))).toEqual(Array(2).fill(['qc-mark qc-mark-radio', 'qc-option-body']));
     expect(host.querySelector('.qc-options + .qc-comment-box textarea.qc-comment')).not.toBeNull();
-    // The shared styles reach the page's bundle.
-    expect(readFileSync(join(__dirname, '../../assets.mjs'), 'utf8')).toContain("'@switchboard/conversation/questionCard.css'");
+    const css = PAGE_ASSETS['page.css']!.body;
+    const card = readFileSync(join(__dirname, '../conversation/questionCard.css'), 'utf8');
+    const page = readFileSync(join(__dirname, '../page.css'), 'utf8');
+
+    expect(css.indexOf(card)).toBeGreaterThanOrEqual(0);
+    expect(css.indexOf(card)).toBeLessThan(css.indexOf(page));
   });
 
   it("draws a context's and a description's lists and paragraphs, and no markup a session wrote", () => {
@@ -755,10 +757,6 @@ describe('drawing', () => {
     expect(root.querySelector('button.picker .picker-session')).toBeNull();
   });
 
-  it('draws the mic button from the shared renderer', () => {
-    expect(renderMicButton).toBe(viewMicButton);
-  });
-
   it('draws the spinner after the newest item while the session is in a turn, so progress and replies written mid-turn show above it', () => {
     const items = [message('m1', 1), reply('a1', 2, { kind: 'aside' }), reply('a2', 3, { kind: 'aside' })];
     const order = (markup: string): string[] => [...markup.matchAll(/<li class="([^"]+)"(?: data-id="([^"]+)")?/g)].map((match) => match[2] ?? match[1]!);
@@ -1114,8 +1112,8 @@ describe("the list's CSS", () => {
     expect(composer).toContain('padding: 0 var(--sb-composer-pad) 16px');
     expect(css).toContain('.main { --sb-composer-pad: 20px; }');
     expect(declarationsOf((selector) => selector === '.session-note').join(' ')).toMatch(/margin: 0 0 8px;.*border-radius: 8px;/);
-    // The composer's own corners come from packages/conversation's composer.css.
-    expect(readFileSync(createRequire(import.meta.url).resolve('@switchboard/conversation/composer.css'), 'utf8')).toMatch(/\n\.composer \{[^}]*border-radius: 8px;/);
+    // The composer stylesheet sets its corners.
+    expect(readFileSync(join(__dirname, '../conversation/composer.css'), 'utf8')).toMatch(/\n\.composer \{[^}]*border-radius: 8px;/);
   });
 
   it("pins each group's header at the list's top on an opaque bar, with the gap inside the group so the next header pushes it up", () => {
@@ -1153,7 +1151,7 @@ describe("the list's CSS", () => {
     }
     expect(declarationsOf((selector) => selector === '.composer textarea').join(' ')).toContain('font: inherit');
     expect(declarationsOf((selector) => selector === '.composer textarea').join(' ')).not.toContain('font-size');
-    const bubbles = readFileSync(createRequire(import.meta.url).resolve('@switchboard/conversation/bubbles.css'), 'utf8');
+    const bubbles = readFileSync(join(__dirname, '../conversation/bubbles.css'), 'utf8');
 
     expect(bubbles).toContain('\n.message .box { font-size: 110%; }');
     // A reply's text is at --sb-reply-scale (1.1) of the theme's size and its details at --sb-details-scale (1), each set in one place.
@@ -1224,8 +1222,8 @@ describe("the list's CSS", () => {
 
 describe('the highlight an answer link gives', () => {
   // The page's sheet as build.mjs joins it: the shared bubbles and question card styles, then the page's own.
-  const sheet = ['@switchboard/conversation/bubbles.css', '@switchboard/conversation/questionCard.css']
-    .map((name) => readFileSync(createRequire(import.meta.url).resolve(name), 'utf8'))
+  const sheet = ['../conversation/bubbles.css', '../conversation/questionCard.css']
+    .map((name) => readFileSync(join(__dirname, name), 'utf8'))
     .concat(readFileSync(join(__dirname, '../page.css'), 'utf8'))
     .join('');
 

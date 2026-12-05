@@ -45,7 +45,6 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "@switchboard/conversation": "*",
     "@switchboard/core": "*"
   },
   "devDependencies": {

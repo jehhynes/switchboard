@@ -3,7 +3,7 @@
  * a server view that no longer carries one of them fails the server's build, so the page's types cannot drift from what the server sends.
  */
 
-import type { NativeRequest, ScreenPrompt } from '@switchboard/conversation';
+import type { NativeRequest } from '@switchboard/conversation';
 import type * as Page from '@switchboard/protocol';
 import type { ArtifactView, MessageView, ReplyView, ScopeView, SessionView, StateView, WorkItemEntry } from '../conversation/conversation.js';
 import type { PageHeader, PageListGroup, PageRow, SourceGroup } from '../read-model/readModel.js';
@@ -36,7 +36,6 @@ export type PageProtocolChecks = [
   Carries<Section, Page.HistorySection>,
   Carries<Entry, Page.HistoryEntry>,
   Carries<Entry['links'][number], Page.HistoryLink>,
-  Carries<ScreenPrompt, Page.ScreenPrompt>,
   Carries<ChangeRow, Page.ChangeRow>,
   Carries<ChangesView & { scopeGen: number }, Page.ChangesList>,
   Carries<DiffView, Page.DiffData>,

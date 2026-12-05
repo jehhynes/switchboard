@@ -1,6 +1,6 @@
 // The conversation's header (architecture.md § Web page): the selected work item's session dropdown and the row's actions.
 import type { ComponentChildren, VNode } from 'preact';
-import { providerMark } from '@switchboard/conversation/providerIcons';
+import { providerMark } from '../shell/providerIcons.js';
 import { selectedRow, stateIcon } from '../shell/pageState.js';
 import type { PageState } from '../shell/pageState.js';
 import { timeAgo as ago } from '@switchboard/core/time';

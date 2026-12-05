@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -50,25 +49,25 @@ describe('the installable page', () => {
     expect(JSON.parse(PAGE_ASSETS['manifest.webmanifest']!.body)).toMatchObject({ theme_color: bars });
   });
 
-  it("draws the composer from packages/conversation's composer.css, before the page's own rules, which leave the box alone", () => {
+  it("loads the composer, picker and menu styles before the page's layout rules", () => {
     const css = PAGE_ASSETS['page.css']!.body;
     const own = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../page.css'), 'utf8');
-    const shared = readFileSync(createRequire(import.meta.url).resolve('@switchboard/conversation/composer.css'), 'utf8');
+    const composer = readFileSync(join(__dirname, '../../conversation/composer.css'), 'utf8');
 
-    expect(css.indexOf(shared)).toBeGreaterThanOrEqual(0);
-    expect(css.indexOf(shared)).toBeLessThan(css.indexOf(own));
+    expect(css.indexOf(composer)).toBeGreaterThanOrEqual(0);
+    expect(css.indexOf(composer)).toBeLessThan(css.indexOf(own));
     expect(own).not.toMatch(/(^|\n)\.composer \{[^}]*(background|border|border-radius)\s*:/);
     expect(own).not.toMatch(/(^|\n)\.composer-footer \{/);
 
-    // The conversation dropdown's fill and its selected row come from picker.css, shared too.
-    const picker = readFileSync(createRequire(import.meta.url).resolve('@switchboard/conversation/picker.css'), 'utf8');
+    // The conversation dropdown's fill and its selected row come from picker.css.
+    const picker = readFileSync(join(__dirname, '../../conversation/picker.css'), 'utf8');
 
     expect(css.indexOf(picker)).toBeGreaterThanOrEqual(0);
     expect(css.indexOf(picker)).toBeLessThan(css.indexOf(own));
     expect(own).not.toMatch(/button\.picker:hover|\.conversation-row\[aria-checked="true"\]/);
 
-    // Where a menu opens comes from menu.css, shared too: under its button, left edges lined up, unless placeMenus flips it.
-    const menu = readFileSync(createRequire(import.meta.url).resolve('@switchboard/conversation/menu.css'), 'utf8');
+    // The menu opens under its button with their left edges aligned unless placeMenus flips it.
+    const menu = readFileSync(join(__dirname, '../../shell/menu.css'), 'utf8');
 
     expect(css.indexOf(menu)).toBeGreaterThanOrEqual(0);
     expect(css.indexOf(menu)).toBeLessThan(css.indexOf(own));

@@ -2,22 +2,14 @@
  * The line under a message or a reply, drawn by the web page for every message and reply (architecture.md
  * § Conversation view, § Web page): its marks on the left and its time at the right. The copy button and error marks always show; the
  * optional marks (a dictated message's) and every item's time show only with Show message details on; without it only the
- * first item after a day's divider shows its time, and the others have it as their tooltip. Imports only core's time formats, for browser bundles.
+ * first item after a day's divider shows its time, and the others have it as their tooltip.
  */
 
 import { timeAt } from '@switchboard/core/time';
-
-const STAMP_FULL = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'short' });
+import { fullTime } from '../shell/formatTime.js';
 
 function escape(text: string): string {
   return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
-}
-
-/** An item's full time, for its tooltip: date, time to the second and zone. */
-export function fullTime(at: number): string {
-  const parts = Object.fromEntries(STAMP_FULL.formatToParts(at).map((part) => [part.type, part.value]));
-
-  return `${parts['year']}-${parts['month']}-${parts['day']} ${parts['hour']}:${parts['minute']}:${parts['second']} ${parts['timeZoneName']}`;
 }
 
 /** An item's time as shown: hour and minute, its full time as the tooltip. */

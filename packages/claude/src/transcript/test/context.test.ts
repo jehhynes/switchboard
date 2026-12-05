@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CONTEXT_TAIL_BYTES, TranscriptContext, claudeContext, claudeModel, contextOfLine, transcriptDetails } from '../context.js';
-import { tokens } from '@switchboard/conversation';
 
 let dir: string;
 

@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "The provider-neutral conversation layer: the adapter contract, the conversation log, reply tags, questions and artifacts. Runs in the server; imports no native module and must not import vscode. `./questions`, `./providerIcons`, `./voiceControls`, `./messageMeta`, `./replyBody`, `./menuPlace`, `./contextMeter` and `./questionCard` import nothing, for browser bundles, and `./bubbles.css` and `./questionCard.css` are styles both front ends share.",
+  "description": "The conversation adapter contract, log, reply tags, questions and artifacts.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -17,47 +17,7 @@
       "source": "./src/questions/questions.ts",
       "types": "./dist/questions/questions.d.ts",
       "default": "./dist/questions/questions.js"
-    },
-    "./providerIcons": {
-      "source": "./src/page/providerIcons.ts",
-      "types": "./dist/page/providerIcons.d.ts",
-      "default": "./dist/page/providerIcons.js"
-    },
-    "./voiceControls": {
-      "source": "./src/page/voiceControls.ts",
-      "types": "./dist/page/voiceControls.d.ts",
-      "default": "./dist/page/voiceControls.js"
-    },
-    "./messageMeta": {
-      "source": "./src/page/messageMeta.ts",
-      "types": "./dist/page/messageMeta.d.ts",
-      "default": "./dist/page/messageMeta.js"
-    },
-    "./contextMeter": {
-      "source": "./src/page/contextMeter.ts",
-      "types": "./dist/page/contextMeter.d.ts",
-      "default": "./dist/page/contextMeter.js"
-    },
-    "./replyBody": {
-      "source": "./src/page/replyBody.ts",
-      "types": "./dist/page/replyBody.d.ts",
-      "default": "./dist/page/replyBody.js"
-    },
-    "./questionCard": {
-      "source": "./src/questions/questionCard.ts",
-      "types": "./dist/questions/questionCard.d.ts",
-      "default": "./dist/questions/questionCard.js"
-    },
-    "./menuPlace": {
-      "source": "./src/page/menuPlace.ts",
-      "types": "./dist/page/menuPlace.d.ts",
-      "default": "./dist/page/menuPlace.js"
-    },
-    "./bubbles.css": "./src/page/bubbles.css",
-    "./composer.css": "./src/page/composer.css",
-    "./picker.css": "./src/page/picker.css",
-    "./menu.css": "./src/page/menu.css",
-    "./questionCard.css": "./src/questions/questionCard.css"
+    }
   },
   "scripts": {
     "build": "tsc -b",
@@ -66,7 +26,8 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@switchboard/core": "*"
+    "@switchboard/core": "*",
+    "@switchboard/protocol": "*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

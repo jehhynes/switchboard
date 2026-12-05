@@ -1,4 +1,4 @@
-import type { CardDraft as SharedDraft } from '@switchboard/conversation/questions';
+import type { CardDraft as SharedDraft } from '@switchboard/protocol';
 
 
 /**

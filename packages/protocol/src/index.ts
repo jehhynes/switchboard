@@ -6,8 +6,111 @@
 
 import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';
 import type { BackgroundCounts, Mark } from '@switchboard/core/group';
-import type { ContextView } from '@switchboard/conversation/contextMeter';
-import type { LedgerQuestion } from '@switchboard/conversation/questions';
+
+/**
+ * A session's context size as the server reads it (architecture.md § Context meter): `used` tokens in its latest request; `window` the model's
+ * context window and `compactAt` the size at which it compacts by itself, each null when not known; `model` the model that answered, null when
+ * not known.
+ */
+export interface ContextView {
+  used: number;
+  window: number | null;
+  compactAt: number | null;
+  model: string | null;
+}
+
+/** The latest request's tokens by kind (architecture.md § Context meter); together they make its size. Codex reports no cache write. */
+export interface ContextParts {
+  cacheRead: number;
+  cacheWrite: number | null;
+  input: number;
+  output: number;
+  /** Codex's reasoning tokens, part of `output`; null for Claude. */
+  reasoning: number | null;
+}
+
+/** A plan usage window: its length in minutes, null when not reported, the limit it belongs to when not the default, the share used and its reset. */
+export interface UsageWindow {
+  minutes: number | null;
+  limit: string | null;
+  usedPercent: number;
+  resetsAt: number | null;
+}
+
+/**
+ * The context meter's details, which the page asks for on demand (`context-details`, architecture.md § Context meter): the model and effort,
+ * the latest request's tokens by kind, the last compaction the server knows of, the plan usage windows, and the limit the session is stopped at.
+ * `windows` is null when Switchboard does not read plan usage and empty when no usage windows have been reported.
+ */
+export interface ContextDetails {
+  provider: string;
+  model: string | null;
+  effort: string | null;
+  parts: ContextParts | null;
+  compacted: { at: number; trigger: 'auto' | 'manual' | null } | null;
+  windows: UsageWindow[] | null;
+  limit: { kind: 'usage' | 'throttle'; resetsAt: number | null } | null;
+}
+
+/** One lettered option, its letter in capitals: its label, what choosing it changes, and whether the session recommends it. */
+export interface QuestionOption {
+  letter: string;
+  label: string;
+  /** Markdown: the text after the label, then the lines indented under the option, kept as the context's are. */
+  description: string;
+  recommended: boolean;
+}
+
+/**
+ * One question: its written number, or null for a lone question with no number; its id, written by the session or derived from its text; its
+ * topic, text and context; whether it takes several options.
+ */
+export interface Question {
+  number: number | null;
+  slug: string;
+  /** Whether the session wrote the slug, rather than Switchboard deriving it. */
+  written: boolean;
+  topic: string | null;
+  text: string;
+  /** Markdown: the indented lines under the question, with their line breaks, blank lines and relative indentation, as lists need. */
+  context: string;
+  multi: boolean;
+  options: QuestionOption[];
+}
+
+/** A slug as the rules define it. */
+export const SLUG = /^[a-z][a-z0-9-]{2,39}$/;
+
+/** What a message gave one question, as the server stores it on the message (`answers`): by the reply that asked it and its slug. */
+export interface StoredAnswer {
+  replyId: string;
+  slug: string;
+  letters: string[];
+  other: string;
+  via: 'card' | 'typed' | 'voice';
+  /** The operator dismissed the question; the message tells the session so. */
+  dismissed?: boolean;
+}
+
+/** How a question was left (design § 5.2). */
+export type QuestionState = 'open' | 'answered' | 'withdrawn' | 'replaced' | 'dismissed';
+
+/** One question of a card and how it stands. */
+export interface LedgerQuestion {
+  /** `reply:<reply ID>#<slug>`. */
+  key: string;
+  /** `reply:<reply ID>`. */
+  card: string;
+  replyId: string;
+  question: Question;
+  state: QuestionState;
+  /** The message that answered or dismissed it, its picks, and whether that message is still being sent. */
+  answer: { messageId: string; letters: string[]; other: string; via: StoredAnswer['via']; sending: boolean } | null;
+  /** Why it was withdrawn, as the session wrote it, or what withdrew it. */
+  reason: string | null;
+  /** The question that replaced it, by key. */
+  replacedBy: string | null;
+}
 
 export type SessionState = 'starting' | 'running' | 'waiting' | 'idle' | 'ended';
 
@@ -103,10 +206,17 @@ export interface MessageView {
   answers?: Array<{ replyId: string; slug: string; letters: string[]; other: string; via: 'card' | 'typed' | 'voice'; dismissed?: boolean }> | null;
 }
 
-/** A card's draft, which the server keeps for every window and page (PRD R103): its current question by slug, and the picks so far. */
-export interface CardDraftView {
+/** What the operator picked for a question so far: the letters, and the comment, null or empty for none. */
+export interface CardPick {
+  letters: string[];
+  /** The comment, beside the letters or alone; named `other` in drafts, `send` bodies and stored answers since it began as an Other answer. */
+  other: string | null;
+}
+
+/** A card's draft (design § 5.2): the question it shows, by slug, and the picks so far by slug. */
+export interface CardDraft {
   step: string | null;
-  picks: Record<string, { letters: string[]; other: string | null }>;
+  picks: Record<string, CardPick>;
 }
 
 /** A session's questions as the server sends them (`questions` event, `hello.questions`). */
@@ -117,7 +227,7 @@ export interface QuestionsView {
   /** The card of the oldest open question, which the chip goes to; null with none. */
   oldest: string | null;
   /** Each card's draft by card key. */
-  drafts: Record<string, CardDraftView>;
+  drafts: Record<string, CardDraft>;
   /** The questions the operator dismissed, by key, with when and the newest conversation item then. */
   dismissed: Array<{ key: string; at: number; after: string | null }>;
   /**
@@ -335,11 +445,26 @@ export interface PageHeader {
   providers: ProviderDescriptor[];
 }
 
-/** A prompt the session waits on in its terminal, as the server read it from the screen (`ScreenPrompt` in the conversation package). */
+/** A slash command a session offers: a built-in or one of its skills, without its slash. */
+export interface SlashCommand {
+  name: string;
+  description: string;
+}
+
+/**
+ * A terminal prompt the provider's `TerminalPrompts` reads from its own screen for the page to display (architecture.md § Web page).
+ */
 export interface ScreenPrompt {
+  /** A hash of the prompt's lines, which a key names, so a key goes only to the prompt the operator saw. */
   id: string;
+  /** The prompt as the terminal draws it, from below the rule above it to the screen's last line, trailing blank lines left out. */
   lines: string[];
+  /**
+   * Options and digit keys the provider reads from its screen. It can supply positional keys for unnumbered choices
+   * and omits options that require text entry.
+   */
   options: Array<{ key: string; label: string; selected: boolean }>;
+  /** The provider read a tab strip on its screen where → moves to the next question or to Submit. */
   next: boolean;
 }
 

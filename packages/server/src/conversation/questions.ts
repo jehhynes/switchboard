@@ -2,7 +2,8 @@
 import { CONVERSATION_RETENTION } from '@switchboard/core';
 import type { ConversationQueries } from '@switchboard/core';
 import { carriedQuestions, questionKey, questionLedger } from '@switchboard/conversation';
-import type { CarriedQuestion, LedgerItem, LedgerQuestion, QuestionLedger } from '@switchboard/conversation';
+import type { CarriedQuestion, LedgerItem, QuestionLedger } from '@switchboard/conversation';
+import type { LedgerQuestion } from '@switchboard/protocol';
 
 /** The most sessions whose ledgers `questionIndex` keeps; the one used longest ago goes first. */
 export const QUESTION_INDEX_SESSIONS = 32;

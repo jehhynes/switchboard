@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "The server process: lifecycle, loopback server, and the client functions that find, start and stay connected to it. Must not import vscode.",
+  "description": "The server process: lifecycle, loopback server, and the client functions that find, start and stay connected to it.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

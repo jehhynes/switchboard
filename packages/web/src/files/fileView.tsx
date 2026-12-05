@@ -4,7 +4,7 @@
 // Markdown, pictures, PDFs, pages, recordings and videos are drawn by the page. Each caller reads the file and decides what may be read and
 // opened; this module draws, and keeps a view's Source and selected lines.
 import type { ComponentChild, ComponentChildren, VNode } from 'preact';
-import { fullTime } from '@switchboard/conversation/messageMeta';
+import { fullTime } from '../shell/formatTime.js';
 import { mount, unmount } from '../shell/island.js';
 import { timeAgo as ago } from '@switchboard/core/time';
 import { showToast } from '../shell/toast.js';

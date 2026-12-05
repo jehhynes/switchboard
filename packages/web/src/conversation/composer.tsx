@@ -3,7 +3,7 @@
 import type { VNode } from 'preact';
 import type { PageState } from '../shell/pageState.js';
 import type { NewDraft } from './newDraft.js';
-import { providerMark } from '@switchboard/conversation/providerIcons';
+import { providerMark } from '../shell/providerIcons.js';
 import { trusted } from '../markdown/trusted.js';
 
 /** The composer: its Sent line over the box; in the box the lists, the chips, the text and live words, and the footer's controls. */
@@ -85,7 +85,7 @@ export function renderComposerMenu(menu: ComposerMenu, active: number): VNode {
   );
 }
 
-/** HTML of the mic button and the context meter, drawn by the renderers in packages/conversation. */
+/** HTML of the mic button and the context meter, drawn by the conversation renderers. */
 export function renderShared(html: string): VNode {
   return <>{trusted(html)}</>;
 }

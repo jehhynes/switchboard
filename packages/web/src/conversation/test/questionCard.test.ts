@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { briefLead, cardKeyAction, isAnswerMessage, questionsWaiting, renderAnswersBubble, renderQuestionCard, stepAnnouncement } from '../questionCard.js';
-import { questionLedger } from '../questions.js';
-import type { LedgerItem } from '../questions.js';
+import { questionLedger } from '@switchboard/conversation/questions';
+import type { LedgerItem } from '@switchboard/conversation/questions';
 
 const NEW = [
   '1. **Source registration.** Register on save, or after its connection check? {#source-registered}',

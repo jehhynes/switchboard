@@ -5,11 +5,11 @@ import type { ConversationMessage, ConversationReply, ConversationState, Provide
 import { artifactsDir, backgroundCounts, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
 import { ArtifactFolder, ConversationLog, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, NotWritten, answerMessage, cardSteps, currentStep, messageTags, questionKey, resolveAnswers } from '@switchboard/conversation';
-import type { CardDraft, CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
+import type { CardDraft, ContextDetails, ContextView, QuestionsView, ScreenPrompt, SlashCommand } from '@switchboard/protocol';
+import type { CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
 import type { MessageAnswer } from '@switchboard/core';
 import { carriedCards, dismissedAt, questionIndex } from './questions.js';
 import { TYPING_PAUSE_MS } from '@switchboard/conversation';
-import type { QuestionsView } from '@switchboard/protocol';
 import { ARTIFACT, HELLO, LIST, MESSAGE, NEEDS, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
 import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
 import type { ConversationHistoryRequest, TabsChange } from '@switchboard/protocol/viewRoutes';
@@ -24,7 +24,7 @@ import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND 
 import { operationKey, record, repeated } from '../routes/operations.js';
 import type { ReplyTo } from '../routes/http.js';
 import type { StreamEvent } from '@switchboard/core/event';
-import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, PromptKey, ScreenPrompt, SlashCommand, PromptScreen, TerminalPrompts, TitleReader } from '@switchboard/conversation';
+import type { Artifact, ArtifactTag, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, PromptKey, PromptScreen, TerminalPrompts, TitleReader } from '@switchboard/conversation';
 import { SESSION_RELAUNCHED } from '../runtime.js';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
@@ -43,7 +43,7 @@ import { EARLIER_SESSION, GONE_ITEM, NOT_IN_SESSION, outOfScope, pageClosed, ref
 import type { PageScope, PageScopes } from '../access/pageScopes.js';
 import { SessionTitles } from './sessionTitles.js';
 
-export type { CardDraftView, QuestionsView } from '@switchboard/protocol';
+export type { QuestionsView } from '@switchboard/protocol';
 
 /** An artifact's file as the route serves it; an external artifact's comes open, as `fd` with its `size`, which the stream closes. */
 export interface ArtifactServed {

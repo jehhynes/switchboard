@@ -7,7 +7,7 @@ export type Gh = (query: string, variables: Record<string, string | number>, sig
 
 const TIMEOUT_MS = 30_000;
 
-/** Turns gh's failure output into the message the panel shows. */
+/** Turns gh's failure output into the message the page shows. */
 export function ghError(ghPath: string, code: string | number | null | undefined, killed: boolean, stderr: string): string {
   if (code === 'ENOENT') {
     return `The GitHub CLI was not found at ${ghPath}. Install it or set ghPath in the source's settings.`;

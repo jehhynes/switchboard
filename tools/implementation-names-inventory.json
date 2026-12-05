@@ -11,7 +11,7 @@
   "counts": {
     "extensions/chrome": 0,
     "extensions/firefox": 0,
-    "packages/conversation": 1,
+    "packages/conversation": 0,
     "packages/core": 1,
     "packages/holder": 0,
     "packages/protocol": 0,

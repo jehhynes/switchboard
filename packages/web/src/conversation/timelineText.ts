@@ -1,5 +1,5 @@
 import { escape, renderMarkdown } from '../markdown/markdown.js';
-import { questionSegments, stripQuestionMarkup } from '@switchboard/conversation/questions';
+import { questionSegments, stripQuestionMarkup } from './questionDisplay.js';
 import type { MessageView } from '@switchboard/protocol';
 
 

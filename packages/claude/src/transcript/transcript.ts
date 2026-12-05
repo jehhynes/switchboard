@@ -1,6 +1,6 @@
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
 import { stripMessageTags } from '@switchboard/conversation';
-import type { SlashCommand } from '@switchboard/conversation';
+import type { SlashCommand } from '@switchboard/protocol';
 
 /**
  * One transcript entry the conversation shows: a reply Claude wrote, a message Claude received, or a message the operator sent while Claude was

@@ -8,7 +8,7 @@
 
 /* Text sizes as fractions of the theme's size, which the list item and the timeline keep: a reply's (`--sb-reply-scale`), its primary response
    included, as our messages' 110%, and its details' (`--sb-details-scale`), the theme's own size. Change a number here to resize every
-   reply's text or every reply's details, code, lists and tables included, in both front ends. */
+   reply's text or every reply's details, code, lists and tables included. */
 :root {
   --sb-reply-scale: 1.1;
   --sb-details-scale: 1;

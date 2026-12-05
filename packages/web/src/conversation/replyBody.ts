@@ -1,6 +1,6 @@
 /**
  * A reply's body as the web page draws it: its primary response, then its details, both as plain text at the size of the operator's messages
- * (architecture.md § Conversation view). Imports nothing, for browser bundles.
+ * (architecture.md § Conversation view).
  */
 
 /** The text after a reply's primary response, its details; null when the reply does not start with it, as an older reply's `[speak]` passage. */

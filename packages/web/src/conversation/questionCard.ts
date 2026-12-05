@@ -1,13 +1,13 @@
 /**
  * The question card (PRD R103, architecture.md § Conversation view), drawn by the web page as HTML
  * strings: one question at a time, with progress dots, the topic, question and context, full-width options with their descriptions and no
- * letters, a Comment field, Back and Next or Send; the questions already settled as rows under it. Its buttons carry `data-action`s each front
- * end handles: `card-pick`, `card-step`, `card-back`, `card-next`, `card-send`, `card-menu`, `card-dismiss`, `goto-card` and
- * `goto-message`. It never scrolls or handles touch itself, so a pan over it scrolls the conversation. Imports only the questions module, for
- * browser bundles.
+ * letters, a Comment field, Back and Next or Send; the questions already settled as rows under it. Its buttons carry `data-action`s the page handles: `card-pick`, `card-step`, `card-back`, `card-next`, `card-send`, `card-menu`, `card-dismiss`, `goto-card` and
+ * `goto-message`. It never scrolls or handles touch itself, so a pan over it scrolls the conversation.
  */
-import { answerBrief, cardLater, cardSteps, currentStep, draftAnswers, picked, plain, questionBrief, sendLabel, withoutMultiAsk } from './questions.js';
-import type { CardDraft, LedgerCard, LedgerQuestion } from './questions.js';
+import { answerBrief, cardLater, draftAnswers, questionBrief, sendLabel, withoutMultiAsk } from './questionDisplay.js';
+import { cardSteps, currentStep, picked, plain } from '@switchboard/conversation/questions';
+import type { CardDraft, LedgerQuestion } from '@switchboard/protocol';
+import type { LedgerCard } from '@switchboard/conversation/questions';
 
 function escape(text: string): string {
   return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -30,7 +30,7 @@ export interface CardRender {
   error?: string | null;
   /** Its header menu is open. */
   menuOpen?: boolean;
-  /** Inline Markdown as HTML, the front end's own renderer. */
+  /** Inline Markdown as HTML, the page's own renderer. */
   inline(text: string): string;
   /** A context's or a description's Markdown as HTML, with paragraphs and lists; without it, they are drawn inline. */
   block?(text: string): string;
@@ -253,7 +253,7 @@ export function renderAnswersBubble(text: string, answered: readonly LedgerQuest
   return `<div class="answers-bubble"><div class="answers-head"><span class="answers-title">Answers</span>${link}</div>${lines}</div>`;
 }
 
-/** What the chip over the composer says while questions are open (PRD R103), shared by both front ends. */
+/** What the chip over the composer says while questions are open (PRD R103). */
 export function questionsWaiting(count: number): string {
   return `<span class="codicon codicon-question" aria-hidden="true"></span>${count} question${count === 1 ? '' : 's'} waiting`;
 }

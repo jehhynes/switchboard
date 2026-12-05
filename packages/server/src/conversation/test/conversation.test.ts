@@ -7,7 +7,7 @@ import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/
 import { sessionView } from '../conversation.js';
 import { Activity } from '../../activity.js';
 import { SessionConversation } from '@switchboard/claude';
-import type { UsageWindow } from '@switchboard/conversation';
+import type { UsageWindow } from '@switchboard/protocol';
 import { PageScopes } from '../../access/pageScopes.js';
 import type { WorkItemView } from '../../read-model/snapshot.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';

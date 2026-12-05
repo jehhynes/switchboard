@@ -2,8 +2,8 @@
 // ticket's activity with every state a session wrote (PRD R59, R98), from the views the server builds, drawn by the page's own code.
 import type { VNode } from 'preact';
 import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, HistoryView, PageRow, StateView } from '@switchboard/protocol';
-import { fullTime } from '@switchboard/conversation/messageMeta';
-import { stripQuestionMarkup } from '@switchboard/conversation/questions';
+import { fullTime } from '../shell/formatTime.js';
+import { stripQuestionMarkup } from '../conversation/questionDisplay.js';
 import { timeAt } from '@switchboard/core/time';
 import { UnreadDot } from '../tabs/strip.js';
 import { SourceLogo } from '../list/listHeader.js';

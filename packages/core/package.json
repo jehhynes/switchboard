@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "Domain types, paths and contracts shared by the server and the extension. Must not import vscode.",
+  "description": "Domain types, paths and contracts for Switchboard.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

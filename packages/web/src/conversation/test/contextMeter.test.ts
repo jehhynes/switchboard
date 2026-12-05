@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clockTime, contextLevel, contextLines, renderContextMeter, timeAgo, tokens, windowName } from '../contextMeter.js';
-import type { ContextDetails, ContextView } from '../contextMeter.js';
+import type { ContextDetails, ContextView } from '@switchboard/protocol';
 
 /** A Claude Sonnet 4.6 session's context: a 200k window that compacts by itself at 167k (mechanics M105). */
 const sonnet = (used: number): ContextView => ({ used, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' });

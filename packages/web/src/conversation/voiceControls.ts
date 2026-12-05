@@ -1,6 +1,6 @@
 /**
  * The composer's mic button, drawn by the web page (architecture.md § Dictation): it starts and stops the browser's speech recognition, which
- * puts what you say into the box. Imports nothing, for browser bundles.
+ * puts what you say into the box.
  */
 
 /** The mic's state: off, starting until the browser listens, or listening. */

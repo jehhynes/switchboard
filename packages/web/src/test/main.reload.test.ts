@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { timeline } from '../conversation/timelineModel.js';
-import { renderMicButton } from '@switchboard/conversation/voiceControls';
+import { renderMicButton } from '../conversation/voiceControls.js';
 import { html } from './html.js';
 import { FakeRecognition } from './fakeRecognition.js';
 import { SEND_RETRY_MS } from '../main.js';

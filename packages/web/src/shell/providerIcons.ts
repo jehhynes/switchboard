@@ -1,6 +1,6 @@
 /**
  * The session providers' marks for the web page's headers (architecture.md § Conversation view), drawn in the current text colour from the
- * descriptors the server sends. Imports nothing, for browser bundles.
+ * descriptors the server sends.
  */
 
 /** What a provider's mark is drawn from: its name, and SVG path data in a 24 by 24 box. */

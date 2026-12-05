@@ -59,8 +59,7 @@ export async function pageAssets(bundle, diffBuild) {
   const xtermName = hashedName('xterm.css', xtermCss);
   // The page imports the diff viewer and the console from the build it was built with (`__DIFF_BUILD__`, `__CONSOLE_JS__`, `__XTERM_CSS__`).
   const pageJs = await bundle('src/entry.ts', { __DIFF_BUILD__: JSON.stringify(diffBuild), __CONSOLE_JS__: JSON.stringify(consoleName), __XTERM_CSS__: JSON.stringify(xtermName) });
-  // The bubbles' and the composer's styles the Conversation view shares come first, so the page's own rules can build on them.
-  const pageCss = ['@switchboard/conversation/bubbles.css', '@switchboard/conversation/composer.css', '@switchboard/conversation/picker.css', '@switchboard/conversation/menu.css', '@switchboard/conversation/questionCard.css'].map((name) => read(require.resolve(name), 'utf8')).join('') + read('src/page.css', 'utf8') + read('src/settings/settings.css', 'utf8') + read('src/changes/changes.css', 'utf8');
+  const pageCss = ['src/conversation/bubbles.css', 'src/conversation/composer.css', 'src/conversation/picker.css', 'src/shell/menu.css', 'src/conversation/questionCard.css', 'src/page.css', 'src/settings/settings.css', 'src/changes/changes.css'].map((name) => read(name, 'utf8')).join('');
 
   shell['codicon.css'] = hashedName('codicon.css', codiconCss);
   shell['theme.css'] = hashedName('theme.css', theme);

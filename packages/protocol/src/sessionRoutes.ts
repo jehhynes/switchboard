@@ -6,11 +6,9 @@ import { COMMAND_MS, CONTEXT_DETAILS_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, S
 import type { Route } from '@switchboard/core/route';
 import { arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema, viewOf } from '@switchboard/core/schema';
 import type { Schema } from '@switchboard/core/schema';
-import { SLUG } from '@switchboard/conversation/questions';
-import type { ContextDetails, ContextParts, UsageWindow } from '@switchboard/conversation/contextMeter';
-import type { CardDraft, CardPick, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
+import { SLUG } from './index.js';
+import type { CardDraft, CardPick, ContextDetails, ContextParts, MessageView, ScreenPrompt, SlashCommand, UsageWindow } from './index.js';
 import { messageSchema } from './events.js';
-import type { MessageView } from './index.js';
 
 /** One question's answer from a card: the letters picked and the comment. */
 export type CardAnswer = { card: string; slug: string; letters: string[]; other: string };

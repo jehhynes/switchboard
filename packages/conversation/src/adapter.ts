@@ -1,6 +1,6 @@
 import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
 import type { ConversationChange } from './log.js';
-import type { ContextDetails, ContextView } from './page/contextMeter.js';
+import type { ContextDetails, ContextView, ScreenPrompt, SlashCommand } from '@switchboard/protocol';
 
 /** The server's hold on a session's input: it waits for an end, stop or resume in progress and defers a release while it is held. */
 export type Reservation = { release(): void } | { refused: string };
@@ -72,29 +72,6 @@ export interface HeldInput {
   write(session: string, data: string, ifRev?: number): Promise<{ rev: number }>;
   /** Why the holder cannot take `write`, as one from an older build cannot; null when it can. */
   cannotType(): string | null;
-}
-
-/** A slash command a session offers: a built-in or one of its skills, without its slash. */
-export interface SlashCommand {
-  name: string;
-  description: string;
-}
-
-/**
- * A terminal prompt the provider's `TerminalPrompts` reads from its own screen for the page to display (architecture.md § Web page).
- */
-export interface ScreenPrompt {
-  /** A hash of the prompt's lines, which a key names, so a key goes only to the prompt the operator saw. */
-  id: string;
-  /** The prompt as the terminal draws it, from below the rule above it to the screen's last line, trailing blank lines left out. */
-  lines: string[];
-  /**
-   * Options and digit keys the provider reads from its screen. It can supply positional keys for unnumbered choices
-   * and omits options that require text entry.
-   */
-  options: Array<{ key: string; label: string; selected: boolean }>;
-  /** The provider read a tab strip on its screen where → moves to the next question or to Submit. */
-  next: boolean;
 }
 
 /** A key the page may send to a prompt: an option's digit, Escape, or → on a question form. */

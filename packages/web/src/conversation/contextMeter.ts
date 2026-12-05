@@ -1,57 +1,13 @@
 /**
  * The composer's context meter (architecture.md § Context meter), drawn by the web page: a small ring that
  * fills with the share of the session's context in use, toward its auto-compact threshold, with the numbers in its tooltip and a Compact action
- * in its menu. Imports only core's time formats, for browser bundles.
+ * in its menu.
  */
 
 import { timeAgo, timeAt } from '@switchboard/core/time';
+import type { ContextDetails, ContextView, UsageWindow } from '@switchboard/protocol';
 
-/**
- * A session's context size as the server reads it (architecture.md § Context meter): `used` tokens in its latest request; `window` the model's
- * context window and `compactAt` the size at which it compacts by itself, each null when not known; `model` the model that answered, null when
- * not known.
- */
-export interface ContextView {
-  used: number;
-  window: number | null;
-  compactAt: number | null;
-  model: string | null;
-}
-
-/** The latest request's tokens by kind (architecture.md § Context meter); together they make its size. Codex reports no cache write. */
-export interface ContextParts {
-  cacheRead: number;
-  cacheWrite: number | null;
-  input: number;
-  output: number;
-  /** Codex's reasoning tokens, part of `output`; null for Claude. */
-  reasoning: number | null;
-}
-
-/** A plan usage window: its length in minutes, null when not reported, the limit it belongs to when not the default, the share used and its reset. */
-export interface UsageWindow {
-  minutes: number | null;
-  limit: string | null;
-  usedPercent: number;
-  resetsAt: number | null;
-}
-
-/**
- * The context meter's details, which the page asks for on demand (`context-details`, architecture.md § Context meter): the model and effort,
- * the latest request's tokens by kind, the last compaction the server knows of, the plan usage windows, and the limit the session is stopped at.
- * `windows` is null where Switchboard reads no plan usage, as for Claude, and empty for Codex until its first update after the server started.
- */
-export interface ContextDetails {
-  provider: 'claude' | 'codex';
-  model: string | null;
-  effort: string | null;
-  parts: ContextParts | null;
-  compacted: { at: number; trigger: 'auto' | 'manual' | null } | null;
-  windows: UsageWindow[] | null;
-  limit: { kind: 'usage' | 'throttle'; resetsAt: number | null } | null;
-}
-
-/** The details' state in the menu, which each front end keeps: not asked for, being read, shown, or failed with the reason. */
+/** The details' state in the menu: not asked for, being read, shown, or failed with the reason. */
 export type ContextDetailsState = { state: 'none' } | { state: 'loading' } | { state: 'shown'; details: ContextDetails } | { state: 'failed'; error: string };
 
 /** The share of the window, or of the auto-compact threshold, from which the ring turns to the warning colour and the menu advises compacting. */
@@ -119,7 +75,7 @@ const escape = (text: string): string => text.replace(/[&<>"']/g, (char) => `&#$
 /** The ring's circumference: a circle of radius 6 in a 16 by 16 box. */
 const RING = 2 * Math.PI * 6;
 
-/** The menu's state, which each front end keeps: closed, open, or open asking to confirm Compact. */
+/** The menu's state: closed, open, or open asking to confirm Compact. */
 export type ContextMenuState = 'closed' | 'open' | 'confirm';
 
 /** A usage window's name by its length, as Codex's own panel names them: 5-hour, Weekly, else hours or days; with its limit when not the default. */
@@ -192,8 +148,8 @@ function detailsHtml(details: ContextDetails, now: number): string {
 /**
  * The context meter (architecture.md § Context meter): an icon button with a ring that fills toward the auto-compact threshold, in the
  * description colour, the warning colour from `CONTEXT_WARN` and the error colour from `CONTEXT_FULL`, dashed while the size is unknown; its
- * details are its tooltip and accessible name. A click opens its menu: the details, Show details, which the front end answers by asking the server
- * for `ContextDetails` once, and, for a session the composer can talk to (`compact`), Compact, which asks to confirm before the front end sends
+ * details are its tooltip and accessible name. A click opens its menu: the details, Show details, which the page answers by asking the server
+ * for `ContextDetails` once, and, for a session the composer can talk to (`compact`), Compact, which asks to confirm before the page sends
  * `/compact`. Nothing without a session.
  */
 export function renderContextMeter(view: ContextView | null | undefined, menu: ContextMenuState = 'closed', compact = false, details: ContextDetailsState = { state: 'none' }, now = Date.now()): string {

@@ -1,5 +1,5 @@
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
-import type { ContextParts, ContextView } from '@switchboard/conversation';
+import type { ContextParts, ContextView } from '@switchboard/protocol';
 
 /** A Claude model's context window and the output it reserves, as Claude Code's model table gives them (mechanics M105). */
 interface ClaudeModel {
