@@ -493,7 +493,7 @@ describe('local file tabs', () => {
 
     const wrap = () => root.querySelector<HTMLElement>('.file-viewer [data-action="viewer-wrap"]')!;
 
-    // Wide, with web.diffWrap's default (auto): side by side, so long lines do not wrap.
+    // A wide pane leaves long lines unwrapped by default.
     expect(wraps[0]).toBe(false);
     expect(wrap().getAttribute('aria-pressed')).toBe('false');
 

@@ -193,8 +193,6 @@
         "remoteLogins": [
           "a b"
         ],
-        "diffLayout": "x",
-        "diffWrap": "y",
         "tailscale": "yes",
         "messageTimes": 1,
         "iframeBrowser": "no",
@@ -233,16 +231,6 @@
         "scope": "file"
       },
       {
-        "path": "web.diffLayout",
-        "message": "web.diffLayout must be one of auto, split, stacked.",
-        "scope": "file"
-      },
-      {
-        "path": "web.diffWrap",
-        "message": "web.diffWrap must be one of auto, on, off.",
-        "scope": "file"
-      },
-      {
         "path": "web.messageTimes",
         "message": "web.messageTimes must be true or false.",
         "scope": "file"
@@ -278,16 +266,6 @@
         "message": "web.tailscale must be true or false.",
         "field": "web.tailscale",
         "page": "devices"
-      },
-      {
-        "message": "web.diffLayout must be one of auto, split, stacked.",
-        "field": "web.diffLayout",
-        "page": "display"
-      },
-      {
-        "message": "web.diffWrap must be one of auto, on, off.",
-        "field": "web.diffWrap",
-        "page": "display"
       },
       {
         "message": "web.messageTimes must be true or false.",
@@ -1800,8 +1778,6 @@
           "Alex@Example.com"
         ],
         "tailscale": true,
-        "diffLayout": "split",
-        "diffWrap": "on",
         "messageTimes": true,
         "iframeBrowser": true,
         "foldReplyDetails": true

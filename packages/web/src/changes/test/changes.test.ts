@@ -572,7 +572,7 @@ describe('the Changes list', () => {
 
 describe('the Changes list text', () => {
   it('lays a diff out side by side from 900 px and stacked and wrapped under it, unless chosen', () => {
-    expect(diffLayout('auto', 'auto', 1200)).toEqual({ layout: 'split', wrap: false });
+    expect(diffLayout('auto', 'auto', 900)).toEqual({ layout: 'split', wrap: false });
     expect(diffLayout('auto', 'auto', 899)).toEqual({ layout: 'stacked', wrap: true });
     expect(diffLayout('auto', 'off', 375)).toEqual({ layout: 'stacked', wrap: false });
     expect(diffLayout('split', 'auto', 375)).toEqual({ layout: 'split', wrap: false });

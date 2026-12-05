@@ -67,24 +67,17 @@ const state = viewOf<StateView>({ id: stringSchema, at: numberSchema, headline: 
 const artifact = viewOf<ArtifactView>({ path: stringSchema, title: stringSchema, updatedAt: numberSchema, type: oneOf('markdown', 'html', 'image', 'audio', 'video', 'file') });
 const questions = viewOf<QuestionsView>({ sessionId: stringSchema, open: numberSchema, oldest: nullOr(stringSchema), dismissed: arrayOf(viewOf<QuestionsView['dismissed'][number]>({ key: stringSchema })) });
 
-/**
- * The settings the page's view reads (`ViewSettings` in core's settings.ts). A layout or wrap the page does not know is kept as text, and the
- * page keeps its own.
- */
+/** The settings the page reads from its stream. */
 export interface PageSettings {
   foldReplyDetails?: boolean;
   messageTimes?: boolean;
   iframeBrowser?: boolean;
-  diffLayout?: string;
-  diffWrap?: string;
 }
 
 const settings = objectOf<PageSettings>({
   foldReplyDetails: absentOr(booleanSchema),
   messageTimes: absentOr(booleanSchema),
   iframeBrowser: absentOr(booleanSchema),
-  diffLayout: absentOr(stringSchema),
-  diffWrap: absentOr(stringSchema),
 });
 
 /** A work item's tabs, which the server keeps for every device: the tab shown and the artifacts closed, each at the version closed. */

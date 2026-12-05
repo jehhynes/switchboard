@@ -1,5 +1,4 @@
-// This device's Wrap choice for code and diffs, shared by the Changes tab's diffs and file view and by local file tabs: kept in local storage so
-// it holds where Settings cannot be changed, as on a paired phone; without one the views follow `web.diffWrap`.
+// Diffs and file views share this device's Wrap choice.
 import { device } from '../shell/deviceStorage.js';
 
 export const WRAP_KEY = 'switchboard.diffWrap';

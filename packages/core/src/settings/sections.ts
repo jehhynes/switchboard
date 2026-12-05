@@ -10,16 +10,6 @@ export const ALERT_SURFACES = ['auto', 'web', 'system'] as const;
 
 export type AlertSurface = (typeof ALERT_SURFACES)[number];
 
-/** How the web page's diff viewer lays out a file's sides: side by side, stacked, or side by side from 900 px and stacked under it. */
-export const DIFF_LAYOUTS = ['auto', 'split', 'stacked'] as const;
-
-export type DiffLayoutSetting = (typeof DIFF_LAYOUTS)[number];
-
-/** Whether the diff viewer wraps long lines: always, never, or only while `auto` layout stacks the sides. */
-export const DIFF_WRAPS = ['auto', 'on', 'off'] as const;
-
-export type DiffWrapSetting = (typeof DIFF_WRAPS)[number];
-
 /** Weekday names in `Date.getDay()` order. */
 export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
@@ -84,24 +74,6 @@ export const WEB_FIELDS: readonly Field[] = [
     type: 'boolean',
     help: 'Let your devices open the page through your tailnet, with tailscale serve pointing to its port; never Tailscale Funnel. Read again on each change.',
     default: false,
-  },
-  {
-    key: 'diffLayout',
-    label: 'Layout',
-    type: 'select',
-    help: 'Auto shows the sides side by side in a pane at least 900 px wide, else one above the other.',
-    default: 'auto',
-    options: DIFF_LAYOUTS,
-    optionLabels: { auto: 'Auto', split: 'Side by side', stacked: 'Stacked' },
-  },
-  {
-    key: 'diffWrap',
-    label: 'Wrap long lines',
-    type: 'select',
-    help: 'Auto wraps while the sides are stacked. A device where Wrap was pressed on the Changes tab keeps its own choice.',
-    default: 'auto',
-    options: DIFF_WRAPS,
-    optionLabels: { auto: 'Auto', on: 'On', off: 'Off' },
   },
   {
     key: 'messageTimes',

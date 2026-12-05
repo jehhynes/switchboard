@@ -186,7 +186,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   });
 
   it('types a message and a slash command without tags', async () => {
-    const settings = { foldReplyDetails: true, diffLayout: 'auto' as const, diffWrap: 'auto' as const, messageTimes: false };
+    const settings = { foldReplyDetails: true, messageTimes: false };
     const { service, held, open, body, store } = setupSend(new FakeHeld(), { viewSettings: () => settings });
     const mine = open(2);
 

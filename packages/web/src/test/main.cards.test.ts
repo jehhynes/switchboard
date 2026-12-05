@@ -1266,10 +1266,10 @@ describe('the page in use', () => {
     hello(source, { items });
     expect(shownText()).toContain('Whole reply.');
     expect(stamps()).toBe(1);
-    source.emit('settings', { settings: { foldReplyDetails: true, messageTimes: true, diffLayout: 'auto', diffWrap: 'auto' } });
+    source.emit('settings', { settings: { foldReplyDetails: true, messageTimes: true } });
     expect(shownText()).not.toContain('Whole reply.');
     expect(stamps()).toBe(3);
-    source.emit('settings', { settings: { foldReplyDetails: false, messageTimes: false, diffLayout: 'auto', diffWrap: 'auto' } });
+    source.emit('settings', { settings: { foldReplyDetails: false, messageTimes: false } });
     expect(shownText()).toContain('Whole reply.');
     expect(stamps()).toBe(1);
     // The header offers neither, and nothing posts them.
@@ -1287,7 +1287,7 @@ describe('the page in use', () => {
     hello(FakeSource.last!, { items, settings: { foldReplyDetails: false, messageTimes: false } });
     expect(shownText()).toContain('Whole reply.');
     expect(stamps()).toBe(1);
-    FakeSource.last!.emit('settings', { settings: { foldReplyDetails: true, messageTimes: true, diffLayout: 'auto', diffWrap: 'auto' } });
+    FakeSource.last!.emit('settings', { settings: { foldReplyDetails: true, messageTimes: true } });
     expect(shownText()).not.toContain('Whole reply.');
     expect(stamps()).toBe(3);
     paired.close();

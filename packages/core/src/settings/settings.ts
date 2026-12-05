@@ -3,7 +3,7 @@ import type { Issue } from './issue.js';
 import type { ProviderDeclarations } from '../providers/provider.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import { ALERTS_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
-import type { AlertSurface, DiffLayoutSetting, DiffWrapSetting, SchedulePeriod, Weekday } from './sections.js';
+import type { AlertSurface, SchedulePeriod, Weekday } from './sections.js';
 
 /** A permission mode a provider declares (`ProviderSettings.permissionModes`). */
 export type PermissionMode = string;
@@ -105,8 +105,6 @@ export interface ViewSettings {
   foldReplyDetails: boolean;
   /** Show message times and notes (`web.messageTimes`). */
   messageTimes: boolean;
-  diffLayout: DiffLayoutSetting;
-  diffWrap: DiffWrapSetting;
 }
 
 /** The web page (architecture.md § Web page). */
@@ -124,10 +122,6 @@ export interface WebSettings {
   remoteLogins: string[];
   /** At server start, adds this machine's Tailscale name to `remoteHosts` and its owner's login to `remoteLogins`, from `tailscale status --json`. */
   tailscale: boolean;
-  /** The diff viewer's layout on every page (PRD R118); `auto` by default. */
-  diffLayout: DiffLayoutSetting;
-  /** The diff viewer's line wrapping on every page; `auto` by default. */
-  diffWrap: DiffWrapSetting;
   /** Every message's line on every page shows its time and its optional marks (PRD R96); off by default. */
   messageTimes: boolean;
   /**

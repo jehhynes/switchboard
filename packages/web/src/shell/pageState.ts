@@ -2,7 +2,7 @@ import { SESSION_ICONS, SESSION_TONES, sessionIcon } from '@switchboard/core/gro
 import type { IconTone, SessionIcon } from '@switchboard/core/group';
 import { timeAt } from '@switchboard/core/time';
 import type { ArtifactView, ItemView, PageGroup, PageHeader, PageRow, QuestionsView, ScopeView, SessionView, StateView } from '@switchboard/protocol';
-import type { PageEvent, PageSettings, PageTabs } from '@switchboard/protocol/events';
+import type { PageEvent, PageTabs } from '@switchboard/protocol/events';
 
 /** What the page shows, kept from its conversation stream (architecture.md § Web page). */
 export interface PageState {
@@ -35,23 +35,9 @@ export interface PageState {
   foldReplyDetails: boolean;
   messageTimes: boolean;
   iframeBrowser?: boolean;
-  /** The diff viewer's settings (`web.diffLayout`, `web.diffWrap`), from the `hello` and each `settings` event. */
-  diffLayout: 'auto' | 'split' | 'stacked';
-  diffWrap: 'auto' | 'on' | 'off';
 }
 
-export const EMPTY: PageState = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], tabs: null, unread: 0, questions: null, foldReplyDetails: false, messageTimes: false, diffLayout: 'auto', diffWrap: 'auto' };
-
-/** The diff viewer's settings an event carries, each kept as it was when the event lacks it or names a value the page does not know. */
-function diffSettings(settings: PageSettings | undefined, state: PageState): Pick<PageState, 'diffLayout' | 'diffWrap'> {
-  const layout = settings?.diffLayout;
-  const wrap = settings?.diffWrap;
-
-  return {
-    diffLayout: layout === 'auto' || layout === 'split' || layout === 'stacked' ? layout : state.diffLayout,
-    diffWrap: wrap === 'auto' || wrap === 'on' || wrap === 'off' ? wrap : state.diffWrap,
-  };
-}
+export const EMPTY: PageState = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], tabs: null, unread: 0, questions: null, foldReplyDetails: false, messageTimes: false };
 
 /** In the transcript first, in its line order; then what is not in it yet, in the order first seen. */
 function place(item: ItemView): [number, number] {
@@ -107,7 +93,6 @@ export function applyEvent(state: PageState, event: PageEvent, local = true): Pa
         foldReplyDetails: event.settings?.foldReplyDetails ?? state.foldReplyDetails,
         messageTimes: event.settings?.messageTimes ?? state.messageTimes,
         iframeBrowser: event.settings?.iframeBrowser === true,
-        ...diffSettings(event.settings, state),
       };
     case 'list':
       return { ...state, groups: groups(event.groups), header: event.header ?? state.header };
@@ -141,7 +126,7 @@ export function applyEvent(state: PageState, event: PageEvent, local = true): Pa
     case 'questions':
       return event.questions.sessionId === state.scope?.sessionId ? { ...state, questions: event.questions } : state;
     case 'settings':
-      return { ...state, foldReplyDetails: event.settings?.foldReplyDetails === true, messageTimes: event.settings?.messageTimes === true, iframeBrowser: event.settings?.iframeBrowser === true, ...diffSettings(event.settings, state) };
+      return { ...state, foldReplyDetails: event.settings?.foldReplyDetails === true, messageTimes: event.settings?.messageTimes === true, iframeBrowser: event.settings?.iframeBrowser === true };
     default:
       return state;
   }

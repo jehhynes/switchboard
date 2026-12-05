@@ -391,12 +391,9 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     await settle();
     // A number's unit follows it rather than sitting in its label.
     expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-unit')?.textContent).toBe('s');
-    expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations', 'Diffs'], labels: ['Show alerts in', 'Needs-you sound', 'Show message times and notes', 'Fold reply details', 'Layout', 'Wrap long lines'] });
+    expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations'], labels: ['Show alerts in', 'Needs-you sound', 'Show message times and notes', 'Fold reply details'] });
     expect(host.querySelector('[data-path="alerts.needsYouSound"] .settings-help')?.textContent).toBe('A short sound when another work item starts needing you.');
     expect([...field<HTMLSelectElement>('alerts.surface').options].map((option) => option.textContent)).toEqual(['Installed app, else a notification', 'Any open page, else a notification', 'Notifications only']);
-    // The diff viewer's layout and wrapping, set once for every page.
-    expect([...field<HTMLSelectElement>('web.diffLayout').options].map((one) => one.value)).toEqual(['auto', 'split', 'stacked']);
-    expect([...field<HTMLSelectElement>('web.diffWrap').options].map((one) => one.textContent)).toContain('Off');
     expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Remote access', 'Advanced'], labels: ['Tailscale'] });
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Allowed hosts, Allowed logins');
     expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Experiments', 'Programs', 'Settings file'], labels: ['Code Mode', 'Embedded browser tabs', 'Claude Code path', 'Codex path', 'Node.js path', 'Install hooks'] });
@@ -424,8 +421,6 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
       ['triage', 'triage.concurrency', '4', 4],
       ['triage', 'triage.timeoutSeconds', '60', 60],
       ['display', 'alerts.surface', 'system', 'system'],
-      ['display', 'web.diffLayout', 'split', 'split'],
-      ['display', 'web.diffWrap', 'on', 'on'],
       ['display', 'alerts.needsYouSound', false, false],
       ['display', 'web.foldReplyDetails', true, true],
       ['devices', 'web.tailscale', true, true],

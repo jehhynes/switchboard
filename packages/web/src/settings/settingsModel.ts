@@ -866,12 +866,11 @@ export function triageFields(): Section[] {
   ];
 }
 
-/** The Alerts and display page: where needs-you alerts show, how conversations show replies and message times, and how diffs show on every page. */
+/** The Alerts and display page: where needs-you alerts show and how conversations show replies and message times. */
 export function displayFields(): Section[] {
   return [
     { heading: 'Notifications', fields: [declaredAt(ALERTS_FIELDS, 'alerts', 'surface'), declaredAt(ALERTS_FIELDS, 'alerts', 'needsYouSound')] },
     { heading: 'Conversations', fields: [declaredAt(WEB_FIELDS, 'web', 'messageTimes'), declaredAt(WEB_FIELDS, 'web', 'foldReplyDetails')] },
-    { heading: 'Diffs', fields: [declaredAt(WEB_FIELDS, 'web', 'diffLayout'), declaredAt(WEB_FIELDS, 'web', 'diffWrap')] },
   ];
 }
 
@@ -1239,7 +1238,7 @@ const SETTINGS_PAGES: readonly SettingsPage[] = [
   SOURCES,
   PLAYBOOKS,
   SCHEDULES,
-  fixedPage('App', 'display', 'Alerts and display', 'How the pages tell you that work needs you, and how they show conversations and diffs.', () => displayFields(), ['alerts']),
+  fixedPage('App', 'display', 'Alerts and display', 'How the pages tell you that work needs you, and how they show conversations.', () => displayFields(), ['alerts']),
   fixedPage('App', 'devices', 'Devices', 'Phones and other computers that open this page through your tailnet.', () => devicesFields()),
   fixedPage('App', 'advanced', 'Advanced', 'Experiments, the programs Switchboard runs, and where settings.json is.', (state) => advancedFields(state), ['web']),
 ];

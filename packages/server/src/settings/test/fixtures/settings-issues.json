@@ -41,8 +41,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -97,8 +95,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -156,8 +152,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -221,8 +215,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -291,8 +283,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -390,8 +380,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -436,8 +424,6 @@
         "remoteLogins": [
           "a b"
         ],
-        "diffLayout": "x",
-        "diffWrap": "y",
         "tailscale": "yes",
         "messageTimes": 1,
         "iframeBrowser": "no",
@@ -483,13 +469,11 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
       },
-      "settingsError": "web.other is not a setting. web.port must be a whole number from 0 to 65535. web.iframeBrowser must be true or false. web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port. web.remoteLogins must be a list of logins without spaces. web.tailscale must be true or false. web.diffLayout must be one of auto, split, stacked. web.diffWrap must be one of auto, on, off. web.messageTimes must be true or false.",
+      "settingsError": "web.other is not a setting. web.port must be a whole number from 0 to 65535. web.iframeBrowser must be true or false. web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port. web.remoteLogins must be a list of logins without spaces. web.tailscale must be true or false. web.messageTimes must be true or false.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -523,16 +507,6 @@
       {
         "path": "web.tailscale",
         "message": "web.tailscale must be true or false.",
-        "scope": "file"
-      },
-      {
-        "path": "web.diffLayout",
-        "message": "web.diffLayout must be one of auto, split, stacked.",
-        "scope": "file"
-      },
-      {
-        "path": "web.diffWrap",
-        "message": "web.diffWrap must be one of auto, on, off.",
         "scope": "file"
       },
       {
@@ -592,8 +566,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -664,8 +636,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -743,8 +713,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -854,8 +822,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -935,8 +901,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -1002,8 +966,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -1062,8 +1024,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -1126,8 +1086,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -1208,8 +1166,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -1289,8 +1245,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -1373,8 +1327,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -1479,8 +1431,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -1547,8 +1497,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -1623,8 +1571,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -1824,8 +1770,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -1973,8 +1917,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -2074,8 +2016,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -2185,8 +2125,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -2270,8 +2208,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -2351,8 +2287,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -2444,8 +2378,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -2532,8 +2464,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -2640,8 +2570,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -2739,8 +2667,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -2943,8 +2869,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -3081,8 +3005,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -3202,8 +3124,6 @@
           "Alex@Example.com"
         ],
         "tailscale": true,
-        "diffLayout": "split",
-        "diffWrap": "on",
         "messageTimes": true,
         "iframeBrowser": true,
         "foldReplyDetails": true
@@ -3422,8 +3342,6 @@
             "alex@example.com"
           ],
           "tailscale": true,
-          "diffLayout": "split",
-          "diffWrap": "on",
           "messageTimes": true,
           "foldReplyDetails": true
         }
@@ -3636,8 +3554,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }
@@ -3921,8 +3837,6 @@
           "remoteHosts": [],
           "remoteLogins": [],
           "tailscale": false,
-          "diffLayout": "auto",
-          "diffWrap": "auto",
           "messageTimes": false,
           "foldReplyDetails": false
         }

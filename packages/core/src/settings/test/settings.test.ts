@@ -47,7 +47,7 @@ describe('parseSettings', () => {
         adhoc: { repoRoot: '', order: 0 },
         schedules: {},
         alerts: { surface: 'auto', needsYouSound: true },
-        web: { port: 47616, iframeBrowser: false, remoteHosts: [], remoteLogins: [], tailscale: false, diffLayout: 'auto', diffWrap: 'auto', messageTimes: false, foldReplyDetails: false },
+        web: { port: 47616, iframeBrowser: false, remoteHosts: [], remoteLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false },
       },
     });
   });
@@ -72,7 +72,7 @@ describe('parseSettings', () => {
           github: { pollIntervalSeconds: 300, repoRoot: 'D:/git/widgets', triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, remoteHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], remoteLogins: ['Alex@Example.com'], tailscale: true, diffLayout: 'stacked', diffWrap: 'off', messageTimes: true, foldReplyDetails: true },
+        web: { port: 0, iframeBrowser: true, remoteHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], remoteLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true },
       }), PROVIDERS
     );
 
@@ -95,7 +95,7 @@ describe('parseSettings', () => {
         adhoc: { repoRoot: '', order: 0 },
         schedules: {},
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, remoteHosts: ['pc.tailnet.ts.net'], remoteLogins: ['alex@example.com'], tailscale: true, diffLayout: 'stacked', diffWrap: 'off', messageTimes: true, foldReplyDetails: true },
+        web: { port: 0, iframeBrowser: true, remoteHosts: ['pc.tailnet.ts.net'], remoteLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true },
       },
     });
   });
@@ -116,7 +116,6 @@ describe('parseSettings', () => {
     expect(parseSettings('{"web":{"port":65536,"host":"0.0.0.0"}}', PROVIDERS)).toEqual({ errors: ['web.host is not a setting.', 'web.port must be a whole number from 0 to 65535.'] });
     expect(parseSettings('{"web":{"port":1.5}}', PROVIDERS)).toEqual({ errors: ['web.port must be a whole number from 0 to 65535.'] });
     expect(parseSettings('{"web":{"iframeBrowser":"yes"}}', PROVIDERS)).toEqual({ errors: ['web.iframeBrowser must be true or false.'] });
-    expect(parseSettings('{"web":{"diffLayout":"inline","diffWrap":true}}', PROVIDERS)).toEqual({ errors: ['web.diffLayout must be one of auto, split, stacked.', 'web.diffWrap must be a string.'] });
     expect(parseSettings('{"web":{"messageTimes":1}}', PROVIDERS)).toEqual({ errors: ['web.messageTimes must be true or false.'] });
   });
 

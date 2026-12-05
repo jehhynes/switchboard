@@ -61,10 +61,10 @@ export interface ComparePoint {
 
 export const newChanges = (): ChangesView => ({ list: null, loading: false, error: null, menu: false, for: null, tab: false, hideViewed: false, range: ALL_CHANGES, more: false, ignoreSpace: false, compare: null });
 
-/** This device's diff layout, Auto, Split or Stacked, kept as Wrap is; Auto follows `web.diffLayout` and the pane's width. */
+/** This device's diff layout, Auto, Split or Stacked, kept as Wrap is; Auto follows the pane's width. */
 export const LAYOUT_KEY = 'switchboard.diffLayoutChoice';
 
-/** The layout this device chose on the bar's `⋯` menu, or null to follow the settings. */
+/** The layout this device chose on the bar's `⋯` menu, or null for Auto. */
 export function storedLayout(): 'split' | 'stacked' | null {
   const kept = device.read(LAYOUT_KEY);
 
@@ -140,7 +140,7 @@ export function rangeTitle(range: ChangeRange, commits: readonly CommitInfo[], b
 
 /** Where the diff's sides go: side by side, one above the other, or by the pane's width (`auto`, stacked and wrapped under {@link SPLIT_MIN_WIDTH}). */
 export type DiffLayout = 'auto' | 'split' | 'stacked';
-/** Whether long lines wrap: always, never, or only while `auto` stacks the sides (`web.diffWrap`). */
+/** Whether long lines wrap: always, never, or only while `auto` stacks the sides. */
 export type DiffWrap = 'auto' | 'on' | 'off';
 /** The narrowest pane a diff shows side by side in, as VS Code's diff editor switches to inline at 900 px. */
 export const SPLIT_MIN_WIDTH = 900;
@@ -502,8 +502,6 @@ export interface ChangesDeps {
   workItemId(): number | null;
   /** Ticks a file viewed, or clears its tick, for the conversation the page shows, with its `scopeGen`. */
   markViewed(tick: Omit<ViewedTick, 'scopeGen' | 'opId'>): Promise<Called<{ path: string; hash: string; viewed: boolean }>>;
-  /** The diff viewer's layout and wrapping, from the settings (`web.diffLayout`, `web.diffWrap`). */
-  diffSettings(): { layout: DiffLayout; wrap: DiffWrap };
   /** Whether the page is this computer's, which can open VS Code; a paired device's notes do not offer it. */
   local?(): boolean;
   /** Whether the Changes tab is in view: shown in its strip, on a page the operator can see; a file view on disk is read again only then. */
@@ -1807,12 +1805,10 @@ export class ChangesController {
 
   /** The layout and wrapping the diffs show with in `pane` now. */
   #shownLayout(pane: HTMLElement | null): { layout: 'split' | 'stacked'; wrap: boolean } {
-    const settings = this.deps.diffSettings();
-
     // The diffs' own width: a pinned tree takes its share of the pane.
     const diffs = pane?.querySelector<HTMLElement>(':scope > .diff-view.tree-pinned > .diff-host')?.clientWidth || 0;
 
-    return diffLayout(storedLayout() ?? settings.layout, storedWrap() ?? settings.wrap, diffs || pane?.clientWidth || (typeof innerWidth === 'number' ? innerWidth : 0));
+    return diffLayout(storedLayout() ?? 'auto', storedWrap() ?? 'auto', diffs || pane?.clientWidth || (typeof innerWidth === 'number' ? innerWidth : 0));
   }
 
   /** Gives the diffs and the file view shown in `pane` the layout its width calls for now, and its bar's Wrap the wrapping. */

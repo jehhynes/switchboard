@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChangesList } from '../changes.js';
-import { diffLayout } from '../changes.js';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { keepWrap, storedWrap } from '../../files/wrapPreference.js';
@@ -1012,18 +1011,6 @@ describe('the Changes list', () => {
     expect(root.querySelector('.changes-bar [data-action="changes-back"]')).not.toBeNull();
   });
 
-  it('lays the diffs out as the settings say, and again when they change', async () => {
-    const { source } = start();
-
-    source.emit('settings', { settings: { foldReplyDetails: false, diffLayout: 'split', diffWrap: 'on' } });
-    await openRow(0);
-    expect(root.querySelector('[data-action="diff-layout"], [data-action="diff-wrap"]')).toBeNull();
-    expect(changesMounts[0]).toMatchObject({ layout: 'split', wrap: true });
-
-    source.emit('settings', { settings: { foldReplyDetails: false, diffLayout: 'stacked', diffWrap: 'off' } });
-    expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked false');
-  });
-
   it("leaves Open in VS Code out of the Changes menu while the row offers it", async () => {
     const { source } = start();
 
@@ -1077,7 +1064,7 @@ describe('the Changes list', () => {
 
   const wrapButton = () => root.querySelector<HTMLElement>('[data-action="changes-wrap"]')!;
 
-  it("shows the setting's effective wrap with no stored choice and follows auto on resize", async () => {
+  it("shows automatic wrapping on resize when the device has no choice", async () => {
     const observers: Array<(entries: Array<{ target: Element }>) => void> = [];
 
     vi.stubGlobal('ResizeObserver', class {
@@ -1107,17 +1094,12 @@ describe('the Changes list', () => {
   });
 
   it("applies a clicked wrap choice at once and keeps it on the device", async () => {
-    const { source } = start();
-
+    start();
     await openRow(0);
     wrapButton().click();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked false');
     expect(wrapButton().getAttribute('aria-pressed')).toBe('false');
     expect(localStorage.getItem('switchboard.diffWrap')).toBe('off');
-
-    // The device's choice outlasts a change to web.diffWrap.
-    source.emit('settings', { settings: { foldReplyDetails: false, diffLayout: 'auto', diffWrap: 'on' } });
-    expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked false');
 
     wrapButton().click();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked true');
@@ -1146,6 +1128,13 @@ describe('the Changes list', () => {
     expect(storedWrap()).toBe('off');
   });
 
+  it('opens the diffs with the layout saved on this device', async () => {
+    localStorage.setItem('switchboard.diffLayoutChoice', 'split');
+    start();
+    await openRow(0);
+    expect(changesMounts[0]).toMatchObject({ layout: 'split', wrap: false });
+  });
+
   it("starts the next page with the stored wrap choice", async () => {
     localStorage.setItem('switchboard.diffWrap', 'off');
     start();
@@ -1155,13 +1144,11 @@ describe('the Changes list', () => {
     expect(wrapButton().getAttribute('aria-pressed')).toBe('false');
   });
 
-  it("follows the wrap setting when the stored choice is unknown", async () => {
+  it("uses automatic wrapping when the stored choice is unknown", async () => {
     localStorage.setItem('switchboard.diffWrap', 'sometimes');
-    const { source } = start();
-
-    source.emit('settings', { settings: { foldReplyDetails: false, diffLayout: 'stacked', diffWrap: 'off' } });
+    start();
     await openRow(0);
-    expect(changesMounts[0]).toMatchObject({ layout: 'stacked', wrap: false });
+    expect(changesMounts[0]).toMatchObject({ layout: 'stacked', wrap: true });
   });
 
   it("wraps the file when the wrap toggle is clicked in a file view", async () => {
