@@ -4,6 +4,11 @@ import { ConversationLog } from '../log.js';
 import type { ConversationChange } from '../log.js';
 import { migrated } from './migrated.js';
 
+class Screen extends ConversationLog {
+  screen(text: string): string { return this.publish(text, 5, false, 'screen', undefined); }
+  remove(id: string): void { this.withdraw(id); }
+}
+
 describe('ConversationLog native entries', () => {
   it('confirms a typed message by native client ID, preserving identity across replay and identical texts', () => {
     const store = migrated.open(); storeOwners(store, [1, 2], { s1: 1, s2: 2 }); let id = 0; const changes: ConversationChange[] = [];
@@ -41,7 +46,6 @@ describe('ConversationLog native entries', () => {
 
   it('passes on the artifact tags of a transcript copy once per reply and tag, never those of a screen copy', () => {
     const store = migrated.open(); storeOwners(store, [1, 2], { s1: 1, s2: 2 }); let id = 0; const changes: ConversationChange[] = [];
-    class Screen extends ConversationLog { screen(text: string): string { return this.publish(text, 5, false, 'screen', undefined); } }
     const log = new Screen('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: (change: ConversationChange) => changes.push(change) });
     const tagged = () => changes.filter((change) => change.type === 'artifacts');
 
@@ -54,6 +58,38 @@ describe('ConversationLog native entries', () => {
       { type: 'artifacts', replyId: expect.any(String), artifacts: [{ path: 'D:/r/other.md', title: 'Other', kind: null }] },
     ]);
     expect(store.conversations.latestReplies('s1', 10).find((reply) => reply.transcriptUuid === 'reply-1')?.opening).toBe('Done.');
+    store.close();
+  });
+
+  it('rewrites the latest eligible reply and restores it when the screen rewrite is withdrawn', () => {
+    const store = migrated.open();
+    storeOwners(store, [1], { s1: 1 });
+    let id = 0;
+    const changes: ConversationChange[] = [];
+    const log = new Screen('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: change => changes.push(change) });
+    log.screen('First answer.');
+    const original = log.screen('Second answer.');
+    log.screen('[aside] Checking.');
+    log.screen('[state]\nReady.');
+    log.remove(log.screen('Unconfirmed answer.'));
+    changes.length = 0;
+
+    const rewrite = log.screen('[rewrite] Corrected answer.');
+    expect(store.conversations.reply(original)?.rewrittenBy).toBe(rewrite);
+    expect(store.conversations.reply(rewrite)?.replaces).toBe(original);
+    expect(changes).toEqual(expect.arrayContaining([
+      { type: 'reply', reply: expect.objectContaining({ id: original, rewrittenBy: rewrite }) },
+      { type: 'reply', reply: expect.objectContaining({ id: rewrite, replaces: original }) },
+    ]));
+
+    changes.length = 0;
+    log.remove(rewrite);
+    expect(store.conversations.reply(rewrite)).toMatchObject({ withdrawn: true, replaces: null });
+    expect(store.conversations.reply(original)).toMatchObject({ withdrawn: false, rewrittenBy: null });
+    expect(changes).toEqual(expect.arrayContaining([
+      { type: 'reply', reply: expect.objectContaining({ id: rewrite, withdrawn: true, replaces: null }) },
+      { type: 'reply', reply: expect.objectContaining({ id: original, rewrittenBy: null }) },
+    ]));
     store.close();
   });
 

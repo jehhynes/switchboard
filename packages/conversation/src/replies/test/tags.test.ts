@@ -1,5 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { endsInOpenTag, parseReply, folderTag, splitArtifacts, splitHeard, splitPrimary, splitRewrite, splitState, stateParts, stripAside } from '../tags.js';
+import { endsInOpenTag, parseReply, folderTag, isArtifactLine, isDetailsLine, isRewriteLine, isStateLine, splitArtifacts, splitHeard, splitPrimary, splitRewrite, splitState, startsArtifactLine, stateParts, stripAside } from '../tags.js';
+
+describe('screen tag lines', () => {
+  it.each([
+    ['[rewrite]', isRewriteLine],
+    ['[state]', isStateLine],
+    ['[status]', isStateLine],
+    ['[details]', isDetailsLine],
+    ['[artifact: report.md]', isArtifactLine],
+  ] as const)('recognizes %s alone on a line, including at the edge of code indentation', (tag, matches) => {
+    expect(matches(`   ${tag.toUpperCase()}\t`)).toBe(true);
+    expect(matches(`    ${tag}`)).toBe(false);
+    expect(matches(`See ${tag}`)).toBe(false);
+    expect(matches(`${tag} here`)).toBe(false);
+    expect(matches('[aside]')).toBe(false);
+  });
+
+  it('recognizes the start of a wrapped artifact before the screen contains the whole tag', () => {
+    const start = '   [ARTIFACT: docs/reports/';
+    expect(startsArtifactLine(start)).toBe(true);
+    expect(isArtifactLine(start)).toBe(false);
+    expect(startsArtifactLine(`${start}summary.md]`)).toBe(true);
+    expect(startsArtifactLine('    [artifact: report.md]')).toBe(false);
+    expect(startsArtifactLine('See [artifact: report.md]')).toBe(false);
+    expect(startsArtifactLine('[artifacts: report.md]')).toBe(false);
+  });
+});
 
 describe('reply tags', () => {
   it('reads an aside and a rewrite only at the very start, the aside after a rewrite tag', () => {

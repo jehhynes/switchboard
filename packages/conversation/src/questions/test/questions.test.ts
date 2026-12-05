@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answerMessage, carriedQuestions, deriveSlug, parseQuestions, questionLedger, questionLines, resolveAnswers, withdrawals } from '../questions.js';
+import { answerMessage, cardSteps, carriedQuestions, currentStep, deriveSlug, parseQuestions, picked, questionLedger, questionLines, resolveAnswers, withdrawals } from '../questions.js';
 import type { LedgerItem, QuestionLedger } from '../questions.js';
 import type { StoredAnswer } from '@switchboard/protocol';
 
@@ -27,6 +27,8 @@ const NEW = [
   '   - A) Design with mockups first',
   '   - B) Build it directly',
 ].join('\n');
+
+const SIX_QUESTIONS = Array.from({ length: 6 }, (_, index) => `${index + 1}. Question ${index + 1}? {#question-${index + 1}}\n   - A) x\n   - B) y\n   - C) z\n   - D) w\n   - E) v`).join('\n');
 
 describe('parsing questions (PRD R103)', () => {
   it('reads the slug, topic, context, labels, descriptions and the recommendation the rules ask for', () => {
@@ -206,7 +208,7 @@ describe('parsing questions (PRD R103)', () => {
   });
 
   it('parses more than four questions and options past D, which the rules ask against, without dropping any', () => {
-    const many = parseQuestions(Array.from({ length: 6 }, (_, index) => `${index + 1}. Question ${index + 1}? {#question-${index + 1}}\n   - A) x\n   - B) y\n   - C) z\n   - D) w\n   - E) v`).join('\n'));
+    const many = parseQuestions(SIX_QUESTIONS);
 
     expect(many).toHaveLength(6);
     expect(many[0]!.options.map((option) => option.letter)).toEqual(['A', 'B', 'C', 'D', 'E']);
@@ -313,6 +315,40 @@ const reply = (id: string, opening: string, patch: Partial<Extract<LedgerItem, {
 const message = (id: string, text: string, patch: Partial<Extract<LedgerItem, { type: 'message' }>> = {}): LedgerItem => ({ type: 'message', id, text, withdrawn: false, delivery: 'sent', at: 20, ...patch });
 const stored = (replyId: string, slug: string, letters: string[], other = '', extra: Partial<StoredAnswer> = {}): StoredAnswer => ({ replyId, slug, letters, other, via: 'card', ...extra });
 const states = (ledger: QuestionLedger): Record<string, string> => Object.fromEntries([...ledger.questions.values()].map((one) => [one.key, one.state]));
+
+describe('question card steps', () => {
+  it('counts a letter or a comment as an answer and ignores a blank draft', () => {
+    expect(picked(undefined)).toBe(false);
+    expect(picked({ letters: [], other: null })).toBe(false);
+    expect(picked({ letters: [], other: ' \t' })).toBe(false);
+    expect(picked({ letters: ['B'], other: null })).toBe(true);
+    expect(picked({ letters: [], other: 'After the check.' })).toBe(true);
+    expect(picked({ letters: ['B'], other: 'After the check.' })).toBe(true);
+  });
+
+  it('shows the first four open questions in reply order, advancing past settled questions', () => {
+    const ledger = questionLedger([reply('r1', SIX_QUESTIONS), message('m1', 'question-2 B')]);
+    const card = ledger.cards.get('reply:r1')!;
+
+    expect(cardSteps(card).map(one => one.question.slug)).toEqual(['question-1', 'question-3', 'question-4', 'question-5']);
+    expect(currentStep(card, { step: 'question-6', picks: {} })?.question.slug).toBe('question-1');
+  });
+
+  it('keeps the selected open step, then falls back to the first unpicked step or the first open step', () => {
+    const asked = reply('r1', NEW);
+    const card = questionLedger([asked, message('m1', 'source-registered B')]).cards.get('reply:r1')!;
+    const pick = { letters: [], other: 'Use a grid.' };
+    const picks = { 'phone-layout': pick };
+
+    expect(currentStep(card, undefined)?.question.slug).toBe('phone-layout');
+    expect(currentStep(card, { step: 'phone-layout', picks })?.question.slug).toBe('phone-layout');
+    expect(currentStep(card, { step: 'source-registered', picks })?.question.slug).toBe('design-first');
+    expect(currentStep(card, { step: null, picks: { ...picks, 'design-first': pick } })?.question.slug).toBe('phone-layout');
+
+    const closed = questionLedger([asked, reply('r2', '[withdraw: all]')]).cards.get('reply:r1')!;
+    expect(currentStep(closed, undefined)).toBeNull();
+  });
+});
 
 describe('the question ledger (design § 5.2)', () => {
   it('keeps questions open across a message that answers nothing', () => {
