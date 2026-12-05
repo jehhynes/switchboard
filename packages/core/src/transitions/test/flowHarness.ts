@@ -59,7 +59,6 @@ export function settings(patch: { sessions?: Partial<Settings['sessions']>; tria
     adhoc: DEFAULT_SETTINGS.adhoc,
     schedules: patch.schedules ?? {},
     alerts: DEFAULT_SETTINGS.alerts,
-    voice: DEFAULT_SETTINGS.voice,
     web: DEFAULT_SETTINGS.web,
   };
 }

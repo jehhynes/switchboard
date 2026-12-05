@@ -31,7 +31,7 @@ export interface PageState {
   unread: number;
   /** The session's questions as the server keeps them (PRD R103): the open count, the oldest open card and the card drafts; null before the server sent them. */
   questions: QuestionsView | null;
-  /** Fold reply details (`voice.briefReplies`) and Show message times and notes (`web.messageTimes`), from the `hello` and each `settings` event. */
+  /** Fold reply details (`web.foldReplyDetails`) and Show message times and notes (`web.messageTimes`), from the `hello` and each `settings` event. */
   foldReplyDetails: boolean;
   messageTimes: boolean;
   iframeBrowser?: boolean;

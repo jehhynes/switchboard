@@ -53,11 +53,6 @@ export const ALERTS_FIELDS: readonly Field[] = [
     options: ALERT_SURFACES,
     optionLabels: { auto: 'Installed app, else a notification', web: 'Any open page, else a notification', system: 'Notifications only' },
   },
-];
-
-/** `voice`, which keeps two page settings from when it held dictation's. */
-export const VOICE_FIELDS: readonly Field[] = [
-  { key: 'briefReplies', label: 'Fold reply details', type: 'boolean', help: "Fold a reply's details under a fade until you open it; the newest reply shows in full.", default: false },
   { key: 'needsYouSound', label: 'Needs-you sound', type: 'boolean', help: 'A short sound when another work item starts needing you.', default: true },
 ];
 
@@ -115,6 +110,7 @@ export const WEB_FIELDS: readonly Field[] = [
     help: "Every message shows its time and its marks, such as dictated. When off, only the first message after each day's divider shows its time.",
     default: false,
   },
+  { key: 'foldReplyDetails', label: 'Fold reply details', type: 'boolean', help: "Fold a reply's details under a fade until you open it; the newest reply shows in full.", default: false },
 ];
 
 /**

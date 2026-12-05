@@ -46,9 +46,8 @@ describe('parseSettings', () => {
         sources: {},
         adhoc: { repoRoot: '', order: 0 },
         schedules: {},
-        alerts: { surface: 'auto' },
-        voice: { briefReplies: false, needsYouSound: true },
-        web: { port: 47616, iframeBrowser: false, remoteHosts: [], remoteLogins: [], tailscale: false, diffLayout: 'auto', diffWrap: 'auto', messageTimes: false },
+        alerts: { surface: 'auto', needsYouSound: true },
+        web: { port: 47616, iframeBrowser: false, remoteHosts: [], remoteLogins: [], tailscale: false, diffLayout: 'auto', diffWrap: 'auto', messageTimes: false, foldReplyDetails: false },
       },
     });
   });
@@ -72,9 +71,8 @@ describe('parseSettings', () => {
         sources: {
           github: { pollIntervalSeconds: 300, repoRoot: 'D:/git/widgets', triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
-        alerts: { surface: 'web' },
-        voice: { briefReplies: true, needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, remoteHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], remoteLogins: ['Alex@Example.com'], tailscale: true, diffLayout: 'stacked', diffWrap: 'off', messageTimes: true },
+        alerts: { surface: 'web', needsYouSound: false },
+        web: { port: 0, iframeBrowser: true, remoteHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], remoteLogins: ['Alex@Example.com'], tailscale: true, diffLayout: 'stacked', diffWrap: 'off', messageTimes: true, foldReplyDetails: true },
       }), PROVIDERS
     );
 
@@ -96,23 +94,22 @@ describe('parseSettings', () => {
         },
         adhoc: { repoRoot: '', order: 0 },
         schedules: {},
-        alerts: { surface: 'web' },
-        voice: { briefReplies: true, needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, remoteHosts: ['pc.tailnet.ts.net'], remoteLogins: ['alex@example.com'], tailscale: true, diffLayout: 'stacked', diffWrap: 'off', messageTimes: true },
+        alerts: { surface: 'web', needsYouSound: false },
+        web: { port: 0, iframeBrowser: true, remoteHosts: ['pc.tailnet.ts.net'], remoteLogins: ['alex@example.com'], tailscale: true, diffLayout: 'stacked', diffWrap: 'off', messageTimes: true, foldReplyDetails: true },
       },
     });
   });
 
   it('reads the fold reply details setting and defaults it to off', () => {
-    const brief = (voice: Record<string, unknown>) => {
-      const result = parseSettings(JSON.stringify({ voice }), PROVIDERS);
+    const fold = (web: Record<string, unknown>) => {
+      const result = parseSettings(JSON.stringify({ web }), PROVIDERS);
 
-      return 'settings' in result ? result.settings.voice.briefReplies : result.errors;
+      return 'settings' in result ? result.settings.web.foldReplyDetails : result.errors;
     };
 
-    expect(brief({})).toBe(false);
-    expect(brief({ briefReplies: true })).toBe(true);
-    expect(brief({ briefReplies: 'yes' })).toEqual(['voice.briefReplies must be true or false.']);
+    expect(fold({})).toBe(false);
+    expect(fold({ foldReplyDetails: true })).toBe(true);
+    expect(fold({ foldReplyDetails: 'yes' })).toEqual(['web.foldReplyDetails must be true or false.']);
   });
 
   it('refuses a web port outside 0 to 65535 and other web keys', () => {
@@ -135,8 +132,9 @@ describe('parseSettings', () => {
     expect(parseSettings('{"web":{"tailscale":"yes"}}', PROVIDERS)).toEqual({ errors: ['web.tailscale must be true or false.'] });
   });
 
-  it('refuses voice values that are not true or false, and other voice keys', () => {
-    expect(parseSettings('{"voice":{"needsYouSound":"yes","mic":true}}', PROVIDERS)).toEqual({ errors: ['voice.mic is not a setting.', 'voice.needsYouSound must be true or false.'] });
+  it('refuses a needs-you sound that is not true or false, and the voice section, whose settings moved to alerts and web', () => {
+    expect(parseSettings('{"alerts":{"needsYouSound":"yes"}}', PROVIDERS)).toEqual({ errors: ['alerts.needsYouSound must be true or false.'] });
+    expect(parseSettings('{"voice":{"briefReplies":true,"needsYouSound":false}}', PROVIDERS)).toEqual({ errors: ['settings.voice is not a setting.'] });
   });
 
   it('refuses an alerts.surface outside its choices, and other alerts keys', () => {

@@ -2,7 +2,7 @@ import type { Field } from './field.js';
 import type { Issue } from './issue.js';
 import type { ProviderDeclarations } from '../providers/provider.js';
 import { builtInSource } from '../sources/builtInSources.js';
-import { ALERTS_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, VOICE_FIELDS, WEB_FIELDS } from './sections.js';
+import { ALERTS_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
 import type { AlertSurface, DiffLayoutSetting, DiffWrapSetting, SchedulePeriod, Weekday } from './sections.js';
 
 /** A permission mode a provider declares (`ProviderSettings.permissionModes`). */
@@ -94,12 +94,14 @@ export interface ScheduleSettings {
 
 export interface AlertSettings {
   surface: AlertSurface;
+  /** The web page and system notifications play a short sound when a work item starts needing the operator (architecture.md § Needs-you alerts). */
+  needsYouSound: boolean;
 }
 
 /** The settings the web page reads, in a stream's `hello` and its `settings` event. */
 export interface ViewSettings {
   iframeBrowser?: boolean;
-  /** Fold reply details (`voice.briefReplies`). */
+  /** Fold reply details (`web.foldReplyDetails`). */
   foldReplyDetails: boolean;
   /** Show message times and notes (`web.messageTimes`). */
   messageTimes: boolean;
@@ -128,22 +130,16 @@ export interface WebSettings {
   diffWrap: DiffWrapSetting;
   /** Every message's line on every page shows its time and its optional marks (PRD R96); off by default. */
   messageTimes: boolean;
+  /**
+   * Fold reply details: show a reply's primary response first, its details folded under it, but the newest reply whole until a newer one
+   * comes; off, every reply shows whole.
+   */
+  foldReplyDetails: boolean;
 }
 
 /** A DNS name with at least two labels, lowercase, that is not an IP address: the form a remote host takes. */
 export const REMOTE_HOST = /^(?=.{1,253}$)(?!\d+(\.\d+)*$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
-
-/** The `voice` section, which keeps two page settings from when it held dictation's. */
-export interface VoiceSettings {
-  /**
-   * Collapse details, the key kept from its earlier name Brief replies: show a reply's primary response first, its details folded under it
-   * (focused mode), but the newest reply whole until a newer one comes; off, every reply shows whole.
-   */
-  briefReplies: boolean;
-  /** The web page and system notifications play a short sound when a work item starts needing the operator (architecture.md § Needs-you alerts). */
-  needsYouSound: boolean;
-}
 
 export interface Settings {
   /** Source plugin modules the server loads, each an absolute path or one starting with `~` (PRD R1). */
@@ -159,7 +155,6 @@ export interface Settings {
   adhoc: { repoRoot: string; order: number };
   schedules: Record<string, ScheduleSettings>;
   alerts: AlertSettings;
-  voice: VoiceSettings;
   web: WebSettings;
 }
 
@@ -173,7 +168,6 @@ export const DEFAULT_SETTINGS: Settings = {
   adhoc: { repoRoot: '', order: 0 },
   schedules: {},
   alerts: fieldDefaults(ALERTS_FIELDS) as unknown as AlertSettings,
-  voice: fieldDefaults(VOICE_FIELDS) as unknown as VoiceSettings,
   web: fieldDefaults(WEB_FIELDS) as unknown as WebSettings,
 };
 
@@ -418,7 +412,7 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   }
 
   const read = new Reader();
-  read.unknown(root, ['plugins', 'sessions', 'triage', 'sources', 'schedules', 'alerts', 'voice', 'web', 'playbooks'], ROOT);
+  read.unknown(root, ['plugins', 'sessions', 'triage', 'sources', 'schedules', 'alerts', 'web', 'playbooks'], ROOT);
   const plugins = parsePlugins(read, root['plugins']);
   // Each playbook is checked on its own by `parsePlaybooks`, so an invalid one is left out rather than rejecting the file.
   read.section(root, 'playbooks', 'playbooks');
@@ -428,10 +422,9 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   const { sources, adhoc } = parseSources(read, read.section(root, 'sources', 'sources'));
   const schedules = parseSchedules(read, read.section(root, 'schedules', 'schedules'));
   const alerts = parseAlerts(read, read.section(root, 'alerts', 'alerts'));
-  const voice = readFields(read, read.section(root, 'voice', 'voice'), 'voice', VOICE_FIELDS) as unknown as VoiceSettings;
   const web = parseWeb(read, read.section(root, 'web', 'web'));
 
-  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, sources, adhoc, schedules, alerts, voice, web } };
+  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, sources, adhoc, schedules, alerts, web } };
 }
 
 /** The value an unset key takes: its declared default, else empty for its type. */

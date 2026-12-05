@@ -271,14 +271,12 @@ describe('the Settings model (settingsModel.ts)', () => {
   it("places an error that names a settings.json section but no field on the page that shows that section's settings", () => {
     const state = new EditorState(parseConfig(config({})));
 
-    state.issues = ['web', 'sessions', 'triage', 'alerts', 'voice'].map((section) => issue(section, `${section} must be an object.`)).concat(issue('extra', 'settings.extra is not a setting.'));
+    state.issues = ['web', 'sessions', 'triage', 'alerts'].map((section) => issue(section, `${section} must be an object.`)).concat(issue('extra', 'settings.extra is not a setting.'));
     expect([...errorPages(state).entries()].map(([one, page]) => [one.message, page])).toEqual([
       ['web must be an object.', 'advanced'],
       ['sessions must be an object.', 'sessions'],
       ['triage must be an object.', 'triage'],
       ['alerts must be an object.', 'display'],
-      // The voice section holds only Alerts and display's needs-you sound and reply folding.
-      ['voice must be an object.', 'display'],
       ['settings.extra is not a setting.', null],
     ]);
   });
@@ -394,7 +392,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     // A number's unit follows it rather than sitting in its label.
     expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-unit')?.textContent).toBe('s');
     expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations', 'Diffs'], labels: ['Show alerts in', 'Needs-you sound', 'Show message times and notes', 'Fold reply details', 'Layout', 'Wrap long lines'] });
-    expect(host.querySelector('[data-path="voice.needsYouSound"] .settings-help')?.textContent).toBe('A short sound when another work item starts needing you.');
+    expect(host.querySelector('[data-path="alerts.needsYouSound"] .settings-help')?.textContent).toBe('A short sound when another work item starts needing you.');
     expect([...field<HTMLSelectElement>('alerts.surface').options].map((option) => option.textContent)).toEqual(['Installed app, else a notification', 'Any open page, else a notification', 'Notifications only']);
     // The diff viewer's layout and wrapping, set once for every page.
     expect([...field<HTMLSelectElement>('web.diffLayout').options].map((one) => one.value)).toEqual(['auto', 'split', 'stacked']);
@@ -428,8 +426,8 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
       ['display', 'alerts.surface', 'system', 'system'],
       ['display', 'web.diffLayout', 'split', 'split'],
       ['display', 'web.diffWrap', 'on', 'on'],
-      ['display', 'voice.needsYouSound', false, false],
-      ['display', 'voice.briefReplies', true, true],
+      ['display', 'alerts.needsYouSound', false, false],
+      ['display', 'web.foldReplyDetails', true, true],
       ['devices', 'web.tailscale', true, true],
       ['devices', 'web.remoteHosts', 'pc.tail.ts.net', ['pc.tail.ts.net']],
       ['devices', 'web.remoteLogins', 'a@b.c', ['a@b.c']],

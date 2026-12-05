@@ -263,7 +263,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false, concurrency: 3 } });
     await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
     // The page's view reads the settings again too.
-    writeSettings({ sessions: { installHooks: false, concurrency: 3 }, voice: { briefReplies: true } });
+    writeSettings({ sessions: { installHooks: false, concurrency: 3 }, web: { foldReplyDetails: true } });
     await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings\n') && frame.includes('"foldReplyDetails":true')) ? true : null));
   });
 

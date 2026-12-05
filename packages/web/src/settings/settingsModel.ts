@@ -3,7 +3,7 @@ import { playbookOptions, reportTools } from '@switchboard/core/reports';
 import { clone, parseConfig } from '@switchboard/core/settingsRoutes';
 import type { EditorConfig, Field as Declared, Issue, Json, JsonObject } from '@switchboard/core/settingsRoutes';
 import { builtInSource } from '@switchboard/core/builtInSources';
-import { ADHOC_SOURCE_KEYS, ALERTS_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, VOICE_FIELDS, WEB_FIELDS } from '@switchboard/core/settingsSections';
+import { ADHOC_SOURCE_KEYS, ALERTS_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from '@switchboard/core/settingsSections';
 
 export { clone, parseConfig };
 export type { EditorConfig, Json, JsonObject };
@@ -869,8 +869,8 @@ export function triageFields(): Section[] {
 /** The Alerts and display page: where needs-you alerts show, how conversations show replies and message times, and how diffs show on every page. */
 export function displayFields(): Section[] {
   return [
-    { heading: 'Notifications', fields: [declaredAt(ALERTS_FIELDS, 'alerts', 'surface'), declaredAt(VOICE_FIELDS, 'voice', 'needsYouSound')] },
-    { heading: 'Conversations', fields: [declaredAt(WEB_FIELDS, 'web', 'messageTimes'), declaredAt(VOICE_FIELDS, 'voice', 'briefReplies')] },
+    { heading: 'Notifications', fields: [declaredAt(ALERTS_FIELDS, 'alerts', 'surface'), declaredAt(ALERTS_FIELDS, 'alerts', 'needsYouSound')] },
+    { heading: 'Conversations', fields: [declaredAt(WEB_FIELDS, 'web', 'messageTimes'), declaredAt(WEB_FIELDS, 'web', 'foldReplyDetails')] },
     { heading: 'Diffs', fields: [declaredAt(WEB_FIELDS, 'web', 'diffLayout'), declaredAt(WEB_FIELDS, 'web', 'diffWrap')] },
   ];
 }
@@ -1239,7 +1239,7 @@ const SETTINGS_PAGES: readonly SettingsPage[] = [
   SOURCES,
   PLAYBOOKS,
   SCHEDULES,
-  fixedPage('App', 'display', 'Alerts and display', 'How the pages tell you that work needs you, and how they show conversations and diffs.', () => displayFields(), ['alerts', 'voice']),
+  fixedPage('App', 'display', 'Alerts and display', 'How the pages tell you that work needs you, and how they show conversations and diffs.', () => displayFields(), ['alerts']),
   fixedPage('App', 'devices', 'Devices', 'Phones and other computers that open this page through your tailnet.', () => devicesFields()),
   fixedPage('App', 'advanced', 'Advanced', 'Experiments, the programs Switchboard runs, and where settings.json is.', (state) => advancedFields(state), ['web']),
 ];
@@ -1283,7 +1283,7 @@ export function errorPages(state: EditorState): Map<Issue, string | null> {
   for (const issue of state.settingsErrors) {
     const path = errorField(issue, paths);
     const section = issue.path.split('.')[0]!;
-    // An error on no field, such as the voice section holding no object, shows on its section's page.
+    // An error on no field, such as the alerts section holding no object, shows on its section's page.
     const page = path !== null ? (entries.find((entry) => entry.path === path)?.page ?? null) : (SETTINGS_PAGES.find((entry) => entry.owns?.includes(section) === true)?.key ?? null);
 
     pages.set(issue, page !== null && offered.has(page) ? page : null);

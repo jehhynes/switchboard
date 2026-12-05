@@ -362,10 +362,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       view.typing.delete(`${schedule}.at`);
     }
 
-    if (field.path.startsWith('voice.')) {
-      next = tidy(current, next);
-    }
-
     current.setDraft(next);
     edited();
   };
@@ -1238,14 +1234,6 @@ function FileBlock({ state }: { state: EditorState }) {
       </div>
     </>
   );
-}
-
-/** Drops a voice object an edit emptied that the file does not have, so setting and clearing a voice setting leaves no change. */
-function tidy(state: EditorState, next: JsonObject): JsonObject {
-  const value = getAt(next, 'voice');
-  const empty = typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 0;
-
-  return empty && getAt(state.config.settings.value, 'voice') === undefined ? setAt(next, 'voice', undefined) : next;
 }
 
 const inputId = (path: string): string => `settings-field-${path.replace(/[^A-Za-z0-9_-]/g, '_')}`;

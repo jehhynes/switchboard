@@ -353,7 +353,7 @@ describe('drawing', () => {
     expect(shape('r1')).toEqual(['reply-primary', 'reply-details']);
   });
 
-  it('shows the newest reply whole with Collapse details on, in the box it folds into once a newer reply comes, unlike an aside or a note', () => {
+  it('shows the newest reply whole with Fold reply details on, in the box it folds into once a newer reply comes, unlike an aside or a note', () => {
     const host = document.createElement('div');
     const first = reply('r1', 1, { opening: 'Fixed it.\n\n**The three:**\n\n- one\n- two', primaryResponse: 'Fixed it.' });
     const shape = (id: string) => [...host.querySelector(`li[data-id="${id}"] > .body`)!.children].map((child) => child.className);

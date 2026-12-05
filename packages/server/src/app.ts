@@ -317,7 +317,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     log: deps.log,
   });
   // What a window's view and the web page read of the settings, in each `hello` and again when settings.json is reloaded.
-  const viewSettings = (): ViewSettings => ({ foldReplyDetails: config.settings.voice.briefReplies, diffLayout: config.settings.web.diffLayout, diffWrap: config.settings.web.diffWrap, messageTimes: config.settings.web.messageTimes, iframeBrowser: config.settings.web.iframeBrowser });
+  const viewSettings = (): ViewSettings => ({ foldReplyDetails: config.settings.web.foldReplyDetails, diffLayout: config.settings.web.diffLayout, diffWrap: config.settings.web.diffWrap, messageTimes: config.settings.web.messageTimes, iframeBrowser: config.settings.web.iframeBrowser });
   // The ad-hoc work item an operator event made; `made` runs with it in the event's transaction.
   const madeAdhoc = (event: FlowEvent, failed: string, made: (workItemId: number) => void): { workItemId: number } | { refused: string } => {
     let item = null as number | null;
@@ -503,7 +503,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       const surface = config.settings.alerts.surface;
       const page = pageTargets.alerting(surface);
       // The needs-you sound (architecture.md § Needs-you alerts).
-      const sound = config.settings.voice.needsYouSound;
+      const sound = config.settings.alerts.needsYouSound;
 
       if (page !== null) {
         conversation.pageNeeds(page, needing.map(({ workItemId, message }) => ({ workItemId, message })), sound);

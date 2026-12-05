@@ -2687,7 +2687,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   // A draw asked for before the next repaint (`drawSoon`), which a draw meanwhile makes unneeded.
   let frame: { cancelled: boolean } | null = null;
-  // Collapse details' fades, fitted to the lines their details draw, before the page paints them, and again as their width changes. Each observes
+  // Fold reply details' fades, fitted to the lines their details draw, before the page paints them, and again as their width changes. Each observes
   // its details' box, which the fade's own height does not resize, so fitting one never asks for another. Details that would hide less than 1.5
   // lines open for good instead, with no fade and nothing to click.
   const fadesObserved = new Set<Element>();

@@ -1257,7 +1257,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("follows voice.briefReplies and web.messageTimes from the server's settings on every page, a paired device's too, and reads no choice a device kept (operator decision 2026-11-26)", async () => {
+  it("follows web.foldReplyDetails and web.messageTimes from the server's settings on every page, a paired device's too, and reads no choice a device kept (operator decision 2026-11-26)", async () => {
     const items = [message('m1', 1), reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })];
     const stamps = () => root.querySelectorAll('.timeline .stamp').length;
     const { page, source } = start();

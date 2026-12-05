@@ -48,7 +48,6 @@
       "triage": "x",
       "web": [],
       "alerts": null,
-      "voice": true,
       "sources": 3,
       "schedules": "x",
       "playbooks": 1
@@ -85,11 +84,6 @@
         "scope": "file"
       },
       {
-        "path": "voice",
-        "message": "voice must be an object.",
-        "scope": "file"
-      },
-      {
         "path": "web",
         "message": "web must be an object.",
         "scope": "file"
@@ -123,11 +117,6 @@
       },
       {
         "message": "alerts must be an object.",
-        "field": null,
-        "page": "display"
-      },
-      {
-        "message": "voice must be an object.",
         "field": null,
         "page": "display"
       },
@@ -308,45 +297,36 @@
     ]
   },
   {
-    "name": "invalid voice",
+    "name": "invalid needs-you sound and reply folding",
     "value": {
-      "voice": {
-        "briefReplies": "x",
-        "needsYouSound": 2,
-        "other": 1
+      "alerts": {
+        "needsYouSound": 2
+      },
+      "web": {
+        "foldReplyDetails": "x"
       }
     },
     "issues": [
       {
-        "path": "voice.other",
-        "message": "voice.other is not a setting.",
+        "path": "alerts.needsYouSound",
+        "message": "alerts.needsYouSound must be true or false.",
         "scope": "file"
       },
       {
-        "path": "voice.briefReplies",
-        "message": "voice.briefReplies must be true or false.",
-        "scope": "file"
-      },
-      {
-        "path": "voice.needsYouSound",
-        "message": "voice.needsYouSound must be true or false.",
+        "path": "web.foldReplyDetails",
+        "message": "web.foldReplyDetails must be true or false.",
         "scope": "file"
       }
     ],
     "placed": [
       {
-        "message": "voice.other is not a setting.",
-        "field": null,
+        "message": "alerts.needsYouSound must be true or false.",
+        "field": "alerts.needsYouSound",
         "page": "display"
       },
       {
-        "message": "voice.briefReplies must be true or false.",
-        "field": "voice.briefReplies",
-        "page": "display"
-      },
-      {
-        "message": "voice.needsYouSound must be true or false.",
-        "field": "voice.needsYouSound",
+        "message": "web.foldReplyDetails must be true or false.",
+        "field": "web.foldReplyDetails",
         "page": "display"
       }
     ]
@@ -1823,14 +1803,12 @@
         "diffLayout": "split",
         "diffWrap": "on",
         "messageTimes": true,
-        "iframeBrowser": true
-      },
-      "voice": {
-        "briefReplies": true,
-        "needsYouSound": false
+        "iframeBrowser": true,
+        "foldReplyDetails": true
       },
       "alerts": {
-        "surface": "system"
+        "surface": "system",
+        "needsYouSound": false
       },
       "sources": {
         "github": {
