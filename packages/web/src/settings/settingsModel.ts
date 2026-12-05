@@ -135,21 +135,8 @@ const placeOf = (entry: Declared): ProviderPlace => (entry.advanced !== true ? '
 const providerFields = (state: EditorState, place: ProviderPlace, provider?: string): Field[] =>
   (provider === undefined ? state.config.providers : [provider]).flatMap((id) => (state.config.providerSettings[id]?.fields ?? []).filter((entry) => placeOf(entry) === place).map((entry) => declaredField(entry, `sessions.${entry.key}`)));
 
-/**
- * The Settings state: settings.json as read, one unsaved draft of the whole file with the version it started
- * from, the page, and the errors. Pages are `sessions`, the first the navigation offers, and those the later parts of this file add.
- */
 /** The page Settings opens on, and shows after a page's own entry is removed. */
 export const SESSIONS_PAGE = 'sessions';
-
-/** The settings pages of no list, each with its title, the line under it, and its sections. */
-const PAGES: Readonly<Record<string, { title: string; lede: string; sections: (state: EditorState) => Section[] }>> = {
-  sessions: { title: 'Sessions', lede: 'How playbook and ad-hoc sessions run. A playbook can set its own agent, model and permission mode.', sections: (state) => sessionsFields(state) },
-  triage: { title: 'Triage', lede: 'How Switchboard chooses a playbook for each new ticket.', sections: () => triageFields() },
-  display: { title: 'Alerts and display', lede: 'How the pages tell you that work needs you, and how they show conversations and diffs.', sections: () => displayFields() },
-  devices: { title: 'Devices', lede: 'Phones and other computers that open this page through your tailnet.', sections: () => devicesFields() },
-  advanced: { title: 'Advanced', lede: 'Experiments, the programs Switchboard runs, and where settings.json is.', sections: (state) => advancedFields(state) },
-};
 
 /** One playbook's check error, as its page shows it: without the `playbooks.<name>: ` it starts with, and at the key it names, or none. */
 export interface PlaybookIssue {
@@ -325,7 +312,7 @@ export class EditorState {
       return 'The name must be lowercase letters, digits and hyphens.';
     }
 
-    if (name === 'schedule' || name === 'adhoc') {
+    if (builtInSource(name) !== null) {
       return `${name} names Switchboard's own tickets; choose another name.`;
     }
 
@@ -400,10 +387,10 @@ export class EditorState {
 /** Sorts as .NET's ordinal comparison does, by UTF-16 code unit. */
 export const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-/** A playbook entry of settings.json's `playbooks` object. */
-export interface PlaybookFields {
+/** A task playbook entry of settings.json's `playbooks` object. */
+export interface TaskPlaybookFields {
+  kind: 'task';
   description: string;
-  kind: string;
   autoStart: boolean;
   requiresWorktree: boolean;
   permissionMode: string | null;
@@ -411,14 +398,31 @@ export interface PlaybookFields {
   workdir: string;
   reports: string[];
   approvalSends: boolean;
-  rates: boolean;
   returnOf: string[];
   template: string;
   provider: string | null;
   focus: string | null;
 }
 
-export const EMPTY_PLAYBOOK: PlaybookFields = { description: '', kind: 'task', autoStart: false, requiresWorktree: false, permissionMode: null, model: null, workdir: 'worktree', reports: [], approvalSends: false, rates: false, returnOf: [], template: '', provider: null, focus: null };
+/** A triage playbook entry: the classifier's instructions, which the server reads without the task keys. */
+export interface TriagePlaybookFields {
+  kind: 'triage';
+  description: string;
+  rates: boolean;
+  template: string;
+}
+
+/** A playbook whose `kind`, `written`, the server does not know: its page shows the fields every playbook has, so the kind can be fixed. */
+export interface UnknownKindPlaybookFields {
+  kind: 'unknown';
+  written: string;
+  description: string;
+  template: string;
+}
+
+export type PlaybookFields = TaskPlaybookFields | TriagePlaybookFields | UnknownKindPlaybookFields;
+
+export const EMPTY_PLAYBOOK: TaskPlaybookFields = { description: '', kind: 'task', autoStart: false, requiresWorktree: false, permissionMode: null, model: null, workdir: 'worktree', reports: [], approvalSends: false, returnOf: [], template: '', provider: null, focus: null };
 
 /** The New playbook page's namespace, name and playbook, and whether Create was pressed. */
 export interface NewPlaybook {
@@ -446,8 +450,16 @@ export const APPROVAL_SENDS_HELP = 'Approve posts or pushes the session’s work
 export const RATES_HELP = 'Triage stores immediacy and severity, which these instructions must define. When off, it stores neither.';
 export const REPO_ROOT_HELP = 'The session always runs in the source’s repo root. When off, it runs in the ticket’s worktree, else the repo root.';
 
-/** Every field with its value, in one order, for reading one by key and comparing playbooks. */
+/** Every field of its kind with its value, in one order, for reading one by key and comparing playbooks. */
 export function playbookJson(playbook: PlaybookFields): JsonObject {
+  if (playbook.kind === 'triage') {
+    return { description: playbook.description, kind: playbook.kind, rates: playbook.rates, template: playbook.template };
+  }
+
+  if (playbook.kind === 'unknown') {
+    return { description: playbook.description, kind: playbook.written, template: playbook.template };
+  }
+
   return {
     description: playbook.description,
     kind: playbook.kind,
@@ -458,7 +470,6 @@ export function playbookJson(playbook: PlaybookFields): JsonObject {
     workdir: playbook.workdir,
     reports: [...playbook.reports],
     approvalSends: playbook.approvalSends,
-    rates: playbook.rates,
     returnOf: [...playbook.returnOf],
     focus: playbook.focus,
     provider: playbook.provider,
@@ -471,20 +482,15 @@ export const samePlaybook = (a: PlaybookFields, b: PlaybookFields | null): boole
 
 /** The entry the page writes: defaults left out, except `autoStart` and `requiresWorktree` on a task playbook, in `PLAYBOOK_KEYS` order. */
 export function playbookEntry(playbook: PlaybookFields): JsonObject {
-  const task = playbook.kind === 'task';
-  const entry: JsonObject = { description: playbook.description };
-
-  if (!task) {
-    entry['kind'] = playbook.kind;
+  if (playbook.kind === 'triage') {
+    return { description: playbook.description, kind: playbook.kind, ...(playbook.rates ? { rates: true } : {}), template: playbook.template };
   }
 
-  if (task || playbook.autoStart) {
-    entry['autoStart'] = playbook.autoStart;
+  if (playbook.kind === 'unknown') {
+    return playbookJson(playbook);
   }
 
-  if (task || playbook.requiresWorktree) {
-    entry['requiresWorktree'] = playbook.requiresWorktree;
-  }
+  const entry: JsonObject = { description: playbook.description, autoStart: playbook.autoStart, requiresWorktree: playbook.requiresWorktree };
 
   if (playbook.workdir !== 'worktree') {
     entry['workdir'] = playbook.workdir;
@@ -506,10 +512,6 @@ export function playbookEntry(playbook: PlaybookFields): JsonObject {
     entry['focus'] = playbook.focus;
   }
 
-  if (playbook.rates) {
-    entry['rates'] = true;
-  }
-
   if (playbook.provider !== null) {
     entry['provider'] = playbook.provider;
   }
@@ -526,8 +528,26 @@ export function playbookEntry(playbook: PlaybookFields): JsonObject {
   return entry;
 }
 
-/** A playbook with one field changed from its input. */
+/** A playbook with one field changed from its input; a field of the other kind changes nothing. */
 export function applyPlaybookField(playbook: PlaybookFields, key: string, input: string, checked = false): PlaybookFields {
+  switch (key) {
+    case 'description':
+      return { ...playbook, description: input };
+    case 'template':
+      return { ...playbook, template: input };
+    case 'kind':
+      // A playbook of the other kind keeps its description and prompt; the server reads none of the old kind's keys.
+      return input === playbook.kind ? playbook : input === 'triage' ? { kind: 'triage', description: playbook.description, rates: false, template: playbook.template } : { ...EMPTY_PLAYBOOK, description: playbook.description, template: playbook.template };
+  }
+
+  if (playbook.kind === 'triage') {
+    return key === 'rates' ? { ...playbook, rates: checked } : playbook;
+  }
+
+  if (playbook.kind === 'unknown') {
+    return playbook;
+  }
+
   if (key.startsWith('reports.') && REPORT_KINDS.includes(key.slice('reports.'.length))) {
     const kind = key.slice('reports.'.length);
     const listed = [...playbook.reports.filter((report) => report !== kind), ...(checked ? [kind] : [])];
@@ -546,8 +566,6 @@ export function applyPlaybookField(playbook: PlaybookFields, key: string, input:
       return { ...playbook, requiresWorktree: checked };
     case 'approvalSends':
       return { ...playbook, approvalSends: checked };
-    case 'rates':
-      return { ...playbook, rates: checked };
     case 'provider':
       return { ...playbook, provider: orNull(input) };
     case 'focus':
@@ -558,15 +576,8 @@ export function applyPlaybookField(playbook: PlaybookFields, key: string, input:
       return { ...playbook, model: orNull(input) };
     case 'returnOf':
       return { ...playbook, returnOf: [...new Set(input.split(/[\n,]/).map((line) => line.trim()).filter((line) => line !== ''))] };
-    case 'kind':
-      // The server accepts reports only on a task playbook and rates only on a triage one, so the draft drops the other kind's keys.
-      return input === 'triage' ? { ...playbook, kind: 'triage', reports: [], approvalSends: false, returnOf: [], focus: null } : { ...playbook, kind: 'task', rates: false };
     case 'workdir':
       return { ...playbook, workdir: input === 'repoRoot' ? 'repoRoot' : 'worktree' };
-    case 'description':
-      return { ...playbook, description: input };
-    case 'template':
-      return { ...playbook, template: input };
     default:
       return playbook;
   }
@@ -612,18 +623,18 @@ export function tableColumns(playbooks: readonly PlaybookFields[]): TableColumn[
   return columns;
 }
 
-/** A playbook field's value; a `reports.<kind>` field is whether the playbook lists that report. */
+/** A playbook field's value; a `reports.<kind>` field is whether a task playbook lists that report. */
 export function playbookFieldValue(playbook: PlaybookFields, path: string): Json | undefined {
-  return path.startsWith('reports.') ? playbook.reports.includes(path.slice('reports.'.length)) : playbookJson(playbook)[path];
+  return path.startsWith('reports.') ? playbook.kind === 'task' && playbook.reports.includes(path.slice('reports.'.length)) : playbookJson(playbook)[path];
 }
 
 /** A playbook's checkbox in a table column, or null when the column does not apply to its kind. Sends is enabled only with Approval. */
 export function tableCell(playbook: PlaybookFields, path: string): TableCell | null {
-  if (path === 'rates') {
-    return playbook.kind === 'triage' ? { checked: playbook.rates, enabled: true } : null;
+  if (playbook.kind === 'triage') {
+    return path === 'rates' ? { checked: playbook.rates, enabled: true } : null;
   }
 
-  if (playbook.kind === 'triage') {
+  if (playbook.kind === 'unknown' || path === 'rates') {
     return null;
   }
 
@@ -646,8 +657,8 @@ export const applyPlaybookCell = (playbook: PlaybookFields, path: string, checke
 export const PLAYBOOK_KEYS = ['description', 'kind', 'autoStart', 'requiresWorktree', 'workdir', 'reports', 'approvalSends', 'returnOf', 'focus', 'rates', 'provider', 'permissionMode', 'model', 'template'];
 
 /**
- * An entry's fields, or null and why it cannot be read: it is not an object, has a key the server does not know, or a key has the wrong JSON type.
- * Absent and null keys take their defaults.
+ * An entry's fields, or null and why it cannot be read: it is not an object, has a key the server does not know, or a key has the wrong JSON
+ * type. Absent and null keys take their defaults; a triage playbook's task keys, which the server ignores, are left out.
  */
 export function readPlaybook(node: Json | undefined): { fields: PlaybookFields | null; error: string | null } {
   if (!isObject(node)) {
@@ -703,9 +714,10 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
     error ??= `${key} must be a list of strings.`;
     return [];
   };
-  const fields: PlaybookFields = {
+  const kind = textOf('kind') ?? 'task';
+  const task: TaskPlaybookFields = {
+    kind: 'task',
     description: textOf('description') ?? '',
-    kind: textOf('kind') ?? 'task',
     autoStart: flag('autoStart'),
     requiresWorktree: flag('requiresWorktree'),
     permissionMode: textOf('permissionMode'),
@@ -713,31 +725,20 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
     workdir: textOf('workdir') ?? 'worktree',
     reports: list('reports'),
     approvalSends: flag('approvalSends'),
-    rates: flag('rates'),
     returnOf: list('returnOf'),
     template: textOf('template') ?? '',
     provider: textOf('provider'),
     focus: textOf('focus'),
   };
+  const rates = flag('rates');
 
-  return error === null ? { fields, error: null } : { fields: null, error };
+  const base = { description: task.description, template: task.template };
+
+  return error !== null ? { fields: null, error } : { fields: kind === 'task' ? task : kind === 'triage' ? { kind, ...base, rates } : { kind: 'unknown', written: kind, ...base }, error: null };
 }
 
 /** A playbook page's fields; what shows depends on its kind, its reports and its agent. */
 export function playbookFields(state: EditorState, playbook: PlaybookFields): Field[] {
-  const setting = (path: string): string | null => {
-    const value = getAt(state.value ?? undefined, path);
-
-    return typeof value === 'string' && value !== '' ? value : null;
-  };
-  const fallback = setting('sessions.provider') ?? defaultProvider(state) ?? '';
-  const runs = playbook.provider ?? fallback;
-  // The agent's own settings give the mode and model a playbook that sets none runs with; an agent the server does not offer has none.
-  const declared = state.config.providerSettings[runs];
-  const modeField = declared?.fields.find((entry) => entry.key === declared.launch.permissionMode);
-  const mode = (declared === undefined ? null : setting(`sessions.${declared.launch.permissionMode}`)) ?? (typeof modeField?.default === 'string' ? modeField.default : '');
-  const model = declared === undefined ? null : setting(`sessions.${declared.launch.model}`);
-  const modes = declared?.permissionModes ?? [];
   const fields: Field[] = [
     { path: 'description', label: 'Description', kind: 'text', help: 'Tells triage when to choose this playbook. One line.' },
     {
@@ -754,70 +755,85 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
 
   if (playbook.kind === 'triage') {
     fields.push({ path: 'rates', label: 'Rates importance', kind: 'boolean', help: RATES_HELP });
+    fields.push({ path: 'template', label: 'Classifier instructions', kind: 'prompt', help: 'The classifier’s system prompt. {{playbooks}} inserts the task playbooks as “- name: description” lines; without it, triage appends them.' });
+    return fields;
   }
 
-  if (playbook.kind === 'task') {
-    // Each on/off setting is a switch row with its description, as on every other page.
-    fields.push({ path: 'autoStart', label: 'Start automatically', kind: 'boolean', help: AUTO_START_HELP });
-    fields.push({ path: 'requiresWorktree', label: 'Needs a worktree', kind: 'boolean', help: REQUIRES_WORKTREE_HELP });
-    fields.push(...REPORT_FIELDS.map((report): Field => ({ path: `reports.${report.kind}`, label: report.label, kind: 'boolean', help: report.help })));
+  const prompt: Field = {
+    path: 'template',
+    label: 'Prompt',
+    kind: 'prompt',
+    help: `Variables: ${state.config.templateVariables.map((name) => `{{${name}}}`).join(' ')}. Switchboard adds the commands for the checked reports, with stage and link.`,
+  };
 
-    if (playbook.reports.includes('approval')) {
-      fields.push({ path: 'approvalSends', label: 'Approve sends the work', kind: 'boolean', help: APPROVAL_SENDS_HELP });
-    }
+  if (playbook.kind === 'unknown') {
+    return [...fields, prompt];
+  }
 
-    fields.push({
-      path: 'workdir',
-      label: 'Working directory',
-      kind: 'select',
-      help: '',
-      options: [
-        { value: 'worktree', label: 'The ticket’s worktree, else the repo root' },
-        { value: 'repoRoot', label: 'Always the source’s repo root' },
-      ],
-    });
-    fields.push({
-      path: 'provider',
-      label: 'Agent',
-      kind: 'select',
-      help: 'The agent this playbook’s sessions run in.',
-      options: withCurrent([{ value: '', label: `From Sessions: ${providerName(state, fallback)}` }, ...state.config.providers.map((entry) => ({ value: entry, label: providerName(state, entry) }))], playbook.provider ?? undefined),
-    });
-    fields.push({
-      path: 'permissionMode',
-      label: 'Permission mode',
-      kind: 'select',
-      help: modeField?.help ?? '',
-      options: withCurrent([{ value: '', label: `From Sessions: ${mode}` }, ...modes.map((entry) => ({ value: entry, label: entry }))], playbook.permissionMode ?? undefined),
-    });
-    fields.push({ path: 'model', label: 'Model', kind: 'text', help: '', hint: `From Sessions: ${model ?? `${providerName(state, runs)}’s default`}` });
-    fields.push({ path: 'returnOf', label: 'Return of', kind: 'list', help: RETURN_OF_HELP });
-    fields.push({
-      path: 'focus',
-      label: 'Focus page',
-      kind: 'select',
-      help: FOCUS_HELP,
-      options: withCurrent(
-        [
-          { value: '', label: 'Any page' },
-          { value: 'ticket', label: 'The ticket' },
-          { value: 'pr', label: 'The pull request' },
-        ],
-        playbook.focus ?? undefined,
-      ),
-    });
+  const setting = (path: string): string | null => {
+    const value = getAt(state.value ?? undefined, path);
+
+    return typeof value === 'string' && value !== '' ? value : null;
+  };
+  const fallback = setting('sessions.provider') ?? defaultProvider(state) ?? '';
+  const runs = playbook.provider ?? fallback;
+  // The agent's own settings give the mode and model a playbook that sets none runs with; an agent the server does not offer has none.
+  const declared = state.config.providerSettings[runs];
+  const modeField = declared?.fields.find((entry) => entry.key === declared.launch.permissionMode);
+  const mode = (declared === undefined ? null : setting(`sessions.${declared.launch.permissionMode}`)) ?? (typeof modeField?.default === 'string' ? modeField.default : '');
+  const model = declared === undefined ? null : setting(`sessions.${declared.launch.model}`);
+  const modes = declared?.permissionModes ?? [];
+
+  // Each on/off setting is a switch row with its description, as on every other page.
+  fields.push({ path: 'autoStart', label: 'Start automatically', kind: 'boolean', help: AUTO_START_HELP });
+  fields.push({ path: 'requiresWorktree', label: 'Needs a worktree', kind: 'boolean', help: REQUIRES_WORKTREE_HELP });
+  fields.push(...REPORT_FIELDS.map((report): Field => ({ path: `reports.${report.kind}`, label: report.label, kind: 'boolean', help: report.help })));
+
+  if (playbook.reports.includes('approval')) {
+    fields.push({ path: 'approvalSends', label: 'Approve sends the work', kind: 'boolean', help: APPROVAL_SENDS_HELP });
   }
 
   fields.push({
-    path: 'template',
-    label: playbook.kind === 'triage' ? 'Classifier instructions' : 'Prompt',
-    kind: 'prompt',
-    help:
-      playbook.kind === 'triage'
-        ? 'The classifier’s system prompt. {{playbooks}} inserts the task playbooks as “- name: description” lines; without it, triage appends them.'
-        : `Variables: ${state.config.templateVariables.map((name) => `{{${name}}}`).join(' ')}. Switchboard adds the commands for the checked reports, with stage and link.`,
+    path: 'workdir',
+    label: 'Working directory',
+    kind: 'select',
+    help: '',
+    options: [
+      { value: 'worktree', label: 'The ticket’s worktree, else the repo root' },
+      { value: 'repoRoot', label: 'Always the source’s repo root' },
+    ],
   });
-
+  fields.push({
+    path: 'provider',
+    label: 'Agent',
+    kind: 'select',
+    help: 'The agent this playbook’s sessions run in.',
+    options: withCurrent([{ value: '', label: `From Sessions: ${providerName(state, fallback)}` }, ...state.config.providers.map((entry) => ({ value: entry, label: providerName(state, entry) }))], playbook.provider ?? undefined),
+  });
+  fields.push({
+    path: 'permissionMode',
+    label: 'Permission mode',
+    kind: 'select',
+    help: modeField?.help ?? '',
+    options: withCurrent([{ value: '', label: `From Sessions: ${mode}` }, ...modes.map((entry) => ({ value: entry, label: entry }))], playbook.permissionMode ?? undefined),
+  });
+  fields.push({ path: 'model', label: 'Model', kind: 'text', help: '', hint: `From Sessions: ${model ?? `${providerName(state, runs)}’s default`}` });
+  fields.push({ path: 'returnOf', label: 'Return of', kind: 'list', help: RETURN_OF_HELP });
+  fields.push({
+    path: 'focus',
+    label: 'Focus page',
+    kind: 'select',
+    help: FOCUS_HELP,
+    options: withCurrent(
+      [
+        { value: '', label: 'Any page' },
+        { value: 'ticket', label: 'The ticket' },
+        { value: 'pr', label: 'The pull request' },
+      ],
+      playbook.focus ?? undefined,
+    ),
+  });
+  fields.push(prompt);
   return fields;
 }
 
@@ -989,28 +1005,256 @@ export function scheduleFields(state: EditorState, name: string): Section[] {
   return [{ heading: 'Schedule', fields }];
 }
 
-/** The sections of a settings page, by its name; none for a page this file does not know. */
+/**
+ * A settings page, or a list of pages such as Sources, in the navigation's order (PRD R54). A list's pages are its entries' pages, such as
+ * `source:<name>`, and its New pages.
+ */
+interface SettingsPage {
+  category: 'Work' | 'App';
+  /** Its page, or a list's navigation group. */
+  key: string;
+  /** Whether it shows `page`. */
+  holds(page: string): boolean;
+  /** Its navigation entry: an item, or a list's group. */
+  entry(state: EditorState): NavEntry;
+  /** The pages it offers whose fields show settings errors; none for the playbooks, whose pages place their own. */
+  pages?(state: EditorState): string[];
+  view(state: EditorState, page: string): PageView;
+  /** A page's settings sections; none for a page that edits no setting by path, such as a playbook's. */
+  sections?(state: EditorState, page: string): Section[];
+  /**
+   * The parts of settings.json a page edits, by which the navigation marks it unsaved, where they are not its fields' keys: a source's or
+   * schedule's whole entry, keys the page has no field for included. Its fields' keys otherwise, since pages such as Sessions and Advanced
+   * share the `sessions` object.
+   */
+  paths?(state: EditorState, page: string): string[];
+  /** Whether a page has unsaved changes, and errors, where its paths and fields do not say, as for a namespace's playbooks. */
+  dirty?(state: EditorState, page: string): boolean;
+  errors?(state: EditorState, page: string): boolean;
+  /** The sections of settings.json whose errors on no field, such as `web` holding no object, show on its page. */
+  owns?: readonly string[];
+  /** Create on its New page: the draft with the new entry and the page to open, or null when the name is refused, which then shows why. */
+  create?(state: EditorState, value: JsonObject): { value: JsonObject; page: string } | null;
+  /** Its New page's name, kind or namespace as typed. */
+  name?(state: EditorState, part: NamePart, text: string): void;
+}
+
+export type NamePart = 'name' | 'kind' | 'namespace';
+
+/** A page of no list: its fields, under its title and the line saying what it is for. */
+function fixedPage(category: SettingsPage['category'], key: string, title: string, lede: string, sections: (state: EditorState) => Section[], owns: readonly string[] = []): SettingsPage {
+  return {
+    category,
+    key,
+    owns,
+    holds: (page) => page === key,
+    entry: (state) => item(state, key, title),
+    pages: () => [key],
+    view: (state) => settingsPage(state, title, sections(state), [], [], lede),
+    sections: (state) => sections(state),
+  };
+}
+
+/** The name after `prefix` in a page such as `source:github`, or null for another page. */
+const named = (page: string, prefix: string): string | null => (page.startsWith(prefix) ? page.slice(prefix.length) : null);
+
+const SESSIONS = fixedPage('Work', SESSIONS_PAGE, 'Sessions', 'How playbook and ad-hoc sessions run. A playbook can set its own agent, model and permission mode.', (state) => sessionsFields(state), ['sessions']);
+
+const SOURCES: SettingsPage = {
+  category: 'Work',
+  key: 'sources',
+  holds: (page) => page === 'new-source' || named(page, 'source:') !== null,
+  entry: (state) => {
+    const sources = state.sourceNames;
+    const entries: NavEntry[] = sources.map((name) => item(state, `source:${name}`, sourceTitle(state, name), state.config.enabled[name] === true ? undefined : 'Off'));
+
+    for (const kind of state.config.sourceKinds.filter((entry) => !sources.includes(entry))) {
+      entries.push({ kind: 'add', key: `add-source:${kind}`, label: `New ${sourceLabel(kind, state.config)} source`, addSource: kind, current: false, dirty: false, errors: false });
+    }
+
+    entries.push(add(state, 'New source', 'new-source'));
+    return group(state, 'sources', 'Sources', entries, undefined, 'sources');
+  },
+  pages: (state) => state.sourceNames.map((name) => `source:${name}`),
+  view: (state, page) => {
+    const name = named(page, 'source:');
+
+    if (name !== null) {
+      const kind = sourceKind(state.value, name);
+      const notes = state.config.sourceKinds.includes(kind) ? [] : [`Switchboard has no source kind ${kind}.`];
+
+      return settingsPage(state, sourceTitle(state, name), sourceFields(state, name), [{ command: 'remove-source', label: 'Remove source', argument: name, danger: true }], notes);
+    }
+
+    const { name: typed, touched } = state.newSource;
+
+    return {
+      ...newPage('New source'),
+      newName: {
+        label: 'Name',
+        help: "Lowercase letters, digits and hyphens. It names the source's tickets, such as widgets-dashboard 63. Create adds the source to settings.json when you save.",
+        placeholder: 'widgets-dashboard',
+        name: typed,
+        error: typed === '' && !touched ? null : state.newSourceError,
+        kinds: state.config.sourceKinds.map((kind) => ({ value: kind, label: sourceLabel(kind, state.config) })),
+        kind: state.newSourceKind,
+      },
+    };
+  },
+  sections: (state, page) => {
+    const name = named(page, 'source:');
+
+    return name === null ? [] : sourceFields(state, name);
+  },
+  paths: (_state, page) => {
+    const name = named(page, 'source:');
+
+    return name === null ? [] : [`sources.${name}`];
+  },
+  create: (state, value) => {
+    if (state.newSourceError !== null) {
+      state.newSource = { ...state.newSource, touched: true };
+      return null;
+    }
+
+    const name = state.newSource.name.trim();
+    const kind = state.newSourceKind;
+
+    state.newSource = { name: '', kind: '', touched: false };
+    return { value: setAt(value, `sources.${name}`, kind === name ? {} : { kind }), page: `source:${name}` };
+  },
+  name: (state, part, text) => {
+    state.newSource = { ...state.newSource, [part === 'kind' ? 'kind' : 'name']: text };
+  },
+};
+
+const PLAYBOOKS: SettingsPage = {
+  category: 'Work',
+  key: 'playbooks',
+  holds: (page) => page === 'new-playbook' || named(page, 'playbook:') !== null || named(page, 'namespace:') !== null,
+  entry: (state) => {
+    const entries: NavEntry[] = state.namespaces.map((space) =>
+      group(
+        state,
+        `namespace:${space}`,
+        space,
+        state.namespacePlaybooks(space).map((name) => item(state, `playbook:${name}`, name.includes(':') ? name.slice(name.indexOf(':') + 1) : name)),
+        { page: `namespace:${space}`, label: `All ${space} playbooks` },
+      ),
+    );
+
+    entries.push(add(state, 'New playbook', 'new-playbook'));
+    return group(state, 'playbooks', 'Playbooks', entries, undefined, 'playbooks');
+  },
+  view: (state, page) => {
+    const space = named(page, 'namespace:');
+
+    if (space !== null) {
+      return namespacePage(state, space);
+    }
+
+    const name = named(page, 'playbook:');
+
+    return name === null ? newPlaybookPage(state) : playbookPage(state, name);
+  },
+  dirty: (state, page) => {
+    const space = named(page, 'namespace:');
+    const name = named(page, 'playbook:');
+
+    return space !== null ? state.namespacePlaybooks(space).some((one) => state.playbookDirty(one)) : name !== null && state.playbookDirty(name);
+  },
+  errors: (state, page) => {
+    const space = named(page, 'namespace:');
+    const name = named(page, 'playbook:');
+    const erred = (one: string): boolean => state.playbookErrors(one).length > 0 || (state.hasPlaybook(one) && state.playbookValue(one) === null);
+
+    return space !== null ? state.namespacePlaybooks(space).some(erred) : name !== null && erred(name);
+  },
+  create: (state, value) => {
+    if (state.newNameError !== null) {
+      state.newPlaybook = { ...state.newPlaybook, touched: true };
+      return null;
+    }
+
+    const name = newPlaybookName(state.newPlaybook);
+    const entry = playbookEntry(state.newPlaybook.playbook);
+
+    state.newPlaybook = emptyNewPlaybook();
+    return { value: withPlaybook(value, name, entry), page: `playbook:${name}` };
+  },
+  name: (state, part, text) => {
+    state.newPlaybook = { ...state.newPlaybook, [part === 'namespace' ? 'namespace' : 'name']: text };
+  },
+};
+
+const SCHEDULES: SettingsPage = {
+  category: 'Work',
+  key: 'schedules',
+  holds: (page) => page === 'new-schedule' || named(page, 'schedule:') !== null,
+  entry: (state) => group(state, 'schedules', 'Schedules', [...state.scheduleNames.map((name) => item(state, `schedule:${name}`, name)), add(state, 'New schedule', 'new-schedule')], undefined, 'schedules'),
+  pages: (state) => state.scheduleNames.map((name) => `schedule:${name}`),
+  view: (state, page) => {
+    const name = named(page, 'schedule:');
+
+    if (name !== null) {
+      return state.scheduleNames.includes(name)
+        ? settingsPage(state, name, scheduleFields(state, name), [{ command: 'remove-schedule', label: 'Remove schedule', argument: name, danger: true }], [])
+        : { title: name, lede: null, buttons: [], notes: [], errors: [], message: 'This schedule no longer exists.', sections: [] };
+    }
+
+    const { name: typed, touched } = state.newSchedule;
+
+    return { ...newPage('New schedule'), newName: { label: 'Name', help: 'Lowercase letters, digits and hyphens. Create adds the schedule to settings.json when you save.', placeholder: 'cleanup-worktrees', name: typed, error: typed === '' && !touched ? null : state.newScheduleError } };
+  },
+  sections: (state, page) => {
+    const name = named(page, 'schedule:');
+
+    return name === null ? [] : scheduleFields(state, name);
+  },
+  paths: (_state, page) => {
+    const name = named(page, 'schedule:');
+
+    return name === null ? [] : [`schedules.${name}`];
+  },
+  create: (state, value) => {
+    if (state.newScheduleError !== null) {
+      state.newSchedule = { ...state.newSchedule, touched: true };
+      return null;
+    }
+
+    const name = state.newSchedule.name.trim();
+
+    state.newSchedule = { name: '', touched: false };
+    return { value: setAt(value, `schedules.${name}`, {}), page: `schedule:${name}` };
+  },
+  name: (state, _part, text) => {
+    state.newSchedule = { ...state.newSchedule, name: text };
+  },
+};
+
+/** The settings pages, in the navigation's order. */
+const SETTINGS_PAGES: readonly SettingsPage[] = [
+  SESSIONS,
+  fixedPage('Work', 'triage', 'Triage', 'How Switchboard chooses a playbook for each new ticket.', () => triageFields(), ['triage']),
+  SOURCES,
+  PLAYBOOKS,
+  SCHEDULES,
+  fixedPage('App', 'display', 'Alerts and display', 'How the pages tell you that work needs you, and how they show conversations and diffs.', () => displayFields(), ['alerts', 'voice']),
+  fixedPage('App', 'devices', 'Devices', 'Phones and other computers that open this page through your tailnet.', () => devicesFields()),
+  fixedPage('App', 'advanced', 'Advanced', 'Experiments, the programs Switchboard runs, and where settings.json is.', (state) => advancedFields(state), ['web']),
+];
+
+/** The settings page that shows `page`, or null for a page Settings does not know. */
+const pageOf = (page: string): SettingsPage | null => SETTINGS_PAGES.find((entry) => entry.holds(page)) ?? null;
+
+/** The sections of a settings page, by its name; none for a page that edits no setting by path. */
 export function pageSections(state: EditorState, page: string): Section[] {
-  const fixed = PAGES[page];
-
-  if (fixed !== undefined) {
-    return fixed.sections(state);
-  }
-
-  if (page.startsWith('source:')) {
-    return sourceFields(state, page.slice('source:'.length));
-  }
-
-  if (page.startsWith('schedule:')) {
-    return scheduleFields(state, page.slice('schedule:'.length));
-  }
-
-  return [];
+  return pageOf(page)?.sections?.(state, page) ?? [];
 }
 
 /** The settings pages the navigation offers, each of which owns the errors that name its fields. */
 export function settingsPages(state: EditorState): string[] {
-  return [...Object.keys(PAGES), ...state.sourceNames.map((name) => `source:${name}`), ...state.scheduleNames.map((name) => `schedule:${name}`)];
+  return SETTINGS_PAGES.flatMap((entry) => entry.pages?.(state) ?? []);
 }
 
 /** Every settings field path, with the page that shows it. */
@@ -1029,9 +1273,6 @@ export function errorField(issue: Issue, paths: readonly string[]): string | nul
   return paths.find((path) => path === issue.path || (entry && path.startsWith(`${issue.path}.`))) ?? null;
 }
 
-/** The page that shows each section of settings.json whose settings are on one page, for an issue on no field, such as `web` holding no object. */
-const SECTION_PAGES: Readonly<Record<string, string>> = { sessions: SESSIONS_PAGE, triage: 'triage', alerts: 'display', voice: 'display', web: 'advanced' };
-
 /** The page that holds each error's field; an error with no field, or whose page the navigation does not offer, maps to null and shows on every page. */
 export function errorPages(state: EditorState): Map<Issue, string | null> {
   const entries = settingsPaths(state);
@@ -1041,8 +1282,9 @@ export function errorPages(state: EditorState): Map<Issue, string | null> {
 
   for (const issue of state.settingsErrors) {
     const path = errorField(issue, paths);
+    const section = issue.path.split('.')[0]!;
     // An error on no field, such as the voice section holding no object, shows on its section's page.
-    const page = path !== null ? (entries.find((entry) => entry.path === path)?.page ?? null) : (SECTION_PAGES[issue.path.split('.')[0]!] ?? null);
+    const page = path !== null ? (entries.find((entry) => entry.path === path)?.page ?? null) : (SETTINGS_PAGES.find((entry) => entry.owns?.includes(section) === true)?.key ?? null);
 
     pages.set(issue, page !== null && offered.has(page) ? page : null);
   }
@@ -1050,25 +1292,18 @@ export function errorPages(state: EditorState): Map<Issue, string | null> {
   return pages;
 }
 
-/**
- * The parts of settings.json a page edits, by which the navigation marks it unsaved: a source's or schedule's whole entry, keys the page has
- * no field for included, and otherwise each of its fields' keys, since pages such as Sessions and Advanced share the `sessions` object.
- */
+/** The parts of settings.json a page edits, by which the navigation marks it unsaved. */
 export function pagePaths(state: EditorState, page: string): string[] {
-  return page.startsWith('source:') ? [`sources.${page.slice('source:'.length)}`] : page.startsWith('schedule:') ? [`schedules.${page.slice('schedule:'.length)}`] : PAGES[page] === undefined ? [] : pageSections(state, page).flatMap((section) => section.fields.map((field) => field.path));
+  const owner = pageOf(page);
+
+  return owner?.paths?.(state, page) ?? pageSections(state, page).flatMap((section) => section.fields.map((field) => field.path));
 }
 
 export function pageDirty(state: EditorState, page: string): boolean {
-  if (page.startsWith('namespace:')) {
-    return state.namespacePlaybooks(page.slice('namespace:'.length)).some((name) => state.playbookDirty(name));
-  }
+  const owner = pageOf(page);
 
-  if (page.startsWith('playbook:')) {
-    return state.playbookDirty(page.slice('playbook:'.length));
-  }
-
-  if (state.draft === null) {
-    return false;
+  if (owner?.dirty !== undefined) {
+    return owner.dirty(state, page);
   }
 
   // Text typed on a New page before Create is not a change to the file.
@@ -1076,17 +1311,33 @@ export function pageDirty(state: EditorState, page: string): boolean {
 }
 
 export function pageHasErrors(state: EditorState, page: string): boolean {
-  if (page.startsWith('namespace:')) {
-    return state.namespacePlaybooks(page.slice('namespace:'.length)).some((name) => pageHasErrors(state, `playbook:${name}`));
+  const owner = pageOf(page);
+
+  return owner?.errors !== undefined ? owner.errors(state, page) : [...errorPages(state).values()].includes(page);
+}
+
+/** Create on the New page shown: the draft with the new entry and its page, or null when the name is refused, which the page then shows. */
+export function createEntry(state: EditorState, value: JsonObject): { value: JsonObject; page: string } | null {
+  return pageOf(state.page)?.create?.(state, value) ?? null;
+}
+
+/** The New page's name, kind or namespace as typed. */
+export function typeNewName(state: EditorState, part: NamePart, text: string): void {
+  pageOf(state.page)?.name?.(state, part, text);
+}
+
+/** A copy of `root` with a playbook entry set, or removed when `entry` is undefined; an edited entry keeps its place. */
+export function withPlaybook(root: JsonObject, name: string, entry: Json | undefined): JsonObject {
+  const copy = clone(root);
+  const playbooks: JsonObject = isObject(copy['playbooks']) ? copy['playbooks'] : (copy['playbooks'] = {});
+
+  if (entry === undefined) {
+    delete playbooks[name];
+  } else {
+    playbooks[name] = clone(entry);
   }
 
-  if (page.startsWith('playbook:')) {
-    const name = page.slice('playbook:'.length);
-
-    return state.playbookErrors(name).length > 0 || (state.hasPlaybook(name) && state.playbookValue(name) === null);
-  }
-
-  return [...errorPages(state).values()].includes(page);
+  return copy;
 }
 
 /**
@@ -1144,40 +1395,7 @@ function group(state: EditorState, key: string, label: string, children: NavEntr
 
 /** The navigation, in the order a ticket takes: its source, its playbook, the schedules that start playbooks; then the app's own pages. */
 export function nav(state: EditorState): NavCategory[] {
-  const sources = state.sourceNames;
-  const sourceEntries: NavEntry[] = sources.map((name) => item(state, `source:${name}`, sourceTitle(state, name), state.config.enabled[name] === true ? undefined : 'Off'));
-
-  for (const kind of state.config.sourceKinds.filter((entry) => !sources.includes(entry))) {
-    sourceEntries.push({ kind: 'add', key: `add-source:${kind}`, label: `New ${sourceLabel(kind, state.config)} source`, addSource: kind, current: false, dirty: false, errors: false });
-  }
-
-  sourceEntries.push(add(state, 'New source', 'new-source'));
-
-  const playbookEntries: NavEntry[] = state.namespaces.map((space) =>
-    group(
-      state,
-      `namespace:${space}`,
-      space,
-      state.namespacePlaybooks(space).map((name) => item(state, `playbook:${name}`, name.includes(':') ? name.slice(name.indexOf(':') + 1) : name)),
-      { page: `namespace:${space}`, label: `All ${space} playbooks` },
-    ),
-  );
-
-  playbookEntries.push(add(state, 'New playbook', 'new-playbook'));
-
-  return [
-    {
-      label: 'Work',
-      entries: [
-        item(state, 'sessions', 'Sessions'),
-        item(state, 'triage', 'Triage'),
-        group(state, 'sources', 'Sources', sourceEntries, undefined, 'sources'),
-        group(state, 'playbooks', 'Playbooks', playbookEntries, undefined, 'playbooks'),
-        group(state, 'schedules', 'Schedules', [...state.scheduleNames.map((name) => item(state, `schedule:${name}`, name)), add(state, 'New schedule', 'new-schedule')], undefined, 'schedules'),
-      ],
-    },
-    { label: 'App', entries: [item(state, 'display', 'Alerts and display'), item(state, 'devices', 'Devices'), item(state, 'advanced', 'Advanced')] },
-  ];
+  return (['Work', 'App'] as const).map((label) => ({ label, entries: SETTINGS_PAGES.filter((entry) => entry.category === label).map((entry) => entry.entry(state)) }));
 }
 
 /** The groups that hold `page`, outermost first, as a phone drills into them to reach it; a group with that page of its own included. */
@@ -1326,113 +1544,50 @@ export interface PageView {
 const FIX_BY_HAND = 'Fix the file in an editor; the page reads it again when it changes.';
 
 export function pageView(state: EditorState): PageView {
-  const page = state.page;
+  return (pageOf(state.page) ?? SESSIONS).view(state, state.page);
+}
 
-  if (page.startsWith('source:')) {
-    const name = page.slice('source:'.length);
-    const kind = sourceKind(state.value, name);
-    const notes = state.config.sourceKinds.includes(kind) ? [] : [`Switchboard has no source kind ${kind}.`];
+/** A New page's title and Create, before its name fields. */
+const newPage = (title: string): PageView => ({ title, lede: null, buttons: [{ command: 'create', label: 'Create', primary: true }], notes: [], errors: [], message: null, sections: [] });
 
-    return settingsPage(state, sourceTitle(state, name), sourceFields(state, name), [{ command: 'remove-source', label: 'Remove source', argument: name, danger: true }], notes);
+function newPlaybookPage(state: EditorState): PageView {
+  const draft = state.newPlaybook;
+  const { loose, sections } = playbookSections(state, draft.playbook, []);
+
+  return {
+    ...newPage('New playbook'),
+    errors: loose,
+    sections,
+    newName: {
+      label: 'Name',
+      help: 'Lowercase letters, digits and hyphens. Create adds the playbook to settings.json when you save.',
+      placeholder: 'develop',
+      name: draft.name,
+      namespace: draft.namespace,
+      namespaces: state.namespaces,
+      error: draft.namespace === '' && draft.name === '' && !draft.touched ? null : state.newNameError,
+    },
+  };
+}
+
+function playbookPage(state: EditorState, name: string): PageView {
+  const blank = { notes: [], sections: [] };
+
+  if (!state.hasPlaybook(name)) {
+    return { title: name, lede: null, buttons: [], errors: [], message: 'This playbook no longer exists.', ...blank };
   }
 
-  if (page === 'new-source') {
-    const { name, touched } = state.newSource;
+  const buttons: PageButton[] = [{ command: 'delete', label: 'Remove playbook', danger: true }];
+  const issues = state.playbookIssues(name);
+  const read = readPlaybook(state.playbookEntry(name));
 
-    return {
-      title: 'New source',
-      lede: null,
-      buttons: [{ command: 'create', label: 'Create', primary: true }],
-      notes: [],
-      errors: [],
-      message: null,
-      sections: [],
-      newName: {
-        label: 'Name',
-        help: "Lowercase letters, digits and hyphens. It names the source's tickets, such as widgets-dashboard 63. Create adds the source to settings.json when you save.",
-        placeholder: 'widgets-dashboard',
-        name,
-        error: name === '' && !touched ? null : state.newSourceError,
-        kinds: state.config.sourceKinds.map((kind) => ({ value: kind, label: sourceLabel(kind, state.config) })),
-        kind: state.newSourceKind,
-      },
-    };
+  if (read.fields === null) {
+    return { title: name, lede: null, buttons, errors: issues.length > 0 ? issues.map((issue) => issue.message) : [read.error!], message: FIX_ENTRY, ...blank };
   }
 
-  if (page.startsWith('namespace:')) {
-    return namespacePage(state, page.slice('namespace:'.length));
-  }
+  const { loose, sections } = playbookSections(state, read.fields, issues);
 
-  if (page.startsWith('schedule:')) {
-    const name = page.slice('schedule:'.length);
-
-    return state.scheduleNames.includes(name)
-      ? settingsPage(state, name, scheduleFields(state, name), [{ command: 'remove-schedule', label: 'Remove schedule', argument: name, danger: true }], [])
-      : { title: name, lede: null, buttons: [], notes: [], errors: [], message: 'This schedule no longer exists.', sections: [] };
-  }
-
-  if (page === 'new-schedule') {
-    const { name, touched } = state.newSchedule;
-
-    return {
-      title: 'New schedule',
-      lede: null,
-      buttons: [{ command: 'create', label: 'Create', primary: true }],
-      notes: [],
-      errors: [],
-      message: null,
-      sections: [],
-      newName: { label: 'Name', help: 'Lowercase letters, digits and hyphens. Create adds the schedule to settings.json when you save.', placeholder: 'cleanup-worktrees', name, error: name === '' && !touched ? null : state.newScheduleError },
-    };
-  }
-
-  if (page === 'new-playbook') {
-    const draft = state.newPlaybook;
-    const { loose, sections } = playbookSections(state, draft.playbook, []);
-
-    return {
-      title: 'New playbook',
-      lede: null,
-      buttons: [{ command: 'create', label: 'Create', primary: true }],
-      notes: [],
-      errors: loose,
-      message: null,
-      sections,
-      newName: {
-        label: 'Name',
-        help: 'Lowercase letters, digits and hyphens. Create adds the playbook to settings.json when you save.',
-        placeholder: 'develop',
-        name: draft.name,
-        namespace: draft.namespace,
-        namespaces: state.namespaces,
-        error: draft.namespace === '' && draft.name === '' && !draft.touched ? null : state.newNameError,
-      },
-    };
-  }
-
-  if (page.startsWith('playbook:')) {
-    const name = page.slice('playbook:'.length);
-    const blank = { notes: [], sections: [] };
-
-    if (!state.hasPlaybook(name)) {
-      return { title: name, lede: null, buttons: [], errors: [], message: 'This playbook no longer exists.', ...blank };
-    }
-
-    const buttons: PageButton[] = [{ command: 'delete', label: 'Remove playbook', danger: true }];
-    const issues = state.playbookIssues(name);
-    const read = readPlaybook(state.playbookEntry(name));
-
-    if (read.fields === null) {
-      return { title: name, lede: null, buttons, errors: issues.length > 0 ? issues.map((issue) => issue.message) : [read.error!], message: FIX_ENTRY, ...blank };
-    }
-
-    const { loose, sections } = playbookSections(state, read.fields, issues);
-
-    return { title: name, lede: null, buttons, notes: [], errors: loose, message: null, sections };
-  }
-
-  const fixed = PAGES[page] ?? PAGES[SESSIONS_PAGE]!;
-  return settingsPage(state, fixed.title, fixed.sections(state), [], [], fixed.lede);
+  return { title: name, lede: null, buttons, notes: [], errors: loose, message: null, sections };
 }
 
 const FIX_ENTRY = 'Fix this entry in settings.json in an editor, or delete it.';

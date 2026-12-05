@@ -173,7 +173,7 @@ describe('Settings playbooks (architecture.md § Web page)', () => {
     expect(host.querySelector('.settings-bar')).toBeNull();
   });
 
-  it("shows a triage playbook's few fields, and changing the kind to triage drops the task's reports", async () => {
+  it("shows a triage playbook's few fields, and changing the kind to triage keeps only the description and prompt", async () => {
     await open();
     entry('triage').click();
     await settle();
@@ -185,7 +185,53 @@ describe('Settings playbooks (architecture.md § Web page)', () => {
     await settle();
     pick('kind', 'triage');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(checked().playbooks['dev:build']).toEqual({ description: 'Build it', kind: 'triage', autoStart: true, template: 'Build {{ticket.title}}.' });
+    // The server ignores a triage playbook's task keys and warns of each, so the draft writes none.
+    expect(checked().playbooks['dev:build']).toEqual({ description: 'Build it', kind: 'triage', template: 'Build {{ticket.title}}.' });
+  });
+
+  it("drops a triage playbook's task keys when its page edits it, and changes a kind the server does not know with the Kind field", async () => {
+    answers['page-settings-read'] = {
+      status: 200,
+      body: config({ playbooks: { 'dev:sort': { description: 'Sort', kind: 'triage', autoStart: true, provider: 'codex', template: 'Classify.' }, 'dev:odd': { description: 'Odd', kind: 'other', template: 'Do.' } } }),
+    };
+    await open();
+    entry('sort').click();
+    await settle();
+    expect(texts('.settings-caption > :is(label, span):not(.settings-help)')).toEqual(['Description', 'Rates importance', 'Classifier instructions']);
+    control<HTMLInputElement>('rates').click();
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().playbooks['dev:sort']).toEqual({ description: 'Sort', kind: 'triage', rates: true, template: 'Classify.' });
+
+    entry('odd').click();
+    await settle();
+    host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
+    await settle();
+    // The Kind field shows the kind as written; the page draws only the fields every playbook has.
+    expect(control<HTMLSelectElement>('kind').value).toBe('other');
+    expect(host.querySelector('[data-path="autoStart"]')).toBeNull();
+    pick('kind', 'task');
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().playbooks['dev:odd']).toEqual({ description: 'Odd', autoStart: false, requiresWorktree: false, template: 'Do.' });
+  });
+
+  it('shows a field emptied by a change of kind as empty, not as typed before, on New playbook', async () => {
+    await open();
+    entry('Playbooks').click();
+    await settle();
+    host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-key="new-playbook"]')!.click();
+    await settle();
+    host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
+    await settle();
+    const model = control<HTMLInputElement>('model');
+
+    model.value = 'opus';
+    model.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    pick('kind', 'triage');
+    await settle();
+    pick('kind', 'task');
+    await settle();
+    expect(control<HTMLInputElement>('model').value).toBe('');
   });
 
   it('places a playbook error on the field it names and the template, and the rest at the top of its page', async () => {

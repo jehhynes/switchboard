@@ -11,8 +11,8 @@ import { ModalFrame } from '../dialogs/modalFrame.js';
 import { isPhone } from '../shell/layout.js';
 import { copyAddress, PairAddress, QrCode, usedText } from './devicePairing.js';
 import type { Device, Pairing } from './devicePairing.js';
-import { applyPlaybookCell, configFolderHelp, applyPlaybookField, bar, clone, COMMON_SOURCE_KEYS, EditorState, emptyNewPlaybook, getAt, SESSIONS_PAGE, nav, navEntry, navPathTo, newPlaybookName, pageSections, pageView, playbookEntry, readField, readPlaybook, samePlaybook, setAt, sourceKind } from './settingsModel.js';
-import type { Field, FieldView, Json, JsonObject, NavEntry, NewNameView, PageButton, PageView, PlaybookFields, PlaybookTable, SectionView } from './settingsModel.js';
+import { applyPlaybookCell, configFolderHelp, applyPlaybookField, bar, clone, COMMON_SOURCE_KEYS, createEntry, EditorState, getAt, SESSIONS_PAGE, nav, navEntry, navPathTo, pageSections, pageView, playbookEntry, readField, readPlaybook, samePlaybook, setAt, sourceKind, typeNewName, withPlaybook } from './settingsModel.js';
+import type { Field, FieldView, JsonObject, NamePart, NavEntry, NewNameView, PageButton, PageView, PlaybookFields, PlaybookTable, SectionView } from './settingsModel.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
@@ -296,6 +296,15 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     }
   };
 
+  /** Keeps what was typed into a playbook field; a new kind clears every field but description and prompt, so the fields show their values anew. */
+  const typedPlaybook = (field: Field, input: string): void => {
+    if (field.path === 'kind') {
+      view.typing.clear();
+    } else {
+      view.typing.set(field.path, input);
+    }
+  };
+
   /** A field's new input on the current page: its text, or a checkbox's checked state. */
   const edit = (field: Field, input: string, checked = false): void => {
     const current = state;
@@ -308,14 +317,14 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     if (current.page === 'new-playbook') {
       // Text typed on the New playbook page before Create is not a change to the file.
       current.newPlaybook = { ...current.newPlaybook, playbook: applyPlaybookField(current.newPlaybook.playbook, field.path, input, checked) };
-      view.typing.set(field.path, input);
+      typedPlaybook(field, input);
       draw();
       return;
     }
 
     if (current.page.startsWith('playbook:')) {
       if (setPlaybook(current.page.slice('playbook:'.length), (playbook) => applyPlaybookField(playbook, field.path, input, checked))) {
-        view.typing.set(field.path, input);
+        typedPlaybook(field, input);
         edited();
       }
 
@@ -391,54 +400,13 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
 
   /** Create on a New page: refuses an invalid or taken name, showing why, and otherwise adds the entry to the draft and opens its page. */
   const create = (): void => {
-    const current = state;
-    const value = current?.value ?? null;
+    const value = state?.value ?? null;
+    const made = state === null || value === null ? null : createEntry(state, value);
 
-    if (current === null || value === null) {
-      return;
-    }
-
-    if (current.page === 'new-source') {
-      if (current.newSourceError !== null) {
-        current.newSource = { ...current.newSource, touched: true };
-        draw();
-        return;
-      }
-
-      const name = current.newSource.name.trim();
-      const kind = current.newSourceKind;
-
-      current.newSource = { name: '', kind: '', touched: false };
-      change(setAt(value, `sources.${name}`, kind === name ? {} : { kind }), `source:${name}`);
-      return;
-    }
-
-    if (current.page === 'new-schedule') {
-      if (current.newScheduleError !== null) {
-        current.newSchedule = { ...current.newSchedule, touched: true };
-        draw();
-        return;
-      }
-
-      const name = current.newSchedule.name.trim();
-
-      current.newSchedule = { name: '', touched: false };
-      change(setAt(value, `schedules.${name}`, {}), `schedule:${name}`);
-      return;
-    }
-
-    if (current.page === 'new-playbook') {
-      if (current.newNameError !== null) {
-        current.newPlaybook = { ...current.newPlaybook, touched: true };
-        draw();
-        return;
-      }
-
-      const name = newPlaybookName(current.newPlaybook);
-      const entry = playbookEntry(current.newPlaybook.playbook);
-
-      current.newPlaybook = emptyNewPlaybook();
-      change(withPlaybook(value, name, entry), `playbook:${name}`);
+    if (made === null) {
+      draw();
+    } else {
+      change(made.value, made.page);
     }
   };
 
@@ -471,20 +439,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
   };
 
   /** The New page's name or kind as typed. */
-  const editName = (part: 'name' | 'kind' | 'namespace', text: string): void => {
-    if (state === null) {
-      return;
+  const editName = (part: NamePart, text: string): void => {
+    if (state !== null) {
+      typeNewName(state, part, text);
+      draw();
     }
-
-    if (state.page === 'new-source') {
-      state.newSource = { ...state.newSource, [part]: text };
-    } else if (state.page === 'new-schedule') {
-      state.newSchedule = { ...state.newSchedule, name: text };
-    } else if (state.page === 'new-playbook') {
-      state.newPlaybook = { ...state.newPlaybook, [part === 'namespace' ? 'namespace' : 'name']: text };
-    }
-
-    draw();
   };
 
   /** A page's header button: Create, or the remove of the page's own entry, which only changes the draft. */
@@ -863,7 +822,7 @@ interface Handlers {
   toggleSection(key: string): void;
   button(button: PageButton): void;
   addSource(kind: string): void;
-  editName(part: 'name' | 'kind' | 'namespace', text: string): void;
+  editName(part: NamePart, text: string): void;
   save(): void;
   saveStay(): void;
   discard(): void;
@@ -1287,20 +1246,6 @@ function tidy(state: EditorState, next: JsonObject): JsonObject {
   const empty = typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 0;
 
   return empty && getAt(state.config.settings.value, 'voice') === undefined ? setAt(next, 'voice', undefined) : next;
-}
-
-/** A copy of `root` with a playbook entry set, or removed when `entry` is undefined; an edited entry keeps its place. */
-function withPlaybook(root: JsonObject, name: string, entry: Json | undefined): JsonObject {
-  const copy = clone(root);
-  const playbooks: JsonObject = typeof copy['playbooks'] === 'object' && copy['playbooks'] !== null && !Array.isArray(copy['playbooks']) ? copy['playbooks'] : (copy['playbooks'] = {});
-
-  if (entry === undefined) {
-    delete playbooks[name];
-  } else {
-    playbooks[name] = clone(entry);
-  }
-
-  return copy;
 }
 
 const inputId = (path: string): string => `settings-field-${path.replace(/[^A-Za-z0-9_-]/g, '_')}`;
