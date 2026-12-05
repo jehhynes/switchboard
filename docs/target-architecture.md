@@ -649,7 +649,7 @@ Found by reading; none was reproduced. Each is worth fixing on `main` whether or
 | Delivery confirmation stops scanning at the first older transcript record, though transcript times are not monotonic. Fixed since the review: the scan goes on past older records (mechanics M178). | [input.test.ts:131](../packages/claude/src/terminal/test/input.test.ts#L131) |
 | A manual title followed by an automatic one in the first batch read loses the manual title. Fixed since the review: the latest manual title wins. | [conversation.test.ts:92](../packages/server/src/conversation/test/conversation.test.ts#L92) |
 | A worker's older read model can overwrite a newer synchronous one. | [snapshotBuilder.ts:68](../packages/server/src/read-model/snapshotBuilder.ts#L68) |
-| A Codex send or `/compact` can reach a session stopped while it waited for the connection. | [adapter.ts:265](../packages/codex/src/conversation/adapter.ts#L265) |
+| A Codex send or `/compact` can reach a session stopped while it waited for the connection. | [adapter.ts:267](../packages/codex/src/conversation/adapter.ts#L267) |
 | A holder that stops answering hangs session observation; the console bundle has a fixed name, so a page open across a server update can load the new one. | [codeMode.ts:681](../packages/claude/src/sessions/codeMode.ts#L681), [build.mjs:134](../packages/web/build.mjs#L134) |
 
 One document disagrees with the page: architecture.md describes a longer fading tail on a folded reply than [replyFade.ts](../packages/web/src/conversation/replyFade.ts) draws. This document assumes the page as drawn is the standard and that architecture.md is amended to match.

@@ -82,12 +82,13 @@ const userItem = (recorded.user['params'] as Json)['item'] as Json;
 const replyItem = (recorded.reply['params'] as Json)['item'] as Json;
 
 describe("Codex's conversation adapter (architecture.md § Codex runner)", () => {
-  it("serves app-server threads and offers /compact and the enabled skills after a poll", async () => {
+  it("serves app-server threads, takes a dictated message's text as written, and offers /compact and the enabled skills after a poll", async () => {
     const c = setup();
 
     c.appServer.request.mockImplementation(async (method) => (method === 'skills/list' ? { data: [{ skills: [{ name: 'review', description: 'Review the change', path: 'D:/skills/review', enabled: true }, { name: 'off', path: 'D:/skills/off', enabled: false }] }] } : {}));
     expect(c.adapter.supports(thread())).toBe(true);
     expect(c.adapter.supports(thread({ execution: null }))).toBe(false);
+    expect(c.adapter.pasteText('/compact & go')).toBe('/compact & go');
     await c.adapter.poll([thread()]);
     expect(c.adapter.commands(thread())).toEqual([{ name: 'compact', description: 'Compact the conversation' }, { name: 'review', description: 'Review the change' }]);
   });

@@ -1994,7 +1994,7 @@ export class ConversationService {
       launch,
       answers,
     };
-    const typed = dictated ? `${messageTags(true)}${this.#adapter(session)?.pasteText?.(text) ?? text}` : text;
+    const typed = dictated ? `${messageTags(true)}${this.#adapter(session)?.pasteText(text) ?? text}` : text;
 
     this.deps.store.conversations.addMessage(added);
     if (pageKey !== null) {
@@ -2336,7 +2336,7 @@ export function pastedTogether(messages: readonly ConversationMessage[]): Conver
 
 /** The text a message was typed as, with the tags Switchboard put before it (architecture.md § Dictation), as its provider's adapter types it. */
 export function typedText(message: ConversationMessage, adapter: Pick<ConversationAdapter, 'pasteText'> | undefined): string {
-  return message.origin === 'voice' ? `${messageTags(true)}${adapter?.pasteText?.(message.text) ?? message.text}` : message.text;
+  return message.origin === 'voice' ? `${messageTags(true)}${adapter?.pasteText(message.text) ?? message.text}` : message.text;
 }
 
 /** How many not-sent `opId`s the service remembers, for a `send` repeated after its message left the conversation. */

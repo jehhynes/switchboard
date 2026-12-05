@@ -158,6 +158,14 @@ describe('Codex conversation adapter and shared service',()=>{
     expect((await sendVia(p.service, {...p.body,launch:'old',opId:'op-old'})).status).toBe(409);
   });
 
+  it('sends a dictated message with the voice tag and its text as written, escaping no command prefix',async()=>{
+    const p=setup(); await p.service.poll();
+    const result=await sendVia(p.service, {...p.body,text:'/compact & go',dictated:true});
+    expect(result).toMatchObject({status:200,body:{message:{origin:'voice'}}});
+    const message=(result.body as {message:{id:string}}).message;
+    await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',message.id,'[voice] /compact & go',[],undefined,expect.any(Function)));
+  });
+
   it('retains uncertain delivery after a lost response and reconciles it from history without resending',async()=>{
     const p=setup();await p.service.poll();p.runner.send.mockRejectedValueOnce(new Error('lost connection'));
     const result=await sendVia(p.service, p.body);const id=(result.body as {message:{id:string}}).message.id;

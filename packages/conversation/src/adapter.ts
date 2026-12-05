@@ -142,8 +142,8 @@ export interface ConversationAdapter {
   /** The context meter's details, read when the page asks (architecture.md § Context meter), without the session's limit, which the server adds. */
   details?(session: Session): Omit<ContextDetails, 'limit'> | Promise<Omit<ContextDetails, 'limit'>>;
   answer?(session: Session, id: string, answer: unknown): Promise<void>;
-  /** A dictated message's text as the provider types it after the message's tags; the text as written without it. */
-  pasteText?(text: string): string;
+  /** A dictated message's text as the provider types it after the message's tags; the text as written for a provider that does not escape it. */
+  pasteText(text: string): string;
   /** Messages pasted together into one launch, as the provider types them as one text; without it each message is typed alone. */
   joinMessages?(texts: readonly string[]): string;
   /** The prompts its sessions show in their terminal, for a provider whose sessions ask there. */

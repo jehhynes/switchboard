@@ -53,6 +53,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
   cannotSend(session: Session): string | null { return this.#errors.get(session.id) ?? null; }
   close(): void { this.#closed = true; this.#unlisten(); this.#logs.clear(); this.#requests.clear(); }
   commands(session: Session): SlashCommand[] { return this.#commands.get(session.id) ?? []; }
+  /** A dictated message goes to Codex as written, through the app-server rather than typed into a terminal. */
+  pasteText(text: string): string { return text; }
   context(session: Session): ContextView | null { return this.supports(session) ? (this.#contexts.get(session.id) ?? null) : null; }
   /**
    * The context meter's details (architecture.md § Context meter): the model and effort of the thread's latest settings, else of its start, the
