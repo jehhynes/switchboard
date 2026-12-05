@@ -2,7 +2,7 @@ import type { FlowEvent, Playbook, Settings, Ticket, TicketHistory } from '@swit
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
-import { handle, parsePlaybook, parseSettings, reportTools } from '@switchboard/core';
+import { handle, parsePlaybook, parseSettings, providerValues, reportTools } from '@switchboard/core';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } from '@switchboard/claude';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { historyView } from '../history.js';
@@ -62,7 +62,7 @@ class Run {
 
   send(event: FlowEvent): void {
     this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, prepare: () => claudeLaunch(this.settings, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, prepare: () => claudeLaunch(providerValues(this.settings.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }),
     );
     this.now += MINUTE;
   }

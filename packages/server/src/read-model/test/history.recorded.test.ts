@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { FlowEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_SETTINGS, MESSAGES, handle, parsePlaybook, reportTools } from '@switchboard/core';
+import { DEFAULT_SETTINGS, MESSAGES, handle, parsePlaybook, providerValues, reportTools } from '@switchboard/core';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { historyView } from '../history.js';
@@ -49,7 +49,7 @@ class Run {
 
   send(event: FlowEvent): void {
     this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, prepare: () => claudeLaunch(providerValues(SETTINGS.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
     );
     this.now += MINUTE;
   }

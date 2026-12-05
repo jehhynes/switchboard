@@ -1,4 +1,4 @@
-import type { ProviderSettings } from '@switchboard/core';
+import type { ProviderSettings, ProviderValues } from '@switchboard/core';
 
 /** The modes a background Codex session can finish in; the others need a person to approve each action (mechanics M31). */
 export const CODEX_PERMISSION_MODES = ['auto', 'plan', 'dontAsk', 'bypassPermissions'] as const;
@@ -22,6 +22,18 @@ export const CODEX_SETTINGS: ProviderSettings = {
   permissionModes: CODEX_PERMISSION_MODES,
   launch: { permissionMode: 'codex.permissionMode', model: 'codex.model' },
 };
+
+/** Codex's own settings, as `CODEX_SETTINGS` declares them. */
+export interface CodexOwnSettings {
+  codexPath: string;
+  model: string;
+  permissionMode: string;
+}
+
+/** Codex's settings from the values settings.json holds for its fields, which settings checks by each field's type. */
+export function codexSettings(values: ProviderValues): CodexOwnSettings {
+  return { codexPath: values['codexPath'] as string, model: values['codex.model'] as string, permissionMode: values['codex.permissionMode'] as string };
+}
 
 /** Whether a model name is Codex's: an OpenAI model name. */
 export function codexOwnsModel(model: string): boolean {

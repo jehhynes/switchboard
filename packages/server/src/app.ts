@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { builtInSource, reportTools, sessionFolderKey, serverBundlePath, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
-import { SESSION_ENDED, sessionViewOf, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
+import { providerValues, SESSION_ENDED, sessionViewOf, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import type { LogLevel, CodeHost, FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { Activity } from './activity.js';
@@ -611,9 +611,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleRoute(PROVIDER_LIST, async () => {
       const { settings, playbooks } = config;
       const registered = runtime.providers.all();
-      const found = await Promise.all(registered.map(([, kind]) => kind.available(settings)));
+      const found = await Promise.all(registered.map(([, kind]) => kind.available(providerValues(settings.sessions, kind.settings))));
       const installed = registered.filter((_, index) => found[index]);
-      const models = await Promise.all(installed.map(([, kind]) => kind.models(settings, playbooks.values())));
+      // The other models settings.json names that may be a provider's: the triage model, and those of the task playbooks run in it.
+      const named = (id: string) => [settings.triage.model, ...[...playbooks.values()].flatMap((one) => (one.kind === 'task' && (one.provider ?? settings.sessions.provider) === id ? [one.model ?? ''] : []))];
+      const models = await Promise.all(installed.map(([id, kind]) => kind.models(providerValues(settings.sessions, kind.settings), named(id))));
 
       return {
         status: 200,
@@ -732,7 +734,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       const report = row === null ? null : pageReportOf(row);
 
       // A file that is one of the work item's artifacts opens as that artifact's tab on the page.
-      return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, (session) => runtime.providers.get(session.provider)?.localRoots?.(session) ?? Promise.resolve([])), files: report === null ? [] : [report], never: [switchboardFolder] }, target, (real) => conversation.pageArtifactAt(key, real));
+      return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, (session) => runtime.providers.get(session.provider)?.localRoots(session) ?? Promise.resolve([])), files: report === null ? [] : [report], never: [switchboardFolder] }, target, (real) => conversation.pageArtifactAt(key, real));
     }),
     handleArtifact(ARTIFACT, (name, { key }) => conversation.artifactFile(key, name)),
     // The list read whole, and the server's and the holder's logs (architecture.md § Server log), each for the page's sign-in alone.

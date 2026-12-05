@@ -8,7 +8,7 @@ import { CodexStop } from './app-server/threadStop.js';
 import type { CodexStopPorts } from './app-server/threadStop.js';
 import { classifyCodex } from './triage/classifier.js';
 import { CODEX_INSTRUCTIONS } from './sessions/instructions.js';
-import { CODEX_SETTINGS, codexOwnsModel } from './settings.js';
+import { CODEX_SETTINGS, codexOwnsModel, codexSettings } from './settings.js';
 import { codexView, isThread } from './view.js';
 import { installCodexHooks } from './hooks/install.js';
 import type { CodexHookDeps } from './hooks/install.js';
@@ -152,17 +152,22 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
   return {
     ...CODEX,
     session: (session) => codexSession(session, threads, deps.consoles),
+    localRoots: async () => [],
     stopTarget: codexStopTarget,
     stop: (action, settle) => stops.stop(action, settle),
     wake: () => stops.wake(),
     // A session that is not a thread is read by nothing, so one still active has ended.
     observe: (sessions) => observeRunners([{ name: 'Codex app-server', runner: thread, sessions: sessions.filter(isThread) }], deps.reads.repeated),
-    available: (settings) => onPath(settings.sessions.codexPath),
-    models: async (settings) => ({ configured: settings.sessions.codex.model, choices: withConfigured(await listModels(), settings.sessions.codex.model) }),
-    classify: (input, settings) => classifyCodex({ ...input, codexPath: settings.sessions.codexPath, env: deps.env, configPath: join(deps.codexHome, 'config.toml') }, deps.exec),
+    available: (settings) => onPath(codexSettings(settings).codexPath),
+    models: async (settings) => ({ configured: codexSettings(settings).model, choices: withConfigured(await listModels(), codexSettings(settings).model) }),
+    classify: (input, settings) => classifyCodex({ ...input, codexPath: codexSettings(settings).codexPath, env: deps.env, configPath: join(deps.codexHome, 'config.toml') }, deps.exec),
     prepare: (_settings, newUuid) => codexLaunch(newUuid),
     start: (action) => thread.start(action),
     reconcile: (sessions) => codexReconcile(sessions, thread),
+    // A thread's state comes from the app-server, not from its hooks, so hooks being off refuses nothing.
+    interactiveRefusal: () => null,
+    open: () => {},
+    close: () => {},
     installHooks: () => installCodexHooks({ codexPath, nodePath, switchboardFolder, codexHome: deps.codexHome, env: deps.env, ...(trust === undefined ? {} : { trust }) }),
     instructions: CODEX_INSTRUCTIONS,
     restore: (session) => codexRestore(session, deps.instructions),

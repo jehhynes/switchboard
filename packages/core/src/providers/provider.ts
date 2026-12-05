@@ -1,8 +1,7 @@
 import type { ClassifyInput, ClassifyResult } from './classifier.js';
 import type { Field } from '../settings/field.js';
 import type { ProviderFields, Session } from '../model.js';
-import type { Playbook } from '../settings/playbook.js';
-import type { Settings } from '../settings/settings.js';
+import type { SessionSettings } from '../settings/settings.js';
 import type { Observations, Reconciled, StartAction, StartResult, StopAction, StopFailure } from './runner.js';
 
 /** A provider as the web page draws it: its ID, its name, and its mark as SVG path data in a 24 by 24 box, drawn in the text colour. */
@@ -46,6 +45,23 @@ export interface ProviderSettings {
   permissionModes: readonly string[];
   /** The keys of its fields that hold a new session's permission mode and model, which a task playbook's own override (PRD R22). */
   launch: { permissionMode: string; model: string };
+}
+
+/** A provider's own settings: the value of each field it declares (`ProviderSettings.fields`), by the field's key. */
+export type ProviderValues = Readonly<Record<string, unknown>>;
+
+/** The values of `provider`'s fields in settings.json's `sessions` object, where a key with a dot names a nested object's key. */
+export function providerValues(sessions: SessionSettings, provider: ProviderSettings): ProviderValues {
+  const section = sessions as unknown as Readonly<Record<string, unknown>>;
+
+  return Object.fromEntries(
+    provider.fields.map((field) => {
+      const dot = field.key.indexOf('.');
+      const value = dot === -1 ? section[field.key] : (section[field.key.slice(0, dot)] as Readonly<Record<string, unknown>> | undefined)?.[field.key.slice(dot + 1)];
+
+      return [field.key, value];
+    }),
+  );
 }
 
 /** The provider's dark-to-light terminal colour mapping, as hex RGB strings. */
@@ -193,7 +209,7 @@ export interface ProviderKind extends ProviderDeclaration {
   /** The operations the session's provider can run on it now, from the stored session. */
   session(session: Session): SessionOps;
   /** Extra folders this session may read through local file links; paired devices never use them. */
-  localRoots?(session: Session): Promise<readonly string[]>;
+  localRoots(session: Session): Promise<readonly string[]>;
   /**
    * What stops the session, read before Delete removes its row, so a session still starting is ended too (PRD R120); null when nothing of it runs
    * that Switchboard ends.
@@ -205,24 +221,27 @@ export interface ProviderKind extends ProviderDeclaration {
    */
   stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void>;
   /** Its own work on the server's minute timer, such as releasing sessions idle past the limit (PRD R107). */
-  wake?(): void;
+  wake(): void;
   /**
    * Reads the given started sessions of its own, from the server's roster timer and for a session whose usage limit's next attempt is due; a
    * failed read leaves its sessions as they are (PRD R93, R94, R95). A turn end carries the limit it ended at (architecture.md § Rate limits).
    */
   observe(sessions: Session[]): Promise<Observations>;
   /** Starts its own timers and watches, such as of hook markers, with the server's. */
-  open?(): void;
+  open(): void;
   /** Stops what `open` started; a read in progress then changes nothing. */
-  close?(): void;
+  close(): void;
   /** Whether the server finds its CLI. */
-  available(settings: Settings): Promise<boolean>;
-  /** Its configured model, '' for its CLI's default, and the New session form's choices (PRD R122). */
-  models(settings: Settings, playbooks: Iterable<Playbook>): Promise<{ configured: string; choices: ModelChoice[] }>;
+  available(settings: ProviderValues): Promise<boolean>;
+  /**
+   * Its configured model, '' for its CLI's default, and the New session form's choices (PRD R122); `named` holds the other models settings.json
+   * names that may be its own: the triage model and its task playbooks' models.
+   */
+  models(settings: ProviderValues, named: readonly string[]): Promise<{ configured: string; choices: ModelChoice[] }>;
   /** Triage in its CLI (PRD R18). */
-  classify(input: ClassifyInput, settings: Settings): Promise<ClassifyResult>;
+  classify(input: ClassifyInput, settings: ProviderValues): Promise<ClassifyResult>;
   /** Its choices for a new session, with `newUuid` for the IDs it picks; no side effect. */
-  prepare(settings: Settings, newUuid: () => string): SessionLaunch;
+  prepare(settings: ProviderValues, newUuid: () => string): SessionLaunch;
   /**
    * Starts a session with what `prepare` chose and resolves once it runs. A start that may have run without confirmation resolves `pending` and never
    * an error, so it is not retried while it may run; the server fails a start that throws (PRD R41, R93).
@@ -234,14 +253,14 @@ export interface ProviderKind extends ProviderDeclaration {
    * (PRD R95). It answers for the starting ones only.
    */
   reconcile(sessions: Session[]): Promise<Reconciled[]>;
-  /** Installs Switchboard's hooks for it, and has its CLI trust them where it must; the error to show, or null. None when it has no hooks. */
-  installHooks?(): Promise<string | null>;
-  /** Why an interactive session cannot start in it now, such as while Install hooks is off (`installHooks`); null when it can. */
-  interactiveRefusal?(installHooks: boolean): string | null;
+  /** Installs Switchboard's hooks for it, and has its CLI trust them where it must; the error to show, or null. */
+  installHooks(): Promise<string | null>;
+  /** Why an interactive session cannot start in it now, such as while Install hooks is off; null when it can. */
+  interactiveRefusal(): string | null;
   instructions: ProviderInstructions;
   /**
    * What its session-start hook gives `session`, the session of it the hook's native ID names, again after a compaction or a resume (PRD R23);
    * null for none.
    */
-  restore?(session: Session, source: 'compact' | 'resume'): Restored | null;
+  restore(session: Session, source: 'compact' | 'resume'): Restored | null;
 }

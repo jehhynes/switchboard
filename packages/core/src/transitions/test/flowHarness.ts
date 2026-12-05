@@ -1,7 +1,7 @@
 import { handle } from '../flow.js';
 import type { FlowAction, FlowEvent, FlowResult } from '../flow.js';
 import type { ProviderInstructions, SessionLaunch } from '../../providers/provider.js';
-import { sessionViewOf } from '../../providers/provider.js';
+import { providerValues, sessionViewOf } from '../../providers/provider.js';
 import type { PolledTicket } from '../../sources/source.js';
 import { parsePlaybook } from '../../settings/playbook.js';
 import { reportTools } from '../../reports/reports.js';
@@ -9,7 +9,7 @@ import type { Playbook } from '../../settings/playbook.js';
 import { DEFAULT_SETTINGS } from '../../settings/settings.js';
 import type { Settings, SourceIdentity } from '../../settings/settings.js';
 import { Store } from '../../db/store.js';
-import { BUILT_IN_SESSIONS, PROVIDERS, providerSettings } from '../../providers/test/providers.js';
+import { builtInSessions, PROVIDERS, providerSettings } from '../../providers/test/providers.js';
 import { migrated } from '../../db/test/migrated.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12, 0, 0);
@@ -78,6 +78,8 @@ export class Harness {
   readonly reports = reportTools();
   #sessions = 0;
   #uuids = 0;
+  /** The built-in providers' session parts, which read Install hooks from this harness's settings. */
+  readonly #providers = builtInSessions(() => this.settings.sessions.installHooks);
   /** Sessions whose conversation holds an unanswered question card, as the server reads it (PRD R103). */
   readonly questionCards = new Set<string>();
 
@@ -94,17 +96,19 @@ export class Harness {
 
   /** The built-in providers' choices for a new session, with this harness's UUIDs; none for another provider. */
   prepare(provider: string): SessionLaunch {
-    return BUILT_IN_SESSIONS[provider]?.prepare(this.settings, () => `uuid-${++this.#uuids}`) ?? {};
+    const kind = this.#providers[provider];
+
+    return kind === undefined ? {} : kind.prepare(providerValues(this.settings.sessions, providerSettings(provider)!), () => `uuid-${++this.#uuids}`);
   }
 
   /** What the built-in providers' sessions are told about asking. */
   instructions(provider: string): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined {
-    return BUILT_IN_SESSIONS[provider]?.instructions;
+    return this.#providers[provider]?.instructions;
   }
 
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (provider) => this.prepare(provider), providerRefusal: (provider) => (BUILT_IN_SESSIONS[provider] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (provider) => BUILT_IN_SESSIONS[provider]?.interactiveRefusal?.(this.settings.sessions.installHooks) ?? null, stopTarget: (session) => BUILT_IN_SESSIONS[session.provider]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(PROVIDERS, session), providerSettings, instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (provider) => this.prepare(provider), providerRefusal: (provider) => (this.#providers[provider] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (provider) => this.#providers[provider]?.interactiveRefusal() ?? null, stopTarget: (session) => this.#providers[session.provider]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(PROVIDERS, session), providerSettings, instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id) }),
     );
   }
 

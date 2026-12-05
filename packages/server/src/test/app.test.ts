@@ -239,6 +239,30 @@ describe('session provider metadata', () => {
     expect(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8')).toBe(before);
   });
 
+  it("offers Claude the triage model and its task playbooks' models, but not a triage playbook's or another provider's playbook's", async () => {
+    const claude = join(temp.home, 'claude.exe');
+    writeFileSync(claude, '', { mode: 0o755 });
+    writeSettings({
+      sessions: { installHooks: false, claudePath: claude, codexPath: join(temp.home, 'missing', 'codex.exe') },
+      triage: { model: 'claude-triage' },
+      playbooks: {
+        'triage:github': { description: 'Triage', kind: 'triage', model: 'claude-triage-only', template: 'Classify.' },
+        'dev:develop': { description: 'Develop', model: 'claude-task', template: 'Develop.' },
+        'dev:build': { description: 'Build', provider: 'codex', model: 'claude-in-codex', template: 'Build.' },
+      },
+    });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    closers.push(() => app.close());
+
+    const reply = (await routeOf(app, PROVIDER_LIST.path)({})) as { body: { modelChoices: Record<string, { id: string }[]> } };
+    const ids = reply.body.modelChoices['claude']!.map((one) => one.id);
+
+    expect(ids).toContain('claude-triage');
+    expect(ids).toContain('claude-task');
+    expect(ids).not.toContain('claude-triage-only');
+    expect(ids).not.toContain('claude-in-codex');
+  });
+
   it('says which providers it looked for when it finds none', async () => {
     writeSettings({ sessions: { installHooks: false, claudePath: join(temp.home, 'missing', 'claude.exe'), codexPath: join(temp.home, 'missing', 'codex.exe') } });
     const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });

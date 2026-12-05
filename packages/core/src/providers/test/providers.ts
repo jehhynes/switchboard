@@ -17,11 +17,16 @@ export const PROVIDERS: ProviderDeclarations = [
   ['codex', { label: 'Codex', icon: '', settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView }],
 ];
 
-/** What Claude and Codex choose for a new session, tell it, stop it by and refuse, as the server registers them. */
-export const BUILT_IN_SESSIONS: Record<string, Pick<ProviderKind, 'prepare' | 'instructions' | 'stopTarget' | 'interactiveRefusal'>> = {
-  claude: { prepare: claudeLaunch, instructions: CLAUDE_INSTRUCTIONS, stopTarget: claudeStopTarget, interactiveRefusal: (installHooks) => (installHooks ? null : NEEDS_HOOKS) },
-  codex: { prepare: (_settings, newUuid) => codexLaunch(newUuid), instructions: CODEX_INSTRUCTIONS, stopTarget: codexStopTarget },
-};
+/**
+ * What Claude and Codex choose for a new session, tell it, stop it by and refuse, as the server registers them; Claude reads Install hooks through
+ * `installHooks`, as its provider reads its runner's port.
+ */
+export function builtInSessions(installHooks: () => boolean): Record<string, Pick<ProviderKind, 'prepare' | 'instructions' | 'stopTarget' | 'interactiveRefusal'>> {
+  return {
+    claude: { prepare: claudeLaunch, instructions: CLAUDE_INSTRUCTIONS, stopTarget: claudeStopTarget, interactiveRefusal: () => (installHooks() ? null : NEEDS_HOOKS) },
+    codex: { prepare: (_settings, newUuid) => codexLaunch(newUuid), instructions: CODEX_INSTRUCTIONS, stopTarget: codexStopTarget, interactiveRefusal: () => null },
+  };
+}
 
 /** A provider's settings by ID. */
 export const providerSettings = (id: string) => PROVIDERS.find(([one]) => one === id)?.[1].settings;

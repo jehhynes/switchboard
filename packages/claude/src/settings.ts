@@ -1,4 +1,4 @@
-import type { ProviderSettings } from '@switchboard/core';
+import type { ProviderSettings, ProviderValues } from '@switchboard/core';
 
 /** Claude Code's `--permission-mode` choices. */
 export const PERMISSION_MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'manual', 'dontAsk', 'plan'] as const;
@@ -21,6 +21,19 @@ export const CLAUDE_SETTINGS: ProviderSettings = {
   permissionModes: PERMISSION_MODES,
   launch: { permissionMode: 'permissionMode', model: 'model' },
 };
+
+/** Claude's own settings, as `CLAUDE_SETTINGS` declares them. */
+export interface ClaudeSettings {
+  model: string;
+  permissionMode: string;
+  claudePath: string;
+  codeMode: boolean;
+}
+
+/** Claude's settings from the values settings.json holds for its fields, which settings checks by each field's type. */
+export function claudeSettings(values: ProviderValues): ClaudeSettings {
+  return values as unknown as ClaudeSettings;
+}
 
 /** Whether a model name is Claude's: a full Claude model name or one of Claude Code's aliases. */
 export function claudeOwnsModel(model: string): boolean {

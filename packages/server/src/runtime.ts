@@ -10,8 +10,8 @@ import type { CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, IdentityChange, ObservedSession, Observations, PermissionMode, Session, SessionRunner, SessionState, Source, SourceSettings, StopAction, StopFailure, Store, Ticket, Triage, Worktree } from '@switchboard/core';
 import { keptFields } from '@switchboard/core';
-import type { AttachResult, ProviderDeclarations, ProviderKind, Registry, ReportReaders, ReportTool, Restored, SessionOps } from '@switchboard/core';
-import { activeSession, artifactsDir, awaitsRecheck, MESSAGES, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, SESSION_ENDED, sessionName, sessionViewOf, sessionContract, switchboardFolderOf, triageModel } from '@switchboard/core';
+import type { AttachResult, ProviderDeclarations, ProviderKind, ProviderValues, Registry, ReportReaders, ReportTool, Restored, SessionOps } from '@switchboard/core';
+import { activeSession, artifactsDir, awaitsRecheck, MESSAGES, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, providerValues, recordRefusal, registry, SESSION_ENDED, sessionName, sessionViewOf, sessionContract, switchboardFolderOf, triageModel } from '@switchboard/core';
 import { ignorePaused } from './activity.js';
 import type { Activity } from './activity.js';
 import type { Config } from './settings/config.js';
@@ -448,7 +448,7 @@ export class Runtime {
     }
 
     const result = this.deps.store.transaction(() => {
-      const handled = handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, providerRefusal: (provider) => this.providerRefusal(provider), interactiveRefusal: (provider) => this.providers.get(provider)?.interactiveRefusal?.(settings.sessions.installHooks) ?? null, stopTarget: (session) => this.providers.get(session.provider)?.stopTarget(session) ?? null, view: (session) => sessionViewOf(this.providers.all(), session), providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId) });
+      const handled = handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, prepare: (provider) => this.providers.get(provider)?.prepare(this.providerValues(provider), randomUUID) ?? {}, providerRefusal: (provider) => this.providerRefusal(provider), interactiveRefusal: (provider) => this.providers.get(provider)?.interactiveRefusal() ?? null, stopTarget: (session) => this.providers.get(session.provider)?.stopTarget(session) ?? null, view: (session) => sessionViewOf(this.providers.all(), session), providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId) });
 
       if (handled.refused === null) {
         done?.(handled);
@@ -475,6 +475,13 @@ export class Runtime {
   }
 
   /** Why the operator's choice of `provider` is refused: one that is not registered. */
+  /** The registered provider's own settings, as settings.json holds them now; none for a provider not registered. */
+  private providerValues(provider: string): ProviderValues {
+    const kind = this.providers.get(provider);
+
+    return kind === undefined ? {} : providerValues(this.config.settings.sessions, kind.settings);
+  }
+
   private providerRefusal(provider: string): string | null {
     return this.providers.get(provider) !== undefined ? null : `Choose ${this.providers.all().map(([, kind]) => kind.label).join(' or ')}.`;
   }
@@ -584,16 +591,12 @@ export class Runtime {
     );
   }
 
-  /** Installs each provider's hooks that has them. */
+  /** Installs each provider's hooks. */
   private async installHooks(): Promise<void> {
     await Promise.all(
       this.providers.all().map(([provider, kind]) => {
-        if (kind.installHooks === undefined) {
-          return Promise.resolve();
-        }
-
         const install = (this.hookInstalls.get(provider) ?? Promise.resolve()).then(async () => {
-          this.hookErrors[provider] = await kind.installHooks!();
+          this.hookErrors[provider] = await kind.installHooks();
           this.changed();
         });
 
@@ -607,7 +610,7 @@ export class Runtime {
     this.timers.push(setInterval(() => void this.readRoster(), ROSTER_MS), setInterval(() => this.wake(), WAKE_MS));
 
     for (const [, provider] of this.providers.all()) {
-      provider.open?.();
+      provider.open();
     }
 
     this.sources.start();
@@ -623,7 +626,7 @@ export class Runtime {
     }
 
     for (const [, provider] of this.providers.all()) {
-      provider.close?.();
+      provider.close();
     }
   }
 
@@ -1252,7 +1255,7 @@ export class Runtime {
           ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds: reading ${action.ticket.ref} took all of it.` })
           : kind === undefined
             ? Promise.resolve({ error: `Triage needs a provider, and ${provider} is not one. Change Settings › Sessions › Provider.` })
-            : kind.classify(input, this.config.settings);
+            : kind.classify(input, providerValues(this.config.settings.sessions, kind.settings));
         const result = await classified.catch((error: unknown) => ({ error: `Triage failed: ${messageOf(error)}` }));
 
 

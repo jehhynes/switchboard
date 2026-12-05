@@ -2,14 +2,16 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS } from '@switchboard/core';
-import type { ClassifyInput, Exec, Session, Settings } from '@switchboard/core';
+import { DEFAULT_SETTINGS, providerValues } from '@switchboard/core';
+import type { ClassifyInput, Exec, ProviderValues, Session } from '@switchboard/core';
+import { CODEX_SETTINGS } from '../settings.js';
 import { CODEX_MODELS_MS, codexLaunch, codexModelChoices, codexProvider, codexStopTarget, withConfigured } from '../provider.js';
 import type { CodexInstructionPorts, CodexReadPorts, CodexRunnerPorts } from '../provider.js';
 import type { ThreadResumePorts } from '../app-server/threadResume.js';
 import type { CodexStopPorts } from '../app-server/threadStop.js';
 
-const settings = (model: string, codexPath = 'codex'): Settings => ({ ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, codexPath, codex: { ...DEFAULT_SETTINGS.sessions.codex, model } } });
+/** Codex's own settings, read from a `sessions` object as the server reads them. */
+const settings = (model: string, codexPath = 'codex'): ProviderValues => providerValues({ ...DEFAULT_SETTINGS.sessions, codexPath, codex: { ...DEFAULT_SETTINGS.sessions.codex, model } }, CODEX_SETTINGS);
 /** Unused: these tests run no session operation. */
 const threads = {} as ThreadResumePorts;
 const stops = {} as Omit<CodexStopPorts, 'consoles'>;
@@ -140,7 +142,7 @@ describe('a new Codex session (PRD R107)', () => {
   it("runs as an app-server thread under a launch chosen before its start", () => {
     const provider = codexProvider({ exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners() });
 
-    expect(provider.prepare(DEFAULT_SETTINGS, () => 'uuid-1')).toEqual({ launchId: 'uuid-1', fields: { execution: 'app-server' } });
+    expect(provider.prepare(settings(''), () => 'uuid-1')).toEqual({ launchId: 'uuid-1', fields: { execution: 'app-server' } });
     expect(codexLaunch(() => 'uuid-2')).toEqual({ launchId: 'uuid-2', fields: { execution: 'app-server' } });
   });
 });
