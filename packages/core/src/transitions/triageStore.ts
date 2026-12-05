@@ -6,8 +6,8 @@ import type { Playbook } from '../settings/playbook.js';
 import type { SessionQueries } from '../db/sessions.js';
 import { defaultRepository } from '../git/repo.js';
 import type { Settings } from '../settings/settings.js';
-import { handledWork, startTriage, triageCancelled, triageFailed, triageSucceeded } from './triage.js';
-import type { Attempt, EndChanges, HandledWork, TriageAction, TriagedItem, TriagedStatus, TriageEvent, TriageFact } from './triage.js';
+import { lastActedOn, startTriage, triageCancelled, triageFailed, triageSucceeded } from './triage.js';
+import type { Attempt, EndChanges, ActedOn, TriageAction, TriagedItem, TriagedStatus, TriageEvent, TriageFact } from './triage.js';
 import type { WorkQueries } from '../db/work.js';
 import { fail, queue, setStatus } from './statusStore.js';
 
@@ -42,7 +42,7 @@ export function applyTriageStart(store: TriageStore, config: TriageConfig, ticke
       playbooks: config.playbooks,
       model: config.triage.model || null,
       timeoutSeconds: config.triage.timeoutSeconds,
-      handled: item === null ? null : handled(store, item),
+      actedOn: item === null ? null : ticketActedOn(store, item),
     },
     now,
   );
@@ -59,7 +59,7 @@ export function applyTriageStart(store: TriageStore, config: TriageConfig, ticke
   return { ...changes.action, triageId: triage.id };
 }
 
-function handled(store: TriageStore, item: WorkItem): HandledWork | null {
+function ticketActedOn(store: TriageStore, item: WorkItem): ActedOn | null {
   const items = store.work.workItemsForTicket(item.ticketId).map((other) => ({
     id: other.id,
     playbook: other.playbook,
@@ -67,7 +67,7 @@ function handled(store: TriageStore, item: WorkItem): HandledWork | null {
     doneReason: other.doneReason,
     taskStarts: store.sessions.sessionsFor(other.id).filter((session) => session.kind === 'task' && session.shortId !== null).map((session) => session.startedAt),
   }));
-  return handledWork(item.id, items, store.claims.forTicket(item.ticketId));
+  return lastActedOn(item.id, items, store.claims.forTicket(item.ticketId));
 }
 
 /** A triage's ticket, which is never deleted while the triage exists. */

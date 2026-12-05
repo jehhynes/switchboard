@@ -67,7 +67,7 @@ export function triageLine(fact: TriageFact): HistoryLine {
 }
 
 /** When an earlier work item of the ticket took in its activity, and that work item's playbook (PRD R80). */
-export interface HandledWork {
+export interface ActedOn {
   at: number;
   playbook: string | null;
 }
@@ -87,15 +87,15 @@ export interface TriageAction {
   rates: boolean;
   model: string | null;
   timeoutSeconds: number;
-  /** The latest earlier work item's handling; null for a pool triage or a ticket without one (PRD R80). */
-  handled: HandledWork | null;
+  /** When the latest earlier work item or a claim acted on the ticket's activity; null for a pool triage or a ticket without one (PRD R80). */
+  actedOn: ActedOn | null;
 }
 
 const EMPTY_TRIAGE = { context: null, playbook: null, immediacy: null, severity: null, focus: null, model: null } as const;
 
 /** True when the source reports no activity after the earlier work item took it in, so nothing new asks for an action (PRD R80). */
-export function nothingNew(handled: HandledWork | null, activityAt: number | null | undefined): boolean {
-  return handled !== null && activityAt !== undefined && (activityAt === null || activityAt <= handled.at);
+export function nothingNew(actedOn: ActedOn | null, activityAt: number | null | undefined): boolean {
+  return actedOn !== null && activityAt !== undefined && (activityAt === null || activityAt <= actedOn.at);
 }
 
 /** Another work item of the ticket, with the start times of its task sessions the runner started. */
@@ -109,8 +109,8 @@ export interface EarlierWork extends Pick<WorkItem, 'id' | 'playbook' | 'doneAt'
  * runner started, or when the operator marked it done without one. A work item with neither, such as one unassigned during setup, did not act
  * on it. A claim counts as the reporting work item taking in the ticket's activity when it claimed (PRD R85).
  */
-export function handledWork(itemId: number, items: readonly EarlierWork[], claims: readonly Pick<Claim, 'at' | 'playbook'>[]): HandledWork | null {
-  let latest: HandledWork | null = null;
+export function lastActedOn(itemId: number, items: readonly EarlierWork[], claims: readonly Pick<Claim, 'at' | 'playbook'>[]): ActedOn | null {
+  let latest: ActedOn | null = null;
 
   for (const other of items) {
     const at = other.taskStarts.length > 0 ? Math.min(...other.taskStarts) : other.doneReason === 'operator' ? other.doneAt : null;
@@ -141,8 +141,8 @@ export interface StartRecords {
   /** `triage.model`, null when unset, and `triage.timeoutSeconds`. */
   model: string | null;
   timeoutSeconds: number;
-  /** The earlier work's handling, for a work item (PRD R80). */
-  handled: HandledWork | null;
+  /** When earlier work acted on the ticket's activity, for a work item (PRD R80). */
+  actedOn: ActedOn | null;
 }
 
 /** A running attempt and the effect that runs it, or an attempt that failed before it ran, which fails its work item (PRD R34). */
@@ -185,7 +185,7 @@ export function startTriage(records: StartRecords, now: number): StartChanges {
       rates: playbook.rates,
       model: records.model,
       timeoutSeconds: records.timeoutSeconds,
-      handled: item === null ? null : records.handled,
+      actedOn: item === null ? null : records.actedOn,
     },
   };
 }

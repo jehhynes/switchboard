@@ -53,7 +53,7 @@ describe('claims', () => {
     const claimedAt = h.now;
     h.now += 30 * MINUTE;
     const actions = h.act({ type: 'mark-done', workItemId: h.store.sessions.session(event.sessionId)!.workItemId });
-    expect(actions).toEqual([expect.objectContaining({ type: 'triage', handled: { at: claimedAt, playbook: 'support:defect' } })]);
+    expect(actions).toEqual([expect.objectContaining({ type: 'triage', actedOn: { at: claimedAt, playbook: 'support:defect' } })]);
     expect(h.store.work.ticket(ticket.id)?.claimKey).toBeNull();
     expect(h.store.claims.released(ticket.id, event.key)).toBe(true);
     expect(h.store.ticketHistory(ticket.id)!.events.at(-1)?.changes.flat()).toContainEqual(expect.objectContaining({ ticketId: ticket.id, type: 'claim', key: null, released: true }));
@@ -81,7 +81,7 @@ describe('claims', () => {
     h.now += 30 * MINUTE;
     const actions = h.act({ type: 'delete', workItemId: reporter });
     expect(h.store.work.workItem(reporter)).toBeNull();
-    expect(actions.filter((action) => action.type === 'triage')).toEqual([expect.objectContaining({ handled: { at: claimedAt, playbook: 'support:defect' } })]);
+    expect(actions.filter((action) => action.type === 'triage')).toEqual([expect.objectContaining({ actedOn: { at: claimedAt, playbook: 'support:defect' } })]);
     expect(h.store.work.ticket(ticket.id)?.claimKey).toBeNull();
     const history = h.store.ticketHistory(ticket.id)!;
     expect(history.events.some((entry) => entry.type === 'claim' && entry.fact?.type === 'claim-reported')).toBe(true);
@@ -290,7 +290,7 @@ describe('claims', () => {
       const restarted = new Harness({ store: open(path) });
       restarted.now = after.now;
 
-      expect(restarted.act({ type: 'mark-done', workItemId: reporter })).toEqual([expect.objectContaining({ type: 'triage', handled: { at: claimedAt, playbook: 'support:defect' } })]);
+      expect(restarted.act({ type: 'mark-done', workItemId: reporter })).toEqual([expect.objectContaining({ type: 'triage', actedOn: { at: claimedAt, playbook: 'support:defect' } })]);
       expect(restarted.store.work.ticket(open7!)?.claimKey).toBeNull();
       expect(restarted.store.claims.released(open7!, event.key)).toBe(true);
     } finally {

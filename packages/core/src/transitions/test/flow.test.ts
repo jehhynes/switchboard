@@ -27,7 +27,7 @@ describe('assigned-state transitions', () => {
       rates: false,
       model: null,
       timeoutSeconds: 180,
-      handled: null,
+      actedOn: null,
     });
     expect([1, 2, 3].map((id) => h.status(id))).toEqual(['triaging', 'triaging', 'triaging']);
     expect(h.store.work.workItem(4)).toBeNull();
@@ -263,9 +263,9 @@ describe('triage', () => {
   });
 
   it('finds nothing new only after an earlier work item, when the source reports no later activity (PRD R80)', () => {
-    const handled = { at: T0, playbook: 'dev:develop' };
+    const actedOn = { at: T0, playbook: 'dev:develop' };
 
-    expect([null, T0 - 1, T0, T0 + 1, undefined].map((activityAt) => nothingNew(handled, activityAt))).toEqual([true, true, true, false, false]);
+    expect([null, T0 - 1, T0, T0 + 1, undefined].map((activityAt) => nothingNew(actedOn, activityAt))).toEqual([true, true, true, false, false]);
     expect(nothingNew(null, null)).toBe(false);
   });
 
@@ -287,7 +287,7 @@ describe('triage', () => {
     h.now = T0 + HOUR;
     const again = h.poll(issue('1')).find((action) => action.type === 'triage');
 
-    expect(again).toMatchObject({ handled: { at: T0, playbook: 'dev:question' } });
+    expect(again).toMatchObject({ actedOn: { at: T0, playbook: 'dev:question' } });
   });
   it("gives triage the latest earlier work item's first task session start, or the operator's Mark done without a session, and skips a setup-only one and a task session that failed to start (PRD R80)", () => {
     const h = new Harness();
@@ -299,31 +299,31 @@ describe('triage', () => {
     };
 
     const first = triageOf(h.poll(issue('1')))!;
-    expect(first.handled).toBeNull();
+    expect(first.actedOn).toBeNull();
     const session = h.started(only(h.triaged(first, 'support:defect'), 'start-session'));
     h.now = T0 + MINUTE;
     h.report(session, { kind: 'done' });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
 
     const second = returned(T0 + HOUR);
-    expect(second.handled).toEqual({ at: T0, playbook: 'support:defect' });
+    expect(second.actedOn).toEqual({ at: T0, playbook: 'support:defect' });
     h.act({ type: 'mark-done', workItemId: second.workItemId! });
 
     const third = returned(T0 + 2 * HOUR);
-    expect(third.handled).toEqual({ at: T0 + HOUR, playbook: null });
+    expect(third.actedOn).toEqual({ at: T0 + HOUR, playbook: null });
     h.started(only(h.triaged(third, 'dev:develop'), 'start-session'));
     h.poll();
     h.act({ type: 'roster', sessions: [] });
     expect(h.item(third.workItemId!)).toMatchObject({ status: 'done', doneReason: 'unassigned' });
 
     const fourth = returned(T0 + 3 * HOUR);
-    expect(fourth.handled).toEqual({ at: T0 + HOUR, playbook: null });
+    expect(fourth.actedOn).toEqual({ at: T0 + HOUR, playbook: null });
     const failed = only(h.triaged(fourth, 'support:defect'), 'start-session');
     h.act({ type: 'session-start-failed', sessionId: failed.sessionId, message: 'Untrusted folder.' });
     h.now = T0 + 3 * HOUR + 30 * MINUTE;
     h.act({ type: 'mark-done', workItemId: fourth.workItemId! });
 
-    expect(returned(T0 + 4 * HOUR).handled).toEqual({ at: T0 + 3 * HOUR + 30 * MINUTE, playbook: 'support:defect' });
+    expect(returned(T0 + 4 * HOUR).actedOn).toEqual({ at: T0 + 3 * HOUR + 30 * MINUTE, playbook: 'support:defect' });
   });
 
 });

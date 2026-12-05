@@ -3,7 +3,7 @@ import type { Ticket } from '../../model.js';
 import { parsePlaybooks } from '../../settings/playbook.js';
 import type { TaskPlaybook, TriagePlaybook } from '../../settings/playbook.js';
 import { STUB_PROVIDERS } from '../../providers/test/providers.js';
-import { handledWork, NO_TASK_PLAYBOOKS, NOTHING_NEW, startTriage, triageCancelled, triageFailed, triageLine, triageSucceeded } from '../triage.js';
+import { lastActedOn, NO_TASK_PLAYBOOKS, NOTHING_NEW, startTriage, triageCancelled, triageFailed, triageLine, triageSucceeded } from '../triage.js';
 import type { Attempt, EarlierWork, ResultRecords, StartRecords, TriagedItem, TriageFact, TriageSucceededEvent } from '../triage.js';
 
 // The transitions run on records built here without a store.
@@ -54,7 +54,7 @@ const TICKET: Ticket = {
 };
 
 function start(change: Partial<StartRecords> = {}): StartRecords {
-  return { ticket: TICKET, item: { id: 9 }, triagePlaybook: 'support:triage', namespace: 'support', playbooks: PLAYBOOKS, model: null, timeoutSeconds: 180, handled: null, ...change };
+  return { ticket: TICKET, item: { id: 9 }, triagePlaybook: 'support:triage', namespace: 'support', playbooks: PLAYBOOKS, model: null, timeoutSeconds: 180, actedOn: null, ...change };
 }
 
 /** A running triage of work item 9, or of the pool ticket when `workItemId` is null. */
@@ -106,8 +106,8 @@ describe('start (PRD R18, R34)', () => {
   });
 
   it("runs the source's triage playbook with the task playbooks of its namespace as choices", () => {
-    const handled = { at: NOW - 500, playbook: 'support:reply' };
-    const changes = startTriage(start({ model: 'haiku', handled }), NOW);
+    const actedOn = { at: NOW - 500, playbook: 'support:reply' };
+    const changes = startTriage(start({ model: 'haiku', actedOn }), NOW);
 
     expect(changes).toEqual({
       triage: { ticketId: 4, workItemId: 9, startedAt: NOW, endedAt: null, error: null, context: null, playbook: null, immediacy: null, severity: null, focus: null, model: null },
@@ -123,15 +123,15 @@ describe('start (PRD R18, R34)', () => {
         rates: true,
         model: 'haiku',
         timeoutSeconds: 180,
-        handled,
+        actedOn,
       },
     });
   });
 
   it('gives a pool triage no earlier handling, and a source without a namespace every task playbook', () => {
-    const changes = startTriage(start({ item: null, namespace: '', handled: { at: NOW - 500, playbook: null } }), NOW);
+    const changes = startTriage(start({ item: null, namespace: '', actedOn: { at: NOW - 500, playbook: null } }), NOW);
 
-    expect(changes).toMatchObject({ triage: { workItemId: null, endedAt: null }, action: { workItemId: null, handled: null } });
+    expect(changes).toMatchObject({ triage: { workItemId: null, endedAt: null }, action: { workItemId: null, actedOn: null } });
     expect('action' in changes && changes.action.choices.map((choice) => choice.name)).toEqual(['support:case', 'support:reply', 'dev:develop']);
   });
 
@@ -160,13 +160,13 @@ describe('earlier handling (PRD R80, R85)', () => {
   const earlier = (id: number, change: Partial<EarlierWork> = {}): EarlierWork => ({ id, playbook: `support:p${id}`, doneAt: null, doneReason: null, taskStarts: [], ...change });
 
   it("takes the latest earlier work item's first runner-started task session, or its done time when the operator marked it done", () => {
-    expect(handledWork(9, [earlier(1, { taskStarts: [NOW - 50, NOW - 90] }), earlier(2, { doneReason: 'operator', doneAt: NOW - 70 }), earlier(9, { taskStarts: [NOW] })], [])).toEqual({ at: NOW - 70, playbook: 'support:p2' });
+    expect(lastActedOn(9, [earlier(1, { taskStarts: [NOW - 50, NOW - 90] }), earlier(2, { doneReason: 'operator', doneAt: NOW - 70 }), earlier(9, { taskStarts: [NOW] })], [])).toEqual({ at: NOW - 70, playbook: 'support:p2' });
   });
 
   it('ignores work items that took in nothing, and lets a later claim win', () => {
-    expect(handledWork(9, [earlier(1, { doneReason: 'unassigned', doneAt: NOW - 10 })], [])).toBeNull();
-    expect(handledWork(9, [earlier(1, { taskStarts: [NOW - 50] })], [{ at: NOW - 60, playbook: 'dev:develop' }])).toEqual({ at: NOW - 50, playbook: 'support:p1' });
-    expect(handledWork(9, [earlier(1, { taskStarts: [NOW - 50] })], [{ at: NOW - 40, playbook: 'dev:develop' }])).toEqual({ at: NOW - 40, playbook: 'dev:develop' });
+    expect(lastActedOn(9, [earlier(1, { doneReason: 'unassigned', doneAt: NOW - 10 })], [])).toBeNull();
+    expect(lastActedOn(9, [earlier(1, { taskStarts: [NOW - 50] })], [{ at: NOW - 60, playbook: 'dev:develop' }])).toEqual({ at: NOW - 50, playbook: 'support:p1' });
+    expect(lastActedOn(9, [earlier(1, { taskStarts: [NOW - 50] })], [{ at: NOW - 40, playbook: 'dev:develop' }])).toEqual({ at: NOW - 40, playbook: 'dev:develop' });
   });
 });
 

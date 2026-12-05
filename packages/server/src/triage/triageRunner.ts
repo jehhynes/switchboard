@@ -1,4 +1,4 @@
-import type { FlowAction, FlowEvent, HandledWork, LogLevel, ProviderDeclaration, ProviderKind, Registry, Settings } from '@switchboard/core';
+import type { FlowAction, FlowEvent, ActedOn, LogLevel, ProviderDeclaration, ProviderKind, Registry, Settings } from '@switchboard/core';
 import { nothingNew, providerValues, triageModel } from '@switchboard/core';
 import type { SourcesService } from '../sources/service.js';
 
@@ -57,8 +57,8 @@ export class TriageRunner {
       deps.log(`triage context for ${action.ticket.ref}: ${context.warning}`, 'warn');
     }
 
-    const stale = nothingNew(action.handled, context.activityAt);
-    const text = triageText(context.context, deps.now(), action.handled, stale);
+    const stale = nothingNew(action.actedOn, context.activityAt);
+    const text = triageText(context.context, deps.now(), action.actedOn, stale);
     const model = triageModel(provider, action.model, deps.providers.all());
     if (model !== action.model && !this.warned.has(`${provider} ${action.model}`)) {
       // Once per server start: the setting does not change between triages.
@@ -130,8 +130,8 @@ function messageOf(error: unknown): string {
  * The source's triage context led by the current UTC time, in the form sources use, so triage can judge how recent each event is, then by
  * the earlier work item's handling, saying when `stale` that nothing is newer (PRD R80).
  */
-export function triageText(context: string, now: number, handled: HandledWork | null = null, stale = false): string {
-  const earlier = handled === null ? '' : `Earlier work: ${handled.playbook === null ? 'a work item' : `a ${handled.playbook} work item`} for this ticket handled the activity up to ${utc(handled.at)} UTC, so that activity is background.`;
+export function triageText(context: string, now: number, actedOn: ActedOn | null = null, stale = false): string {
+  const earlier = actedOn === null ? '' : `Earlier work: ${actedOn.playbook === null ? 'a work item' : `a ${actedOn.playbook} work item`} for this ticket handled the activity up to ${utc(actedOn.at)} UTC, so that activity is background.`;
   const note = earlier === '' ? '' : `${earlier}${stale ? ' Nothing from anyone else in the activity below is newer, so nothing new asks for an action.' : ''}\n\n`;
 
   return `Current time: ${utc(now)} UTC\n\n${note}${context}`;

@@ -4,7 +4,7 @@ import type { ClassifyInput, FlowAction, FlowEvent, ProviderDeclaration, Provide
 import { TriageRunner } from '../triageRunner.js';
 
 const T0 = Date.UTC(2026, 10, 18, 9, 30);
-const ACTION: Extract<FlowAction, { type: 'triage' }> = { type: 'triage', triageId: 3, workItemId: 1, ticket: { source: 'github', ref: '#5' } as Ticket, systemPrompt: 's', choices: [], rates: false, model: null, timeoutSeconds: 60, handled: null };
+const ACTION: Extract<FlowAction, { type: 'triage' }> = { type: 'triage', triageId: 3, workItemId: 1, ticket: { source: 'github', ref: '#5' } as Ticket, systemPrompt: 's', choices: [], rates: false, model: null, timeoutSeconds: 60, actedOn: null };
 
 /**
  * A triage runner over the `github` source `source` answers for, with `sessions.provider` set to `acme`, which is registered with a classifier
