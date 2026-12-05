@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CHECK_DELAY_MS, settings } from '../settings.js';
-import { getAt } from '../settingsModel.js';
-import { providerSettings } from './providerSettings.js';
+import { getAt } from '../../fields.js';
+import { CHECK_DELAY_MS, settings } from '../../settings.js';
+import { providerSettings } from '../../test/providerSettings.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
