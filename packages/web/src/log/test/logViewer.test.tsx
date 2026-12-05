@@ -347,19 +347,6 @@ describe('the server log sheet', () => {
     expect(lines().at(-1)).toBe('two');
   });
 
-  it('says when the server left out lines older builds wrote, and offers no earlier lines', async () => {
-    const read = vi.fn().mockResolvedValue(reply('2026-11-26T10:00:00.000Z info  server: started\n', false, { earlierWithheld: true }));
-    await act(() => render(<LogViewer fetch={read} />, host));
-    await flush();
-    expect(host.textContent).toContain('Lines from before this build are not shown, since they can hold draft and spoken text.');
-    expect(button('Load earlier lines')).toBeUndefined();
-    // A rotated log holds no withheld lines, so the note goes.
-    read.mockResolvedValue(reply('2026-11-27T10:00:00.000Z info  server: rotated\n', false, { file: 'f2' }));
-    await tick();
-    expect(lines()).toEqual([expect.stringMatching(/server: rotated$/)]);
-    expect(host.textContent).not.toContain('Lines from before this build are not shown');
-  });
-
   it('reads a partial last line again once it is complete', async () => {
     const read = vi.fn().mockResolvedValue(reply('one\ntw'));
     await act(() => render(<LogViewer fetch={read} />, host));

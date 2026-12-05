@@ -25,6 +25,7 @@ import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
+import { SERVER_LOG } from '../log/serverLogRoute.js';
 
 /** The needs-you alerts the server shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
@@ -269,6 +270,26 @@ describe('loadConfig', () => {
 });
 
 describe('createServerApp', () => {
+  it.each([
+    { label: 'without a marker', contents: null },
+    { label: 'with an old marker', contents: '{"cleanSince":"2026-11-30T12:00:00Z"}' },
+  ])('serves the active log after startup $label', async ({ contents }) => {
+    writeSettings({ sessions: { installHooks: false } });
+    const folder = join(temp.home, '.switchboard');
+    const active = 'Current log line\n';
+    const previous = 'Rotated log line\n';
+    const marker = join(folder, 'server-log.json');
+    writeFileSync(join(folder, 'server.log'), active);
+    writeFileSync(join(folder, 'server.log.1'), previous);
+    if (contents !== null) writeFileSync(marker, contents);
+
+    const app = await start();
+
+    expect(await routeOf(app, SERVER_LOG.path)({})).toMatchObject({ status: 200, body: { text: active, missing: false } });
+    expect(readFileSync(join(folder, 'server.log.1'), 'utf8')).toBe(previous);
+    expect(existsSync(marker) ? readFileSync(marker, 'utf8') : null).toBe(contents);
+  });
+
   it('serves actions and reports, refusing what does not apply', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await start();

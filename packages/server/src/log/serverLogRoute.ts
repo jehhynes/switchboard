@@ -1,7 +1,7 @@
 // The server log's page route (architecture.md § Server log): a fixed log's tail, read by the page's sign-in alone, with no page key.
 import { READ_MS } from '@switchboard/core/route';
 import type { Route } from '@switchboard/core/route';
-import { absentOr, booleanSchema, isObject, numberSchema, objectOf, stringSchema } from '@switchboard/core/schema';
+import { booleanSchema, isObject, numberSchema, objectOf, stringSchema } from '@switchboard/core/schema';
 import type { Schema } from '@switchboard/core/schema';
 import { LOG_FILES, SERVER_LOG_LINES, SERVER_LOG_MAX_LINES } from './serverLog.js';
 import type { LogName, LogTail } from './serverLog.js';
@@ -36,8 +36,6 @@ export const SERVER_LOG: Route<{ lines: number; name: LogName }, LogTail> = {
     missing: booleanSchema,
     file: stringSchema,
     size: numberSchema,
-    withheld: absentOr(stringSchema),
-    earlierWithheld: absentOr(booleanSchema),
   }),
   access: { localOnly: false, scope: 'none' },
   timeoutMs: READ_MS,

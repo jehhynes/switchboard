@@ -32,7 +32,7 @@ import { SnapshotBuilder } from './read-model/snapshotBuilder.js';
 import type { Built } from './read-model/snapshotBuilder.js';
 import { PageScopes } from './access/pageScopes.js';
 import { tailscaleIdentity } from './access/tailscale.js';
-import { markServerLog, readLog } from './log/serverLog.js';
+import { readLog } from './log/serverLog.js';
 import { serverLogRoute } from './log/serverLogRoute.js';
 import { ATTACH, CONTRACT, handledRoute, HOLDER_LIST, HOLDER_OPEN, HOLDER_RESTART_CONTROL, HOLDER_STOP, reportRoute, ticketRoute } from './routes/controlRoutes.js';
 import { labelSessions } from './log/logLabels.js';
@@ -116,7 +116,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   mkdirSync(configDir, { recursive: true });
   const store = Store.open(join(switchboardFolder, 'switchboard.db'));
   const activity = new Activity();
-  markServerLog(switchboardFolder);
   const plugins = new PluginRegistry(options.home, undefined, options.sourcePlugins);
   const providers = BUILT_IN_PROVIDERS;
   const read = readSettingsText(configDir);
