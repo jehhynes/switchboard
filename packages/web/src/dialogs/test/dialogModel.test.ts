@@ -12,26 +12,26 @@ describe("a control's form (architecture.md § Web page, Dialogs)", () => {
     return formDialog('item:1', action, form, now);
   };
 
-  it('sends the wake time picked from the days, a picked date at 6am, or none for Never, and the comment only when one is typed', () => {
+  it('sends the wake time picked from the days, a picked date at 6am, or none for Never', () => {
     const dialog = open(snoozeForm('Fix it'));
 
-    // It starts on the first day, with an empty comment.
-    expect(dialog.values).toEqual(['0', '']);
+    // It starts on the first day.
+    expect(dialog.values).toEqual(['0']);
     expect(formReady(dialog)).toBe(true);
     expect(formSent(dialog)).toEqual({ until: new Date(2026, 9, 6, 6).getTime() });
 
-    dialog.values = ['date', '  after the release '];
+    dialog.values = ['date'];
     dialog.day = '2026-10-20';
-    expect(formSent(dialog)).toEqual({ until: new Date(2026, 9, 20, 6).getTime(), comment: 'after the release' });
+    expect(formSent(dialog)).toEqual({ until: new Date(2026, 9, 20, 6).getTime() });
 
-    dialog.values = [String(dialog.days.findIndex((day) => day.label === 'Never')), '   '];
+    dialog.values = [String(dialog.days.findIndex((day) => day.label === 'Never'))];
     expect(formSent(dialog)).toEqual({ until: null });
   });
 
   it('sends nothing for a picked date that is missing or before the first day it can wake on', () => {
     const dialog = open(snoozeForm('Fix it'));
 
-    dialog.values = ['date', ''];
+    dialog.values = ['date'];
     expect(formSent(dialog)).toBeNull();
     dialog.day = '2026-10-05';
     expect(formSent(dialog)).toBeNull();

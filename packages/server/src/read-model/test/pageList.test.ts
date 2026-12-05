@@ -66,7 +66,7 @@ describe('pageList pool rows', () => {
     expect(nine).toMatchObject({ workItemId: null, ticketId: 9, title: ticket.title, url: 'https://github.com/o/r/issues/9', main: 'Start', opens: [], history: { ticketId: 9, key: 'gh 109' } });
     expect(nine.actions.map((one) => [one.label, one.group])).toEqual([['Start', 'main'], ['Start with guidance…', 'work'], ['Snooze…', 'state']]);
     const sent: RowOperatorEvent[] = [];
-    const run = (id: string, extra: { text?: string; choice?: string } = {}) => runAction(WORK_ACTIONS, actionRowOf(projection, view, { ticketId: 9 })!, id, { until: null, comment: null, ...extra }, { send: (event) => (sent.push(event), null) });
+    const run = (id: string, extra: { text?: string; choice?: string } = {}) => runAction(WORK_ACTIONS, actionRowOf(projection, view, { ticketId: 9 })!, id, { until: null, ...extra }, { send: (event) => (sent.push(event), null) });
 
     expect(run('start')).toBeNull();
     expect(run('start-with-guidance', { text: 'Use staging', choice: 'dev:fix' })).toBeNull();

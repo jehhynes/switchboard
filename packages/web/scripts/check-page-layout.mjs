@@ -85,7 +85,7 @@ const NOTICE_VIEWS = ['notices-1', 'notices-3', 'notices-open', 'notice-toast'];
 /** A row menu's controls chosen in the list for a work item not open, which act in place: Snooze…'s and Add comment…'s dialogs, and Mark done. */
 const IN_PLACE = ['row-snooze', 'row-comment', 'row-done'];
 /** The modal views whose first text box is filled past its cap, to see it grow and then scroll. */
-const GROWING = ['snooze', 'comment', 'new-session'];
+const GROWING = ['comment', 'new-session'];
 /**
  * iPhone 16 Pro in the installed app under the opaque status bar: 393 by 852 pt, less the 59 pt status bar in portrait; none in landscape. Both
  * draw the phone's layout. iPad Air 11" on its side, 1180 by 820 pt less its 24 pt status bar, draws the drawer.
@@ -208,7 +208,7 @@ if (view === 'attachments') localStorage.setItem('switchboard.attachments', JSON
 sessionStorage.removeItem('switchboard.scroll');
 const now = Date.now();
 // Snooze…'s form names the row's title, as the server's does.
-const snoozeForm = (title) => ({ question: 'Snooze', subtitle: title, detail: null, action: 'Snooze', danger: false, fields: [{ kind: 'wake', key: 'until', label: 'Wake on' }, { kind: 'text', key: 'comment', label: 'Comment', text: null, placeholder: 'Optional, such as what it waits for' }] });
+const snoozeForm = (title) => ({ question: 'Snooze', subtitle: title, detail: null, action: 'Snooze', danger: false, fields: [{ kind: 'wake', key: 'until', label: 'Wake on' }] });
 const row = (id, title, patch = {}) => ({ workItemId: id, ticketId: id, title, priority: null, time: null, ticket: 'gh ' + id, ticketNumber: String(id), sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, main: null, search: '', opens: [], band: null, history: null, ...patch, actions: (patch.actions ?? []).map((one) => (one.id === 'snooze' ? { ...one, form: snoozeForm(title) } : one)) });
 // Line 3 with a state's headline (architecture.md § States): one dimmed as of the last turn, one current, so the lists are as tall as a running list.
 const state = (text, tone) => ({ text, title: null, tone });
@@ -220,7 +220,7 @@ const approve = { id: 'approve', label: 'Approve', icon: 'check', group: 'main',
 const control = (label, action, icon, group) => ({ id: action, label, icon, group, form: null });
 const asking = (label, action, icon) => ({ ...control(label, action, icon, 'asking'), form: { question: label + ' Fix it?', subtitle: null, detail: 'It cannot be undone.', action, danger: true, fields: [] } });
 // The modal views' work item offers Snooze… and an input dialog beside Delete.
-const comment = { ...control('Add comment…', 'comment', 'comment', 'notes'), form: { question: 'Add a comment to Fix it', subtitle: null, detail: 'The comment shows in the tooltip of the row and in History.', action: 'Add comment', danger: false, fields: [{ kind: 'text', key: 'text', label: null, text: null, placeholder: null }] } };
+const comment = { ...control('Add comment…', 'comment', 'comment', 'notes'), form: { question: 'Add a comment to Fix it', subtitle: null, detail: 'The comment shows in the tooltip of the row and in History.', action: 'Add comment', danger: false, fields: [{ kind: 'text', key: 'text', text: null }] } };
 const inPlace = ${JSON.stringify(IN_PLACE)}.includes(view);
 const modalActions = ['snooze', 'comment'].includes(view) ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), comment, remove] } : inPlace ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), control('Mark done', 'mark-done', 'pass', 'state'), comment, remove] } : {};
 const crowdedMenu = view?.endsWith('-menu') ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), control('Mark done', 'mark-done', 'pass', 'state'), control('Add comment…', 'comment', 'comment', 'notes'), asking('Stop session', 'stop', 'debug-stop'), { ...remove, group: 'asking' }], opens: [{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'file', file: 'D:/w/report.md' }], url: 'https://github.com/o/r/issues/1' } : {};

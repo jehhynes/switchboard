@@ -73,9 +73,8 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
     expect(dialog.days[Number(host.querySelector<HTMLInputElement>('.dialog-card > .dialog-choice:last-child input')!.value)]!.until).toBeNull();
     expect(host.querySelector('.dialog-choice .dialog-date')?.closest('.dialog-choice')?.textContent).toBe('On');
     expect(host.querySelector('.dialog-date')?.getAttribute('aria-label')).toBe('Snooze end date');
-    // The comment is a labelled box after the wake time, and the form has no main box to send with Ctrl+Enter.
-    expect(host.querySelector('.dialog-field textarea.dialog-field-text')?.closest('.dialog-field')?.querySelector('.dialog-label')?.textContent).toBe('Comment');
-    expect(host.querySelector('.dialog-input, .dialog-note, .dialog-detail')).toBeNull();
+    // The wake time is the form's one field: it has no text box.
+    expect(host.querySelector('textarea, .dialog-note, .dialog-detail')).toBeNull();
     // A form keeps its footer Cancel as its one dismiss control.
     expect(host.querySelector('.dialog-close')).toBeNull();
     expect(texts('.dialog-foot [data-dismiss]')).toEqual(['Cancel']);

@@ -125,7 +125,6 @@
         "snoozedUntil": null,
         "adhocKey": null,
         "claimKey": null,
-        "snoozeComment": null,
         "blockers": [],
         "repo": ""
       },
@@ -238,7 +237,6 @@
         "snoozedUntil": null,
         "adhocKey": null,
         "claimKey": null,
-        "snoozeComment": null,
         "blockers": [],
         "repo": ""
       },
@@ -401,7 +399,6 @@
         "snoozedUntil": null,
         "adhocKey": null,
         "claimKey": null,
-        "snoozeComment": null,
         "blockers": [],
         "repo": ""
       },
@@ -573,7 +570,6 @@
         "snoozedUntil": null,
         "adhocKey": null,
         "claimKey": null,
-        "snoozeComment": null,
         "blockers": [],
         "repo": ""
       },
@@ -724,7 +720,6 @@
         "snoozedUntil": null,
         "adhocKey": null,
         "claimKey": null,
-        "snoozeComment": null,
         "blockers": [],
         "repo": ""
       },
@@ -949,7 +944,6 @@
         "snoozedUntil": null,
         "adhocKey": null,
         "claimKey": null,
-        "snoozeComment": null,
         "blockers": [],
         "repo": ""
       },
@@ -1100,7 +1094,6 @@
         "snoozedUntil": null,
         "adhocKey": null,
         "claimKey": null,
-        "snoozeComment": null,
         "blockers": [],
         "repo": ""
       },

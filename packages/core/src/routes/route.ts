@@ -33,7 +33,7 @@ export const CONTEXT_DETAILS_MS = 40_000;
 /** An upload, which a slow phone connection needs for a large file. */
 export const UPLOAD_MS = 120_000;
 
-/** The longest message the page may send, and the longest first message of a new session, search text, card comment or Snooze comment. */
+/** The longest message the page may send, and the longest first message of a new session, search text or card comment. */
 export const MAX_MESSAGE_CHARS = 10_000;
 
 /**

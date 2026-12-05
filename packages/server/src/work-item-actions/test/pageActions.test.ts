@@ -45,25 +45,24 @@ describe('pageActions', () => {
     expect(running.actions.map((one) => one.id).at(-1)).toBe('delete');
   });
 
-  it("builds the action from the row's own offer, adds only Snooze's wake time and comment, and refuses one the row does not offer", () => {
+  it("builds the action from the row's own offer, adds only Snooze's wake time, and refuses one the row does not offer", () => {
     const workItem = item(1, { status: 'unstarted' });
 
     const none = { refused: 'This work item can no longer do that.', code: 'not-offered' };
 
-    expect(sendsOn(workItem, 'start', { until: 5, comment: 'x', text: 'ignored' })).toEqual({ event: { type: 'start', workItemId: 1 } });
-    expect(sendsOn(workItem, 'snooze', { until: 5, comment: 'later' })).toEqual({ event: { type: 'snooze', ticketId: workItem.ticket.id, until: 5, comment: 'later' } });
-    expect(sendsOn(workItem, 'snooze', { until: null, comment: null }).event).not.toHaveProperty('comment');
-    expect(sendsOn(workItem, 'approve', { until: null, comment: null })).toEqual(none);
-    expect(sendsOn(workItem, 'reopen', { until: null, comment: null })).toEqual(none);
-    expect(sendsOn(workItem, 'acme-archive', { until: null, comment: null })).toEqual(none);
+    expect(sendsOn(workItem, 'start', { until: 5, text: 'ignored' })).toEqual({ event: { type: 'start', workItemId: 1 } });
+    expect(sendsOn(workItem, 'snooze', { until: 5 })).toEqual({ event: { type: 'snooze', ticketId: workItem.ticket.id, until: 5 } });
+    expect(sendsOn(workItem, 'approve', { until: null })).toEqual(none);
+    expect(sendsOn(workItem, 'reopen', { until: null })).toEqual(none);
+    expect(sendsOn(workItem, 'acme-archive', { until: null })).toEqual(none);
   });
 
-  it("asks for Snooze's wake time and comment over the ticket's title, and takes the comment only when one is given (PRD R49)", () => {
+  it("asks for Snooze's wake time over the ticket's title, and takes no text (PRD R49)", () => {
     const workItem = item(1, { status: 'unstarted' });
     const snooze = rowOf(workItem).actions.find((one) => one.id === 'snooze')!;
 
-    expect(snooze.form).toEqual({ question: 'Snooze', subtitle: workItem.ticket.title, detail: null, action: 'Snooze', danger: false, fields: [{ kind: 'wake', key: 'until', label: 'Wake on' }, { kind: 'text', key: 'comment', label: 'Comment', text: null, placeholder: 'Optional, such as what it waits for' }] });
-    expect(sendsOn(workItem, 'snooze', { until: null, comment: null, text: 'not a field' })).toEqual({ event: { type: 'snooze', ticketId: workItem.ticket.id, until: null } });
+    expect(snooze.form).toEqual({ question: 'Snooze', subtitle: workItem.ticket.title, detail: null, action: 'Snooze', danger: false, fields: [{ kind: 'wake', key: 'until', label: 'Wake on' }] });
+    expect(sendsOn(workItem, 'snooze', { until: null, text: 'not a field' })).toEqual({ event: { type: 'snooze', ticketId: workItem.ticket.id, until: null } });
   });
 
   it('runs the same action by its ID after its label is reworded', () => {
@@ -83,7 +82,7 @@ describe('pageActions', () => {
     const view = snapshot([workItem]);
     const list = readModel(view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS);
     const renamed = readModel(view, NOW, WINDOWS, LINK_KINDS, reworded);
-    const extra = { until: 5, comment: null, text: 'Use staging' };
+    const extra = { until: 5, text: 'Use staging' };
 
     expect((listedRow(renamed, { workItemId: 1 })!).actions.map((one) => one.label)).toContain('Start now');
     expect((listedRow(renamed, { workItemId: 1 })!).actions.map((one) => [one.id, one.group])).toEqual((listedRow(list, { workItemId: 1 })!).actions.map((one) => [one.id, one.group]));
@@ -100,7 +99,7 @@ describe('pageActions', () => {
     const done = rowOf(item(1, { status: 'done', doneAt: NOW, reopenable: true }));
 
     expect(done.actions.map((one) => [one.label, one.group, one.icon])).toEqual([['Reopen', 'state', 'issue-reopened'], ['Add comment…', 'notes', 'comment'], ['Delete', 'asking', 'trash']]);
-    expect(sendsOn(item(1, { status: 'done', doneAt: NOW, reopenable: true }), 'reopen', { until: null, comment: null })).toEqual({ event: { type: 'reopen', workItemId: 1 } });
+    expect(sendsOn(item(1, { status: 'done', doneAt: NOW, reopenable: true }), 'reopen', { until: null })).toEqual({ event: { type: 'reopen', workItemId: 1 } });
 
     const reviewed = snapshot([item(1, { status: 'awaiting-approval', readyAt: NOW - 3 }), item(2, { status: 'awaiting-approval', readyAt: NOW }), item(3, { status: 'awaiting-approval', readyAt: NOW - 1 })]);
     const middle = listedRow(readModel(reviewed, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), { workItemId: 2 })!;
@@ -114,20 +113,20 @@ describe('pageActions', () => {
     const guided = row.actions.find((one) => one.label === 'Start with guidance…')!;
 
     // The page gets the form, never the event fields it sets.
-    expect(guided.form).toEqual({ question: 'Start with guidance', subtitle: null, detail: expect.any(String), action: 'Start', danger: false, fields: [{ kind: 'choice', key: 'choice', label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] }, { kind: 'text', key: 'text', label: null, text: null, placeholder: null }] });
-    expect(sendsOn(workItem, 'start-with-guidance', { until: null, comment: null, text: '  Use the staging DB ', choice: 'dev:build' })).toEqual({ event: { type: 'start', workItemId: 1, guidance: 'Use the staging DB' } });
-    expect(sendsOn(workItem, 'start-with-guidance', { until: null, comment: null, text: '', choice: 'dev:fix' })).toEqual({ event: { type: 'start', workItemId: 1, guidance: '', playbook: 'dev:fix' } });
-    expect(sendsOn(workItem, 'start-with-guidance', { until: null, comment: null, text: '   ', choice: 'dev:build' })).toEqual({ refused: 'Type the guidance first.' });
-    expect(sendsOn(workItem, 'start-with-guidance', { until: null, comment: null, text: 'x', choice: 'ops:wipe' })).toEqual({ refused: 'Choose one of the offered playbooks.' });
-    expect(sendsOn(workItem, 'comment', { until: null, comment: null, text: 'Asked Ana' })).toEqual({ event: { type: 'comment', workItemId: 1, text: 'Asked Ana' } });
-    expect(sendsOn(workItem, 'comment', { until: null, comment: null })).toEqual({ refused: 'Type the comment first.' });
+    expect(guided.form).toEqual({ question: 'Start with guidance', subtitle: null, detail: expect.any(String), action: 'Start', danger: false, fields: [{ kind: 'choice', key: 'choice', label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] }, { kind: 'text', key: 'text', text: null }] });
+    expect(sendsOn(workItem, 'start-with-guidance', { until: null, text: '  Use the staging DB ', choice: 'dev:build' })).toEqual({ event: { type: 'start', workItemId: 1, guidance: 'Use the staging DB' } });
+    expect(sendsOn(workItem, 'start-with-guidance', { until: null, text: '', choice: 'dev:fix' })).toEqual({ event: { type: 'start', workItemId: 1, guidance: '', playbook: 'dev:fix' } });
+    expect(sendsOn(workItem, 'start-with-guidance', { until: null, text: '   ', choice: 'dev:build' })).toEqual({ refused: 'Type the guidance first.' });
+    expect(sendsOn(workItem, 'start-with-guidance', { until: null, text: 'x', choice: 'ops:wipe' })).toEqual({ refused: 'Choose one of the offered playbooks.' });
+    expect(sendsOn(workItem, 'comment', { until: null, text: 'Asked Ana' })).toEqual({ event: { type: 'comment', workItemId: 1, text: 'Asked Ana' } });
+    expect(sendsOn(workItem, 'comment', { until: null })).toEqual({ refused: 'Type the comment first.' });
 
     const adhocItem = item(2, { status: 'unstarted', playbook: null, taskPrompt: 'Fix the build', ticket: { ...item(2).ticket, source: 'adhoc', sourceKey: '9', url: '' } });
     const prompted = (rowOf(adhocItem)).actions.find((one) => one.label === 'Start with prompt…')!;
 
     // An ad-hoc work item's own prompt is in the box, and its Start with prompt… is the row's main action (PRD R77).
-    expect(prompted.form?.fields).toEqual([{ kind: 'text', key: 'text', label: null, text: 'Fix the build', placeholder: null }]);
+    expect(prompted.form?.fields).toEqual([{ kind: 'text', key: 'text', text: 'Fix the build' }]);
     expect(prompted.group).toBe('main');
-    expect(sendsOn(adhocItem, 'start-with-prompt', { until: null, comment: null, text: 'Fix the tests' })).toEqual({ event: { type: 'start', workItemId: 2, prompt: 'Fix the tests' } });
+    expect(sendsOn(adhocItem, 'start-with-prompt', { until: null, text: 'Fix the tests' })).toEqual({ event: { type: 'start', workItemId: 2, prompt: 'Fix the tests' } });
   });
 });

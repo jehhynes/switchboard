@@ -244,13 +244,13 @@ describe('readModel', () => {
     expect(row(item(7, { status: 'awaiting-approval', worktree })).actions).toEqual([
       { id: 'approve', label: 'Approve', icon: 'check', group: 'main', form: null },
       { id: 'mark-done', label: 'Mark done', icon: 'pass', group: 'state', form: null },
-      { id: 'snooze', label: 'Snooze…', icon: 'clockface', group: 'state', form: expect.objectContaining({ question: 'Snooze', fields: [expect.objectContaining({ kind: 'wake' }), expect.objectContaining({ kind: 'text', key: 'comment' })] }) as unknown },
+      { id: 'snooze', label: 'Snooze…', icon: 'clockface', group: 'state', form: expect.objectContaining({ question: 'Snooze', fields: [expect.objectContaining({ kind: 'wake' })] }) as unknown },
       {
         id: 'comment',
         label: 'Add comment…',
         icon: 'comment',
         group: 'notes',
-        form: { question: 'Add comment', subtitle: null, detail: expect.stringContaining('it is not sent to the ticket.') as string, action: 'Add', danger: false, fields: [{ kind: 'text', key: 'text', label: null, text: null, placeholder: null }] },
+        form: { question: 'Add comment', subtitle: null, detail: expect.stringContaining('it is not sent to the ticket.') as string, action: 'Add', danger: false, fields: [{ kind: 'text', key: 'text', text: null }] },
       },
       {
         id: 'delete',
@@ -263,24 +263,15 @@ describe('readModel', () => {
     expect(row(item(7, { sessions: [session()] })).actions.map((action) => action.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
   });
 
-  it("shows a snoozed row's wake time and then its comment on line 3, on one line and cut with the whole text as the tooltip (PRD R49)", () => {
-    const long = `Waiting for the 4.2 release.\n${'Then ask the customer to retry the import once more. '.repeat(2)}`;
-    const snoozed = (until: number | null, snoozeComment: string | null) => row(item(7, { status: 'unstarted', ticket: { ...item(7).ticket, snoozed: true, snoozedUntil: until, snoozeComment } }));
+  it("shows a snoozed row's wake time on line 3, and nothing for an indefinite snooze (PRD R49)", () => {
+    const snoozed = (until: number | null) => row(item(7, { status: 'unstarted', ticket: { ...item(7).ticket, snoozed: true, snoozedUntil: until } }));
     const until = NOW + 86_400_000;
 
-    expect(snoozed(until, null).details).toEqual([{ text: `Snoozed until ${wakeText(until)}`, title: null, tone: null }]);
-    expect(snoozed(until, 'Waiting for the release.\nThen retry.').details).toEqual([
-      { text: `Snoozed until ${new Date(until).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`, title: `Snoozed until ${wakeText(until)}`, tone: null },
-      { text: 'Waiting for the release. Then retry.', title: 'Waiting for the release.\nThen retry.', tone: null },
-    ]);
-    expect(snoozed(null, 'Later').details).toEqual([{ text: 'Later', title: 'Later', tone: null }]);
-    expect(snoozed(null, null).details).toEqual([]);
-    expect(snoozed(null, long).details[0]).toMatchObject({ title: long });
-    expect(snoozed(null, long).details[0]!.text).toMatch(/^Waiting for the 4\.2 release\. Then .*…$/);
-    expect(snoozed(null, long).details[0]!.text.length).toBeLessThanOrEqual(81);
+    expect(snoozed(until).details).toEqual([{ text: `Snoozed until ${wakeText(until)}`, title: null, tone: null }]);
+    expect(snoozed(null).details).toEqual([]);
 
-    const view = readModel(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, snoozed: true, snoozedUntil: null, snoozeComment: 'Customer is away' } })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
-    expect(view.groups.find((group) => group.key === 'snoozed')!.rows[0]).toMatchObject({ details: [{ text: 'Customer is away', title: 'Customer is away', tone: null }], comment: null });
+    const view = readModel(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, snoozed: true, snoozedUntil: null } })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
+    expect(view.groups.find((group) => group.key === 'snoozed')!.rows[0]).toMatchObject({ details: [], comment: null });
   });
 
   it("gives a work item row with comments line 2's comment icon, each comment under its time in the tooltip, oldest first (PRD R87)", () => {

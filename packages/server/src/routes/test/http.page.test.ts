@@ -2071,8 +2071,9 @@ describe('the web page routes', () => {
     const post = (path: string, headers: Record<string, string>, body: unknown) => send(http.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
     const allowed: Array<[string, Record<string, unknown>, unknown]> = [
       [ROW_ACTION.path, { scopeGen: 3, opId: 'o1', workItemId: 4, id: 'approve' }, { scopeGen: 3, opId: 'o1', workItemId: 4, id: 'approve' }],
-      // A field the declaration does not name, such as an action type, is dropped: a control is named by its ID, which outranks a label.
-      [ROW_ACTION.path, { scopeGen: 3, opId: 'o2', workItemId: 4, id: 'snooze', label: 'Approve', until: 5, comment: '  later ', action: 'start' }, { scopeGen: 3, opId: 'o2', workItemId: 4, id: 'snooze', until: 5, comment: '  later ' }],
+      // A field the declaration does not name, such as an action type or an earlier page's snooze comment, is dropped: a control is named by
+      // its ID, which outranks a label.
+      [ROW_ACTION.path, { scopeGen: 3, opId: 'o2', workItemId: 4, id: 'snooze', label: 'Approve', until: 5, comment: '  later ', action: 'start' }, { scopeGen: 3, opId: 'o2', workItemId: 4, id: 'snooze', until: 5 }],
       // Any action ID parses, so a registered action reaches the server, which refuses one the row does not offer.
       [ROW_ACTION.path, { scopeGen: 3, opId: 'o10', workItemId: 4, id: 'acme-archive' }, { scopeGen: 3, opId: 'o10', workItemId: 4, id: 'acme-archive' }],
       [ROW_ACTION.path, { scopeGen: 3, opId: 'o3', workItemId: 4, id: 'comment', text: 'x'.repeat(100_000), choice: null }, { scopeGen: 3, opId: 'o3', workItemId: 4, id: 'comment', text: 'x'.repeat(100_000), choice: null }],
@@ -2092,8 +2093,8 @@ describe('the web page routes', () => {
     }
 
     const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
-    const action = 'Expected {pageKey, scopeGen, opId, workItemId, id, until?, comment?, text?, choice?}.';
-    const pool = 'Expected {pageKey, opId, ticketId, id, until?, comment?, text?, choice?}.';
+    const action = 'Expected {pageKey, scopeGen, opId, workItemId, id, until?, text?, choice?}.';
+    const pool = 'Expected {pageKey, opId, ticketId, id, until?, text?, choice?}.';
     const command = 'Expected {pageKey, scopeGen, opId, workItemId}.';
     const open = 'Expected {pageKey, opId, workItemId or ticketId, url}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
@@ -2109,7 +2110,6 @@ describe('the web page routes', () => {
       [POOL_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'o1', ticketId: 9, id: 'Start with guidance…' }, 400, { error: pool, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, id: 'comment', text: 5 }, 400, { error: action, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, id: 'comment', text: 'x'.repeat(100_001) }, 400, { error: action, code: 'invalid-input' }],
-      [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, id: 'snooze', until: 5, comment: 'x'.repeat(10_001) }, 400, { error: action, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'o1', workItemId: 4, id: 'approve' }, 400, { error: action, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: '', workItemId: 4, id: 'approve' }, 400, { error: action, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o'.repeat(201), workItemId: 4, id: 'approve' }, 400, { error: action, code: 'invalid-input' }],

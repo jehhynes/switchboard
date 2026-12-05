@@ -9,14 +9,14 @@ const NOW = 1_000_000_000;
 const HOUR = 3_600_000;
 
 describe('snooze and restore (PRD R49)', () => {
-  it('snoozes the ticket until a time or indefinitely, with the trimmed comment or none', () => {
-    expect(snooze({ ticket: { id: 7 } }, { type: 'snooze', ticketId: 7, until: NOW + HOUR, comment: '  Waiting for the release.  ' }, NOW)).toEqual({
-      changes: { ticket: { id: 7, patch: { snoozed: true, snoozedUntil: NOW + HOUR, snoozeComment: 'Waiting for the release.' } } },
-      fact: { type: 'snoozed', until: NOW + HOUR, comment: 'Waiting for the release.' },
+  it('snoozes the ticket until a time or indefinitely', () => {
+    expect(snooze({ ticket: { id: 7 } }, { type: 'snooze', ticketId: 7, until: NOW + HOUR }, NOW)).toEqual({
+      changes: { ticket: { id: 7, patch: { snoozed: true, snoozedUntil: NOW + HOUR } } },
+      fact: { type: 'snoozed', until: NOW + HOUR },
     });
-    expect(snooze({ ticket: { id: 7 } }, { type: 'snooze', ticketId: 7, until: null, comment: ' ' }, NOW)).toEqual({
-      changes: { ticket: { id: 7, patch: { snoozed: true, snoozedUntil: null, snoozeComment: null } } },
-      fact: { type: 'snoozed', until: null, comment: null },
+    expect(snooze({ ticket: { id: 7 } }, { type: 'snooze', ticketId: 7, until: null }, NOW)).toEqual({
+      changes: { ticket: { id: 7, patch: { snoozed: true, snoozedUntil: null } } },
+      fact: { type: 'snoozed', until: null },
     });
   });
 
@@ -25,9 +25,9 @@ describe('snooze and restore (PRD R49)', () => {
     expect(snooze({ ticket: null }, { type: 'snooze', ticketId: 9, until: null }, NOW)).toEqual({ refused: 'Unknown ticket 9.' });
   });
 
-  it('restores a ticket by clearing its snooze and comment, and refuses an unknown ticket', () => {
+  it('restores a ticket by clearing its snooze, and refuses an unknown ticket', () => {
     expect(restore({ ticket: { id: 7 } }, { type: 'restore', ticketId: 7 })).toEqual({ changes: { ticket: { id: 7, patch: UNSNOOZED } }, fact: { type: 'unsnoozed' } });
-    expect(UNSNOOZED).toEqual({ snoozed: false, snoozedUntil: null, snoozeComment: null });
+    expect(UNSNOOZED).toEqual({ snoozed: false, snoozedUntil: null });
     expect(restore({ ticket: null }, { type: 'restore', ticketId: 9 })).toEqual({ refused: 'Unknown ticket 9.' });
   });
 });
@@ -47,16 +47,15 @@ describe('comment (PRD R87)', () => {
 });
 
 describe('History (PRD R59)', () => {
-  it("words a snooze with its end against now and its comment, saying the snooze it set", () => {
-    expect(operatorActionLine({ type: 'snoozed', until: NOW + HOUR, comment: 'Waiting for the release.' }, NOW)).toEqual({
+  it('words a snooze with its end against now, saying the snooze it set', () => {
+    expect(operatorActionLine({ type: 'snoozed', until: NOW + HOUR }, NOW)).toEqual({
       category: 'you',
       icon: 'bell-slash',
       text: `You snoozed it until ${timeAt(NOW + HOUR, NOW)}`,
-      detail: 'Waiting for the release.',
       tone: 'accent',
       says: ['snoozed'],
     });
-    expect(operatorActionLine({ type: 'snoozed', until: null, comment: null }, NOW)).toMatchObject({ text: 'You snoozed it indefinitely', detail: null });
+    expect(operatorActionLine({ type: 'snoozed', until: null }, NOW)).toMatchObject({ text: 'You snoozed it indefinitely' });
     expect(operatorActionLine({ type: 'unsnoozed' }, NOW)).toEqual({ category: 'you', icon: 'bell', text: 'You unsnoozed it', tone: 'accent', says: ['snoozed'] });
   });
 

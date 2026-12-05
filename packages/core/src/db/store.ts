@@ -1109,6 +1109,8 @@ export const MIGRATIONS = [
   ALTER TABLE sessions DROP COLUMN instructionsCompactionId;`,
   // Ready for review is no longer ordered by hand (PRD R73); it lists by readyAt, and History keeps the moves.
   `ALTER TABLE workItems DROP COLUMN orderAt;`,
+  // The snooze's own comment (PRD R49), which the work item's comment replaced (PRD R87); History keeps each snooze.
+  `ALTER TABLE tickets DROP COLUMN snoozeComment;`,
 ];
 
 /** Clips the long texts of an event's detail, fact or change. */

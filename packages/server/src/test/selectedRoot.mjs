@@ -7,7 +7,7 @@ import { githubLinkKinds } from '@switchboard/github/links';
 import { BUILT_IN_ACTIONS, isSnapshotWorker, runSnapshotWorker, workAction, workActionRegistry } from '@switchboard/server';
 
 const archive = workAction('acme-archive', {
-  offer: (row) => ('item' in row && row.item.status === 'unstarted' ? { label: 'Archive…', icon: 'archive', group: 'state', main: false, form: { question: 'Archive', subtitle: null, detail: 'Why it waits.', action: 'Archive', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'reason', label: null, text: null, placeholder: null }] } } : null),
+  offer: (row) => ('item' in row && row.item.status === 'unstarted' ? { label: 'Archive…', icon: 'archive', group: 'state', main: false, form: { question: 'Archive', subtitle: null, detail: 'Why it waits.', action: 'Archive', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'reason', text: null }] } } : null),
   input: (sent) => ({ value: sent.text ?? '' }),
   run: () => 'Not in this test.',
 });

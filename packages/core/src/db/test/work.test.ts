@@ -26,7 +26,6 @@ const TICKET_ROW = {
   snoozedUntil: null,
   adhocKey: null,
   claimKey: null,
-  snoozeComment: null,
   blockers: '[{"url":"https://example.com/acme/app/6","ref":"#6","title":"Blocker"}]',
   repo: 'acme/app',
 };

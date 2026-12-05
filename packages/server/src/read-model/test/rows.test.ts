@@ -71,7 +71,7 @@ const mainOf = (entry: WorkItemView | PoolView) => offers(entry).find((offer) =>
 /** The event the action sends to the flow on the row, or why not. */
 const sends = (row: ActionRow, id: string, extra: { text?: string; choice?: string } = {}) => {
   let sent: RowOperatorEvent | null = null;
-  const why = runAction(WORK_ACTIONS, row, id, { until: null, comment: null, ...extra }, { send: (event) => ((sent = event), null) });
+  const why = runAction(WORK_ACTIONS, row, id, { until: null, ...extra }, { send: (event) => ((sent = event), null) });
 
   return why ?? sent;
 };
@@ -133,7 +133,7 @@ describe('the built-in work item actions', () => {
       icon: 'comment',
       group: 'work',
       main: false,
-      form: { question: 'Start with guidance', subtitle: null, detail: "Switchboard adds your guidance to the end of the session's prompt.", action: 'Start', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'guidance', label: null, text: null, placeholder: null }] },
+      form: { question: 'Start with guidance', subtitle: null, detail: "Switchboard adds your guidance to the end of the session's prompt.", action: 'Start', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'guidance', text: null }] },
     });
     expect(sends(rowOf(unstarted), 'start-with-guidance', { text: ' Be brief. ' })).toEqual({ type: 'start', workItemId: 7, guidance: 'Be brief.' });
     expect(sends(rowOf(unstarted), 'start-with-guidance')).toBe('Type the guidance first.');
@@ -162,7 +162,7 @@ describe('the built-in work item actions', () => {
       icon: 'edit',
       group: 'work',
       main: true,
-      form: { question: 'Start with prompt', subtitle: null, detail: 'The session runs this prompt. Switchboard keeps your changes for later starts.', action: 'Start', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'prompt', label: null, text: 'Write hello.txt', placeholder: null }] },
+      form: { question: 'Start with prompt', subtitle: null, detail: 'The session runs this prompt. Switchboard keeps your changes for later starts.', action: 'Start', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'prompt', text: 'Write hello.txt' }] },
     });
     expect(labels(adhoc)).not.toContain('Start with guidance…');
     expect(labels(adhoc)).toContain('Start');
@@ -180,7 +180,7 @@ describe('the built-in work item actions', () => {
       icon: 'comment',
       group: 'notes',
       main: false,
-      form: { question: 'Add comment', subtitle: null, detail: 'Shown on the work item only; it is not sent to the ticket.', action: 'Add', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'text', label: null, text: null, placeholder: null }] },
+      form: { question: 'Add comment', subtitle: null, detail: 'Shown on the work item only; it is not sent to the ticket.', action: 'Add', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'text', text: null }] },
     });
   });
 

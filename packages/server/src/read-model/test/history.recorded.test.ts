@@ -94,7 +94,7 @@ function workRun(): Run {
 
   run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
   run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: 'URGENT', severity: 'HIGH', model: 'claude-sonnet-5' });
-  run.send({ type: 'snooze', ticketId: 1, until: run.now + 5 * MINUTE, comment: '  Waiting for the release.  ' });
+  run.send({ type: 'snooze', ticketId: 1, until: run.now + 5 * MINUTE });
   run.send({ type: 'snooze', ticketId: 1, until: run.now - MINUTE });
   run.send({ type: 'restore', ticketId: 1 });
   run.send({ type: 'snooze', ticketId: 1, until: null });

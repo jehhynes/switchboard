@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ownersSql, storeOwners } from './owners.js';
-import { beforeClaims, beforeProviderColumnsDropped, legacyDb, withPickAndBlocked } from './legacyDb.js';
+import { beforeClaims, beforeProviderColumnsDropped, beforeSnoozeCommentDropped, legacyDb, withPickAndBlocked } from './legacyDb.js';
 import { MIGRATIONS, Store } from '../store.js';
 import { RECENT_FOLDER_COUNT } from '../pageState.js';
 import { migrated } from './migrated.js';
@@ -121,6 +121,27 @@ describe('Store', () => {
     const columns = db.prepare('SELECT name FROM pragma_table_info(?)').all('sessions').map((row) => row['name']);
     expect(columns).toEqual(expect.arrayContaining(['providerRecord', 'launchId', 'lastTree', 'promptless']));
     expect(columns.filter((name) => ['external', 'registered', 'codeMode', 'withoutCodeMode', 'execution', 'instructionsHash', 'instructionsCompactionId'].includes(name as string))).toEqual([]);
+    db.close();
+  });
+
+  it("drops the snooze's own comment, keeping each ticket's snooze and its History (PRD R49)", () => {
+    const path = join(dir, 'snooze-comment.db');
+    migrated.write(path);
+    const raw = legacyDb(path);
+    beforeSnoozeCommentDropped(raw);
+    raw.exec(`PRAGMA user_version = 108;
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot, snoozed, snoozedUntil, snoozeComment) VALUES
+        (1, 'github', '1', 'Waits', 'u1', 1, '', 1, 5000, 'Waiting for the release'), (2, 'github', '2', 'Open', 'u2', 1, '', 0, NULL, NULL);
+      INSERT INTO events (id, at, type, actor, ticketId, fact) VALUES (1001, 1, 'snooze', 'operator', 1, '{"type":"snoozed","until":5000,"comment":"Waiting for the release"}');`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect([1, 2].map((id) => store.work.ticket(id)).map((ticket) => [ticket?.snoozed, ticket?.snoozedUntil])).toEqual([[true, 5000], [false, null]]);
+    expect(store.ticketHistory(1)!.events.map((event) => [event.type, event.fact?.type])).toEqual([['snooze', 'snoozed']]);
+    store.close();
+
+    const db = new DatabaseSync(path, { readOnly: true });
+    expect(db.prepare('SELECT name FROM pragma_table_info(?)').all('tickets').map((row) => row['name'])).not.toContain('snoozeComment');
     db.close();
   });
 
@@ -604,7 +625,7 @@ describe('Store', () => {
     raw.close();
 
     const reopened = Store.open(path);
-    expect(reopened.work.findTicket('github', '1')).toEqual({ id: 1, source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, claimKey: null, snoozeComment: null, blockers: [] });
+    expect(reopened.work.findTicket('github', '1')).toEqual({ id: 1, source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, claimKey: null, blockers: [] });
     reopened.close();
   });
 

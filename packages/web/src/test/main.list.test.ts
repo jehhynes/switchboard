@@ -121,19 +121,16 @@ describe('the page in use', () => {
     expect(root.querySelector('.dialog-title')!.textContent).toBe('Snooze');
     expect(root.querySelector('.dialog-subtitle')!.textContent).toBe('Fix it');
     const second = root.querySelectorAll<HTMLInputElement>('.dialog input[type="radio"]')[1]!;
-    const note = root.querySelector<HTMLTextAreaElement>('.dialog-field-text')!;
 
     second.checked = true;
     second.dispatchEvent(new Event('change', { bubbles: true }));
-    note.value = 'after the release';
-    note.dispatchEvent(new Event('input', { bubbles: true }));
-    // A stream event redraws the page; the choice and the comment stay.
+    // A stream event redraws the page; the choice stays.
     source.emit('list', { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions, main: 'Approve' })])] });
     expect(root.querySelectorAll<HTMLInputElement>('.dialog input[type="radio"]')[1]!.checked).toBe(true);
-    expect(root.querySelector<HTMLTextAreaElement>('.dialog-field-text')!.value).toBe('after the release');
     click('.dialog [data-action="dialog-go"]');
     await flush();
-    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ id: 'snooze', until: expect.any(Number), comment: 'after the release' });
+    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toEqual(expect.objectContaining({ id: 'snooze', until: expect.any(Number) }));
+    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).not.toHaveProperty('comment');
 
     // The menu belongs to the work item it was opened on.
     click('button.actions');

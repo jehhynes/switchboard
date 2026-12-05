@@ -48,8 +48,8 @@ export function renderDialog(dialog: FormDialog | null, acting: boolean): VNode 
 }
 
 /**
- * A form's field, each input marked with its index: a choice's list, a main text box, a labelled text box, or a wake time's days, a picked date
- * and the choice without one.
+ * A form's field, each input marked with its index: a choice's list, the main text box, or a wake time's days, a picked date and the choice
+ * without one.
  */
 function formField(dialog: FormDialog, field: PageForm['fields'][number], index: number): VNode {
   const value = dialog.values[index]!;
@@ -71,14 +71,7 @@ function formField(dialog: FormDialog, field: PageForm['fields'][number], index:
   }
 
   if (field.kind === 'text') {
-    return field.label === null ? (
-      <GrowingText class={`dialog-input${field.text === null ? '' : ' tall'}`} data-field={at} rows={field.text === null ? 3 : 6} aria-label={dialog.form.question} value={value} />
-    ) : (
-      <label class="dialog-field">
-        <span class="dialog-label">{field.label}</span>
-        <GrowingText class="dialog-field-text" data-field={at} rows={2} placeholder={field.placeholder ?? undefined} value={value} />
-      </label>
-    );
+    return <GrowingText class={`dialog-input${field.text === null ? '' : ' tall'}`} data-field={at} rows={field.text === null ? 3 : 6} aria-label={dialog.form.question} value={value} />;
   }
 
   const first = firstSnoozeDay(dialog.days) ?? undefined;

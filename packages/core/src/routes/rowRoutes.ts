@@ -1,6 +1,6 @@
 // The page's routes for a list row (architecture.md § Web page): the server's row controls on the selected work item or a pool ticket, a drag in
 // Ready for review, Open in VS Code and a link opened in the default browser. Each refuses 409 with the server's reason.
-import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH } from './route.js';
+import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
 import type { Schema } from './schema.js';
 import { absentOr, expecting, integerSchema, isObject, nullOr, numberSchema, objectOf, opIdSchema, stringSchema, textUpTo, trueSchema } from './schema.js';
@@ -21,17 +21,15 @@ export const actionIdSchema: Schema<string> = { parse: (value) => (typeof value 
 /** Which action the page runs, by its ID. */
 export type ControlName = { id: string };
 
-/** Snooze's wake time and comment and the text and choice a control with an input asks for. */
+/** Snooze's wake time and the text and choice a control with an input asks for. */
 export type RowControl = {
   until?: number | null;
-  comment?: string | null;
   text?: string | null;
   choice?: string | null;
 };
 
 const control = {
   until: absentOr(nullOr(numberSchema)),
-  comment: absentOr(nullOr(textUpTo(MAX_MESSAGE_CHARS))),
   text: absentOr(nullOr(textUpTo(MAX_INPUT_CHARS))),
   choice: absentOr(nullOr(stringSchema)),
 };
@@ -46,7 +44,7 @@ export type RowAction = RowControl & ControlName & { scopeGen: number; opId: str
 export const ROW_ACTION: Route<RowAction, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}row-action`,
-  input: expecting('Expected {pageKey, scopeGen, opId, workItemId, id, until?, comment?, text?, choice?}.', objectOf<RowAction>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, id: actionIdSchema, ...control })),
+  input: expecting('Expected {pageKey, scopeGen, opId, workItemId, id, until?, text?, choice?}.', objectOf<RowAction>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, id: actionIdSchema, ...control })),
   response: done,
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
@@ -62,7 +60,7 @@ export type PoolAction = RowControl & ControlName & { opId: string; ticketId: nu
 export const POOL_ACTION: Route<PoolAction, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}pool-action`,
-  input: expecting('Expected {pageKey, opId, ticketId, id, until?, comment?, text?, choice?}.', objectOf<PoolAction>({ opId: opIdSchema, ticketId: integerSchema, id: actionIdSchema, ...control })),
+  input: expecting('Expected {pageKey, opId, ticketId, id, until?, text?, choice?}.', objectOf<PoolAction>({ opId: opIdSchema, ticketId: integerSchema, id: actionIdSchema, ...control })),
   response: done,
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,

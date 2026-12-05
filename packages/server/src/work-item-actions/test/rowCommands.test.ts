@@ -67,12 +67,11 @@ describe("the web page's row commands in the window scope rule (architecture.md 
     expect(rows.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, id: 'start' })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
     expect(actions).toEqual([]);
 
-    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, id: 'snooze', until: 5, comment: '  later ' })).toEqual({ status: 200, body: { done: true } });
     expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, id: 'snooze', until: 5 })).toEqual({ status: 200, body: { done: true } });
     expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, id: 'approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
     expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'c', workItemId: 3, id: 'comment', text: 'Asked Ana', choice: null }).status).toBe(200);
     expect(actions).toEqual([
-      [3, { id: 'snooze' }, { until: 5, comment: '  later ' }],
+      [3, { id: 'snooze' }, { until: 5 }],
       [3, { id: 'approve' }, {}],
       [3, { id: 'comment' }, { text: 'Asked Ana', choice: null }],
     ]);

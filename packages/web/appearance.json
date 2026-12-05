@@ -234,7 +234,7 @@
     "shell/dark-desktop-landscape-questions.png": "306d7a33b45460d2313cf7ab00134173",
     "shell/dark-desktop-landscape-row-comment.png": "3bb46e8beae484b20168321c397633ac",
     "shell/dark-desktop-landscape-row-done.png": "7945f40d5b7a0b367a2b76d165d873c8",
-    "shell/dark-desktop-landscape-row-snooze.png": "4a6822db6e9d27f8018fd8992aae96eb",
+    "shell/dark-desktop-landscape-row-snooze.png": "90253e20a9f5364bf761b87de7ada49f",
     "shell/dark-desktop-landscape-settings-advanced.png": "0481f287bfcd065193b427008423a16f",
     "shell/dark-desktop-landscape-settings-devices.png": "b8d795fc7b02077d0b592e050d442d53",
     "shell/dark-desktop-landscape-settings-display.png": "a724d93e6f551f1f9151e02e513961b2",
@@ -251,7 +251,7 @@
     "shell/dark-desktop-landscape-settings-triage.png": "5bc0a6314d442924eeb7cec2894dd958",
     "shell/dark-desktop-landscape-settings.png": "5b2cf72191405eba700fa10fe0c6eccd",
     "shell/dark-desktop-landscape-shortcut.png": "5727e295fb7c69ac7fc91646d55d280e",
-    "shell/dark-desktop-landscape-snooze.png": "c60c3b6d75eb9c7c0213a683d5be8d6b",
+    "shell/dark-desktop-landscape-snooze.png": "9f2259a8233a179d0ea55436edb3550c",
     "shell/dark-desktop-landscape-tabs.png": "076f49d6dd3b39728242dc9cd64b9a05",
     "shell/dark-ipad-landscape-actions-menu-open.png": "6a15bef32d37c6885693da2877f2202f",
     "shell/dark-ipad-landscape-actions-menu.png": "6a15bef32d37c6885693da2877f2202f",
@@ -329,7 +329,7 @@
     "shell/dark-ipad-landscape-row-done.png": "993984e02b64b1dbb7fc1e1ad88abbd7",
     "shell/dark-ipad-landscape-row-menu-open.png": "32c4d0e0e20764260abcf8848cf642a4",
     "shell/dark-ipad-landscape-row-menu.png": "32c4d0e0e20764260abcf8848cf642a4",
-    "shell/dark-ipad-landscape-row-snooze.png": "76a7538eee989e70555b9605a48801d3",
+    "shell/dark-ipad-landscape-row-snooze.png": "721c32a37fe732fafabd7b2e64492f2b",
     "shell/dark-ipad-landscape-settings-advanced.png": "2da7b7ffff95ca37810034eae5e53de9",
     "shell/dark-ipad-landscape-settings-devices.png": "432d5640c89d47ef97f4238295e34bae",
     "shell/dark-ipad-landscape-settings-display.png": "e7c1aa994f43b5e20aae932250b7c245",
@@ -346,7 +346,7 @@
     "shell/dark-ipad-landscape-settings-triage.png": "72327fc536fcdc7c8c3862c7d85ea391",
     "shell/dark-ipad-landscape-settings.png": "d31cc15f1d9cc6563bbcce7168df644e",
     "shell/dark-ipad-landscape-shortcut.png": "783a22f17db5b92c26f39ffb9228db44",
-    "shell/dark-ipad-landscape-snooze.png": "3eb3730fda7caf28abbe709cf824f0b9",
+    "shell/dark-ipad-landscape-snooze.png": "061325f027644652ffc770e2d9d034fe",
     "shell/dark-ipad-landscape-tab-menu-open.png": "7f87946d7babb2ed018c4ea805e0ecbb",
     "shell/dark-ipad-landscape-tab-menu.png": "8123ff106d5538bc5bea18589cf43731",
     "shell/dark-ipad-landscape-tabs.png": "6523e2d6cc59ee0e7b41a14bb69f216c",
@@ -425,7 +425,7 @@
     "shell/dark-iphone-landscape-row-done.png": "4a46445cb81b3d8b4683f3833a062ea9",
     "shell/dark-iphone-landscape-row-menu-open.png": "152908711c8264a3181f9586e2a89650",
     "shell/dark-iphone-landscape-row-menu.png": "09c4b5ab1a9cb5101f0c67c89e90c9ec",
-    "shell/dark-iphone-landscape-row-snooze.png": "e9864841b9ba095a402e0c2084400533",
+    "shell/dark-iphone-landscape-row-snooze.png": "c2218499e008ec95f4c22a00caa62e78",
     "shell/dark-iphone-landscape-settings-advanced.png": "d1364eea42823cfe4220a675e105bd9e",
     "shell/dark-iphone-landscape-settings-devices.png": "6c4c315867aa74cde49f50df9b17a22d",
     "shell/dark-iphone-landscape-settings-display.png": "9ed06584fd528127c916e2f92b7bd544",
@@ -444,7 +444,7 @@
     "shell/dark-iphone-landscape-settings-triage.png": "f8462f7e0e01d0bacef4940933ff4df3",
     "shell/dark-iphone-landscape-settings.png": "a6688901210ac6330549d731ab0f3b73",
     "shell/dark-iphone-landscape-shortcut.png": "601c7bf6f5b22a167cf31d83aa6d07bf",
-    "shell/dark-iphone-landscape-snooze.png": "71885cf8e79b8894d6ae7d5d14b9dcd8",
+    "shell/dark-iphone-landscape-snooze.png": "8a5d2430e4ebe60e0614dbe419ae9461",
     "shell/dark-iphone-landscape-tab-menu-open.png": "5d3e62f965b10ab6438c352269032172",
     "shell/dark-iphone-landscape-tab-menu.png": "2586ccbb6898de0e5d9d38ad7341bea2",
     "shell/dark-iphone-landscape-tabs.png": "d2dd49231f15f4a1b1748dd43f90b59e",
@@ -522,7 +522,7 @@
     "shell/dark-iphone-portrait-row-done.png": "6b8c1bf1369c0f26e921f51208c014c5",
     "shell/dark-iphone-portrait-row-menu-open.png": "a1629a4099d9d05542df1bde125e7314",
     "shell/dark-iphone-portrait-row-menu.png": "a1629a4099d9d05542df1bde125e7314",
-    "shell/dark-iphone-portrait-row-snooze.png": "9043e46f214c96b3ba87cc4e1e881293",
+    "shell/dark-iphone-portrait-row-snooze.png": "7a40df29e184bd8f41872c3786074e31",
     "shell/dark-iphone-portrait-settings-advanced.png": "c664694a3bc516af0f77bed25232e5c3",
     "shell/dark-iphone-portrait-settings-devices.png": "8bc8822c42766fc7fbadf445cc6e2009",
     "shell/dark-iphone-portrait-settings-display.png": "6e21632e99685c91bf4d85703f2202f1",
@@ -541,7 +541,7 @@
     "shell/dark-iphone-portrait-settings-triage.png": "fcb124875286669c595a5e150c426863",
     "shell/dark-iphone-portrait-settings.png": "2d26aeb2e39b532c21dd74f2cedead4c",
     "shell/dark-iphone-portrait-shortcut.png": "7c170f8e6a0f748e3415cc69a0ac6a0b",
-    "shell/dark-iphone-portrait-snooze.png": "4b87fc40f23b2ba1526f29b3932d7368",
+    "shell/dark-iphone-portrait-snooze.png": "be1863d8957535f090cb7068557a6299",
     "shell/dark-iphone-portrait-tab-menu-open.png": "dbb28fc1b2491dde699bced101c35a47",
     "shell/dark-iphone-portrait-tab-menu.png": "50ed9743d67d4abd947bfe013b38058c",
     "shell/dark-iphone-portrait-tabs.png": "ec4ee49174789b2c994620a53545164d",
@@ -607,7 +607,7 @@
     "shell/light-desktop-landscape-questions.png": "50cdd7628e0a80a020fbb2975886a8ba",
     "shell/light-desktop-landscape-row-comment.png": "6fb20cd3780b9cb97240554586591bbe",
     "shell/light-desktop-landscape-row-done.png": "c6e5de1f7b63d800a3b27fb9b70b2f3c",
-    "shell/light-desktop-landscape-row-snooze.png": "f00058b29d11d7a2af6e05f2825f4c02",
+    "shell/light-desktop-landscape-row-snooze.png": "ece6a29c326caedc85cf5c3b4a4e9b70",
     "shell/light-desktop-landscape-settings-advanced.png": "45d8b27601f7f40ab2f376ec7f6e7b91",
     "shell/light-desktop-landscape-settings-devices.png": "31017f29735593f0caa8bcef86a477c7",
     "shell/light-desktop-landscape-settings-display.png": "00191186b46d8ec254e11da07945c56f",
@@ -624,7 +624,7 @@
     "shell/light-desktop-landscape-settings-triage.png": "3f2b136849725af6f85ad32599e869a6",
     "shell/light-desktop-landscape-settings.png": "aff17b74ad7a67dd9d0f4a924eb1403c",
     "shell/light-desktop-landscape-shortcut.png": "6b2a97529e895ead425126b612b43296",
-    "shell/light-desktop-landscape-snooze.png": "b3ed2e00512dfcb75c6cdd1d784d504b",
+    "shell/light-desktop-landscape-snooze.png": "4d324483f132fc84dbafd522f191979d",
     "shell/light-desktop-landscape-tabs.png": "e2390c521bb1a875d73aaa340676b97b",
     "shell/light-ipad-landscape-actions-menu-open.png": "b35c138a50709791a1af4389edf89748",
     "shell/light-ipad-landscape-actions-menu.png": "b35c138a50709791a1af4389edf89748",
@@ -702,7 +702,7 @@
     "shell/light-ipad-landscape-row-done.png": "8f83d5368752b2987c0f3304d3cb8f0a",
     "shell/light-ipad-landscape-row-menu-open.png": "c653287151f4f45981f9bc997834ab96",
     "shell/light-ipad-landscape-row-menu.png": "c653287151f4f45981f9bc997834ab96",
-    "shell/light-ipad-landscape-row-snooze.png": "57f1e5dd9c6fb434a2b95c677646209a",
+    "shell/light-ipad-landscape-row-snooze.png": "b4181d6fcfd20eda489fe0490ecf4ebd",
     "shell/light-ipad-landscape-settings-advanced.png": "db1a23da82d38ae1e77c1c443d930ee3",
     "shell/light-ipad-landscape-settings-devices.png": "1dc108b9ccb32db222ef817a8444de40",
     "shell/light-ipad-landscape-settings-display.png": "ec9d557b58e6c51212d7e658cabf4f79",
@@ -719,7 +719,7 @@
     "shell/light-ipad-landscape-settings-triage.png": "bc721ae5b93653f1e4a6caf5488e2595",
     "shell/light-ipad-landscape-settings.png": "cee800932c5f204ad869a4104a848833",
     "shell/light-ipad-landscape-shortcut.png": "397f6e5ca9a5139cb618e8fc8e4478f3",
-    "shell/light-ipad-landscape-snooze.png": "f1afff274db3d3cae3dcbe253dde3d3e",
+    "shell/light-ipad-landscape-snooze.png": "755e9eee985ce27985e54ee11875861b",
     "shell/light-ipad-landscape-tab-menu-open.png": "fd2410e03e75d1335d9a12d8443bfdff",
     "shell/light-ipad-landscape-tab-menu.png": "17adc0969769923cf588532a3f66543c",
     "shell/light-ipad-landscape-tabs.png": "db5bf21e3a1e76c6c1b5b9859c92d616",
@@ -798,7 +798,7 @@
     "shell/light-iphone-landscape-row-done.png": "343805481179394e88e0d2d841b69ae4",
     "shell/light-iphone-landscape-row-menu-open.png": "e084911316c7e4cd6fded6be9054288e",
     "shell/light-iphone-landscape-row-menu.png": "2e6105b2507a9b505f221c2e7f997273",
-    "shell/light-iphone-landscape-row-snooze.png": "d5f503f07decc3ec9e419fccd56ce9df",
+    "shell/light-iphone-landscape-row-snooze.png": "e10298c4b065a6da0ffd4560fedfe4f4",
     "shell/light-iphone-landscape-settings-advanced.png": "62033cb58abaf7d56809f02927507275",
     "shell/light-iphone-landscape-settings-devices.png": "68eb77ad81f533c360de91e5b4f9c954",
     "shell/light-iphone-landscape-settings-display.png": "f9ef21b6d807209e53ddb51cedb5f7c8",
@@ -817,7 +817,7 @@
     "shell/light-iphone-landscape-settings-triage.png": "2ca98d4bd8bf6bf7c5c7f2eff3b273a4",
     "shell/light-iphone-landscape-settings.png": "216f41152d879932c97a4ecba5f852dd",
     "shell/light-iphone-landscape-shortcut.png": "1d9f84770faae5ca6dcf8d302f5889d4",
-    "shell/light-iphone-landscape-snooze.png": "3150fa50b9807dce537c54f99294e5f1",
+    "shell/light-iphone-landscape-snooze.png": "cd3c9b9e7a639d71344f2dcdc611144b",
     "shell/light-iphone-landscape-tab-menu-open.png": "26ad816a7af7147d3276ed032b903b50",
     "shell/light-iphone-landscape-tab-menu.png": "f4899f5170553a05b28603c928fd566c",
     "shell/light-iphone-landscape-tabs.png": "80a1b688690e49ab22bbcaf025244dd7",
@@ -895,7 +895,7 @@
     "shell/light-iphone-portrait-row-done.png": "1edd8948247526dbd67491a4ee4302ca",
     "shell/light-iphone-portrait-row-menu-open.png": "8dbb4463bf3b77845914bf63b1887cff",
     "shell/light-iphone-portrait-row-menu.png": "8dbb4463bf3b77845914bf63b1887cff",
-    "shell/light-iphone-portrait-row-snooze.png": "aa336481cba8ec3a6a32e15def9e6bef",
+    "shell/light-iphone-portrait-row-snooze.png": "2f29447468e3b14f4fa52ef88a3b2556",
     "shell/light-iphone-portrait-settings-advanced.png": "92994054196e401e500cb8c2fc748c2d",
     "shell/light-iphone-portrait-settings-devices.png": "528fe203276e73f191545d64f97e73aa",
     "shell/light-iphone-portrait-settings-display.png": "34f4d081f019e5729f96b35f669f2e41",
@@ -914,7 +914,7 @@
     "shell/light-iphone-portrait-settings-triage.png": "fc1b1b66a726936bb72b374b65f9b5f3",
     "shell/light-iphone-portrait-settings.png": "1de22bcbc73c76c46e0e3e65f4351bcb",
     "shell/light-iphone-portrait-shortcut.png": "41f5927d3d69c12916f57cf6e212e0c2",
-    "shell/light-iphone-portrait-snooze.png": "eebb33e23c566f44b1cf74279130f860",
+    "shell/light-iphone-portrait-snooze.png": "aa22b443f305932c3c2de0d4e1488f2b",
     "shell/light-iphone-portrait-tab-menu-open.png": "5f20587216cd7bfea058fce971962cdd",
     "shell/light-iphone-portrait-tab-menu.png": "677866598e7492f580850ac6a968c5e2",
     "shell/light-iphone-portrait-tabs.png": "3f3b5ea05c0aea4a1edc8d8e9c782a35"
@@ -5023,6 +5023,102 @@
       "reason": "The page and its sample text say server where they meant the hub (O6z)",
       "commit": "1e6e2481",
       "date": "2026-12-03"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-row-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-row-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-row-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-row-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-row-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-row-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-row-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-row-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-snooze.png",
+      "reason": "Snooze's dialog has only its wake time; its comment box is gone (PRD R49)",
+      "commit": "d22886ab",
+      "date": "2026-12-05"
     }
   ]
 }

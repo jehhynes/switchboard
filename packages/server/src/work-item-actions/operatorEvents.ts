@@ -11,7 +11,7 @@ export function parseAction(body: RowOperatorEvent | Extract<FlowEvent, { type: 
     return null;
   }
 
-  if (body['type'] === 'snooze' && ((body['until'] !== null && !Number.isFinite(body['until'])) || (body['comment'] != null && typeof body['comment'] !== 'string'))) {
+  if (body['type'] === 'snooze' && body['until'] !== null && !Number.isFinite(body['until'])) {
     return null;
   }
 

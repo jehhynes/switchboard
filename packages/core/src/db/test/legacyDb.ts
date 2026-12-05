@@ -376,7 +376,13 @@ export function beforeProviderColumnsDropped(db: DatabaseSync): void {
     ALTER TABLE sessions ADD COLUMN instructionsCompactionId TEXT;`);
 }
 
-/** Restores the column of Ready for review's hand order (PRD R73), empty, which the server no longer keeps. */
+/** Restores the column of Ready for review's hand order (PRD R73), empty, which the server no longer keeps; and what came after it. */
 export function withReviewOrder(db: DatabaseSync): void {
+  beforeSnoozeCommentDropped(db);
   db.exec('ALTER TABLE workItems ADD COLUMN orderAt INTEGER;');
+}
+
+/** Restores the snooze's own comment, empty, as an earlier server left it on a ticket it never snoozed with one. */
+export function beforeSnoozeCommentDropped(db: DatabaseSync): void {
+  db.exec('ALTER TABLE tickets ADD COLUMN snoozeComment TEXT;');
 }

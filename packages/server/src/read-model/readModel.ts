@@ -360,33 +360,14 @@ function clipped(text: string, max: number, tone: RowText['tone'] = null): RowTe
   return { text: shown, title: full, tone };
 }
 
-/**
- * A snoozed row's wake time, unless the snooze is indefinite, then the snooze's comment (PRD R49). With a comment the wake time is only its
- * date, with the whole time as its tooltip, so the comment keeps most of line 3.
- */
-function wake(ticket: { snoozed: boolean; snoozedUntil: number | null; snoozeComment?: string | null }): RowText[] {
-  if (!ticket.snoozed) {
-    return [];
-  }
-
-  const comment = ticket.snoozeComment ?? null;
-  const until = ticket.snoozedUntil;
-  const day = (time: number) => new Date(time).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-
-  return [
-    ...(until === null ? [] : [comment === null ? { text: `Snoozed until ${wakeText(until)}`, title: null, tone: null } : { text: `Snoozed until ${day(until)}`, title: `Snoozed until ${wakeText(until)}`, tone: null }]),
-    ...(comment === null ? [] : [{ ...clipped(oneLine(comment), CAPS.note), title: comment }]),
-  ];
+/** A snoozed row's wake time, unless the snooze is indefinite (PRD R49). */
+function wake(ticket: { snoozed: boolean; snoozedUntil: number | null }): RowText[] {
+  return ticket.snoozed && ticket.snoozedUntil !== null ? [{ text: `Snoozed until ${wakeText(ticket.snoozedUntil)}`, title: null, tone: null }] : [];
 }
 
 /** Line 2's comment icon: each comment under its time, oldest first (PRD R87). */
 function commentOf(item: WorkItemView): PageRow['comment'] {
   return item.comments.length === 0 ? null : { glyph: CONTROL_GLYPHS.comment, title: item.comments.map((comment) => `${wakeText(comment.at)}\n${comment.text}`).join('\n\n') };
-}
-
-/** A multi-line text on one line, for a row. */
-function oneLine(text: string): string {
-  return text.replace(/\s*\r?\n\s*/g, ' ');
 }
 
 /**

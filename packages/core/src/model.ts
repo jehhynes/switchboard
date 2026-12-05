@@ -48,8 +48,6 @@ export interface Ticket {
   snoozed: boolean;
   /** When the snooze ends and the ticket returns to its group; null for an indefinite snooze (PRD R49). */
   snoozedUntil: number | null;
-  /** The operator's comment with the snooze, shown with the wake time and cleared when the snooze ends (PRD R49). */
-  snoozeComment?: string | null;
   /** The source's sort time, which orders the pool so the longest-waiting customer comes first (PRD R27). */
   sortAt: number | null;
   /** The ticket's arrival time: when it last entered the source's scope (assigned or pool); the in-queue time counts from it (PRD R27, R53). */

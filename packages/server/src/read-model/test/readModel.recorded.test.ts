@@ -133,10 +133,10 @@ function seeded(): StoreType {
   session(approval, 'eeee5555', { state: 'ended', endedAt: T0 - 40 * 60_000, released: true });
   store.work.setApproval({ workItemId: approval.id, prompt: '/release-case 103', summary: 'post the reply', draft: 'D:/drafts/reply.md', state: 'pending', approved: false });
 
-  // Ready for review by when each became ready, oldest first, and a snoozed one with its comment.
+  // Ready for review by when each became ready, oldest first, and a snoozed one.
   item(ticket(107, { title: 'Reviewed second' }), { status: 'finished', readyAt: T0 - 2 * HOUR, statusAt: T0 - 2 * HOUR });
   item(ticket(108, { title: 'Reviewed first' }), { status: 'finished', readyAt: T0 - 3 * HOUR, statusAt: T0 - 3 * HOUR });
-  item(ticket(109, { title: 'Snoozed review', snoozed: true, snoozedUntil: T0 + 5 * HOUR, snoozeComment: 'After the release\nand the notes.' }), { status: 'finished', readyAt: T0 - 5 * HOUR, statusAt: T0 - 5 * HOUR });
+  item(ticket(109, { title: 'Snoozed review', snoozed: true, snoozedUntil: T0 + 5 * HOUR }), { status: 'finished', readyAt: T0 - 5 * HOUR, statusAt: T0 - 5 * HOUR });
 
   // A failed triage, and a typed prompt waiting for Start.
   const failed = ticket(110, { title: 'Triage failed' });

@@ -18,7 +18,7 @@ export function formDialog(row: string, action: PageAction, form: PageForm, now:
 
 /** Whether the form has a main text box, which its question names and Ctrl+Enter sends. */
 export function hasMainText(form: PageForm): boolean {
-  return form.fields.some((field) => field.kind === 'text' && field.label === null);
+  return form.fields.some((field) => field.kind === 'text');
 }
 
 /** The first day a snooze date can wake on: the day of the earliest timed choice, as `yyyy-mm-dd`; null with none. */
@@ -56,8 +56,8 @@ export function formReady(dialog: FormDialog): boolean {
 }
 
 /**
- * What a form sends, each field by its key: a trimmed text, a labelled one only when not blank, a changed choice, a wake time; null when a picked
- * date is missing or before the first day it can wake on.
+ * What a form sends, each field by its key: a trimmed text, a changed choice, a wake time; null when a picked date is missing or before the first
+ * day it can wake on.
  */
 export function formSent(dialog: FormDialog): RowControl | null {
   const sent: RowControl = {};
@@ -78,7 +78,7 @@ export function formSent(dialog: FormDialog): RowControl | null {
       if (value !== field.value) {
         sent[field.key] = value;
       }
-    } else if (value.trim() !== '' || field.label === null) {
+    } else {
       sent[field.key] = value.trim();
     }
   }

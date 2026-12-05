@@ -33,8 +33,8 @@ function mainOf(row: ActionRow): string | null {
 }
 
 /**
- * The fields the page sent for the offer's form, each read by its key and set as its event's field: a trimmed text, a labelled one only when
- * not blank, a choice changed from the first, and a wake time. Why not when the choice is not one offered, or when no field is given: every
+ * The fields the page sent for the offer's form, each read by its key and set as its event's field: a trimmed text, a choice changed from the
+ * first, and a wake time. Why not when the choice is not one offered, or when no field is given: every
  * text blank and every choice unchanged. An action without a form takes nothing.
  */
 function formInput(sent: RowControl, offer: ActionOffer): { value: Fields } | { refused: string } {
@@ -60,10 +60,7 @@ function formInput(sent: RowControl, offer: ActionOffer): { value: Fields } | { 
     } else {
       const text = (sent[field.key] ?? '').trim();
 
-      if (text !== '' || field.label === null) {
-        value[field.sets] = text;
-      }
-
+      value[field.sets] = text;
       given ||= text !== '';
     }
   }
@@ -81,7 +78,7 @@ function formInput(sent: RowControl, offer: ActionOffer): { value: Fields } | { 
 const form = (asks: Pick<ActionForm, 'question' | 'action'> & Partial<ActionForm>): ActionForm => ({ subtitle: null, detail: null, danger: false, fields: [], ...asks });
 
 /** A form's main text box, sent as `text`, set as `sets` and holding `text` at first. */
-const mainText = (sets: string, text: string | null = null): FormField => ({ kind: 'text', key: 'text', sets, label: null, text, placeholder: null });
+const mainText = (sets: string, text: string | null = null): FormField => ({ kind: 'text', key: 'text', sets, text });
 
 /** An action that sends the flow `event` of the row it is offered on, with the fields its input sets; `offer` gives what the row shows. */
 function flowAction(id: string, offer: (row: ActionRow) => Offered | null, event: (row: ActionRow) => RowOperatorEvent): WorkActionEntry {
@@ -118,9 +115,8 @@ function guidance(playbook: string | null, playbooks: string[]): ActionForm {
   return form({ question: 'Start with guidance', detail: "Switchboard adds your guidance to the end of the session's prompt.", action: 'Start', fields: [...choice, mainText('guidance')] });
 }
 
-/** Snooze…'s form over the ticket's title: the wake time and a comment, which the snoozed row shows (PRD R49). */
-const snoozeForm = (title: string): ActionForm =>
-  form({ question: 'Snooze', subtitle: title, action: 'Snooze', fields: [{ kind: 'wake', key: 'until', sets: 'until', label: 'Wake on' }, { kind: 'text', key: 'comment', sets: 'comment', label: 'Comment', text: null, placeholder: 'Optional, such as what it waits for' }] });
+/** Snooze…'s form over the ticket's title: the wake time, which the snoozed row shows (PRD R49). */
+const snoozeForm = (title: string): ActionForm => form({ question: 'Snooze', subtitle: title, action: 'Snooze', fields: [{ kind: 'wake', key: 'until', sets: 'until', label: 'Wake on' }] });
 
 /** Whether a pool ticket's row offers Start: once triage chose a playbook, unless triage failed. */
 const picks = (row: ActionRow): boolean => mainOf(row) === 'start' && 'pool' in row;
@@ -185,7 +181,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
   flowAction('triage-again', (row) => (mainOf(row) === 'triage-again' ? { label: 'Triage again', icon: 'search', group: 'work' } : null), (row) => ({ type: 'retriage-pool', ticketId: ticketOf(row).id })),
   flowAction('mark-done', (row) => (itemOf(row) !== null && itemOf(row)!.status !== 'done' ? { label: 'Mark done', icon: 'pass', group: 'state' } : null), onItem('mark-done')),
   flowAction('reopen', (row) => (itemOf(row)?.status === 'done' && itemOf(row)!.reopenable ? { label: 'Reopen', icon: 'issue-reopened', group: 'state' } : null), onItem('reopen')),
-  // Snooze… asks for the wake time and a comment; Unsnooze shows while snoozed, so a snoozed ticket can take a new wake time without waking first (PRD R49).
+  // Snooze… asks for the wake time; Unsnooze shows while snoozed, so a snoozed ticket can take a new wake time without waking first (PRD R49).
   flowAction('snooze', (row) => (snoozes(row) ? { label: 'Snooze…', icon: 'clockface', group: 'state', form: snoozeForm(ticketOf(row).title) } : null), (row) => ({ type: 'snooze', ticketId: ticketOf(row).id })),
   flowAction('unsnooze', (row) => (snoozes(row) && ticketOf(row).snoozed ? { label: 'Unsnooze', icon: 'debug-restart', group: 'state' } : null), (row) => ({ type: 'restore', ticketId: ticketOf(row).id })),
   // A note on the work item, which its row shows in a tooltip on line 2 (PRD R87).

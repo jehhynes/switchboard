@@ -80,13 +80,6 @@
                     "kind": "wake",
                     "key": "until",
                     "label": "Wake on"
-                  },
-                  {
-                    "kind": "text",
-                    "key": "comment",
-                    "label": "Comment",
-                    "text": null,
-                    "placeholder": "Optional, such as what it waits for"
                   }
                 ],
                 "question": "Snooze",
@@ -106,9 +99,7 @@
                   {
                     "kind": "text",
                     "key": "text",
-                    "label": null,
-                    "text": null,
-                    "placeholder": null
+                    "text": null
                   }
                 ],
                 "question": "Add comment",
@@ -198,13 +189,6 @@
                     "kind": "wake",
                     "key": "until",
                     "label": "Wake on"
-                  },
-                  {
-                    "kind": "text",
-                    "key": "comment",
-                    "label": "Comment",
-                    "text": null,
-                    "placeholder": "Optional, such as what it waits for"
                   }
                 ],
                 "question": "Snooze",
@@ -224,9 +208,7 @@
                   {
                     "kind": "text",
                     "key": "text",
-                    "label": null,
-                    "text": null,
-                    "placeholder": null
+                    "text": null
                   }
                 ],
                 "question": "Add comment",
@@ -315,13 +297,6 @@
                     "kind": "wake",
                     "key": "until",
                     "label": "Wake on"
-                  },
-                  {
-                    "kind": "text",
-                    "key": "comment",
-                    "label": "Comment",
-                    "text": null,
-                    "placeholder": "Optional, such as what it waits for"
                   }
                 ],
                 "question": "Snooze",
@@ -341,9 +316,7 @@
                   {
                     "kind": "text",
                     "key": "text",
-                    "label": null,
-                    "text": null,
-                    "placeholder": null
+                    "text": null
                   }
                 ],
                 "question": "Add comment",
@@ -422,9 +395,7 @@
                   {
                     "kind": "text",
                     "key": "text",
-                    "label": null,
-                    "text": "Fix the flaky test\nIn store.test.ts",
-                    "placeholder": null
+                    "text": "Fix the flaky test\nIn store.test.ts"
                   }
                 ],
                 "question": "Start with prompt",
@@ -459,13 +430,6 @@
                     "kind": "wake",
                     "key": "until",
                     "label": "Wake on"
-                  },
-                  {
-                    "kind": "text",
-                    "key": "comment",
-                    "label": "Comment",
-                    "text": null,
-                    "placeholder": "Optional, such as what it waits for"
                   }
                 ],
                 "question": "Snooze",
@@ -485,9 +449,7 @@
                   {
                     "kind": "text",
                     "key": "text",
-                    "label": null,
-                    "text": null,
-                    "placeholder": null
+                    "text": null
                   }
                 ],
                 "question": "Add comment",
@@ -577,13 +539,6 @@
                     "kind": "wake",
                     "key": "until",
                     "label": "Wake on"
-                  },
-                  {
-                    "kind": "text",
-                    "key": "comment",
-                    "label": "Comment",
-                    "text": null,
-                    "placeholder": "Optional, such as what it waits for"
                   }
                 ],
                 "question": "Snooze",
@@ -603,9 +558,7 @@
                   {
                     "kind": "text",
                     "key": "text",
-                    "label": null,
-                    "text": null,
-                    "placeholder": null
+                    "text": null
                   }
                 ],
                 "question": "Add comment",
@@ -671,9 +624,7 @@
                   {
                     "kind": "text",
                     "key": "text",
-                    "label": null,
-                    "text": "Tidy the docs",
-                    "placeholder": null
+                    "text": "Tidy the docs"
                   }
                 ],
                 "question": "Start with prompt",
@@ -708,13 +659,6 @@
                     "kind": "wake",
                     "key": "until",
                     "label": "Wake on"
-                  },
-                  {
-                    "kind": "text",
-                    "key": "comment",
-                    "label": "Comment",
-                    "text": null,
-                    "placeholder": "Optional, such as what it waits for"
                   }
                 ],
                 "question": "Snooze",
@@ -734,9 +678,7 @@
                   {
                     "kind": "text",
                     "key": "text",
-                    "label": null,
-                    "text": null,
-                    "placeholder": null
+                    "text": null
                   }
                 ],
                 "question": "Add comment",
@@ -820,13 +762,6 @@
                     "kind": "wake",
                     "key": "until",
                     "label": "Wake on"
-                  },
-                  {
-                    "kind": "text",
-                    "key": "comment",
-                    "label": "Comment",
-                    "text": null,
-                    "placeholder": "Optional, such as what it waits for"
                   }
                 ],
                 "question": "Snooze",
@@ -846,9 +781,7 @@
                   {
                     "kind": "text",
                     "key": "text",
-                    "label": null,
-                    "text": null,
-                    "placeholder": null
+                    "text": null
                   }
                 ],
                 "question": "Add comment",
@@ -947,9 +880,7 @@
                   {
                     "kind": "text",
                     "key": "text",
-                    "label": null,
-                    "text": null,
-                    "placeholder": null
+                    "text": null
                   }
                 ],
                 "question": "Add comment",

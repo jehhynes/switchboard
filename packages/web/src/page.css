@@ -993,7 +993,7 @@ button.actions:hover { background: var(--vscode-toolbar-hoverBackground); }
 .dialog textarea { display: block; width: 100%; resize: none; overflow-y: auto; overscroll-behavior: contain; line-height: 1.4; }
 .dialog textarea.dialog-input { max-height: 40vh; }
 .dialog textarea.dialog-input.tall { max-height: 60vh; }
-.dialog textarea.dialog-field-text, .dialog textarea.dialog-prompt { max-height: 30vh; }
+.dialog textarea.dialog-prompt { max-height: 30vh; }
 .dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .dialog-button { min-height: 28px; padding: 0 14px; font: inherit; border: 1px solid var(--vscode-button-border, transparent); border-radius: 4px; cursor: pointer; }
 .dialog-button.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }

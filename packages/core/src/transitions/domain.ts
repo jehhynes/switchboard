@@ -40,7 +40,7 @@ export interface SourceCommand<Event, Store, Context, Fact> {
 export type SourceCommands<Event extends { type: string }, Store, Context, Fact> = { [Type in Event['type']]: SourceCommand<Extract<Event, { type: Type }>, Store, Context, Fact> };
 
 /** Ends a snooze, so the ticket leaves the Snoozed group (PRD R49). */
-export const UNSNOOZED = { snoozed: false, snoozedUntil: null, snoozeComment: null } as const;
+export const UNSNOOZED = { snoozed: false, snoozedUntil: null } as const;
 
 /** The statuses of a run; entering one from another status starts the Working clock (PRD R27). */
 const RUN_STATUSES: ReadonlySet<WorkItemStatus> = new Set(['setup', 'running']);

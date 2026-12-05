@@ -237,7 +237,7 @@ function loggedFact(event: HistoryEvent, detail: Record<string, unknown>, ticket
     case 'pick':
       return { type: 'picked', playbook: text('playbook'), guidance: text('guidance') };
     case 'snooze':
-      return { type: 'snoozed', until: typeof detail['until'] === 'number' ? detail['until'] : null, comment: text('comment') };
+      return { type: 'snoozed', until: typeof detail['until'] === 'number' ? detail['until'] : null };
     // A refused comment's text is blank.
     case 'comment':
       return { type: 'commented', text: text('text') ?? '' };

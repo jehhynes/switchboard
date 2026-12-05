@@ -10,8 +10,8 @@ import { timeAt } from '../time.js';
  * transaction (target-architecture.md § 4.2).
  */
 
-/** Snoozes the ticket until `until`, or indefinitely when null, with the operator's comment (PRD R49). */
-export type SnoozeEvent = { type: 'snooze'; ticketId: number; until: number | null; comment?: string | null };
+/** Snoozes the ticket until `until`, or indefinitely when null (PRD R49). */
+export type SnoozeEvent = { type: 'snooze'; ticketId: number; until: number | null };
 export type RestoreEvent = { type: 'restore'; ticketId: number };
 /** Adds the operator's comment to a work item (PRD R87). */
 export type CommentEvent = { type: 'comment'; workItemId: number; text: string };
@@ -22,7 +22,7 @@ export type OperatorActionEvent = SnoozeEvent | RestoreEvent | CommentEvent;
  * History still shows for the moves an earlier server recorded (PRD R73).
  */
 export type OperatorActionFact =
-  | { type: 'snoozed'; until: number | null; comment: string | null }
+  | { type: 'snoozed'; until: number | null }
   | { type: 'unsnoozed' }
   | { type: 'commented'; text: string }
   | { type: 'moved' }
@@ -34,7 +34,7 @@ export function operatorActionLine(fact: OperatorActionFact, now: number): Histo
 
   switch (fact.type) {
     case 'snoozed':
-      return { ...you, icon: 'bell-slash', text: fact.until === null ? 'You snoozed it indefinitely' : `You snoozed it until ${timeAt(fact.until, now)}`, detail: fact.comment, says: ['snoozed'] };
+      return { ...you, icon: 'bell-slash', text: fact.until === null ? 'You snoozed it indefinitely' : `You snoozed it until ${timeAt(fact.until, now)}`, says: ['snoozed'] };
     case 'unsnoozed':
       return { ...you, icon: 'bell', text: 'You unsnoozed it', says: ['snoozed'] };
     case 'commented':
@@ -53,7 +53,7 @@ export interface TicketRecords {
 }
 
 export interface TicketChanges {
-  ticket: { id: number; patch: Pick<Ticket, 'snoozed' | 'snoozedUntil' | 'snoozeComment'> };
+  ticket: { id: number; patch: Pick<Ticket, 'snoozed' | 'snoozedUntil'> };
 }
 
 function text(value: string | null | undefined): string | null {
@@ -74,9 +74,7 @@ export function snooze({ ticket }: TicketRecords, event: SnoozeEvent, now: numbe
     return unknownTicket(event.ticketId);
   }
 
-  const comment = text(event.comment);
-
-  return { changes: { ticket: { id: ticket.id, patch: { snoozed: true, snoozedUntil: event.until, snoozeComment: comment } } }, fact: { type: 'snoozed', until: event.until, comment } };
+  return { changes: { ticket: { id: ticket.id, patch: { snoozed: true, snoozedUntil: event.until } } }, fact: { type: 'snoozed', until: event.until } };
 }
 
 export function restore({ ticket }: TicketRecords, event: RestoreEvent): Outcome<TicketChanges, OperatorActionFact> {

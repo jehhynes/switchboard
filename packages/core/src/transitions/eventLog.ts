@@ -92,7 +92,7 @@ export function requestFact(event: FlowEvent): HistoryFact | null {
     case 'retriage-pool':
       return { type: 'pool-retriaged' };
     case 'snooze':
-      return { type: 'snoozed', until: event.until, comment: textOf(event.comment) };
+      return { type: 'snoozed', until: event.until };
     case 'restore':
       return { type: 'unsnoozed' };
     case 'comment':

@@ -101,7 +101,7 @@ describe('activity log', () => {
     const events = history(h).events.slice(-3);
 
     expect(types(events)).toEqual(['snooze/operator', 'wake/server', 'poll/source']);
-    expect(events[0]).toMatchObject({ detail: null, fact: { type: 'snoozed', until: T0 + 10 * MINUTE, comment: null } });
+    expect(events[0]).toMatchObject({ detail: null, fact: { type: 'snoozed', until: T0 + 10 * MINUTE } });
     expect(events[1]!.changes).toEqual([[{ type: 'snoozed', ticketId: 1, workItemId: null, sessionId: null, snoozed: false, until: null }]]);
     expect(events[2]!.changes).toEqual([[{ type: 'title', ticketId: 1, workItemId: null, sessionId: null, from: 'Issue 1', to: 'Renamed' }]]);
     // The poll's changes are its record; its fact names the poll and its source.
@@ -303,12 +303,12 @@ describe('History facts', () => {
     const h = new Harness();
 
     h.poll(issue('1'));
-    h.act({ type: 'snooze', ticketId: 1, until: null, comment: ' Waiting. ' });
+    h.act({ type: 'snooze', ticketId: 1, until: null });
     h.send({ type: 'snooze', ticketId: 1, until: T0 - MINUTE });
 
     expect(history(h).events.slice(-2).map((event) => [event.type, event.fact, event.refused])).toEqual([
-      ['snooze', { type: 'snoozed', until: null, comment: 'Waiting.' }, null],
-      ['snooze', { type: 'snoozed', until: T0 - MINUTE, comment: null }, 'The snooze time has passed.'],
+      ['snooze', { type: 'snoozed', until: null }, null],
+      ['snooze', { type: 'snoozed', until: T0 - MINUTE }, 'The snooze time has passed.'],
     ]);
   });
 

@@ -103,7 +103,6 @@ const TICKET: Columns<Ticket> = {
   snoozedUntil: optionalNumber,
   adhocKey: optionalText,
   claimKey: optionalText,
-  snoozeComment: optionalText,
   blockers: json(isBlockers, 'a JSON list of blockers'),
   repo: text,
 };
@@ -402,7 +401,7 @@ export class WorkQueries {
   }
 
   insertTicket(ticket: NewTicket): Ticket {
-    const row = { adhocKey: null, repo: '', number: '', claimKey: null, snoozeComment: null, blockers: [], ...ticket };
+    const row = { adhocKey: null, repo: '', number: '', claimKey: null, blockers: [], ...ticket };
     const inserted = { id: insertRow(this.#statements, 'tickets', TICKET, row), ...row };
 
     this.#record(() => ticketAdded(inserted));

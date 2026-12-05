@@ -499,7 +499,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       await resumeOf(context, 's1');
       expect(shown().leftovers).toEqual([100]);
       expect(offersOn(WORK_ACTIONS, row()).map((offer) => offer.label)).toContain('Stop session');
-      expect(runAction(WORK_ACTIONS, row(), 'stop', { until: null, comment: null }, { send: (event) => context.runtime.flow.send(event as Parameters<typeof context.runtime.flow.send>[0]).refused })).toBeNull();
+      expect(runAction(WORK_ACTIONS, row(), 'stop', { until: null }, { send: (event) => context.runtime.flow.send(event as Parameters<typeof context.runtime.flow.send>[0]).refused })).toBeNull();
       await context.activity.settled();
       expect(context.store.sessions.session('s1')?.lastTree ?? null).toBeNull();
       expect(shown().leftovers).toBeUndefined();
@@ -627,7 +627,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       expect(context.store.work.workItem(1)?.status).not.toBe('blocked');
       // The row offers Stop while the session resumes; the resume's 60-second deadline is far off, and Stop takes the lane from it at once.
       expect(offersOn(WORK_ACTIONS, row()).map((offer) => offer.label)).toContain('Stop session');
-      expect(runAction(WORK_ACTIONS, row(), 'stop', { until: null, comment: null }, { send: (event) => context.runtime.flow.send(event as Parameters<typeof context.runtime.flow.send>[0]).refused })).toBeNull();
+      expect(runAction(WORK_ACTIONS, row(), 'stop', { until: null }, { send: (event) => context.runtime.flow.send(event as Parameters<typeof context.runtime.flow.send>[0]).refused })).toBeNull();
       expect(await resuming).toEqual('Session s1-short was stopped while it resumed.');
       await vi.waitFor(() => expect(codeMode.stops).toEqual(['s1']));
       await vi.waitFor(() => expect(context.store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }));

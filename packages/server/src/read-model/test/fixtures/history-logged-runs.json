@@ -424,7 +424,7 @@
               "icon": "bell-slash",
               "text": "You snoozed it until 9:07 AM",
               "lines": [],
-              "detail": "Waiting for the release.",
+              "detail": null,
               "shortId": null,
               "links": [],
               "tone": "accent",

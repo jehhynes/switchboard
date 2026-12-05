@@ -493,12 +493,12 @@ export interface PageAction {
 }
 
 /**
- * A field of an action's form, sent as `key` with the action: a text box, without a label the form's main box, which its question names and
- * Ctrl+Enter sends; a choice; or a wake time, a day from now, a picked date or none (PRD R49). Each kind has its own keys, which `row-action`
- * takes (`RowControl`), so a form holds at most one choice, one wake time and one text of each key.
+ * A field of an action's form, sent as `key` with the action: the form's main text box, which its question names and Ctrl+Enter sends; a choice;
+ * or a wake time, a day from now, a picked date or none (PRD R49). Each kind has its own key, which `row-action` takes (`RowControl`), so a
+ * form holds at most one of each kind.
  */
 export type FormField =
-  | { kind: 'text'; key: 'text' | 'comment'; label: string | null; text: string | null; placeholder: string | null }
+  | { kind: 'text'; key: 'text'; text: string | null }
   | { kind: 'choice'; key: 'choice'; label: string; value: string; values: string[] }
   | { kind: 'wake'; key: 'until'; label: string };
 
