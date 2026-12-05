@@ -17,7 +17,13 @@ import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { Runtime, WAKE_MS } from '../runtime.js';
+import { questionCardOpen } from '../flow/flowRunner.js';
+import { repoKeysOf } from '../read-model/snapshot.js';
+import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
+import { RECHECK_MS } from '../sessions/reportService.js';
+import { REPORT_CHECK_MS } from '../sources/service.js';
+import { triageText } from '../triage/triageRunner.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
@@ -37,7 +43,7 @@ describe('Runtime', () => {
     expect(snapshot.workItems[0]).toMatchObject({ id: 1, status: 'running', ticket: { sourceKey: '8' }, triage: { playbook: 'dev:develop' }, sessions: [{ id: 's1' }] });
     expect(snapshot.playbooks).toEqual([{ name: 'dev:develop', description: 'Build it' }]);
     expect(snapshot.repoRoots).toEqual(['D:/git/widgets']);
-    expect(runtime.reportCommand).toBe(`node "${join(home, '.switchboard').replaceAll('\\', '/')}/server.js" report`);
+    expect(runtime.reports.reportCommand()).toBe(`node "${join(home, '.switchboard').replaceAll('\\', '/')}/server.js" report`);
   });
 
   it('triages the pool, lists it oldest first, and starts the triaged playbook on a pick with fake runners', async () => {
@@ -54,7 +60,7 @@ describe('Runtime', () => {
     expect(pool.map((entry) => entry.links.map((link) => link.target))).toEqual([[], ['https://github.com/o/r/issues/90']]);
     expect(runtime.snapshot().workItems).toEqual([]);
 
-    expect(runtime.send({ type: 'pick', ticketId: pool[0]!.ticket.id }).refused).toBeNull();
+    expect(runtime.flow.send({ type: 'pick', ticketId: pool[0]!.ticket.id }).refused).toBeNull();
     await activity.settled();
 
     // The held Claude gets the contract first in its appended system prompt, then the panel's sections, and the prompt as its last argument.
@@ -65,8 +71,8 @@ describe('Runtime', () => {
     expect(args.at(-1)).toBe('Build 8.');
     expect(store.sessions.session('s1')).toMatchObject({ kind: 'task', state: 'running' });
     // After a compaction, the hook gets the contract the session started with, then the conversation rules (mechanics M30).
-    expect(runtime.contract(store.sessions.session('s1')!.nativeSessionId!)?.startsWith(`${contract}\n\n`)).toBe(true);
-    expect(runtime.contract('not-a-switchboard-session')).toBeNull();
+    expect(runtime.reports.contract(store.sessions.session('s1')!.nativeSessionId!)?.startsWith(`${contract}\n\n`)).toBe(true);
+    expect(runtime.reports.contract('not-a-switchboard-session')).toBeNull();
     expect(runtime.snapshot().pool.map((entry) => entry.ticket.sourceKey)).toEqual(['9']);
     expect(runtime.snapshot().workItems).toMatchObject([{ status: 'running', playbook: 'dev:develop', triage: { playbook: 'dev:develop' } }]);
   });
@@ -80,17 +86,17 @@ describe('Runtime', () => {
     expect(runtime.snapshot().schedules).toEqual([{ name: 'cleanup', playbook: 'ops:cleanup' }]);
 
     for (const run of [1, 2]) {
-      expect(runtime.send({ type: 'run-schedule', name: 'cleanup' }).refused).toBeNull();
+      expect(runtime.flow.send({ type: 'run-schedule', name: 'cleanup' }).refused).toBeNull();
       await activity.settled();
 
       const sessionId = `s${run}`;
       const reads = source.polls;
 
       expect(store.sessions.session(sessionId)).toMatchObject({ cwd: 'D:/git/widgets', state: 'running' });
-      expect(await runtime.report({ sessionId, kind: 'done' })).toEqual({ refused: null });
+      expect(await runtime.reports.report({ sessionId, kind: 'done' })).toEqual({ refused: null });
       expect(source.polls).toBe(reads);
       expect(runtime.snapshot().workItems.find((item) => item.sessions[0]?.id === sessionId)).toMatchObject({ status: 'done', returned: 0, ticket: { source: 'schedule', sourceKey: 'cleanup' } });
-      runtime.send({ type: 'roster', sessions: [], checked: [sessionId] });
+      runtime.flow.send({ type: 'roster', sessions: [], checked: [sessionId] });
     }
 
     expect(holder.spawns.map((spawn) => spawn.session)).toEqual(['s1', 's2']);
@@ -196,8 +202,8 @@ describe('Runtime', () => {
       return { refused: target.endsWith('/13') ? 'Pull request #13 does not close #8.' : null };
     };
 
-    expect(await runtime.report({ sessionId: 's1', kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' })).toEqual({ refused: 'Pull request #13 does not close #8.' });
-    expect(await runtime.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' })).toEqual({ refused: 'Pull request #13 does not close #8.' });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
     expect(checked).toEqual([['8', 'https://github.com/o/r/pull/13'], ['8', 'https://github.com/o/r/pull/12']]);
     expect(store.work.linksFor(1).map((link) => link.target)).toEqual(['https://github.com/o/r/pull/12']);
     expect(store.ticketHistory(1)!.events.find((event) => event.refused !== null && event.type === 'report')).toMatchObject({ sessionId: 's1', fact: { type: 'report', report: { kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' } }, refused: 'Pull request #13 does not close #8.' });
@@ -210,13 +216,13 @@ describe('Runtime', () => {
     await activity.settled();
 
     source.checkLink = async () => ({ error: 'GitHub is down.' });
-    expect(await runtime.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
     source.checkLink = async () => {
       throw new Error('boom');
     };
-    expect(await runtime.report({ sessionId: 's1', kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' })).toEqual({ refused: null });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' })).toEqual({ refused: null });
     source.checkLink = () => new Promise(() => {});
-    const report = runtime.report({ sessionId: 's1', kind: 'link', label: 'PR #14', target: 'https://github.com/o/r/pull/14' });
+    const report = runtime.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #14', target: 'https://github.com/o/r/pull/14' });
     late.resolve();
 
     expect(await report).toEqual({ refused: null });
@@ -249,8 +255,8 @@ describe('Runtime', () => {
     await runtime.sources.poll('github');
     await activity.settled();
 
-    expect(await runtime.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
-    expect(await runtime.report({ sessionId: 'nope', kind: 'link', label: 'x', target: 'https://x' })).toEqual({ refused: 'Unknown session nope.' });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
+    expect(await runtime.reports.report({ sessionId: 'nope', kind: 'link', label: 'x', target: 'https://x' })).toEqual({ refused: 'Unknown session nope.' });
     expect(runtime.snapshot().workItems[0]).toMatchObject({ returned: 0, links: [{ label: 'PR #12', target: 'https://github.com/o/r/pull/12' }] });
 
     // The started earlier work item is counted after it leaves the Done list; work item 2 started no session, so it is not.
@@ -382,15 +388,15 @@ describe('Runtime', () => {
       mkdirSync(join(root, 'widgets'));
       const { runtime, activity, store, source } = setup(cfg);
       source.result = { tickets: [{ ...issue('7'), repo: 'acme/widgets' }] };
-      runtime.send({ type: 'poll', source: 'github', tickets: source.result.tickets });
+      runtime.flow.send({ type: 'poll', source: 'github', tickets: source.result.tickets });
       await activity.settled();
-      runtime.send({ type: 'triage-succeeded', triageId: 1, context: 'c', playbook: 'dev:develop', immediacy: null, severity: null, model: null });
+      runtime.flow.send({ type: 'triage-succeeded', triageId: 1, context: 'c', playbook: 'dev:develop', immediacy: null, severity: null, model: null });
       await activity.settled();
 
       expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: `No clone of acme/widgets at ${forward}/widgets.` });
 
       mkdirSync(join(root, 'widgets', '.git'));
-      runtime.send({ type: 'retry', workItemId: 1 });
+      runtime.flow.send({ type: 'retry', workItemId: 1 });
       await activity.settled();
       expect(store.work.workItem(1)?.status).not.toBe('failed');
     } finally {

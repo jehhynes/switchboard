@@ -20,7 +20,7 @@ import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { pageList } from '../../read-model/readModel.js';
 import { questionIndex } from '../questions.js';
-import { questionCardOpen } from '../../runtime.js';
+import { questionCardOpen } from '../../flow/flowRunner.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';

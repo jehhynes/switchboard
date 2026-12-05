@@ -117,7 +117,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false, codeMode: true }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await start(() => {});
 
-    app.runtime.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
     await app.activity.settled();
 
     const page = app.page!.opened(false, false, 'sign-in-a');
@@ -129,7 +129,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } }, voice: { enabled: true } });
     const app = await start(() => {});
 
-    app.runtime.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
     await app.activity.settled();
 
     const key = app.page!.opened();
@@ -191,7 +191,7 @@ describe('createServerApp', () => {
     closers.push(() => socketServer.close());
     const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: socketServer.port, token: socketServer.token, pid: 1, startedAt: '' };
 
-    app.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: false });
     app.runtime['deps'].store.sessions.insertSession({
       id: 'held-1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
       question: null, reports: [], retiredIds: [], nativeSessionId: 'n', shortId: 'n', codeMode: true, launchId: 'l',
@@ -340,7 +340,7 @@ describe('createServerApp', () => {
     let terminalError: string | null = null;
     const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => logs.push(line), launch: { openCode: () => { throw new Error('must not open VS Code'); }, openUrl: () => { throw new Error('must not open a URL'); }, openTerminal: (terminal) => { if (terminalError !== null) throw new Error(terminalError); terminals.push(terminal); } }, deps: { exec: node, holder: { connect: async () => connection, lockHeld: async () => true } } });
     closers.push(() => app.close());
-    app.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: false });
     app.runtime['deps'].store.sessions.insertSession({
       id: 'held-1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
       question: null, reports: [], retiredIds: [], nativeSessionId: 'n-native', shortId: 'n-native', codeMode: true, launchId: 'l',

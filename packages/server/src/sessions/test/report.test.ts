@@ -61,10 +61,10 @@ describe('a report tool added by registration alone (target-architecture.md § 5
     await activity.settled();
 
     expect(store.sessions.session('s1')?.reports).toContain('acme');
-    expect(runtime.contract(store.sessions.session('s1')!.nativeSessionId!, 'compact')).toContain('report acme s1 --note <text>, when acme asks for a note.');
+    expect(runtime.reports.contract(store.sessions.session('s1')!.nativeSessionId!, 'compact')).toContain('report acme s1 --note <text>, when acme asks for a note.');
 
-    expect(await runtime.report({ sessionId: 's1', kind: 'acme', note: 'Nope' })).toEqual({ refused: 'acme refuses Nope.' });
-    expect(await runtime.report({ sessionId: 's1', kind: 'acme', note: 'Ready' })).toEqual({ refused: null });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'acme', note: 'Nope' })).toEqual({ refused: 'acme refuses Nope.' });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'acme', note: 'Ready' })).toEqual({ refused: null });
     expect(store.work.linksFor(1)).toMatchObject([{ label: 'Ready', target: 'https://example.com/note' }]);
 
     const entries = historyView(store.ticketHistory(1)!, T0, HISTORY_PROVIDERS, tools).sections.flatMap((section) => section.entries);

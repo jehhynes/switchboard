@@ -23,7 +23,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
 
     const app = await start();
 
-    app.runtime.send({ type: 'adhoc', prompt: 'Fix alpha', repoRoot: repo.root, start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'Fix alpha', repoRoot: repo.root, start: false });
     await app.activity.settled();
 
     const page = app.page!.opened();

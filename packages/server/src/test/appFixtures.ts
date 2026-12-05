@@ -91,7 +91,7 @@ export function fakeProviders(runner?: SessionRunner): Contributions['providers'
 export function runningSession(app: { runtime: Runtime }, cwd: string, id = 'held-1'): string {
   const store = app.runtime['deps'].store;
 
-  app.runtime.send({ type: 'adhoc', prompt: 'Prepare fix', repoRoot: cwd, start: false });
+  app.runtime.flow.send({ type: 'adhoc', prompt: 'Prepare fix', repoRoot: cwd, start: false });
   const ticket = store.work.tickets('adhoc').at(-1)!;
 
   store.sessions.insertSession({
@@ -122,7 +122,7 @@ export const needingIn = (app: Awaited<ReturnType<typeof start>>) => async (titl
   // The in-thread snapshot builder runs at the setImmediate a change asks for and publishes in the microtasks after it, before this one.
   const published = () => new Promise((done) => setImmediate(done));
 
-  app.runtime.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
+  app.runtime.flow.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
   await app.activity.settled();
   await published();
 
@@ -131,7 +131,7 @@ export const needingIn = (app: Awaited<ReturnType<typeof start>>) => async (titl
 
   writer.work.updateWorkItem(id, { status: 'awaiting-approval' });
   writer.close();
-  app.runtime.send({ type: 'adhoc', prompt: `${title} (rebuild)`, repoRoot: 'D:/scratch', start: false });
+  app.runtime.flow.send({ type: 'adhoc', prompt: `${title} (rebuild)`, repoRoot: 'D:/scratch', start: false });
   await app.activity.settled();
   await published();
   return id;

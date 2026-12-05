@@ -9,7 +9,7 @@ import type { PageRow } from '../readModel.js';
 import { CONTROL_GLYPHS } from '../rows.js';
 import { windowOf } from '../../access/workspaces.js';
 import type { HeldSession } from '../../sessions/held.js';
-import type { Snapshot, WorkItemView } from '../../runtime.js';
+import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { approvalOf, item, NOW, pool, session, snapshot, triage, workState } from '../../test/viewFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';

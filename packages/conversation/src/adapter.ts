@@ -1,5 +1,5 @@
 import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
-import type { ConversationChange } from './log.js';
+import type { ConversationChange, ConversationStore } from './log.js';
 import type { ContextDetails, ContextView, ScreenPrompt, SlashCommand } from '@switchboard/protocol';
 
 /** The server's hold on a session's input: it waits for an end, stop or resume in progress and defers a release while it is held. */
@@ -128,7 +128,8 @@ export interface ConversationAdapter {
 
 /** What the server gives a provider's conversation adapter: where it writes conversations, the terminal holder, and the server's clock, IDs and log. */
 export interface ConversationPorts {
-  store: Store;
+  /** The store reads and conversation writes the providers' adapters make. */
+  store: { sessions: Pick<Store['sessions'], 'session'>; work: Pick<Store['work'], 'workItem' | 'ticket'>; conversations: ConversationStore & Pick<Store['conversations'], 'openMessages'> };
   changed: ConversationChanged;
   /** Where the session's conversation items go; asked once per session. */
   sink(session: Session): ConversationSink;

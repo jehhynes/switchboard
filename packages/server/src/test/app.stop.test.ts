@@ -189,7 +189,7 @@ describe('stopping the server', () => {
     });
     const app = await createServerApp({ contributions: { providers: fakeProviders(runner), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
-    app.runtime.send({ type: 'adhoc', prompt: 'Build it', repoRoot: 'D:/scratch', start: true });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'Build it', repoRoot: 'D:/scratch', start: true });
     await until(() => (busyWith(app.activity).includes('a session is starting') ? true : null));
 
     const stop = closing(app);

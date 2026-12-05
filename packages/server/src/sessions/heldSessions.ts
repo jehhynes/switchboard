@@ -1,4 +1,5 @@
 import type { LogLevel, Session, SessionOps, SessionRunner, Store } from '@switchboard/core';
+import { SESSION_ENDED } from '@switchboard/core';
 import { existsSync } from 'node:fs';
 import { HolderError, Viewer, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
@@ -19,6 +20,9 @@ export function holderCannotView(stopAll: string): string {
   return `The terminal holder is from an older build and cannot show the session's console here. Open the session in a terminal. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
 }
 
+/** Why a message cannot be typed into a session (architecture.md § Typing a message). */
+export const SESSION_RELAUNCHED = 'The session restarted while you typed. Send the message again.';
+
 /** What the web page's console hears from a held session it watches (architecture.md § Web page). */
 export interface HeldViewHandlers {
   onSize(cols: number, rows: number): void;
@@ -36,7 +40,7 @@ export interface HeldSessionsDeps {
   /** Read each time, so a change to `sessions.nodePath` applies to the command the refusals name. */
   nodePath(): string;
   store: { sessions: Pick<Store['sessions'], 'session'>; work: Pick<Store['work'], 'workItem' | 'ticket'> };
-  lanes: Pick<SessionLanes, 'ending' | 'afterEnd' | 'end' | 'isResuming' | 'resumeOf' | 'unreserve'>;
+  lanes: Pick<SessionLanes, 'ending' | 'afterEnd' | 'end' | 'isResuming' | 'resumeOf' | 'unreserve' | 'typing'>;
   /** The operations the session's provider can run on it now. */
   ops(session: Session): SessionOps;
   /** Stops an active session through the flow, as Stop does; why not, or null. */
@@ -67,6 +71,8 @@ export class HeldSessions {
   private restarted: HolderRestartState | null = null;
   /** The holder build and installed build the last snapshot showed, so a change of either sends a new one. */
   private shown = '';
+  /** The leftover pids the resume guard last refused an attach for, per ended Code Mode session, until a resume or a leftover stop succeeds (PRD R95). */
+  private readonly guards = new Map<string, number[]>();
 
   constructor(private readonly deps: HeldSessionsDeps) {}
 
@@ -351,6 +357,57 @@ export class HeldSessions {
       this.shown = shown;
       this.deps.changed();
     }
+  }
+
+  /** Records the leftover pids the resume guard refused an attach for, or clears them with null. */
+  guard(sessionId: string, pids: number[] | null): void {
+    if (pids === null) {
+      this.guards.delete(sessionId);
+    } else {
+      this.guards.set(sessionId, pids);
+      this.deps.changed();
+    }
+  }
+
+  guarded(): Array<[string, number[]]> {
+    return [...this.guards];
+  }
+
+  /**
+   * An input reservation for a message typed into a session the server holds (architecture.md § Typing a message): it waits for an end, stop or
+   * resume of the session in progress, as an attach does, then checks that the session is still live under the launch the view showed, and defers
+   * a release until it is released. Refused with why, when the session ended or was resumed under another launch.
+   */
+  async reserve(sessionId: string, launch: string | null): Promise<{ release(): void } | { refused: string }> {
+    const lanes = this.deps.lanes;
+
+    for (;;) {
+      // Checked again once the wait ends, since another end can start during it.
+      while (lanes.ending(sessionId)) {
+        await lanes.afterEnd(sessionId);
+      }
+
+      const resume = lanes.resumeOf(sessionId);
+
+      if (resume === undefined) {
+        break;
+      }
+
+      await resume.catch(() => undefined);
+    }
+
+    const session = this.deps.store.sessions.session(sessionId);
+
+    // A session its provider cannot resume is not one the server holds, so it takes no typed message.
+    if (session === null || session.state === 'ended' || this.deps.ops(session).resume === undefined) {
+      return { refused: SESSION_ENDED };
+    }
+
+    if ((session.launchId ?? null) !== launch) {
+      return { refused: SESSION_RELAUNCHED };
+    }
+
+    return lanes.typing(sessionId);
   }
 
   /** The holder's last entry of the session while its process runs, from the last read. */

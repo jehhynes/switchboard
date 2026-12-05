@@ -7,7 +7,7 @@ import type { LinkContext, LinkKinds } from '@switchboard/core/linkKinds';
 import { timeAt } from '@switchboard/core/time';
 import type { Group } from '@switchboard/core/group';
 import type { Notice, NoticeAction } from './notices.js';
-import type { PoolView, Snapshot, WorkItemView } from '../runtime.js';
+import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
 
 // Imports only types and browser-safe core modules, so a browser bundle can import it through `@switchboard/server/rows`.
 

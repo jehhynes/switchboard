@@ -316,7 +316,7 @@ describe('createServerApp', () => {
     // A report the server cannot read is still recorded refused for the session it names (PRD R59).
     const store = app.runtime['deps'].store;
 
-    app.runtime.send({ type: 'adhoc', prompt: 'p', repoRoot: 'D:/scratch', start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'p', repoRoot: 'D:/scratch', start: false });
     store.sessions.insertSession({
       id: 's1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
       question: null, reports: [], retiredIds: [], nativeSessionId: 'n', shortId: 'n', codeMode: true, launchId: 'l',

@@ -1,7 +1,7 @@
 import { groupOf, markOf, triageLabel } from '@switchboard/core';
 import type { BoardTicket } from '@switchboard/core';
 import { stripeOf } from './rows.js';
-import type { Snapshot } from '../runtime.js';
+import type { Snapshot } from './snapshot.js';
 
 /**
  * One entry per ticket URL of a polled source, which the browser extension shows on that ticket's GitHub board card or table row (PRD R67).

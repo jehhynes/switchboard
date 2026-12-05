@@ -13,7 +13,7 @@ const UNKNOWN = 'Codex did not confirm delivery. Switchboard will check its hist
 export interface CodexConversationDeps {
   appServer: AppServer;
   runner: AppServerRunner;
-  store: Store;
+  store: { sessions: Pick<Store['sessions'], 'session'>; conversations: Pick<Store['conversations'], 'openMessages' | 'updateMessage' | 'message'> };
   /** The latest Codex session with the thread ID, so an event never reaches another provider's session with the same native ID. */
   sessionByNativeId(threadId: string): Session | null;
   /** Where the session's conversation items go; asked once per session. */

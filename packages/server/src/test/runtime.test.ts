@@ -16,11 +16,18 @@ import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { Runtime, WAKE_MS } from '../runtime.js';
+import { questionCardOpen } from '../flow/flowRunner.js';
+import { repoKeysOf } from '../read-model/snapshot.js';
+import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
+import { RECHECK_MS } from '../sessions/reportService.js';
+import { REPORT_CHECK_MS } from '../sources/service.js';
+import { triageText } from '../triage/triageRunner.js';
 import type { RuntimeDeps } from '../runtime.js';
 import type { Contributions } from '../contributions.js';
 import { doneSince } from '../read-model/rows.js';
 import { questionIndex } from '../conversation/questions.js';
+import { migrated } from './migrated.js';
 import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, testProviders, fakeRunner, FakeCodex, writeMarker, readMarkersOf } from './runtimeFixtures.js';
 import { appServerRunner, busyWith, until } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
@@ -31,7 +38,7 @@ describe('claim reports', () => {
   const lookup = (key: string | null = 'I:A', assigned = true) => ({ ticket: { sourceKey: '7', ref: '#7', number: '7', repo: '', title: 'Fix', url, open: true }, assignmentKey: key, assigned });
   async function ready() {
     const h = setup();
-    h.runtime.send({ type: 'adhoc', prompt: 'Prepare a fix', repoRoot: 'D:/repo', start: true });
+    h.runtime.flow.send({ type: 'adhoc', prompt: 'Prepare a fix', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     h.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
     h.source.assignmentAt = vi.fn(async () => lookup());
@@ -40,7 +47,7 @@ describe('claim reports', () => {
 
   it('claims, reads targets absent from search, and admits a reassignment between polls', async () => {
     const { runtime, activity, store, source } = await ready();
-    expect(await runtime.claim('s1', url, null)).toEqual({ assignmentKey: 'I:A' });
+    expect(await runtime.reports.claim('s1', url, null)).toEqual({ assignmentKey: 'I:A' });
     const ticket = store.work.findTicket('github', '7')!;
     expect(ticket.number).toBe('7');
     await runtime.sources.poll('github');
@@ -56,7 +63,7 @@ describe('claim reports', () => {
 
   it("rereads a claimed ticket through its own source whatever board it is on, so leaving the board does not fail the poll (PRD R85)", async () => {
     const { runtime, store, source } = await ready();
-    expect(await runtime.claim('s1', url, null)).toEqual({ assignmentKey: 'I:A' });
+    expect(await runtime.reports.claim('s1', url, null)).toEqual({ assignmentKey: 'I:A' });
     expect(source.assignmentAt).toHaveBeenLastCalledWith(url, false);
     source.assignmentAt = vi.fn(async (_url: string, anyBoard?: boolean) => (anyBoard === true ? lookup('I:A', false) : null));
     await runtime.sources.poll('github');
@@ -66,17 +73,17 @@ describe('claim reports', () => {
     expect(store.work.findTicket('github', '7')).toMatchObject({ assigned: false, claimKey: 'I:A' });
 
     // The owning source releases it off the board, too.
-    expect(await runtime.claim('s1', url, 'I:A')).toEqual({ assignmentKey: null });
+    expect(await runtime.reports.claim('s1', url, 'I:A')).toEqual({ assignmentKey: null });
     expect(store.work.findTicket('github', '7')).toMatchObject({ claimKey: null });
     runtime.stop(); store.close();
   });
 
   it('uses fresh eligibility on release instead of stale stored assignment', async () => {
     const { runtime, store, source } = await ready();
-    await runtime.claim('s1', url, null);
+    await runtime.reports.claim('s1', url, null);
     await runtime.sources.poll('github');
     source.assignmentAt = async () => lookup(null, false);
-    expect(await runtime.claim('s1', url, 'I:A')).toEqual({ assignmentKey: null });
+    expect(await runtime.reports.claim('s1', url, 'I:A')).toEqual({ assignmentKey: null });
     const ticket = store.work.findTicket('github', '7')!;
     expect(store.work.ticket(ticket.id)).toMatchObject({ assigned: false, claimKey: null });
     expect(store.work.workItemsForTicket(ticket.id)).toHaveLength(0);
@@ -85,7 +92,7 @@ describe('claim reports', () => {
 
   it('keeps every ticket unchanged when a claim read fails', async () => {
     const { runtime, store, source } = await ready();
-    await runtime.claim('s1', url, null);
+    await runtime.reports.claim('s1', url, null);
     await runtime.sources.poll('github');
     const ticket = store.work.findTicket('github', '7')!;
     source.result = { tickets: [issue('9')] };
@@ -93,7 +100,7 @@ describe('claim reports', () => {
     await runtime.sources.poll('github');
     expect(store.work.ticket(ticket.id)).toMatchObject({ assigned: true, claimKey: 'I:A' });
     expect(store.work.findTicket('github', '9')).toBeNull();
-    expect(await runtime.claim('s1', url, null)).toEqual({ refused: 'offline' });
+    expect(await runtime.reports.claim('s1', url, null)).toEqual({ refused: 'offline' });
     runtime.stop(); store.close();
   });
 
@@ -101,7 +108,7 @@ describe('claim reports', () => {
     const { runtime, activity, store, source, late } = await ready();
     const gate = deferred();
     source.assignmentAt = async () => { await gate.promise; return lookup(); };
-    const report = runtime.claim('s1', url, null);
+    const report = runtime.reports.claim('s1', url, null);
     late.resolve();
     expect(await report).toHaveProperty('refused');
     gate.resolve();
@@ -115,7 +122,7 @@ describe('claim reports', () => {
     const entered = deferred();
     const gate = deferred();
     source.assignmentAt = async () => { entered.resolve(); await gate.promise; return lookup(); };
-    const report = runtime.claim('s1', url, null);
+    const report = runtime.reports.claim('s1', url, null);
     await entered.promise;
     await runtime.sources.poll('github');
     expect(source.polls).toBe(0);
@@ -129,11 +136,11 @@ describe('claim reports', () => {
   it('refuses unsupported, unassigned and closed targets', async () => {
     const { runtime, store, source } = await ready();
     source.assignmentAt = async () => null;
-    expect(await runtime.claim('s1', url, null)).toHaveProperty('refused');
+    expect(await runtime.reports.claim('s1', url, null)).toHaveProperty('refused');
     source.assignmentAt = async () => lookup(null);
-    expect(await runtime.claim('s1', url, null)).toHaveProperty('refused');
+    expect(await runtime.reports.claim('s1', url, null)).toHaveProperty('refused');
     source.assignmentAt = async () => ({ ...lookup(), ticket: { ...lookup().ticket, open: false } });
-    expect(await runtime.claim('s1', url, null)).toHaveProperty('refused');
+    expect(await runtime.reports.claim('s1', url, null)).toHaveProperty('refused');
     expect(store.work.findTicket('github', '7')).toBeNull();
     runtime.stop(); store.close();
   });
@@ -284,7 +291,7 @@ describe('Runtime', () => {
     expect(store.work.linksFor(1)).toEqual([]);
 
     source.context = async () => ({ error: 'Issue 7 was not found in acme/widgets.' });
-    runtime.send({ type: 'retry', workItemId: 1 });
+    runtime.flow.send({ type: 'retry', workItemId: 1 });
     await activity.settled();
     expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'Issue 7 was not found in acme/widgets.' });
   });
@@ -295,7 +302,7 @@ describe('Runtime', () => {
 
     source.gate = gate.promise;
     const poll = runtime.sources.poll('github');
-    const roster = runtime.readRoster();
+    const roster = runtime.roster.read();
 
     expect(busyWith(activity)).toEqual(['a source is being read', 'the session roster is being read']);
 
@@ -307,7 +314,7 @@ describe('Runtime', () => {
     const paused = activity.pause();
 
     await runtime.sources.poll('github');
-    await runtime.readRoster();
+    await runtime.roster.read();
     paused.resume();
 
     expect(source.polls).toBe(1);
@@ -341,7 +348,7 @@ describe('Runtime', () => {
     const paused = activity.pause();
 
     // A poll is refused too, so the flow sees the ticket through an event, as one a marker or a report sends while paused.
-    runtime.send({ type: 'poll', source: 'github', tickets: [issue('8')] });
+    runtime.flow.send({ type: 'poll', source: 'github', tickets: [issue('8')] });
     await activity.settled();
     paused.resume();
 
@@ -397,7 +404,7 @@ describe('Runtime', () => {
     // A restart does not wait for it: the next server settles it when it starts, as this one does at its next check.
     expect(busyWith(activity)).toEqual([]);
 
-    await runtime.readRoster();
+    await runtime.roster.read();
     await activity.settled();
 
     expect(reconciled).toEqual([['s1']]);
@@ -414,8 +421,8 @@ describe('Runtime', () => {
     const codexAppServer = fakeRunner({ reconcile: settles('codexAppServer') });
     const { store, runtime, activity } = setup(config(), () => T0, { codeMode, codexAppServer });
 
-    runtime.send({ type: 'adhoc', prompt: 'Claude work', repoRoot: 'D:/git/widgets', start: true, provider: 'claude' });
-    runtime.send({ type: 'adhoc', prompt: 'Codex work', repoRoot: 'D:/git/widgets', start: true, provider: 'codex' });
+    runtime.flow.send({ type: 'adhoc', prompt: 'Claude work', repoRoot: 'D:/git/widgets', start: true, provider: 'claude' });
+    runtime.flow.send({ type: 'adhoc', prompt: 'Codex work', repoRoot: 'D:/git/widgets', start: true, provider: 'codex' });
     await activity.settled();
     // The server stopped before either start returned: the Claude session keeps the IDs stored before its spawn, and the Codex one the thread ID and
     // short ID its runner stores together once the daemon creates the thread.
@@ -439,8 +446,8 @@ describe('Runtime', () => {
     const codeMode = fakeRunner();
     const { store, runtime, activity } = setup(config({ concurrency: 1 }), () => T0, { codeMode });
 
-    runtime.send({ type: 'adhoc', prompt: 'First', repoRoot: 'D:/git/widgets', start: true });
-    runtime.send({ type: 'adhoc', prompt: 'Second', repoRoot: 'D:/git/widgets', start: true });
+    runtime.flow.send({ type: 'adhoc', prompt: 'First', repoRoot: 'D:/git/widgets', start: true });
+    runtime.flow.send({ type: 'adhoc', prompt: 'Second', repoRoot: 'D:/git/widgets', start: true });
     await activity.settled();
     expect(codeMode.starts).toEqual(['s1']);
     expect(store.work.workItem(2)).toMatchObject({ status: 'queued' });
@@ -460,9 +467,9 @@ describe('Runtime', () => {
     const codexAppServer = fakeRunner();
     const { store, runtime, activity } = setup(config({ concurrency: 3 }), () => T0, { codeMode, codexAppServer });
 
-    runtime.send({ type: 'adhoc', prompt: 'Claude work', repoRoot: 'D:/git/widgets', start: true, provider: 'claude' });
-    runtime.send({ type: 'adhoc', prompt: 'Codex work', repoRoot: 'D:/git/widgets', start: true, provider: 'codex' });
-    runtime.send({ type: 'adhoc', prompt: 'Held work', repoRoot: 'D:/git/widgets', start: true, provider: 'claude' });
+    runtime.flow.send({ type: 'adhoc', prompt: 'Claude work', repoRoot: 'D:/git/widgets', start: true, provider: 'claude' });
+    runtime.flow.send({ type: 'adhoc', prompt: 'Codex work', repoRoot: 'D:/git/widgets', start: true, provider: 'codex' });
+    runtime.flow.send({ type: 'adhoc', prompt: 'Held work', repoRoot: 'D:/git/widgets', start: true, provider: 'claude' });
     await activity.settled();
     // A database an earlier server left: a session it ran with claude --bg and one with codex exec, beside a held one.
     store.sessions.updateSession('s1', { codeMode: false, launchId: null });
@@ -595,7 +602,7 @@ describe('Runtime', () => {
     expect(store.sessions.session('s1')?.state).toBe('waiting');
 
     writeMarker(store.sessions.session('s1')!, { event: 'Stop', backgroundTasks: 0 });
-    await runtime.readRoster();
+    await runtime.roster.read();
     await activity.settled();
 
     expect(holder.entries).toMatchObject([{ session: 's1', exitedAt: null }]);
@@ -603,9 +610,9 @@ describe('Runtime', () => {
     expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'The session finished its turn without reporting done.' });
 
     holder.exit('s1', 0);
-    await runtime.readRoster();
+    await runtime.roster.read();
     expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', released: true });
-    expect(runtime.hasActiveSessions()).toBe(false);
+    expect(store.sessions.activeSessions()).toEqual([]);
   });
 
   it('deletes week-old markers of sessions the store does not hold when the server is built, and logs how many', async () => {
@@ -704,8 +711,12 @@ describe('Runtime', () => {
     expect(store.sessions.session('s1')?.state).toBe('waiting');
   });
 
-  it('closes the providers it built when a later one cannot be registered, such as an ID registered twice', () => {
+  it('closes the providers it built when a later one cannot be registered, such as an ID registered twice, and leaves the store as it was', () => {
     const closed: string[] = [];
+    const store = migrated.open();
+
+    // A source settings.json no longer names, whose state a built sources service would remove.
+    store.setSourceEnabled('retired', true);
     const recorded = ([id, contribution]: Contributions['providers'][number]) =>
       [id, { ...contribution, create: (ports: Parameters<typeof contribution.create>[0]) => {
         const provider = contribution.create(ports);
@@ -713,8 +724,9 @@ describe('Runtime', () => {
       } }] as const;
     const [claude, codex] = testProviders();
 
-    expect(() => setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { providers: [recorded(claude!), recorded(codex!), recorded(claude!)] })).toThrow('The provider claude is registered twice.');
+    expect(() => setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { providers: [recorded(claude!), recorded(codex!), recorded(claude!)], store })).toThrow('The provider claude is registered twice.');
     expect(closed).toEqual(['claude', 'codex']);
+    expect([...store.enabledSources()]).toEqual(['retired']);
   });
 
   it('watches the activity folder again after it is removed', async () => {
@@ -761,7 +773,7 @@ describe('Runtime', () => {
     const gate = deferred();
     cli.gitEntered = entered.resolve;
     cli.gitGate = gate.promise;
-    const read = runtime.readRoster();
+    const read = runtime.roster.read();
     await entered.promise;
     write('UserPromptSubmit', 2);
     readMarkersOf(runtime);
@@ -782,11 +794,11 @@ describe('Runtime', () => {
 
     const gate = deferred();
     holder.listGate = gate.promise;
-    const first = runtime.readRoster();
+    const first = runtime.roster.read();
     await until(() => (holder.listGate === null ? true : null));
     // The process exits after the read listed it live.
     holder.exit('s1', 0);
-    const second = runtime.readRoster();
+    const second = runtime.roster.read();
     expect(second).toBe(first);
     gate.resolve();
     await first;
@@ -802,7 +814,7 @@ describe('Runtime', () => {
 
     const gate = deferred();
     holder.listGate = gate.promise;
-    const read = runtime.readRoster();
+    const read = runtime.roster.read();
     await until(() => (holder.listGate === null ? true : null));
 
     source.result = { tickets: [issue('8'), issue('9')] };
@@ -826,7 +838,7 @@ describe('Runtime', () => {
     await activity.settled();
     writeMarker(store.sessions.session('s1')!, { event: 'PermissionRequest' });
     readMarkersOf(runtime);
-    await runtime.readRoster();
+    await runtime.roster.read();
 
     expect(store.sessions.session('s1')?.state).toBe('running');
   });
@@ -844,7 +856,7 @@ describe('Runtime', () => {
 
     cli.worktrees += '\nworktree D:/git/widgets-wt/8-new\nHEAD def\nbranch refs/heads/8-new\n';
     holder.exit('s1', 0);
-    await runtime.readRoster();
+    await runtime.roster.read();
     await activity.settled();
 
     expect(store.work.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/8-new', linkedBy: 'convention' });
@@ -858,7 +870,7 @@ describe('Runtime', () => {
     await activity.settled();
 
     holder.listFails = true;
-    await runtime.readRoster();
+    await runtime.roster.read();
 
     expect(store.sessions.session('s1')?.state).toBe('running');
     expect(logs).toEqual([
@@ -873,33 +885,33 @@ describe('Runtime', () => {
     await runtime.sources.poll('github');
     await activity.settled();
 
-    expect(await runtime.report({ sessionId: 's1', kind: 'stage', stage: 'Planning' })).toEqual({ refused: null });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'stage', stage: 'Planning' })).toEqual({ refused: null });
     expect(store.conversations.workItemState(1)?.headline).toBe('Planning');
 
-    expect(await runtime.report({ sessionId: 's1', kind: 'worktree', path: 'D:\\git\\widgets-wt\\7-fix\\' })).toEqual({ refused: null });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'worktree', path: 'D:\\git\\widgets-wt\\7-fix\\' })).toEqual({ refused: null });
     expect(store.work.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', branch: '7-fix', linkedBy: 'report' });
     expect(cli.calls.at(-1)).toEqual(['git', 'worktree', 'list', '--porcelain']);
 
-    expect(await runtime.report({ sessionId: 's1', kind: 'worktree', path: 'D:/elsewhere' })).toEqual({ refused: 'D:/elsewhere is not a git worktree.' });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'worktree', path: 'D:/elsewhere' })).toEqual({ refused: 'D:/elsewhere is not a git worktree.' });
     // The flow never sees this report, so the server logs the refusal itself (PRD R59).
     expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', actor: 'session', sessionId: 's1', fact: { type: 'report', report: { kind: 'worktree', path: 'D:/elsewhere' } }, refused: 'D:/elsewhere is not a git worktree.' });
     // A request the server rejects keeps only the report's kind and short fields, never its prompt.
-    runtime.refuseReport('s1', { sessionId: 's1', kind: 'task', prompt: 'secret plan', title: 'Fix', repo: 7 }, 'Expected {…}.');
+    runtime.reports.refuse('s1', { sessionId: 's1', kind: 'task', prompt: 'secret plan', title: 'Fix', repo: 7 }, 'Expected {…}.');
     expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', sessionId: 's1', fact: { type: 'report', report: { kind: 'task', title: 'Fix' } }, refused: 'Expected {…}.' });
     expect(JSON.stringify(store.ticketHistory(1)!.events.at(-1))).not.toContain('secret plan');
-    expect(await runtime.report({ sessionId: 's9', kind: 'done' })).toEqual({ refused: 'Unknown session s9.' });
-    expect(await runtime.report({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:/wt/review.md' })).toEqual({ refused: null });
+    expect(await runtime.reports.report({ sessionId: 's9', kind: 'done' })).toEqual({ refused: 'Unknown session s9.' });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:/wt/review.md' })).toEqual({ refused: null });
     expect(store.work.workItem(1)?.status).toBe('awaiting-approval');
     expect(store.work.approval(1)).toEqual({ workItemId: 1, prompt: '/publish', summary: 'Ready.', draft: 'D:/wt/review.md', state: 'none' });
     source.result = { tickets: [] };
-    expect(await runtime.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
     expect(store.work.workItem(1)?.status).toBe('done');
 
     source.result = { tickets: [issue('9')] };
     await runtime.sources.poll('github');
     await activity.settled();
     store.sessions.updateSession('s2', { reports: ['stage', 'link'] });
-    expect(await runtime.report({ sessionId: 's2', kind: 'done' })).toEqual({ refused: "This session's report contract does not offer the done report." });
+    expect(await runtime.reports.report({ sessionId: 's2', kind: 'done' })).toEqual({ refused: "This session's report contract does not offer the done report." });
     expect(store.work.workItem(2)?.status).toBe('running');
   });
 
@@ -910,8 +922,8 @@ describe('Runtime', () => {
     await activity.settled();
 
     expect(runtime.snapshot().workItems[0]?.comments).toEqual([]);
-    expect(runtime.send({ type: 'comment', workItemId: 1, text: 'First' }).refused).toBeNull();
-    expect(runtime.send({ type: 'comment', workItemId: 1, text: 'Second' }).refused).toBeNull();
+    expect(runtime.flow.send({ type: 'comment', workItemId: 1, text: 'First' }).refused).toBeNull();
+    expect(runtime.flow.send({ type: 'comment', workItemId: 1, text: 'Second' }).refused).toBeNull();
     expect(runtime.snapshot().workItems[0]?.comments.map((comment) => comment.text)).toEqual(['First', 'Second']);
   });
 
@@ -921,14 +933,14 @@ describe('Runtime', () => {
     await runtime.sources.poll('github');
     await activity.settled();
 
-    expect(await runtime.report({ sessionId: 's1', kind: 'task', prompt: 'Fix the flaky CartTests', repo: null, title: null })).toEqual({ refused: null });
-    expect(await runtime.report({ sessionId: 's1', kind: 'task', prompt: 'x', repo: 'D:/git/support', title: null })).toEqual({ refused: 'D:/git/support is not a configured repo root. Repo roots: D:/git/widgets.' });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'task', prompt: 'Fix the flaky CartTests', repo: null, title: null })).toEqual({ refused: null });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'task', prompt: 'x', repo: 'D:/git/support', title: null })).toEqual({ refused: 'D:/git/support is not a configured repo root. Repo roots: D:/git/widgets.' });
 
     const child = runtime.snapshot().workItems.find((item) => item.parentId === 1);
     expect(child).toMatchObject({ status: 'unstarted', playbook: null, ticket: { source: 'adhoc', title: 'Fix the flaky CartTests', repoRoot: 'D:/git/widgets' }, parent: { source: 'github', sourceKey: '18941' } });
     expect(runtime.snapshot().workItems.find((item) => item.id === 1)?.parent).toBeNull();
 
-    runtime.send({ type: 'start', workItemId: child!.id });
+    runtime.flow.send({ type: 'start', workItemId: child!.id });
     await activity.settled();
 
     expect(store.sessions.sessionsFor(child!.id)).toMatchObject([{ cwd: 'D:/git/widgets', state: 'running' }]);
@@ -943,8 +955,8 @@ describe('follow-up actions of a turn end during a failed restart onto a new bui
     const held = fakeRunner();
     const { runtime, activity, store } = setup(config({ concurrency: 1 }), () => T0, { codeMode: held });
 
-    runtime.send({ type: 'adhoc', prompt: 'first', repoRoot: 'D:/git/widgets', start: true });
-    runtime.send({ type: 'adhoc', prompt: 'second', repoRoot: 'D:/git/widgets', start: true });
+    runtime.flow.send({ type: 'adhoc', prompt: 'first', repoRoot: 'D:/git/widgets', start: true });
+    runtime.flow.send({ type: 'adhoc', prompt: 'second', repoRoot: 'D:/git/widgets', start: true });
     await activity.settled();
     expect(held.starts).toEqual(['s1']);
     expect(store.work.workItemsWithStatus('queued')).toHaveLength(1);
@@ -957,7 +969,7 @@ describe('follow-up actions of a turn end during a failed restart onto a new bui
       successor: async () => ({ pid: 42, cancel: () => undefined, exited: Promise.resolve() }),
       // The first session's turn ends while the server is paused for the handover, which then fails before this server let go of anything.
       handOver: async () => {
-        runtime.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
+        runtime.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
         // The flow gave the queued work item the freed slot; its session starts only once the server runs again.
         expect(store.sessions.session('s2')?.state).toBe('starting');
         expect(held.starts).toEqual(['s1']);
@@ -973,7 +985,7 @@ describe('follow-up actions of a turn end during a failed restart onto a new bui
     expect(held.starts).toEqual(['s1', 's2']);
     expect(store.sessions.session('s2')?.state).not.toBe('starting');
 
-    await runtime.readRoster();
+    await runtime.roster.read();
     await activity.settled();
     expect(held.starts).toEqual(['s1', 's2']);
     runtime.stop();

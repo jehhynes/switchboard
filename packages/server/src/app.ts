@@ -18,14 +18,12 @@ import { STOP_WORK_MS } from './lifecycle/serve.js';
 import type { ServerApp } from './lifecycle/serve.js';
 import { doneOr, handleArtifact, handleFileRoute, handleRoute, handleUpload } from './routes/http.js';
 import type { PageBrowser, ReplyTo, RouteHandler, RouteReply } from './routes/http.js';
-import { Runtime } from './runtime.js';
-import type { RuntimeDeps } from './runtime.js';
+import { Runtime, type RuntimeDeps } from './runtime.js';
 import { ConversationService } from './conversation/conversation.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { PageConsole } from './sessions/console.js';
-import { attachSession } from './sessions/sessionOps.js';
-import { buildSnapshot } from './read-model/snapshot.js';
-import type { Snapshot } from './read-model/snapshot.js';
+import { attachSession, sessionOpsOf } from './sessions/sessionOps.js';
+import { buildSnapshot, type Snapshot } from './read-model/snapshot.js';
 import { SnapshotBuilder } from './read-model/snapshotBuilder.js';
 import type { Built } from './read-model/snapshotBuilder.js';
 import { PageScopes } from './access/pageScopes.js';
@@ -49,7 +47,6 @@ import type { ExplorerDeps } from './changes/explorer.js';
 import { listsWorkItem } from './read-model/rowTarget.js';
 import { needsMessage, needsReason, newlyNeeding } from './alerts/needs.js';
 import { keptDismissals, Notices } from './read-model/notices.js';
-import type { Notice } from './read-model/notices.js';
 import { systemNotifier } from './alerts/systemAlerts.js';
 import { localRoots, mainCheckout, openPageFile } from './files/localFiles.js';
 import { localFileRoutes } from './files/localFileRoutes.js';
@@ -73,10 +70,6 @@ import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } fro
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
 
 const RELOAD_DEBOUNCE_MS = 300;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** Why New session lists no provider: none of the registered providers' CLIs is found, as "Neither Claude nor Codex is installed.". */
 export function noneInstalled(labels: readonly string[]): string {
@@ -312,7 +305,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The ad-hoc work item an operator event made; `made` runs with it in the event's transaction.
   const madeAdhoc = (event: FlowEvent, failed: string, made: (workItemId: number) => void): { workItemId: number } | { refused: string } => {
     let item = null as number | null;
-    const { refused } = runtime.send(event, (result) => {
+    const { refused } = runtime.flow.send(event, (result) => {
       item = result.made?.workItemId ?? null;
 
       if (item !== null) {
@@ -368,19 +361,25 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     session: (id) => store.sessions.session(id),
     providerView: (session) => sessionViewOf(runtime.providers.all(), session),
     view: (session, handlers) => runtime.held.view(session, handlers),
-    reserve: (sessionId, launch) => runtime.reserveInput(sessionId, launch),
+    reserve: (sessionId, launch) => runtime.held.reserve(sessionId, launch),
     write: (session, data) => runtime.held.write(session, data, true),
     size: (session, cols, rows) => runtime.held.size(session, cols, rows),
     log: deps.log,
   });
   const providerTitle = (workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void => {
-    runtime.send({ type: 'conversation-title', workItemId, text: title, origin });
+    runtime.flow.send({ type: 'conversation-title', workItemId, text: title, origin });
   };
-  const input = { reserve: (sessionId: string, launch: string | null) => runtime.reserveInput(sessionId, launch), write: (session: string, data: string, ifRev?: number) => runtime.held.write(session, data, false, ifRev), cannotType: () => runtime.held.cannotType() };
+  // The session's provider resumes it without a terminal; none when it cannot.
+  const resumeOf = (sessionId: string): Promise<string | null> | undefined => {
+    const session = store.sessions.session(sessionId);
+
+    return session === null ? undefined : sessionOpsOf(runtime.providers, session).resume?.();
+  };
+  const input = { reserve: (sessionId: string, launch: string | null) => runtime.held.reserve(sessionId, launch), write: (session: string, data: string, ifRev?: number) => runtime.held.write(session, data, false, ifRev), cannotType: () => runtime.held.cannotType() };
   const conversation: ConversationService = new ConversationService({
     activity,
     reports: deps.reports,
-    adapters: (changed, sink) => runtime.conversations({
+    adapters: (changed, sink) => new Map(runtime.providers.all().map(([id, kind]) => [id, kind.conversation({
       store,
       changed,
       sink,
@@ -391,7 +390,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       providerTitle,
       requestsChanged: () => conversation.sessionsChanged(),
       log: deps.log,
-    }),
+    })])),
     store,
     pageScopes: scopes,
     switchboardFolder: switchboardFolder,
@@ -402,19 +401,15 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       );
     },
     viewSettings: () => viewSettings(),
-    titles: runtime.titles(),
+    titles: new Map(runtime.providers.all().map(([id, kind]) => [id, kind.titles])),
     input,
     tracked: (session) => runtime.providers.get(session.provider)?.followsTurns() ?? true,
     now: deps.now,
     newId: randomUUID,
-    resume: (sessionId) => {
-      const session = store.sessions.session(sessionId);
-
-      return (session === null ? undefined : runtime.sessionOps(session).resume?.()) ?? Promise.resolve(SESSION_ENDED);
-    },
+    resume: (sessionId) => resumeOf(sessionId) ?? Promise.resolve(SESSION_ENDED),
     newItemSession: (workItemId, prompt, provider, made) => {
       let started = null as string | null;
-      const { refused } = runtime.send({ type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }) }, (result) => {
+      const { refused } = runtime.flow.send({ type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }) }, (result) => {
         started = result.made?.sessionId ?? null;
 
         if (started !== null) {
@@ -435,16 +430,12 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     pageHeader: () => {
       const built = views();
 
-      return pageHeader(built.model, notices.header(allNotices(built)));
+      return pageHeader(built.model, notices.header(built.model.notices));
     },
     // The page's Resume: the session's provider resumes it without a terminal.
-    resumeSession: async (sessionId) => {
-      const session = store.sessions.session(sessionId);
-
-      return (session === null ? undefined : runtime.sessionOps(session).resume?.()) ?? 'This session resumes only in Claude.';
-    },
+    resumeSession: async (sessionId) => resumeOf(sessionId) ?? 'This session resumes only in Claude.',
     // A dismissal can leave a session waiting on questions with none open (PRD R103).
-    questionsSettled: (sessionId) => runtime.questionsSettled(sessionId),
+    questionsSettled: (sessionId) => runtime.flow.questionsSettled(sessionId),
     // The focused page raises needs-you alerts (architecture.md § Web page).
     pageFocused: (key, focused, notify) => {
       if (notify !== undefined) {
@@ -462,7 +453,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
       if (ticket !== null && builtInSource(ticket.source)?.conversationTitles === true && ticket.title === NEW_SESSION_TITLE && item?.interactive) {
-        runtime.send({ type: 'conversation-title', workItemId, text });
+        runtime.flow.send({ type: 'conversation-title', workItemId, text });
       }
     },
     log: deps.log,
@@ -480,7 +471,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     });
 
     announced = built.snapshot;
-    notices.observe(allNotices(built));
+    notices.observe(built.model.notices);
     notices.announce(built.model.info);
 
     // One surface, `alerts.surface`, shows each needs-you message: a web page or a system notification.
@@ -501,7 +492,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }
 
   };
-  /** The latest views; on the main thread, built again when a change came since, so a reader sees it at once. */
   /**
    * Restart and resume (architecture.md § Restarting the holder): `detail`, the confirmation the operator accepted, must still be the one the view
    * asks, so a session that started a turn while the operator read it is never interrupted unnamed.
@@ -526,16 +516,18 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       return { status: 409, body: { error: `The terminal did not start: ${(error as Error).message}` } };
     }
   };
+  /** The latest views; on the main thread, built again when a change came since, so a reader sees it at once. */
   const views = (): Built => (builder.inThread && builder.dirty ? builder.buildNow() : (builder.latest() ?? builder.buildNow()));
-  const rowCommands = listedRowCommands({ pageScopes: scopes, views, workActions, send: (event) => runtime.send(event).refused, launch, windows, log: deps.log });
+  /** Stops a held session as `server.js holder stop` and the Held sessions dialog ask (PRD R94). */
+  const stopHeld = async (id: string): Promise<RouteReply<{ stopped: string }>> => {
+    const result = await runtime.held.stop(id);
 
-  /** The bell's notices: the read model's. */
-  function allNotices(built: Built): Notice[] {
-    return built.model.notices;
-  }
+    return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
+  };
+  const rowCommands = listedRowCommands({ pageScopes: scopes, views, workActions, send: (event) => runtime.flow.send(event).refused, launch, windows, log: deps.log });
 
   runtime.onChange(() => builder.schedule());
-  runtime.setConversationReader({ read: (sessionIds) => conversation.readNow(sessionIds), catchUp: (sessionId) => conversation.catchUp(sessionId), continueAfterLimit: (sessionId, text, guard) => conversation.continueAfterLimit(sessionId, text, guard) });
+  runtime.flow.setConversationReader({ read: (sessionIds) => conversation.readNow(sessionIds), catchUp: (sessionId) => conversation.catchUp(sessionId), continueAfterLimit: (sessionId, text, guard) => conversation.continueAfterLimit(sessionId, text, guard) });
 
   await runtime.startup();
   runtime.start();
@@ -556,7 +548,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         sourceKinds: plugins.current.all().map((plugin) => plugin.kind),
         sourceLabels: Object.fromEntries(plugins.current.all().map((plugin) => [plugin.kind, plugin.label])),
         sourceFields: Object.fromEntries(plugins.current.all().flatMap((plugin) => (plugin.fields === undefined ? [] : [[plugin.kind, plugin.fields]]))),
-        inUse: openPlaybooks(runtime),
+        inUse: openPlaybooks(runtime.snapshot()),
         enabled: Object.fromEntries(Object.keys(config.settings.sources).map((name) => [name, runtime.sources.enabled().has(name)])),
       },
     })),
@@ -593,7 +585,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }),
     handleRoute(SOURCES_POLL, async () => doneOr(runtime.sources.pollNow())),
     handleRoute(NOTICE_DISMISS, async (input) => {
-      const why = notices.dismiss(allNotices(views()), 'id' in input ? input.id : null);
+      const why = notices.dismiss(views().model.notices, 'id' in input ? input.id : null);
 
       if (why === null) {
         conversation.pageListChanged();
@@ -642,7 +634,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       newTask: (folder, provider, model, prompt, start, made) => madeAdhoc({ type: 'adhoc', prompt, repoRoot: folder, start, provider, model }, 'The task was not made.', made),
       schedules: () => views().model.schedules.map((one) => one.name),
       runSchedule: (name) => {
-        const { refused, made } = runtime.send({ type: 'run-schedule', name });
+        const { refused, made } = runtime.flow.send({ type: 'run-schedule', name });
 
         return refused !== null ? { refused } : made === undefined ? { refused: 'The run was not made.' } : { workItemId: made.workItemId };
       },
@@ -676,11 +668,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       await runtime.held.list();
       return { status: 200, body: { held: builder.buildNow().model.held ?? [] } };
     }),
-    handleRoute(HELD_STOP, async ({ id }) => {
-      const result = await runtime.held.stop(id);
-
-      return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
-    }),
+    handleRoute(HELD_STOP, async ({ id }) => stopHeld(id)),
     handleRoute(HELD_OPEN, async ({ id }) => openHeld(id)),
     handleRoute(HOLDER_RESTART, async ({ detail }) => restartHolder(detail)),
     // A message or a card's answers sent, a card's draft kept and a question dismissed, a native request answered, a resume, the prompt its
@@ -743,46 +731,42 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleRoute(
       reportRoute(deps.reports),
       async ({ report, environment }) => {
-        const { refused } = await activity.run(REPORTING, () => runtime.report(report, environment));
+        const { refused } = await activity.run(REPORTING, () => runtime.reports.report(report, environment));
 
         return refused === null ? { status: 200, body: { recorded: true as const } } : { status: 409, body: { error: refused } };
       },
       (body, error) => {
-        if (isRecord(body) && typeof body['sessionId'] === 'string') {
-          runtime.refuseReport(body['sessionId'], body, error);
-        }
+        const fields = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+
+        if (typeof fields['sessionId'] === 'string') runtime.reports.refuse(fields['sessionId'], fields, error);
       },
     ),
     handleRoute(CONTRACT, async ({ nativeSessionId, source = 'compact' }) => {
-      const contract = runtime.contract(nativeSessionId, source);
+      const contract = runtime.reports.contract(nativeSessionId, source);
 
       // A Codex client resumed an ended app-server thread, as Open in terminal does (PRD R107).
       if (source === 'resume') {
         const session = store.sessions.sessionByNativeId(nativeSessionId);
 
         if (session !== null) {
-          runtime.sessionOps(session).resumedElsewhere?.();
+          sessionOpsOf(runtime.providers, session).resumedElsewhere?.();
         }
       }
 
       return contract === null ? { status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } } : { status: 200, body: { contract } };
     }),
-    handleRoute(ticketRoute(deps.reports), async (report) => refusedOr(await activity.run(REPORTING, () => runtime.ticket(report.sessionId, report['url'] as string, report['playbook'] as string | null, report.environment)))),
-    handleRoute(claimRoute(deps.reports), async (report) => refusedOr(await activity.run(REPORTING, () => runtime.claim(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.environment)))),
+    handleRoute(ticketRoute(deps.reports), async (report) => refusedOr(await activity.run(REPORTING, () => runtime.reports.ticket(report.sessionId, report['url'] as string, report['playbook'] as string | null, report.environment)))),
+    handleRoute(claimRoute(deps.reports), async (report) => refusedOr(await activity.run(REPORTING, () => runtime.reports.claim(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.environment)))),
     // The attach client of a Code Mode session (PRD R95).
     handleRoute(ATTACH, async ({ sessionId }) => {
-      const result = await attachSession(store.sessions, (session) => runtime.sessionOps(session), sessionId);
+      const result = await attachSession(store.sessions, (session) => sessionOpsOf(runtime.providers, session), sessionId);
 
       return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
     }),
     // server.js holder list, stop and open (PRD R94), and Restart and resume of an older holder (architecture.md § Restarting the holder).
     handleRoute(HOLDER_LIST, async () => ({ status: 200, body: { sessions: await runtime.held.list(), holder: runtime.held.holder(), installed: runtime.held.installed(), held: builder.buildNow().model.held ?? [] } })),
     handleRoute(HOLDER_OPEN, async ({ id }) => openHeld(id)),
-    handleRoute(HOLDER_STOP, async ({ id }) => {
-      const result = await runtime.held.stop(id);
-
-      return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
-    }),
+    handleRoute(HOLDER_STOP, async ({ id }) => stopHeld(id)),
     handleRoute(HOLDER_RESTART_CONTROL, async ({ detail }) => restartHolder(detail)),
   ];
 
@@ -796,8 +780,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const extensionRoutes: ExtensionRouteHandler[] = [
     handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls: store.work.snoozedTickets(deps.now()).flatMap((ticket) => (ticket.url === '' ? [] : [ticket.url])) } })),
     handleExtensionRoute(BOARD_TICKETS, async () => ({ status: 200, body: { cards: views().model.cards } })),
-    handleExtensionRoute(SNOOZE, async ({ url, until }) => byUrl(url, (ticketId) => runtime.send({ type: 'snooze', ticketId, until }).refused)),
-    handleExtensionRoute(UNSNOOZE, async ({ url }) => byUrl(url, (ticketId) => runtime.send({ type: 'restore', ticketId }).refused)),
+    handleExtensionRoute(SNOOZE, async ({ url, until }) => byUrl(url, (ticketId) => runtime.flow.send({ type: 'snooze', ticketId, until }).refused)),
+    handleExtensionRoute(UNSNOOZE, async ({ url }) => byUrl(url, (ticketId) => runtime.flow.send({ type: 'restore', ticketId }).refused)),
     // The extension port also names this computer's page origins, which the extension checks a frame's page against and opens.
     handleExtensionRoute(IFRAME, async (_input, { loopback }) => {
       const enabled = config.settings.web.iframeBrowser;
@@ -858,7 +842,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       remoteChanged = changed;
     },
     extensionRoutes,
-    busy: () => runtime.hasActiveSessions(),
+    busy: () => deps.store.sessions.activeSessions().length > 0,
     pause: () => activity.pause(),
     // Stops admitting operations, stops the runtime's timers and watchers, waits for the running operations, conversation reads among them, and
     // the read-model worker, then closes the store, so no operation reads or writes it closed (architecture.md § Server lifecycle). The conversation
@@ -904,14 +888,10 @@ function refusedOr<O extends object>(result: O | { refused: string }): RouteRepl
 }
 
 /** Open work items per playbook, so deleting a playbook can say what still uses it. */
-function openPlaybooks(runtime: Runtime): Record<string, number> {
+function openPlaybooks(snapshot: Snapshot): Record<string, number> {
   const counts: Record<string, number> = {};
 
-  for (const item of runtime.snapshot().workItems) {
-    if (item.status !== 'done' && item.playbook !== null) {
-      counts[item.playbook] = (counts[item.playbook] ?? 0) + 1;
-    }
-  }
+  for (const item of snapshot.workItems) if (item.status !== 'done' && item.playbook !== null) counts[item.playbook] = (counts[item.playbook] ?? 0) + 1;
 
   return counts;
 }

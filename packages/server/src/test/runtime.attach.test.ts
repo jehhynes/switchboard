@@ -14,7 +14,13 @@ import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { Runtime, WAKE_MS } from '../runtime.js';
+import { questionCardOpen } from '../flow/flowRunner.js';
+import { repoKeysOf } from '../read-model/snapshot.js';
+import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
+import { RECHECK_MS } from '../sessions/reportService.js';
+import { REPORT_CHECK_MS } from '../sources/service.js';
+import { triageText } from '../triage/triageRunner.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { doneSince, shownKey } from '../read-model/rows.js';
 import { offersOn, runAction } from '../work-item-actions/workActions.js';
@@ -58,7 +64,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       const context = setup(cfg, () => clock.now, { codeMode }, new FakeCodex(), {}, { holder: { connect: async () => connection, lockHeld: async () => true } });
 
-      context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+      context.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
       context.store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1' });
 
@@ -112,7 +118,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     it('refuses with the holder lookup failure', async () => {
       const { runtime, activity, store } = setup(config({ installHooks: true }), () => T0, { codeMode: resumer() }, new FakeCodex(), {}, { holder: { connect: async () => Promise.reject(new Error('refused')), lockHeld: async () => true } });
 
-      runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+      runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
       await activity.settled();
       store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1' });
       mkdirSync(join(home, '.switchboard'), { recursive: true });
@@ -186,7 +192,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       endIt(context);
       context.store.sessions.updateSession('s1', { lastTree: tree });
-      expect(context.runtime.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+      expect(context.runtime.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
       await context.activity.settled();
 
       expect(targets).toEqual([{ sessionId: 's1', shortId: 's1-short', lastTree: tree }]);
@@ -211,7 +217,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const attach = attachTo(context, 's1');
 
       await spawning.promise;
-      expect(context.runtime.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
+      expect(context.runtime.flow.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
       // The held resume is the only operation left once the delete's end is done.
       await until(() => (busyWith(context.activity).join() === 'a session is being attached or resumed' ? true : null));
       expect(codeMode.stops).toEqual([]);
@@ -230,7 +236,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const context = await attaching(codeMode);
 
       endIt(context);
-      context.runtime.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
+      context.runtime.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
       context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-s2' });
       context.entries.push(held('s2'));
@@ -242,7 +248,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         return { sessions: live.map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) };
       };
 
-      const read = context.runtime.readRoster();
+      const read = context.runtime.roster.read();
 
       await listed.promise;
       expect(await attachTo(context, 's1')).toEqual(HOLDER);
@@ -264,13 +270,13 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         context.entries.splice(0, 1, held('s1', true));
         return null;
       };
-      context.runtime['findSetupWorktrees'] = async () => {
+      context.runtime.roster.findSetupWorktrees = async () => {
         if (discoveries++ === 0) {
           killed.resolve();
           await reported.promise;
         }
       };
-      expect(context.runtime.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+      expect(context.runtime.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
       await killed.promise;
 
       const attach = attachTo(context, 's1');
@@ -308,7 +314,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         context.entries.splice(0, 1, held('s1', true));
         return null;
       };
-      context.runtime['findSetupWorktrees'] = async () => {
+      context.runtime.roster.findSetupWorktrees = async () => {
         if (discoveries++ === 0) {
           killed.resolve();
           await reported.promise;
@@ -318,7 +324,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const attach = attachTo(context, 's1');
 
       await looking.promise;
-      expect(context.runtime.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+      expect(context.runtime.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
       await killed.promise;
       found.resolve();
       await new Promise((done) => setImmediate(done));
@@ -338,7 +344,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const resumeHeld = codeMode.resumeHeld!;
 
       endIt(context);
-      context.runtime.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
+      context.runtime.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
       context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-s2' });
       context.entries.push(held('s2'));
@@ -347,7 +353,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       });
       codeMode.resumeHeld = async (...args) => {
         context.entries.splice(0, 1, held('s1'));
-        await context.runtime.readRoster();
+        await context.runtime.roster.read();
         return resumeHeld(...args);
       };
 
@@ -398,11 +404,11 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       endIt(context);
       context.store.sessions.updateSession('s1', { launchId: 'launch-stored' });
-      context.runtime.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
+      context.runtime.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
       context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-s2' });
       context.entries.splice(0, 1, held('s1'), held('s2'));
-      await context.runtime.readRoster();
+      await context.runtime.roster.read();
 
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, launchId: 'launch-stored' });
       context.runtime.stop();
@@ -420,10 +426,10 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         return { sessions: sessions.map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) };
       };
 
-      const read = context.runtime.readRoster();
+      const read = context.runtime.roster.read();
 
       await listed.promise;
-      expect(context.runtime.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+      expect(context.runtime.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
       // The held roster read is the only operation left once the stop is done.
       await until(() => (busyWith(context.activity).join() === 'the session roster is being read' ? true : null));
       expect(context.store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
@@ -491,7 +497,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       await attachTo(context, 's1');
       expect(shown().leftovers).toEqual([100]);
       expect(offersOn(WORK_ACTIONS, row()).map((offer) => offer.label)).toContain('Stop session');
-      expect(runAction(WORK_ACTIONS, row(), 'stop', { until: null, comment: null }, { send: (event) => context.runtime.send(event as Parameters<typeof context.runtime.send>[0]).refused })).toBeNull();
+      expect(runAction(WORK_ACTIONS, row(), 'stop', { until: null, comment: null }, { send: (event) => context.runtime.flow.send(event as Parameters<typeof context.runtime.flow.send>[0]).refused })).toBeNull();
       await context.activity.settled();
       expect(context.store.sessions.session('s1')?.lastTree ?? null).toBeNull();
       expect(shown().leftovers).toBeUndefined();
@@ -553,7 +559,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const context = await attaching(codeMode);
 
       context.store.sessions.updateSession('s1', { state: 'idle', releasing: true });
-      await context.runtime.readRoster();
+      await context.runtime.roster.read();
 
       const attach = attachTo(context, 's1');
 
@@ -566,7 +572,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       context.clock.now = T0 + ATTACH_RESERVATION_MS;
       codeMode.heldActivity = async () => ({ clients: 0, lastInputAt: null });
-      await context.runtime.readRoster();
+      await context.runtime.roster.read();
       await context.activity.settled();
 
       expect(codeMode.stops).toEqual(['s1']);
@@ -593,7 +599,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         return resumeHeld(...args);
       };
       context.store.sessions.updateSession('s1', { state: 'idle', releasing: true });
-      await context.runtime.readRoster();
+      await context.runtime.roster.read();
 
       const attach = attachTo(context, 's1');
 
@@ -610,16 +616,16 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const codeMode = resumer({ heldActivity: async () => ({ clients: 0, lastInputAt: null }), observe: idlePastLimit });
       const context = await attaching(codeMode);
 
-      expect(await context.runtime.reserveInput('s1', 'launch-0')).toEqual({ refused: SESSION_RELAUNCHED });
+      expect(await context.runtime.held.reserve('s1', 'launch-0')).toEqual({ refused: SESSION_RELAUNCHED });
 
-      const reservation = await context.runtime.reserveInput('s1', 'launch-1');
+      const reservation = await context.runtime.held.reserve('s1', 'launch-1');
 
       if (!('release' in reservation)) {
         throw new Error('expected a reservation');
       }
 
       context.store.sessions.updateSession('s1', { state: 'idle', releasing: true });
-      await context.runtime.readRoster();
+      await context.runtime.roster.read();
       await context.activity.settled();
 
       expect(codeMode.stops).toEqual([]);
@@ -628,12 +634,12 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       // A second release changes nothing.
       reservation.release();
       reservation.release();
-      await context.runtime.readRoster();
+      await context.runtime.roster.read();
       await context.activity.settled();
 
       expect(codeMode.stops).toEqual(['s1']);
       endIt(context);
-      expect(await context.runtime.reserveInput('s1', 'launch-1')).toEqual({ refused: SESSION_ENDED });
+      expect(await context.runtime.held.reserve('s1', 'launch-1')).toEqual({ refused: SESSION_ENDED });
       context.runtime.stop();
     });
 
@@ -652,9 +658,9 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
           };
         });
       context.store.sessions.updateSession('s1', { state: 'idle', releasing: true });
-      await context.runtime.readRoster();
+      await context.runtime.roster.read();
 
-      const reserving = context.runtime.reserveInput('s1', 'launch-1').then((result) => {
+      const reserving = context.runtime.held.reserve('s1', 'launch-1').then((result) => {
         order.push('reserved');
         return result;
       });
@@ -677,7 +683,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       context.store.sessions.updateSession('s1', { state: 'idle' });
       void lanes.end('s1', 'a session is being ended', () => new Promise<void>((done) => (first = done)));
 
-      const reserving = context.runtime.reserveInput('s1', 'launch-1').then((result) => {
+      const reserving = context.runtime.held.reserve('s1', 'launch-1').then((result) => {
         reserved = true;
         return result;
       });
@@ -700,16 +706,16 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         const context = await attaching(resumer({ observe: async (sessions) => ({ sessions: sessions.map((one) => ({ sessionId: one.id, state: 'running' as const, detail: null })), idle: [], idleSince: Object.fromEntries(sessions.map((one) => [one.id, T0 + 3])) }) }));
 
         context.entries.splice(0, 1, { ...held('s1'), lastOutputAt: T0 + 9 }, { ...held('gone-1'), lastOutputAt: T0 + 7 });
-        await context.runtime.readRoster();
-        await context.runtime.readRoster();
+        await context.runtime.roster.read();
+        await context.runtime.roster.read();
 
         expect((context.runtime.snapshot().held ?? []).map((one) => [one.session, one.idleSince])).toEqual([['gone-1', T0 + 7], ['s1', T0 + 3]]);
 
         // With no active session left, a roster read still reads the holder's list, so the orphans of a reset store show.
-        context.runtime.send({ type: 'delete', workItemId: 1 });
+        context.runtime.flow.send({ type: 'delete', workItemId: 1 });
         await context.activity.settled();
         context.entries.splice(0, context.entries.length, held('s9'));
-        await context.runtime.readRoster();
+        await context.runtime.roster.read();
         expect(context.runtime.snapshot().held?.map((one) => one.session)).toEqual(['s9']);
         context.runtime.stop();
       });
@@ -733,7 +739,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
           const context = await attaching(codeMode);
           const order: string[] = [];
 
-          context.runtime.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
+          context.runtime.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
           await context.activity.settled();
           context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-2' });
           context.entries.splice(0, 1, held('s1'), held('s2'), held('o1'));
@@ -742,7 +748,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
             context.entries.splice(context.entries.findIndex((entry) => entry.session === target.sessionId), 1);
             return null;
           };
-          await context.runtime.readRoster();
+          await context.runtime.roster.read();
 
           const holder = context.runtime['holder'];
           const connection = await holder.find(false);

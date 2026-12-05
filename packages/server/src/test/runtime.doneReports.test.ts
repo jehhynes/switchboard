@@ -16,7 +16,13 @@ import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { Runtime, WAKE_MS } from '../runtime.js';
+import { questionCardOpen } from '../flow/flowRunner.js';
+import { repoKeysOf } from '../read-model/snapshot.js';
+import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
+import { RECHECK_MS } from '../sessions/reportService.js';
+import { REPORT_CHECK_MS } from '../sources/service.js';
+import { triageText } from '../triage/triageRunner.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
@@ -30,7 +36,7 @@ describe('Runtime', () => {
     await runtime.sources.poll('github');
     await activity.settled();
 
-    expect(await runtime.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
     expect(store.work.workItem(1)).toMatchObject({ status: 'running', error: null });
     expect(store.sessions.session('s1')?.outcome).toBe('done');
 
@@ -46,7 +52,7 @@ describe('Runtime', () => {
     await runtime.sources.poll('github');
     await activity.settled();
 
-    await runtime.report({ sessionId: 's1', kind: 'done' });
+    await runtime.reports.report({ sessionId: 's1', kind: 'done' });
     expect(source.polls).toBe(2);
     source.result = { tickets: [] };
     recheck.resolve();
@@ -57,7 +63,7 @@ describe('Runtime', () => {
     failed.source.result = { tickets: [issue('8')] };
     await failed.runtime.sources.poll('github');
     await failed.activity.settled();
-    await failed.runtime.report({ sessionId: 's1', kind: 'done' });
+    await failed.runtime.reports.report({ sessionId: 's1', kind: 'done' });
     failed.source.result = { error: 'GitHub is down.' };
     failed.recheck.resolve();
     await vi.waitFor(() => expect(failed.store.work.workItem(1)).toMatchObject({ status: 'done', doneReason: 'session' }));
@@ -83,7 +89,7 @@ describe('Runtime', () => {
     source.result = { tickets: [issue('8')] };
     await runtime.sources.poll('github');
     await activity.settled();
-    await runtime.report({ sessionId: 's1', kind: 'done' });
+    await runtime.reports.report({ sessionId: 's1', kind: 'done' });
     expect(store.sessions.doneCheck('s1')).not.toBeNull();
 
     await runtime.startup();
@@ -101,10 +107,10 @@ describe('Runtime', () => {
     await runtime.sources.poll('github');
     await activity.settled();
 
-    await runtime.report({ sessionId: 's1', kind: 'done' });
+    await runtime.reports.report({ sessionId: 's1', kind: 'done' });
     const first = store.sessions.doneCheck('s1')?.attempt;
     now += 1_000;
-    await runtime.report({ sessionId: 's1', kind: 'done' });
+    await runtime.reports.report({ sessionId: 's1', kind: 'done' });
     expect(store.sessions.doneCheck('s1')?.attempt).not.toBe(first);
 
     recheck.resolve();
@@ -116,7 +122,7 @@ describe('Runtime', () => {
     source.result = { tickets: [issue('8')] };
     await runtime.sources.poll('github');
     await activity.settled();
-    await runtime.report({ sessionId: 's1', kind: 'done' });
+    await runtime.reports.report({ sessionId: 's1', kind: 'done' });
 
     source.gate = new Promise(() => {});
     recheck.resolve();
@@ -131,7 +137,7 @@ describe('Runtime', () => {
     source.result = { tickets: [issue('8')] };
     await runtime.sources.poll('github');
     await activity.settled();
-    await runtime.report({ sessionId: 's1', kind: 'done' });
+    await runtime.reports.report({ sessionId: 's1', kind: 'done' });
 
     // A scheduled read still lists the ticket and is in flight when the recheck fires.
     const slow = deferred();
@@ -149,7 +155,7 @@ describe('Runtime', () => {
     stopped.source.result = { tickets: [issue('8')] };
     await stopped.runtime.sources.poll('github');
     await stopped.activity.settled();
-    await stopped.runtime.report({ sessionId: 's1', kind: 'done' });
+    await stopped.runtime.reports.report({ sessionId: 's1', kind: 'done' });
     stopped.runtime.stop();
     stopped.recheck.resolve();
     await new Promise((done) => setTimeout(done, 0));
@@ -160,7 +166,7 @@ describe('Runtime', () => {
     queued.source.result = { tickets: [issue('8')] };
     await queued.runtime.sources.poll('github');
     await queued.activity.settled();
-    await queued.runtime.report({ sessionId: 's1', kind: 'done' });
+    await queued.runtime.reports.report({ sessionId: 's1', kind: 'done' });
     const held = deferred();
     queued.source.gate = held.promise;
     const inFlight = queued.runtime.sources.poll('github');
@@ -181,7 +187,7 @@ describe('Runtime', () => {
     await activity.settled();
 
     source.result = { tickets: [] };
-    await runtime.report({ sessionId: 's1', kind: 'done' });
+    await runtime.reports.report({ sessionId: 's1', kind: 'done' });
     recheck.resolve();
     await activity.settled();
     await new Promise((done) => setTimeout(done, 0));
@@ -195,7 +201,7 @@ describe('Runtime', () => {
     await activity.settled();
 
     source.result = { tickets: [{ ...issue('8'), assigned: false }] };
-    expect(await runtime.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
     expect(store.work.workItem(1)).toMatchObject({ status: 'done', doneReason: 'session' });
     expect(store.work.ticket(1)?.assigned).toBe(false);
   });
@@ -207,7 +213,7 @@ describe('Runtime', () => {
     await activity.settled();
 
     source.result = { error: 'GitHub is down.' };
-    expect(await runtime.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
+    expect(await runtime.reports.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
     expect(store.work.workItem(1)?.status).toBe('done');
     // One failed read is not yet shown (POLL_FAILURES_SHOWN); the next poll that fails shows it.
     expect(runtime.snapshot().errors.sources).toEqual({});
@@ -225,7 +231,7 @@ describe('Runtime', () => {
     const scheduled = runtime.sources.poll('github');
     await vi.waitFor(() => expect(source.polls).toBe(2));
     source.result = { tickets: [] };
-    const report = runtime.report({ sessionId: 's1', kind: 'done' });
+    const report = runtime.reports.report({ sessionId: 's1', kind: 'done' });
     late.resolve();
 
     expect(await report).toEqual({ refused: null });

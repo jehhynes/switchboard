@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { windowOf, windowsDir, workspaceText, writeWorkspaceFile } from '../workspaces.js';
 import { readModel } from '../../read-model/readModel.js';
 import type { PageRow } from '../../read-model/readModel.js';
-import type { WorkItemView } from '../../runtime.js';
+import type { WorkItemView } from '../../read-model/snapshot.js';
 import { item, NOW, session, snapshot } from '../../test/viewFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';

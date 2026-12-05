@@ -1,48 +1,32 @@
-import type { LogLevel } from '@switchboard/core';
-import { RepeatedLog } from '@switchboard/core';
-import type { SourceIcon } from '@switchboard/core';
-import { randomUUID } from 'node:crypto';
-import type { Exec, FlowAction, FlowEvent, FlowResult, HandledWork, IdentityChange, ObservedSession, Observations, Session, SessionState, Source, SourceSettings, StopAction, StopFailure, Store, Ticket } from '@switchboard/core';
-import { keptFields } from '@switchboard/core';
-import type { ProviderDeclaration, ProviderKind, ProviderValues, Registry, ReportReaders, ReportTool, SessionOps } from '@switchboard/core';
-import { activeSession, artifactsDir, awaitsRecheck, MESSAGES, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, providerValues, recordRefusal, registry, SESSION_ENDED, sessionName, sessionViewOf, sessionContract, switchboardFolderOf, triageModel } from '@switchboard/core';
-import { ignorePaused } from './activity.js';
-import type { Activity } from './activity.js';
+import type { Exec, LogLevel, ProviderDeclaration, ProviderKind, Registry, ReportTool, Session, Source, SourceIcon, SourceSettings, Store } from '@switchboard/core';
+import { artifactsDir, launchOptions, providerValues, registry, RepeatedLog, sessionName, switchboardFolderOf } from '@switchboard/core';
+import { tracker } from './activity.js';
+import type { Activity, Track } from './activity.js';
 import type { Config } from './settings/config.js';
-import { reportedWorktree } from './git/worktrees.js';
 import type { Git } from './git/command.js';
 import { conversationRules } from '@switchboard/conversation';
-import type { ConversationAdapter, ConversationPorts, ProviderPorts, ProviderRuntime, ResumeLaunch, SessionLanesPort, TitleReader } from '@switchboard/conversation';
+import type { ProviderPorts, ProviderRuntime } from '@switchboard/conversation';
 import type { HolderLookup } from '@switchboard/holder';
 import type { Contributions } from './contributions.js';
 import { questionIndex } from './conversation/questions.js';
+import { FlowRunner } from './flow/flowRunner.js';
 import { HolderLink } from './sessions/holder.js';
+import type { HolderLinkDeps } from './sessions/holder.js';
 import { HeldSessions } from './sessions/heldSessions.js';
+import { HookInstalls } from './sessions/hookInstalls.js';
 import { LimitContinue } from './sessions/limitContinue.js';
 import { ENDING, SessionLanes } from './sessions/lanes.js';
-import type { ReportBody } from './sessions/report.js';
+import { ReportService } from './sessions/reportService.js';
+import { Roster, ROSTER_MS } from './sessions/roster.js';
 import { SessionStarts } from './sessions/sessionStarts.js';
-import type { HolderLinkDeps } from './sessions/holder.js';
+import { sessionOpsOf } from './sessions/sessionOps.js';
 import { buildSnapshot } from './read-model/snapshot.js';
 import type { Snapshot, SnapshotInputs } from './read-model/snapshot.js';
-import { REPORT_CHECK_MS, SourcesService } from './sources/service.js';
+import { SourcesService } from './sources/service.js';
+import { TriageRunner } from './triage/triageRunner.js';
 
-export { buildSnapshot, repoKeysOf } from './read-model/snapshot.js';
-export type { PoolView, Snapshot, SnapshotInputs, WorkItemView } from './read-model/snapshot.js';
-
-export { POLL_FAILURES_SHOWN, REPORT_CHECK_MS } from './sources/service.js';
-
-export const ROSTER_MS = 30_000;
 /** How often a tick ends snoozes whose wake time has passed (PRD R49). */
 export const WAKE_MS = 60_000;
-/** When the source is read again after a done report it lists as assigned; GitHub issue search lags an unassignment by seconds (mechanics M34). */
-export const RECHECK_MS = 30_000;
-/** How long `<sessions.nodePath> --version` may take. */
-const NODE_CHECK_TIMEOUT_MS = 10_000;
-/** Why a message cannot be typed into a session (architecture.md § Typing a message). */
-export const SESSION_RELAUNCHED = 'The session restarted while you typed. Send the message again.';
-/** What each flow action is doing, as a restart onto a new build names it while it waits (architecture.md § Server lifecycle). */
-const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': ENDING };
 /** How long a session the server keeps stays idle before it is released, unless `--code-mode-idle-ms` sets another limit (PRD R95, R107). */
 const IDLE_MS = 60 * 60_000;
 
@@ -68,8 +52,6 @@ export interface RuntimeDeps {
   newSessionId(): string;
   /** The report tools: the reports the server takes, their checks and transitions (PRD R23). */
   reports: Registry<ReportTool>;
-  /** Whether a process runs; a stub for tests. */
-  alive?(pid: number): boolean;
   log(line: string, level?: LogLevel): void;
   /** The Code Mode idle limit, shorter than the default for tests and live acceptance (`--code-mode-idle-ms`). */
   codeModeIdleMs?: number;
@@ -79,140 +61,122 @@ export interface RuntimeDeps {
   activity: Activity;
 }
 
-/** `kill(pid, 0)` sends nothing; EPERM means the process exists but belongs to someone else. */
-export function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
-
-/** Runs the core: turns timers, source reads, CLI results and requests into events, and runs the actions they decide. */
+/** Builds and connects the server's session services, starts their timers and stops and closes them in turn. */
 export class Runtime {
   /** The providers a session can run in, by ID, in display order (PRD R22). */
   readonly providers: Registry<ProviderKind & ProviderRuntime> = registry();
   /** The sources the operator turned on, their polls and their reads. */
   readonly sources: SourcesService;
+  /** Applies events to the flow and runs the actions they decide. */
+  readonly flow: FlowRunner;
+  /** Session reports, the ticket and claim commands and the contract hook. */
+  readonly reports: ReportService;
+  /** The providers' rosters and hook markers, read into the flow. */
+  readonly roster: Roster;
+  /** The terminal holder's sessions, its console and typing, its own stops and its restart (PRD R94). */
+  readonly held: HeldSessions;
+  /** Continues sessions after their usage limit (architecture.md § Rate limits). */
+  readonly limits: LimitContinue;
+  private readonly hooks: HookInstalls;
   private config: Config;
-  /** Each provider's hook error from its last install, by its ID. */
-  private hookErrors: Record<string, string | null> = {};
-  /** Why `sessions.nodePath` cannot run, which the hooks and session reports need; shown with the hook errors. */
-  private nodeError: string | null = null;
-  /** Counts Node.js checks, so only the latest one sets `nodeError`. */
-  private nodeChecks = 0;
-  /** Each provider's latest hook install; installs of one provider run in turn, so an older result never replaces a newer one. */
-  private readonly hookInstalls = new Map<string, Promise<void>>();
   private listeners = new Set<() => void>();
-  /** Reads the conversation of sessions whose turn may be ending, so the flow sees a question card written just before the turn ended. */
-  private conversation: ConversationReader = { read: () => {}, catchUp: () => null };
   /** The roster and wake timers. */
   private timers: NodeJS.Timeout[] = [];
   /** Set by `start`, once the startup's recovery is done, and by `stop`, so a pending recheck does not read a source after the store closes. */
   private started = false;
   private stopped = false;
-  /** Session ID and token of each done report with a second read scheduled, so a startup scan and a report do not schedule two. */
-  private readonly rechecks = new Set<number>();
-  /** Repeated warnings, such as a roster that cannot be read on each poll, logged at most once an hour. */
-  private readonly repeated = new RepeatedLog((line, level) => this.deps.log(line, level), () => this.deps.now());
-  /** Triage model mismatches already logged since this server started. */
-  private readonly triageModelWarned = new Set<string>();
-  /** The roster read in flight; reads run one at a time, so an older result never overwrites a newer one. */
-  private rosterRead: Promise<void> | null = null;
-  /** A read was asked for while one ran, so it runs again once that read finishes. */
-  private rosterAgain = false;
-  /** A roster read has retried the releases a stopped server left. */
-  private releasesRead = false;
   /** Session starts, and the starts a stopped server left. */
   private readonly starts: SessionStarts;
   /** The terminal holder of this Switchboard folder, connected on first use (PRD R94). */
   private readonly holder: HolderLink;
   /** Each session's end and resume that run now, and the attach and input reservations that defer a held session's end (PRD R95). */
   private readonly lanes: SessionLanes;
-  /** The terminal holder's sessions, its console and typing, its own stops and its restart (PRD R94). */
-  readonly held: HeldSessions;
-  /** The state each live session's latest marker or roster entry showed, so a held turn end yields to a later state, such as its next turn (`deferTurnEnds`); `apply` drops a session once it ends. */
-  private readonly observed = new Map<string, SessionState>();
-  /** The leftover pids the resume guard last refused an attach for, per ended Code Mode session, until a resume or a leftover stop succeeds (PRD R95). */
-  private readonly guarded = new Map<string, number[]>();
-  /** Continues sessions after their usage limit (architecture.md § Rate limits). */
-  private readonly limits: LimitContinue;
-  /** Each provider's read in progress, which its next read waits for. */
-  private readonly observing = new Map<string, Promise<void>>();
   /** What a lookup that finds no terminal holder tells, as the providers holding sessions in it asked. */
   private readonly holderGone = new Set<() => void>();
+  private readonly track: Track;
 
   constructor(
     private readonly deps: RuntimeDeps,
     config: Config,
   ) {
+    const { store } = deps;
+    const switchboardFolder = switchboardFolderOf(deps.home);
+    const send = (event: Parameters<FlowRunner['send']>[0]) => this.flow.send(event);
+    const stopped = () => this.stopped;
+    const changed = () => this.changed();
+    const nodePath = () => this.config.settings.sessions.nodePath;
+    const ops = (session: Session) => sessionOpsOf(this.providers, session);
+    const repeated = new RepeatedLog((line, level) => deps.log(line, level), () => deps.now());
+
     this.config = config;
+    this.track = tracker(deps.activity, deps.log);
     // Made now, so retention carries unresolved questions from the first item it deletes (`QuestionIndex`).
-    questionIndex(deps.store);
-    this.holder = new HolderLink({ switchboardFolder: this.switchboardFolder, nodePath: () => this.config.settings.sessions.nodePath, log: (line, level) => deps.log(line, level), now: deps.now, sleep: deps.sleep, gone: () => this.holderGone.forEach((listener) => listener()), ...deps.holder });
-
+    questionIndex(store);
+    this.holder = new HolderLink({ switchboardFolder, nodePath, log: (line, level) => deps.log(line, level), now: deps.now, sleep: deps.sleep, gone: () => this.holderGone.forEach((listener) => listener()), ...deps.holder });
     this.lanes = new SessionLanes({ activity: deps.activity, now: deps.now });
-
-    // Each provider's parts are built from the same ports; the root's contributions are the ones registered, so the main thread shows and checks what the snapshot worker does.
+    // Built before the other services, so a provider that fails changes nothing they would write. Each provider's parts are built from the same ports; the root's contributions are the ones registered, so the main thread shows and checks what the snapshot worker does.
     try {
       for (const [id, contribution] of deps.providers) {
         if (this.providers.get(id) !== undefined) {
           throw new Error(`The provider ${id} is registered twice.`);
         }
 
-        this.providers.add(id, { ...contribution, ...contribution.create(this.providerPorts(id, contribution)) });
+        this.providers.add(id, { ...contribution, ...contribution.create(this.providerPorts(id, contribution, switchboardFolder, repeated)) });
       }
     } catch (error) {
       // The providers built before the failure have started their timers and watches.
       this.close();
       throw error;
     }
-    this.starts = new SessionStarts({ providers: this.providers, sessions: deps.store.sessions, work: deps.store.work, send: (event) => this.send(event), stopped: () => this.stopped, changed: () => this.changed(), log: deps.log });
+
     this.held = new HeldSessions({
       holder: this.holder,
-      switchboardFolder: this.switchboardFolder,
-      nodePath: () => this.config.settings.sessions.nodePath,
-      store: deps.store,
+      switchboardFolder,
+      nodePath,
+      store,
       lanes: this.lanes,
-      ops: (session) => this.sessionOps(session),
-      stop: (session) => this.send({ type: 'stop', workItemId: session.workItemId, sessionId: session.id }).refused,
+      ops,
+      stop: (session) => this.flow.send({ type: 'stop', workItemId: session.workItemId, sessionId: session.id }).refused,
       orphans: { stop: (target) => this.holder.kill(target.sessionId) },
       track: (reason, work) => this.track(reason === 'end' ? ENDING : 'the terminal holder is restarting', work),
-      changed: () => this.changed(),
+      changed,
       now: deps.now,
+      log: deps.log,
+    });
+    this.sources = new SourcesService({ config: () => this.config, store, makeSource: deps.makeSource, git: deps.git, activity: deps.activity, send, enabledChanged: () => this.wake(), sleep: deps.sleep, log: deps.log });
+    this.starts = new SessionStarts({ providers: this.providers, sessions: store.sessions, work: store.work, send, stopped, changed, log: deps.log });
+    this.reports = new ReportService({ sessions: store.sessions, work: store.work, reports: deps.reports, providers: this.providers, sources: this.sources, starts: this.starts, git: deps.git, nodePath, switchboardFolder, send, refuse: (event, message) => this.flow.refuse(event, message), stopped, sleep: deps.sleep, log: deps.log });
+    this.roster = new Roster({ sessions: store.sessions, work: store.work, providers: this.providers, starts: this.starts, lanes: this.lanes, held: this.held, sources: this.sources, activity: deps.activity, track: this.track, send, stop: (action) => this.flow.run(action), stopped, log: deps.log });
+    this.flow = new FlowRunner({
+      store,
+      config: () => this.config,
+      reports: deps.reports,
+      providers: this.providers,
+      reportCommand: () => this.reports.reportCommand(),
+      triage: new TriageRunner({ sources: this.sources, providers: this.providers, sessions: () => this.config.settings.sessions, cwd: switchboardFolder, send, stopped, now: deps.now, log: deps.log }),
+      starts: this.starts,
+      findSetupWorktrees: () => this.roster.findSetupWorktrees(),
+      unguard: (sessionId) => this.held.guard(sessionId, null),
+      activity: deps.activity,
+      track: this.track,
+      stopped,
+      changed,
+      now: deps.now,
+      newSessionId: deps.newSessionId,
       log: deps.log,
     });
     this.limits = new LimitContinue({
-      sessions: deps.store.sessions,
-      work: deps.store.work,
-      canType: (session) => this.sessionOps(session).resume !== undefined,
-      observe: async (session) => (await this.observe(session.provider, [session])) ?? {},
-      type: (sessionId, text, guard) => (this.conversation.continueAfterLimit === undefined ? 'Nothing can type into the session.' : this.conversation.continueAfterLimit(sessionId, text, guard)),
-      send: (event) => this.send(event),
+      sessions: store.sessions,
+      work: store.work,
+      canType: (session) => ops(session).resume !== undefined,
+      observe: async (session) => (await this.roster.observe(session.provider, [session])) ?? {},
+      type: (sessionId, text, guard) => this.flow.continueAfterLimit(sessionId, text, guard),
+      send,
       now: deps.now,
       log: deps.log,
     });
-    this.sources = new SourcesService({
-      config: () => this.config,
-      store: deps.store,
-      makeSource: deps.makeSource,
-      git: deps.git,
-      activity: deps.activity,
-      send: (event) => this.send(event),
-      enabledChanged: () => this.wake(),
-      sleep: deps.sleep,
-      log: deps.log,
-    });
-  }
+    this.hooks = new HookInstalls({ providers: this.providers, sessions: () => this.config.settings.sessions, exec: deps.exec, track: this.track, changed });
 
-  get switchboardFolder(): string {
-    return switchboardFolderOf(this.deps.home);
-  }
-
-  /** The report command prefix sessions run (architecture.md § Session reports). */
-  get reportCommand(): string {
-    return `${this.config.settings.sessions.nodePath} "${this.switchboardFolder.replaceAll('\\', '/')}/server.js" report`;
   }
 
   onChange(listener: () => void): () => void {
@@ -221,269 +185,46 @@ export class Runtime {
     return () => this.listeners.delete(listener);
   }
 
-  /**
-   * Sets what reads the conversation of a held session whose turn is ending, before the flow decides the turn (PRD R103): the conversation
-   * layer reads the transcript every `CONVERSATION_POLL_MS`, after the 50 ms marker read, so a reply written just before the turn ended may not
-   * be in the store yet.
-   */
-  setConversationReader(reader: ConversationReader): void {
-    this.conversation = reader;
-  }
-
-  /**
-   * A session's questions were settled outside a turn, as when the operator dismissed the last open one (PRD R103): a session idle waiting on its
-   * questions with none left open is idle again, through an idle marker, which the flow reads with `questionCard`.
-   */
-  questionsSettled(sessionId: string): void {
-    const session = this.deps.store.sessions.session(sessionId);
-
-    if (session !== null && session.state === 'idle' && session.stateDetail === QUESTION_CARD && !questionCardOpen(this.deps.store, sessionId)) {
-      this.send({ type: 'state-observed', sessionId, state: 'idle', detail: null });
-    }
-  }
-
-  /**
-   * Applies one event in one transaction and starts its actions. `done` runs in that transaction with the flow's result once it applied the
-   * event, so what a command records of what the event made, such as its operation, commits with it; it does not run for a refused event or a
-   * deferred turn end.
-   */
-  send(event: FlowEvent, done?: (result: FlowResult) => void): FlowResult {
-    for (const { sessionId, state } of event.type === 'state-observed' ? [event] : event.type === 'roster' ? event.sessions : []) {
-      this.observed.set(sessionId, state);
-    }
-
-    const now = this.deferTurnEnds(event);
-
-    return now === null ? { actions: [], refused: null } : this.apply(now, done);
-  }
-
-  /**
-   * Holds the turn end of a session whose conversation can only be read asynchronously, as a Codex thread's live reply waits for its history,
-   * until it is read, so the flow sees a question card (PRD R103): an `idle` state, or a roster read's `idle` entry, as after a turn end the
-   * paused server dropped. Each session's turn end applies once its own read ends. Returns the part of the event to apply now, or null. A later
-   * state of the session, or a later marker or roster entry with another state, such as its next turn's, drops the held turn end.
-   */
-  private deferTurnEnds(event: FlowEvent): FlowEvent | null {
-    const reads = new Map<string, Promise<void>>();
-
-    for (const id of turnEnds(this.deps.store, event)) {
-      const read = this.conversation.catchUp(id);
-
-      if (read !== null) reads.set(id, read);
-    }
-
-    if (reads.size === 0) {
-      return event;
-    }
-
-    for (const [id, read] of reads) {
-      const { state, stateAt } = this.deps.store.sessions.session(id)!;
-      const held: FlowEvent = event.type === 'roster' ? { type: 'roster', sessions: event.sessions.filter((entry) => entry.sessionId === id), checked: [id] } : event;
-
-      this.track('conversations are being read', () =>
-        read
-          .catch((error: unknown) => {
-            if (!this.stopped) this.deps.log(`conversation read before a turn end failed: ${String(error)}`, 'warn');
-          })
-          .then(() => {
-            if (this.stopped) return;
-
-            const now = this.deps.store.sessions.session(id);
-
-            if (now !== null && now.state === state && now.stateAt === stateAt && this.observed.get(id) === 'idle') {
-              this.apply(held);
-            }
-          }),
-      );
-    }
-
-    // A roster read's other sessions apply now; the held sessions are left out of what it checked, so leaving them out does not end them.
-    if (event.type !== 'roster') {
-      return null;
-    }
-
-    const checked = event.checked ?? this.deps.store.sessions.activeSessions().map((session) => session.id);
-
-    return { ...event, sessions: event.sessions.filter((entry) => !reads.has(entry.sessionId)), checked: checked.filter((id) => !reads.has(id)) };
-  }
-
-  private apply(event: FlowEvent, done?: (result: FlowResult) => void): FlowResult {
-    const { settings, playbooks } = this.config;
-    const ending = turnEnds(this.deps.store, event);
-
-    if (ending.length > 0) {
-      try {
-        this.conversation.read(ending);
-      } catch (error) {
-        this.deps.log(`conversation read before a turn end failed: ${String(error)}`, 'warn');
-      }
-    }
-
-    const result = this.deps.store.transaction(() => {
-      const handled = handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, prepare: (provider) => this.providers.get(provider)?.prepare(this.providerValues(provider), randomUUID) ?? {}, providerRefusal: (provider) => this.providerRefusal(provider), interactiveRefusal: (provider) => this.providers.get(provider)?.interactiveRefusal() ?? null, stopTarget: (session) => this.providers.get(session.provider)?.stopTarget(session) ?? null, view: (session) => sessionViewOf(this.providers.all(), session), providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId) });
-
-      if (handled.refused === null) {
-        done?.(handled);
-      }
-
-      return handled;
-    });
-
-    // An ended or deleted session has no turn end to hold, so its observed state goes; any event can end a session.
-    for (const id of this.observed.keys()) {
-      const session = this.deps.store.sessions.session(id);
-
-      if (session === null || session.state === 'ended') this.observed.delete(id);
-    }
-
-    // The event is in the store, so an action a pause for a restart holds back runs once the server resumes, as after a failed handover.
-    for (const action of result.actions) {
-      this.deps.activity.whenResumed(() => this.track(ACTION_REASONS[action.type], () => this.run(action)));
-    }
-
-    this.changed();
-
-    return result;
-  }
-
-  /** The registered provider's own settings, as settings.json holds them now; none for a provider not registered. */
-  private providerValues(provider: string): ProviderValues {
-    const kind = this.providers.get(provider);
-
-    return kind === undefined ? {} : providerValues(this.config.settings.sessions, kind.settings);
-  }
-
-  /** Why the operator's choice of `provider` is refused: one that is not registered. */
-  private providerRefusal(provider: string): string | null {
-    return this.providers.get(provider) !== undefined ? null : `Choose ${this.providers.all().map(([, kind]) => kind.label).join(' or ')}.`;
-  }
-
   reload(config: Config): void {
     const before = this.config.settings.sessions;
-    const after = config.settings.sessions;
 
     this.config = config;
-
-    // Hook commands name the Node.js, and a provider's trust may need its CLI; each change, and turning hooks on or off, applies without a server restart.
-    const programs = (sessions: typeof after) => JSON.stringify([sessions.nodePath, ...this.providers.all().map(([, kind]) => providerValues(sessions, kind.settings)[kind.program.setting])]);
-    const paths = programs(after) !== programs(before);
-
-    if (paths) {
-      this.track('Node.js is being checked', () => this.checkNode());
-    }
-
-    if (after.installHooks) {
-      if (!before.installHooks || paths) {
-        this.track('hooks are being installed', () => this.installHooks());
-      }
-    } else if (before.installHooks) {
-      // The hooks stay installed but their markers are no longer read, so an install error no longer applies.
-      this.track('hooks are being installed', () => this.clearHookErrors());
-    }
-
+    this.hooks.reload(before);
     this.sources.reload();
     this.wake();
   }
 
   /** The minute timer: ends due snoozes and gives up on limits in the flow, runs the providers' own timed work, then continues sessions whose limit has reset (architecture.md § Rate limits). */
   wake(): void {
-    this.send({ type: 'tick' });
+    this.flow.send({ type: 'tick' });
 
     for (const [, provider] of this.providers.all()) {
       provider.wake();
     }
 
-    this.track('a session is being continued after its usage limit', () => this.continueLimited());
+    this.track('a session is being continued after its usage limit', () => this.limits.run());
   }
 
   /** Startup reconciliation (PRD R43): retry abandoned triage and identify interrupted starts. */
   async startup(): Promise<void> {
-    await this.checkNode();
-
-    if (this.config.settings.sessions.installHooks) {
-      await this.installHooks();
-    }
+    await this.hooks.startup();
 
     // Each read before any startup event schedules work, so neither takes this server's own triage or start for one a stopped server left.
     const abandoned = this.deps.store.work.runningTriages();
 
     await this.starts.startup();
-    for (const triage of abandoned) this.send({ type: 'triage-cancelled', triageId: triage.id });
+    for (const triage of abandoned) this.flow.send({ type: 'triage-cancelled', triageId: triage.id });
     // Runs the flow once, so work that waits for a free slot starts now, not at the first minute timer.
-    this.send({ type: 'tick' });
+    this.flow.send({ type: 'tick' });
 
-    await this.readRoster();
+    await this.roster.read();
 
-    this.recheckDoneReports();
-  }
-
-  /**
-   * Runs `<sessions.nodePath> --version` with the PATH each agent the server starts gets: the server's, with an absolute path's directory of that
-   * agent first. A Claude background session started by an already running Claude service has that service's environment instead.
-   */
-  private async checkNode(): Promise<void> {
-    const check = ++this.nodeChecks;
-    const { nodePath } = this.config.settings.sessions;
-    const envs = new Map<string, { agents: string[]; env: Record<string, string> }>();
-
-    for (const [, { program, settings }] of this.providers.all()) {
-      const agent = program.name;
-      const env = executableDirOnPath(String(providerValues(this.config.settings.sessions, settings)[program.setting]));
-      const key = JSON.stringify(env);
-      envs.set(key, { agents: [...(envs.get(key)?.agents ?? []), agent], env });
-    }
-
-    const results = await Promise.all([...envs.values()].map(async ({ agents, env }) => ({ agents, result: await this.deps.exec(nodePath, ['--version'], { timeoutMs: NODE_CHECK_TIMEOUT_MS, env }) })));
-
-    if (check !== this.nodeChecks) {
-      return;
-    }
-
-    const missing = results.filter(({ result }) => result.missing).flatMap(({ agents }) => agents);
-    const failed = results.find(({ result }) => !result.missing && result.code !== 0);
-
-    this.nodeError =
-      missing.length > 0
-        ? `Node.js was not found at ${nodePath} on the PATH ${missing.join(' and ')} get${missing.length === 1 ? 's' : ''} from the server, so Switchboard's hooks and session reports there cannot run. Install it or set sessions.nodePath.`
-        : failed !== undefined
-          ? `${nodePath} --version failed, so Switchboard's hooks and session reports may not run: ${failed.result.timedOut ? 'it did not finish' : failed.result.stderr.trim() || `exit code ${String(failed.result.code)}`}.`
-          : null;
-    this.changed();
-  }
-
-  /** Clears each provider's hook error after any install in flight, so that install cannot bring its error back. */
-  private async clearHookErrors(): Promise<void> {
-    await Promise.all(
-      this.providers.all().map(([provider]) => {
-        const clear = (this.hookInstalls.get(provider) ?? Promise.resolve()).then(() => {
-          delete this.hookErrors[provider];
-          this.changed();
-        });
-
-        this.hookInstalls.set(provider, clear);
-        return clear;
-      }),
-    );
-  }
-
-  /** Installs each provider's hooks. */
-  private async installHooks(): Promise<void> {
-    await Promise.all(
-      this.providers.all().map(([provider, kind]) => {
-        const install = (this.hookInstalls.get(provider) ?? Promise.resolve()).then(async () => {
-          this.hookErrors[provider] = await kind.installHooks();
-          this.changed();
-        });
-
-        this.hookInstalls.set(provider, install.catch(() => {}));
-        return install;
-      }),
-    );
+    this.reports.recheckDoneReports();
   }
 
   start(): void {
     this.started = true;
-    this.timers.push(setInterval(() => void this.readRoster(), ROSTER_MS), setInterval(() => this.wake(), WAKE_MS));
+    this.timers.push(setInterval(() => void this.roster.read(), ROSTER_MS), setInterval(() => this.wake(), WAKE_MS));
     this.sources.start();
   }
 
@@ -506,489 +247,8 @@ export class Runtime {
     this.holder.close();
   }
 
-  /** True while any session may be running, so the server stays up for its reports (PRD R43). */
-  hasActiveSessions(): boolean {
-    return this.deps.store.sessions.activeSessions().length > 0;
-  }
-
-  /**
-   * Whether a fresh read lists a task session's ticket as assigned when it reports done (PRD R10); if so, `recheck` settles the report. False
-   * when the read fails or takes longer than REPORT_CHECK_MS, which keeps the reply inside the report CLI's 10-second timeout.
-   */
-  private async stillAssigned(sessionId: string): Promise<boolean> {
-    const store = this.deps.store;
-    const session = store.sessions.session(sessionId);
-    const item = session === null ? null : store.work.workItem(session.workItemId);
-
-    if (session?.kind !== 'task' || item === null || item.status === 'done') {
-      return false;
-    }
-
-    const ticket = store.work.ticket(item.ticketId)!;
-
-    if (this.sources.source(ticket.source) === undefined) {
-      return false;
-    }
-
-    const tickets = await Promise.race([this.sources.read(ticket.source).catch(() => null), this.deps.sleep(REPORT_CHECK_MS).then(() => 'late' as const)]);
-
-    if (tickets === 'late') {
-      this.deps.log(`session ${sessionId}: accepted its done report for ${ticket.ref} without checking ${ticket.source}, which took over ${REPORT_CHECK_MS / 1000} s to answer`, 'warn');
-      return false;
-    }
-
-    return tickets?.some((entry) => entry.sourceKey === ticket.sourceKey && entry.assigned) ?? false;
-  }
-
-  /** Starts the second read of each done report that waits for one, by its pending done check, once per attempt (PRD R10). */
-  private recheckDoneReports(): void {
-    const store = this.deps.store;
-
-    for (const check of store.sessions.doneChecks()) {
-      const session = store.sessions.session(check.sessionId)!;
-      const item = store.work.workItem(session.workItemId)!;
-
-      if (store.sessions.sessionsFor(item.id).at(-1)?.id === session.id && awaitsRecheck(item, session, check) && !this.rechecks.has(check.attempt)) {
-        this.rechecks.add(check.attempt);
-        void this.recheck(session.id, check.attempt, store.work.ticket(item.ticketId)!).finally(() => this.rechecks.delete(check.attempt));
-      }
-    }
-  }
-
-  /**
-   * After RECHECK_MS, reads the ticket's source again, behind any read in flight, and sends whether it still lists the ticket as assigned. A
-   * failed read, one over REPORT_CHECK_MS or a source turned off accepts the done report; a stop leaves it for `startup`.
-   */
-  private async recheck(sessionId: string, attempt: number, ticket: Ticket): Promise<void> {
-    await this.deps.sleep(RECHECK_MS);
-
-    if (this.stopped) {
-      return;
-    }
-
-    const read = this.sources.read(ticket.source).catch(() => null);
-    const tickets = await Promise.race([read, this.deps.sleep(REPORT_CHECK_MS).then(() => 'late' as const)]);
-
-    if (tickets === 'late') {
-      this.deps.log(`session ${sessionId}: accepted its done report for ${ticket.ref} without a second check of ${ticket.source}, which took over ${REPORT_CHECK_MS / 1000} s to answer`, 'warn');
-    }
-
-    if (!this.stopped) {
-      const assigned = tickets !== 'late' && (tickets?.some((entry) => entry.sourceKey === ticket.sourceKey && entry.assigned) ?? false);
-
-      this.send({ type: 'done-checked', sessionId, attempt, assigned });
-    }
-  }
-  /**
-   * Why the ticket's source refuses a link the session reports, or null (PRD R52). A failed check, or one that takes longer than
-   * REPORT_CHECK_MS, accepts the link, so a GitHub outage does not block a session.
-   */
-  private async linkRefusal(sessionId: string, target: string): Promise<string | null> {
-    const store = this.deps.store;
-    const session = store.sessions.session(sessionId);
-    const ticket = session === null ? null : store.work.ticket(store.work.workItem(session.workItemId)!.ticketId)!;
-    const source = ticket === null ? undefined : this.sources.source(ticket.source);
-
-    if (ticket === null || source?.checkLink === undefined) {
-      return null;
-    }
-
-    const check = await Promise.race([source.checkLink(ticket, target).catch(() => ({ error: 'the check failed' })), this.deps.sleep(REPORT_CHECK_MS).then(() => 'late' as const)]);
-
-    if (check === 'late' || 'error' in check) {
-      this.deps.log(`link report for ${ticket.ref} accepted unchecked: ${check === 'late' ? `the ${ticket.source} check took over ${REPORT_CHECK_MS / 1000} seconds` : check.error}`, 'warn');
-      return null;
-    }
-
-    return check.refused;
-  }
-
-  /** Reads the roster and hook markers; a failed read changes nothing. */
-  /** Reads the roster, or joins the read in flight and repeats it once that read finishes, because it may predate the request. */
-  readRoster(): Promise<void> {
-    if (this.rosterRead !== null) {
-      this.rosterAgain = true;
-      return this.rosterRead;
-    }
-
-    this.rosterRead = this.deps.activity
-      .run('the session roster is being read', async () => {
-        do {
-          this.rosterAgain = false;
-          await this.readRosterOnce();
-        } while (this.rosterAgain);
-      })
-      .catch(ignorePaused)
-      .finally(() => {
-        this.rosterRead = null;
-      });
-
-    return this.rosterRead;
-  }
-
-  private async readRosterOnce(): Promise<void> {
-    await this.readSessions();
-    if (!this.stopped) await this.held.read();
-  }
-
-  private async readSessions(): Promise<void> {
-    // Awaited only when a start is unsettled, so a read with none reaches the runners in the same tick.
-    const retried = this.starts.retry();
-
-    if (retried !== null) await retried;
-    if (this.stopped) return;
-
-    // A session being resumed has no launch the read could tell its new process by, so the read leaves it to the next one (PRD R95).
-    const sessions = this.deps.store.sessions.startedSessions().filter((session) => !this.lanes.isResuming(session.id));
-
-    if (sessions.length === 0) {
-      return;
-    }
-
-    // Worktree discovery runs first, so the hook markers the roster read takes in are as fresh as the event it sends.
-    await this.findSetupWorktrees();
-
-    const observed: ObservedSession[] = [];
-    const identities: IdentityChange[] = [];
-    const checked: string[] = [];
-    // Sessions of a terminal holder that is gone, and held sessions past the idle limit (PRD R94, R95).
-    const lost: string[] = [];
-    const idle: string[] = [];
-    const idleSince: Record<string, number> = {};
-    // A question reported while the reads ran makes their result stale for that session, which the next read decides (PRD R70). A held session
-    // resumed, or being resumed, meanwhile is left to the next timed read and its markers (PRD R95). Checked once all providers' reads are done,
-    // since the event applies them together.
-    const marks = (session: Session | null) => session?.question?.id ?? '';
-    const asked = new Map(sessions.map((session) => [session.id, marks(session)]));
-    const launches = new Map(sessions.map((session) => [session.id, session.launchId ?? null]));
-    const endedBefore = new Set(sessions.filter((session) => session.state === 'ended').map((session) => session.id));
-
-    // Read together, so no provider's read, such as Claude's with the limit it attaches to a turn end, waits for another's to start.
-    const reads = await Promise.all(
-      this.providers
-        .all()
-        .map(([id]) => sessions.filter((session) => session.provider === id))
-        .filter((own) => own.length > 0)
-        .map(async (own) => ({ own, read: await this.observe(own[0]!.provider, own) })),
-    );
-
-    for (const { own, read } of reads) {
-      if (read === null) {
-        continue;
-      }
-
-      lost.push(...read.lost);
-      idle.push(...read.idle);
-      Object.assign(idleSince, read.idleSince);
-      observed.push(...read.sessions);
-      identities.push(...read.identities);
-      checked.push(...own.filter((session) => !read.unobserved.includes(session.id)).map((session) => session.id));
-    }
-
-    const stale = new Set(sessions.filter((session) => marks(this.deps.store.sessions.session(session.id)) !== asked.get(session.id)).map((session) => session.id));
-
-    if (stale.size > 0) {
-      this.rosterAgain = true;
-    }
-
-    for (const session of sessions) {
-      const now = this.deps.store.sessions.session(session.id);
-
-      // A session that ended during the read, as by Stop, was read live before its end, so the read says nothing about it.
-      if (this.lanes.isResuming(session.id) || (now?.launchId ?? null) !== launches.get(session.id) || (now?.state === 'ended' && !endedBefore.has(session.id))) {
-        stale.add(session.id);
-      }
-    }
-
-    const fresh = checked.filter((id) => !stale.has(id));
-
-    // Only a session already ended when the read began can be one a stopped server resumed; its provider holds it again (PRD R95).
-    const revived = observed.filter((one) => !stale.has(one.sessionId) && endedBefore.has(one.sessionId)).flatMap((entry) => this.deps.store.sessions.session(entry.sessionId) ?? []);
-
-    // Not awaited, so no report, Stop or resume lands between the checks above and the sends below; a provider holds such a session again as asked.
-    if (revived.length > 0) void this.starts.reconcile(revived).catch((error: unknown) => this.deps.log(`holding sessions found running again failed: ${String(error)}`, 'warn'));
-
-    if (fresh.length > 0) {
-      const changed = identities.filter((change) => !stale.has(change.sessionId));
-
-      this.send({ type: 'roster', sessions: observed.filter((entry) => !stale.has(entry.sessionId)), checked: fresh, ...(changed.length > 0 ? { identities: changed } : {}) });
-    }
-
-    for (const sessionId of lost.filter((id) => !stale.has(id))) {
-      this.deps.log(`session ${sessionId} ended: the terminal holder stopped`);
-      this.send({ type: 'session-ended', sessionId, cause: MESSAGES.holderStopped });
-    }
-
-    // The held sessions' list shows the idle time the limit measures (PRD R95); a stale read keeps the time read before.
-    this.held.idleRead(idleSince, stale);
-
-    for (const sessionId of idle.filter((id) => !stale.has(id))) this.send({ type: 'idle-release', sessionId });
-
-    // A deferred release, as while a terminal is attached, is tried again once a read that is not stale finds the session idle past the limit;
-    // one a stopped server left, at the first read (PRD R95).
-    const due = this.releasesRead ? new Set(idle.filter((id) => !stale.has(id))) : null;
-    this.releasesRead = true;
-    for (const session of this.deps.store.sessions.activeSessions()) {
-      const target = session.releasing && !session.released && (due?.has(session.id) ?? true) && !this.lanes.ending(session.id) ? this.providers.get(session.provider)?.stopTarget(session) : null;
-      if (target != null) this.track(ENDING, () => this.run({ type: 'stop-session', ...target, reason: 'release' }));
-    }
-  }
-
-  /**
-   * The provider's read of the given sessions, after its reads already asked, so two never overlap and an older answer never overwrites a newer
-   * one's state, such as Codex's cached turn state; null for a provider not registered.
-   */
-  private observe(provider: string, sessions: Session[]): Promise<Observations | null> {
-    const kind = this.providers.get(provider);
-
-    if (kind === undefined) {
-      return Promise.resolve(null);
-    }
-
-    const before = this.observing.get(provider);
-    const read = before === undefined ? kind.observe(sessions) : before.then(() => kind.observe(sessions));
-    const done = read.then(
-      () => {},
-      () => {},
-    );
-
-    this.observing.set(provider, done);
-    void done.then(() => this.observing.get(provider) === done && this.observing.delete(provider));
-    return read;
-  }
-
-  /** Links a worktree a setup session created without reporting it, before its end decides the setup (PRD R25). */
-  private async findSetupWorktrees(): Promise<void> {
-    const store = this.deps.store;
-    const names = new Set(
-      store.sessions
-        .activeSessions()
-        .filter((session) => session.kind === 'setup')
-        .map((session) => store.work.ticket(store.work.workItem(session.workItemId)!.ticketId)!.source),
-    );
-
-    for (const name of names) {
-      await this.sources.findWorktrees(name);
-    }
-  }
-
-  /** Continues the sessions whose usage limit's next attempt is due (architecture.md § Rate limits). */
-  continueLimited(): Promise<void> {
-    return this.limits.run();
-  }
-
-  /**
-   * Logs a report the server refused before the flow saw it, such as a bad request or a worktree report naming no git worktree (PRD R59).
-   * Only the report's kind and its short text fields are kept: never a prompt.
-   */
-  refuseReport(sessionId: string, fields: Record<string, unknown>, message: string): void {
-    const kept = Object.fromEntries(keptFields(this.deps.reports).filter((key) => typeof fields[key] === 'string').map((key) => [key, fields[key]]));
-    const event = { type: 'report', sessionId, report: kept } as unknown as FlowEvent;
-
-    this.deps.store.transaction(() => recordRefusal(this.deps.store, event, this.deps.now(), message));
-    this.changed();
-  }
-
-  /** Why the caller whose variables `environment` holds may not report for the session: its provider alone judges. */
-  private callerRefused(sessionId: string, environment: Readonly<Record<string, string>>): string | null {
-    const session = this.deps.store.sessions.session(sessionId);
-
-    return session === null ? null : (this.sessionOps(session).authorizeReport?.(environment) ?? null);
-  }
-
-  /** The session's report contract, closed by its provider's paragraph on how to ask the operator. */
-  private sessionContract(session: Session): string {
-    return sessionContract(session.id, this.reportCommand, session.reports, this.providers.get(session.provider)?.instructions.ask ?? null, this.deps.reports);
-  }
-
-  /** The conversation rules, with the lines of the session's provider. */
-  private rules(session: Session): string {
-    return conversationRules(artifactsDir(session.cwd, session.workItemId), this.providers.get(session.provider)?.instructions.rules);
-  }
-
-  /**
-   * What the session-start hook gives the session with this native ID again after a compaction or a resume, as its provider says (PRD R23).
-   * Null for none, and for an ID no session has.
-   */
-  contract(nativeSessionId: string, source: 'compact' | 'resume' = 'compact'): string | null {
-    const session = this.deps.store.sessions.sessionByNativeId(nativeSessionId);
-    const restored = session === null ? null : (this.providers.get(session.provider)?.restore(session, source) ?? null);
-
-    if (restored !== null) {
-      this.deps.log(`session ${restored.session.id}: ${source === 'resume' ? "resumed; the session hook supplied Switchboard's conversation rules" : 'context compacted; the session hook supplied the report instructions again'}`, 'debug');
-    }
-
-    return restored?.text ?? null;
-  }
-
-  /**
-   * A ticket report (PRD R83): moves the session's ad-hoc work item onto the ticket at `url`, which an enabled source reads, and answers the
-   * work item's key and the session's report contract, again for a retry. A lookup that fails or takes longer than REPORT_CHECK_MS refuses,
-   * because the move needs the ticket's title and state.
-   */
-  async ticket(sessionId: string, url: string, playbook: string | null, environment: Readonly<Record<string, string>> = {}): Promise<{ key: string; contract: string } | { refused: string }> {
-    const fields = { kind: 'ticket', url, playbook };
-    const refuse = (refused: string) => {
-      this.refuseReport(sessionId, fields, refused);
-
-      return { refused };
-    };
-    const retired = () => this.callerRefused(sessionId, environment);
-    const early = retired();
-
-    if (early !== null) {
-      return refuse(early);
-    }
-
-    if (this.deps.store.sessions.session(sessionId) === null) {
-      return refuse(`Unknown session ${sessionId}.`);
-    }
-
-    const found = await this.sources.ticketAt(url);
-
-    if ('error' in found) {
-      return refuse(found.error);
-    }
-
-    const ticket = found.ticket;
-
-    const later = retired();
-
-    if (later !== null) {
-      return refuse(later);
-    }
-
-    // A source turned off or reconfigured during the lookup may no longer read the repository the ticket came from.
-    if (this.sources.source(found.source) !== found.reader) {
-      return refuse(`The ${found.source} source changed during the lookup. Send the report again.`);
-    }
-
-    const { refused } = this.send({ type: 'ticket', sessionId, source: found.source, sourceKey: ticket.sourceKey, ref: ticket.ref, ...(ticket.number === undefined ? {} : { number: ticket.number }), repo: ticket.repo, title: ticket.title, url: ticket.url, playbook });
-
-    if (refused !== null) {
-      return { refused };
-    }
-
-    const session = this.deps.store.sessions.session(sessionId)!;
-
-    return { key: `${found.source} ${ticket.sourceKey}`, contract: this.sessionContract(session) };
-  }
-
-  async claim(sessionId: string, url: string, releaseKey: string | null, environment: Readonly<Record<string, string>> = {}): Promise<{ assignmentKey: string | null } | { refused: string }> {
-    const refuse = (refused: string) => {
-      this.refuseReport(sessionId, { kind: 'claim', url, releaseKey }, refused);
-      return { refused };
-    };
-    const result = await this.sources.withAssignment(url, (name, lookup) => {
-      const retired = this.callerRefused(sessionId, environment);
-      if (retired !== null) return refuse(retired);
-      if (releaseKey === null && (!lookup.ticket.open || lookup.assignmentKey === null)) return refuse('Claiming requires an open ticket assigned to the operator.');
-      const key = releaseKey ?? lookup.assignmentKey!;
-      const { refused } = this.send({ type: 'claim', sessionId, source: name, ...lookup.ticket, url: lookup.ticket.url, key, release: releaseKey !== null, assigned: lookup.assigned });
-      return refused === null ? { assignmentKey: releaseKey === null ? key : null } : { refused };
-    });
-    return 'error' in result ? refuse(result.error) : result.value;
-  }
-
-  /** The reads the report tools' checks use. */
-  private get reportReaders(): ReportReaders {
-    return { worktree: (path) => reportedWorktree(path, this.deps.git), linkRefusal: (sessionId, target) => this.linkRefusal(sessionId, target), stillAssigned: (sessionId) => this.stillAssigned(sessionId) };
-  }
-
-  /**
-   * A report from the `report` command, with the caller's variables its session's provider tells the reporting copy by. A worktree must be one
-   * `git worktree list` shows in that path.
-   */
-  async report(body: ReportBody, environment: Readonly<Record<string, string>> = {}): Promise<{ refused: string | null }> {
-    // Checked again before the report is applied, because a roster read can continue the session as a fork during the checks.
-    const retired = () => {
-      const refused = this.callerRefused(body.sessionId, environment);
-
-      if (refused !== null) {
-        const { sessionId: _sessionId, ...fields } = body;
-        this.refuseReport(body.sessionId, fields, refused);
-      }
-
-      return refused;
-    };
-    const early = retired();
-
-    if (early !== null) {
-      return { refused: early };
-    }
-
-    const recovering = this.deps.store.sessions.session(body.sessionId);
-    if (recovering?.state === 'starting' && this.starts.unsettled(recovering.id)) {
-      await this.starts.reconcile([recovering]);
-      if (this.deps.store.sessions.session(recovering.id)?.state === 'starting') {
-        const refused = 'The session start is still unconfirmed; retry the report after it is identified.';
-        const { sessionId, ...fields } = body;
-        this.refuseReport(sessionId, fields, refused);
-        return { refused };
-      }
-    }
-
-    const { sessionId, kind, ...given } = body;
-    const check = this.deps.reports.get(kind)?.check;
-    const checked = check === undefined ? { input: given } : await check(given, sessionId, this.reportReaders);
-
-    if ('refused' in checked) {
-      this.refuseReport(sessionId, { kind, ...given }, checked.refused);
-
-      return { refused: checked.refused };
-    }
-
-    const late = retired();
-
-    if (late !== null) {
-      return { refused: late };
-    }
-
-    const refused = this.send({ type: 'report', sessionId, report: { kind, ...checked.input } }).refused;
-
-    // A done report can leave a done check waiting for the second read.
-    this.recheckDoneReports();
-
-    return { refused };
-  }
-
   snapshot(): Snapshot {
     return buildSnapshot(this.deps.store, this.snapshotInputs(), this.providers.all());
-  }
-
-  /**
-   * An input reservation for a message typed into a session the server holds (architecture.md § Typing a message): it waits for an end, stop or
-   * resume of the session in progress, as an attach does, then checks that the session is still live under the launch the view showed, and defers
-   * a release until it is released. Refused with why, when the session ended or was resumed under another launch.
-   */
-  async reserveInput(sessionId: string, launch: string | null): Promise<{ release(): void } | { refused: string }> {
-    for (;;) {
-      // Checked again once the wait ends, since another end can start during it.
-      while (this.lanes.ending(sessionId)) {
-        await this.lanes.afterEnd(sessionId);
-      }
-
-      const resume = this.lanes.resumeOf(sessionId);
-
-      if (resume === undefined) {
-        break;
-      }
-
-      await resume.catch(() => undefined);
-    }
-
-    const session = this.deps.store.sessions.session(sessionId);
-
-    // A session its provider cannot resume is not one the server holds, so it takes no typed message.
-    if (session === null || session.state === 'ended' || this.sessionOps(session).resume === undefined) {
-      return { refused: SESSION_ENDED };
-    }
-
-    if ((session.launchId ?? null) !== launch) {
-      return { refused: SESSION_RELAUNCHED };
-    }
-
-    return this.lanes.typing(sessionId);
   }
 
   /** What the snapshot shows beyond the store, as one structured-cloneable message for the snapshot worker. */
@@ -1004,22 +264,13 @@ export class Runtime {
       ...this.sources.view(),
       held: this.held.sessions(),
       holder: this.held.state(),
-      guarded: [...this.guarded],
-      nodeError: this.nodeError,
-      hookErrors: { ...this.hookErrors },
+      guarded: this.held.guarded(),
+      ...this.hooks.errors(),
       kinds: Object.fromEntries(Object.values(settings.sources).map(({ kind }) => [kind, this.deps.kindInfo?.(kind) ?? { label: kind }])),
       providers: this.providers.all().map(([id, { label, icon }]) => ({ id, label, icon })),
       now: this.deps.now(),
       configDir: this.deps.configDir,
     };
-  }
-
-  /** Runs `work` as an operation the restart and stop wait for; a failure is logged, and one the paused server refused is skipped. */
-  private track(reason: string, work: () => Promise<void>): void {
-    void this.deps.activity
-      .run(reason, work)
-      .catch(ignorePaused)
-      .catch((error: unknown) => this.deps.log(`action failed: ${String(error)}`, 'error'));
   }
 
   private changed(): void {
@@ -1028,49 +279,22 @@ export class Runtime {
     }
   }
 
-  /** A work item's key, `<source> <source key>`, as the holder lists it with a session it holds; null for a work item or ticket that is gone. */
-  private workItemKey(workItemId: number): string | null {
-    const item = this.deps.store.work.workItem(workItemId);
-    const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
-
-    return ticket === null ? null : `${ticket.source} ${ticket.sourceKey}`;
-  }
-
-  /** Each registered provider's reader of the titles its CLI gives sessions, by provider ID. */
-  titles(): ReadonlyMap<string, TitleReader> {
-    return new Map(this.providers.all().map(([id, kind]) => [id, kind.titles]));
-  }
-
-  /** Each registered provider's conversation adapter, by provider ID; a session of a provider not registered has none. */
-  conversations(ports: ConversationPorts): ReadonlyMap<string, ConversationAdapter> {
-    return new Map(this.providers.all().map(([id, kind]) => [id, kind.conversation(ports)]));
-  }
-
-  /** The operations the session's provider can run on it now; none for a provider that is not registered. */
-  sessionOps(session: Session): SessionOps {
-    return this.providers.get(session.provider)?.session(session) ?? {};
-  }
-
-  /** The session lanes as providers use them: an end they run is named as the server's own ends are. */
-  private get lanePorts(): SessionLanesPort {
-    const lanes = this.lanes;
-
-    return {
-      ending: (id) => lanes.ending(id), endOf: (id) => lanes.endOf(id), afterEnd: (id) => lanes.afterEnd(id), end: (id, work) => lanes.end(id, ENDING, work),
-      isResuming: (id) => lanes.isResuming(id), resume: (id, work) => lanes.resume(id, work), reserve: (id, ms) => lanes.reserve(id, ms), unreserve: (id) => lanes.unreserve(id),
-      reserved: (id) => lanes.reserved(id), isTyping: (id) => lanes.isTyping(id),
-    };
-  }
-
   /** What the server gives the provider registered as `id`: its own settings and native IDs, and the server's parts each provider's share. */
-  private providerPorts(id: string, contribution: ProviderDeclaration): ProviderPorts<HolderLookup> {
+  private providerPorts(id: string, contribution: ProviderDeclaration, switchboardFolder: string, repeated: RepeatedLog): ProviderPorts<HolderLookup> {
     const { store } = this.deps;
+    const lanes = this.lanes;
     const latest = (session: Session) => store.sessions.sessionsFor(session.workItemId).at(-1)?.id === session.id;
+    const named = (session: Session): string | null => {
+      const item = store.work.workItem(session.workItemId);
+      const ticket = item === null ? null : store.work.ticket(item.ticketId);
+
+      return item === null || ticket === null ? null : sessionName(session.kind, item, ticket);
+    };
 
     return {
       osHome: this.deps.osHome,
       env: this.deps.env,
-      switchboardFolder: this.switchboardFolder,
+      switchboardFolder,
       exec: this.deps.exec,
       values: () => providerValues(this.config.settings.sessions, contribution.settings),
       nodePath: () => this.config.settings.sessions.nodePath,
@@ -1090,248 +314,50 @@ export class Runtime {
           if (store.sessions.session(sessionId) !== null) store.sessions.updateSession(sessionId, fields);
         },
       },
-      workItemKey: (workItemId) => this.workItemKey(workItemId),
-      label: (session) => {
-        const item = store.work.workItem(session.workItemId);
+      // A work item's key, `<source> <source key>`, as the holder lists it with a session it holds; null for a work item or ticket that is gone.
+      workItemKey: (workItemId) => {
+        const item = store.work.workItem(workItemId);
         const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
-        return `${item === null || ticket === null ? 'switchboard' : sessionName(session.kind, item, ticket)} ${session.nativeSessionId ?? ''}`;
+        return ticket === null ? null : `${ticket.source} ${ticket.sourceKey}`;
       },
-      resumeLaunch: (session) => this.resumeLaunch(session),
-      contract: (session) => this.sessionContract(session),
-      rules: (session) => this.rules(session),
+      label: (session) => `${named(session) ?? 'switchboard'} ${session.nativeSessionId ?? ''}`,
+      // What a held session's resume starts with from its work item, as its start had them; null when no work item holds it.
+      resumeLaunch: (session) => {
+        const item = store.work.workItem(session.workItemId);
+
+        if (item === null) {
+          return null;
+        }
+
+        const playbook = item.playbook === null ? null : (this.config.playbooks.get(item.playbook) ?? null);
+        const defaults = launchOptions(this.config.settings, playbook, session.kind, this.providers.get(session.provider)?.settings);
+        const name = sessionName(session.kind, item, store.work.ticket(item.ticketId)!);
+
+        return { permissionMode: defaults.permissionMode, model: (playbook === null ? item.model : null) ?? defaults.model, label: `${name} ${session.nativeSessionId ?? ''}`, contract: this.reports.sessionContract(session), name: item.interactive ? '' : name };
+      },
+      contract: (session) => this.reports.sessionContract(session),
+      // The conversation rules, with the lines of the session's provider.
+      rules: (session) => conversationRules(artifactsDir(session.cwd, session.workItemId), this.providers.get(session.provider)?.instructions.rules),
       holder: (start) => this.holder.find(start),
       holderRecord: () => this.holder.record(),
       onHolderGone: (listener) => this.holderGone.add(listener),
       terminals: { screen: (sessionId) => this.held.screen(sessionId, 0), typedAt: (sessionId) => this.held.live(sessionId)?.lastInputAt, read: () => this.held.read() },
-      lanes: this.lanePorts,
-      guard: (sessionId, pids) => {
-        if (pids === null) {
-          this.guarded.delete(sessionId);
-        } else {
-          this.guarded.set(sessionId, pids);
-          this.changed();
-        }
+      // The session lanes as providers use them: an end they run is named as the server's own ends are.
+      lanes: {
+        ending: (id) => lanes.ending(id), endOf: (id) => lanes.endOf(id), afterEnd: (id) => lanes.afterEnd(id), end: (id, work) => lanes.end(id, ENDING, work),
+        isResuming: (id) => lanes.isResuming(id), resume: (id, work) => lanes.resume(id, work), reserve: (id, ms) => lanes.reserve(id, ms), unreserve: (id) => lanes.unreserve(id),
+        reserved: (id) => lanes.reserved(id), isTyping: (id) => lanes.isTyping(id),
       },
-      readRoster: () => this.readRoster(),
-      send: (event) => void this.send(event),
+      guard: (sessionId, pids) => this.held.guard(sessionId, pids),
+      readRoster: () => this.roster.read(),
+      send: (event) => void this.flow.send(event),
       run: (reason, work) => this.deps.activity.run(reason, work),
-      track: (reason, work) => this.track(reason, work),
-      repeated: this.repeated,
+      track: this.track,
+      repeated,
       now: this.deps.now,
       sleep: this.deps.sleep,
       log: this.deps.log,
     };
   }
-
-  /** What a held session's resume starts with from its work item, as its start had them; null when no work item holds it. */
-  private resumeLaunch(session: Session): ResumeLaunch | null {
-    const store = this.deps.store;
-    const item = store.work.workItem(session.workItemId);
-
-    if (item === null) {
-      return null;
-    }
-
-    const ticket = store.work.ticket(item.ticketId)!;
-    const playbook = item.playbook === null ? null : (this.config.playbooks.get(item.playbook) ?? null);
-    const defaults = launchOptions(this.config.settings, playbook, session.kind, this.providers.get(session.provider)?.settings);
-
-    return {
-      permissionMode: defaults.permissionMode,
-      model: (playbook === null ? item.model : null) ?? defaults.model,
-      label: `${sessionName(session.kind, item, ticket)} ${session.nativeSessionId ?? ''}`,
-      contract: this.sessionContract(session),
-      name: item.interactive ? '' : sessionName(session.kind, item, ticket),
-    };
-  }
-
-  private async run(action: FlowAction): Promise<void> {
-    switch (action.type) {
-      case 'triage': {
-        const provider = this.config.settings.sessions.provider;
-        const source = this.sources.source(action.ticket.source);
-
-        if (source === undefined) {
-          this.send({ type: 'triage-failed', triageId: action.triageId, error: `The ${action.ticket.source} source is not enabled.`, context: null });
-          return;
-        }
-
-        // The triage timeout covers the context read as well as the classifier.
-        const limitMs = action.timeoutSeconds * 1000;
-        const startedAt = this.deps.now();
-        const context = await withDeadline(
-          () => source.context(action.ticket),
-          limitMs,
-          { error: `The ${action.ticket.source} source did not return ${action.ticket.ref} within ${action.timeoutSeconds} seconds.` },
-          (error) => ({ error: `Reading ${action.ticket.ref} failed: ${messageOf(error)}` }),
-        );
-
-        // A triage the server's stop interrupted is not a failure: it runs again when the server starts.
-        if (this.stopped) {
-          return;
-        }
-
-        if ('error' in context) {
-          this.send({ type: 'triage-failed', triageId: action.triageId, error: context.error, context: null });
-          return;
-        }
-
-        if (context.warning !== undefined) {
-          this.deps.log(`triage context for ${action.ticket.ref}: ${context.warning}`, 'warn');
-        }
-
-        const stale = nothingNew(action.handled, context.activityAt);
-        const text = triageText(context.context, this.deps.now(), action.handled, stale);
-        const model = triageModel(provider, action.model, this.providers.all());
-        if (model !== action.model && !this.triageModelWarned.has(`${provider} ${action.model}`)) {
-          // Once per server start: the setting does not change between triages.
-          this.triageModelWarned.add(`${provider} ${action.model}`);
-          const label = this.providers.get(provider)?.label ?? provider;
-          this.deps.log(`triage: the model ${action.model} is not a ${label} model, so triage uses ${label}'s default. Change Settings › Triage › Model.`, 'warn');
-        }
-        const leftMs = limitMs - (this.deps.now() - startedAt);
-        const input = {
-          systemPrompt: action.systemPrompt,
-          choices: action.choices,
-          rates: action.rates,
-          focusIds: (context.anchors ?? []).map((anchor) => anchor.id),
-          context: text,
-          model,
-          timeoutSeconds: Math.ceil(leftMs / 1000),
-          cwd: this.switchboardFolder,
-        };
-        const kind = this.providers.get(provider);
-        const classified = leftMs <= 0
-          ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds: reading ${action.ticket.ref} took all of it.` })
-          : kind === undefined
-            ? Promise.resolve({ error: `Triage needs a provider, and ${provider} is not one. Change Settings › Sessions › Provider.` })
-            : kind.classify(input, providerValues(this.config.settings.sessions, kind.settings));
-        const result = await classified.catch((error: unknown) => ({ error: `Triage failed: ${messageOf(error)}` }));
-
-
-        this.send(
-          'error' in result
-            ? { type: 'triage-failed', triageId: action.triageId, error: result.error, context: text }
-            : {
-                type: 'triage-succeeded',
-                triageId: action.triageId,
-                context: text,
-                playbook: result.playbook,
-                immediacy: result.immediacy,
-                severity: result.severity,
-                model,
-                links: context.links ?? [],
-                focus: result.focus,
-                anchors: context.anchors ?? [],
-                stale,
-              },
-        );
-        return;
-      }
-      case 'start-session':
-        return this.starts.start(action);
-      case 'stop-session': {
-        const provider = this.providers.get(action.provider);
-
-        if (provider === undefined) {
-          return this.settleStop(action, { error: `${action.provider} is not a provider.` });
-        }
-
-        return provider.stop(action, (failure) => this.settleStop(action, failure));
-      }
-    }
-  }
-
-  /** Reports a stop's or release's result to the flow, once its provider has one. */
-  private async settleStop(action: StopAction, failure: StopFailure | null): Promise<void> {
-    const { leftovers } = action;
-
-    if (failure?.cancelled === true) {
-      this.send({ type: 'release-cancelled', sessionId: action.sessionId });
-      return;
-    }
-
-    if (failure === null) {
-      if (leftovers === true) {
-        this.guarded.delete(action.sessionId);
-      }
-
-      await this.findSetupWorktrees();
-    } else if (this.deps.store.sessions.session(action.sessionId) === null) {
-      // Delete removed the session row, so the flow has nowhere to show the failure (PRD R120).
-      this.deps.log(`stop of deleted session ${action.sessionId} (${action.shortId}) failed; it may still be running: ${failure.error}`, 'warn');
-    }
-
-    this.send(
-      failure === null
-        ? { type: 'stop-succeeded', sessionId: action.sessionId, reason: action.reason, shortId: action.shortId, ...(leftovers === true ? { leftovers: true as const } : {}) }
-        : { type: 'stop-failed', sessionId: action.sessionId, reason: action.reason, message: failure.error, shortId: action.shortId, ...(leftovers === true ? { leftovers: true as const } : {}) },
-    );
-  }
-}
-
-/** What `work` resolves, `failed` of what it throws, or `late` once `ms` pass first; the work itself goes on, and its late result is dropped. */
-function withDeadline<T, L>(work: () => Promise<T>, ms: number, late: L, failed: (error: unknown) => L): Promise<T | L> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(late), ms).unref();
-    const settle = (value: T | L) => {
-      clearTimeout(timer);
-      resolve(value);
-    };
-
-    try {
-      work().then(settle, (error: unknown) => settle(failed(error)));
-    } catch (error) {
-      settle(failed(error));
-    }
-  });
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-/**
- * The source's triage context led by the current UTC time, in the form sources use, so triage can judge how recent each event is, then by
- * the earlier work item's handling, saying when `stale` that nothing is newer (PRD R80).
- */
-export function triageText(context: string, now: number, handled: HandledWork | null = null, stale = false): string {
-  const earlier = handled === null ? '' : `Earlier work: ${handled.playbook === null ? 'a work item' : `a ${handled.playbook} work item`} for this ticket handled the activity up to ${utc(handled.at)} UTC, so that activity is background.`;
-  const note = earlier === '' ? '' : `${earlier}${stale ? ' Nothing from anyone else in the activity below is newer, so nothing new asks for an action.' : ''}\n\n`;
-
-  return `Current time: ${utc(now)} UTC\n\n${note}${context}`;
-}
-
-function utc(time: number): string {
-  return new Date(time).toISOString().slice(0, 16).replace('T', ' ');
-}
-
-/** How the runtime reads a session's conversation before deciding its turn's end (PRD R103). */
-export interface ConversationReader {
-  /** Reads these sessions' conversations now, where that can be done synchronously. */
-  read(sessionIds: string[]): void;
-  /** Reads a session's conversation that can only be read asynchronously; null when nothing is held back. */
-  catchUp(sessionId: string): Promise<void> | null;
-  /** Types the text into the session as the server's own message after its usage limit; why not when it cannot (architecture.md § Rate limits). */
-  continueAfterLimit?(sessionId: string, text: string, guard: () => string | null): string | null;
-}
-
-/** The live sessions an event may end a turn of: a state or roster read that finds one idle that was not. */
-function turnEnds(store: Store, event: FlowEvent): string[] {
-  const idle = event.type === 'state-observed' ? (event.state === 'idle' ? [event.sessionId] : []) : event.type === 'roster' ? event.sessions.filter((entry) => entry.state === 'idle').map((entry) => entry.sessionId) : [];
-
-  return idle.filter((id) => {
-    const state = store.sessions.session(id)?.state;
-
-    return state !== undefined && state !== 'idle' && state !== 'starting' && state !== 'ended';
-  });
-}
-
-/**
- * Whether a session's conversation holds an open question (PRD R103): one a reply asked that no message answered and that was not withdrawn,
- * replaced or dismissed, read from the store as the views read it (`questionIndex`). A status's questions get no card and never count.
- */
-export function questionCardOpen(store: Store, sessionId: string): boolean {
-  return questionIndex(store).ledger(sessionId).open.length > 0;
 }

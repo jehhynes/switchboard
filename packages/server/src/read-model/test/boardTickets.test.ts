@@ -1,7 +1,7 @@
 import type { Session, Ticket, Triage } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
 import { boardTicketsOf } from '../boardTickets.js';
-import type { PoolView, Snapshot, WorkItemView } from '../../runtime.js';
+import type { PoolView, Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import type { ShownSession } from '../snapshot.js';
 import { session as shown } from '../../test/viewFixtures.js';
 import { PROVIDER_LABELS, PROVIDERS } from '../../test/helpers.js';

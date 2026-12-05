@@ -16,7 +16,13 @@ import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { Runtime, WAKE_MS } from '../runtime.js';
+import { questionCardOpen } from '../flow/flowRunner.js';
+import { repoKeysOf } from '../read-model/snapshot.js';
+import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
+import { RECHECK_MS } from '../sessions/reportService.js';
+import { REPORT_CHECK_MS } from '../sources/service.js';
+import { triageText } from '../triage/triageRunner.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
@@ -31,12 +37,12 @@ describe('Runtime', () => {
     await activity.settled();
 
     holder.endFails = 'Access is denied.';
-    runtime.send({ type: 'stop', workItemId: 1 });
+    runtime.flow.send({ type: 'stop', workItemId: 1 });
     await activity.settled();
     expect(store.work.workItem(1)).toMatchObject({ status: 'running', error: 'Stop failed: Session s1 could not be ended: Access is denied.' });
 
     holder.endFails = null;
-    runtime.send({ type: 'stop', workItemId: 1 });
+    runtime.flow.send({ type: 'stop', workItemId: 1 });
     await activity.settled();
     expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
     expect(holder.entries.find((one) => one.session === 's1')?.exitedAt).not.toBeNull();
@@ -50,7 +56,7 @@ describe('Runtime', () => {
     const [session] = store.sessions.sessionsFor(1);
 
     holder.endFails = 'Access is denied.';
-    runtime.send({ type: 'delete', workItemId: 1 });
+    runtime.flow.send({ type: 'delete', workItemId: 1 });
     await activity.settled();
 
     expect(store.work.workItem(1)).toBeNull();
@@ -61,7 +67,7 @@ describe('Runtime', () => {
     let now = T0;
     const { store, runtime, activity, holder } = setup(config({ installHooks: true }), () => now);
     store.work.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'x', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: 'D:/x' });
-    runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/scratch', start: true });
+    runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/scratch', start: true });
     await activity.settled();
     const native = store.sessions.session('s1')!.nativeSessionId!;
     store.sessions.updateSession('s1', { state: 'starting', shortId: null });
@@ -129,10 +135,10 @@ describe('Runtime', () => {
     await runtime.sources.poll('github');
     await activity.settled();
 
-    await runtime.readRoster();
+    await runtime.roster.read();
     runtime.reload(config({ claudePath: '/opt/claude/bin/claude' }));
     await activity.settled();
-    await runtime.readRoster();
+    await runtime.roster.read();
 
     source.result = { tickets: [issue('8'), issue('9')] };
     await runtime.sources.poll('github');
@@ -258,7 +264,7 @@ describe('Runtime', () => {
 
     expect(claudeCommands()).toEqual([node]);
     expect(codex.trustCalls).toBe(2);
-    expect(runtime.reportCommand).toBe(`${node} "${join(home, '.switchboard').replaceAll('\\', '/')}/server.js" report`);
+    expect(runtime.reports.reportCommand()).toBe(`${node} "${join(home, '.switchboard').replaceAll('\\', '/')}/server.js" report`);
   });
 
   it('installs both agents\' hooks when sessions.installHooks turns on, and drops their errors when it turns off', async () => {

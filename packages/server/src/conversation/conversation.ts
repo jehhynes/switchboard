@@ -25,7 +25,7 @@ import { operationKey, record, repeated } from '../routes/operations.js';
 import type { ReplyTo } from '../routes/http.js';
 import type { StreamEvent } from '@switchboard/core/event';
 import type { Artifact, ArtifactTag, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, PromptKey, PromptScreen, TerminalPrompts, TitleReader } from '@switchboard/conversation';
-import { SESSION_RELAUNCHED } from '../runtime.js';
+import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
 import { artifactFile, artifactMime } from '../files/artifactFiles.js';

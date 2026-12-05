@@ -60,7 +60,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await start();
 
-    app.runtime.send({ type: 'adhoc', prompt: 'Rotate the signing key', repoRoot: 'D:/scratch', start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'Rotate the signing key', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
     const old = Date.now() - 90 * 86_400_000;
@@ -68,7 +68,7 @@ describe('createServerApp', () => {
     writer.work.updateWorkItem(1, { status: 'done', doneAt: old, doneReason: 'operator' });
     writer.close();
     // Another work item builds a snapshot without the old one.
-    app.runtime.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
     // The page's search further back finds the rows the snapshot left out, as the page's rows.
@@ -91,7 +91,7 @@ describe('createServerApp', () => {
     const first = await reopened();
 
     for (const prompt of ['Background work', 'Registered work', 'Exec work']) {
-      first.runtime.send({ type: 'adhoc', prompt, repoRoot: 'D:/scratch', start: false });
+      first.runtime.flow.send({ type: 'adhoc', prompt, repoRoot: 'D:/scratch', start: false });
     }
     await first.activity.settled();
     await first.close();
@@ -308,7 +308,7 @@ describe('createServerApp', () => {
     const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: (url) => opened.push(url), openCode: (target) => { opened.push(`code ${target}`); } } });
 
     closers.push(() => app.close());
-    app.runtime.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/scratch', start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
     const ticketId = (app.runtime.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
@@ -317,7 +317,7 @@ describe('createServerApp', () => {
     writer.work.addLink({ ticketId, label: 'PR #5', target: 'https://github.com/o/r/pull/5', reportedAt: 1, mentioned: false });
     writer.close();
     // Another work item builds a snapshot with the link.
-    app.runtime.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
     const page = app.page!.opened();
@@ -354,7 +354,7 @@ describe('createServerApp', () => {
     const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: () => { throw new Error('must not open a URL'); }, openCode } });
 
     closers.push(() => app.close());
-    app.runtime.send({ type: 'adhoc', prompt: 'Fix the $5 badge', repoRoot: 'D:/scratch', start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'Fix the $5 badge', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
     const worktree = join(temp.home, 'wt-101');
@@ -374,7 +374,7 @@ describe('createServerApp', () => {
     writer.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: report, state: 'none' });
     writer.close();
     // Another work item builds a snapshot with the worktree and the report.
-    app.runtime.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
     const page = app.page!.opened();
@@ -413,7 +413,7 @@ describe('createServerApp', () => {
     writeFileSync(keys, 'fake token');
     store.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: keys, state: 'none' });
     store.close();
-    app.runtime.send({ type: 'adhoc', prompt: 'A third', repoRoot: 'D:/scratch', start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'A third', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
     expect(await local(keys)).toEqual(outside);
 
@@ -457,7 +457,7 @@ describe('createServerApp', () => {
     closers.push(() => app.close());
 
     for (const title of ['First', 'Second']) {
-      app.runtime.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
+      app.runtime.flow.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
       await app.activity.settled();
     }
 
@@ -495,7 +495,7 @@ describe('createServerApp', () => {
     writer.work.updateWorkItem(2, { doneAt: Date.now() - 90 * 86_400_000 });
     writer.close();
     // Another work item builds a list without it.
-    app.runtime.send({ type: 'adhoc', prompt: 'Third', repoRoot: 'D:/scratch', start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'Third', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a8', workItemId: 2, id: 'reopen' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.', code: 'not-offered' } });
   });
@@ -515,7 +515,7 @@ describe('createServerApp', () => {
     const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: workActionRegistry([...BUILT_IN_ACTIONS, archive]) }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
-    app.runtime.send({ type: 'adhoc', prompt: 'First', repoRoot: 'D:/scratch', start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'First', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
     const page = app.page!.opened();
@@ -558,7 +558,7 @@ describe('createServerApp', () => {
     closers.push(() => app.close());
 
     for (const title of ['First', 'Second', 'Third', 'Unstarted']) {
-      app.runtime.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
+      app.runtime.flow.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
       await app.activity.settled();
     }
 
@@ -567,7 +567,7 @@ describe('createServerApp', () => {
     [1, 2, 3].forEach((id) => writer.work.updateWorkItem(id, { status: 'awaiting-approval', readyAt: id * 1000 }));
     writer.close();
     // Another work item builds a snapshot with the three ready.
-    app.runtime.send({ type: 'adhoc', prompt: 'Rebuild', repoRoot: 'D:/scratch', start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'Rebuild', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
     const page = app.page!.opened();

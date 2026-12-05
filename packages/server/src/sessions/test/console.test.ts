@@ -6,7 +6,7 @@ import { CLAUDE_TERMINAL, NOT_HELD } from '@switchboard/claude';
 import { PageConsole } from '../console.js';
 import { CONSOLE_INPUT_CHARS } from '@switchboard/core/sessionInputRoutes';
 import type { HeldViewHandlers } from '../heldSessions.js';
-import { SESSION_RELAUNCHED } from '../../runtime.js';
+import { SESSION_RELAUNCHED } from '../../sessions/heldSessions.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import { consoleInputVia } from '../../conversation/test/sessionRouteCalls.js';

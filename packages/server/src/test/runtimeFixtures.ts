@@ -20,11 +20,17 @@ import type { Config } from '../settings/config.js';
 import type { Git } from '../git/command.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { Runtime, WAKE_MS } from '../runtime.js';
+import { questionCardOpen } from '../flow/flowRunner.js';
+import { repoKeysOf } from '../read-model/snapshot.js';
+import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
+import { RECHECK_MS } from '../sessions/reportService.js';
+import { REPORT_CHECK_MS } from '../sources/service.js';
+import { triageText } from '../triage/triageRunner.js';
 import { BUILT_IN_PROVIDERS } from './providers.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { Activity } from '../activity.js';
-import { attachSession } from '../sessions/sessionOps.js';
+import { attachSession, sessionOpsOf } from '../sessions/sessionOps.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
@@ -477,8 +483,8 @@ export function fakeRunner(overrides: Partial<SessionRunner> = {}): SessionRunne
 export async function twoSessions(codeMode: SessionRunner) {
   const context = setup(config(), () => T0, { codeMode });
 
-  context.runtime.send({ type: 'adhoc', prompt: 'background', repoRoot: 'D:/git/widgets', start: true });
-  context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+  context.runtime.flow.send({ type: 'adhoc', prompt: 'background', repoRoot: 'D:/git/widgets', start: true });
+  context.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
   await context.activity.settled();
   context.store.sessions.updateSession('s1', { codeMode: false, launchId: null });
   context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-2' });
@@ -506,9 +512,9 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
     log: () => {},
   }));
 
-  runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+  runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
   await activity.settled();
-  runtime.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
+  runtime.flow.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
   const session = store.sessions.activeSessions()[0]!;
   const folder = join(home, 'projects', projectSlug(session.cwd));
   const path = join(folder, `${session.nativeSessionId}.jsonl`);
@@ -528,12 +534,12 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
 
 /** `POST /attach` of the session, through its provider (PRD R95). */
 export function attach(context: { runtime: Runtime; store: Store }, sessionId: string): Promise<AttachResult> {
-  return attachSession(context.store.sessions, (session) => context.runtime.sessionOps(session), sessionId);
+  return attachSession(context.store.sessions, (session) => sessionOpsOf(context.runtime.providers, session), sessionId);
 }
 
 /** The page's Resume of the session, through its provider (PRD R95, R107); null for one its provider cannot resume. */
 export function resume(context: { runtime: Runtime; store: Store }, sessionId: string): Promise<string | null> | null {
-  return context.runtime.sessionOps(context.store.sessions.session(sessionId)!).resume?.() ?? null;
+  return sessionOpsOf(context.runtime.providers, context.store.sessions.session(sessionId)!).resume?.() ?? null;
 }
 
 /** A client outside Switchboard resumed the session with this native ID, as a Codex resume hook reports (PRD R107). */
@@ -541,6 +547,6 @@ export function resumedElsewhere(context: { runtime: Runtime; store: Store }, na
   const session = context.store.sessions.sessionByNativeId(nativeSessionId);
 
   if (session !== null) {
-    context.runtime.sessionOps(session).resumedElsewhere?.();
+    sessionOpsOf(context.runtime.providers, session).resumedElsewhere?.();
   }
 }

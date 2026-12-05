@@ -24,7 +24,7 @@ import {
   limitTime,
 } from '../rows.js';
 import type { RowOperatorEvent } from '../rows.js';
-import type { PoolView, WorkItemView } from '../../runtime.js';
+import type { PoolView, WorkItemView } from '../../read-model/snapshot.js';
 import { offersOn, runAction } from '../../work-item-actions/workActions.js';
 import type { ActionRow } from '../../work-item-actions/workActions.js';
 import { item, NOW, pool, session, snapshot, triage } from '../../test/viewFixtures.js';

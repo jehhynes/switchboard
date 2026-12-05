@@ -17,6 +17,13 @@ export function ignorePaused(error: unknown): undefined {
   throw error;
 }
 
+/** Runs `work` as an operation the restart and stop wait for, without waiting for it; a failure is logged, and one the paused server refused is skipped. */
+export type Track = (reason: string, work: () => Promise<void>) => void;
+
+export function tracker(activity: Pick<Activity, 'run'>, log: (line: string, level: 'error') => void): Track {
+  return (reason, work) => void activity.run(reason, work).catch(ignorePaused).catch((error: unknown) => log(`action failed: ${String(error)}`, 'error'));
+}
+
 /**
  * The server's running operations, each with why it runs, so the quiet restart (PRD R116) can stop admitting new ones and name what still runs
  * (architecture.md § Server lifecycle).

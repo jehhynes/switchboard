@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { adhocIdentity, switchboardFolderOf } from '@switchboard/core';
 import { ticketKey } from '../read-model/rows.js';
-import type { WorkItemView } from '../runtime.js';
+import type { WorkItemView } from '../read-model/snapshot.js';
 
 /**
  * A work item's VS Code window (PRD R71). `name` names the workspace file and ends the window title, as `sb:<name>`, which tells the

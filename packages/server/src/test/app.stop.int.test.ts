@@ -29,7 +29,7 @@ describe('stopping the server', () => {
     const app = await createServerApp({ contributions, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, snapshotWorker: script });
 
     // A change asks the worker for a build, which is still running when the stop begins.
-    app.runtime.send({ type: 'adhoc', prompt: 'Build it', repoRoot: 'D:/scratch', start: false });
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'Build it', repoRoot: 'D:/scratch', start: false });
     await app.close();
 
     expect(events).toEqual(['worker ended', 'store closed']);
