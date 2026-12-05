@@ -81,7 +81,7 @@ describe('readModel', () => {
     ]);
   });
 
-  it("gives each row its stripe, dimming and Move controls (PRD R27, R73)", () => {
+  it("gives each row its stripe and dimming, and a Ready for review row no Move controls (PRD R27, R73)", () => {
     const view = readModel(
       snapshot([
         item(1, { status: 'awaiting-approval', readyAt: NOW - 3000 }),
@@ -115,12 +115,7 @@ describe('readModel', () => {
     ]);
 
     const second = view.groups.find((group) => group.key === 'review')!.rows[1]!;
-    expect(second.actions.filter((action) => action.group === 'order')).toEqual([
-      { id: 'move-to-top', label: 'Move to top', icon: 'arrow-circle-up', group: 'order', form: null },
-      { id: 'move-up', label: 'Move up', icon: 'arrow-up', group: 'order', form: null },
-      { id: 'move-down', label: 'Move down', icon: 'arrow-down', group: 'order', form: null },
-    ]);
-    expect(view.groups.find((group) => group.key === 'progress')!.rows[0]!.actions.some((action) => action.group === 'order')).toBe(false);
+    expect(second.actions.map((action) => action.id).filter((id) => id.startsWith('move') || id === 'reset-position')).toEqual([]);
   });
 
   it('lists configuration errors, then what an unconfigured Switchboard folder lacks, as notices that cannot be dismissed', () => {
@@ -475,7 +470,7 @@ describe('readModel', () => {
             approval: approvalOf(10, { prompt: '/release-case #4521', summary: 'post the reply', draft: 'D:/drafts/reply.md' }),
             sessions: [cliResumed({ state: 'ended', cwd: 'D:/git/support' })],
           }),
-          item(13, { status: 'running', readyAt: NOW - 5 * 3_600_000, orderAt: NOW - 6 * 3_600_000, state: workState('posting', NOW - 60_000), sessions: [session({ cwd: 'D:/git/widgets', providerRecord: heldRecord(true) })] }),
+          item(13, { status: 'running', readyAt: NOW - 5 * 3_600_000, state: workState('posting', NOW - 60_000), sessions: [session({ cwd: 'D:/git/widgets', providerRecord: heldRecord(true) })] }),
           item(14, { status: 'failed', error: 'Setup ended without a worktree.', statusAt: NOW - 600_000 }),
           item(15, { sessions: [session({ id: 'cm15', workItemId: 15, providerRecord: heldRecord(true), state: 'waiting', nativeSessionId: 'eeee5555-native', shortId: 'eeee5555', cwd: 'D:/git/widgets' })] }),
           // Done rows carry their date band; 12:00 UTC less a minute is the same local day in any zone within ±11 hours.

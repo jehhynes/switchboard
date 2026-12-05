@@ -60,10 +60,10 @@ describe('shownNumber', () => {
   });
 });
 
-/** A work item's row, or a pool ticket's, outside Ready for review unless `order` gives its list order. */
-const rowOf = (entry: WorkItemView | PoolView, order: number[] | null = null): ActionRow => ('status' in entry ? { item: entry, order, labels: BUILT_IN_KEY_LABELS, ticket: shownKey(entry.ticket, { labels: BUILT_IN_KEY_LABELS }) } : { pool: entry, ticket: shownKey(entry.ticket, { labels: BUILT_IN_KEY_LABELS }) });
+/** A work item's row, or a pool ticket's. */
+const rowOf = (entry: WorkItemView | PoolView): ActionRow => ('status' in entry ? { item: entry, labels: BUILT_IN_KEY_LABELS, ticket: shownKey(entry.ticket, { labels: BUILT_IN_KEY_LABELS }) } : { pool: entry, ticket: shownKey(entry.ticket, { labels: BUILT_IN_KEY_LABELS }) });
 /** The built-in actions the row offers, in menu order within each group. */
-const offers = (entry: WorkItemView | PoolView, order: number[] | null = null) => offersOn(WORK_ACTIONS, rowOf(entry, order));
+const offers = (entry: WorkItemView | PoolView) => offersOn(WORK_ACTIONS, rowOf(entry));
 const labels = (entry: WorkItemView | PoolView) => offers(entry).map((offer) => offer.label);
 const offered = (entry: WorkItemView | PoolView, id: string) => offers(entry).find((offer) => offer.id === id);
 /** The label of the row's main action, or null. */
@@ -423,12 +423,12 @@ describe('stripeOf', () => {
 });
 
 describe('listGroups', () => {
-  it("orders Blocked on you by wait, Ready for review by the operator's place or readyAt, and In progress by run start (PRD R27)", () => {
+  it('orders Blocked on you by wait, Ready for review by readyAt, and In progress by run start (PRD R27)', () => {
     const groups = listGroups(
       snapshot([
         item(1, { status: 'awaiting-approval', readyAt: NOW - 3000 }),
         item(2, { status: 'running', readyAt: NOW - 5000, sessions: [session()] }),
-        item(3, { status: 'finished', readyAt: NOW - 1000, orderAt: NOW - 9000 }),
+        item(3, { status: 'finished', readyAt: NOW - 1000 }),
         item(4, { status: 'blocked', statusAt: NOW - 100 }),
         item(5, { status: 'failed', statusAt: NOW - 200 }),
         item(6, { status: 'running', runStartedAt: NOW - 10, sessions: [session()] }),
@@ -439,7 +439,7 @@ describe('listGroups', () => {
 
     expect([ids(groups.blocked), ids(groups.review), ids(groups.progress)]).toEqual([
       [5, 4],
-      [3, 2, 1],
+      [2, 1, 3],
       [7, 6],
     ]);
   });
@@ -453,28 +453,6 @@ describe('listGroups', () => {
     expect(rows({ status: 'awaiting-approval', statusAt: NOW })).toEqual([1, 2, 3]);
     expect(rows({ status: 'running', statusAt: NOW, sessions: [session()] })).toEqual([1, 2, 3]);
     expect(rows({ status: 'queued', statusAt: NOW })).toEqual([1, 2, 3]);
-  });
-});
-
-describe('the Move actions', () => {
-  it("offers Move to top, Move up and Move down from the row's neighbours, and Reset position once moved (PRD R73)", () => {
-    const moves = (id: number, orderAt: number | null = null) =>
-      offers(item(id, { status: 'awaiting-approval', orderAt }), [4, 7, 9])
-        .filter((offer) => offer.group === 'order')
-        .map((offer) => [offer.label, sends(rowOf(item(id, { status: 'awaiting-approval', orderAt }), [4, 7, 9]), offer.id)]);
-
-    expect(moves(4)).toEqual([['Move down', { type: 'move', workItemId: 4, after: 7 }]]);
-    expect(moves(7)).toEqual([
-      ['Move to top', { type: 'move', workItemId: 7, after: null }],
-      ['Move up', { type: 'move', workItemId: 7, after: null }],
-      ['Move down', { type: 'move', workItemId: 7, after: 9 }],
-    ]);
-    expect(moves(9, NOW)).toEqual([
-      ['Move to top', { type: 'move', workItemId: 9, after: null }],
-      ['Move up', { type: 'move', workItemId: 9, after: 4 }],
-      ['Reset position', { type: 'reset-position', workItemId: 9 }],
-    ]);
-    expect(moves(5)).toEqual([]);
   });
 });
 

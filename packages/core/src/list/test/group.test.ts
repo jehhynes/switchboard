@@ -179,15 +179,15 @@ describe('holdsSlot', () => {
 });
 
 describe('reviewOrder', () => {
-  it("sorts by the operator's position, else readyAt, then by ID (PRD R73)", () => {
+  it('sorts by readyAt, oldest first, then by ID (PRD R27)', () => {
     const rows = [
-      { id: 1, readyAt: 300, orderAt: null },
-      { id: 2, readyAt: 100, orderAt: null },
-      { id: 3, readyAt: 500, orderAt: 50 },
-      { id: 4, readyAt: 100, orderAt: null },
+      { id: 1, readyAt: 300 },
+      { id: 2, readyAt: 100 },
+      { id: 3, readyAt: 500 },
+      { id: 4, readyAt: 100 },
     ];
 
-    expect(rows.sort(reviewOrder).map((row) => row.id)).toEqual([3, 2, 4, 1]);
+    expect(rows.sort(reviewOrder).map((row) => row.id)).toEqual([2, 4, 1, 3]);
   });
 });
 

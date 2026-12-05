@@ -25,7 +25,7 @@ import { FOLDERS, NEW_SESSION, PAGE_SESSION } from '@switchboard/core/newSession
 import { SELECT } from '@switchboard/core/selectionRoutes';
 import { LOCAL_FILE } from '@switchboard/core/fileRoutes';
 import { LOCAL_FILES_PAIRED_ONLY } from '../files/localFiles.js';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { DONE_SEARCH } from '@switchboard/protocol/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
@@ -325,6 +325,8 @@ describe('createServerApp', () => {
     expect(opened).toEqual(['https://github.com/o/r/pull/5']);
     expect(await routeOf(app, ROW_OPEN.path)({ pageKey: page, opId: 'o2', workItemId: 1, url: 'https://evil.test/' })).toEqual({ status: 409, body: { error: 'This work item no longer links to this.' } });
     expect(await routeOf(app, ROW_OPEN.path)({ pageKey: page, opId: 'o3', workItemId: 99, url: 'https://github.com/o/r/pull/5' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.' } });
+    // Ready for review is no longer ordered by hand (PRD R73), so the server has no route that moves a row.
+    expect(app.routes!.map((one) => one.route.path).filter((path) => path.startsWith('/v1/conversation/row-')).sort()).toEqual(['/v1/conversation/row-action', '/v1/conversation/row-command', '/v1/conversation/row-open']);
     expect(await routeOf(app, POOL_ACTION.path)({ pageKey: page, opId: 'o4', ticketId: 99, id: 'start' })).toEqual({ status: 409, body: { error: 'The ticket is no longer in the pool.', code: 'not-offered' } });
 
     // Open in VS Code runs on the page's selected work item; an ad-hoc work item with no session has no window to open.
@@ -547,45 +549,6 @@ describe('createServerApp', () => {
     expect((await listed()).actions.map((action) => action.id)).not.toContain('acme-archive');
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'acme-archive', text: 'Again' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
     expect(ran).toHaveLength(1);
-  });
-
-  it("moves a Ready for review row for the page as a drag does, and refuses a row or a place outside Ready for review (PRD R73)", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
-    const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
-
-    closers.push(() => app.close());
-
-    for (const title of ['First', 'Second', 'Third', 'Unstarted']) {
-      app.runtime.flow.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
-      await app.activity.settled();
-    }
-
-    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
-
-    [1, 2, 3].forEach((id) => writer.work.updateWorkItem(id, { status: 'awaiting-approval', readyAt: id * 1000 }));
-    writer.close();
-    // Another work item builds a snapshot with the three ready.
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Rebuild', repoRoot: 'D:/scratch', start: false });
-    await app.activity.settled();
-
-    const page = app.page!.opened();
-    const order = () => {
-      const reader = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
-      const ids = reader.work.readyWorkItems().map((item) => item.id);
-
-      reader.close();
-      return ids;
-    };
-
-    expect(order()).toEqual([1, 2, 3]);
-    expect(await routeOf(app, ROW_MOVE.path)({ pageKey: page, opId: 'm1', workItemId: 3, after: null })).toEqual({ status: 200, body: { done: true } });
-    expect(order()).toEqual([3, 1, 2]);
-    expect(await routeOf(app, ROW_MOVE.path)({ pageKey: page, opId: 'm2', workItemId: 3, after: 1 })).toEqual({ status: 200, body: { done: true } });
-    expect(order()).toEqual([1, 3, 2]);
-    expect(await routeOf(app, ROW_MOVE.path)({ pageKey: page, opId: 'm3', workItemId: 4, after: null })).toEqual({ status: 409, body: { error: 'The work item is not in Ready for review.' } });
-    expect(await routeOf(app, ROW_MOVE.path)({ pageKey: page, opId: 'm4', workItemId: 1, after: 4 })).toEqual({ status: 409, body: { error: 'The work item is not in Ready for review.' } });
-    expect(await routeOf(app, ROW_MOVE.path)({ pageKey: page, opId: 'm5', workItemId: 1, after: 1 })).toEqual({ status: 409, body: { error: 'A work item cannot move after itself.' } });
-    expect(order()).toEqual([1, 3, 2]);
   });
 
 });

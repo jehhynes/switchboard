@@ -50,7 +50,6 @@ function item(id: number, status: WorkItemView['status'], patch: Partial<WorkIte
     statusAt: NOW,
     runStartedAt: NOW,
     readyAt: status === 'awaiting-approval' || status === 'finished' ? NOW : null,
-    orderAt: null,
     arrivedAt: null,
     doneAt: null,
     doneReason: null,

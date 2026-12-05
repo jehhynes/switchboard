@@ -15,7 +15,7 @@ describe('the page in use', () => {
   beforeEach(() => {
     posts = [];
     // The list rows' commands answer as the server's do.
-    answers = { '/row-action': { status: 200, body: { done: true } }, '/pool-action': { status: 200, body: { done: true } }, '/row-move': { status: 200, body: { done: true } }, '/row-command': { status: 200, body: { done: true } } };
+    answers = { '/row-action': { status: 200, body: { done: true } }, '/pool-action': { status: 200, body: { done: true } }, '/row-command': { status: 200, body: { done: true } } };
     installed = false;
     root = document.createElement('div');
     document.body.replaceChildren(root);

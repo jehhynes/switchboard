@@ -1,9 +1,8 @@
 // The list (architecture.md § Web page): its header, groups and rows, the list's focus and Tab stop, each row's menu, its controls and their
-// forms, the drag that reorders Ready for review, the drawer it is outside the phone's layout, and a pool ticket's view, which shows in the
-// work item's place. The page composes it from the inputs below and reaches it through its hooks (`PageFeature`) and what it returns.
+// forms, the drawer it is outside the phone's layout, and a pool ticket's view, which shows in the work item's place. The page composes it from the inputs below and reaches it through its hooks (`PageFeature`) and what it returns.
 import type { PageAction, PageRow } from '@switchboard/protocol';
 import type { Route as Declared } from '@switchboard/core/route';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import type { RowControl } from '@switchboard/core/rowRoutes';
 import type { VNode } from 'preact';
 import type { Called } from '../connection/call.js';
@@ -28,8 +27,6 @@ import { listDrawer } from './drawer.js';
 import { renderList, renderListPane, sourceIcons } from './list.js';
 import type { ListHeader } from './listHeader.js';
 import { bandOpen, GROUPS_KEY, rowKey } from './listState.js';
-import { rowDrag } from './reorder.js';
-import type { DragView } from './reorder.js';
 import type { RowControlSlice } from './rowControl.js';
 
 /** What the list reads and runs of the page. */
@@ -76,8 +73,6 @@ export interface ListInputs {
   /** Syncs the page's layers once the list's dialogs are drawn. */
   layered(): void;
   draw(): void;
-  /** Draws before the next repaint. */
-  drawSoon(): void;
 }
 
 /** The list as the page registers it (`PageFeature`), with what the page runs of it. */
@@ -87,8 +82,6 @@ export function listFeature(inputs: ListInputs) {
   const localPage = inputs.local;
   const standalone = inputs.standalone;
   const openNewTab = inputs.openNewTab;
-  /** A drag of a Ready for review row under way (reorder.ts), which the list draws. */
-  let dragView: DragView | null = null;
   let listFocus: string | null = null;
   let rowMenuPoint: { x: number; y: number } | undefined;
   const listRowElement = (key: string): HTMLElement | undefined => [...list.querySelectorAll<HTMLElement>('.row')].find((one) => one.dataset['row'] === key);
@@ -286,36 +279,6 @@ export function listFeature(inputs: ListInputs) {
   /** Opens a row's link in this computer's default browser, or shows why not. */
   const openOnComputer = (row: PageRow, url: string): void =>
     void callRoute(ROW_OPEN, { opId: newOp(), url, ...rowTarget(row) }).then((answer) => 'value' in answer || showError(String(answer.failed.body['error'] ?? `The link did not open (status ${answer.failed.status}).`)));
-  /** Places a dragged Ready for review row after `after`, or first (PRD R73); the server's list then shows the new order, or the list why not. */
-  const moveRow = async (workItemId: number, after: number | null): Promise<void> => {
-    const answer = await callRoute(ROW_MOVE, { opId: newOp(), workItemId, after });
-
-    if ('failed' in answer) {
-      showError(String(answer.failed.body['error'] ?? `The work item was not moved (status ${answer.failed.status}).`));
-    }
-  };
-  // Alt+Up and Alt+Down move the selected Ready for review row (PRD R73), with its Move up and Move down; not while typing.
-  document.addEventListener(
-    'keydown',
-    (event) => {
-      const up = event.key === 'ArrowUp';
-      const typing = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), .console') !== null;
-
-      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(up || event.key === 'ArrowDown') || typing || view.acting) {
-        return;
-      }
-
-      const selected = page().scope?.workItemId ?? null;
-      const row = page().groups.find((group) => group.key === 'review')?.rows.find((one) => one.workItemId !== null && one.workItemId === selected);
-      const action = row?.actions.find((one) => one.id === (up ? 'move-up' : 'move-down'));
-
-      if (row !== undefined && action !== undefined) {
-        event.preventDefault();
-        void runAction(rowKey(row), action, {});
-      }
-    },
-    { signal },
-  );
   /** Closes the header's actions menu and the list's row menu. */
   const closeMenus = (): void => {
     view.actions = false;
@@ -477,15 +440,6 @@ export function listFeature(inputs: ListInputs) {
 
   dialogHost.addEventListener('input', keepDialog);
   dialogHost.addEventListener('change', keepDialog);
-  // A drag of a Ready for review row moves it (PRD R73); its drop line redraws before the next repaint.
-  const reorder = rowDrag(list, {
-    changed: (drag) => {
-      dragView = drag;
-      inputs.drawSoon();
-    },
-    drop: (workItemId, after) => void moveRow(workItemId, after),
-    signal,
-  });
   // A row's menu closes on a press outside it and its row; the row's own click closes or toggles it.
   document.addEventListener('pointerdown', (event) => {
     if (view.rowMenu !== null && !(event.target instanceof Element && event.target.closest('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'] === view.rowMenu)) {
@@ -596,9 +550,7 @@ export function listFeature(inputs: ListInputs) {
       const focusedRow = focused?.closest<HTMLElement>('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'];
       const focusLink = focused?.matches('.pill') ? focused.dataset['link'] : undefined;
       if (listFocus !== null && !page().groups.some((group) => group.rows.some((row) => rowKey(row) === listFocus))) listFocus = null;
-      mount(list, renderListPane(renderList(listed.groups, listSelected(), view.collapsed, listed.filtering, rowMenu(), view.bands, true, dragView, sourceIcons(page().header)), header.end(listed.groups)));
-      // The rows may have moved under a still pointer.
-      reorder.refresh();
+      mount(list, renderListPane(renderList(listed.groups, listSelected(), view.collapsed, listed.filtering, rowMenu(), view.bands, true, sourceIcons(page().header)), header.end(listed.groups)));
       if (focusedRow !== undefined && document.activeElement !== focused) {
         const group = page().groups.find((one) => one.rows.some((row) => rowKey(row) === focusedRow));
         const row = listRowElement(focusedRow);

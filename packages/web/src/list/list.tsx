@@ -3,7 +3,6 @@ import type { ComponentChildren, VNode } from 'preact';
 import { MARK_ICONS, SPINNING_MARKS } from '@switchboard/core/group';
 import { bandOpen, rowKey } from './listState.js';
 import type { PageGroup, PageHeader, PageRow } from '@switchboard/protocol';
-import type { DragView } from './reorder.js';
 import { SourceLogo, themeColor } from './listHeader.js';
 import type { SourceIcon } from '@switchboard/core';
 import { WindowRows } from './windowRows.js';
@@ -41,7 +40,7 @@ export function linkColor(color: { dark: string; light: string } | null): Record
  * pills and Returned whole, from the last, where they do not fit (page.css, Line 2); line 3 the mark and the
  * details, a muted " · " between them, in their tones. The row's stripe is on its left edge.
  */
-function Row({ row, selected, menu, menuPoint, pillsOpen, movable, drag, index, total, icons }: { row: PageRow; selected: boolean; menu: ComponentChildren | null; menuPoint: { x: number; y: number } | undefined; pillsOpen: boolean; movable: boolean; drag: DragView | null; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>> }) {
+function Row({ row, selected, menu, menuPoint, pillsOpen, index, total, icons }: { row: PageRow; selected: boolean; menu: ComponentChildren | null; menuPoint: { x: number; y: number } | undefined; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>> }) {
   const kind = row.mark?.kind;
   // The questions waiting on the operator: an icon after the title on line 1, where only the title gives up room, so it is never cut or left out;
   // its name and tooltip say how many.
@@ -59,10 +58,7 @@ function Row({ row, selected, menu, menuPoint, pillsOpen, movable, drag, index, 
         {row.playbook.slice(colon + 1)}
       </span>
     );
-  // A Ready for review row can be dragged to a new place (reorder.ts); the drop line is on the edge of the row the drop lands next to.
-  const dropEdge = drag?.drop?.edge === row.workItemId ? (drag.drop.below ? ['drop-below'] : ['drop-above']) : [];
-  const dragged = drag !== null && drag.dragging === row.workItemId ? ['dragging'] : [];
-  const classes = ['row', ...(row.stripe === null ? [] : [`stripe-${row.stripe}`]), ...(row.dim ? ['dim'] : []), ...(selected ? ['selected'] : []), ...(movable ? ['movable'] : []), ...dragged, ...dropEdge].join(' ');
+  const classes = ['row', ...(row.stripe === null ? [] : [`stripe-${row.stripe}`]), ...(row.dim ? ['dim'] : []), ...(selected ? ['selected'] : [])].join(' ');
   const key = rowKey(row);
   const hasMenu = row.actions.length + row.opens.length + row.links.length > 0 || row.url !== '' || row.workItemId !== null;
   // Without the browser pane a pill with a link opens it instead of the row's click (PRD R52).
@@ -173,10 +169,10 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  * open, by its key, with the menu's rows. An open group's rows with a band, Done's, sit under their band's heading, a muted label with its count
  * and a rule that opens or closes it (`bands`, else `OPEN_BANDS`); a closed band still shows the selected row, and a search opens every band.
  `selected` is the work item whose conversation is open, or is opening, or the key of the pool ticket's row the page shows in its place (`rowKey`), and only its row is drawn selected and `aria-current`; keyboard focus,
- * hover and an open row menu never move it, and the focus shows only as the focus ring (page.css). `drag` is a drag of a Ready for review row under way (reorder.ts): the dragged row and its drop line.
+ * hover and an open row menu never move it, and the focus shows only as the focus ring (page.css).
  * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and colour.
  */
-export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menu: { row: string; rows: ComponentChildren; point?: { x: number; y: number } } | null = null, bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, drag: DragView | null = null, icons: Readonly<Record<string, SourceIcon>> = {}): VNode | null {
+export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menu: { row: string; rows: ComponentChildren; point?: { x: number; y: number } } | null = null, bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}): VNode | null {
   if (groups.every((group) => group.rows.length === 0)) {
     return filtering ? null : <p class="empty">No work items yet. They appear here when Switchboard starts one.</p>;
   }
@@ -190,12 +186,12 @@ export function renderList(groups: readonly PageGroup[], selected: number | stri
         const rowList = (shown: readonly PageRow[]) =>
           shown.length === 0 ? null : group.key === 'done' ? (
             <WindowRows rows={shown} selected={typeof selected === 'number' ? selected : null} renderRow={(row, index) => (
-              <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menu={menu !== null && menu.row === rowKey(row) ? menu.rows : null} menuPoint={menu?.row === rowKey(row) ? menu.point : undefined} pillsOpen={pillsOpen} movable={false} drag={null} index={index} total={shown.length} icons={icons} />
+              <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menu={menu !== null && menu.row === rowKey(row) ? menu.rows : null} menuPoint={menu?.row === rowKey(row) ? menu.point : undefined} pillsOpen={pillsOpen} index={index} total={shown.length} icons={icons} />
             )} />
           ) : (
             <ul class="rows">
               {shown.map((row) => (
-                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menu={menu !== null && menu.row === rowKey(row) ? menu.rows : null} menuPoint={menu?.row === rowKey(row) ? menu.point : undefined} pillsOpen={pillsOpen} movable={group.key === 'review' && row.workItemId !== null} drag={drag} icons={icons} />
+                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menu={menu !== null && menu.row === rowKey(row) ? menu.rows : null} menuPoint={menu?.row === rowKey(row) ? menu.point : undefined} pillsOpen={pillsOpen} icons={icons} />
               ))}
             </ul>
           );

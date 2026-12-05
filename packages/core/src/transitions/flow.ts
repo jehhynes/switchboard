@@ -282,8 +282,6 @@ class Flow {
       case 'snooze':
       case 'comment':
       case 'restore':
-      case 'move':
-      case 'reset-position':
         return refuseWith(applyOperatorAction(store.work, store, event, now));
     }
   }

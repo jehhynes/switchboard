@@ -112,7 +112,6 @@ function newWorkItem(ticketId: number, now: number, fields: Pick<NewWorkItem, 'p
     createdAt: now,
     statusAt: now,
     readyAt: null,
-    orderAt: null,
     runStartedAt: now,
     arrivedAt: null,
     doneAt: null,

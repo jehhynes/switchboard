@@ -69,7 +69,7 @@ export class DoneSearch {
     const order = new Map(matched.map((id, index) => [id, index]));
 
     return {
-      rows: views.sort((a, b) => order.get(a.id)! - order.get(b.id)!).map((item) => pageRow(snapshot, item, 'done', inputs.now, windows, null, monthBand(item.doneAt ?? item.createdAt), this.linkKinds, this.actions)),
+      rows: views.sort((a, b) => order.get(a.id)! - order.get(b.id)!).map((item) => pageRow(snapshot, item, 'done', inputs.now, windows, monthBand(item.doneAt ?? item.createdAt), this.linkKinds, this.actions)),
       more: matched.length > SEARCH_LIMIT,
     };
   }

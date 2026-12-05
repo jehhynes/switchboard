@@ -109,20 +109,6 @@
               }
             },
             {
-              "id": "move-down",
-              "label": "Move down",
-              "icon": "arrow-down",
-              "group": "order",
-              "form": null
-            },
-            {
-              "id": "reset-position",
-              "label": "Reset position",
-              "icon": "discard",
-              "group": "order",
-              "form": null
-            },
-            {
               "id": "delete",
               "label": "Delete",
               "icon": "trash",
@@ -266,27 +252,6 @@
               }
             },
             {
-              "id": "move-to-top",
-              "label": "Move to top",
-              "icon": "arrow-circle-up",
-              "group": "order",
-              "form": null
-            },
-            {
-              "id": "move-up",
-              "label": "Move up",
-              "icon": "arrow-up",
-              "group": "order",
-              "form": null
-            },
-            {
-              "id": "move-down",
-              "label": "Move down",
-              "icon": "arrow-down",
-              "group": "order",
-              "form": null
-            },
-            {
               "id": "delete",
               "label": "Delete",
               "icon": "trash",
@@ -410,20 +375,6 @@
                 "question": "Add comment",
                 "action": "Add"
               }
-            },
-            {
-              "id": "move-to-top",
-              "label": "Move to top",
-              "icon": "arrow-circle-up",
-              "group": "order",
-              "form": null
-            },
-            {
-              "id": "move-up",
-              "label": "Move up",
-              "icon": "arrow-up",
-              "group": "order",
-              "form": null
             },
             {
               "id": "delete",

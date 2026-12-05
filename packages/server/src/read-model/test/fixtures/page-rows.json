@@ -94,13 +94,6 @@
             }
           },
           {
-            "id": "move-down",
-            "label": "Move down",
-            "icon": "arrow-down",
-            "group": "order",
-            "form": null
-          },
-          {
             "id": "delete",
             "label": "Delete",
             "icon": "trash",
@@ -123,140 +116,6 @@
         "history": {
           "ticketId": 29,
           "key": "gh 129"
-        }
-      },
-      {
-        "workItemId": 31,
-        "ticketId": null,
-        "title": "Issue <31>",
-        "priority": null,
-        "time": {
-          "text": "1h",
-          "title": "Ready since 2026-10-03 11:00 UTC"
-        },
-        "ticket": "gh 131",
-        "ticketNumber": "131",
-        "sourceKind": "github",
-        "url": "https://github.com/o/r/issues/131",
-        "playbook": "dev:develop",
-        "links": [],
-        "returned": 0,
-        "comment": null,
-        "mark": {
-          "kind": "finished",
-          "glyph": "",
-          "title": "Review the turn"
-        },
-        "details": [
-          {
-            "text": "Review the turn",
-            "title": null,
-            "tone": null
-          }
-        ],
-        "stripe": "turn",
-        "dim": false,
-        "actions": [
-          {
-            "id": "mark-done",
-            "label": "Mark done",
-            "icon": "pass",
-            "group": "state",
-            "form": null
-          },
-          {
-            "id": "snooze",
-            "label": "Snooze…",
-            "icon": "clockface",
-            "group": "state",
-            "form": {
-              "subtitle": "Issue <31>",
-              "detail": null,
-              "danger": false,
-              "fields": [
-                {
-                  "kind": "wake",
-                  "key": "until",
-                  "label": "Wake on"
-                },
-                {
-                  "kind": "text",
-                  "key": "comment",
-                  "label": "Comment",
-                  "text": null,
-                  "placeholder": "Optional, such as what it waits for"
-                }
-              ],
-              "question": "Snooze",
-              "action": "Snooze"
-            }
-          },
-          {
-            "id": "comment",
-            "label": "Add comment…",
-            "icon": "comment",
-            "group": "notes",
-            "form": {
-              "subtitle": null,
-              "detail": "Shown on the work item only; it is not sent to the ticket.",
-              "danger": false,
-              "fields": [
-                {
-                  "kind": "text",
-                  "key": "text",
-                  "label": null,
-                  "text": null,
-                  "placeholder": null
-                }
-              ],
-              "question": "Add comment",
-              "action": "Add"
-            }
-          },
-          {
-            "id": "move-to-top",
-            "label": "Move to top",
-            "icon": "arrow-circle-up",
-            "group": "order",
-            "form": null
-          },
-          {
-            "id": "move-up",
-            "label": "Move up",
-            "icon": "arrow-up",
-            "group": "order",
-            "form": null
-          },
-          {
-            "id": "move-down",
-            "label": "Move down",
-            "icon": "arrow-down",
-            "group": "order",
-            "form": null
-          },
-          {
-            "id": "delete",
-            "label": "Delete",
-            "icon": "trash",
-            "group": "asking",
-            "form": {
-              "subtitle": null,
-              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
-              "danger": true,
-              "fields": [],
-              "question": "Delete gh 131?",
-              "action": "Delete"
-            }
-          }
-        ],
-        "main": null,
-        "opens": [],
-        "search": "Issue <31> · gh 131 · dev:develop · Ready for review",
-        "band": null,
-        "questions": 0,
-        "history": {
-          "ticketId": 31,
-          "key": "gh 131"
         }
       },
       {
@@ -348,34 +207,6 @@
             }
           },
           {
-            "id": "move-to-top",
-            "label": "Move to top",
-            "icon": "arrow-circle-up",
-            "group": "order",
-            "form": null
-          },
-          {
-            "id": "move-up",
-            "label": "Move up",
-            "icon": "arrow-up",
-            "group": "order",
-            "form": null
-          },
-          {
-            "id": "move-down",
-            "label": "Move down",
-            "icon": "arrow-down",
-            "group": "order",
-            "form": null
-          },
-          {
-            "id": "reset-position",
-            "label": "Reset position",
-            "icon": "discard",
-            "group": "order",
-            "form": null
-          },
-          {
             "id": "delete",
             "label": "Delete",
             "icon": "trash",
@@ -398,6 +229,119 @@
         "history": {
           "ticketId": 30,
           "key": "gh 130"
+        }
+      },
+      {
+        "workItemId": 31,
+        "ticketId": null,
+        "title": "Issue <31>",
+        "priority": null,
+        "time": {
+          "text": "1h",
+          "title": "Ready since 2026-10-03 11:00 UTC"
+        },
+        "ticket": "gh 131",
+        "ticketNumber": "131",
+        "sourceKind": "github",
+        "url": "https://github.com/o/r/issues/131",
+        "playbook": "dev:develop",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "finished",
+          "glyph": "",
+          "title": "Review the turn"
+        },
+        "details": [
+          {
+            "text": "Review the turn",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "turn",
+        "dim": false,
+        "actions": [
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Issue <31>",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                },
+                {
+                  "kind": "text",
+                  "key": "comment",
+                  "label": "Comment",
+                  "text": null,
+                  "placeholder": "Optional, such as what it waits for"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "label": null,
+                  "text": null,
+                  "placeholder": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 131?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [],
+        "search": "Issue <31> · gh 131 · dev:develop · Ready for review",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 31,
+          "key": "gh 131"
         }
       },
       {
@@ -494,20 +438,6 @@
               "question": "Add comment",
               "action": "Add"
             }
-          },
-          {
-            "id": "move-to-top",
-            "label": "Move to top",
-            "icon": "arrow-circle-up",
-            "group": "order",
-            "form": null
-          },
-          {
-            "id": "move-up",
-            "label": "Move up",
-            "icon": "arrow-up",
-            "group": "order",
-            "form": null
           },
           {
             "id": "delete",

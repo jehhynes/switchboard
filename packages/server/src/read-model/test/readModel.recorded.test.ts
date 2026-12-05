@@ -59,7 +59,7 @@ function seed(): Seed {
     ticket: (number, patch = {}) =>
       store.work.insertTicket({ source: 'github', sourceKey: String(number), ref: `#${number}`, repo: 'acme/app', number: String(number), sourceId: null, title: `Ticket ${number}`, url: `https://github.com/acme/app/issues/${number}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: T0 - 2 * DAY, lastPolledAt: T0, repoRoot: 'D:/git/app', ...patch }),
     item: (ticket, patch = {}) =>
-      store.work.insertWorkItem({ ticketId: ticket.id, playbook: 'dev:fix', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: T0 - DAY, statusAt: T0 - HOUR, runStartedAt: T0 - HOUR, readyAt: null, orderAt: null, arrivedAt: T0 - DAY, doneAt: null, doneReason: null, parentId: null, ...patch }),
+      store.work.insertWorkItem({ ticketId: ticket.id, playbook: 'dev:fix', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: T0 - DAY, statusAt: T0 - HOUR, runStartedAt: T0 - HOUR, readyAt: null, arrivedAt: T0 - DAY, doneAt: null, doneReason: null, parentId: null, ...patch }),
     session: (item, id, patch = {}) =>
       store.sessions.insertSession({
         id,
@@ -133,9 +133,9 @@ function seeded(): StoreType {
   session(approval, 'eeee5555', { state: 'ended', endedAt: T0 - 40 * 60_000, released: true });
   store.work.setApproval({ workItemId: approval.id, prompt: '/release-case 103', summary: 'post the reply', draft: 'D:/drafts/reply.md', state: 'pending', approved: false });
 
-  // Ready for review in the operator's order, and a snoozed one with its comment.
-  item(ticket(107, { title: 'Reviewed second' }), { status: 'finished', readyAt: T0 - 3 * HOUR, statusAt: T0 - 3 * HOUR });
-  item(ticket(108, { title: 'Reviewed first' }), { status: 'finished', readyAt: T0 - 2 * HOUR, orderAt: T0 - 4 * HOUR, statusAt: T0 - 2 * HOUR });
+  // Ready for review by when each became ready, oldest first, and a snoozed one with its comment.
+  item(ticket(107, { title: 'Reviewed second' }), { status: 'finished', readyAt: T0 - 2 * HOUR, statusAt: T0 - 2 * HOUR });
+  item(ticket(108, { title: 'Reviewed first' }), { status: 'finished', readyAt: T0 - 3 * HOUR, statusAt: T0 - 3 * HOUR });
   item(ticket(109, { title: 'Snoozed review', snoozed: true, snoozedUntil: T0 + 5 * HOUR, snoozeComment: 'After the release\nand the notes.' }), { status: 'finished', readyAt: T0 - 5 * HOUR, statusAt: T0 - 5 * HOUR });
 
   // A failed triage, and a typed prompt waiting for Start.

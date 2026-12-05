@@ -1107,6 +1107,8 @@ export const MIGRATIONS = [
   ALTER TABLE sessions DROP COLUMN execution;
   ALTER TABLE sessions DROP COLUMN instructionsHash;
   ALTER TABLE sessions DROP COLUMN instructionsCompactionId;`,
+  // Ready for review is no longer ordered by hand (PRD R73); it lists by readyAt, and History keeps the moves.
+  `ALTER TABLE workItems DROP COLUMN orderAt;`,
 ];
 
 /** Clips the long texts of an event's detail, fact or change. */

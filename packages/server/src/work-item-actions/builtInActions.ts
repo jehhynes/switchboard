@@ -104,7 +104,7 @@ const ticketOf = (row: ActionRow) => ('item' in row ? row.item.ticket : row.pool
 
 /** A work item's event of `type`, which only a work item's row offers. */
 const onItem =
-  (type: 'approve' | 'stop' | 'retry' | 'mark-done' | 'reopen' | 'delete' | 'comment' | 'reset-position') =>
+  (type: 'approve' | 'stop' | 'retry' | 'mark-done' | 'reopen' | 'delete' | 'comment') =>
   (row: ActionRow): RowOperatorEvent =>
     ({ type, workItemId: itemOf(row)!.id }) as RowOperatorEvent;
 
@@ -127,16 +127,6 @@ const picks = (row: ActionRow): boolean => mainOf(row) === 'start' && 'pool' in 
 
 /** Whether the row offers Snooze…: a pool ticket's, or a work item's not done or snoozed. */
 const snoozes = (row: ActionRow): boolean => 'pool' in row || row.item.status !== 'done' || row.item.ticket.snoozed;
-
-/** Where a Ready for review row is in its group's list order, or -1 outside it. */
-const placeOf = (row: ActionRow): { index: number; order: number[] } => ('item' in row && row.order !== null ? { index: row.order.indexOf(row.item.id), order: row.order } : { index: -1, order: [] });
-
-/** A Move control's event: the work item placed after `after`, or first when null (PRD R73). */
-const moveEvent = (after: (index: number, order: number[]) => number | null) => (row: ActionRow): RowOperatorEvent => {
-  const { index, order } = placeOf(row);
-
-  return { type: 'move', workItemId: itemOf(row)!.id, after: after(index, order) };
-};
 
 /** The built-in work item actions, in the row menu's order within each group. */
 export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
@@ -200,19 +190,6 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
   flowAction('unsnooze', (row) => (snoozes(row) && ticketOf(row).snoozed ? { label: 'Unsnooze', icon: 'debug-restart', group: 'state' } : null), (row) => ({ type: 'restore', ticketId: ticketOf(row).id })),
   // A note on the work item, which its row shows in a tooltip on line 2 (PRD R87).
   flowAction('comment', (row) => (itemOf(row) === null ? null : { label: 'Add comment…', icon: 'comment', group: 'notes', form: form({ question: 'Add comment', detail: 'Shown on the work item only; it is not sent to the ticket.', action: 'Add', fields: [mainText('text')] }) }), onItem('comment')),
-  // Ready for review's order, from the row's neighbours, and Reset position once the operator moved it (PRD R73).
-  flowAction('move-to-top', (row) => (placeOf(row).index > 0 ? { label: 'Move to top', icon: 'arrow-circle-up', group: 'order' } : null), moveEvent(() => null)),
-  flowAction('move-up', (row) => (placeOf(row).index > 0 ? { label: 'Move up', icon: 'arrow-up', group: 'order' } : null), moveEvent((index, order) => (index > 1 ? order[index - 2]! : null))),
-  flowAction(
-    'move-down',
-    (row) => {
-      const { index, order } = placeOf(row);
-
-      return index >= 0 && index < order.length - 1 ? { label: 'Move down', icon: 'arrow-down', group: 'order' } : null;
-    },
-    moveEvent((index, order) => order[index + 1]!),
-  ),
-  flowAction('reset-position', (row) => (placeOf(row).index >= 0 && itemOf(row)!.orderAt !== null ? { label: 'Reset position', icon: 'discard', group: 'order' } : null), onItem('reset-position')),
   // A starting session has no short ID to stop yet, except one the server holds, which it ends once its start returns (PRD R120).
   flowAction(
     'delete',

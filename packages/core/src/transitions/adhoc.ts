@@ -92,7 +92,6 @@ export function adhocInsert(key: string, adhoc: NewAdhoc, now: number): AdhocIns
       createdAt: now,
       statusAt: now,
       readyAt: null,
-      orderAt: null,
       runStartedAt: status === 'unstarted' ? null : now,
       arrivedAt: null,
       doneAt: null,

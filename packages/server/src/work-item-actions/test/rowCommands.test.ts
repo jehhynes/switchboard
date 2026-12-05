@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Store } from '@switchboard/core';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import type { ControlName, RowControl } from '@switchboard/core/rowRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
 import { declaredMethods } from '../../routes/test/declared.js';
@@ -31,10 +31,6 @@ describe("the web page's row commands in the window scope rule (architecture.md 
         commands.push(workItemId);
         return commands.length > 1 ? 'VS Code did not start: Code.exe was not found beside code on PATH.' : null;
       },
-      rowMove: (workItemId, after) => {
-        moves.push([workItemId, after]);
-        return workItemId === 8 ? 'The work item is not in Ready for review.' : null;
-      },
       poolAction: (ticketId, name, extra) => {
         pools.push([ticketId, name, extra]);
         return 'id' in name && name.id === 'start' ? null : 'The ticket no longer offers this.';
@@ -43,11 +39,10 @@ describe("the web page's row commands in the window scope rule (architecture.md 
         opens.push([target, url]);
         return url === 'https://gone.test/' ? 'The work item no longer links to this.' : null;
       },
-    }), { rowAction: ROW_ACTION, poolAction: POOL_ACTION, rowMove: ROW_MOVE, rowCommand: ROW_COMMAND, rowOpen: ROW_OPEN });
+    }), { rowAction: ROW_ACTION, poolAction: POOL_ACTION, rowCommand: ROW_COMMAND, rowOpen: ROW_OPEN });
     const actions: Array<[number, ControlName, RowControl]> = [];
     const opens: Array<[RowTarget, string]> = [];
     const pools: Array<[number, ControlName, unknown]> = [];
-    const moves: Array<[number, number | null]> = [];
     const commands: number[] = [];
 
     stores.push(store);
@@ -56,7 +51,7 @@ describe("the web page's row commands in the window scope rule (architecture.md 
 
     const openPage = () => ({ key: scopes.openPage() });
 
-    return { store, view, scopes, rows, openPage, actions, opens, commands, pools, moves };
+    return { store, view, scopes, rows, openPage, actions, opens, commands, pools };
   }
 
   it("runs a row action only on the page's selected work item, for a page key and its scope generation, once per opId", async () => {
@@ -130,19 +125,5 @@ describe("the web page's row commands in the window scope rule (architecture.md 
       [9, { id: 'start' }, {}],
       [9, { id: 'start-with-guidance' }, { text: 'Use staging', choice: 'dev:fix' }],
     ]);
-  });
-
-  it("moves a dragged Ready for review row for a page key without a selection, once per opId, and says why not (PRD R73)", () => {
-    const { scopes, rows, openPage, view, moves } = setup();
-    const page = openPage();
-    const window = 'forged';
-
-    expect(rows.rowMove(window, { opId: 'a', workItemId: 3, after: null }).status).toBe(403);
-    expect(moves).toEqual([]);
-    expect(rows.rowMove(page.key, { opId: 'a', workItemId: 3, after: 4 })).toEqual({ status: 200, body: { done: true } });
-    expect(rows.rowMove(page.key, { opId: 'a', workItemId: 3, after: 4 })).toEqual({ status: 200, body: { done: true } });
-    expect(rows.rowMove(page.key, { opId: 'b', workItemId: 3, after: null })).toEqual({ status: 200, body: { done: true } });
-    expect(rows.rowMove(page.key, { opId: 'c', workItemId: 8, after: 3 })).toEqual({ status: 409, body: { error: 'The work item is not in Ready for review.' } });
-    expect(moves).toEqual([[3, 4], [3, null], [8, 3]]);
   });
 });

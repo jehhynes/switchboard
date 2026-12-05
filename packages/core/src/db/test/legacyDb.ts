@@ -358,14 +358,15 @@ export function beforeProviderRecords(db: DatabaseSync): void {
     ALTER TABLE sessions DROP COLUMN providerRecord;`);
 }
 
-/** Drops whether each approval was approved, which an earlier server read from its work item's status. */
+/** Drops whether each approval was approved, which an earlier server read from its work item's status; and what came after it. */
 export function beforeApprovedFlags(db: DatabaseSync): void {
   beforeProviderColumnsDropped(db);
   db.exec('ALTER TABLE approvals DROP COLUMN approved;');
 }
 
-/** Restores the session columns the provider records replaced, empty, as an earlier server left them on a session it wrote no value for. */
+/** Restores the session columns the provider records replaced, empty, as an earlier server left them on a session it wrote no value for; and what came after it. */
 export function beforeProviderColumnsDropped(db: DatabaseSync): void {
+  withReviewOrder(db);
   db.exec(`ALTER TABLE sessions ADD COLUMN external INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE sessions ADD COLUMN registered INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE sessions ADD COLUMN codeMode INTEGER NOT NULL DEFAULT 0;
@@ -373,4 +374,9 @@ export function beforeProviderColumnsDropped(db: DatabaseSync): void {
     ALTER TABLE sessions ADD COLUMN execution TEXT;
     ALTER TABLE sessions ADD COLUMN instructionsHash TEXT;
     ALTER TABLE sessions ADD COLUMN instructionsCompactionId TEXT;`);
+}
+
+/** Restores the column of Ready for review's hand order (PRD R73), empty, which the server no longer keeps. */
+export function withReviewOrder(db: DatabaseSync): void {
+  db.exec('ALTER TABLE workItems ADD COLUMN orderAt INTEGER;');
 }

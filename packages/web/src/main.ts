@@ -856,7 +856,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     openFile: (path) => documents.openFile(path),
     layered: () => layers.sync(),
     draw: () => draw(),
-    drawSoon: () => drawSoon(),
   }));
 
   // ---- The composer ----

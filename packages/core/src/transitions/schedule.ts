@@ -116,7 +116,6 @@ function run(playbook: SchedulePlaybook, schedule: ScheduleSettings, start: bool
       createdAt: now,
       statusAt: now,
       readyAt: null,
-      orderAt: null,
       runStartedAt: status === 'queued' ? now : null,
       arrivedAt: null,
       doneAt: null,

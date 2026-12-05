@@ -565,6 +565,32 @@ describe('Store', () => {
     migrated.close();
   });
 
+  it("drops Ready for review's hand order when upgrading, keeping each work item's readyAt and the moves in History (PRD R73)", () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('DROP COLUMN orderAt'));
+    const path = join(dir, 'order.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', 'u', 1, '');
+      INSERT INTO workItems (id, ticketId, status, createdAt, statusAt, readyAt, orderAt) VALUES (1, 1, 'finished', 1, 10, 10, 3), (2, 1, 'awaiting-approval', 1, 20, 20, NULL);
+      INSERT INTO events (id, at, type, actor, ticketId, workItemId, fact) VALUES (101, 30, 'move', 'operator', 1, 1, '{"type":"moved"}');
+      INSERT INTO changes (eventId, ticketId, workItemId, entity, entityId, op, fields) VALUES (101, 1, 1, 'workItem', '1', 'update', '{"orderAt":[null,3]}');`);
+    raw.close();
+
+    expect(version).toBeGreaterThan(0);
+    const store = Store.open(path);
+
+    expect([1, 2].map((id) => store.work.workItem(id)!)).toMatchObject([{ status: 'finished', readyAt: 10 }, { status: 'awaiting-approval', readyAt: 20 }]);
+    expect(store.work.workItem(1)).not.toHaveProperty('orderAt');
+    expect(store.ticketHistory(1)!.events.map((event) => [event.type, event.fact])).toEqual([['move', { type: 'moved' }]]);
+    store.close();
+
+    const check = new DatabaseSync(path);
+    expect(check.prepare("SELECT name FROM pragma_table_info('workItems') WHERE name = 'orderAt'").all()).toEqual([]);
+    expect(check.prepare("SELECT name FROM pragma_table_info('workItems') WHERE name = 'readyAt'").all()).toEqual([{ name: 'readyAt' }]);
+    check.close();
+  });
+
   it('migrates a new file to the current version, in WAL mode, and reopens it without migrating again', () => {
     const path = join(dir, 'switchboard.db');
     const store = Store.open(path);
@@ -1033,13 +1059,13 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect([1, 2, 3, 4, 5, 6].map((id) => [store.work.workItem(id)?.status, store.work.workItem(id)?.error, store.work.workItem(id)?.readyAt, store.work.workItem(id)?.orderAt])).toEqual([
-      ['finished', null, 10, null],
-      ['finished', null, 20, null],
-      ['blocked', 'Stopped by you.', null, null],
-      ['awaiting-approval', null, 40, null],
-      ['running', null, null, null],
-      ['done', null, null, null],
+    expect([1, 2, 3, 4, 5, 6].map((id) => [store.work.workItem(id)?.status, store.work.workItem(id)?.error, store.work.workItem(id)?.readyAt])).toEqual([
+      ['finished', null, 10],
+      ['finished', null, 20],
+      ['blocked', 'Stopped by you.', null],
+      ['awaiting-approval', null, 40],
+      ['running', null, null],
+      ['done', null, null],
     ]);
     store.close();
   });
@@ -1211,7 +1237,7 @@ describe('Store', () => {
   it("finds the newest work item at a linked worktree's path", () => {
     const store = migrated.open();
     const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
-    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
+    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
 
     store.work.insertWorkItem(item(1));
 
@@ -1233,7 +1259,7 @@ describe('Store', () => {
   it.skipIf(process.platform === 'win32')('tells apart worktree paths that differ only in case off Windows', () => {
     const store = migrated.open();
     const ticket = (key: string, title: string) => store.work.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
-    const item = (ticketId: number, id: number) => ({ ticketId, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
+    const item = (ticketId: number, id: number) => ({ ticketId, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
     const upper = ticket('1', 'Upper');
     const lower = ticket('2', 'Lower');
     const upperItem = store.work.insertWorkItem(item(upper.id, 1));

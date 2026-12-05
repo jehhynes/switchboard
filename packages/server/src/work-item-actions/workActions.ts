@@ -10,10 +10,10 @@ import type { Why } from '../routes/commandResult.js';
 import type { PoolView, WorkItemView } from '../read-model/snapshot.js';
 
 /**
- * The row an action is offered on, as the list shows it now: a work item's, with Ready for review's IDs in list order when it is in that group
- * and the sources' key labels, or a pool ticket's; `ticket` is the ticket's key as the row shows it.
+ * The row an action is offered on, as the list shows it now: a work item's, with the sources' key labels, or a pool ticket's; `ticket` is the
+ * ticket's key as the row shows it.
  */
-export type ActionRow = { item: WorkItemView; order: number[] | null; ticket: string; labels: KeyLabels } | { pool: PoolView; ticket: string };
+export type ActionRow = { item: WorkItemView; ticket: string; labels: KeyLabels } | { pool: PoolView; ticket: string };
 
 /** The groups of the row menu an offer goes in; the row's main action goes first, in its own group. */
 export type ActionGroup = Exclude<PageAction['group'], 'main'>;

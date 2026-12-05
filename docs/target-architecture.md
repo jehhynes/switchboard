@@ -404,7 +404,7 @@ The native terminal workarounds ([close.ts](../packages/holder/src/close.ts), [n
 
 | State | Owner |
 |---|---|
-| Tickets, work items, approvals, triages, links, worktrees, comments, claims, snoozes, review order, History facts | Domain tables |
+| Tickets, work items, approvals, triages, links, worktrees, comments, claims, snoozes, History facts | Domain tables |
 | Source on/off, per-source identity | Sources service |
 | Common session record, operations | Session service |
 | Native IDs, launch evidence, checkpoints | Each provider's record |

@@ -5,9 +5,6 @@ import { drawAtOnce } from './drawAtOnce.js';
 import { artifact, FakeSource, listGroup, listRow, mainText, message, pageForm, reply, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
-/** The Move controls' IDs by their labels. */
-const MOVES = { 'Move up': 'move-up', 'Move down': 'move-down', 'Move to top': 'move-to-top' } as const;
-
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
   let root: HTMLElement;
@@ -17,7 +14,7 @@ describe('the page in use', () => {
   beforeEach(() => {
     posts = [];
     // The list rows' commands answer as the server's do.
-    answers = { '/row-action': { status: 200, body: { done: true } }, '/pool-action': { status: 200, body: { done: true } }, '/row-move': { status: 200, body: { done: true } }, '/row-command': { status: 200, body: { done: true } } };
+    answers = { '/row-action': { status: 200, body: { done: true } }, '/pool-action': { status: 200, body: { done: true } }, '/row-command': { status: 200, body: { done: true } } };
     installed = false;
     root = document.createElement('div');
     document.body.replaceChildren(root);
@@ -53,78 +50,6 @@ describe('the page in use', () => {
   const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
 
-  it("moves a dragged Ready for review row with row-move, drawing its drop line, without the release's click, and shows a refused move in the toast (PRD R73)", async () => {
-    const { page, source } = start();
-    const move = (label: keyof typeof MOVES) => ({ id: MOVES[label], label, icon: 'arrow-up', group: 'order' as const, form: null });
-    const rect = (top: number, height: number) => ({ top, height, bottom: top + height, left: 0, right: 300, width: 300, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
-
-    hello(source, { groups: [listGroup('review', [listRow(1, { actions: [move('Move down')] }), listRow(2), listRow(3, { actions: [move('Move up')] })]), listGroup('progress', [listRow(4)])] });
-    // The list from the top, Ready for review's heading 32 px tall, then its rows 40 px apart and In progress's.
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const id = Number((this as HTMLElement).dataset?.['workItem'] ?? NaN);
-
-      return this.id === 'list' ? rect(0, 600) : this.classList.contains('group-head') ? rect(this.closest('[data-group="review"]') === null ? 160 : 0, 32) : this.classList.contains('row') && id > 0 ? rect(id * 40, 40) : rect(0, 0);
-    });
-
-    const list = root.querySelector<HTMLElement>('#list')!;
-    const row = (id: number) => list.querySelector<HTMLElement>(`.row[data-work-item="${id}"]`)!;
-    const pointer = (target: Element, type: string, y: number) => target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: 20, clientY: y }));
-
-    expect([1, 2, 3].map((id) => row(id).classList.contains('movable'))).toEqual([true, true, true]);
-    expect(row(4).classList.contains('movable')).toBe(false);
-    pointer(row(3), 'pointerdown', 140);
-    pointer(list, 'pointermove', 50);
-    expect(row(3).classList.contains('dragging')).toBe(true);
-    expect([...list.querySelectorAll<HTMLElement>('.drop-above, .drop-below')].map((one) => [one.dataset['workItem'], one.classList.contains('drop-above')])).toEqual([['1', true]]);
-    pointer(list, 'pointerup', 50);
-    row(3).click();
-    await flush();
-    expect(posts.filter((post) => post.url.endsWith('/row-move')).map((post) => post.body)).toEqual([{ pageKey: 'pk', opId: expect.any(String), workItemId: 3, after: null }]);
-    expect(posts.some((post) => post.url.endsWith('/select'))).toBe(false);
-    expect(list.querySelector('.dragging, .drop-above, .drop-below')).toBeNull();
-
-    // Below the last row, the server refuses: the toast says why.
-    answers['/row-move'] = { status: 409, body: { error: 'The work item is not in Ready for review.' } };
-    pointer(row(1), 'pointerdown', 60);
-    pointer(list, 'pointermove', 150);
-    expect(row(3).classList.contains('drop-below')).toBe(true);
-    pointer(list, 'pointerup', 150);
-    await flush();
-    expect(posts.filter((post) => post.url.endsWith('/row-move')).at(-1)?.body).toMatchObject({ workItemId: 1, after: 3 });
-    expect(root.querySelector('#toast .toast-text')?.textContent).toBe('The work item is not in Ready for review.');
-    page.close();
-  });
-
-  it('moves the selected Ready for review row with Alt+Up and Alt+Down, not while typing, with other keys held, or for a row in another group (PRD R73)', async () => {
-    const { page, source } = start();
-    const move = (label: keyof typeof MOVES) => ({ id: MOVES[label], label, icon: 'arrow-up', group: 'order' as const, form: null });
-    const press = (target: EventTarget, key: string, patch: KeyboardEventInit = {}) => target.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true, ...patch }));
-    const moves = () => posts.filter((post) => post.url.endsWith('/row-action')).map((post) => [post.body['workItemId'], post.body['id']]);
-
-    hello(source, { groups: [listGroup('review', [listRow(5, { actions: [move('Move down')] }), listRow(1, { actions: [move('Move to top'), move('Move up'), move('Move down')] })])] });
-    expect(press(document.body, 'ArrowUp')).toBe(false);
-    await flush();
-    press(document.body, 'ArrowDown');
-    await flush();
-    expect(moves()).toEqual([[1, 'move-up'], [1, 'move-down']]);
-
-    press(root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!, 'ArrowUp');
-    press(document.body, 'ArrowUp', { shiftKey: true });
-    press(document.body, 'ArrowUp', { ctrlKey: true });
-    press(document.body, 'ArrowUp', { altKey: false });
-    await flush();
-    expect(moves()).toHaveLength(2);
-
-    // The last row has no Move down, and a row in another group none at all.
-    source.emit('list', { groups: [listGroup('review', [listRow(5, { actions: [move('Move down')] }), listRow(1, { actions: [move('Move up')] })])] });
-    expect(press(document.body, 'ArrowDown')).toBe(true);
-    source.emit('list', { groups: [listGroup('progress', [listRow(1, { actions: [move('Move up')] })])] });
-    press(document.body, 'ArrowUp');
-    await flush();
-    expect(moves()).toHaveLength(2);
-    page.close();
-  });
-
   it('counts the Blocked on you rows in the page title, and drops the count when none is left', () => {
     const { page, source } = start();
 
@@ -141,7 +66,7 @@ describe('the page in use', () => {
       { id: 'stop' as const, label: 'Stop session', icon: 'debug-stop', group: 'work' as const, form: pageForm('Stop the session for gh 1?', 'Stop session', { detail: 'It stops.', danger: true }) },
       { id: 'mark-done' as const, label: 'Mark done', icon: 'pass', group: 'state' as const, form: null },
       { id: 'snooze' as const, label: 'Snooze…', icon: 'clockface', group: 'state' as const, form: snoozeForm('Fix it') },
-      { id: 'move-up' as const, label: 'Move up', icon: 'arrow-up', group: 'order' as const, form: null },
+      { id: 'unsnooze' as const, label: 'Unsnooze', icon: 'debug-restart', group: 'state' as const, form: null },
       { id: 'delete' as const, label: 'Delete', icon: 'trash', group: 'asking' as const, form: pageForm('Delete gh 1?', 'Delete', { detail: 'Gone.', danger: true }) },
     ];
 
@@ -156,12 +81,12 @@ describe('the page in use', () => {
     expect(root.querySelector('.header .row-main .codicon-check')).not.toBeNull();
 
     click('button.actions');
-    // The row menu's groups: main, work, state, order, what the row opens, and what asks first.
-    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Approve', 'Stop session', 'Mark done', 'Snooze…', 'Move up', 'History', 'Delete']);
-    expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(5);
-    click('.actions-menu [data-id="move-up"]');
+    // The row menu's groups: main, work, state, what the row opens, and what asks first.
+    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Approve', 'Stop session', 'Mark done', 'Snooze…', 'Unsnooze', 'History', 'Delete']);
+    expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(4);
+    click('.actions-menu [data-id="unsnooze"]');
     await flush();
-    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 1, id: 'move-up' });
+    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 1, id: 'unsnooze' });
     click('button.actions');
     click('.actions-menu [data-id="stop"]');
     expect(root.querySelector('.dialog-title')!.textContent).toBe('Stop the session for gh 1?');

@@ -1,7 +1,7 @@
 import type { FormField as PageField, PageAction } from '@switchboard/protocol';
 import type { ActionOffer, FormField } from './workActions.js';
 
-const ORDER: PageAction['group'][] = ['main', 'work', 'state', 'notes', 'order', 'asking'];
+const ORDER: PageAction['group'][] = ['main', 'work', 'state', 'notes', 'asking'];
 
 /** A form's field as the page draws it: without the event field it sets, which stays in the server. */
 function pageField({ sets: _sets, ...field }: FormField): PageField {
@@ -10,8 +10,7 @@ function pageField({ sets: _sets, ...field }: FormField): PageField {
 
 /**
  * The page's controls for a list row from the actions it offers, `controls`, in registration order: grouped and ordered as the row menu: the row's main action, unless it asks first,
- * then its work, its state, its notes (Add comment…), its order in Ready for review, then the controls that ask first; each group in the order
- * the actions are registered.
+ * then its work, its state, its notes (Add comment…), then the controls that ask first; each group in the order the actions are registered.
  */
 export function pageActions(controls: readonly (ActionOffer & { id: string })[]): PageAction[] {
   const main = controls.find((offer) => offer.main && offer.form?.fields.length !== 0); // a confirmation has no fields

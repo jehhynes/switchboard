@@ -71,7 +71,7 @@ export function menuRows(row: PageRow, view: Pick<PageUiState, 'acting' | 'linkM
     ...(row.url === '' ? [] : [link('ticket', 'Open ticket', 'link-external')]),
     ...(row.links.length > MENU_LINKS ? submenu : row.links.map((one, index) => link(String(index), `Open ${one.label}`, 'link-external'))),
   ];
-  const groups = [grouped('main'), grouped('work'), grouped('state'), grouped('notes'), grouped('order'), opens, grouped('asking')].filter((group) => group.length > 0);
+  const groups = [grouped('main'), grouped('work'), grouped('state'), grouped('notes'), opens, grouped('asking')].filter((group) => group.length > 0);
 
   return groups.flatMap((group, index) => (index === 0 ? group : [<Separator />, ...group]));
 }

@@ -64,7 +64,7 @@ import { PAGE_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes'
 import { newSessionRoutes } from './new-session/newSession.js';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 import { ANSWER, CONSOLE_INPUT, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
@@ -658,10 +658,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleRoute(CONVERSATION_HISTORY, async (input, { key }) => conversation.history(key, input)),
     handleRoute(TICKET_HISTORY, async (input, { key }) => conversation.pageHistory(key, input)),
     handleRoute(PAGE_TABS, async (input, { key }) => conversation.pageTabs(key, input)),
-    // A list row's controls, a drag in Ready for review, Open in VS Code and a link opened in the default browser.
+    // A list row's controls, Open in VS Code and a link opened in the default browser.
     handleRoute(ROW_ACTION, async (input, { key }) => rowCommands.rowAction(key, input)),
     handleRoute(POOL_ACTION, async (input, { key }) => rowCommands.poolAction(key, input)),
-    handleRoute(ROW_MOVE, async (input, { key }) => rowCommands.rowMove(key, input)),
     handleRoute(ROW_COMMAND, async (input, { key }) => rowCommands.rowCommand(key, input)),
     handleRoute(ROW_OPEN, async (input, { key }) => rowCommands.rowOpen(key, input)),
     // Held sessions (PRD R94): listed, one stopped as any Stop does or opened in the terminal app, and Restart and resume of an older holder.

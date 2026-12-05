@@ -67,7 +67,6 @@ const WORK_ITEM_ROW = {
   arrivedAt: 4,
   parentId: null,
   readyAt: 15,
-  orderAt: null,
   guidance: null,
   reportedPrompt: null,
   provider: null,
@@ -92,7 +91,6 @@ const NEW_WORK_ITEM: NewWorkItem = {
   statusAt: 10,
   runStartedAt: null,
   readyAt: null,
-  orderAt: null,
   arrivedAt: null,
   doneAt: null,
   doneReason: null,
@@ -302,7 +300,6 @@ describe('WorkQueries', () => {
     expect(work.workItem(99)).toBeNull();
     expect(work.workItemsForTicket(ticket.id).map((one) => one.id)).toEqual([parent.id, child.id]);
     expect(work.workItemsWithParent(parent.id).map((one) => one.id)).toEqual([child.id]);
-    expect(work.readyWorkItems().map((one) => one.id)).toEqual([child.id]);
     expect(work.workItemsWithStatus('done').map((one) => one.id)).toEqual([parent.id]);
     expect(work.workItems(21).map((one) => one.id)).toEqual([child.id]);
     expect(work.workItems(20).map((one) => one.id)).toEqual([child.id, parent.id]);
@@ -562,7 +559,7 @@ describe('WorkQueries', () => {
 
     work.updateWorkItem(item.id, { status: 'failed', error: 'Bad', statusAt: 11 });
     work.updateWorkItem(item.id, { status: 'done', doneReason: 'operator', doneAt: 12, error: null, titleOrigin: 'generated' });
-    work.updateWorkItem(item.id, { status: 'unstarted', taskPrompt: 'Fix it', unassignedAt: 13, playbook: 'dev:other', orderAt: 3 });
+    work.updateWorkItem(item.id, { status: 'unstarted', taskPrompt: 'Fix it', unassignedAt: 13, playbook: 'dev:other' });
     work.updateWorkItem(item.id, { status: 'done' });
 
     expect(log.changes.slice(1)).toEqual([

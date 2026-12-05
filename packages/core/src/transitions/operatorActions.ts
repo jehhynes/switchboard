@@ -1,12 +1,11 @@
 import { UNSNOOZED } from './domain.js';
 import type { Outcome } from './domain.js';
-import { inReview, reviewKey } from '../list/group.js';
 import type { HistoryLine } from './historyLine.js';
-import type { Comment, Ticket, Triage, WorkItem } from '../model.js';
+import type { Comment, Ticket, WorkItem } from '../model.js';
 import { timeAt } from '../time.js';
 
 /**
- * The operator's own actions on tickets and work items: snooze, restore, comment and Ready for review's order (PRD R49, R73, R87).
+ * The operator's own actions on tickets and work items: snooze, restore and comment (PRD R49, R87).
  * Each transition takes the records it declares and the event, and returns a refusal or the changes the caller writes in the event's
  * transaction (target-architecture.md § 4.2).
  */
@@ -16,13 +15,12 @@ export type SnoozeEvent = { type: 'snooze'; ticketId: number; until: number | nu
 export type RestoreEvent = { type: 'restore'; ticketId: number };
 /** Adds the operator's comment to a work item (PRD R87). */
 export type CommentEvent = { type: 'comment'; workItemId: number; text: string };
-/** Places a Ready for review work item after `after`, or first when null (PRD R73). */
-export type MoveEvent = { type: 'move'; workItemId: number; after: number | null };
-/** Returns a moved work item to its place by readyAt (PRD R73). */
-export type ResetPositionEvent = { type: 'reset-position'; workItemId: number };
-export type OperatorActionEvent = SnoozeEvent | RestoreEvent | CommentEvent | MoveEvent | ResetPositionEvent;
+export type OperatorActionEvent = SnoozeEvent | RestoreEvent | CommentEvent;
 
-/** What an operator action records in History (PRD R59). */
+/**
+ * What an operator action records in History (PRD R59). `moved` and `position-reset` are the facts of Ready for review's hand order, which
+ * History still shows for the moves an earlier server recorded (PRD R73).
+ */
 export type OperatorActionFact =
   | { type: 'snoozed'; until: number | null; comment: string | null }
   | { type: 'unsnoozed' }
@@ -56,26 +54,6 @@ export interface TicketRecords {
 
 export interface TicketChanges {
   ticket: { id: number; patch: Pick<Ticket, 'snoozed' | 'snoozedUntil' | 'snoozeComment'> };
-}
-
-/** A work item as Ready for review's membership reads it, with whether its ticket is snoozed (PRD R27, R73). */
-export type ReviewCandidate = Pick<WorkItem, 'id' | 'status' | 'readyAt'> & { triage: Pick<Triage, 'error'> | null; snoozed: boolean };
-
-/** A work item in Ready for review's order. */
-export type ReadyEntry = Pick<WorkItem, 'id' | 'readyAt' | 'orderAt'>;
-
-export interface MoveRecords {
-  /** The event's work item, or null when it does not exist. */
-  item: ReviewCandidate | null;
-  /** The work item named by `after`, or null when `after` is null or names none. */
-  after: ReviewCandidate | null;
-  /** Every open ready work item, snoozed ones too, in Ready for review's order. */
-  ready: readonly ReadyEntry[];
-}
-
-/** `orderAt` writes, in order. */
-export interface OrderChanges {
-  orderAt: { id: number; orderAt: number | null }[];
 }
 
 function text(value: string | null | undefined): string | null {
@@ -114,55 +92,4 @@ export function comment({ item }: { item: Pick<WorkItem, 'id'> | null }, event: 
   const body = text(event.text);
 
   return body === null ? { refused: 'The comment is empty.' } : { changes: { comment: { workItemId: item.id, at: now, text: body } }, fact: { type: 'commented', text: body } };
-}
-
-/** Why a work item is not one Ready for review can order: unknown, done, snoozed or in another group (PRD R73). */
-function reviewRefusal(item: ReviewCandidate | null, workItemId: number): string | null {
-  if (item === null) {
-    return `Unknown work item ${workItemId}.`;
-  }
-
-  if (item.status === 'done') {
-    return 'The work item is done.';
-  }
-
-  return item.snoozed || !inReview(item) ? 'The work item is not in Ready for review.' : null;
-}
-
-/**
- * Sets `orderAt` between `after` and the next work item in Ready for review's order, or first when `after` is null. The order holds every
- * ready work item, snoozed ones too, so they return to their places, and stays before now, so a newly ready one comes last.
- */
-export function move({ item, after, ready }: MoveRecords, event: MoveEvent, now: number): Outcome<OrderChanges, OperatorActionFact> {
-  const refused =
-    reviewRefusal(item, event.workItemId) ??
-    (event.after === event.workItemId ? 'A work item cannot move after itself.' : null) ??
-    (event.after === null ? null : reviewRefusal(after, event.after));
-
-  if (refused !== null) {
-    return { refused };
-  }
-
-  const writes: OrderChanges['orderAt'] = [];
-  let order = ready.filter((entry) => entry.id !== event.workItemId);
-  const index = event.after === null ? 0 : order.findIndex((entry) => entry.id === event.after) + 1;
-  const gap = () => ({ before: index === 0 ? null : reviewKey(order[index - 1]!), next: index === order.length ? now : reviewKey(order[index]!) });
-  let { before, next } = gap();
-
-  if (before !== null && next - before < 2) {
-    // Too close to place between: respace the whole order 1s apart, ending before now, which keeps every work item's place.
-    order = order.map((entry, position) => ({ ...entry, orderAt: now - (order.length - position) * 1000 }));
-    writes.push(...order.map((entry) => ({ id: entry.id, orderAt: entry.orderAt })));
-    ({ before, next } = gap());
-  }
-
-  writes.push({ id: event.workItemId, orderAt: before === null ? next - 60_000 : Math.floor((before + next) / 2) });
-
-  return { changes: { orderAt: writes }, fact: { type: 'moved' } };
-}
-
-export function resetPosition({ item }: { item: ReviewCandidate | null }, event: ResetPositionEvent): Outcome<OrderChanges, OperatorActionFact> {
-  const refused = reviewRefusal(item, event.workItemId);
-
-  return refused === null ? { changes: { orderAt: [{ id: event.workItemId, orderAt: null }] }, fact: { type: 'position-reset' } } : { refused };
 }

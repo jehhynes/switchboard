@@ -68,21 +68,6 @@ export const POOL_ACTION: Route<PoolAction, { done: true }> = {
   timeoutMs: COMMAND_MS,
 };
 
-export type RowMove = { opId: string; workItemId: number; after: number | null };
-
-/**
- * A drag of a Ready for review row to after the work item `after`, or first when null (PRD R73), for any row the page lists, since a drag
- * selects no row. A repeated `opId` answers the first result.
- */
-export const ROW_MOVE: Route<RowMove, { done: true }> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}row-move`,
-  input: expecting('Expected {pageKey, opId, workItemId, after}.', objectOf<RowMove>({ opId: opIdSchema, workItemId: integerSchema, after: nullOr(integerSchema) })),
-  response: done,
-  access: { localOnly: false },
-  timeoutMs: COMMAND_MS,
-};
-
 export type RowCommand = { scopeGen: number; opId: string; workItemId: number };
 
 /**

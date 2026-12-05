@@ -36,7 +36,7 @@ describe('pageList', () => {
 
     expect([...page7.opens, ...page7.actions].map((one) => one.label)).not.toContain('Open in terminal');
     // Its actions see the listed work item with its key; a work item no group lists has no row to act on.
-    expect(actionRowOf(projection, view, { workItemId: 1 })).toEqual({ item: own, ticket: 'gh 101', labels: BUILT_IN_KEY_LABELS, order: null });
+    expect(actionRowOf(projection, view, { workItemId: 1 })).toEqual({ item: own, ticket: 'gh 101', labels: BUILT_IN_KEY_LABELS });
     expect(actionRowOf(projection, view, { workItemId: 77 })).toBeNull();
     // Each row in the read model's group, in its order, with its ordinary playbook.
     expect(list.map((group) => group.rows.map((row) => row.workItemId))).toEqual([[], [1, 4, 5], [], []]);
@@ -110,7 +110,7 @@ describe('pageList recorded rows', () => {
         item(27, { status: 'done', doneAt: NOW - 120_000, reopenable: false }),
         item(28, { status: 'blocked', ticket: { ...item(28).ticket, snoozed: true, snoozedUntil: NOW + 3_600_000 } }),
         item(29, { status: 'finished', readyAt: NOW - 3 * 3_600_000 }),
-        item(30, { status: 'finished', readyAt: NOW - 2 * 3_600_000, orderAt: NOW - 60_000 }),
+        item(30, { status: 'finished', readyAt: NOW - 2 * 3_600_000 }),
         item(31, { status: 'finished', readyAt: NOW - 3_600_000 }),
         item(32, { sessions: [session({ id: 's32', workItemId: 32, providerRecord: heldRecord(true), state: 'waiting' })] }),
         item(33, { sessions: [session({ id: 's33', workItemId: 33, providerRecord: heldRecord(true), state: 'starting', shortId: null })] }),

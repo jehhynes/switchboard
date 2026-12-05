@@ -487,7 +487,7 @@ export interface PageAction {
   /** Its codicon's name. */
   icon: string;
   /** Its group in the row menu, which draws a separator between groups. */
-  group: 'main' | 'work' | 'state' | 'notes' | 'order' | 'asking';
+  group: 'main' | 'work' | 'state' | 'notes' | 'asking';
   /** What the page asks before it runs the action; null to run it at once. */
   form: PageForm | null;
 }

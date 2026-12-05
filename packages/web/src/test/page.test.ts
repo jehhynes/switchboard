@@ -533,7 +533,7 @@ describe('drawing', () => {
       listGroup('unstarted', [], { empty: 'Nothing waits to be started.' }),
     ];
 
-    root.innerHTML = html(renderList(groups, 3, new Set(), false, null, new Map(), false, null, { github: GITHUB_ICON, zoho: ZOHO_ICON }));
+    root.innerHTML = html(renderList(groups, 3, new Set(), false, null, new Map(), false, { github: GITHUB_ICON, zoho: ZOHO_ICON }));
 
     expect([...root.querySelectorAll('.group-head')].map((head) => [head.querySelector('.group-title')!.textContent, head.querySelector('.group-count')!.textContent, head.getAttribute('aria-expanded')])).toEqual([
       ['Ready for review', '2', 'true'],
@@ -546,8 +546,7 @@ describe('drawing', () => {
     const first = root.querySelector<HTMLElement>('[data-work-item="1"]')!;
 
     expect(first.querySelector('.row-title')!.textContent).toBe('Fix <the> badge');
-    // A Ready for review row can be dragged (PRD R73).
-    expect(first.className).toBe('row stripe-turn movable');
+    expect(first.className).toBe('row stripe-turn');
     // The mark by the shared icon name, the ticket key in its source's colour, the playbook's namespace muted.
     expect(first.querySelector('.mark')!.className).toBe('codicon codicon-eye mark');
     expect(first.querySelector('.mark')!.getAttribute('aria-label')).toBe('Review, then approve');
@@ -559,7 +558,7 @@ describe('drawing', () => {
       ['span', 'pill-text', null, 'gh 1'],
     ]);
     expect(first.querySelector('.playbook')!.innerHTML).toBe('<span class="namespace">dev:</span>build');
-    expect(root.querySelector('[data-work-item="2"]')!.className).toBe('row stripe-warning dim movable');
+    expect(root.querySelector('[data-work-item="2"]')!.className).toBe('row stripe-warning dim');
     expect(root.querySelectorAll('.voice-mark')).toHaveLength(0);
     expect(root.querySelector('[data-work-item="2"] .pill')!.className).toBe('pill ticket key-color');
     expect(root.querySelector('[data-work-item="2"] .pill .source-logo path')!.getAttribute('d')).toBe(ZOHO_ICON.path);
@@ -591,7 +590,7 @@ describe('drawing', () => {
     ];
     const full = listRow(1, { priority: 'Priority: P1', time: { text: '2h', title: 'In queue since 11:40' }, url: 'https://github.com/o/r/issues/1', links, returned: 2, comment: { glyph: '\u{ea6b}', title: 'Nov 20\nWaits on Sam' }, mark: { kind: 'limited', glyph: '\u{eba2}', title: 'Usage limit' }, details });
 
-    root.innerHTML = html(renderList([listGroup('progress', [full, listRow(2)])], null, new Set(), false, null, new Map(), false, null, { github: GITHUB_ICON }));
+    root.innerHTML = html(renderList([listGroup('progress', [full, listRow(2)])], null, new Set(), false, null, new Map(), false, { github: GITHUB_ICON }));
 
     const row = root.querySelector<HTMLElement>('[data-work-item="1"]')!;
     const [head, line2, line3] = [...row.children] as HTMLElement[];
@@ -651,7 +650,7 @@ describe('drawing', () => {
       listRow(3, { ticket: 'wiki 7', ticketNumber: '7', sourceKind: 'wiki' }),
     ];
 
-    root.innerHTML = html(renderList([listGroup('progress', rows)], null, new Set(), false, null, new Map(), false, null, icons));
+    root.innerHTML = html(renderList([listGroup('progress', rows)], null, new Set(), false, null, new Map(), false, icons));
 
     // The label before the number is a part of its own, which page.css hides from view, as the logo stands for it.
     const logos = [icons.github.path, icons.zoho.path, icons.wiki.path];

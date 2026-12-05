@@ -1,7 +1,7 @@
-// The list rows' commands from the web page (architecture.md § Web page): a row's controls, a pool ticket's controls, a drag in Ready for
-// review, Open in VS Code and a link opened in the default browser.
-import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowMove, RowOpen } from '@switchboard/core/rowRoutes';
-import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
+// The list rows' commands from the web page (architecture.md § Web page): a row's controls, a pool ticket's controls, Open in VS Code and a
+// link opened in the default browser.
+import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowOpen } from '@switchboard/core/rowRoutes';
+import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { outOfScope, refusal } from '../access/pageScopes.js';
 import type { PageScopes } from '../access/pageScopes.js';
 import type { RowTarget } from '../read-model/rowTarget.js';
@@ -22,8 +22,6 @@ export interface RowCommandsDeps {
   rowOpen(target: RowTarget, url: string): string | null;
   /** Runs one of a pool ticket's row controls, named as `rowAction`'s are, after checking that its list row still offers it: why not, or null. */
   poolAction(ticketId: number, name: ControlName, sent: RowControl): Why;
-  /** Places a Ready for review work item after `after`, or first when null, as a drag in the list does (PRD R73): why not, or null. */
-  rowMove(workItemId: number, after: number | null): string | null;
 }
 
 /** The page's row commands, each refused outside the page's scope and run once per page key and `opId`. */
@@ -92,29 +90,6 @@ export class RowCommands {
     }
 
     const why = this.deps.poolAction(ticketId, { id }, sent);
-    const answer = doneOr(why);
-
-    keepLast(this.#rowActions, `${pageKey} ${opId}`, answer);
-    return answer;
-  }
-
-  /**
-   * `row-move` (`ROW_MOVE`, architecture.md § Web page): a drag of a Ready for review row to after the work item `after`, or first when null
-   * (PRD R73), for any row the page lists, since a drag selects no row. 403 for a key that is not a page's, 409 with why not. A repeated `opId`
-   * answers the first result.
-   */
-  rowMove(pageKey: string, { opId, workItemId, after }: RowMove): ReplyTo<typeof ROW_MOVE> {
-    if (!this.deps.pageScopes.isPage(pageKey)) {
-      return this.#outside(pageKey);
-    }
-
-    const done = this.#rowActions.get(`${pageKey} ${opId}`);
-
-    if (done !== undefined) {
-      return done;
-    }
-
-    const why = this.deps.rowMove(workItemId, after);
     const answer = doneOr(why);
 
     keepLast(this.#rowActions, `${pageKey} ${opId}`, answer);

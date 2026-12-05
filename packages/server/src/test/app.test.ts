@@ -165,11 +165,9 @@ describe('parseReport and reportBody', () => {
     expect(parseAction({ type: 'run-schedule', name: 'cleanup', workItemId: 3 })).toEqual({ type: 'run-schedule', name: 'cleanup' });
     expect(parseAction({ type: 'run-schedule', name: 3 })).toBeNull();
     expect(parseAction({ type: 'delete', workItemId: 3 })).toEqual({ type: 'delete', workItemId: 3 });
-    expect(parseAction({ type: 'move', workItemId: 2, after: 5, sessionId: 's1' })).toEqual({ type: 'move', workItemId: 2, after: 5 });
-    expect(parseAction({ type: 'move', workItemId: 2, after: null })).toEqual({ type: 'move', workItemId: 2, after: null });
-    expect(parseAction({ type: 'move', workItemId: 2 })).toBeNull();
-    expect(parseAction({ type: 'move', workItemId: 2, after: '5' })).toBeNull();
-    expect(parseAction({ type: 'reset-position', workItemId: 2 })).toEqual({ type: 'reset-position', workItemId: 2 });
+    // Ready for review is no longer ordered by hand (PRD R73).
+    expect(parseAction({ type: 'move', workItemId: 2, after: null } as never)).toBeNull();
+    expect(parseAction({ type: 'reset-position', workItemId: 2 } as never)).toBeNull();
     expect(parseReport({ kind: 'stage', stage: 'x' })).toBeNull();
     expect(parseReport('text')).toBeNull();
     expect(parseAction({ type: 'approve', workItemId: 1 })).toEqual({ type: 'approve', workItemId: 1 });

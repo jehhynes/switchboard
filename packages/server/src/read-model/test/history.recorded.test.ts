@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { FlowEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
+import type { FlowEvent, HistoryFact, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
@@ -58,6 +58,21 @@ class Run {
     this.now += MINUTE;
   }
 
+  /** Logs the operator's event on ticket 1 with its fact and refusal, as an earlier server recorded a command no server takes now. */
+  logged(type: string, workItemId: number, fact: HistoryFact, refused: string | null = null): void {
+    this.store.transaction(() => {
+      this.store.beginEvent({ at: this.now, type, actor: 'operator', ticketId: 1, workItemId, sessionId: null, triageId: null }, { logWithoutChanges: true });
+      this.store.recordFact(fact);
+
+      if (refused !== null) {
+        this.store.refuseEvent(refused);
+      }
+
+      this.store.endEvent();
+    });
+    this.now += MINUTE;
+  }
+
   views(): unknown[] {
     const views: unknown[] = [];
 
@@ -72,7 +87,7 @@ class Run {
   }
 }
 
-/** Ticket 77: triage, notes, Ready for review's order, and the session's reports. */
+/** Ticket 77: triage, notes, the session's reports, and Ready for review's moves an earlier server recorded (PRD R73). */
 function workRun(): Run {
   const run = new Run();
 
@@ -92,10 +107,10 @@ function workRun(): Run {
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'worktree', path: 'D:/git/app.worktrees/badge', branch: 'badge' } });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'link', label: 'PR 12', target: 'https://example.com/acme/app/pull/12' } });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'approval', prompt: '/publish', summary: 'Post the answer', report: 'D:/drafts/reply-2.md' } });
-  run.send({ type: 'move', workItemId: 1, after: null });
-  run.send({ type: 'move', workItemId: 1, after: 1 });
-  run.send({ type: 'reset-position', workItemId: 1 });
-  run.send({ type: 'reset-position', workItemId: 99 });
+  run.logged('move', 1, { type: 'moved' });
+  run.logged('move', 1, { type: 'moved' }, 'A work item cannot move after itself.');
+  run.logged('reset-position', 1, { type: 'position-reset' });
+  run.now += MINUTE;
   run.send({ type: 'mark-done', workItemId: 1 });
   // A report after the work item is done stores no state.
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'stage', stage: 'late' } });

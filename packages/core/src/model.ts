@@ -109,8 +109,6 @@ export interface WorkItem {
   runStartedAt: number | null;
   /** When the work item first became `awaiting-approval` or `finished`; Ready for review sorts and counts from it (PRD R27). */
   readyAt: number | null;
-  /** The operator's position in Ready for review, which replaces `readyAt` in the sort (PRD R73). */
-  orderAt: number | null;
   /** The ticket's arrival time, kept when the work item is done, so Done shows the time from arrival to done (PRD R27). */
   arrivedAt: number | null;
   doneAt: number | null;

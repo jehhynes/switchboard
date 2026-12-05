@@ -12,8 +12,8 @@
           "title": "Reviewed first",
           "priority": null,
           "time": {
-            "text": "2h",
-            "title": "Ready since 2026-11-19 15:00 UTC"
+            "text": "3h",
+            "title": "Ready since 2026-11-19 14:00 UTC"
           },
           "ticket": "gh 108",
           "ticketNumber": "108",
@@ -95,20 +95,6 @@
               }
             },
             {
-              "id": "move-down",
-              "label": "Move down",
-              "icon": "arrow-down",
-              "group": "order",
-              "form": null
-            },
-            {
-              "id": "reset-position",
-              "label": "Reset position",
-              "icon": "discard",
-              "group": "order",
-              "form": null
-            },
-            {
               "id": "delete",
               "label": "Delete",
               "icon": "trash",
@@ -139,8 +125,8 @@
           "title": "Reviewed second",
           "priority": null,
           "time": {
-            "text": "3h",
-            "title": "Ready since 2026-11-19 14:00 UTC"
+            "text": "2h",
+            "title": "Ready since 2026-11-19 15:00 UTC"
           },
           "ticket": "gh 107",
           "ticketNumber": "107",
@@ -220,20 +206,6 @@
                 "question": "Add comment",
                 "action": "Add"
               }
-            },
-            {
-              "id": "move-to-top",
-              "label": "Move to top",
-              "icon": "arrow-circle-up",
-              "group": "order",
-              "form": null
-            },
-            {
-              "id": "move-up",
-              "label": "Move up",
-              "icon": "arrow-up",
-              "group": "order",
-              "form": null
             },
             {
               "id": "delete",

@@ -194,10 +194,9 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
     ...(groups.snoozed.length === 0 ? [] : (['snoozed'] as const)),
     'done',
   ];
-  const order = groups.review.map((entry) => (entry as WorkItemView).id);
   // Done is sorted newest first, so each band's rows are consecutive.
   const row = (group: RowGroup) => (entry: WorkItemView | PoolView) =>
-    pageRow(snapshot, entry, group, now, windows, group === 'review' ? order : null, group === 'done' && 'status' in entry ? doneBand(entry.doneAt ?? entry.createdAt, now) : null, linkKinds, actions);
+    pageRow(snapshot, entry, group, now, windows, group === 'done' && 'status' in entry ? doneBand(entry.doneAt ?? entry.createdAt, now) : null, linkKinds, actions);
 
   return {
     ...noticesOf(snapshot),
@@ -239,7 +238,7 @@ export function actionRowOf(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Sna
     return null;
   }
 
-  return item !== undefined ? { item, ticket, order: group.key === 'review' ? group.rows.map((row) => row.workItemId!) : null, labels: snapshot.repoKeys.labels } : pool === undefined ? null : { pool, ticket };
+  return item !== undefined ? { item, ticket, labels: snapshot.repoKeys.labels } : pool === undefined ? null : { pool, ticket };
 }
 
 /** What the search box matches in a row: the title, key, linked pull requests and issues, playbook, group and branch (PRD R63). */
@@ -247,13 +246,13 @@ export function searchText(entry: Pick<WorkItemView, 'ticket' | 'links' | 'statu
   return [entry.ticket.title, searchDescription(entry as WorkItemView | PoolView, group, snapshot.namespaces, linkKinds, snapshot.repoKeys), 'status' in entry ? (entry.worktree?.branch ?? '') : ''].filter((part) => part !== '').join(' · ');
 }
 
-/** A row of `group` with the `actions` it offers; `order` is Ready for review's IDs in list order when the row is in that group. */
-export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, group: RowGroup, now: number, windows: string, order: number[] | null, band: string | null, linkKinds: LinkKinds, actions: WorkActions): PageRow {
+/** A row of `group` with the `actions` it offers. */
+export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, group: RowGroup, now: number, windows: string, band: string | null, linkKinds: LinkKinds, actions: WorkActions): PageRow {
   const kind = snapshot.sourceStates.find((source) => source.name === entry.ticket.source)?.kind;
   const ticket = shownKey(entry.ticket, snapshot.repoKeys);
   const ticketNumber = shownNumber(entry.ticket, snapshot.repoKeys);
-  const offered = pageActions(offersOn(actions, 'status' in entry ? { item: entry, order, ticket, labels: snapshot.repoKeys.labels } : { pool: entry, ticket }));
-  const lines = 'status' in entry ? itemLines(entry, now, order, snapshot.repoKeys) : poolLines(entry, now);
+  const offered = pageActions(offersOn(actions, 'status' in entry ? { item: entry, ticket, labels: snapshot.repoKeys.labels } : { pool: entry, ticket }));
+  const lines = 'status' in entry ? itemLines(entry, now, group === 'review', snapshot.repoKeys) : poolLines(entry, now);
   const report = 'status' in entry && entry.status === 'awaiting-approval' ? (entry.approval?.draft ?? null) : null;
 
   return {
@@ -312,8 +311,8 @@ export function sourceGroups(states: Snapshot['sourceStates']): SourceGroup[] {
 
 type RowLines = Pick<PageRow, 'time' | 'mark' | 'details' | 'dim'>;
 
-/** A work item's line 1 time and line 3; `order` is Ready for review's IDs in list order when the row is in that group, which it dims on the agent's turn. */
-function itemLines(item: WorkItemView, now: number, order: number[] | null, keys: RepoKeys): RowLines {
+/** A work item's line 1 time and line 3; a row in Ready for review, `review`, is dimmed on the agent's turn. */
+function itemLines(item: WorkItemView, now: number, review: boolean, keys: RepoKeys): RowLines {
   const kind = markOf(item);
   const turn = item.ticket.snoozed ? null : turnOf(item);
 
@@ -328,7 +327,7 @@ function itemLines(item: WorkItemView, now: number, order: number[] | null, keys
       ...(item.parent === null ? [] : [{ text: `From ${shownKey(item.parent, keys)}`, title: item.parent.title, tone: null }]),
       ...(kind === 'question' || kind === 'permission' ? [] : progress(item, now)),
     ]),
-    dim: order !== null && turn === 'agent',
+    dim: review && turn === 'agent',
   };
 }
 

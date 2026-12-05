@@ -146,7 +146,7 @@ export function groupOf(item: Grouped): Group {
 }
 
 /**
- * The work item is in Ready for review, which its sessions do not decide (PRD R27, R73): it has been ready, and it is neither done nor waiting in
+ * The work item is in Ready for review, which its sessions do not decide (PRD R27): it has been ready, and it is neither done nor waiting in
  * Unstarted. A ready work item keeps its place while it runs again, waits for a slot, asks a question, blocks or fails.
  */
 export function inReview(item: Pick<WorkItem, 'status' | 'readyAt'> & { triage: Pick<Triage, 'error'> | null }): boolean {
@@ -178,14 +178,9 @@ export function holdsSlot(item: Asking): boolean {
   return (item.status === 'setup' || item.status === 'running') && !waitsOnQuestion(item);
 }
 
-/** Ready for review's sort key: the operator's position, else when the work item became ready (PRD R27, R73). */
-export function reviewKey(item: Pick<WorkItem, 'readyAt' | 'orderAt'>): number {
-  return item.orderAt ?? item.readyAt ?? Infinity;
-}
-
-/** Ready for review's order: by `reviewKey`, then by ID. */
-export function reviewOrder(a: Pick<WorkItem, 'id' | 'readyAt' | 'orderAt'>, b: Pick<WorkItem, 'id' | 'readyAt' | 'orderAt'>): number {
-  return reviewKey(a) - reviewKey(b) || a.id - b.id;
+/** Ready for review's order: by when each work item became ready, oldest first, then by ID (PRD R27). */
+export function reviewOrder(a: Pick<WorkItem, 'id' | 'readyAt'>, b: Pick<WorkItem, 'id' | 'readyAt'>): number {
+  return (a.readyAt ?? Infinity) - (b.readyAt ?? Infinity) || a.id - b.id;
 }
 
 /** What differs between rows of one group (PRD R27): what the operator must do, the working phase, or how the work ended. */

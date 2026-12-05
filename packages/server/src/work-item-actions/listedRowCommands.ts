@@ -42,16 +42,6 @@ export function listedRowCommands({ pageScopes, views, workActions, send, launch
     pageScopes,
     // The page's row actions run the registered work item actions, rechecked against the row as it is now (architecture.md § Web page).
     rowAction: (workItemId, name, extra) => runListed({ workItemId }, name.id, extra, 'This work item is no longer in the list.', 'This work item can no longer do that.'),
-    // A drag of a Ready for review row on the page, which moves it within Ready for review (PRD R73).
-    rowMove: (workItemId, after) => {
-      const review = views().model.groups.find((group) => group.key === 'review')?.rows ?? [];
-
-      if (!review.some((row) => row.workItemId === workItemId) || (after !== null && !review.some((row) => row.workItemId === after))) {
-        return 'The work item is not in Ready for review.';
-      }
-
-      return send({ type: 'move', workItemId, after });
-    },
     // A pool ticket's actions, which the page runs from its row's menu, rechecked against the row as it is now (architecture.md § Web page).
     poolAction: (ticketId, name, extra) => runListed({ ticketId }, name.id, extra, 'The ticket is no longer in the pool.', 'The ticket no longer offers this.'),
     // The page's Open in VS Code, which starts VS Code on the row's workspace file or folder (architecture.md § Web page).

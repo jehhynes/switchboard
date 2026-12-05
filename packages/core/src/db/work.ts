@@ -126,7 +126,6 @@ const WORK_ITEM: Columns<WorkItem> = {
   arrivedAt: optionalNumber,
   parentId: optionalNumber,
   readyAt: optionalNumber,
-  orderAt: optionalNumber,
   guidance: optionalText,
   reportedPrompt: optionalText,
   // A provider ID, which the provider registry resolves; an unregistered one still reads, so it is not checked here.
@@ -282,7 +281,6 @@ export class WorkQueries {
   readonly #workItem: StatementSync;
   readonly #workItemsForTicket: StatementSync;
   readonly #workItemsWithParent: StatementSync;
-  readonly #readyWorkItems: StatementSync;
   readonly #workItemsWithStatus: StatementSync;
   readonly #workItems: StatementSync;
   readonly #doneSearchEntries: StatementSync;
@@ -336,7 +334,6 @@ export class WorkQueries {
     this.#workItem = db.prepare('SELECT * FROM workItems WHERE id = ?');
     this.#workItemsForTicket = db.prepare('SELECT * FROM workItems WHERE ticketId = ? ORDER BY id');
     this.#workItemsWithParent = db.prepare('SELECT * FROM workItems WHERE parentId = ? ORDER BY id');
-    this.#readyWorkItems = db.prepare("SELECT * FROM workItems WHERE status <> 'done' AND readyAt IS NOT NULL ORDER BY COALESCE(orderAt, readyAt), id");
     this.#workItemsWithStatus = db.prepare('SELECT * FROM workItems WHERE status = ? ORDER BY id');
     // A union of indexed reads: one OR over both tables scans every work item ever made.
     this.#workItems = db.prepare(
@@ -558,11 +555,6 @@ export class WorkQueries {
   /** Work items created by task reports from the sessions of `parentId` (PRD R68). */
   workItemsWithParent(parentId: number): WorkItem[] {
     return this.#workItemsWithParent.all(parentId).map(decodeWorkItem);
-  }
-
-  /** Open work items that have been ready for review, snoozed and blocked ones included, in Ready for review's order (PRD R27, R73). */
-  readyWorkItems(): WorkItem[] {
-    return this.#readyWorkItems.all().map(decodeWorkItem);
   }
 
   workItemsWithStatus(status: WorkItemStatus): WorkItem[] {
