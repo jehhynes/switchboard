@@ -32,7 +32,7 @@ This document describes the eventual architecture of Switchboard. The rebuild ke
 | **Several representations of one fact.** Rows pass through snapshot, the intermediate list view and the page view, which parses list row keys back into IDs. Selection on the page is nine flags. Settings are declared in the core parser, the plugin field list and the page's field tables. Handled assignments (R85) are read back out of History JSON. | [page.ts:703](../packages/server/src/access/page.ts#L703), [main.ts:3883](../packages/web/src/main.ts#L3883), [settingsModel.ts:1052](../packages/web/src/settings/settingsModel.ts#L1052), [store.ts:1283](../packages/core/src/db/store.ts#L1283) |
 | **Untyped boundaries.** Routes take `unknown`; `parseAction` casts an object to the event union; the page's event reducer takes `any`; remote JSON from Zoho and GitHub is asserted, not parsed. | [app.ts:150](../packages/server/src/app.ts#L150), [model.ts:88](../packages/web/src/shell/model.ts#L88), [zoho source.ts:165](../packages/zoho/src/source.ts#L165) |
 | **Async work without an owner.** Runtime keeps separate maps for reads, actions, attaches, ends, resumes and input reservations; the restart check enumerates them by hand; a thrown effect is only logged; shutdown is not awaited; holder requests have no deadline. | [runtime.ts:877](../packages/server/src/runtime.ts#L877), [runtime.ts:2002](../packages/server/src/runtime.ts#L2002), [serve.ts:55](../packages/server/src/lifecycle/serve.ts#L55), [client.ts:213](../packages/holder/src/client.ts#L213) |
-| **One transcript, many readers.** Claude's transcript is read separately for the conversation, titles, delivery, skills, context, launch options, limits and forks, each with its own cursor and reset rules. | [claudeConversation.ts:207](../packages/server/src/conversation/claudeConversation.ts#L207), [sessionTitles.ts:84](../packages/server/src/conversation/sessionTitles.ts#L84), [input.ts:243](../packages/conversation/src/terminal/input.ts#L243), [context.ts:124](../packages/conversation/src/transcript/context.ts#L124) |
+| **One transcript, many readers.** Claude's transcript is read separately for the conversation, titles, delivery, skills, context, launch options and limits, each with its own cursor and reset rules. | [claudeConversation.ts:207](../packages/server/src/conversation/claudeConversation.ts#L207), [sessionTitles.ts:84](../packages/server/src/conversation/sessionTitles.ts#L84), [input.ts:243](../packages/conversation/src/terminal/input.ts#L243), [context.ts:124](../packages/conversation/src/transcript/context.ts#L124) |
 | **Two rendering systems on the page.** Preact islands beside imperative DOM, with manual pane ownership, focus and caret repair around redraws, and a delegated `data-action` switch of about 140 entries. | [island.ts:6](../packages/web/src/shell/island.ts#L6), [main.ts:2241](../packages/web/src/main.ts#L2241), [main.ts:4600](../packages/web/src/main.ts#L4600) |
 
 ### 2.2 What to keep
@@ -50,8 +50,6 @@ This document describes the eventual architecture of Switchboard. The rebuild ke
 ### 2.3 What not to carry over
 
 - The intermediate list projection layer and its row keys. Workspace-file writing belongs beside Open in VS Code.
-- Session fields of removed features: `move`, `movedAt`, `SessionMove` and `pendingFork` (Continue in Background, R89).
-- Retired runners that satisfy the live interface with refusals: the Claude follower's `start`, the legacy Codex exec runner ([externalSessionRunner.ts:34](../packages/claude/src/sessions/externalSessionRunner.ts#L34), [retiredExecRunner.ts:31](../packages/codex/src/sessions/retiredExecRunner.ts#L31)).
 - The migration history of removed features in the live schema ([store.ts:8](../packages/core/src/db/store.ts#L8)).
 - Unused members: `ServerApp.snapshot()`, the app `handover` hooks, `PostContext.pageUrl`, `needsCount`, `RequestOptions.keepalive`, the single-kind `InstallKind`.
 - Stale instructions and comments: Show more and "cannot show AskUserQuestion" in the conversation rules ([conversationRules.ts:14](../packages/conversation/src/conversationRules.ts#L14)), mic comments in page.css, package descriptions of background runners.
@@ -132,7 +130,7 @@ Making a provider or code host loadable later means adding it to the loader; the
 
 | Record | Change from today |
 |---|---|
-| Ticket | Comes from a source: a polling source's ticket (source name and key), or one of the built-in sources that do not poll, ad-hoc prompts and schedules (one ticket per schedule, keyed by its name; each run is a work item of it, R82). The built-in sources have their own requirements (R6, R68, R81, R82, R83) and no poll or triage context. Their reserved names stay in `tickets.source`, because ticket keys, VS Code workspace names (R126) and `{{ticket.source}}` show them, and one module reads them, so no other shared code tests a source's name. |
+| Ticket | Comes from a source: a polling source's ticket (source name and key), or one of the built-in sources that do not poll, ad-hoc prompts and schedules (one ticket per schedule, keyed by its name; each run is a work item of it, R82). The built-in sources have their own requirements (R6, R68, R82, R83) and no poll or triage context. Their reserved names stay in `tickets.source`, because ticket keys, VS Code workspace names (R126) and `{{ticket.source}}` show them, and one module reads them, so no other shared code tests a source's name. |
 | Work item | Unchanged in meaning. An approval is a record of its own: prompt, summary, draft and state (`pending`, `kept` or `none`). `pending` means the approval waits, and keeps waiting during a resumed run; `kept` preserves it for Reopen; `none` means neither. Waiting and approved are read from the work item's status ([model.ts](../packages/core/src/model.ts)). |
 | Session | The common record: ID, work item, kind, provider ID, launch, observed state and detail, outcome, timestamps, the reports its contract offers, its limit. Everything a provider needs to recover it is in the provider's own record (§8.2). `codeMode`, `withoutCodeMode`, `execution`, `lastTree`, `instructionsHash`, `retiredIds` and the rest leave the shared type. |
 | Handled assignment | A relation of its own (reporting work item, target ticket, assignment key), written with its History entry, replacing reads of audit JSON (R85). Whether a registration has ended is derived from `tickets.handledAssignmentKey`: a registered key other than the current key has ended. The ticket's key is cleared only when the assignment ends; no ended time is stored. |
@@ -153,7 +151,7 @@ The shape, as the moved areas take it ([operatorActions.ts](../packages/core/src
 
 Three changes to the events:
 
-- **Provider mechanics leave.** `marker`, `held-idle`, `held-resuming`, `held-resumed`, `holder-lost` and the fork events become provider-neutral observations: state observed, turn ended, session ended with a cause, identity changed, limit found. Each provider translates its own signals (§8).
+- **Provider mechanics leave.** `marker`, `held-idle`, `held-resuming`, `held-resumed` and `holder-lost` become provider-neutral observations: state observed, turn ended, session ended with a cause, identity changed, limit found. Each provider translates its own signals (§8).
 - **Effects stay three.** `triage`, `start-session`, `stop-session`. A start effect carries the session ID and launch; the server asks the session's provider to start it. No effect names a provider or an execution mode.
 - **Commands are parsed, not cast.** Each operator command has a schema; the route builds the domain event from parsed input.
 
@@ -188,7 +186,7 @@ interface Issue { path: string; message: string; scope: 'file' | 'source' | 'pla
 
 An issue's `message` is the full sentence the operator reads; a playbook issue's `path` can name the key at fault (`playbooks.<name>.<key>`).
 
-`Field.type` is the closed set text, integer, boolean, list, map, path, select. Fields carry optional `default` and `hint` values; `hint` replaces the default shown in an empty field. They also carry optional `optionLabels` (`''` labels the choice that leaves the key unset), `min`/`max` and a `unit`, which parsing enforces and the editor draws. The server's own sections (sessions, triage, alerts, voice, web, schedules and every source's common keys) are declared in core, because the parser and the page both read them. A `map` is set in settings.json, not drawn by the editor. Provider fields marked `advanced` go to Advanced: `path` fields under Programs, the rest under Experiments. Issue scopes are today's failure rules (R42, R54): an invalid file keeps the last valid settings, an invalid source is disabled, an invalid playbook is omitted, a retired key warns. Issues carry the field path, so the editor no longer parses sentences.
+`Field.type` is the closed set text, integer, boolean, list, map, path, select. Fields carry optional `default` and `hint` values; `hint` replaces the default shown in an empty field. They also carry optional `optionLabels` (`''` labels the choice that leaves the key unset), `min`/`max` and a `unit`, which parsing enforces and the editor draws. The server's own sections (sessions, triage, alerts, voice, web, schedules and every source's common keys) are declared in core, because the parser and the page both read them. A `map` is set in settings.json, not drawn by the editor. Provider fields marked `advanced` go to Advanced: `path` fields under Programs, the rest under Experiments. Issue scopes are today's failure rules (R42, R54): an invalid file keeps the last valid settings, an invalid source is disabled, an invalid playbook is omitted, and an ignored task-only key on a triage playbook warns. Issues carry the field path, so the editor no longer parses sentences.
 
 The server's own sections (sessions, triage, alerts, web, schedules, playbooks) are schemas in the server. Each source kind and provider supplies its schema through its interface. The server checks settings.json against each provider's declaration (`settings`, `ownsModel`) before the runtime starts. The page's built-in field tables go: GitHub's and Zoho's fields come from the same declaration a plugin uses.
 
@@ -219,11 +217,9 @@ interface ReportTool {
 
 `check` runs I/O before the transaction and refuses or returns the completed input: worktree adds the branch git reports for the path, and done adds whether a fresh read still lists the ticket as assigned (R10). Each descriptor with a transition declares the records it `reads` ([reportsStore.ts](../packages/core/src/reports/reportsStore.ts) loads only those); a tool without `apply` is still applied by the flow.
 
-Common authorization runs around every tool: the session's contract lists it, the session is its work item's latest (R45), the caller is not a retired copy (R78) — checked before `check` and again in the transaction. The `question` tool, offered by `provider`, joins a session's contract when its provider's `questionReport` is true (§8.1); the stored contract then drives both authorization and the contract text, with no provider-name test ([flow.ts:348](../packages/core/src/transitions/flow.ts#L348)).
+For every report, the session must be its work item's latest and its contract must list the tool (R45). The server checks both before `check` and again in the transaction. The `question` tool, offered by `provider`, joins a session's contract when its provider's `questionReport` is true (§8.1); the stored contract then drives both authorization and the contract text, with no provider-name test ([flow.ts:348](../packages/core/src/transitions/flow.ts#L348)).
 
 Sessions call report tools through `server.js report <tool> <session> …`, as today. The descriptor does not depend on that transport: the same entries could be listed as typed tools by a tool server, as the `environments` branch does. That transport is not built here.
-
-Registration (R81) is not a report tool: it is a command of the provider that supports it (§8.4).
 
 ## 6. Sources
 
@@ -305,7 +301,7 @@ interface ProviderKind {
   icon: ProviderIcon;                        // the mark in New session, the conversation picker, History
   settings: SettingsSchema<unknown>;         // default model and permission mode, program path, its own options
   launchOptions(settings: unknown, playbook: unknown): Result<LaunchOptions>; // R22: per-playbook mode and model
-  environment?: readonly string[];          // the shell variables the shared CLI sends with a report or a registration
+  environment?: readonly string[];          // the shell variables the shared CLI sends with a report
   create(ports: ProviderPorts): ProviderRuntime;
 }
 
@@ -315,17 +311,16 @@ interface ProviderRuntime {
   models(): Promise<ModelCatalog>;           // R122
   questionReport: boolean;                   // its sessions ask with the question report tool, not in a reply (R70)
   instructions(session: Session, contract: string): string; // the contract and how to ask, as system prompt (R23)
-  restore(session: Session | null, nativeSessionId: string, source: 'compact' | 'resume'): Promise<string | null>; // instructions again after compaction or resume; asked of every provider for an ID no session has (a fork not adopted yet)
+  restore?(session: Session, source: 'compact' | 'resume'): Promise<string | null>; // instructions after compaction or resume of a known session
   prepare(launch: LaunchInput): ProviderRecord; // IDs chosen before any spawn; no side effect
   start(session: Session): Promise<StartOutcome>; // started, waiting on a start prompt, unconfirmed, or failed (R41, R107)
   reconcile(sessions: readonly Session[]): Promise<readonly Reconciled[]>; // R43: never resend a prompt
   observe(sessions: readonly Session[]): Promise<Observations | ReadFailed>; // a failed read changes nothing
   session(session: Session): SessionOps;
-  stopTarget(session: Session): StopTarget | null; // captured while the row exists; null when it cannot be stopped (R81)
+  stopTarget(session: Session): StopTarget | null; // captured while the row exists; null when it cannot be stopped (R40)
   stop(target: StopTarget, reason: StopReason): Promise<StopOutcome>; // R40, R120: may run after Delete removed the row
   wake?(): Promise<void>;                    // on the server's timer: releases idle sessions (R39, R95), rechecking native activity first, and retries ends that failed
   localRoots?(session: Session): Promise<readonly string[]>; // folders beside the worktree its local file links may read; never on a paired device
-  register?(environment: Record<string, string>, add: (registration: Registration) => Result<void>): Promise<Result<void>>; // R81: Claude; adds in the same step as its last check, so two copies cannot both register
   close(): Promise<void>;                    // closes connections; never ends a session
 }
 
@@ -339,7 +334,7 @@ interface SessionOps {
   contextDetails?(): Promise<ContextDetails>;
   answer?(interactionId: string, revision: string, answer: unknown): Promise<Result<void>>; // R70, R107
   terminal?(): Promise<Result<TerminalRef>>; // Console and Open in terminal (R95, R109)
-  authorizeReport?(environment: Record<string, string>): Result<void>; // R45, R78: the caller is this session, not a retired copy; a provider without it authorizes every caller
+  authorizeReport?(environment: Record<string, string>): Result<void>; // R45: validates that the report came from this session
 }
 
 interface StopTarget {
@@ -350,7 +345,7 @@ interface StopTarget {
 }
 ```
 
-Both built-in providers implement every non-optional member. `register` is Claude's. A session lacks the operations it cannot do: a registered session in the operator's own window has no stop target, `send` or `terminal` (R81), and a legacy record has only `resume`. Shared code offers an action when the operation exists, the server refuses a request for a missing one, and the page shows the reason from `view()`.
+Both built-in providers implement every non-optional member. Shared code offers an action when the operation exists, the server refuses a request for a missing one, and the page shows the reason from `view()`.
 
 `ProviderSessionView` is how shared code learns what it tests names for today. It says whether the composer works and why not, what the session waits on, whether a message resumes it, its short ID and title with their origin (manual or automatic), and its pending interactions. An interaction is data in one of two shapes the page already draws: a request with questions, options and labelled decisions (Codex's questions and approvals), or a terminal prompt with its lines and numbered options (Claude's permission, question and start prompts). The provider supplies the decision labels, so the page stops interpreting `acceptForSession` ([timeline.tsx:551](../packages/web/src/conversation/timeline.tsx#L551)), and start prompts get the buttons R41 requires, which they lack today ([conversation.ts:1406](../packages/server/src/conversation/conversation.ts#L1406)).
 
@@ -360,7 +355,7 @@ Both built-in providers implement every non-optional member. `register` is Claud
 interface ProviderRecord { version: number; data: unknown } // stored per session; only its provider reads it
 ```
 
-Native and retired IDs, the held launch, whether Code Mode is on, the process tree, the transcript checkpoint, the instruction hash and compaction ID all live here. Held, followed, app-server and legacy are distinctions inside a provider. The session's observed state, its outcome and its limit stay in the common record.
+Native and retired IDs, the held launch, whether Code Mode is on, the process tree, the transcript checkpoint, the instruction hash and compaction ID all live here. The session's observed state, its outcome and its limit stay in the common record.
 
 ### 8.3 Session service
 
@@ -368,9 +363,9 @@ One coordinator per session orders every server-issued operation — start, resu
 
 Limits keep their shared reading (kind, window, reset, exactness, self-continuation). A provider attaches limit evidence to a turn end before the server accepts it, so setup never settles ahead of it (R111). Continuing after a reset is an ordinary guarded `send` of the provider's continue text.
 
-### 8.4 Reports and registration
+### 8.4 Reports
 
-The `report` command stays shared and finds the running server without starting one. A report names its Switchboard session; the server resolves that session's provider and passes the caller's environment, only the variables the providers declare, to its `authorizeReport` alone, so a Codex process that inherited Claude's variables is never judged by Claude's rules. Hooks are installed by `available()`'s provider, in its own format. Registration (R81) is the Claude provider's `register` behind the shared `register` command; the domain creates the work item.
+The `report` command stays shared and finds the running server. A report names its Switchboard session. The server resolves the session's provider and passes the caller's environment, only the variables the providers declare, to its `authorizeReport` alone, so a Codex process that inherited Claude's variables is never judged by Claude's rules. Hooks are installed by `available()`'s provider, in its own format.
 
 ### 8.5 Conversation
 
@@ -389,7 +384,7 @@ interface ConversationSink {
 
 The reply grammar — aside, rewrite, details, state, artifact, withdraw, questions — is one pure parser in `shared`, applied once by the service. The server computes the question projection (open, answered, dismissed, replaced, carried past retention), owns each card's shared draft, its current question and the last active card (R103), and sends them to the page, which keeps only edits not yet acknowledged; today a long replay ledger runs on both sides ([questions.ts:933](../packages/conversation/src/questions/questions.ts#L933)).
 
-**Claude** keeps its verified mechanics, inside its module: one transcript reader — one file identity, one decode per line, one rule for truncation, replacement and a changed native ID — feeds every consumer: conversation items, titles, delivery confirmation, skills, context, limits, turn boundaries. Each consumer states where it starts: the conversation at registration or adoption, a title from the earlier manual title, context from a bounded tail, delivery from the paste. The reader works in bounded batches that yield, since a long backlog blocks the server today (mechanics M165). Screen reading stays a provisional input that the transcript later confirms or withdraws (R96). Guarded typing stays (R97).
+**Claude** keeps its verified mechanics, inside its module: one transcript reader — one file identity, one decode per line, one rule for truncation, replacement and a changed native ID — feeds every consumer: conversation items, titles, delivery confirmation, skills, context, limits, turn boundaries. Each consumer states where it starts: the conversation from its stored transcript position, a title from the earlier manual title, context from a bounded tail, delivery from the paste. The reader works in bounded batches that yield, since a long backlog blocks the server today (mechanics M165). Screen reading stays a provisional input that the transcript later confirms or withdraws (R96). Guarded typing stays (R97).
 
 **Codex** keeps its app-server client, with one importer per thread that reconciles history and live events, decodes the fields it uses, treats an unknown status as "not observed" rather than idle ([appServerRunner.ts:465](../packages/codex/src/app-server/appServerRunner.ts#L465)), and observes sessions concurrently.
 
@@ -665,7 +660,7 @@ These hold today through incidental structure. The rebuild states each as a cont
 
 - A failed or incomplete source read changes nothing; a departure needs a confirming read (R88).
 - A message reaches a session at most once; an uncertain send is settled from evidence and never resent (R97, R107).
-- Only the latest session's reports change a work item; retired copies are refused; authorization is rechecked after every await (R45, R78).
+- Only the latest session's reports change a work item. The server rechecks report authorization after each await (R45).
 - Page key, scope generation, launch and operation ID guard every scoped request (R109).
 - A done report is checked against its source with a bounded wait, cancelled by later changes and restored after a restart (R10).
 - A failed observation never implies a session ended; held and daemon sessions outlive the server (R94, R107).
@@ -682,8 +677,6 @@ Where a requirement, not the code, causes the complexity, simplifying means chan
 | Requirement | What it costs | Option |
 |---|---|---|
 | Every Claude session is an interactive `claude` in a terminal (R93–R97). | The largest share of provider code: screen reading with provisional copies, guarded typing, hooks, launch markers, identity changes, the holder. | The `environments` branch researched running Claude through its structured interface and reading events instead of a screen. That removes most of this and changes R93–R97. |
-| Records and settings of earlier servers still load: sessions from `claude --bg` and `codex exec` (R93, R107), retired voice, list-interface and chrome-pane settings (R105–R113), old route forms. | Compatibility branches in the live model. | The design confines them to the importer and to parsers at the edge. Retiring them outright removes that code too. |
-| Registered sessions and fork following (R78, R81). | Identity relations, a second observation path for sessions Switchboard did not start. | Keep, or narrow to sessions Switchboard starts. |
 | Code Mode (R93), experimental. | A second start, resume and identity path inside the Claude module. | Keep behind the provider, or drop until it is stable. |
 
 ## 18. Build order
