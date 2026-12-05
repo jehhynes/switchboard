@@ -140,6 +140,11 @@ export function repoKeysOf(settings: Settings, stored: Readonly<Record<string, r
 }
 
 
+/** A session as the page gets it: without its last process tree or its provider's record, which only the server and its provider read. */
+function shown({ lastTree: _lastTree, providerRecord: _record, ...session }: Session): Omit<Session, 'lastTree' | 'providerRecord'> {
+  return session;
+}
+
 /**
  * The views of `items` and the pool entries of `pool` as the snapshot shows them, each record they read loaded once for all of them (PRD R27);
  * the list's search further back builds older Done rows with it too.
@@ -195,7 +200,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
       triage: own.at(-1) ?? null,
       state: states.get(item.id) ?? null,
       focus: effectiveFocus(own, ticket.url),
-      sessions: stored.map(({ lastTree: _lastTree, ...session }) => ({ ...session, view: sessionViewOf(providers, session) })),
+      sessions: stored.map((session) => ({ ...shown(session), view: sessionViewOf(providers, session) })),
       ...leftoversOf(stored.at(-1)),
       worktree: worktrees.get(item.ticketId) ?? null,
       links: links.get(item.ticketId) ?? [],

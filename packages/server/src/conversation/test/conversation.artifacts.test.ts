@@ -37,6 +37,8 @@ import { WORK_ACTIONS } from '../../test/workActions.js';
 import { migrated } from '../../test/migrated.js';
 import { claudeService } from '../../test/claudeService.js';
 import type { ClaudeServiceDeps } from '../../test/claudeService.js';
+import { heldRecord } from '@switchboard/claude';
+import { threadRecord } from '@switchboard/codex';
 
 describe('ConversationService artifacts', () => {
   /** World 2 and 3 as in `world`, with their sessions in this test's folder, so their artifact folders are real. */
@@ -44,8 +46,8 @@ describe('ConversationService artifacts', () => {
     const w12 = join(dir, 'w12');
     const w3 = join(dir, 'w3');
     const done = item(1, { status: 'done', worktree: worktree(w12), sessions: [session({ id: 's1', workItemId: 1, cwd: w12, state: 'ended' })] });
-    const current = item(2, { ticketId: 1, ticket: { ...done.ticket }, worktree: worktree(w12), status: 'blocked', sessions: [session({ id: 's2', workItemId: 2, cwd: w12, codeMode: true, nativeSessionId: 'n2' })] });
-    const other = item(3, { worktree: worktree(w3), sessions: [session({ id: 's3', workItemId: 3, cwd: w3, codeMode: true, nativeSessionId: 'n3' })] });
+    const current = item(2, { ticketId: 1, ticket: { ...done.ticket }, worktree: worktree(w12), status: 'blocked', sessions: [session({ id: 's2', workItemId: 2, cwd: w12, providerRecord: heldRecord(true), nativeSessionId: 'n2' })] });
+    const other = item(3, { worktree: worktree(w3), sessions: [session({ id: 's3', workItemId: 3, cwd: w3, providerRecord: heldRecord(true), nativeSessionId: 'n3' })] });
     const view = { done, current, other, file: windowOf(current, WINDOWS)!.file!, otherFile: windowOf(other, WINDOWS)!.file!, view: snapshot([done, current, other]) };
     const store = migrated.open();
     let keys = 0;
@@ -505,7 +507,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.pageUpload(page.key, 1, 'notes.png', Buffer.from('hello'))).toEqual({ status: 400, body: { error: 'notes.png is not a PNG, JPEG, GIF or WebP image.' } });
 
     // A session the page cannot talk to takes no file.
-    store.sessions.updateSession('s3', { codeMode: false });
+    store.sessions.updateSession('s3', { providerRecord: null });
     expect(service.pageUpload(page.key, 1, 'b.txt', Buffer.from('b'))).toMatchObject({ status: 409 });
   });
 
@@ -532,7 +534,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const { store, scopes, service, openPage, view } = setup();
     const page = openPage();
     const window = 'forged';
-    const later = (id: string, kind: 'setup' | 'task', at: number) => store.sessions.insertSession(session({ id, workItemId: 3, kind, shortId: id, cwd: 'D:/w3', codeMode: true, nativeSessionId: `n-${id}`, state: 'idle', startedAt: at }) as StoredSession);
+    const later = (id: string, kind: 'setup' | 'task', at: number) => store.sessions.insertSession(session({ id, workItemId: 3, kind, shortId: id, cwd: 'D:/w3', providerRecord: heldRecord(true), nativeSessionId: `n-${id}`, state: 'idle', startedAt: at }) as StoredSession);
     const entry = () => service.scopeView(scopes.scope(page.key))!.workItem!;
 
     // s3 was the setup run, in the repository's root; Approve, a retry or a reopen starts another session of the same work item.
@@ -567,7 +569,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const named = () => page.frames.filter((frame) => frame.type === 'work-item').length;
 
     mkdirSync(join(dir, 'codex'), { recursive: true });
-    store.sessions.updateSession('s4', { provider: 'codex', codeMode: false, execution: 'app-server' });
+    store.sessions.updateSession('s4', { provider: 'codex', providerRecord: threadRecord(null) });
     writeFileSync(codexIndex, JSON.stringify({ id: 'n-s4', thread_name: 'Fix the badge', updated_at: '' }) + '\n');
     const before = named();
 
@@ -889,7 +891,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     writeFileSync(join(folder, '.wip', 'artifacts', 'w3', 'chat', 'plan.md'), '# Plan');
     writeFileSync(join(folder, '.wip', 'artifacts', 'w2', 'chat', 'other.md'), '# Other');
     writeFileSync(join(folder, 'readme.md'), '');
-    store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: folder, codeMode: true }) as StoredSession);
+    store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: folder, providerRecord: heldRecord(true) }) as StoredSession);
 
     expect(service.artifactFile(page.key, 'chat/plan.md')).toBeNull();
     expect(await service.files(page.key, { q: '' })).toEqual({ status: 403, body: { error: 'This page has no conversation folder to list files from.' } });

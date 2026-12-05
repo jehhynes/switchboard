@@ -3,6 +3,7 @@ import type { FlowAction } from '../flow.js';
 import { usedSlots } from '../starts.js';
 import { liveSessions } from '../startsStore.js';
 import { Harness, settings } from './flowHarness.js';
+import { heldRecord } from '../../providers/test/providers.js';
 
 function start(h: Harness, provider: 'claude' | 'codex' = 'codex', model: string | null = null, prompt?: string) {
   const actions = h.act({ type: 'new-session', repoRoot: 'D:/git/switchboard', provider, model, ...(prompt === undefined ? {} : { prompt }) });
@@ -76,7 +77,7 @@ describe('standalone interactive sessions', () => {
 
   it('holds Claude without Code Mode while it is off, and refuses it without hooks before creating an item', () => {
     const h = new Harness();
-    expect(h.act({ type: 'new-session', repoRoot: 'D:/git/switchboard', provider: 'claude' })).toMatchObject([{ type: 'start-session', fields: { codeMode: true, withoutCodeMode: true } }]);
+    expect(h.act({ type: 'new-session', repoRoot: 'D:/git/switchboard', provider: 'claude' })).toMatchObject([{ type: 'start-session', providerRecord: heldRecord(false) }]);
     const hooks = new Harness({ settings: settings({ sessions: { codeMode: true, installHooks: false } }) });
     expect(hooks.send({ type: 'new-session', repoRoot: 'D:/git/switchboard', provider: 'claude' }).refused).toContain('Install hooks');
     expect(hooks.store.work.workItemsWithStatus('running')).toHaveLength(0);

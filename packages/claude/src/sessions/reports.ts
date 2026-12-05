@@ -1,4 +1,5 @@
 import type { Restored, Session } from '@switchboard/core';
+import { isHeld } from './record.js';
 
 /** The variable Claude Code sets in its sessions' shells to the ID of the copy that runs (mechanics M63). */
 export const SESSION_VARIABLE = 'CLAUDE_CODE_SESSION_ID';
@@ -34,7 +35,7 @@ export class ClaudeReports {
 
   /** The report contract and the conversation rules after a compaction, and the rules alone after a resume, which keeps the prompt the session started with. */
   restore(session: Session, source: 'compact' | 'resume'): Restored | null {
-    if (session.codeMode !== true) {
+    if (!isHeld(session)) {
       return null;
     }
 

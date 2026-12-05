@@ -1,5 +1,5 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
-import type { DoneCheck, Session, SessionKind, SessionLimit, SessionOutcome, SessionQuestionReport, SessionState } from '../model.js';
+import type { DoneCheck, ProviderRecord, Session, SessionKind, SessionLimit, SessionOutcome, SessionQuestionReport, SessionState } from '../model.js';
 import { TURN_STATES } from '../conversation/conversation.js';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
@@ -19,6 +19,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isQuestion(value: unknown): value is SessionQuestionReport {
   return isRecord(value) && typeof value['id'] === 'string' && typeof value['text'] === 'string';
+}
+
+function isProviderRecord(value: unknown): value is ProviderRecord {
+  return isRecord(value) && Number.isInteger(value['version']) && 'data' in value;
 }
 
 function isTree(value: unknown): value is Array<{ pid: number; created: string }> {
@@ -56,11 +60,7 @@ const SESSION: Columns<Session> = {
   question: optional(json(isQuestion, 'a JSON question')),
   reports: commaList,
   retiredIds: commaList,
-  codeMode: flag,
-  withoutCodeMode: flag,
-  execution: optional(oneOf<'app-server'>({ 'app-server': true })),
-  instructionsHash: optionalText,
-  instructionsCompactionId: optionalText,
+  providerRecord: optional(json(isProviderRecord, 'a JSON provider record')),
   launchId: optionalText,
   lastTree: optional(json(isTree, 'a JSON process tree')),
   promptless: flag,

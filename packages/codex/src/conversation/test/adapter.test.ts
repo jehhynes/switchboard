@@ -6,12 +6,13 @@ import { AppServerError } from '../../app-server/appServer.js';
 import type { AppServer, Json } from '../../app-server/appServer.js';
 import type { AppServerRunner } from '../../app-server/appServerRunner.js';
 import { CodexConversationAdapter, codexContext, codexParts } from '../adapter.js';
+import { threadRecord } from '../../sessions/record.js';
 
 const recorded = JSON.parse(readFileSync(new URL('../../test/fixtures/app-server.json', import.meta.url), 'utf8')) as { user: Json; reply: Json; question: Json };
 const START = { model: 'gpt-a', effort: null, approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'danger-full-access', network: null, mode: 'default' };
 
 const thread = (patch: Partial<Session> = {}): Session =>
-  ({ id: 's1', workItemId: 1, provider: 'codex', execution: 'app-server', nativeSessionId: 'thread-1', launchId: 'launch-1', state: 'idle', releasing: false, released: false, cwd: 'D:/git/widgets', ...patch }) as Session;
+  ({ id: 's1', workItemId: 1, provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: 'thread-1', launchId: 'launch-1', state: 'idle', releasing: false, released: false, cwd: 'D:/git/widgets', ...patch }) as Session;
 
 /**
  * The adapter over a stub app-server whose events the test emits, a stub runner whose history the test sets, and a store of `sessions` and the
@@ -88,7 +89,7 @@ describe("Codex's conversation adapter (architecture.md § Codex runner)", () =>
 
     c.appServer.request.mockImplementation(async (method) => (method === 'skills/list' ? { data: [{ skills: [{ name: 'review', description: 'Review the change', path: 'D:/skills/review', enabled: true }, { name: 'off', path: 'D:/skills/off', enabled: false }] }] } : {}));
     expect(c.adapter.supports(thread())).toBe(true);
-    expect(c.adapter.supports(thread({ execution: null }))).toBe(false);
+    expect(c.adapter.supports(thread({ providerRecord: null }))).toBe(false);
     expect(c.adapter.pasteText('/compact & go')).toBe('/compact & go');
     await c.adapter.poll([thread()]);
     expect(c.adapter.commands(thread())).toEqual([{ name: 'compact', description: 'Compact the conversation' }, { name: 'review', description: 'Review the change' }]);

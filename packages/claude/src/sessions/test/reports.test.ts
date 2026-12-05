@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Session } from '@switchboard/core';
 import { ClaudeReports } from '../reports.js';
+import { heldRecord } from '../record.js';
 
 function session(patch: Partial<Session> = {}): Session {
   return {
     id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'running', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], codeMode: true, launchId: 'launch-1', ...patch,
+    retiredIds: [], providerRecord: heldRecord(true), launchId: 'launch-1', ...patch,
   };
 }
 
@@ -55,7 +56,7 @@ describe("a Claude session's session-start hook (PRD R23)", () => {
   it('gives nothing to a session Switchboard did not hold', () => {
     const { claude } = reports();
 
-    expect(claude.restore(session({ codeMode: false }), 'compact')).toBeNull();
-    expect(claude.restore(session({ codeMode: false }), 'resume')).toBeNull();
+    expect(claude.restore(session({ providerRecord: null }), 'compact')).toBeNull();
+    expect(claude.restore(session({ providerRecord: null }), 'resume')).toBeNull();
   });
 });

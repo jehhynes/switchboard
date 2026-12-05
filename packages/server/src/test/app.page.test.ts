@@ -106,7 +106,7 @@ describe('createServerApp', () => {
       for (const { workItemId, id, provider, cause } of [...ended, registered]) {
         writer.sessions.insertSession({
           id, workItemId, kind: 'task', provider, cwd: 'D:/scratch', state: 'ended', stateAt: 0, stateDetail: null, outcome: 'stopped', outcomeDetail: cause, startedAt: 0, endedAt: 0,
-          released: true, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: `${id}-native`, shortId: `${id}-sh`, codeMode: false, launchId: null,
+          released: true, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: `${id}-native`, shortId: `${id}-sh`, providerRecord: null, launchId: null,
         });
       }
     });

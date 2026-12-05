@@ -32,6 +32,9 @@ import { ServerRestart } from '../lifecycle/restart.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { claudeService } from './claudeService.js';
+import { isHeld } from '@switchboard/claude';
+import { heldRecord } from '@switchboard/claude';
+import { threadRecord } from '@switchboard/codex';
 
 describe('focus (PRD R79)', () => {
   const ISSUE = 'https://github.com/o/r/issues/7';
@@ -159,7 +162,7 @@ describe('ticket reports (PRD R83)', () => {
   async function adhoc(harness = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() })) {
     harness.runtime.flow.send({ type: 'adhoc', prompt: 'Explore snapshots', repoRoot: 'D:/git/widgets', start: true });
     await harness.activity.settled();
-    expect(harness.store.sessions.session('s1')).toMatchObject({ nativeSessionId: NATIVE, codeMode: true });
+    expect(harness.store.sessions.session('s1')).toMatchObject({ nativeSessionId: NATIVE, providerRecord: heldRecord(true) });
 
     return harness;
   }
@@ -283,7 +286,7 @@ describe('Codex app-server resume (PRD R107)', () => {
     h.runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     const started = h.store.sessions.session('s1')!;
-    expect(started).toMatchObject({ execution: 'app-server' });
+    expect(started).toMatchObject({ providerRecord: threadRecord(null) });
     h.runtime.flow.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'operator' });
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
     return { ...h, started, appServer };
@@ -335,7 +338,7 @@ describe('Codex app-server resume (PRD R107)', () => {
     const thread = h.store.sessions.session('s1')!;
     h.runtime.flow.send({ type: 'adhoc', prompt: 'Other', repoRoot: 'D:/repo', start: false });
     const other = h.store.work.workItemsForTicket(h.store.work.tickets('adhoc').at(-1)!.id)[0]!;
-    h.store.sessions.insertSession({ ...thread, id: 'claude-1', workItemId: other.id, provider: 'claude', execution: null, startedAt: T0 + 1 });
+    h.store.sessions.insertSession({ ...thread, id: 'claude-1', workItemId: other.id, provider: 'claude', providerRecord: null, startedAt: T0 + 1 });
     const titles: Array<[number, string]> = [];
     const unexpected = () => { throw new Error('Unexpected call'); };
 
@@ -401,7 +404,7 @@ describe('Codex sessions a roster read could not observe', () => {
     h.runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     await h.runtime.roster.read();
-    expect(h.store.sessions.session('s1')).toMatchObject({ execution: 'app-server', state: 'idle' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ providerRecord: threadRecord(null), state: 'idle' });
 
     unknown = true;
     during = () => h.store.sessions.updateSession('s1', { state: 'running', stateDetail: null });
@@ -437,7 +440,7 @@ describe('Codex sessions with a release pending (architecture.md § Codex runner
     h.runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
     await h.activity.settled();
     h.runtime.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
-    expect(h.store.sessions.session('s1')).toMatchObject({ execution: 'app-server', nativeSessionId: 's1-thread', state: 'idle' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ providerRecord: threadRecord(null), nativeSessionId: 's1-thread', state: 'idle' });
 
     // The release waits on its thread read while the roster read runs; the thread then started a turn, so the release is cancelled.
     const held = deferred();
@@ -516,7 +519,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     await h.activity.settled();
     deliver({ method: 'turn/started', params: { threadId: 's1-thread', turn: { id: 't1', status: 'inProgress' } } });
     const item = h.store.sessions.session('s1')!.workItemId;
-    expect(h.store.sessions.session('s1')).toMatchObject({ execution: 'app-server', state: 'running' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ providerRecord: threadRecord(null), state: 'running' });
     expect(h.store.work.workItem(item)?.status).toBe('running');
 
     const logs: string[] = [];
@@ -599,7 +602,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
 
     h.runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
-    expect(h.store.sessions.session('s1')).toMatchObject({ execution: 'app-server', nativeSessionId: 's1-thread' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ providerRecord: threadRecord(null), nativeSessionId: 's1-thread' });
 
     const ends = vi.spyOn(CodexTerminals.prototype, 'end').mockResolvedValue();
 
@@ -674,7 +677,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     return {
       start: async (action) => {
         starts.push(action.sessionId);
-        return { shortId: `${action.sessionId}-short`, nativeSessionId: `${action.sessionId}-native`, ...(action.fields?.codeMode === true ? { launchId: `${action.sessionId}-launch` } : {}) };
+        return { shortId: `${action.sessionId}-short`, nativeSessionId: `${action.sessionId}-native`, ...(isHeld(action) ? { launchId: `${action.sessionId}-launch` } : {}) };
       },
       observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: session.state === 'starting' ? ('running' as const) : (session.state as 'running'), detail: session.stateDetail })) }),
       markers: () => new Map(),
@@ -918,7 +921,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     await t.runtime.limits.run();
     expect(t.typed).toEqual([]);
 
-    t.store.sessions.updateSession(t.id, { launchId: t.store.sessions.session(t.id)!.rateLimit!.launchId, codeMode: false });
+    t.store.sessions.updateSession(t.id, { launchId: t.store.sessions.session(t.id)!.rateLimit!.launchId, providerRecord: null });
     await t.runtime.limits.run();
     expect(t.typed).toEqual([]);
     t.runtime.stop();

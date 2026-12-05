@@ -20,6 +20,7 @@ import { CodexTerminals } from './sessions/console.js';
 import { CodexTitles } from './conversation/titles.js';
 import { CodexConversationAdapter } from './conversation/adapter.js';
 import type { CodexConversationDeps } from './conversation/adapter.js';
+import { threadRecord } from './sessions/record.js';
 
 /** How long the New session form waits for Codex's model list before it offers the configured model alone. */
 export const CODEX_MODELS_MS = 5_000;
@@ -83,7 +84,7 @@ export async function codexReconcile(sessions: Session[], thread: Pick<SessionRu
 
 /** Every Codex session runs as a thread of the server's app-server, under a launch chosen before its start (PRD R107). */
 export function codexLaunch(newUuid: () => string): SessionLaunch {
-  return { launchId: newUuid(), fields: { execution: 'app-server' } };
+  return { launchId: newUuid(), providerRecord: threadRecord(null) };
 }
 
 /** What Codex's app-server runner and its hooks are built from besides its home and variables. */
@@ -231,7 +232,7 @@ function createCodex(ports: ProviderPorts<HolderLookup>, options: CodexOptions):
 
       return ports.resumeLaunch(session) ?? { permissionMode: settings.permissionMode, model: settings.model || null };
     },
-    instructionsDelivered: (id, instructionsHash, instructionsCompactionId) => sessions.update(id, { instructionsHash, instructionsCompactionId }),
+    saveRecord: (id, providerRecord) => sessions.update(id, { providerRecord }),
     log: ports.log,
     created: (id, threadId) => sessions.update(id, { nativeSessionId: threadId, shortId: threadId }),
     instructions: codexStartInstructions,

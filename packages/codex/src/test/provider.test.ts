@@ -9,6 +9,8 @@ import { CODEX, CODEX_MODELS_MS, codexLaunch, codexModelChoices, codexProvider, 
 import type { CodexInstructionPorts, CodexReadPorts, CodexRunnerPorts } from '../provider.js';
 import type { ThreadResumePorts } from '../app-server/threadResume.js';
 import type { CodexStopPorts } from '../app-server/threadStop.js';
+import { threadOf, threadRecord } from '../sessions/record.js';
+import { isThread } from '../view.js';
 
 /** Codex's own settings, read from a `sessions` object as the server reads them. */
 const settings = (model: string, codexPath = 'codex'): ProviderValues => ({ ...fieldDefaults(CODEX_SETTINGS.fields), codexPath, 'codex.model': model });
@@ -104,13 +106,13 @@ describe('a restart (PRD R43, R107)', () => {
   it('settles each start a stopped server left through the thread runner, fails one an earlier server made with codex exec, and asks the runner nothing when no thread is starting', async () => {
     const thread = { reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, failed: 'thread' }))) };
     const provider = codexProvider({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners({ thread }), titles: { title: () => null } });
-    const app = stored('s1', { execution: 'app-server' });
+    const app = stored('s1', { providerRecord: threadRecord(null) });
 
-    expect(await provider.reconcile([app, stored('s3', { state: 'ended', execution: 'app-server' })])).toEqual([{ sessionId: 's1', failed: 'thread' }]);
+    expect(await provider.reconcile([app, stored('s3', { state: 'ended', providerRecord: threadRecord(null) })])).toEqual([{ sessionId: 's1', failed: 'thread' }]);
     expect(thread.reconcile).toHaveBeenCalledWith([app]);
-    expect(await provider.reconcile([stored('s3', { state: 'idle', execution: 'app-server' })])).toEqual([]);
+    expect(await provider.reconcile([stored('s3', { state: 'idle', providerRecord: threadRecord(null) })])).toEqual([]);
     expect(thread.reconcile).toHaveBeenCalledTimes(1);
-    expect(await provider.reconcile([stored('s4', { execution: null, nativeSessionId: 'exec-thread' })])).toEqual([{ sessionId: 's4', failed: 'The server stopped while the session was starting.' }]);
+    expect(await provider.reconcile([stored('s4', { providerRecord: null, nativeSessionId: 'exec-thread' })])).toEqual([{ sessionId: 's4', failed: 'The server stopped while the session was starting.' }]);
     expect(thread.reconcile).toHaveBeenCalledTimes(1);
   });
 });
@@ -121,8 +123,8 @@ describe("reading Codex sessions (PRD R93)", () => {
   it("reads app-server threads through the thread runner and no session an earlier server ran with codex exec, which is then not listed", async () => {
     const thread = { observe: vi.fn(async (asked: Session[]) => ({ sessions: asked.map((one) => ({ sessionId: one.id, state: 'idle' as const, detail: null })) })) };
     const provider = codexProvider({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads: { repeated: { warn: () => {}, recovered: () => {} } }, consoles, instructions, runners: runners({ thread }), titles: { title: () => null } });
-    const app = stored({ execution: 'app-server' });
-    const old = stored({ id: 'old', execution: null });
+    const app = stored({ providerRecord: threadRecord(null) });
+    const old = stored({ id: 'old', providerRecord: null });
 
     expect(await provider.observe([app, old])).toEqual({ sessions: [{ sessionId: 's1', state: 'idle', detail: null }], identities: [], lost: [], idle: [], idleSince: {}, unobserved: [] });
     expect(thread.observe).toHaveBeenCalledWith([app]);
@@ -133,7 +135,7 @@ describe("reading Codex sessions (PRD R93)", () => {
     const warnings: string[] = [];
     const provider = codexProvider({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads: { repeated: { warn: (_key, line) => warnings.push(line), recovered: () => {} } }, consoles, instructions, runners: runners({ thread }), titles: { title: () => null } });
 
-    expect(await provider.observe([stored({ execution: 'app-server' })])).toMatchObject({ sessions: [], unobserved: ['s1'] });
+    expect(await provider.observe([stored({ providerRecord: threadRecord(null) })])).toMatchObject({ sessions: [], unobserved: ['s1'] });
     expect(warnings).toEqual(['sessions: could not list running Codex app-server sessions: The threads cannot be listed; trying again']);
   });
 });
@@ -142,8 +144,8 @@ describe('a new Codex session (PRD R107)', () => {
   it("runs as an app-server thread under a launch chosen before its start", () => {
     const provider = codexProvider({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners(), titles: { title: () => null } });
 
-    expect(provider.prepare(settings(''), () => 'uuid-1')).toEqual({ launchId: 'uuid-1', fields: { execution: 'app-server' } });
-    expect(codexLaunch(() => 'uuid-2')).toEqual({ launchId: 'uuid-2', fields: { execution: 'app-server' } });
+    expect(provider.prepare(settings(''), () => 'uuid-1')).toEqual({ launchId: 'uuid-1', providerRecord: threadRecord(null) });
+    expect(codexLaunch(() => 'uuid-2')).toEqual({ launchId: 'uuid-2', providerRecord: threadRecord(null) });
   });
 
   it('starts, and has its turns followed from the app-server, without Switchboard hooks', () => {
@@ -154,12 +156,26 @@ describe('a new Codex session (PRD R107)', () => {
   });
 });
 
+describe('a Codex thread record (PRD R107)', () => {
+  it("reads the instructions a thread was given, and a record of another version or form, or another provider's, as no thread", () => {
+    const delivered = { hash: 'hash-1', compactionId: 'compaction-1' };
+
+    expect(threadOf({ provider: 'codex', providerRecord: threadRecord(delivered) })).toEqual({ instructions: delivered });
+    expect(threadOf({ provider: 'codex', providerRecord: threadRecord(null) })).toEqual({ instructions: null });
+    expect(isThread({ provider: 'acme', providerRecord: threadRecord(null) })).toBe(false);
+    for (const providerRecord of [null, { version: 2, data: { instructions: null } }, { version: 1, data: {} }, { version: 1, data: { instructions: { hash: 7, compactionId: null } } }, { version: 1, data: { codeMode: true } }]) {
+      expect(threadOf({ provider: 'codex', providerRecord })).toBeNull();
+      expect(isThread({ provider: 'codex', providerRecord })).toBe(false);
+    }
+  });
+});
+
 describe("a Codex session's operations (PRD R107)", () => {
   const stored = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'codex', state: 'ended', nativeSessionId: 'thread-1', ...patch }) as Session;
 
   it('offers an app-server thread a resume but no attach, and a codex exec run nothing', () => {
     const provider = codexProvider({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners(), titles: { title: () => null } });
-    const ops = provider.session(stored({ execution: 'app-server' }));
+    const ops = provider.session(stored({ providerRecord: threadRecord(null) }));
 
     expect(ops.attach).toBeUndefined();
     expect(ops.resume).toBeTypeOf('function');
@@ -169,7 +185,7 @@ describe("a Codex session's operations (PRD R107)", () => {
   it("opens and closes an app-server session's Console terminal, a client of the thread, without the session", async () => {
     const terminals = { ensure: vi.fn(async () => {}), end: vi.fn(async () => {}), unended: vi.fn(() => []) };
     const provider = codexProvider({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles: terminals, instructions, runners: runners(), titles: { title: () => null } });
-    const terminal = provider.session(stored({ state: 'idle', execution: 'app-server' })).terminal?.();
+    const terminal = provider.session(stored({ state: 'idle', providerRecord: threadRecord(null) })).terminal?.();
 
     if (terminal?.kind !== 'client') throw new Error(`A thread's Console terminal is a client, not ${JSON.stringify(terminal)}.`);
     await terminal.open();
@@ -187,14 +203,14 @@ describe("a Codex session's session-start hook (PRD R23)", () => {
   const provider = codexProvider({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions: texts, runners: runners(), titles: { title: () => null } });
 
   it('gives an app-server thread its contract and the conversation rules after a compaction or a resume', () => {
-    const thread = stored({ execution: 'app-server' });
+    const thread = stored({ providerRecord: threadRecord(null) });
 
     expect(provider.restore?.(thread, 'compact')).toEqual({ session: thread, text: 'contract of s1\n\nrules of s1' });
     expect(provider.restore?.(thread, 'resume')).toEqual({ session: thread, text: 'contract of s1\n\nrules of s1' });
   });
 
   it('gives a session an earlier server ran with codex exec nothing', () => {
-    const run = stored({ execution: null });
+    const run = stored({ providerRecord: null });
 
     expect(provider.restore?.(run, 'compact')).toBeNull();
     expect(provider.restore?.(run, 'resume')).toBeNull();
@@ -202,7 +218,7 @@ describe("a Codex session's session-start hook (PRD R23)", () => {
 });
 
 describe('stop target (PRD R120)', () => {
-  const session = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'codex', state: 'running', shortId: 'thread-1', execution: 'app-server', released: false, releasing: false, ...patch }) as Session;
+  const session = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'codex', state: 'running', shortId: 'thread-1', providerRecord: threadRecord(null), released: false, releasing: false, ...patch }) as Session;
 
   it('stops an app-server thread, one still starting before Codex gave its thread ID included, and one Switchboard is releasing', () => {
     expect(codexStopTarget(session({}))).toEqual({ sessionId: 's1', provider: 'codex', shortId: 'thread-1' });
@@ -213,7 +229,7 @@ describe('stop target (PRD R120)', () => {
   it('gives no target for an ended or released session, or a session an earlier server ran with codex exec', () => {
     expect(codexStopTarget(session({ state: 'ended' }))).toBeNull();
     expect(codexStopTarget(session({ released: true }))).toBeNull();
-    expect(codexStopTarget(session({ execution: null }))).toBeNull();
-    expect(codexStopTarget(session({ execution: null, state: 'starting', shortId: null }))).toBeNull();
+    expect(codexStopTarget(session({ providerRecord: null }))).toBeNull();
+    expect(codexStopTarget(session({ providerRecord: null, state: 'starting', shortId: null }))).toBeNull();
   });
 });

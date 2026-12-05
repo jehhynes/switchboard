@@ -1,5 +1,6 @@
 import { CODEX_TERMINAL } from './sessions/terminal.js';
 import type { Session, ProviderSessionView } from '@switchboard/core';
+import { threadOf } from './sessions/record.js';
 
 /** The state detail of a `waiting` thread that waits on an approval, which the page's card answers (PRD R107). */
 export const PERMISSION_PROMPT = 'permission-prompt';
@@ -11,8 +12,8 @@ export const NOT_THREAD = 'Switchboard did not run this session as a thread of i
  * Whether a Codex session is a thread of the server's app-server (PRD R107); one an earlier server ran outside it shows in History and takes
  * nothing here.
  */
-export function isThread(session: Session): boolean {
-  return session.execution === 'app-server';
+export function isThread(session: Pick<Session, 'provider' | 'providerRecord'>): boolean {
+  return threadOf(session) !== null;
 }
 
 /**

@@ -74,3 +74,6 @@ export const STUB_PROVIDERS: ProviderDeclarations = [
     },
   ],
 ];
+
+export { heldRecord } from '../../../../claude/src/sessions/record.js';
+export { threadRecord } from '../../../../codex/src/sessions/record.js';

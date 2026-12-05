@@ -26,6 +26,7 @@ import { SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { SERVER_LOG } from '../log/serverLogRoute.js';
+import { heldRecord } from '@switchboard/claude';
 
 /** The needs-you alerts the server shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
@@ -319,7 +320,7 @@ describe('createServerApp', () => {
     app.runtime.flow.send({ type: 'adhoc', prompt: 'p', repoRoot: 'D:/scratch', start: false });
     store.sessions.insertSession({
       id: 's1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
-      question: null, reports: [], retiredIds: [], nativeSessionId: 'n', shortId: 'n', codeMode: true, launchId: 'l',
+      question: null, reports: [], retiredIds: [], nativeSessionId: 'n', shortId: 'n', providerRecord: heldRecord(true), launchId: 'l',
     });
     expect(await routeOf(app, '/report')({ sessionId: 's1', kind: 'stage', stage: '' })).toMatchObject({ status: 400 });
     expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', sessionId: 's1', fact: { type: 'report', report: { kind: 'stage', stage: '' } }, refused: 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.' });

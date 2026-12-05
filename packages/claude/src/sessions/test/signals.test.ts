@@ -7,6 +7,7 @@ import { MESSAGES } from '@switchboard/core';
 import { ClaudeSignals, LIMIT_READ_MS } from '../signals.js';
 import type { ClaudeSignalPorts } from '../signals.js';
 import { projectSlug } from '../transcript.js';
+import { heldRecord } from '../record.js';
 
 const NOW = 1_800_000_000_000;
 const RESET = NOW + 2 * 3_600_000;
@@ -17,7 +18,7 @@ function session(patch: Partial<Session> = {}): Session {
   return {
     id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'running', stateAt: NOW - 1_000,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], codeMode: true, launchId: 'launch-1', ...patch,
+    retiredIds: [], providerRecord: heldRecord(true), launchId: 'launch-1', ...patch,
   };
 }
 
@@ -89,8 +90,8 @@ describe("Claude's signals (PRD R93, R94)", () => {
   });
 
   it("asks for no marker of a session Switchboard does not hold, nor of another provider's session", () => {
-    const unheld = session({ codeMode: false });
-    const other = session({ id: 's2', provider: 'codex', nativeSessionId: 'thread-2', codeMode: false });
+    const unheld = session({ providerRecord: null });
+    const other = session({ id: 's2', provider: 'codex', nativeSessionId: 'thread-2', providerRecord: null });
     const s = signals([unheld, other], { held: { 'native-1': marker('idle'), 'thread-2': marker('idle') } });
 
     s.signals.read();
@@ -133,7 +134,7 @@ describe("Claude's signals (PRD R93, R94)", () => {
       session({ id: 's2', state: 'idle' }),
       session({ id: 's3', state: 'starting' }),
       session({ id: 's4', state: 'ended' }),
-      session({ id: 's5', codeMode: false }),
+      session({ id: 's5', providerRecord: null }),
     ]);
 
     s.holderGone();
@@ -146,7 +147,7 @@ describe("Claude's signals (PRD R93, R94)", () => {
 
   it("reads held sessions from the holder's list and no other, and skips the holder read when every held session has ended", async () => {
     const held = session();
-    const unheld = session({ id: 's2', nativeSessionId: 'native-2', codeMode: false });
+    const unheld = session({ id: 's2', nativeSessionId: 'native-2', providerRecord: null });
     const s = signals([held, unheld]);
 
     expect(await s.signals.observe([held, unheld])).toEqual({

@@ -10,8 +10,10 @@ import { SESSION_RELAUNCHED } from '../../sessions/heldSessions.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import { consoleInputVia } from '../../conversation/test/sessionRouteCalls.js';
+import { heldRecord } from '@switchboard/claude';
+import { threadRecord } from '@switchboard/codex';
 
-const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', provider: 'claude', nativeSessionId: null, shortId: null, codeMode: true, launchId: 'L1', execution: null, state: 'idle', ...patch }) as unknown as Session;
+const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', provider: 'claude', nativeSessionId: null, shortId: null, providerRecord: heldRecord(true), launchId: 'L1', state: 'idle', ...patch }) as unknown as Session;
 /** Why the page has no console for `session`, as its provider says. */
 const noConsole = (session: Session): string | null => sessionViewOf(BUILT_IN_PROVIDERS, session).noConsole;
 
@@ -198,7 +200,7 @@ describe('the page console stream', () => {
     const t = setup();
 
     current = t.pageConsole;
-    t.sessions.set('s1', held({ provider: 'codex', codeMode: false, execution: 'app-server', nativeSessionId: null } as Partial<Session>));
+    t.sessions.set('s1', held({ provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: null }));
 
     const codex = t.stream();
 
@@ -206,14 +208,14 @@ describe('the page console stream', () => {
     expect(codex.events).toEqual([['unavailable', { reason: 'This Codex session has no thread yet, so it has no console.' }]]);
     expect(codex.ended()).toBe(1);
     expect(t.views).toEqual([]);
-    expect(noConsole(held({ provider: 'codex', codeMode: false } as Partial<Session>))).toBe(NOT_THREAD);
+    expect(noConsole(held({ provider: 'codex', providerRecord: null }))).toBe(NOT_THREAD);
     expect(noConsole(held())).toBeNull();
     // A Claude session Switchboard did not hold, such as one an earlier server ran in the background, has none, ended or not.
-    expect(noConsole(held({ codeMode: false, state: 'ended', provider: 'claude', nativeSessionId: 'n1' }))).toBe(NOT_HELD);
-    expect(noConsole(held({ codeMode: false, state: 'idle', provider: 'claude', nativeSessionId: 'n1' }))).toBe(NOT_HELD);
+    expect(noConsole(held({ providerRecord: null, state: 'ended', provider: 'claude', nativeSessionId: 'n1' }))).toBe(NOT_HELD);
+    expect(noConsole(held({ providerRecord: null, state: 'idle', provider: 'claude', nativeSessionId: 'n1' }))).toBe(NOT_HELD);
 
     // A Codex app-server session with a thread has its console: the view starts its Codex terminal.
-    t.sessions.set('s1', held({ provider: 'codex', codeMode: false, execution: 'app-server', nativeSessionId: 'thread-1' } as Partial<Session>));
+    t.sessions.set('s1', held({ provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: 'thread-1' }));
 
     const thread = t.stream();
 
@@ -351,7 +353,7 @@ describe('the page console keys', () => {
     expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'b', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect((await consoleInputVia(t.pageConsole, { ...keys, opId: 'c', scopeGen: 2 })).status).toBe(409);
     expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'd', launch: 'L0' })).toEqual({ status: 409, body: { error: SESSION_RELAUNCHED } });
-    t.sessions.set('s1', held({ provider: 'codex', codeMode: false, execution: 'app-server', nativeSessionId: null } as Partial<Session>));
+    t.sessions.set('s1', held({ provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: null }));
     expect((await consoleInputVia(t.pageConsole, { ...keys, opId: 'e' })).status).toBe(409);
     t.sessions.set('s1', held());
     t.refuseReserve('The session has ended.');

@@ -5,6 +5,7 @@ import { groupOf, holdsSlot, markOf, QUESTION_CARD, waitsOnQuestion } from '../.
 import { sessionViewOf } from '../../providers/provider.js';
 import { PROVIDERS } from '../../providers/test/providers.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
+import { heldRecord, threadRecord } from '../../providers/test/providers.js';
 
 /** Starts the action's session as a Code Mode session held in the terminal holder (PRD R93). */
 function held(h: Harness, action: FlowAction | undefined): string {
@@ -12,7 +13,7 @@ function held(h: Harness, action: FlowAction | undefined): string {
     throw new Error(`Expected a start-session action, got ${JSON.stringify(action)}`);
   }
 
-  h.store.sessions.updateSession(action.sessionId, { codeMode: true });
+  h.store.sessions.updateSession(action.sessionId, { providerRecord: heldRecord(true) });
   h.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: `${action.sessionId}-native`, shortId: `${action.sessionId}-short`, launchId: 'launch-1' });
 
   return action.sessionId;
@@ -88,7 +89,7 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     h.triaged(triage, 'dev:read');
     const start = h.act({ type: 'start', workItemId: 1 })[0] as Extract<FlowAction, { type: 'start-session' }>;
     h.act({ type: 'session-started', sessionId: start.sessionId, nativeSessionId: 'thread-1', shortId: 'thread-1' });
-    expect(h.store.sessions.session(start.sessionId)?.execution).toBe('app-server');
+    expect(h.store.sessions.session(start.sessionId)?.providerRecord).toEqual(threadRecord(null));
 
     h.questionCards.add(start.sessionId);
     h.act({ type: 'state-observed', sessionId: start.sessionId, state: 'idle', detail: null });

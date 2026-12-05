@@ -9,6 +9,7 @@ import { runAction, workAction, workActionRegistry } from '../workActions.js';
 import type { PageActionExtra, WorkActions } from '../workActions.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
+import { heldRecord } from '@switchboard/claude';
 
 describe('pageActions', () => {
   const WINDOWS = 'C:/sb/windows';
@@ -36,7 +37,7 @@ describe('pageActions', () => {
     expect((rowOf(item(2, { status: 'awaiting-approval' }))).actions[0]).toEqual({ id: 'approve', label: 'Approve', action: 'approve', icon: 'check', group: 'main', form: null });
     expect((rowOf(item(3, { status: 'failed' }))).actions.map((one) => one.action)).toContain('retry');
 
-    const running = rowOf(item(4, { status: 'running', sessions: [session({ id: 's4', workItemId: 4, codeMode: true, state: 'running' })] }));
+    const running = rowOf(item(4, { status: 'running', sessions: [session({ id: 's4', workItemId: 4, providerRecord: heldRecord(true), state: 'running' })] }));
     const stop = running.actions.find((one) => one.action === 'stop');
 
     expect(stop?.form).toMatchObject({ action: 'Stop session', question: `Stop the session for ${running.ticket}?`, danger: true, fields: [] });

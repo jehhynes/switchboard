@@ -4,6 +4,7 @@ import type { ResumeLaunch } from '@switchboard/conversation';
 import { HOOKS_REQUIRED } from './codeMode.js';
 import { NOT_HELD } from '../view.js';
 import type { HolderLookup } from '@switchboard/holder';
+import { isHeld } from './record.js';
 
 /** How long `POST /attach` defers a held session's end for its client to connect (architecture.md § Code Mode sessions). */
 export const ATTACH_RESERVATION_MS = 15_000;
@@ -72,7 +73,7 @@ export class HeldResume {
       return { refused: `No session ${sessionId}.`, status: 404 };
     }
 
-    if (first.codeMode !== true) {
+    if (!isHeld(first)) {
       return { refused: NOT_HELD, status: 409 };
     }
 
@@ -179,7 +180,7 @@ export class HeldResume {
   revive(sessionId: string): void {
     const session = this.ports.session(sessionId);
 
-    if (session?.codeMode === true && session.state === 'ended' && session.launchId != null && !this.ports.lanes.isResuming(sessionId)) {
+    if (session !== null && isHeld(session) && session.state === 'ended' && session.launchId != null && !this.ports.lanes.isResuming(sessionId)) {
       this.ports.log(`session ${sessionId} is live in the terminal holder under launch ${session.launchId}; holding it again`);
       this.ports.guard(sessionId, null);
       this.ports.send({ type: 'resumed', sessionId, launchId: session.launchId });

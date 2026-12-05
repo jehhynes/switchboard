@@ -13,6 +13,8 @@ import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { approvalOf, item, NOW, pool, session, snapshot, triage, workState } from '../../test/viewFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
+import { heldRecord } from '@switchboard/claude';
+import { threadRecord } from '@switchboard/codex';
 
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.switchboard\\windows';
@@ -160,7 +162,7 @@ describe('readModel', () => {
   });
 
   it('marks a permission prompt, says what answers it on line 3 without the state, and has no main action, since the terminal answers it (PRD R70)', () => {
-    const permission = row(item(7, { status: 'running', sessions: [session({ codeMode: true, withoutCodeMode: true, state: 'waiting', stateDetail: PERMISSION_PROMPT })], state: workState('checking refunds', NOW - 60_000) }));
+    const permission = row(item(7, { status: 'running', sessions: [session({ providerRecord: heldRecord(false), state: 'waiting', stateDetail: PERMISSION_PROMPT })], state: workState('checking refunds', NOW - 60_000) }));
 
     expect(permission).toMatchObject({
       mark: { kind: 'permission', glyph: '\u{eb53}', title: 'Approve a permission' },
@@ -171,11 +173,11 @@ describe('readModel', () => {
   });
 
   it('marks a held turn that ended on an unanswered question card Answer a question in Blocked on you, without the state or a main control (PRD R103)', () => {
-    const card = row(item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, codeMode: true })], state: workState('checking refunds', NOW - 60_000) }));
+    const card = row(item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, providerRecord: heldRecord(true) })], state: workState('checking refunds', NOW - 60_000) }));
 
     expect(card).toMatchObject({ mark: { kind: 'question', title: 'Answer a question' }, stripe: 'warning', details: [{ text: 'Answer a question', title: null, tone: null }] });
     expect(card.main).toBeNull();
-    expect(readModel(snapshot([item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, codeMode: true })] })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)?.key).toBe('blocked');
+    expect(readModel(snapshot([item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, providerRecord: heldRecord(true) })] })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)?.key).toBe('blocked');
   });
 
   it('says why an unstarted work item waits when nothing is newer than the earlier work item (PRD R80)', () => {
@@ -316,7 +318,7 @@ describe('readModel', () => {
     const waiting = row(
       item(7, {
         worktree,
-        sessions: [session({ codeMode: true, state: 'waiting' })],
+        sessions: [session({ providerRecord: heldRecord(true), state: 'waiting' })],
         links: [{ id: 1, ticketId: 7, label: 'PR', target: 'https://github.com/o/r/pull/19002', reportedAt: NOW, mentioned: false }],
       }),
     );
@@ -474,9 +476,9 @@ describe('readModel', () => {
             approval: approvalOf(10, { prompt: '/release-case #4521', summary: 'post the reply', draft: 'D:/drafts/reply.md' }),
             sessions: [cliResumed({ state: 'ended', cwd: 'D:/git/support' })],
           }),
-          item(13, { status: 'running', readyAt: NOW - 5 * 3_600_000, orderAt: NOW - 6 * 3_600_000, state: workState('posting', NOW - 60_000), sessions: [session({ cwd: 'D:/git/widgets', codeMode: true })] }),
+          item(13, { status: 'running', readyAt: NOW - 5 * 3_600_000, orderAt: NOW - 6 * 3_600_000, state: workState('posting', NOW - 60_000), sessions: [session({ cwd: 'D:/git/widgets', providerRecord: heldRecord(true) })] }),
           item(14, { status: 'failed', error: 'Setup ended without a worktree.', statusAt: NOW - 600_000 }),
-          item(15, { sessions: [session({ id: 'cm15', workItemId: 15, codeMode: true, state: 'waiting', nativeSessionId: 'eeee5555-native', shortId: 'eeee5555', cwd: 'D:/git/widgets' })] }),
+          item(15, { sessions: [session({ id: 'cm15', workItemId: 15, providerRecord: heldRecord(true), state: 'waiting', nativeSessionId: 'eeee5555-native', shortId: 'eeee5555', cwd: 'D:/git/widgets' })] }),
           // Done rows carry their date band; 12:00 UTC less a minute is the same local day in any zone within ±11 hours.
           item(11, { status: 'done', doneAt: NOW - 60_000 }),
           item(12, { status: 'done', doneAt: NOW - 30 * 86_400_000 }),
@@ -500,7 +502,7 @@ describe('readModel', () => {
 
 describe('readModel held sessions (PRD R94)', () => {
   const entry = (patch: Partial<HeldSession> = {}): HeldSession => ({ session: 's1', label: 'dev · gh 107 aaaa1111-native', workItemId: 7, key: 'gh 107', nativeSessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', state: 'idle', idleSince: NOW - 125 * 60_000, memoryBytes: 300 * 1024 * 1024, clients: 1, exitedAt: null, exitCode: null, orphan: false, ...patch });
-  const owner = item(7, { sessions: [session({ codeMode: true, state: 'idle' })] });
+  const owner = item(7, { sessions: [session({ providerRecord: heldRecord(true), state: 'idle' })] });
   const base = windowOf(owner, W)!.name;
 
   it('lists each held session with its columns, its work item by key and title, and the attach terminal of a session the store has', () => {
@@ -539,16 +541,16 @@ describe('readModel held sessions (PRD R94)', () => {
   });
 
   it("keeps an older held session's terminal name after a newer session starts in another folder", () => {
-    const setup = session({ codeMode: true, state: 'idle', releasing: true });
+    const setup = session({ providerRecord: heldRecord(true), state: 'idle', releasing: true });
     const before = readModel(snapshot([item(7, { sessions: [setup] })], { held: [entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS).held?.[0]?.terminal?.name;
-    const after = readModel(snapshot([item(7, { worktree, sessions: [setup, session({ id: 's2', codeMode: true, cwd: worktree.path })] })], { held: [entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS).held?.[0]?.terminal?.name;
+    const after = readModel(snapshot([item(7, { worktree, sessions: [setup, session({ id: 's2', providerRecord: heldRecord(true), cwd: worktree.path })] })], { held: [entry()] }), NOW, W, LINK_KINDS, WORK_ACTIONS).held?.[0]?.terminal?.name;
 
     expect(after).toBe(before);
     expect(after).toBe(`${base}-s1`);
   });
 
   it("gives a Codex app-server session's terminal no attach command, which takes only Code Mode sessions", () => {
-    const codex = item(7, { sessions: [session({ provider: 'codex', execution: 'app-server', nativeSessionId: 'thread-1', state: 'idle' })] });
+    const codex = item(7, { sessions: [session({ provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: 'thread-1', state: 'idle' })] });
 
     expect(readModel(snapshot([codex], { held: [entry({ nativeSessionId: 'thread-1' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS).held?.[0]).toMatchObject({ session: 's1', orphan: false, terminal: null });
   });
@@ -566,10 +568,10 @@ describe('CONTROL_GLYPHS', () => {
 describe('a row waiting on a usage limit (architecture.md § Rate limits)', () => {
   it('stays In progress on the agent\'s turn, with the Rate limited mark and when it resumes on line 3', () => {
     const resetsAt = NOW + 3_600_000;
-    const limited = row(item(1, { status: 'running', state: workState('2/5 finding defects', NOW), sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: 'five_hour', resetsAt, exact: true, cli: true, message: 'limit', since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: resetsAt + 180_000 } })] }));
+    const limited = row(item(1, { status: 'running', state: workState('2/5 finding defects', NOW), sessions: [session({ providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: 'five_hour', resetsAt, exact: true, cli: true, message: 'limit', since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: resetsAt + 180_000 } })] }));
 
     expect(limited).toMatchObject({ mark: { kind: 'limited', glyph: '\u{f700}', title: 'Usage limit' }, stripe: null });
     expect(limited.details[0]?.text).toMatch(/^Usage limit · resumes \d{1,2}:\d{2} [AP]M$/);
-    expect(readModel(snapshot([item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 300_000 } })] })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)?.key).toBe('progress');
+    expect(readModel(snapshot([item(1, { status: 'running', sessions: [session({ providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 300_000 } })] })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)?.key).toBe('progress');
   });
 });

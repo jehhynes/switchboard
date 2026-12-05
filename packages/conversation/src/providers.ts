@@ -67,8 +67,8 @@ export interface ProviderPorts<Holder> {
     latest(session: Session): boolean;
     /** Whether the session is its work item's latest and the work item is not done, so a client outside Switchboard may continue it. */
     revivable(session: Session): boolean;
-    /** Stores the native IDs and the delivered instructions a running session gave; nothing for a deleted session. */
-    update(id: string, fields: Partial<Pick<Session, 'nativeSessionId' | 'shortId' | 'instructionsHash' | 'instructionsCompactionId'>>): void;
+    /** Stores the native IDs a running session gave and the provider's own record of it; nothing for a deleted session. */
+    update(id: string, fields: Partial<Pick<Session, 'nativeSessionId' | 'shortId' | 'providerRecord'>>): void;
   };
   /** The work item's key, `<source> <source key>`, which the holder lists with a terminal; null for a work item that is gone. */
   workItemKey(workItemId: number): string | null;

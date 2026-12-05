@@ -4,6 +4,7 @@ import type { FlowEvent, LimitReading, ObservedSession, Observations, RepeatedLo
 import { markerPass } from '../hooks/install.js';
 import { readTranscriptLimit } from '../usage/limit.js';
 import { findTranscript } from './transcript.js';
+import { isHeld } from './record.js';
 
 /** How long after a turn end each marker read still reads the transcript for a limit written after the turn's Stop (mechanics M100). */
 export const LIMIT_READ_MS = 120_000;
@@ -54,7 +55,7 @@ export class ClaudeSignals {
 
   #read(): void {
     const started = this.ports.started().filter(claude);
-    const markers = this.ports.held.markers(started.filter((session) => session.codeMode === true));
+    const markers = this.ports.held.markers(started.filter(isHeld));
 
     // A new marker from an ended session can mean a client outside Switchboard resumed it; only the roster can revive it.
     const changed = started.filter((session) => {
@@ -74,7 +75,7 @@ export class ClaudeSignals {
     }
 
     // Only a held session's transcript is read: one an earlier server did not hold takes nothing from the flow.
-    for (const session of this.ports.active().filter((one) => claude(one) && one.codeMode === true)) {
+    for (const session of this.ports.active().filter((one) => claude(one) && isHeld(one))) {
       const observed = session.nativeSessionId === null ? null : (markers.get(session.nativeSessionId)?.observed ?? null);
 
       // A turn that ended waiting on a question card's answer reads idle from its marker until its next turn (PRD R103).
@@ -102,7 +103,7 @@ export class ClaudeSignals {
    * attached to it last typed a key.
    */
   async observe(sessions: Session[]): Promise<Observations> {
-    const held = sessions.filter((session) => session.codeMode === true);
+    const held = sessions.filter(isHeld);
     // Only a resume through the holder revives an ended held session, so ended ones need no holder read.
     const holderRead = held.some((session) => session.state !== 'ended');
     const read = await observeRunners([{ name: 'Code Mode', runner: this.ports.held, sessions: holderRead ? held : [] }], this.ports.repeated);
@@ -192,7 +193,7 @@ export class ClaudeSignals {
    */
   #holderGone(): void {
     for (const session of this.ports.active()) {
-      if (session.codeMode === true && session.state !== 'starting') {
+      if (isHeld(session) && session.state !== 'starting') {
         this.ports.log(`session ${session.id} ended: the terminal holder stopped`);
         this.ports.send({ type: 'session-ended', sessionId: session.id, cause: MESSAGES.holderStopped });
       }

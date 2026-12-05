@@ -4,9 +4,10 @@ import type { Session } from '@switchboard/core';
 import { HolderError } from '@switchboard/holder';
 import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
 import { CodexTerminals, NO_FIRST_TURN, controlSocket, noCodexTerminal } from '../console.js';
+import { threadRecord } from '../record.js';
 
 const codex = (patch: Partial<Session> = {}): Session =>
-  ({ id: 's1', workItemId: 1, kind: 'task', execution: 'app-server', codeMode: false, nativeSessionId: 'thread-1', launchId: 'L1', state: 'idle', released: false, releasing: false, cwd: 'D:/git/widgets', ...patch }) as unknown as Session;
+  ({ id: 's1', workItemId: 1, kind: 'task', provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: 'thread-1', launchId: 'L1', state: 'idle', released: false, releasing: false, cwd: 'D:/git/widgets', ...patch }) as unknown as Session;
 
 const entry = (session: string, exited = false): SessionEntry =>
   ({ session, label: 'l', pid: 7, cwd: 'D:/git/widgets', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? 1 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null, owner: null, starting: false }) as SessionEntry;
@@ -125,7 +126,7 @@ describe('Codex terminals in the holder', () => {
 
     t.sessions.set('s1', codex({ nativeSessionId: null }));
     await expect(t.terminals.ensure('s1')).rejects.toThrow('This session has no Codex thread.');
-    t.sessions.set('s1', codex({ execution: null, codeMode: true }));
+    t.sessions.set('s1', codex({ providerRecord: null }));
     await expect(t.terminals.ensure('s1')).rejects.toThrow('This session has no Codex thread.');
     t.sessions.set('s1', codex({ state: 'ended' }));
     await expect(t.terminals.ensure('s1')).rejects.toThrow('The session has ended. Resume it to send a message.');

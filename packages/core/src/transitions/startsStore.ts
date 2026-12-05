@@ -227,7 +227,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     question: null,
     reports,
     retiredIds: [],
-    ...launch.fields,
+    providerRecord: launch.providerRecord ?? null,
     launchId: launch.launchId ?? null,
     promptless: interactive && prompt === '',
   });

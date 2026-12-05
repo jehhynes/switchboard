@@ -12,6 +12,7 @@ import { readSnapshot, SNAPSHOT_SCROLLBACK } from '../terminal/screen.js';
 import { SessionCommands } from '../transcript/commands.js';
 import { TranscriptContext, transcriptDetails } from '../transcript/context.js';
 import { SessionConversation } from './conversation.js';
+import { isHeld } from '../sessions/record.js';
 
 const SCREEN_AFTER_MS = 5_000;
 const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
@@ -101,7 +102,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   constructor(private readonly deps: ClaudeConversationDeps, private readonly changed: ConversationChanged) {
     this.#ansiTheme = ansiTheme(deps.claudeConfig);
   }
-  supports(session: Session): boolean { return session.codeMode === true; }
+  supports(session: Session): boolean { return isHeld(session); }
   /** A dictated message's text escaped as the input box takes it, so its first character is never read as a command. */
   pasteText(text: string): string { return pasteText(text); }
   /** Claude Code's input box takes messages pasted together as one text. */

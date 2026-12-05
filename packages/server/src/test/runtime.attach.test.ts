@@ -30,6 +30,7 @@ import { questionIndex } from '../conversation/questions.js';
 import { T0, home, config, fail, deferred, FakeCodex, setup, fakeRunner, attach as attachTo } from './runtimeFixtures.js';
 import { busyWith, until } from './helpers.js';
 import { Paused } from '../activity.js';
+import { heldRecord } from '@switchboard/claude';
 
 describe('Code Mode sessions (PRD R93-R95)', () => {
   describe('attach (PRD R95)', () => {
@@ -66,7 +67,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       context.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
-      context.store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1' });
+      context.store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1' });
 
       return { ...context, clock, entries, kills };
     }
@@ -110,7 +111,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const { runtime, store } = await attaching(resumer());
 
       expect(await attachTo({ runtime, store }, 'nope')).toEqual({ refused: 'No session nope.', status: 404 });
-      store.sessions.updateSession('s1', { codeMode: false });
+      store.sessions.updateSession('s1', { providerRecord: null });
       expect(await attachTo({ runtime, store }, 's1')).toEqual({ refused: 'Session s1-short is not held in the terminal holder.', status: 409 });
       runtime.stop();
     });
@@ -120,7 +121,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
       await activity.settled();
-      store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1' });
+      store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1' });
       mkdirSync(join(home, '.switchboard'), { recursive: true });
       writeFileSync(recordPath(join(home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
@@ -238,7 +239,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       endIt(context);
       context.runtime.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
-      context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-s2' });
+      context.store.sessions.updateSession('s2', { providerRecord: heldRecord(true), launchId: 'launch-s2' });
       context.entries.push(held('s2'));
       codeMode.observe = async (sessions) => {
         const live = sessions.filter((session) => context.entries.some((entry) => entry.session === session.id && entry.exitedAt === null));
@@ -346,7 +347,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       endIt(context);
       context.runtime.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
-      context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-s2' });
+      context.store.sessions.updateSession('s2', { providerRecord: heldRecord(true), launchId: 'launch-s2' });
       context.entries.push(held('s2'));
       codeMode.observe = async (sessions) => ({
         sessions: sessions.filter((session) => context.entries.some((entry) => entry.session === session.id && entry.exitedAt === null)).map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })),
@@ -406,7 +407,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       context.store.sessions.updateSession('s1', { launchId: 'launch-stored' });
       context.runtime.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
-      context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-s2' });
+      context.store.sessions.updateSession('s2', { providerRecord: heldRecord(true), launchId: 'launch-s2' });
       context.entries.splice(0, 1, held('s1'), held('s2'));
       await context.runtime.roster.read();
 
@@ -741,7 +742,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
           context.runtime.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
           await context.activity.settled();
-          context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-2' });
+          context.store.sessions.updateSession('s2', { providerRecord: heldRecord(true), launchId: 'launch-2' });
           context.entries.splice(0, 1, held('s1'), held('s2'), held('o1'));
           codeMode.stop = async (target) => {
             order.push(`stop ${target.sessionId}`);

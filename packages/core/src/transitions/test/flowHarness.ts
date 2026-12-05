@@ -152,7 +152,7 @@ export class Harness {
 
   /** Makes a started Claude session one Switchboard does not hold in its terminal holder, as an earlier server ran it. */
   legacy(sessionId: string): string {
-    this.store.sessions.updateSession(sessionId, { codeMode: false, withoutCodeMode: false, launchId: null });
+    this.store.sessions.updateSession(sessionId, { providerRecord: null, launchId: null });
 
     return sessionId;
   }

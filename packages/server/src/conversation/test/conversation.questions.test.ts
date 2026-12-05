@@ -23,6 +23,7 @@ import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { stored, FakeHeld, settled, setupSend } from './conversationFixtures.js';
 import { cardDismissVia, cardDraftVia, sendVia } from './sessionRouteCalls.js';
+import { threadRecord } from '@switchboard/codex';
 
 describe('ConversationService send', { timeout: 20_000 }, () => {
   describe('question cards (PRD R103)', () => {
@@ -102,7 +103,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       // An ended Code Mode session is read-only until Resume; an ended app-server thread takes a message, which resumes it.
       store.sessions.updateSession('s2', { state: 'ended' });
       expect(service.waitingQuestions(running)).toBe(0);
-      store.sessions.updateSession('s2', { codeMode: false, execution: 'app-server', provider: 'codex' });
+      store.sessions.updateSession('s2', { providerRecord: threadRecord(null), provider: 'codex' });
       expect(service.waitingQuestions(running)).toBe(2);
     });
 

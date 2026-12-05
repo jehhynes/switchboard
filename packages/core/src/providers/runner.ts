@@ -65,7 +65,7 @@ export interface SessionRunner {
    * confirm the spawn, which may have run.
    */
   resumeHeld?(
-    session: Pick<Session, 'id' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'withoutCodeMode'>,
+    session: Pick<Session, 'id' | 'provider' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'providerRecord'>,
     permissionMode: PermissionMode,
     model: string | null,
     label: string,

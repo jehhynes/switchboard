@@ -227,19 +227,8 @@ export interface Session {
   reports: string[];
   /** Native IDs a held process left, as after `/clear` in its terminal; they no longer change the session (PRD R93). */
   retiredIds: string[];
-  /**
-   * Held in the terminal holder, in Claude Code's Code Mode as `sessions.codeMode` said at its start, unless `withoutCodeMode`; its resumes keep it
-   * (PRD R93, R95). Absent reads as false.
-   */
-  codeMode?: boolean;
-  /** A held session that runs without Code Mode, as `sessions.codeMode` said at its start; its resumes keep it (PRD R93, mechanics M148). Absent reads as false. */
-  withoutCodeMode?: boolean;
-  /** Codex app-server; null or absent for a session an earlier server ran outside it. */
-  execution?: 'app-server' | null;
-  /** Hash of the complete developer instructions delivered to a Codex app-server thread. */
-  instructionsHash?: string | null;
-  /** Last native compaction followed by delivery of the developer instructions. */
-  instructionsCompactionId?: string | null;
+  /** How its provider runs it, in the provider's own versioned form, which only that provider reads (PRD R93). Absent reads as none. */
+  providerRecord?: ProviderRecord | null;
   /** The launch of a Code Mode session's current process, passed as `SWITCHBOARD_LAUNCH`; only markers of this launch count (PRD R93). */
   launchId?: string | null;
   /** The process tree the holder last listed for a Code Mode session, pids with creation times; the resume guard checks it (PRD R95). */
@@ -250,11 +239,11 @@ export interface Session {
   rateLimit?: SessionLimit | null;
 }
 
-/**
- * The fields of a session only its provider reads and writes: how it runs the session (PRD R93, R107). The flow stores them as the provider gives
- * them at the start and never tests them.
- */
-export type ProviderFields = Pick<Session, 'codeMode' | 'withoutCodeMode' | 'execution'>;
+/** A session's record that only its provider writes and reads, such as the launch options it keeps across resumes; `version` says which form `data` has. */
+export interface ProviderRecord {
+  version: number;
+  data: unknown;
+}
 
 /**
  * What a runner read about a limit a turn stopped at (mechanics M100): `usage` is a usage limit with a reset time, `throttle` a temporary refusal.

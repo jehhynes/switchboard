@@ -13,6 +13,7 @@ import { readMarkers } from '../hooks/install.js';
 import { claudeNotFound, failureOf } from '../exec.js';
 import { conversationRules } from './conversationRules.js';
 import { START_PROMPT } from '../view.js';
+import { heldOf } from './record.js';
 
 /** The line Claude prints under its banner when Code Mode is on, the start's positive evidence (mechanics M63). */
 export const CODE_MODE_ON = 'Code Mode (experimental) is on';
@@ -350,7 +351,7 @@ export class CodeModeRunner implements SessionRunner {
 
     const nativeSessionId = action.nativeSessionId ?? this.newId();
     const launchId = action.launchId ?? this.newId();
-    const codeMode = action.fields?.withoutCodeMode !== true;
+    const codeMode = heldOf(action)?.codeMode !== false;
     const args = codeModeStartArgs(action, nativeSessionId, codeMode);
     const owner = this.owner(action.sessionId, action.workItemId, nativeSessionId);
     const spawned = await this.spawn(owner, `${action.name} ${nativeSessionId}`, args, action.cwd, launchId, artifactsDir(action.cwd, action.workItemId), codeMode);
@@ -371,12 +372,12 @@ export class CodeModeRunner implements SessionRunner {
   /**
    * Resumes an ended session in the holder with a new launch; the session keeps the mode, model and permission mode it started with. A session
    * started with no prompt that ended before its first message has no transcript, which `claude --resume` refuses, so with `fresh`, its contract
-   * and name, it starts again under its session ID with no prompt (mechanics M87). One that ran without Code Mode (`withoutCodeMode`) resumes
+   * and name, it starts again under its session ID with no prompt (mechanics M87). One whose record says it ran without Code Mode resumes
    * without it (mechanics M148). A spawn whose answer was lost resumes
    * `unconfirmed`, since the process may run; the next roster read finds it or ends the session.
    */
   async resumeHeld(
-    session: Pick<Session, 'id' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'withoutCodeMode'>,
+    session: Pick<Session, 'id' | 'provider' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'providerRecord'>,
     permissionMode: PermissionMode,
     model: string | null,
     label: string,
@@ -390,7 +391,7 @@ export class CodeModeRunner implements SessionRunner {
     const launchId = launch ?? this.newId();
     const artifacts = artifactsDir(session.cwd, session.workItemId);
     const again = fresh !== undefined && this.deps.transcriptExists?.(session.cwd, session.nativeSessionId) === false;
-    const codeMode = session.withoutCodeMode !== true;
+    const codeMode = heldOf(session)?.codeMode !== false;
     const args = again
       ? codeModeStartArgs({ permissionMode, name: fresh.name, model, contract: fresh.contract, prompt: '', cwd: session.cwd, workItemId: session.workItemId }, session.nativeSessionId, codeMode)
       : codeModeResumeArgs(session.nativeSessionId, permissionMode, model, artifacts, codeMode);
@@ -591,7 +592,7 @@ export class CodeModeRunner implements SessionRunner {
         identities.push({ sessionId: session.id, nativeSessionId: moved.sessionId, shortId: moved.sessionId.slice(0, 8), ...(heldState(moved, session.promptless === true) ?? { state: 'running', detail: null }) });
       }
 
-      if (marker !== undefined && session.stateDetail === START_PROMPT && session.withoutCodeMode !== true) {
+      if (marker !== undefined && session.stateDetail === START_PROMPT && heldOf(session)?.codeMode !== false) {
         const screen = await found.holder.screen(session.id).catch(() => null);
         const evidence = screen === null ? null : codeModeEvidence(screen.head);
 
@@ -781,7 +782,7 @@ export class CodeModeRunner implements SessionRunner {
         }
 
         // The banner came long before a restarted server looks, so a marker without the evidence fails at once.
-        const verdict = await this.verdict(found.holder, session.id, { nativeSessionId: session.nativeSessionId, launchId: session.launchId }, session.startedAt, session.startedAt - POLL_MS, session.withoutCodeMode !== true);
+        const verdict = await this.verdict(found.holder, session.id, { nativeSessionId: session.nativeSessionId, launchId: session.launchId }, session.startedAt, session.startedAt - POLL_MS, heldOf(session)?.codeMode !== false);
 
         if (verdict !== null && 'unread' in verdict) {
           return { sessionId: session.id, pending: verdict.unread };

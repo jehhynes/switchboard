@@ -18,6 +18,7 @@ import { commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sess
 import { migrated } from '../../test/migrated.js';
 import { claudeService } from '../../test/claudeService.js';
 import type { ClaudeServiceDeps } from '../../test/claudeService.js';
+import { heldRecord } from '@switchboard/claude';
 
 describe('standalone sessions on the page (architecture.md § Window scope)', () => {
   function setup() {
@@ -52,7 +53,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     const standalone = (sessionId: string, status = 'running') => {
       const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: sessionId, ref: `#${sessionId}`, sourceId: null, title: 'New session', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' });
       const workItem = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status, createdAt: NOW, interactive: true } as never);
-      const one = session({ id: sessionId, workItemId: workItem.id, cwd: 'D:/w12', codeMode: true, nativeSessionId: `n-${sessionId}`, state: 'idle' });
+      const one = session({ id: sessionId, workItemId: workItem.id, cwd: 'D:/w12', providerRecord: heldRecord(true), nativeSessionId: `n-${sessionId}`, state: 'idle' });
 
       store.sessions.insertSession(one as StoredSession);
       standaloneItems.push(item(workItem.id, { ticketId: ticket.id, status: status as WorkItemView['status'], ticket: { ...view.current.ticket, ...ticket }, worktree: null, focus: null, sessions: [one] }));
@@ -535,7 +536,7 @@ describe('ConversationService', () => {
   it("reads and offers nothing of a Claude session Switchboard does not hold, which keeps only what History stored (PRD R93)", async () => {
     const { service, transcript, reply, open, store } = setup();
 
-    store.sessions.updateSession('s2', { codeMode: false, state: 'ended', endedAt: NOW });
+    store.sessions.updateSession('s2', { providerRecord: null, state: 'ended', endedAt: NOW });
     transcript('D:/w12', 'n2', [reply('a1', 'Hi.')]);
     const { key, frames } = open(2);
     const body = { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' };
@@ -608,36 +609,36 @@ it("sends a window its session's context size from the transcript, again only wh
 
 describe('sessionView', () => {
   it('marks a running session whose turn ended with background tasks as in no turn, and no other', () => {
-    expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: BACKGROUND_DETAIL }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'running', stateDetail: BACKGROUND_DETAIL })), true, true)).toMatchObject({ state: 'running', background: { agents: 0, shells: 0, other: 0 } });
-    expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'running', stateDetail: null })), true, true)).toMatchObject({ state: 'running', background: null });
-    expect(sessionView(session({ codeMode: true, state: 'idle', stateDetail: BACKGROUND_DETAIL }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'idle', stateDetail: BACKGROUND_DETAIL })), true, true)).toMatchObject({ state: 'idle', background: null });
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'running', stateDetail: BACKGROUND_DETAIL }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'running', stateDetail: BACKGROUND_DETAIL })), true, true)).toMatchObject({ state: 'running', background: { agents: 0, shells: 0, other: 0 } });
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'running', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'running', stateDetail: null })), true, true)).toMatchObject({ state: 'running', background: null });
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'idle', stateDetail: BACKGROUND_DETAIL }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'idle', stateDetail: BACKGROUND_DETAIL })), true, true)).toMatchObject({ state: 'idle', background: null });
   });
 
   it('names what the view can do with each kind of session', () => {
-    expect(sessionView(session({ codeMode: true, state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'ended' })), true, true)).toMatchObject({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' });
-    expect(sessionView(session({ codeMode: true, state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'idle' })), true, false)).toMatchObject({ conversation: 'read-only', reason: 'Switchboard cannot track this session while Install hooks is off.' });
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'ended' })), true, true)).toMatchObject({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' });
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'idle' })), true, false)).toMatchObject({ conversation: 'read-only', reason: 'Switchboard cannot track this session while Install hooks is off.' });
     expect(sessionView(session({ state: 'waiting', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'waiting', stateDetail: null })), false, true)).toMatchObject({ waitingFor: 'question', conversation: 'none', current: false });
-    expect(sessionView(session({ codeMode: true, state: 'failed' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'failed' })), true, true)).toMatchObject({ state: 'idle', conversation: 'full' });
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'failed' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'failed' })), true, true)).toMatchObject({ state: 'idle', conversation: 'full' });
     // A session Switchboard did not hold has no conversation and cannot be resumed, ended or not.
     expect(sessionView(session({ state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'ended' })), true, true)).toMatchObject({ conversation: 'none' });
     expect(sessionView(session({ state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'idle' })), true, true)).toMatchObject({ conversation: 'none' });
   });
 
   it('counts the background work a turn left running, from the state detail of its Stop (mechanics M124)', () => {
-    expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: backgroundDetail({ agents: 2, shells: 1, other: 0 }) }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'running', stateDetail: backgroundDetail({ agents: 2, shells: 1, other: 0 }) })), true, true).background).toEqual({ agents: 2, shells: 1, other: 0 });
-    expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'running', stateDetail: null })), true, true).background).toBeNull();
-    expect(sessionView(session({ codeMode: true, state: 'idle', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'idle', stateDetail: null })), true, true).background).toBeNull();
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'running', stateDetail: backgroundDetail({ agents: 2, shells: 1, other: 0 }) }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'running', stateDetail: backgroundDetail({ agents: 2, shells: 1, other: 0 }) })), true, true).background).toEqual({ agents: 2, shells: 1, other: 0 });
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'running', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'running', stateDetail: null })), true, true).background).toBeNull();
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'idle', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'idle', stateDetail: null })), true, true).background).toBeNull();
   });
 
   it('carries when a held session waiting on its limit resumes: the reset Claude Code waits for, else the next attempt (architecture.md § Rate limits)', () => {
     const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: NOW + 3_600_000, exact: true, cli: true, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 3_780_000 };
 
-    expect(sessionView(session({ codeMode: true, state: 'failed', rateLimit: limit }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'failed', rateLimit: limit })), true, true).limit).toEqual({ until: NOW + 3_600_000, retry: false });
-    expect(sessionView(session({ codeMode: true, state: 'failed', rateLimit: { ...limit, attempts: 1 } }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'failed', rateLimit: { ...limit, attempts: 1 } })), true, true).limit).toEqual({ until: NOW + 3_780_000, retry: true });
-    expect(sessionView(session({ codeMode: true, state: 'running', rateLimit: limit }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'running', rateLimit: limit })), true, true).limit).toBeNull();
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'failed', rateLimit: limit }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'failed', rateLimit: limit })), true, true).limit).toEqual({ until: NOW + 3_600_000, retry: false });
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, attempts: 1 } }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, attempts: 1 } })), true, true).limit).toEqual({ until: NOW + 3_780_000, retry: true });
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'running', rateLimit: limit }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'running', rateLimit: limit })), true, true).limit).toBeNull();
     expect(sessionView(session({ state: 'failed', rateLimit: limit }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'failed', rateLimit: limit })), true, true).limit).toBeNull();
     // A provider's throttle is told apart from a usage limit, so the page names it Rate limited.
-    expect(sessionView(session({ codeMode: true, state: 'failed', rateLimit: { ...limit, kind: 'throttle' } }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'failed', rateLimit: { ...limit, kind: 'throttle' } })), true, true).limit).toEqual({ until: NOW + 3_600_000, retry: false, throttle: true });
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, kind: 'throttle' } }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, kind: 'throttle' } })), true, true).limit).toEqual({ until: NOW + 3_600_000, retry: false, throttle: true });
   });
 });
 
@@ -663,7 +664,7 @@ describe('the Claude conversation poll (mechanics M165)', () => {
     const workItem = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
 
     for (let n = 1; n <= 6; n++) {
-      store.sessions.insertSession(session({ id: `b${n}`, workItemId: workItem.id, cwd: 'D:/w12', codeMode: true, nativeSessionId: `n-b${n}`, state: 'running', startedAt: NOW + n }) as StoredSession);
+      store.sessions.insertSession(session({ id: `b${n}`, workItemId: workItem.id, cwd: 'D:/w12', providerRecord: heldRecord(true), nativeSessionId: `n-b${n}`, state: 'running', startedAt: NOW + n }) as StoredSession);
     }
 
     return { service, waiting, asked, most: () => most };

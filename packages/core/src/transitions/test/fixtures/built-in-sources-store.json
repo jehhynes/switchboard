@@ -324,11 +324,12 @@
                 "task"
               ],
               "retiredIds": [],
-              "codeMode": true,
-              "withoutCodeMode": true,
-              "execution": null,
-              "instructionsHash": null,
-              "instructionsCompactionId": null,
+              "providerRecord": {
+                "version": 1,
+                "data": {
+                  "codeMode": false
+                }
+              },
               "launchId": "uuid-2",
               "lastTree": null,
               "promptless": false,
@@ -485,11 +486,12 @@
                 "task"
               ],
               "retiredIds": [],
-              "codeMode": true,
-              "withoutCodeMode": true,
-              "execution": null,
-              "instructionsHash": null,
-              "instructionsCompactionId": null,
+              "providerRecord": {
+                "version": 1,
+                "data": {
+                  "codeMode": false
+                }
+              },
               "launchId": "uuid-4",
               "lastTree": null,
               "promptless": false,
@@ -849,11 +851,12 @@
                 "question"
               ],
               "retiredIds": [],
-              "codeMode": false,
-              "withoutCodeMode": false,
-              "execution": "app-server",
-              "instructionsHash": null,
-              "instructionsCompactionId": null,
+              "providerRecord": {
+                "version": 1,
+                "data": {
+                  "instructions": null
+                }
+              },
               "launchId": "uuid-5",
               "lastTree": null,
               "promptless": true,

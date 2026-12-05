@@ -3,12 +3,13 @@ import { NOT_LATEST, SESSION_ENDED } from '@switchboard/core';
 import type { FlowEvent, Session } from '@switchboard/core';
 import { ThreadResume } from '../threadResume.js';
 import type { ThreadResumePorts } from '../threadResume.js';
+import { threadRecord } from '../../sessions/record.js';
 
 function session(patch: Partial<Session> = {}): Session {
   return {
     id: 's1', workItemId: 1, kind: 'task', provider: 'codex', nativeSessionId: 'thread-1', shortId: 'thread-1', cwd: 'D:/work', state: 'ended', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: 5, released: true, releasing: false, question: null, reports: [],
-    retiredIds: [], execution: 'app-server', launchId: 'launch-1', ...patch,
+    retiredIds: [], providerRecord: threadRecord(null), launchId: 'launch-1', ...patch,
   };
 }
 

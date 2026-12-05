@@ -3,6 +3,7 @@ import type { PolledTicket } from '../../sources/source.js';
 import { MESSAGES } from '../flow.js';
 import { Harness, defaultRepositoryIdentity, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
 import { CONTRACT, only } from './flowFixtures.js';
+import { heldRecord } from '../../providers/test/providers.js';
 
 describe('limits and the one-session-in-a-turn rule', () => {
   it('ends only the sessions a roster read looked for, so a start confirmed during the read survives it', () => {
@@ -267,7 +268,7 @@ describe('ad-hoc', () => {
       name: 'switchboard · ad-hoc · adhoc 1',
       permissionMode: 'auto',
       model: null,
-      fields: { codeMode: true, withoutCodeMode: true },
+      providerRecord: heldRecord(false),
       nativeSessionId: 'uuid-1',
       launchId: 'uuid-2',
     });
@@ -439,7 +440,7 @@ describe('task reports (PRD R68)', () => {
       name: 'switchboard · ad-hoc · adhoc 1',
       permissionMode: 'auto',
       model: null,
-      fields: { codeMode: true, withoutCodeMode: true },
+      providerRecord: heldRecord(false),
       nativeSessionId: expect.any(String) as unknown as string,
       launchId: expect.any(String) as unknown as string,
     });

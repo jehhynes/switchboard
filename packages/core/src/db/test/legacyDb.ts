@@ -342,7 +342,17 @@ export function withoutApprovalRecords(db: DatabaseSync): void {
     DROP TABLE approvals;`);
 }
 
-/** Restores the table and column names used before claims. */
+/** Restores the table and column names used before claims, and what came after them. */
 export function beforeClaims(db: DatabaseSync): void {
+  beforeProviderRecords(db);
   db.exec('ALTER TABLE tickets RENAME COLUMN claimKey TO handledAssignmentKey; ALTER TABLE claims RENAME TO handledAssignments;');
+}
+
+/** Restores the session columns each provider's record was filled from, which the server no longer writes, and drops the records. */
+export function beforeProviderRecords(db: DatabaseSync): void {
+  db.exec(`UPDATE sessions SET codeMode = 1, withoutCodeMode = NOT json_extract(providerRecord, '$.data.codeMode') WHERE json_type(providerRecord, '$.data.codeMode') IS NOT NULL;
+    UPDATE sessions SET execution = 'app-server', instructionsHash = json_extract(providerRecord, '$.data.instructions.hash'),
+      instructionsCompactionId = json_extract(providerRecord, '$.data.instructions.compactionId')
+      WHERE json_type(providerRecord, '$.data.instructions') IS NOT NULL;
+    ALTER TABLE sessions DROP COLUMN providerRecord;`);
 }

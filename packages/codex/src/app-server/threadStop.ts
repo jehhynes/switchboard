@@ -89,7 +89,7 @@ export class CodexStop {
       // Keys typed in the session's Codex terminal, such as a draft or one of its commands, count as use, as for a held Claude session.
       const typed = this.ports.typedAt(session.id) ?? 0;
 
-      return session.execution === 'app-server' && (session.state === 'idle' || session.state === 'failed') && !session.released && !session.releasing && this.ports.now() - Math.max(session.stateAt, typed) >= this.ports.idleMs;
+      return isThread(session) && (session.state === 'idle' || session.state === 'failed') && !session.released && !session.releasing && this.ports.now() - Math.max(session.stateAt, typed) >= this.ports.idleMs;
     };
     const due = this.ports.activeSessions().filter(idle);
     const release = (session: Session): void => {

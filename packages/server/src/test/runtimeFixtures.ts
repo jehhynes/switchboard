@@ -38,6 +38,8 @@ import { appServerRunner, SERVICE_PROVIDERS } from './helpers.js';
 import { declaredAnswers } from '../conversation/test/sessionRouteCalls.js';
 import { migrated } from './migrated.js';
 import { claudeService } from './claudeService.js';
+import { heldRecord } from '@switchboard/claude';
+import { isHeld } from '@switchboard/claude';
 
 export const T0 = Date.UTC(2026, 9, 3, 12);
 /** The variables of a shell in the Claude copy `nativeSessionId`, which the report and register commands send (mechanics M63). */
@@ -463,7 +465,7 @@ export function fakeRunner(overrides: Partial<SessionRunner> = {}): SessionRunne
   return {
     start: async (action) => {
       starts.push(action.sessionId);
-      return { shortId: `${action.sessionId}-short`, nativeSessionId: `${action.sessionId}-native`, ...(action.fields?.codeMode === true ? { launchId: `${action.sessionId}-launch` } : {}) };
+      return { shortId: `${action.sessionId}-short`, nativeSessionId: `${action.sessionId}-native`, ...(isHeld(action) ? { launchId: `${action.sessionId}-launch` } : {}) };
     },
     observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) }),
     markers: () => new Map(),
@@ -486,8 +488,8 @@ export async function twoSessions(codeMode: SessionRunner) {
   context.runtime.flow.send({ type: 'adhoc', prompt: 'background', repoRoot: 'D:/git/widgets', start: true });
   context.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
   await context.activity.settled();
-  context.store.sessions.updateSession('s1', { codeMode: false, launchId: null });
-  context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-2' });
+  context.store.sessions.updateSession('s1', { providerRecord: null, launchId: null });
+  context.store.sessions.updateSession('s2', { providerRecord: heldRecord(true), launchId: 'launch-2' });
 
   return context;
 }

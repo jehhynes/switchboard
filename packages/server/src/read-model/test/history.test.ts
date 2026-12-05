@@ -7,6 +7,8 @@ import type { Entry } from '../history.js';
 import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from '../../test/providers.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
+import { heldRecord } from '@switchboard/claude';
+import { threadRecord } from '@switchboard/codex';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -53,7 +55,7 @@ function approvedRun(): Run {
   run.now += 2 * MINUTE;
   run.send({ type: 'start', workItemId: 1 });
   // A session an earlier server ran in Claude's background service, whose history these tests read (PRD R93).
-  run.store.sessions.updateSession('s1', { codeMode: false, withoutCodeMode: false, launchId: null });
+  run.store.sessions.updateSession('s1', { providerRecord: null, launchId: null });
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
   run.now += MINUTE;
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'stage', stage: 'researching' } });
@@ -326,7 +328,7 @@ describe('History model', () => {
     run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
     run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: 'claude-sonnet-5' });
     run.send({ type: 'start', workItemId: 1 });
-    run.store.sessions.updateSession('s1', { codeMode: true, withoutCodeMode: false });
+    run.store.sessions.updateSession('s1', { providerRecord: heldRecord(true) });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
     run.now += MINUTE;
     run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: 'Which branch?' });
@@ -342,7 +344,7 @@ describe('History model', () => {
     expect(entries.filter((entry) => entry.links.length > 0).map((entry) => entry.links)).toEqual([[link], [link]]);
     // The start of a session Switchboard did not hold keeps its wording, and so does one held without Code Mode, whose link names no Code Mode.
     expect(texts(historyView(approvedRun().history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries)).toContain('Session abc12345 started');
-    run.store.sessions.updateSession('s1', { withoutCodeMode: true });
+    run.store.sessions.updateSession('s1', { providerRecord: heldRecord(false) });
     const plain = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries;
     expect(plain.find((entry) => entry.text.startsWith('Session abc12345 started'))).toMatchObject({ text: 'Session abc12345 started', links: [{ ...link, title: 'Attach to session abc12345 in a terminal' }] });
 
@@ -353,7 +355,7 @@ describe('History model', () => {
 
   it("opens a Codex thread in Codex, naming it by its thread ID's last 8 characters, and no session an earlier server ran with codex exec", () => {
     const history = approvedRun().history();
-    const codex = (execution: 'app-server' | null) => ({ ...history, workItems: history.workItems.map((item) => ({ ...item, sessions: item.sessions.map((session) => ({ ...session, provider: 'codex' as const, shortId: '01a128b1-5384-7b62-a7be-64a4b4c611a9', state: 'ended' as const, released: true, execution })) })) });
+    const codex = (execution: 'app-server' | null) => ({ ...history, workItems: history.workItems.map((item) => ({ ...item, sessions: item.sessions.map((session) => ({ ...session, provider: 'codex' as const, shortId: '01a128b1-5384-7b62-a7be-64a4b4c611a9', state: 'ended' as const, released: true, providerRecord: execution === null ? null : threadRecord(null) })) })) });
     const opens = (execution: 'app-server' | null) => historyView(codex(execution), T0, HISTORY_PROVIDERS).sections[0]!.entries.filter((entry) => entry.links.some((link) => link.label.startsWith('Open in')));
 
     expect(opens('app-server')[0]!.links[0]).toMatchObject({ label: 'Open in Codex', title: 'Open session b4c611a9 in Codex', open: { type: 'open', provider: 'codex' } });

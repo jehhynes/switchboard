@@ -12,6 +12,7 @@ import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { answerVia, commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
 import { claudeService } from '../../test/claudeService.js';
+import { threadRecord } from '@switchboard/codex';
 
 const recorded = JSON.parse(readFileSync(new URL('../../../../codex/src/test/fixtures/app-server.json', import.meta.url), 'utf8')) as { user: Json; reply: Json; question: Json };
 const closes: Array<() => void> = [];
@@ -19,8 +20,8 @@ afterEach(() => closes.splice(0).forEach(close => close()));
 
 function setup(resume?: (sessionId: string) => Promise<string | null>) {
   const store = migrated.open(); let id=0; let keys=0; let now=1_000;
-  const first = item(1,{sessions:[session({provider:'codex',execution:'app-server',nativeSessionId:'thread-1',shortId:'thread-1',launchId:'launch-1'})]});
-  const second = item(2,{sessions:[session({id:'s2',workItemId:2,provider:'codex',execution:'app-server',nativeSessionId:'thread-2',shortId:'thread-2',launchId:'launch-2',cwd:'D:/other'})]});
+  const first = item(1,{sessions:[session({provider:'codex',providerRecord:threadRecord(null),nativeSessionId:'thread-1',shortId:'thread-1',launchId:'launch-1'})]});
+  const second = item(2,{sessions:[session({id:'s2',workItemId:2,provider:'codex',providerRecord:threadRecord(null),nativeSessionId:'thread-2',shortId:'thread-2',launchId:'launch-2',cwd:'D:/other'})]});
   for (const one of [first,second]) {
     store.work.insertTicket(one.ticket as never); store.work.insertWorkItem({ticketId:one.ticketId,playbook:null,status:'running',createdAt:1_000} as never); store.sessions.insertSession(one.sessions[0]!);
   }
@@ -48,7 +49,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>) {
 describe('Codex conversation adapter and shared service',()=>{
   it('reads no history of an ended Codex session that was not an app-server thread when a page opens it',()=>{
     const p=setup();
-    p.store.sessions.updateSession('s2',{execution:null,state:'ended',endedAt:1_000});
+    p.store.sessions.updateSession('s2',{providerRecord:null,state:'ended',endedAt:1_000});
     const hello:Json[]=[];
     p.service.open(p.other,frame=>hello.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
     expect(hello[0]).toMatchObject({type:'hello',sessions:[{id:'s2',conversation:'none'}],items:[]});

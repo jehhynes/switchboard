@@ -56,6 +56,42 @@ describe('Store', () => {
     db.close();
   });
 
+  it("fills each provider's record from the columns an earlier server wrote, and none for a session it did not hold or run as a thread (PRD R93)", () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN providerRecord'));
+    expect(version).toBeGreaterThan(0);
+    const path = join(dir, 'records.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '');
+      INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES (1, 1, 'running', 1, 1);
+      INSERT INTO sessions (id, workItemId, kind, provider, nativeSessionId, shortId, cwd, state, stateAt, startedAt, released, codeMode, withoutCodeMode, execution, instructionsHash, instructionsCompactionId, launchId) VALUES
+        ('code-mode', 1, 'task', 'claude', 'n1', 'n1', 'C:/r', 'idle', 1, 1, 0, 1, 0, NULL, NULL, NULL, 'launch-1'),
+        ('held', 1, 'task', 'claude', 'n2', 'n2', 'C:/r', 'ended', 1, 1, 0, 1, 1, NULL, NULL, NULL, 'launch-2'),
+        ('background', 1, 'task', 'claude', 'n3', 'n3', 'C:/r', 'ended', 1, 1, 0, 0, 0, NULL, NULL, NULL, NULL),
+        ('thread', 1, 'task', 'codex', 't1', 't1', 'C:/r', 'idle', 1, 1, 0, 0, 0, 'app-server', 'hash-1', 'compaction-1', 'launch-3'),
+        ('compacted', 1, 'task', 'codex', 't2', 't2', 'C:/r', 'idle', 1, 1, 0, 0, 0, 'app-server', 'hash-2', NULL, NULL),
+        ('new-thread', 1, 'task', 'codex', NULL, NULL, 'C:/r', 'starting', 1, 1, 0, 0, 0, 'app-server', NULL, NULL, 'launch-4'),
+        ('exec', 1, 'task', 'codex', 't3', 't3', 'C:/r', 'ended', 1, 1, 0, 0, 0, NULL, NULL, NULL, NULL);`);
+    raw.close();
+
+    const store = Store.open(path);
+    const records = Object.fromEntries(store.sessions.sessionsFor(1).map((session) => [session.id, session.providerRecord]));
+
+    expect(records).toEqual({
+      'code-mode': { version: 1, data: { codeMode: true } },
+      held: { version: 1, data: { codeMode: false } },
+      background: null,
+      thread: { version: 1, data: { instructions: { hash: 'hash-1', compactionId: 'compaction-1' } } },
+      compacted: { version: 1, data: { instructions: { hash: 'hash-2', compactionId: null } } },
+      'new-thread': { version: 1, data: { instructions: null } },
+      exec: null,
+    });
+    // The launch, which both providers' sessions keep, stays common.
+    expect(store.sessions.session('code-mode')?.launchId).toBe('launch-1');
+    store.close();
+  });
+
   it("drops the withdrawn pastes with every History entry and change about one, keeping the approval's draft and other events (PRD R60)", () => {
     const version = MIGRATIONS.findIndex((migration) => migration.includes('DROP TABLE IF EXISTS pastes'));
     expect(version).toBeGreaterThan(0);
@@ -842,7 +878,7 @@ describe('Store', () => {
     reopened.close();
   });
 
-  it('gives an existing session no Code Mode and no launch, keeps them across a reopen, and leaves them out of the activity log (PRD R93)', () => {
+  it('gives an existing session no provider record and no launch, keeps them across a reopen, and leaves them out of the activity log (PRD R93)', () => {
     const version = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN codeMode'));
     const path = join(dir, 'code-mode.db');
     const raw = legacyDb(path);
@@ -855,9 +891,9 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect(store.sessions.session('s1')).toMatchObject({ codeMode: false, launchId: null });
+    expect(store.sessions.session('s1')).toMatchObject({ providerRecord: null, launchId: null });
     store.beginEvent({ at: 2, type: 'state-observed', actor: 'session', ticketId: 1, workItemId: 1, sessionId: 's1', triageId: null });
-    store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle' });
+    store.sessions.updateSession('s1', { providerRecord: { version: 1, data: { codeMode: true } }, launchId: 'launch-1', state: 'idle' });
     store.endEvent();
 
     const changes = store.ticketHistory(1)!.events.flatMap((event) => event.changes.flat());
@@ -866,7 +902,7 @@ describe('Store', () => {
     store.close();
 
     const reopened = Store.open(path);
-    expect(reopened.sessions.session('s1')).toMatchObject({ codeMode: true, launchId: 'launch-1' });
+    expect(reopened.sessions.session('s1')).toMatchObject({ providerRecord: { version: 1, data: { codeMode: true } }, launchId: 'launch-1' });
     reopened.close();
   });
 

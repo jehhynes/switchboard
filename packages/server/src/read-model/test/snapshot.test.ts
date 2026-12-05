@@ -14,6 +14,8 @@ import { buildSnapshot } from '../snapshot.js';
 import { inputs, T0 } from './snapshotFixtures.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
+import { heldRecord } from '@switchboard/claude';
+import { threadRecord } from '@switchboard/codex';
 
 // Every kind of session each consumer of a session's provider facts draws: rows, the read model, the console, the conversation view and History.
 // Recorded before those consumers asked the provider, so each reads the same after.
@@ -22,27 +24,27 @@ const LIMIT = { kind: 'usage' as const, window: '5h', resetsAt: T0 + 3_600_000, 
 const THREAD = '019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8';
 
 const VARIANTS: Record<string, { status: WorkItemStatus; session: Partial<Session> }> = {
-  'claude held running': { status: 'running', session: { codeMode: true } },
-  'claude held starting': { status: 'running', session: { codeMode: true, state: 'starting', shortId: null } },
-  'claude held start prompt': { status: 'running', session: { codeMode: true, state: 'waiting', stateDetail: START_PROMPT } },
-  'claude held without Code Mode permission': { status: 'running', session: { codeMode: true, withoutCodeMode: true, state: 'waiting', stateDetail: PERMISSION_PROMPT } },
-  'claude held permission': { status: 'running', session: { codeMode: true, state: 'waiting', stateDetail: PERMISSION_PROMPT } },
-  'claude held question': { status: 'running', session: { codeMode: true, state: 'waiting' } },
-  'claude held released': { status: 'running', session: { codeMode: true, state: 'idle', released: true } },
-  'claude held limit': { status: 'running', session: { codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: LIMIT } },
-  'claude held ended': { status: 'blocked', session: { codeMode: true, state: 'ended', endedAt: T0 } },
+  'claude held running': { status: 'running', session: { providerRecord: heldRecord(true) } },
+  'claude held starting': { status: 'running', session: { providerRecord: heldRecord(true), state: 'starting', shortId: null } },
+  'claude held start prompt': { status: 'running', session: { providerRecord: heldRecord(true), state: 'waiting', stateDetail: START_PROMPT } },
+  'claude held without Code Mode permission': { status: 'running', session: { providerRecord: heldRecord(false), state: 'waiting', stateDetail: PERMISSION_PROMPT } },
+  'claude held permission': { status: 'running', session: { providerRecord: heldRecord(true), state: 'waiting', stateDetail: PERMISSION_PROMPT } },
+  'claude held question': { status: 'running', session: { providerRecord: heldRecord(true), state: 'waiting' } },
+  'claude held released': { status: 'running', session: { providerRecord: heldRecord(true), state: 'idle', released: true } },
+  'claude held limit': { status: 'running', session: { providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: LIMIT } },
+  'claude held ended': { status: 'blocked', session: { providerRecord: heldRecord(true), state: 'ended', endedAt: T0 } },
   'claude background running': { status: 'running', session: {} },
   'claude background ended': { status: 'blocked', session: { released: true, state: 'ended', endedAt: T0 } },
   'claude background ended at a limit': { status: 'blocked', session: { released: true, state: 'ended', endedAt: T0, rateLimit: LIMIT } },
-  'codex thread running': { status: 'running', session: { provider: 'codex', execution: 'app-server', nativeSessionId: THREAD, shortId: THREAD } },
-  'codex thread starting': { status: 'running', session: { provider: 'codex', execution: 'app-server', nativeSessionId: THREAD, shortId: null, state: 'starting' } },
-  'codex no thread starting': { status: 'running', session: { provider: 'codex', execution: 'app-server', nativeSessionId: null, shortId: null, state: 'starting' } },
-  'codex thread permission': { status: 'running', session: { provider: 'codex', execution: 'app-server', nativeSessionId: THREAD, shortId: THREAD, state: 'waiting', stateDetail: CODEX_APPROVAL } },
-  'codex thread question': { status: 'running', session: { provider: 'codex', execution: 'app-server', nativeSessionId: THREAD, shortId: THREAD, state: 'waiting' } },
-  'codex thread released': { status: 'running', session: { provider: 'codex', execution: 'app-server', nativeSessionId: THREAD, shortId: THREAD, state: 'idle', released: true } },
-  'codex thread limit': { status: 'running', session: { provider: 'codex', execution: 'app-server', nativeSessionId: THREAD, shortId: THREAD, state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...LIMIT, cli: false } } },
-  'codex thread ended': { status: 'blocked', session: { provider: 'codex', execution: 'app-server', nativeSessionId: THREAD, shortId: THREAD, state: 'ended', endedAt: T0 } },
-  'codex no thread ended': { status: 'blocked', session: { provider: 'codex', execution: 'app-server', nativeSessionId: null, shortId: null, state: 'ended', endedAt: T0 } },
+  'codex thread running': { status: 'running', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD } },
+  'codex thread starting': { status: 'running', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: THREAD, shortId: null, state: 'starting' } },
+  'codex no thread starting': { status: 'running', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: null, shortId: null, state: 'starting' } },
+  'codex thread permission': { status: 'running', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'waiting', stateDetail: CODEX_APPROVAL } },
+  'codex thread question': { status: 'running', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'waiting' } },
+  'codex thread released': { status: 'running', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'idle', released: true } },
+  'codex thread limit': { status: 'running', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...LIMIT, cli: false } } },
+  'codex thread ended': { status: 'blocked', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'ended', endedAt: T0 } },
+  'codex no thread ended': { status: 'blocked', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: null, shortId: null, state: 'ended', endedAt: T0 } },
   'codex exec running': { status: 'running', session: { provider: 'codex', nativeSessionId: THREAD, shortId: THREAD } },
   'codex exec ended': { status: 'blocked', session: { provider: 'codex', nativeSessionId: THREAD, shortId: THREAD, released: true, state: 'ended', endedAt: T0 } },
 };
@@ -124,7 +126,7 @@ describe('session views', () => {
   });
 
   it("offer nothing the server cannot do for a session of a provider that is not registered, and never a built-in provider's", () => {
-    for (const patch of [{ state: 'ended', endedAt: T0, released: true }, { state: 'idle', released: true }, { state: 'waiting', codeMode: true }, { execution: 'app-server', state: 'ended', endedAt: T0 }] as Partial<Session>[]) {
+    for (const patch of [{ state: 'ended', endedAt: T0, released: true }, { state: 'idle', released: true }, { state: 'waiting', providerRecord: heldRecord(true) }, { providerRecord: threadRecord(null), state: 'ended', endedAt: T0 }] as Partial<Session>[]) {
       const shown = views({ provider: 'acme', ...patch }, patch.state === 'ended' ? 'blocked' : 'running');
 
       expect(shown.page.held).toEqual([expect.objectContaining({ terminal: null })]);

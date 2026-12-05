@@ -27,6 +27,7 @@ import { ClaudeTitles } from './conversation/titles.js';
 import { ClaudeConversationAdapter, claudePaths } from './conversation/adapter.js';
 import type { ClaudeConversationDeps } from './conversation/adapter.js';
 import { claudeUsageOnce, readUsage } from './usage/usage.js';
+import { heldRecord, isHeld } from './sessions/record.js';
 
 /** Claude Code's stable model aliases, which follow each new model version (PRD R122). */
 export const CLAUDE_ALIASES = ['opus', 'sonnet', 'haiku', 'opus[1m]', 'sonnet[1m]'];
@@ -56,7 +57,7 @@ export function claudeModelChoices(settings: ProviderValues, named: readonly str
  * Its Claude session ID and launch are chosen before the start, so a server restarted during it finds the process in the holder.
  */
 export function claudeLaunch(settings: ProviderValues, newUuid: () => string): SessionLaunch {
-  return { nativeSessionId: newUuid(), launchId: newUuid(), fields: { codeMode: true, ...(claudeSettings(settings).codeMode ? {} : { withoutCodeMode: true }) } };
+  return { nativeSessionId: newUuid(), launchId: newUuid(), providerRecord: heldRecord(claudeSettings(settings).codeMode) };
 }
 
 /** Why an interactive Claude session is refused while hooks are off: a held session's state comes only from its hook markers (PRD R93). */
@@ -69,7 +70,7 @@ export const NEEDS_HOOKS = 'Claude sessions need Install hooks turned on in Sett
 export function claudeSession(session: Session, held: Pick<HeldResume, 'attach'>, reports: Pick<ClaudeReports, 'authorize'>): SessionOps {
   const authorizeReport = (environment: Readonly<Record<string, string>>) => reports.authorize(session, environment);
 
-  if (session.codeMode !== true) {
+  if (!isHeld(session)) {
     return { authorizeReport };
   }
 
@@ -89,7 +90,7 @@ export function claudeSession(session: Session, held: Pick<HeldResume, 'attach'>
 
 /** What stops a held Claude session once Delete removes it (PRD R120): its process in the terminal holder in any state, a starting one included. */
 export function claudeStopTarget(session: Session): StopTarget | null {
-  return session.state === 'ended' || session.codeMode !== true ? null : { sessionId: session.id, provider: session.provider, shortId: session.shortId };
+  return session.state === 'ended' || !isHeld(session) ? null : { sessionId: session.id, provider: session.provider, shortId: session.shortId };
 }
 
 /** Claude Code as the server knows it before running it. */

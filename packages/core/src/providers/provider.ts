@@ -1,6 +1,6 @@
 import type { ClassifyInput, ClassifyResult } from './classifier.js';
 import type { Field } from '../settings/field.js';
-import type { ProviderFields, Session } from '../model.js';
+import type { ProviderRecord, Session } from '../model.js';
 import type { SessionSettings } from '../settings/settings.js';
 import type { Observations, Reconciled, StartAction, StartResult, StopAction, StopFailure } from './runner.js';
 
@@ -24,12 +24,12 @@ export interface ModelChoice {
 
 /**
  * What a provider chooses for a new session before it starts: stored with the session and sent with its start, so a server restarted during the
- * start finds it (PRD R93). `fields` is the provider's own record of how it runs the session, which only the provider reads.
+ * start finds it (PRD R93). `providerRecord` is the provider's own record of how it runs the session, which only the provider reads.
  */
 export interface SessionLaunch {
   nativeSessionId?: string;
   launchId?: string;
-  fields?: ProviderFields;
+  providerRecord?: ProviderRecord;
 }
 
 /** What a provider's sessions are told about asking the operator and the conversation view (PRD R23, R70, R103). */

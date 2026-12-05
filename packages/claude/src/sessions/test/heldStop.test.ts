@@ -8,6 +8,7 @@ import { INPUT_SETTLE_MS } from '../heldStop.js';
 import type { ClaudeStopPorts } from '../heldStop.js';
 import type { ClaudeSignalPorts } from '../signals.js';
 import type { MarkerWatchPorts } from '../../hooks/markerWatch.js';
+import { heldRecord } from '../record.js';
 
 const IDLE_MS = 3_600_000;
 const NOW = 10 * IDLE_MS;
@@ -16,7 +17,7 @@ function session(patch: Partial<Session> = {}): Session {
   return {
     id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'idle', stateAt: NOW - 2 * IDLE_MS,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], codeMode: true, launchId: 'launch-1', ...patch,
+    retiredIds: [], providerRecord: heldRecord(true), launchId: 'launch-1', ...patch,
   };
 }
 

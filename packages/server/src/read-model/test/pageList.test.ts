@@ -5,6 +5,7 @@ import { runAction } from '../../work-item-actions/workActions.js';
 import type { RowOperatorEvent } from '../rows.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
+import { heldRecord } from '@switchboard/claude';
 
 describe('pageList', () => {
   const WINDOWS = 'C:/sb/windows';
@@ -29,7 +30,7 @@ describe('pageList', () => {
     expect(counted.map((row) => [row.workItemId, row.questions]).sort()).toEqual([[1, 0], [4, 3], [5, 0]]);
     expect(shown).not.toHaveProperty('voice');
     // A Code Mode session's row leaves out Open in terminal, as the page's Console tab shows that terminal.
-    const codeMode = item(7, { status: 'running', sessions: [session({ id: 's7', workItemId: 7, codeMode: true, state: 'running' })] });
+    const codeMode = item(7, { status: 'running', sessions: [session({ id: 's7', workItemId: 7, providerRecord: heldRecord(true), state: 'running' })] });
     const page7 = pageList(readModel(snapshot([codeMode]), NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), snapshot([codeMode])).flatMap((group) => group.rows).find((row) => row.workItemId === 7)!;
 
     expect([...page7.opens, ...page7.actions].map((one) => one.label)).not.toContain('Open in terminal');
@@ -102,7 +103,7 @@ describe('pageList recorded rows', () => {
         item(21, { status: 'unstarted', playbookChoices: ['dev:develop', 'dev:other'], worktree }),
         item(22, { status: 'unstarted', playbook: null, taskPrompt: 'Write hello.txt', ticket: adhoc, focus: null }),
         item(23, { status: 'awaiting-approval', approval: approvalOf(23, { draft: 'D:/drafts/reply.md' }) }),
-        item(24, { sessions: [session({ id: 's24', workItemId: 24, codeMode: true })] }),
+        item(24, { sessions: [session({ id: 's24', workItemId: 24, providerRecord: heldRecord(true) })] }),
         item(25, { status: 'failed', error: 'Setup ended without a worktree.' }),
         item(26, { status: 'done', doneAt: NOW - 60_000, sessions: [session({ id: 's26', workItemId: 26, state: 'ended' })] }),
         item(27, { status: 'done', doneAt: NOW - 120_000, reopenable: false }),
@@ -110,9 +111,9 @@ describe('pageList recorded rows', () => {
         item(29, { status: 'finished', readyAt: NOW - 3 * 3_600_000 }),
         item(30, { status: 'finished', readyAt: NOW - 2 * 3_600_000, orderAt: NOW - 60_000 }),
         item(31, { status: 'finished', readyAt: NOW - 3_600_000 }),
-        item(32, { sessions: [session({ id: 's32', workItemId: 32, codeMode: true, state: 'waiting' })] }),
-        item(33, { sessions: [session({ id: 's33', workItemId: 33, codeMode: true, state: 'starting', shortId: null })] }),
-        item(34, { status: 'blocked', leftovers: [4242], sessions: [session({ id: 's34', workItemId: 34, codeMode: true, state: 'ended' })] }),
+        item(32, { sessions: [session({ id: 's32', workItemId: 32, providerRecord: heldRecord(true), state: 'waiting' })] }),
+        item(33, { sessions: [session({ id: 's33', workItemId: 33, providerRecord: heldRecord(true), state: 'starting', shortId: null })] }),
+        item(34, { status: 'blocked', leftovers: [4242], sessions: [session({ id: 's34', workItemId: 34, providerRecord: heldRecord(true), state: 'ended' })] }),
         item(35, { status: 'failed', ticket: { ...item(35).ticket, source: 'schedule', sourceKey: 'cleanup' }, focus: null }),
         item(36, { sessions: [session({ id: 's36', workItemId: 36, state: 'starting', shortId: null })] }),
       ],

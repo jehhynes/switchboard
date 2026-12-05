@@ -171,9 +171,8 @@ describe('the start request', () => {
 
     const [start] = h.act({ type: 'start', workItemId: 1 });
     expect(start).toMatchObject({ type: 'start-session', provider: 'acme', launchId: 'acme-launch-1' });
-    expect(start).not.toHaveProperty('codeMode');
-    expect(start).not.toHaveProperty('execution');
-    expect(h.store.sessions.session('s1')).toMatchObject({ provider: 'acme', launchId: 'acme-launch-1', nativeSessionId: null, codeMode: false });
+    expect(start).not.toHaveProperty('providerRecord');
+    expect(h.store.sessions.session('s1')).toMatchObject({ provider: 'acme', launchId: 'acme-launch-1', nativeSessionId: null, providerRecord: null });
 
     h.act({ type: 'session-start-failed', sessionId: 's1', message: 'acme is not installed' });
     expect(h.act({ type: 'retry', workItemId: 1 })).toMatchObject([{ type: 'start-session', sessionId: 's2', launchId: 'acme-launch-2' }]);
@@ -188,6 +187,6 @@ describe('the start request', () => {
     const [start] = h.act({ type: 'start', workItemId: 1 });
     expect(start).toMatchObject({ type: 'start-session', provider: 'acme-retired' });
     expect(start).not.toHaveProperty('launchId');
-    expect(h.store.sessions.session('s1')).toMatchObject({ launchId: null, nativeSessionId: null, codeMode: false });
+    expect(h.store.sessions.session('s1')).toMatchObject({ launchId: null, nativeSessionId: null, providerRecord: null });
   });
 });

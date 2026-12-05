@@ -5,6 +5,7 @@ import { nothingNew } from '../triage.js';
 import { failedAtTriage } from '../../list/group.js';
 import { HOUR, Harness, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
 import { CONTRACT, QUESTION_REPORTS, FINISHING_REPORTS, only } from './flowFixtures.js';
+import { heldRecord } from '../../providers/test/providers.js';
 
 describe('assigned-state transitions', () => {
   it('gives every assigned ticket a work item on the first poll and triages up to the concurrency limit', () => {
@@ -168,7 +169,7 @@ describe('triage', () => {
       name: 'switchboard · dev:question · github 1',
       permissionMode: 'plan',
       model: 'opus',
-      fields: { codeMode: true, withoutCodeMode: true },
+      providerRecord: heldRecord(false),
       nativeSessionId: 'uuid-1',
       launchId: 'uuid-2',
     });

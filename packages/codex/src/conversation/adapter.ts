@@ -7,6 +7,7 @@ import { items, notMaterialized } from '../app-server/appServerRunner.js';
 import type { AppServerRunner } from '../app-server/appServerRunner.js';
 import { settingsDifferences, threadSettings } from '../app-server/threadSettings.js';
 import type { ThreadSettings } from '../app-server/threadSettings.js';
+import { isThread } from '../view.js';
 
 const UNKNOWN = 'Codex did not confirm delivery. Switchboard will check its history; check the terminal before resending.';
 
@@ -52,7 +53,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   constructor(private readonly deps: CodexConversationDeps) {
     this.#unlisten = deps.appServer.listen(event => this.#event(event));
   }
-  supports(session: Session): boolean { return session.execution === 'app-server'; }
+  supports(session: Session): boolean { return isThread(session); }
   cannotSend(session: Session): string | null { return this.#errors.get(session.id) ?? null; }
   close(): void { this.#closed = true; this.#unlisten(); this.#logs.clear(); this.#requests.clear(); }
   commands(session: Session): SlashCommand[] { return this.#commands.get(session.id) ?? []; }

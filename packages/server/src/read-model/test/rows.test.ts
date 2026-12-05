@@ -29,6 +29,8 @@ import { offersOn, runAction } from '../../work-item-actions/workActions.js';
 import type { ActionRow } from '../../work-item-actions/workActions.js';
 import { item, NOW, pool, session, snapshot, triage } from '../../test/viewFixtures.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
+import { heldRecord } from '@switchboard/claude';
+import { threadRecord } from '@switchboard/codex';
 
 describe('ad hoc key', () => {
   it('shows the folder name before the stored sequence', () => {
@@ -92,7 +94,7 @@ describe('the built-in work item actions', () => {
   it('shows only the controls that apply, with no session controls and no Change playbook', () => {
     expect(labels(item(1, { status: 'unstarted' }))).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'awaiting-approval' }))).toEqual(['Approve', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { sessions: [session({ codeMode: true })] }))).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { sessions: [session({ providerRecord: heldRecord(true) })] }))).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
     expect(labels(item(1, { sessions: [session({ state: 'starting', shortId: null })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…']);
     expect(labels(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'finished', sessions: [session({ state: 'ended' })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Delete']);
@@ -109,7 +111,7 @@ describe('the built-in work item actions', () => {
     expect(labels(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'adhoc' } }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'schedule' } }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'blocked', sessions: [session({ released: true })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    const held = item(7, { sessions: [session({ codeMode: true })] });
+    const held = item(7, { sessions: [session({ providerRecord: heldRecord(true) })] });
 
     expect(offers(held).map((offer) => [offer.id, sends(rowOf(held), offer.id, { text: 'Note' })])).toEqual([
       ['stop', { type: 'stop', workItemId: 7 }],
@@ -201,17 +203,17 @@ describe('the built-in work item actions', () => {
   });
 
   it('offers Stop session and says to answer in the terminal while a held session without Code Mode waits on a prompt before it starts (PRD R41)', () => {
-    const waiting = item(7, { status: 'running', sessions: [session({ codeMode: true, withoutCodeMode: true, state: 'waiting', stateDetail: START_PROMPT })] });
+    const waiting = item(7, { status: 'running', sessions: [session({ providerRecord: heldRecord(false), state: 'waiting', stateDetail: START_PROMPT })] });
 
     expect(labels(waiting)).toContain('Stop session');
     expect(mainOf(waiting)).toBeNull();
     expect(startPromptText(waiting)).toEqual([{ text: 'Waits for you in its terminal before starting', title: "Claude asks before the session starts, such as to approve the project's MCP servers. Open in terminal to answer it." }]);
-    expect(startPromptText(item(7, { sessions: [session({ codeMode: true, state: 'waiting' })] }))).toEqual([]);
-    expect(mainOf(item(7, { status: 'awaiting-approval', sessions: [session({ codeMode: true, state: 'waiting' })] }))).toBeNull();
+    expect(startPromptText(item(7, { sessions: [session({ providerRecord: heldRecord(true), state: 'waiting' })] }))).toEqual([]);
+    expect(mainOf(item(7, { status: 'awaiting-approval', sessions: [session({ providerRecord: heldRecord(true), state: 'waiting' })] }))).toBeNull();
   });
 
   it('offers Stop session and says to answer in the terminal while a held session without Code Mode waits on a permission prompt (PRD R70)', () => {
-    const waiting = item(7, { status: 'running', sessions: [session({ codeMode: true, withoutCodeMode: true, state: 'waiting', stateDetail: PERMISSION_PROMPT })] });
+    const waiting = item(7, { status: 'running', sessions: [session({ providerRecord: heldRecord(false), state: 'waiting', stateDetail: PERMISSION_PROMPT })] });
 
     expect(labels(waiting)).toContain('Stop session');
     expect(mainOf(waiting)).toBeNull();
@@ -243,12 +245,12 @@ describe('Codex sessions (PRD R22)', () => {
   });
 
   it("shows no terminal prompt, and none of Claude's words, while an app-server thread waits on an approval, which the page's card answers", () => {
-    expect(startPromptText(item(7, { status: 'running', sessions: [codex({ execution: 'app-server', state: 'waiting', stateDetail: CODEX_APPROVAL })] }))).toEqual([]);
+    expect(startPromptText(item(7, { status: 'running', sessions: [codex({ providerRecord: threadRecord(null), state: 'waiting', stateDetail: CODEX_APPROVAL })] }))).toEqual([]);
   });
 });
 
 describe('Code Mode sessions (PRD R95)', () => {
-  const held = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ codeMode: true, ...patch });
+  const held = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ providerRecord: heldRecord(true), ...patch });
 
   it('offers no Open in Claude and no main control on a question, a permission prompt and a start prompt', () => {
     for (const stateDetail of [null, PERMISSION_PROMPT, START_PROMPT]) {
@@ -295,7 +297,7 @@ describe('the main action', () => {
     expect(mainOf(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toBe('Retry');
     // A ready row keeps the control of what it waits on.
     expect(mainOf(item(1, { status: 'failed', readyAt: NOW }))).toBe('Retry');
-    expect(mainOf(item(1, { status: 'awaiting-approval', readyAt: NOW, sessions: [session({ codeMode: true, state: 'waiting' })] }))).toBeNull();
+    expect(mainOf(item(1, { status: 'awaiting-approval', readyAt: NOW, sessions: [session({ providerRecord: heldRecord(true), state: 'waiting' })] }))).toBeNull();
     expect(mainOf(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'adhoc' } }))).toBe('Retry');
     expect(mainOf(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toBeNull();
     expect(mainOf(item(1, { status: 'unstarted' }))).toBe('Start');
@@ -545,13 +547,13 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
   const time = (at: number) => limitTime(at, NOW);
 
   it("shows the reset Claude Code waits for itself, with Switchboard's own attempt in the tooltip", () => {
-    const [text] = limitTexts(item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: limit })] }), NOW);
+    const [text] = limitTexts(item(1, { status: 'running', sessions: [session({ providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: limit })] }), NOW);
 
     expect(text).toEqual({ text: `Usage limit · resumes ${time(RESET)}`, title: `${limit.message}\nClaude Code continues on its own after the reset; Switchboard continues it at ${time(RESET + 180_000)} if it has not.` });
   });
 
   it("shows the server's next attempt: resumes before the first, retries after one or without a reset time", () => {
-    const held = (patch: object) => limitTexts(item(1, { status: 'running', sessions: [session({ provider: 'codex', execution: 'app-server', state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...limit, ...patch } })] }), NOW)[0]!.text;
+    const held = (patch: object) => limitTexts(item(1, { status: 'running', sessions: [session({ provider: 'codex', providerRecord: threadRecord(null), state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...limit, ...patch } })] }), NOW)[0]!.text;
 
     expect(held({ cli: false, nextAt: RESET + 60_000 })).toBe(`Usage limit · resumes ${time(RESET + 60_000)}`);
     expect(held({ cli: false, resetsAt: null, nextAt: NOW + 300_000 })).toBe(`Usage limit · retries ${time(NOW + 300_000)}`);
@@ -561,8 +563,8 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
   it('says Rate limited only for a provider throttle, and Usage limit for a quota', () => {
     const shown = (kind: 'usage' | 'throttle', status: 'running' | 'blocked', patch: object) => limitTexts(item(1, { status, sessions: [session({ state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...limit, kind }, ...patch })] }), NOW)[0]!.text;
 
-    expect(shown('throttle', 'running', { codeMode: true })).toBe(`Rate limited · resumes ${time(RESET)}`);
-    expect(shown('usage', 'running', { codeMode: true })).toBe(`Usage limit · resumes ${time(RESET)}`);
+    expect(shown('throttle', 'running', { providerRecord: heldRecord(true) })).toBe(`Rate limited · resumes ${time(RESET)}`);
+    expect(shown('usage', 'running', { providerRecord: heldRecord(true) })).toBe(`Usage limit · resumes ${time(RESET)}`);
     expect(shown('throttle', 'blocked', { kind: 'setup' })).toBe(`Rate limited · resets ${time(RESET)}`);
     expect(shown('usage', 'blocked', { kind: 'setup' })).toBe(`Usage limit · resets ${time(RESET)}`);
   });
@@ -575,15 +577,15 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
     expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'ended', released: true, rateLimit: limit })] }), NOW)).toEqual([]);
     expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended', released: true, rateLimit: limit })] }), NOW)).toEqual([]);
     expect(limitTexts(item(1, { status: 'running', sessions: [session({ state: 'running', rateLimit: limit })] }), NOW)).toEqual([]);
-    expect(limitTexts(item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'running', rateLimit: limit })] }), NOW)).toEqual([]);
-    expect(limitTexts(item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'idle' })] }), NOW)).toEqual([]);
+    expect(limitTexts(item(1, { status: 'running', sessions: [session({ providerRecord: heldRecord(true), state: 'running', rateLimit: limit })] }), NOW)).toEqual([]);
+    expect(limitTexts(item(1, { status: 'running', sessions: [session({ providerRecord: heldRecord(true), state: 'idle' })] }), NOW)).toEqual([]);
   });
 
   it("reads whether Switchboard holds the session from its view's held fact, not from whether it takes messages", () => {
     const shown = (held: boolean, noMessages: string | null) => {
-      const stored = session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: limit });
+      const stored = session({ providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: limit });
 
-      return item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: limit, view: { ...stored.view, held, noMessages } })] });
+      return item(1, { status: 'running', sessions: [session({ providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: limit, view: { ...stored.view, held, noMessages } })] });
     };
 
     expect(limitTexts(shown(true, 'Not now.'), NOW)).toHaveLength(1);

@@ -40,6 +40,7 @@ const SESSION_ROW = {
   registered: 0,
   withoutCodeMode: 0,
   turnAt: 11,
+  providerRecord: '{"version":1,"data":{"codeMode":true}}',
 };
 
 const NEW_SESSION: Session = {
@@ -67,22 +68,21 @@ const NEW_SESSION: Session = {
 
 describe('decodeSession', () => {
   it('reads a session with its flags, lists and JSON fields, leaving out the columns kept only for old rows', () => {
-    const { external: _external, registered: _registered, ...read } = SESSION_ROW;
+    const { external: _external, registered: _registered, codeMode: _codeMode, withoutCodeMode: _withoutCodeMode, execution: _execution, instructionsHash: _hash, instructionsCompactionId: _compactionId, ...read } = SESSION_ROW;
 
     expect(decodeSession(SESSION_ROW)).toEqual({
       ...read,
       released: false,
       releasing: false,
-      codeMode: true,
       promptless: false,
-      withoutCodeMode: false,
+      providerRecord: { version: 1, data: { codeMode: true } },
       reports: ['done', 'link'],
       retiredIds: ['n1'],
       question: { id: 'q1', text: 'Which branch?' },
       lastTree: [{ pid: 40, created: '2026-11-01T10:00:00Z' }],
       rateLimit: LIMIT,
     });
-    expect(decodeSession({ ...SESSION_ROW, reports: '', retiredIds: '', question: null, lastTree: null, rateLimit: null })).toMatchObject({ reports: [], retiredIds: [], question: null, lastTree: null, rateLimit: null });
+    expect(decodeSession({ ...SESSION_ROW, reports: '', retiredIds: '', question: null, lastTree: null, rateLimit: null, providerRecord: null })).toMatchObject({ reports: [], retiredIds: [], question: null, lastTree: null, rateLimit: null, providerRecord: null });
   });
 
   it('refuses a session row whose column has the wrong type, naming the column', () => {
@@ -96,6 +96,8 @@ describe('decodeSession', () => {
     expect(() => decodeSession({ ...SESSION_ROW, lastTree: '[{"pid":"40"}]' })).toThrow("A sessions row's lastTree is not a JSON process tree.");
     expect(() => decodeSession({ ...SESSION_ROW, rateLimit: '{"kind":"usage"}' })).toThrow("A sessions row's rateLimit is not a JSON limit.");
     expect(() => decodeSession({ ...SESSION_ROW, rateLimit: '{' })).toThrow("A sessions row's rateLimit is not a JSON limit.");
+    expect(() => decodeSession({ ...SESSION_ROW, providerRecord: '{"data":{}}' })).toThrow("A sessions row's providerRecord is not a JSON provider record.");
+    expect(() => decodeSession({ ...SESSION_ROW, providerRecord: '{"version":1}' })).toThrow("A sessions row's providerRecord is not a JSON provider record.");
   });
 });
 
@@ -132,20 +134,16 @@ describe('SessionQueries', () => {
     sessions.insertSession(NEW_SESSION);
     sessions.insertSession({ ...NEW_SESSION, id: 's2', workItemId: 2, startedAt: 5 });
     sessions.insertSession({ ...NEW_SESSION, id: 's3', startedAt: 20, state: 'ended', nativeSessionId: 'n3', shortId: 'n3', retiredIds: ['n1', 'n2'] });
-    sessions.updateSession('s1', { state: 'idle', nativeSessionId: 'n0', shortId: 'n0', codeMode: true, lastTree: [{ pid: 40, created: 'then' }], rateLimit: LIMIT });
+    sessions.updateSession('s1', { state: 'idle', nativeSessionId: 'n0', shortId: 'n0', providerRecord: { version: 2, data: ['opaque'] }, lastTree: [{ pid: 40, created: 'then' }], rateLimit: LIMIT });
 
     expect(sessions.session('s1')).toEqual({
       ...NEW_SESSION,
       state: 'idle',
       nativeSessionId: 'n0',
       shortId: 'n0',
-      codeMode: true,
+      providerRecord: { version: 2, data: ['opaque'] },
       lastTree: [{ pid: 40, created: 'then' }],
       rateLimit: LIMIT,
-      withoutCodeMode: false,
-      execution: null,
-      instructionsHash: null,
-      instructionsCompactionId: null,
       launchId: null,
       promptless: false,
     });
@@ -229,7 +227,7 @@ describe('SessionQueries', () => {
     expect(() => sessions.sessionsFor(1)).toThrow("A sessions row's question is not a JSON question.");
   });
 
-  it.each(['state', 'execution'])('fails reading a stored session whose %s holds a value outside its type, naming the value', (column) => {
+  it.each(['state', 'outcome'])('fails reading a stored session whose %s holds a value outside its type, naming the value', (column) => {
     const sessions = new SessionQueries(db, recorder());
 
     sessions.insertSession(NEW_SESSION);

@@ -6,6 +6,7 @@ import { ATTACH_RESERVATION_MS, HeldResume } from '../heldResume.js';
 import type { ResumeLaunch } from '@switchboard/conversation';
 import type { HeldResumePorts } from '../heldResume.js';
 import { NOT_HELD } from '../../view.js';
+import { heldRecord } from '../record.js';
 
 const HOLDER = { port: 4100, token: 'holder-token', session: 's1' };
 const LAUNCH: ResumeLaunch = { permissionMode: 'auto', model: 'haiku', label: 'Task 1 native-1', contract: 'Report to Switchboard.', name: 'Task 1' };
@@ -14,7 +15,7 @@ function session(patch: Partial<Session> = {}): Session {
   return {
     id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'ended', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: 5, released: true, releasing: false, question: null, reports: [],
-    retiredIds: [], codeMode: true, launchId: 'launch-1', ...patch,
+    retiredIds: [], providerRecord: heldRecord(true), launchId: 'launch-1', ...patch,
   };
 }
 
@@ -195,7 +196,7 @@ describe('HeldResume attach (PRD R95)', () => {
 describe('HeldResume of a session Switchboard did not hold', () => {
   it('refuses to attach or resume it, whatever its state, and starts nothing', async () => {
     for (const state of ['ended', 'running'] as const) {
-      const h = ports(session({ state, codeMode: false, launchId: null }));
+      const h = ports(session({ state, providerRecord: null, launchId: null }));
 
       expect(await new HeldResume(h.ports).attach('s1')).toEqual({ refused: NOT_HELD, status: 409 });
       expect(h.runner.resumeHeld).not.toHaveBeenCalled();

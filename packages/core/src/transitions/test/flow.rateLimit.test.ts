@@ -9,6 +9,7 @@ import type { LimitReading } from '../../model.js';
 import { queueWaits } from '../starts.js';
 import { queueRecords, queuedItem } from '../startsStore.js';
 import { Harness, HOUR, issue, MINUTE, T0 } from './flowHarness.js';
+import { heldRecord } from '../../providers/test/providers.js';
 
 const RESET = T0 + 2 * HOUR;
 const USAGE: LimitReading = { kind: 'usage', window: 'five_hour', resetsAt: RESET, exact: true, cli: true, message: "You've hit your 5-hour limit · resets 2:00pm (America/New_York)" };
@@ -18,7 +19,7 @@ function held(h: Harness, action: FlowAction | undefined, launchId = 'launch-1')
     throw new Error(`Expected a start-session action, got ${JSON.stringify(action)}`);
   }
 
-  h.store.sessions.updateSession(action.sessionId, { codeMode: true });
+  h.store.sessions.updateSession(action.sessionId, { providerRecord: heldRecord(true) });
   h.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: `${action.sessionId}-native`, shortId: `${action.sessionId}-short`, launchId });
 
   return action.sessionId;

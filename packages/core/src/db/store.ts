@@ -1080,6 +1080,14 @@ export const MIGRATIONS = [
     ELSE json_set(change, '$.type', 'claim') END WHERE json_extract(change, '$.type') = 'handled';
   UPDATE changes SET fields = json_remove(json_set(fields, '$.claimKey', json_extract(fields, '$.handledAssignmentKey')), '$.handledAssignmentKey')
     WHERE entity = 'ticket' AND json_type(fields, '$.handledAssignmentKey') = 'array';`,
+  // Each provider keeps how it runs a session in its own record (target-architecture.md § 8.2): a held Claude session whether it runs in Code
+  // Mode, a Codex app-server thread the developer instructions it delivered. A session with neither, as an earlier server's, has no record.
+  `ALTER TABLE sessions ADD COLUMN providerRecord TEXT;
+  UPDATE sessions SET providerRecord = json_object('version', 1, 'data', json_object('codeMode', json(CASE withoutCodeMode WHEN 1 THEN 'false' ELSE 'true' END)))
+    WHERE codeMode = 1;
+  UPDATE sessions SET providerRecord = json_object('version', 1, 'data', json_object('instructions', CASE WHEN instructionsHash IS NULL THEN json('null')
+    ELSE json_object('hash', instructionsHash, 'compactionId', instructionsCompactionId) END))
+    WHERE execution = 'app-server';`,
 ];
 
 /** Clips the long texts of an event's detail, fact or change. */

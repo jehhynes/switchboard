@@ -32,6 +32,8 @@ import { T0, home, claudeCopy, config, fail, issue, deferred, setup, fakeRunner,
 import { busyWith } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { migrated } from './migrated.js';
+import { heldRecord } from '@switchboard/claude';
+import { threadRecord } from '@switchboard/codex';
 
 describe('Code Mode sessions (PRD R93-R95)', () => {
   /** A read that cannot tell s1's state but finds it idle past the limit, which tries its deferred end again (PRD R95). */
@@ -74,10 +76,10 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const { runtime, store } = setup(config(), () => T0, { codeMode });
 
     runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: false });
-    const session = { id: 's9', workItemId: 1, kind: 'task' as const, provider: 'claude' as const, cwd: 'D:/git/widgets', state: 'starting' as const, stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null, codeMode: true, launchId: null };
+    const session = { id: 's9', workItemId: 1, kind: 'task' as const, provider: 'claude' as const, cwd: 'D:/git/widgets', state: 'starting' as const, stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null, providerRecord: heldRecord(true), launchId: null };
 
     store.sessions.insertSession(session);
-    await runtime.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, fields: { codeMode: true } });
+    await runtime.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, providerRecord: heldRecord(true) });
 
     expect(codeMode.starts).toEqual(['s9']);
     expect(store.sessions.session('s9')).toMatchObject({ state: 'running', nativeSessionId: 's9-native', launchId: 's9-launch' });
@@ -99,9 +101,9 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     expect(seen).toHaveLength(1);
     const [{ action, stored }] = seen as [(typeof seen)[number]];
-    expect(action).toMatchObject({ provider: 'claude', fields: { codeMode: true }, nativeSessionId: expect.stringMatching(UUID), launchId: expect.stringMatching(UUID) });
+    expect(action).toMatchObject({ provider: 'claude', providerRecord: heldRecord(true), nativeSessionId: expect.stringMatching(UUID), launchId: expect.stringMatching(UUID) });
     expect(action.nativeSessionId).not.toBe(action.launchId);
-    expect(stored).toMatchObject({ state: 'starting', codeMode: true, nativeSessionId: action.nativeSessionId, launchId: action.launchId });
+    expect(stored).toMatchObject({ state: 'starting', providerRecord: heldRecord(true), nativeSessionId: action.nativeSessionId, launchId: action.launchId });
     expect(context.store.sessions.session(action.sessionId)).toMatchObject({ state: 'running', shortId: action.nativeSessionId!.slice(0, 8) });
     context.runtime.stop();
   });
@@ -504,7 +506,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     source.result = { tickets: [issue('8')] };
     await runtime.sources.poll('github');
     await activity.settled();
-    store.sessions.updateSession('s1', { codeMode: false, launchId: null });
+    store.sessions.updateSession('s1', { providerRecord: null, launchId: null });
 
     const native = store.sessions.session('s1')!.nativeSessionId!;
 
@@ -584,7 +586,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   it('ends the held sessions when a holder lookup finds none, as before a start replaces it, but not a starting one', async () => {
     const { runtime, store, logs } = await twoSessions(fakeRunner());
 
-    store.sessions.updateSession('s1', { codeMode: true, state: 'starting' });
+    store.sessions.updateSession('s1', { providerRecord: heldRecord(true), state: 'starting' });
     // The holder exits: its record goes and its lock is free.
     rmSync(recordPath(join(home, '.switchboard')));
     runtime['holder']['deps'].lockHeld = async () => false;
@@ -603,7 +605,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     context.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
-    context.store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
+    context.store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
     codeMode.observe = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })), idle: sessions.map((session) => session.id) });
     now = T0 + 2_000;
     await context.runtime.roster.read();
@@ -641,7 +643,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     context.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
-    context.store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0 + 2_000, releasing: true });
+    context.store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0 + 2_000, releasing: true });
     codeMode.observe = idleUnread;
     await context.runtime.roster.read();
     await context.activity.settled();
@@ -667,7 +669,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     context.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
-    context.store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
+    context.store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
     codeMode.observe = idleUnread;
     await context.runtime.roster.read();
     await context.activity.settled();
@@ -696,7 +698,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     context.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
-    context.store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
+    context.store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
     codeMode.observe = idleUnread;
     // A wakeup ran a whole turn between the idle read and the end.
     marker = { at: now - 1_000, observed: { state: 'idle', detail: null } };
@@ -723,7 +725,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     context.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
     context.store.sessions.updateSession('s1', {
-      codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true,
+      providerRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true,
       rateLimit: { kind: 'usage', window: null, message: null, resetsAt: now + 60_000, exact: true, cli: false, since: now, at: now, launchId: 'launch-1', attempts: 0, nextAt: now + 60_000 },
     });
     codeMode.observe = idleUnread;
@@ -743,7 +745,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     context.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
-    context.store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
+    context.store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
     codeMode.observe = idleUnread;
     await context.runtime.roster.read();
     await context.activity.settled();
@@ -822,9 +824,9 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     codeMode.start = (action) => new Promise((done) => (started = () => done({ shortId: 'short', nativeSessionId: 'native', launchId: 'launch' })));
     runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: false });
-    store.sessions.insertSession({ id: 's9', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets', state: 'starting', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null, codeMode: true, launchId: null });
+    store.sessions.insertSession({ id: 's9', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets', state: 'starting', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null, providerRecord: heldRecord(true), launchId: null });
 
-    const start = runtime.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, fields: { codeMode: true } });
+    const start = runtime.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, providerRecord: heldRecord(true) });
 
     expect(runtime.flow.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
     await activity.settled();
@@ -851,7 +853,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     runtime.flow.send({ type: 'adhoc', prompt: 'Do work', repoRoot: 'D:/git/widgets', start: true });
     await begun.promise;
-    expect(store.sessions.session('s1')).toMatchObject({ execution: 'app-server', state: 'starting', nativeSessionId: null });
+    expect(store.sessions.session('s1')).toMatchObject({ providerRecord: threadRecord(null), state: 'starting', nativeSessionId: null });
 
     expect(runtime.flow.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
     expect(store.sessions.session('s1')).toBeNull();

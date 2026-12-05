@@ -1,5 +1,6 @@
 import { CLAUDE_TERMINAL } from './sessions/terminal.js';
 import type { Session, ProviderSessionView, WaitKind } from '@switchboard/core';
+import { heldOf } from './sessions/record.js';
 
 /** The state detail of a `waiting` session that waits on a prompt before it starts, such as approving the project's MCP servers (PRD R41). */
 export const START_PROMPT = 'start-prompt';
@@ -15,9 +16,10 @@ export const NOT_HELD = 'Switchboard did not hold this session in its terminal h
  * attaches to it; one an earlier server did not hold shows in History and takes nothing here.
  */
 export function claudeView(session: Session): ProviderSessionView {
-  const held = session.codeMode === true;
+  const record = heldOf(session);
+  const held = record !== null;
   // A held session runs without Code Mode when sessions.codeMode was off at its start (PRD R93).
-  const mode = held && session.withoutCodeMode !== true ? 'Code Mode' : null;
+  const mode = record?.codeMode === true ? 'Code Mode' : null;
   const waitsOn = waitOf(session);
   const prompt = asks(waitsOn, mode);
 

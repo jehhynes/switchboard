@@ -4,6 +4,7 @@ import { itemProvider, MESSAGES } from '../flow.js';
 import { launchOptions } from '../sessionStart.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
 import { providerSettings, STUB_PROVIDERS } from '../../providers/test/providers.js';
+import { heldRecord, threadRecord } from '../../providers/test/providers.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
   expect(actions.map((action) => action.type)).toEqual([type]);
@@ -17,7 +18,7 @@ function held(h: Harness, action: FlowAction | undefined, launchId = 'launch-1')
     throw new Error(`Expected a start-session action, got ${JSON.stringify(action)}`);
   }
 
-  h.store.sessions.updateSession(action.sessionId, { codeMode: true });
+  h.store.sessions.updateSession(action.sessionId, { providerRecord: heldRecord(true) });
   h.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: `${action.sessionId}-native-uuid`, shortId: `${action.sessionId}-short`, launchId });
 
   return action.sessionId;
@@ -48,16 +49,16 @@ describe('sessions.codeMode (PRD R93)', () => {
     const h = new Harness();
     const start = adhoc(h);
 
-    expect(start).toMatchObject({ provider: 'claude', fields: { codeMode: true, withoutCodeMode: true }, nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
-    expect(h.store.sessions.session(start.sessionId)).toMatchObject({ codeMode: true, withoutCodeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2', state: 'starting' });
+    expect(start).toMatchObject({ provider: 'claude', providerRecord: heldRecord(false), nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
+    expect(h.store.sessions.session(start.sessionId)).toMatchObject({ providerRecord: heldRecord(false), nativeSessionId: 'uuid-1', launchId: 'uuid-2', state: 'starting' });
   });
 
   it('starts a Code Mode session with its Claude session ID and launch stored before the start while it is on', () => {
     const h = new Harness({ settings: settings({ sessions: { codeMode: true } }) });
     const start = adhoc(h);
 
-    expect(start).toMatchObject({ provider: 'claude', fields: { codeMode: true }, nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
-    expect(h.store.sessions.session(start.sessionId)).toMatchObject({ codeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2', shortId: null, state: 'starting' });
+    expect(start).toMatchObject({ provider: 'claude', providerRecord: heldRecord(true), nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
+    expect(h.store.sessions.session(start.sessionId)).toMatchObject({ providerRecord: heldRecord(true), nativeSessionId: 'uuid-1', launchId: 'uuid-2', shortId: null, state: 'starting' });
   });
 
   it('starts setup and task sessions of a playbook in Code Mode', () => {
@@ -65,7 +66,7 @@ describe('sessions.codeMode (PRD R93)', () => {
     const [triage] = h.poll(issue('15619'));
     const setup = only(h.triaged(triage, 'dev:develop'), 'start-session');
 
-    expect(setup).toMatchObject({ kind: 'setup', fields: { codeMode: true }, nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
+    expect(setup).toMatchObject({ kind: 'setup', providerRecord: heldRecord(true), nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
   });
 
   it('drops the IDs of a start that failed, so the session cannot be resumed', () => {
@@ -74,7 +75,7 @@ describe('sessions.codeMode (PRD R93)', () => {
 
     h.act({ type: 'session-start-failed', sessionId: start.sessionId, message: 'Code Mode sessions need sessions.installHooks.' });
 
-    expect(h.store.sessions.session(start.sessionId)).toMatchObject({ state: 'ended', outcome: 'failed', codeMode: true, nativeSessionId: null, launchId: null, shortId: null });
+    expect(h.store.sessions.session(start.sessionId)).toMatchObject({ state: 'ended', outcome: 'failed', providerRecord: heldRecord(true), nativeSessionId: null, launchId: null, shortId: null });
     expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Code Mode sessions need sessions.installHooks.' });
   });
 
@@ -83,8 +84,8 @@ describe('sessions.codeMode (PRD R93)', () => {
     const start = adhoc(h);
 
     expect(start.provider).toBe('codex');
-    expect(start.fields).toEqual({ execution: 'app-server' });
-    expect(h.store.sessions.session(start.sessionId)).toMatchObject({ codeMode: false, execution: 'app-server', nativeSessionId: null, launchId: 'uuid-1' });
+    expect(start.providerRecord).toEqual(threadRecord(null));
+    expect(h.store.sessions.session(start.sessionId)).toMatchObject({ providerRecord: threadRecord(null), nativeSessionId: null, launchId: 'uuid-1' });
   });
 
   it('changes only later starts, so a session keeps the mode it started in', () => {
@@ -94,9 +95,9 @@ describe('sessions.codeMode (PRD R93)', () => {
     h.settings = settings({ sessions: { codeMode: false, concurrency: 2 } });
     const second = adhoc(h, 'Second');
 
-    expect(second).toMatchObject({ fields: { codeMode: true, withoutCodeMode: true } });
-    expect(h.store.sessions.session(first)).toMatchObject({ codeMode: true, withoutCodeMode: false, launchId: 'uuid-2' });
-    expect(h.store.sessions.session(second.sessionId)).toMatchObject({ codeMode: true, withoutCodeMode: true });
+    expect(second).toMatchObject({ providerRecord: heldRecord(false) });
+    expect(h.store.sessions.session(first)).toMatchObject({ providerRecord: heldRecord(true), launchId: 'uuid-2' });
+    expect(h.store.sessions.session(second.sessionId)).toMatchObject({ providerRecord: heldRecord(false) });
   });
 });
 
@@ -105,7 +106,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
     const h = new Harness();
     const id = heldTask(h);
 
-    expect(h.store.sessions.session(id)).toMatchObject({ codeMode: true, launchId: 'launch-1', nativeSessionId: `${id}-native-uuid`, state: 'running' });
+    expect(h.store.sessions.session(id)).toMatchObject({ providerRecord: heldRecord(true), launchId: 'launch-1', nativeSessionId: `${id}-native-uuid`, state: 'running' });
   });
 
   it('keeps a held task session running after its turn, unlike a Claude background session', () => {
@@ -279,7 +280,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
       h.triaged(triage, 'dev:question');
       const start = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
 
-      h.store.sessions.updateSession(start.sessionId, { codeMode: true });
+      h.store.sessions.updateSession(start.sessionId, { providerRecord: heldRecord(true) });
       h.act({ type: 'session-ended', sessionId: start.sessionId, cause: MESSAGES.holderStopped });
       expect(h.store.sessions.session(start.sessionId)).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: MESSAGES.holderStopped });
       expect(h.item(1)).toMatchObject({ status: 'failed', error: MESSAGES.holderStopped });
@@ -294,7 +295,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
       h.triaged(triage, 'dev:question');
       const start = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
 
-      h.store.sessions.updateSession(start.sessionId, { codeMode: true });
+      h.store.sessions.updateSession(start.sessionId, { providerRecord: heldRecord(true) });
       expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, provider: 'claude', shortId: null, reason: 'operator' }]);
       expect(h.store.work.workItem(1)).toBeNull();
     });

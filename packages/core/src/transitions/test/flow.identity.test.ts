@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { IdentityChange } from '../observation.js';
 import { MESSAGES } from '../flow.js';
 import { Harness, issue } from './flowHarness.js';
+import { heldRecord } from '../../providers/test/providers.js';
 
 const NEXT = { nativeSessionId: '9e8d7c6b-0000-4000-8000-000000000002', shortId: '9e8d7c6b' };
 
@@ -15,7 +16,7 @@ function held(h: Harness): { item: number; session: string; native: string; shor
     throw new Error(`Expected a start-session action, got ${JSON.stringify(start)}`);
   }
 
-  h.store.sessions.updateSession(start.sessionId, { codeMode: true });
+  h.store.sessions.updateSession(start.sessionId, { providerRecord: heldRecord(true) });
   h.act({ type: 'session-started', sessionId: start.sessionId, nativeSessionId: '0f1e2d3c-0000-4000-8000-000000000001', shortId: '0f1e2d3c', launchId: 'launch-1' });
 
   return { item: 1, session: start.sessionId, native: '0f1e2d3c-0000-4000-8000-000000000001', short: '0f1e2d3c' };

@@ -245,9 +245,8 @@ function claimRun(): Run {
   return run;
 }
 
-/** Marks the session as a Code Mode session held in the terminal holder, as `sessions.codeMode` does at its start, and starts it (PRD R93). */
+/** Starts a session its provider holds in the terminal holder, as its launch chose (PRD R93). */
 function startHeld(run: Run, sessionId: string, shortId: string): void {
-  run.store.sessions.updateSession(sessionId, { codeMode: true });
   run.send({ type: 'session-started', sessionId, nativeSessionId: `${sessionId}-native`, shortId, launchId: 'launch-1' });
 }
 
@@ -427,7 +426,19 @@ type RecordedHistory = Omit<TicketHistory, 'ticket'> & {
   ticket: Omit<TicketHistory['ticket'], 'claimKey'> & { handledAssignmentKey: string | null };
 };
 
-/** Replay the recorded ticket keys and activity log through the store upgrade before rendering the historical view. */
+/** The session columns the store keeps as comma-separated text; it keeps other lists and objects as JSON. */
+const COMMA_LISTS = new Set(['reports', 'retiredIds']);
+
+/** Inserts a recorded row's fields that `table` has columns for, each as the store writes it: a flag as 0 or 1, a comma list as text, other objects as JSON. */
+function insertStored(db: DatabaseSync, table: string, row: object): void {
+  const columns = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((column) => String(column['name'])));
+  const entries = Object.entries(row).filter(([name]) => columns.has(name));
+  const stored = (name: string, value: unknown) =>
+    typeof value === 'boolean' ? Number(value) : COMMA_LISTS.has(name) && Array.isArray(value) ? value.join(',') : typeof value === 'object' && value !== null ? JSON.stringify(value) : (value as string | number | null);
+  db.prepare(`INSERT INTO ${table} (${entries.map(([name]) => name).join(', ')}) VALUES (${entries.map(() => '?').join(', ')})`).run(...entries.map(([name, value]) => stored(name, value)));
+}
+
+/** Replay the recorded ticket keys, work items, sessions and activity log through the store upgrade before rendering the historical view. */
 function upgradedViews(histories: RecordedHistory[], now: number): HistoryView[] {
   const dir = mkdtempSync(join(tmpdir(), 'switchboard-history-'));
   try {
@@ -442,6 +453,11 @@ function upgradedViews(histories: RecordedHistory[], now: number): HistoryView[]
       for (const history of histories) {
         const t = history.ticket;
         ticket.run(t.id, t.source, t.sourceKey, t.title, t.url, Number(t.assigned), t.repoRoot, t.handledAssignmentKey);
+        // Its work items and sessions as that server stored them, so the upgrade fills what later servers keep elsewhere, such as provider records.
+        for (const item of history.workItems) {
+          insertStored(db, 'workItems', item);
+          for (const session of item.sessions) insertStored(db, 'sessions', session);
+        }
         for (const e of history.events) {
           event.run(e.id, e.at, e.type, e.actor, e.ticketId, e.workItemId, e.sessionId, e.detail === null ? null : JSON.stringify(e.detail), e.refused);
           for (const c of e.logged) change.run(e.id, t.id, c.workItemId, c.sessionId, c.entity, c.entityId, c.op, JSON.stringify(c.fields));
@@ -456,7 +472,9 @@ function upgradedViews(histories: RecordedHistory[], now: number): HistoryView[]
       return histories.map((history) => {
         const { handledAssignmentKey: _, ...ticket } = history.ticket;
         const upgraded = store.ticketHistory(ticket.id)!;
-        return historyView({ ...history, ticket: { ...ticket, claimKey: upgraded.ticket.claimKey ?? null }, events: upgraded.events }, now, HISTORY_PROVIDERS);
+        const sessions = new Map(upgraded.workItems.map((item) => [item.id, item.sessions]));
+        const workItems = history.workItems.map((item) => ({ ...item, sessions: sessions.get(item.id)! }));
+        return historyView({ ...history, workItems, ticket: { ...ticket, claimKey: upgraded.ticket.claimKey ?? null }, events: upgraded.events }, now, HISTORY_PROVIDERS);
       });
     } finally {
       store.close();

@@ -27,6 +27,7 @@ import { busyWith } from '../../test/helpers.js';
 import { ServerRestart } from '../../lifecycle/restart.js';
 import { decodePageEvent, SETTINGS } from '@switchboard/protocol/events';
 import { sendVia } from './sessionRouteCalls.js';
+import { threadRecord } from '@switchboard/codex';
 
 describe('ConversationService send', { timeout: 20_000 }, () => {
 
@@ -575,7 +576,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const { store, make, scopes, view } = setupSend(new FakeHeld(), { adapters: () => new Map([['codex', adapter]]) });
     const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null, pastedAt: NOW, launch: 'launch-1' };
 
-    store.sessions.updateSession('s2', { provider: 'codex', execution: 'app-server' });
+    store.sessions.updateSession('s2', { provider: 'codex', providerRecord: threadRecord(null) });
     store.conversations.addMessage({ ...typed, id: 'm-first', text: 'first', opId: 'op-a' });
     store.conversations.addMessage({ ...typed, id: 'm-second', text: 'second', opId: 'op-b' });
 

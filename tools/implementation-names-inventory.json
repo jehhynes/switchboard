@@ -4,7 +4,7 @@
     "extensions/chrome": 0,
     "extensions/firefox": 0,
     "packages/conversation": 0,
-    "packages/core": 1,
+    "packages/core": 0,
     "packages/holder": 0,
     "packages/protocol": 0,
     "packages/server": 0,

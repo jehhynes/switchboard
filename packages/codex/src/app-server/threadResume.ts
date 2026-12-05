@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NOT_LATEST, SESSION_ENDED } from '@switchboard/core';
 import type { FlowEvent, Session, SessionRunner } from '@switchboard/core';
+import { isThread } from '../view.js';
 
 /** The ports resuming an ended Codex app-server session uses. */
 export interface ThreadResumePorts {
@@ -72,7 +73,7 @@ export class ThreadResume {
       return `No session ${sessionId}.`;
     }
 
-    if (session.execution !== 'app-server' || session.nativeSessionId === null) {
+    if (!isThread(session) || session.nativeSessionId === null) {
       return SESSION_ENDED;
     }
 

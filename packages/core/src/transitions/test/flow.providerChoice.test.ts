@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Harness, playbooks, settings } from './flowHarness.js';
 import type { FlowEvent } from '../flow.js';
+import { threadRecord } from '../../providers/test/providers.js';
 
 describe('session provider choice', () => {
   it.each(['claude', 'codex'] as const)('starts a standalone %s session independently of the default', provider => {
@@ -19,7 +20,7 @@ describe('session provider choice', () => {
     expect(h.send({ ...event, provider: 'claude' }).refused).toBe('Claude sessions need Install hooks turned on in Settings › Advanced.');
     expect(h.send({ ...event, provider: 'other' } as unknown as FlowEvent).refused).toBe('Choose Claude or Codex.');
     expect(h.store.sessions.activeSessions()).toHaveLength(0);
-    expect(h.act({ ...event, provider: 'codex' })).toMatchObject([{ provider: 'codex', fields: { execution: 'app-server' } }]);
+    expect(h.act({ ...event, provider: 'codex' })).toMatchObject([{ provider: 'codex', providerRecord: threadRecord(null) }]);
     expect(h.item(1).id).toBe(1);
     h.store.close();
   });

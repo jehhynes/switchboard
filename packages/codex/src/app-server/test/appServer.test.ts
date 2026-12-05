@@ -8,6 +8,7 @@ import { PERMISSION_PROMPT } from '../../view.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { threadOf, threadRecord } from '../../sessions/record.js';
 
 const cleanup: Array<() => void> = [];
 afterEach(() => { for (const close of cleanup.splice(0)) close(); });
@@ -100,11 +101,11 @@ describe('Codex app-server connection', () => {
 describe('Codex app-server runner', () => {
   function setup(handler?: (method: string, params: Json) => unknown) {
     const dir = mkdtempSync(join(tmpdir(), 'sb-appserver-')); cleanup.push(() => rmSync(dir, { force: true, recursive: true }));
-    const session = { id: 's1', nativeSessionId: null, state: 'starting', execution: 'app-server', released: false, cwd: dir, workItemId: 1 } as Session;
+    const session = { id: 's1', provider: 'codex', nativeSessionId: null, state: 'starting', providerRecord: threadRecord(null), released: false, cwd: dir, workItemId: 1 } as Session;
     const state = vi.fn();
     const limitFound = vi.fn();
     const p = peer(handler ?? ((method) => method === 'thread/start' ? { thread: { id: 'thread-1' } } : method === 'thread/turns/list' ? { data: [] } : { thread: { id: 'thread-1', status: { type: 'idle' } } }));
-    const runner = new AppServerRunner({ appServer: p.appServer, session: () => session, sessions: () => [session], created: (_id, native) => { session.nativeSessionId = native; }, instructions: () => 'contract and rules', instructionsDelivered: (_id, hash, compactionId) => { session.instructionsHash = hash; session.instructionsCompactionId = compactionId; }, state, limitFound, now: () => 1 });
+    const runner = new AppServerRunner({ appServer: p.appServer, session: () => session, sessions: () => [session], created: (_id, native) => { session.nativeSessionId = native; }, instructions: () => 'contract and rules', saveRecord: (_id, record) => { session.providerRecord = record; }, state, limitFound, now: () => 1 });
     const action = { sessionId: 's1', cwd: dir, workItemId: 1, permissionMode: 'plan', model: null, prompt: 'hello', name: 'task', contract: 'contract' } as StartAction;
     return { ...p, runner, session, state, limitFound, action };
   }
@@ -354,20 +355,33 @@ describe('Codex app-server runner', () => {
     const firstHistory=await p.runner.history('thread-1');
     await p.runner.restoreInstructions(p.session,firstHistory);
     expect(p.sent.filter(m=>m['method']==='thread/inject_items')).toHaveLength(1);
-    expect(p.session.instructionsCompactionId).toBe('compact-1');
+    expect(threadOf(p.session)?.instructions?.compactionId).toBe('compact-1');
     await p.runner.restoreInstructions(p.session,await p.runner.history('thread-1'));
     expect(p.sent.filter(m=>m['method']==='thread/inject_items')).toHaveLength(1);
     compactionId='compact-2';
     const restarted=new AppServerRunner(p.runner.deps);
     await restarted.restoreInstructions(p.session,await restarted.history('thread-1'));
     expect(p.sent.filter(m=>m['method']==='thread/inject_items')).toHaveLength(2);
-    expect(p.session.instructionsCompactionId).toBe('compact-2');
+    expect(threadOf(p.session)?.instructions?.compactionId).toBe('compact-2');
     await restarted.restoreInstructions(p.session,firstHistory);
-    expect(p.session.instructionsCompactionId).toBe('compact-2');
+    expect(threadOf(p.session)?.instructions?.compactionId).toBe('compact-2');
     expect(p.sent.filter(m=>m['method']==='thread/inject_items')).toHaveLength(2);
     p.session.state='ended';compactionId='compact-3';
     await restarted.restoreInstructions(p.session,await restarted.history('thread-1'));
     expect(p.sent.filter(m=>m['method']==='thread/inject_items')).toHaveLength(2);
+  });
+
+  it('leaves a session that is not a thread alone when its native ID gets a compaction, giving it no instructions or record', async () => {
+    const p=setup(method=>method==='thread/turns/list'?{data:[]}:{thread:{status:{type:'idle'}}});
+    const legacy={...p.session,id:'s2',nativeSessionId:'exec-1',state:'idle',providerRecord:null} as Session;
+    const saveRecord=vi.fn();
+    const runner=new AppServerRunner({...p.runner.deps,sessionByNative:()=>legacy,currentInstructions:()=>'contract and rules',saveRecord});
+    await runner.history('exec-1');
+    p.emit({method:'item/completed',params:{threadId:'exec-1',item:{type:'contextCompaction',id:'compact-1'}}});
+    await runner.history('exec-1');
+    expect(p.sent.filter(m=>m['method']==='thread/inject_items')).toEqual([]);
+    expect(saveRecord).not.toHaveBeenCalled();
+    expect(legacy.providerRecord).toBeNull();
   });
 
   it('keeps history and Stop independent of a failed instruction refresh, then retries on rejoin', async () => {

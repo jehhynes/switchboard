@@ -3,6 +3,7 @@ import { needsMessage, needsReason, newlyNeeding } from '../needs.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { PROVIDER_LABELS, PROVIDERS } from '../../test/helpers.js';
 import { approvalOf, session as shown } from '../../test/viewFixtures.js';
+import { heldRecord } from '@switchboard/claude';
 
 const NOW = Date.UTC(2026, 9, 7, 12);
 
@@ -164,7 +165,7 @@ describe('needsMessage', () => {
     expect(needsMessage(item(2, 'running', { sessions: [session({ state: 'waiting' })] }))).toBe('Switchboard: Issue 2 — Answer a question');
     expect(needsMessage(item(3, 'blocked', { sessions: [ended] }))).toBe('Switchboard: Issue 3 — Blocked');
     // A held turn that ended on an unanswered question card (PRD R103).
-    expect(needsMessage(item(4, 'running', { sessions: [session({ state: 'idle', stateDetail: 'question-card', codeMode: true })] }))).toBe('Switchboard: Issue 4 — Answer a question');
+    expect(needsMessage(item(4, 'running', { sessions: [session({ state: 'idle', stateDetail: 'question-card', providerRecord: heldRecord(true) })] }))).toBe('Switchboard: Issue 4 — Answer a question');
     // A system notification shows the title and the reason apart.
     expect(needsReason(item(1, 'awaiting-approval', { sessions: [ended] }))).toBe('Review, then approve');
   });

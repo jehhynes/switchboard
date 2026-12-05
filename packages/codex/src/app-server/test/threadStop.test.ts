@@ -4,6 +4,7 @@ import { codexProvider, codexStopTarget } from '../../provider.js';
 import type { CodexInstructionPorts, CodexReadPorts, CodexRunnerPorts } from '../../provider.js';
 import type { ThreadResumePorts } from '../threadResume.js';
 import type { CodexStopPorts } from '../threadStop.js';
+import { threadRecord } from '../../sessions/record.js';
 
 const IDLE_MS = 3_600_000;
 const T0 = 10 * IDLE_MS;
@@ -12,7 +13,7 @@ function session(patch: Partial<Session> = {}): Session {
   return {
     id: 's1', workItemId: 1, kind: 'task', provider: 'codex', nativeSessionId: 'thread-1', shortId: 'thread-1', cwd: 'D:/git/widgets', state: 'idle', stateAt: T0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], execution: 'app-server', launchId: 'launch-1', ...patch,
+    retiredIds: [], providerRecord: threadRecord(null), launchId: 'launch-1', ...patch,
   };
 }
 
@@ -94,7 +95,7 @@ describe("Codex's stop (PRD R40, R107, R120)", () => {
   });
 
   it('settles the stop of a session an earlier server ran with codex exec at once, sending its ID to no thread', async () => {
-    const old = session({ execution: null, nativeSessionId: 'exec-1', shortId: 'exec-1', state: 'running' });
+    const old = session({ providerRecord: null, nativeSessionId: 'exec-1', shortId: 'exec-1', state: 'running' });
     const c = codex(old);
 
     // The flow stops a session its provider gives no target by its IDs alone.
@@ -127,7 +128,7 @@ describe("Codex's stop (PRD R40, R107, R120)", () => {
 
 describe("Codex's release on the minute timer (PRD R107)", () => {
   it('releases a thread idle past the limit, and not one idle for less, releasing or not a thread', () => {
-    const c = codex(session({ id: 'due' }), session({ id: 'recent', stateAt: T0 + 1 }), session({ id: 'releasing', releasing: true }), session({ id: 'running', state: 'running' }), session({ id: 'old', execution: null }));
+    const c = codex(session({ id: 'due' }), session({ id: 'recent', stateAt: T0 + 1 }), session({ id: 'releasing', releasing: true }), session({ id: 'running', state: 'running' }), session({ id: 'old', providerRecord: null }));
 
     c.clock.now = T0 + IDLE_MS;
     c.provider.wake?.();

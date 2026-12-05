@@ -23,6 +23,7 @@ import {
 } from '../codeMode.js';
 import type { CodeModeRunnerDeps } from '../codeMode.js';
 import { conversationRules } from '../conversationRules.js';
+import { heldRecord } from '../record.js';
 
 const fixture = (name: string): { head: string; text: string } => JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'codemode', `${name}.json`), 'utf8')) as { head: string; text: string };
 const ON = fixture('on');
@@ -334,7 +335,7 @@ function session(overrides: Partial<Session> = {}): Session {
   return {
     id: 'sb-1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: NATIVE, shortId: NATIVE.slice(0, 8), cwd: 'D:/work', state: 'running', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], codeMode: true, launchId: LAUNCH, ...overrides,
+    retiredIds: [], providerRecord: heldRecord(true), launchId: LAUNCH, ...overrides,
   };
 }
 
@@ -436,7 +437,7 @@ describe('CodeModeRunner.start', () => {
   });
 
   it('starts a session without Code Mode on its launch\'s first marker, with neither Code Mode nor the direct API, and ignores a Code Mode line (mechanics M148)', async () => {
-    const regular: StartAction = { ...ACTION, fields: { codeMode: true, withoutCodeMode: true } };
+    const regular: StartAction = { ...ACTION, providerRecord: heldRecord(false) };
 
     holder.screens.set('sb-1', { head: 'Claude Code v2.1.330\r\n', text: '' });
     onSleep = (now) => {
@@ -675,7 +676,7 @@ describe('CodeModeRunner.observe', () => {
     holder.entries = [entry('sb-1')];
     marker(NATIVE, { event: 'SessionStart', source: 'startup', launch: LAUNCH });
 
-    expect(await runner().observe([session({ state: 'waiting', stateDetail: START_PROMPT, withoutCodeMode: true })])).toMatchObject({ sessions: [{ state: 'running', detail: null }] });
+    expect(await runner().observe([session({ state: 'waiting', stateDetail: START_PROMPT, providerRecord: heldRecord(false) })])).toMatchObject({ sessions: [{ state: 'running', detail: null }] });
     expect(holder.killed).toEqual([]);
   });
 
@@ -845,7 +846,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     expect(holder.spawned.slice(1).map((one) => one.args[0])).toEqual(['--resume', '--resume']);
 
     // A session without Code Mode starts again without it.
-    expect(await runner({ transcriptExists: () => false }).resumeHeld(session({ withoutCodeMode: true }), 'auto', 'haiku', 'label', 'l5', fresh)).toEqual({ launchId: 'l5' });
+    expect(await runner({ transcriptExists: () => false }).resumeHeld(session({ providerRecord: heldRecord(false) }), 'auto', 'haiku', 'label', 'l5', fresh)).toEqual({ launchId: 'l5' });
     expect(holder.spawned[3]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'haiku', contract: fresh.contract, prompt: '', cwd: 'D:/work', workItemId: 1 }, NATIVE, false));
     expect(holder.spawned[3]!.env).not.toHaveProperty('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE');
   });
@@ -860,12 +861,12 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
   it('resumes a session that ran without Code Mode without it, and one that ran in Code Mode with Code Mode', async () => {
     const artifacts = join('D:/work', '.wip', 'artifacts', 'w1');
 
-    expect(await runner({ environment: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' } }).resumeHeld(session({ withoutCodeMode: true }), 'auto', null, 'label', 'l1')).toEqual({ launchId: 'l1' });
+    expect(await runner({ environment: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' } }).resumeHeld(session({ providerRecord: heldRecord(false) }), 'auto', null, 'label', 'l1')).toEqual({ launchId: 'l1' });
     expect(holder.spawned[0]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts, false));
     expect(holder.spawned[0]!.env).not.toHaveProperty('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE');
     expect(holder.spawned[0]!.env).not.toHaveProperty('ANTHROPIC_BASE_URL');
 
-    expect(await runner().resumeHeld(session({ withoutCodeMode: false }), 'auto', null, 'label', 'l2')).toEqual({ launchId: 'l2' });
+    expect(await runner().resumeHeld(session({ providerRecord: heldRecord(true) }), 'auto', null, 'label', 'l2')).toEqual({ launchId: 'l2' });
     expect(holder.spawned[1]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts));
     expect(holder.spawned[1]!.env).toMatchObject({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'https://api.anthropic.com' });
   });
@@ -943,7 +944,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     marker(NATIVE, { event: 'Stop', launch: LAUNCH });
     clock = 5_000;
 
-    expect(await runner().reconcile([session({ state: 'starting', withoutCodeMode: true })])).toEqual([{ sessionId: 'sb-1', started: { shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE } }]);
+    expect(await runner().reconcile([session({ state: 'starting', providerRecord: heldRecord(false) })])).toEqual([{ sessionId: 'sb-1', started: { shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE } }]);
     expect(holder.killed).toEqual([]);
   });
 

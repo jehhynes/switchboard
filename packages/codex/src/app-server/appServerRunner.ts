@@ -1,15 +1,17 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { extname, resolve } from 'node:path';
-import type { LimitReading, LiveState, MarkerReading, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@switchboard/core';
+import type { LimitReading, LiveState, MarkerReading, ProviderRecord, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@switchboard/core';
 import { artifactsDir } from '@switchboard/core';
-import { PERMISSION_PROMPT } from '../view.js';
+import { isThread, PERMISSION_PROMPT } from '../view.js';
 import { isCodexPermissionMode } from '../settings.js';
 import { AppServer, AppServerError, object } from './appServer.js';
 import type { Json } from './appServer.js';
 import { codexPrompt } from '../args.js';
 import { answeredSettings, startSettings } from './threadSettings.js';
 import type { ThreadSettings } from './threadSettings.js';
+import { threadOf, threadRecord } from '../sessions/record.js';
+import type { DeliveredInstructions } from '../sessions/record.js';
 
 export interface AppServerRunnerDeps {
   appServer: AppServer;
@@ -20,7 +22,8 @@ export interface AppServerRunnerDeps {
   /** The permission mode and model a resumed thread runs with; without them a resume keeps what the daemon loads. */
   resumeOptions?(session: Session): { permissionMode: string; model: string | null };
   currentInstructions?(session: Session): string;
-  instructionsDelivered?(sessionId: string, hash: string, compactionId: string | null): void;
+  /** Stores the session's record, as after the developer instructions are delivered to its thread. */
+  saveRecord?(sessionId: string, record: ProviderRecord): void;
   log?(line: string): void;
   created(id: string, threadId: string): void;
   instructions(action: StartAction): string;
@@ -86,8 +89,8 @@ export class AppServerRunner implements SessionRunner {
       const params = object(event['params']);
       const threadId = params['threadId'];
       if (typeof threadId !== 'string') return;
-      const session = deps.sessionByNative?.(threadId) ?? deps.sessions().find(s => s.execution === 'app-server' && s.nativeSessionId === threadId);
-      if (session === undefined || session.state === 'ended' || session.released) return;
+      const session = deps.sessionByNative?.(threadId) ?? deps.sessions().find(s => isThread(s) && s.nativeSessionId === threadId);
+      if (session == null || !isThread(session) || session.state === 'ended' || session.released) return;
       if (event['method'] === 'item/completed') {
         const item = object(params['item']);
         if (item['type'] === 'contextCompaction' && typeof item['id'] === 'string') {
@@ -270,9 +273,9 @@ export class AppServerRunner implements SessionRunner {
     const id = session.nativeSessionId;
     if (id === null || instructions === undefined) return;
     const work = (this.#configuring.get(id) ?? Promise.resolve()).catch(() => {}).then(async () => {
-      const stored = this.deps.session(session.id);
-      const compactionId = this.#compactions.get(id) ?? stored?.instructionsCompactionId ?? null;
-      const delivered = this.#instructions.get(id) ?? { hash: stored?.instructionsHash, compactionId: stored?.instructionsCompactionId ?? null };
+      const stored = this.#delivered(session.id);
+      const compactionId = this.#compactions.get(id) ?? stored?.compactionId ?? null;
+      const delivered = this.#instructions.get(id) ?? { hash: stored?.hash, compactionId: stored?.compactionId ?? null };
       if (delivered.hash === createHash('sha256').update(instructions).digest('hex') && delivered.compactionId === compactionId) return;
       // resume ignores changed developerInstructions on an already loaded thread (mechanics M92).
       await this.deps.appServer.request('thread/inject_items', { threadId: id, items: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: instructions }] }] }, check);
@@ -285,13 +288,20 @@ export class AppServerRunner implements SessionRunner {
   #rememberInstructions(sessionId: string, threadId: string, instructions: string, compactionId: string | null): void {
     const hash = createHash('sha256').update(instructions).digest('hex');
     this.#instructions.set(threadId, { hash, compactionId });
-    this.deps.instructionsDelivered?.(sessionId, hash, compactionId);
+    this.deps.saveRecord?.(sessionId, threadRecord({ hash, compactionId }));
+  }
+
+  /** The instructions the session's stored record says were delivered to its thread. */
+  #delivered(sessionId: string): DeliveredInstructions | null {
+    const stored = this.deps.session(sessionId);
+
+    return stored === null ? null : (threadOf(stored)?.instructions ?? null);
   }
 
   async #refreshCompaction(session: Session, compactionId: string): Promise<void> {
     if (session.nativeSessionId === null || session.releasing || session.released || session.state === 'ended') return;
-    const stored = this.deps.session(session.id);
-    const current = this.#compactions.get(session.nativeSessionId) ?? stored?.instructionsCompactionId ?? null;
+    const stored = this.#delivered(session.id);
+    const current = this.#compactions.get(session.nativeSessionId) ?? stored?.compactionId ?? null;
     let seen = this.#seenCompactions.get(session.nativeSessionId);
     if (seen === undefined) {
       seen = new Set(current === null ? [] : [current]);
@@ -300,7 +310,7 @@ export class AppServerRunner implements SessionRunner {
     if (seen.has(compactionId) && current !== compactionId) return;
     seen.add(compactionId);
     this.#compactions.set(session.nativeSessionId, compactionId);
-    const delivered = this.#instructions.get(session.nativeSessionId) ?? { hash: stored?.instructionsHash, compactionId: stored?.instructionsCompactionId };
+    const delivered = this.#instructions.get(session.nativeSessionId) ?? { hash: stored?.hash, compactionId: stored?.compactionId };
     if (delivered.hash != null && delivered.compactionId === compactionId) return;
     await this.#configure(session, this.deps.currentInstructions?.(session));
   }
