@@ -1,6 +1,5 @@
-// Switchboard's built-in sources (PRD R3, R6, R82): the ad-hoc source, whose tickets prompts, task reports, registered sessions and New
-// session make, and schedules, with one ticket per schedule. Neither polls or is configured under `sources`. Their names are stored as a
-// ticket's source and show in its key, its workspace file's name and `{{ticket.source}}`, so they never change; only this module names them.
+// Switchboard's built-in sources (PRD R3, R6, R82): the ad-hoc source, whose tickets prompts, task reports and New session make, and
+// schedules, with one ticket per schedule. Neither polls or is configured under `sources`. Their names are stored as a ticket's source and show in its key, its workspace file's name and `{{ticket.source}}`, so they never change; only this module names them.
 
 /** The ad-hoc source's name. */
 export const ADHOC_SOURCE = 'adhoc';
@@ -17,7 +16,7 @@ export interface BuiltInSource {
   sourcesEntry: { refused: string } | 'adhoc-root';
   /** Whether its tickets are keyed by their folder's name and number, such as `app 3`, rather than by their source and key (PRD R27). */
   folderKeys: boolean;
-  /** Whether its work items without a playbook are labelled by how they were made: a prompt, a task, a registered or standalone session (PRD R6, R68, R81, R122). */
+  /** Whether its work items without a playbook are labelled by how they were made: a prompt, a task or a standalone session (PRD R6, R68, R122). */
   originLabels: boolean;
   /** Whether a standalone session's ticket takes its title from the session's conversation (PRD R122). */
   conversationTitles: boolean;

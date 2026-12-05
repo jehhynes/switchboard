@@ -67,7 +67,7 @@ export type WaitKind = 'start-prompt' | 'permission' | 'question';
  * the conversation view and History read it instead of the provider's own fields.
  */
 export interface ProviderSessionView {
-  /** Its short ID as the page shows it (PRD R78). */
+  /** Its short ID as the page shows it. */
   displayId: string | null;
   /** The console terminal’s appearance, supplied by its provider. */
   console?: TerminalDescriptor;
@@ -106,7 +106,7 @@ export interface ProviderSessionView {
    * own`; null when only Switchboard continues it.
    */
   limitContinues: string | null;
-  /** Why the page never sends it a message, such as one running in the operator's own window; null for a held session. */
+  /** Why the page never sends it a message, such as one Switchboard never held; null for a held session. */
   noMessages: string | null;
   /** Why the page has no console for it; null when it has one. */
   noConsole: string | null;
@@ -122,10 +122,7 @@ export interface ProviderDeclaration {
   ownsModel(model: string): boolean;
   /** A session of it as the server shows it; it reads the stored session only. */
   view(session: Session): ProviderSessionView;
-  /**
-   * The variables of its sessions' shells that the report and register commands send to the server, by which it tells the session or copy that
-   * ran the command (PRD R78, R81); none when it tells none.
-   */
+  /** The variables of its sessions' shells that the report command sends to the server, by which it tells the copy that ran it; none when it tells none. */
   environment?: readonly string[];
 }
 
@@ -179,30 +176,11 @@ export interface SessionOps {
   /** Ends the session's Console terminal, if the holder holds one, without ending the session. */
   closeConsole?(): Promise<void>;
   /**
-   * Why a report from the caller whose variables `environment` holds is refused, such as a copy of the session a fork retired (PRD R78); null
-   * to take it. Every caller may report for a session without it.
+   * Why a report from the caller whose variables `environment` holds is refused, such as one from a copy that is not the session's current one;
+   * null to take it. Every caller may report for a session without it.
    */
   authorizeReport?(environment: Readonly<Record<string, string>>): string | null;
 }
-
-/** Why a session an earlier server ran ends at the server's start, and whether its process is stopped (`ProviderKind.legacy`). */
-export interface LegacyEnd {
-  cause: string;
-  stop: boolean;
-}
-
-/** A live session a provider found to register (PRD R81). */
-export interface FoundSession {
-  nativeSessionId: string;
-  shortId: string;
-  cwd: string;
-}
-
-/**
- * What a provider's `register` answers the caller of the register command (PRD R81): the session Switchboard has for it, `already` when it had it
- * before this request, which a retry after a lost reply is answered with again, or why not.
- */
-export type Registration = { session: Session; already: boolean } | { refused: string };
 
 /** The instructions a session gets again from its session-start hook, and the session they are for. */
 export interface Restored {
@@ -218,7 +196,7 @@ export interface ProviderKind extends ProviderDeclaration {
   localRoots?(session: Session): Promise<readonly string[]>;
   /**
    * What stops the session, read before Delete removes its row, so a session still starting is ended too (PRD R120); null when nothing of it runs
-   * that Switchboard ends, such as a session in the operator's own window.
+   * that Switchboard ends.
    */
   stopTarget(session: Session): StopTarget | null;
   /**
@@ -260,20 +238,10 @@ export interface ProviderKind extends ProviderDeclaration {
   installHooks?(): Promise<string | null>;
   /** Why an interactive session cannot start in it now, such as while Install hooks is off (`installHooks`); null when it can. */
   interactiveRefusal?(installHooks: boolean): string | null;
-  /**
-   * At the server's start: why an active session an earlier server ran in a way this one no longer runs ends now, since nothing observes it, and
-   * whether its process is stopped; null for a session it still runs (PRD R93, R107).
-   */
-  legacy?(session: Session): LegacyEnd | null;
   instructions: ProviderInstructions;
   /**
-   * What its session-start hook gives the session again after a compaction or a resume (PRD R23): for `session`, the session of it that
-   * `nativeSessionId` names, or with null, asked of every provider, for an ID no session has, such as a fork not adopted yet. Null for none.
+   * What its session-start hook gives `session`, the session of it the hook's native ID names, again after a compaction or a resume (PRD R23);
+   * null for none.
    */
-  restore?(session: Session | null, nativeSessionId: string, source: 'compact' | 'resume'): Restored | null;
-  /**
-   * Registers the session that ran the register command, whose variables `environment` holds (PRD R81), with `add`, which refuses or registers
-   * it; the provider calls it in the same turn as its last checks, so no other registration runs between them. Null when no session of it ran it.
-   */
-  register?(environment: Readonly<Record<string, string>>, add: (live: FoundSession) => string | null): Promise<Registration | null>;
+  restore?(session: Session, source: 'compact' | 'resume'): Restored | null;
 }

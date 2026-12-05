@@ -12,7 +12,7 @@ function session(patch: Partial<Session> = {}): Session {
   return {
     id: 's1', workItemId: 1, kind: 'task', provider: 'codex', nativeSessionId: 'thread-1', shortId: 'thread-1', cwd: 'D:/git/widgets', state: 'idle', stateAt: T0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], external: false, execution: 'app-server', launchId: 'launch-1', ...patch,
+    retiredIds: [], execution: 'app-server', launchId: 'launch-1', ...patch,
   };
 }
 
@@ -36,7 +36,6 @@ function codex(...stored: Session[]) {
     unended: () => unended,
   };
   const thread = { stop: vi.fn<SessionRunner['stop']>(async (target) => (order.push(`thread ${target.sessionId}`), null)) };
-  const exec = { stop: vi.fn<SessionRunner['stop']>(async () => ({ error: 'codex exec runs are no longer stopped.' })) };
   const stops: Omit<CodexStopPorts, 'consoles'> = {
     session: (id) => sessions.get(id) ?? null,
     activeSessions: () => [...sessions.values()].filter((one) => one.state !== 'ended'),
@@ -53,7 +52,6 @@ function codex(...stored: Session[]) {
       },
     },
     thread,
-    exec,
     typedAt: (id) => (listed.has(id) ? listed.get(id) : undefined),
     readHolder: async () => {
       listed.clear();
@@ -64,10 +62,10 @@ function codex(...stored: Session[]) {
     idleMs: IDLE_MS,
     now: () => clock.now,
   };
-  const provider = codexProvider({ exec: vi.fn(), appServer: { request: vi.fn() as never }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops, reads: {} as CodexReadPorts, consoles, instructions: {} as CodexInstructionPorts, runners: { thread, exec } as unknown as CodexRunnerPorts });
+  const provider = codexProvider({ exec: vi.fn(), appServer: { request: vi.fn() as never }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops, reads: {} as CodexReadPorts, consoles, instructions: {} as CodexInstructionPorts, runners: { thread } as unknown as CodexRunnerPorts });
   const stop = (action: StopAction) => provider.stop(action, async (failure) => void (order.push('settled'), settled.push(failure)));
 
-  return { provider, stop, sessions, ends, settled, events, tracked, order, listed, fresh, clock, unended, consoles, thread, exec };
+  return { provider, stop, sessions, ends, settled, events, tracked, order, listed, fresh, clock, unended, consoles, thread };
 }
 
 const action = (stored: Session, reason: StopAction['reason'] = 'operator'): StopAction => ({ type: 'stop-session', ...codexStopTarget(stored)!, reason });
@@ -95,6 +93,17 @@ describe("Codex's stop (PRD R40, R107, R120)", () => {
     expect(c.ends.has('s1')).toBe(false);
   });
 
+  it('settles the stop of a session an earlier server ran with codex exec at once, sending its ID to no thread', async () => {
+    const old = session({ execution: null, nativeSessionId: 'exec-1', shortId: 'exec-1', state: 'running' });
+    const c = codex(old);
+
+    // The flow stops a session its provider gives no target by its IDs alone.
+    await c.stop({ type: 'stop-session', sessionId: 's1', provider: 'codex', shortId: 'exec-1', reason: 'operator' });
+    expect(c.thread.stop).not.toHaveBeenCalled();
+    expect(c.consoles.end).not.toHaveBeenCalled();
+    expect(c.settled).toEqual([null]);
+  });
+
   it('keeps the terminal of a thread whose stop failed or whose release was cancelled, but ends that of a deleted session', async () => {
     const live = session();
     const c = codex(live);
@@ -113,16 +122,6 @@ describe("Codex's stop (PRD R40, R107, R120)", () => {
     await d.stop(target);
     expect(d.consoles.end).toHaveBeenCalledWith('s1');
     expect(d.settled).toEqual([{ error: 'Codex release failed.' }]);
-  });
-
-  it('reports what the runner of `codex exec` runs says for a session an earlier server ran that way', async () => {
-    const old = session({ execution: null });
-    const c = codex(old);
-
-    await c.stop(action(old));
-    expect(c.exec.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'thread-1' }, 'operator');
-    expect(c.thread.stop).not.toHaveBeenCalled();
-    expect(c.settled).toEqual([{ error: 'codex exec runs are no longer stopped.' }]);
   });
 });
 

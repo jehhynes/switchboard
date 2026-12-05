@@ -16,7 +16,7 @@ describe('delete (PRD R120)', () => {
     const h = new Harness();
     const session = running(h);
 
-    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'operator', data: 'held' }]);
+    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'operator' }]);
 
     expect(h.store.work.workItem(1)).toBeNull();
     expect(h.store.sessions.session(session)).toBeNull();
@@ -39,14 +39,6 @@ describe('delete (PRD R120)', () => {
     expect(h.store.work.workItemsForTicket(1)).toMatchObject([{ id: 2, status: 'triaging' }]);
   });
 
-  it("does not stop a registered session in the operator's window, because it is theirs", () => {
-    const h = new Harness();
-    h.act({ type: 'register', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', title: 'Mine' });
-
-    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([]);
-    expect(h.store.work.workItem(1)).toBeNull();
-  });
-
   it('refuses while a session Switchboard does not hold starts, because it has no short ID to stop yet', () => {
     const h = new Harness();
     const [triage] = h.poll(issue('1'));
@@ -64,7 +56,7 @@ describe('delete (PRD R120)', () => {
     const start = h.act({ type: 'start', workItemId: 1 })[0] as { sessionId: string };
 
     expect(h.store.sessions.session(start.sessionId)?.state).toBe('starting');
-    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, provider: 'claude', shortId: null, reason: 'operator', data: 'held' }]);
+    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, provider: 'claude', shortId: null, reason: 'operator' }]);
     expect(h.store.sessions.session(start.sessionId)).toBeNull();
   });
 
@@ -73,7 +65,7 @@ describe('delete (PRD R120)', () => {
     const start = h.act({ type: 'adhoc', prompt: 'Do work', repoRoot: 'D:/scratch', start: true })[0] as { sessionId: string };
 
     expect(h.store.sessions.session(start.sessionId)).toMatchObject({ state: 'starting', nativeSessionId: null });
-    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, provider: 'codex', shortId: null, reason: 'operator', data: 'thread' }]);
+    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, provider: 'codex', shortId: null, reason: 'operator' }]);
     expect(h.store.work.workItem(1)).toBeNull();
   });
 

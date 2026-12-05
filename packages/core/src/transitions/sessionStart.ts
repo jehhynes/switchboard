@@ -1,26 +1,22 @@
-import { waitsOnCard } from '../list/group.js';
-import type { Approval, Session, SessionKind, Ticket, WorkItem } from '../model.js';
+import type { Session, SessionKind, Ticket, WorkItem } from '../model.js';
 import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
 import type { PermissionMode, Settings } from '../settings/settings.js';
 import type { TemplateVariable } from '../settings/template.js';
 import type { Registry } from '../registry.js';
 import type { ReportTool } from '../reports/reports.js';
-import type { LegacyEnd, ProviderSettings } from '../providers/provider.js';
-import { returnsToApproval } from './approval.js';
-import { block, restoreApproval, status, TURN_ENDED } from './observation.js';
+import type { ProviderSettings } from '../providers/provider.js';
+import { status } from './observation.js';
 import type { SessionHolding, SessionStep } from './observation.js';
 
-/** A session's start as its provider reported it (ProviderKind.start, reconcile), and the end of sessions this server no longer runs. */
+/** A session's start as its provider reported it (ProviderKind.start, reconcile). */
 export type StartEvent =
   /** `startPrompt`: the state detail of a session waiting on a prompt before it starts, in its provider's words (PRD R41); `launchId`: its process's launch (PRD R93). */
   | { type: 'session-started'; sessionId: string; nativeSessionId: string | null; shortId: string; startPrompt?: string; launchId?: string }
   | { type: 'session-start-failed'; sessionId: string; message: string }
   /** A start a restarted server cannot settle yet, with why, which its work item shows until it settles (PRD R43). */
-  | { type: 'session-start-pending'; sessionId: string; message: string }
-  /** The server started: active sessions an earlier server ran in a way this one no longer runs end, as their providers say (PRD R93, R107). */
-  | { type: 'end-legacy'; sessions: ReadonlyArray<{ sessionId: string } & LegacyEnd> };
+  | { type: 'session-start-pending'; sessionId: string; message: string };
 
-const START_EVENTS: ReadonlySet<string> = new Set<StartEvent['type']>(['session-started', 'session-start-failed', 'session-start-pending', 'end-legacy']);
+const START_EVENTS: ReadonlySet<string> = new Set<StartEvent['type']>(['session-started', 'session-start-failed', 'session-start-pending']);
 
 export function isStartEvent(event: { type: string }): event is StartEvent {
   return START_EVENTS.has(event.type);
@@ -75,51 +71,6 @@ export function startFailed(session: Session, item: WorkItem | null, cause: stri
   if (session.stateDetail !== null && item.warning === session.stateDetail) steps.push(patch(item, { warning: null }));
 
   return [...steps, status(item, { status: 'failed', error: cause, queuedAt: null })];
-}
-
-/**
- * A session an earlier server ran in a way this one no longer runs ends with its provider's cause (PRD R93, R107); its work item waits on the operator
- * with why, as when the holder stops. `item` is its latest work item, and `approval` that item's.
- */
-export function legacyEnded(session: Session, item: WorkItem | null, approval: Pick<Approval, 'state'> | null, end: LegacyEnd, now: number): SessionStep[] {
-  if (session.state === 'ended') {
-    return [];
-  }
-
-  if (session.state === 'starting') {
-    return startFailed(session, item, end.cause, now);
-  }
-
-  const turnEnded = TURN_ENDED.includes(session.state);
-  const steps: SessionStep[] = [
-    {
-      type: 'session',
-      sessionId: session.id,
-      patch: { state: 'ended', stateAt: now, stateDetail: null, endedAt: now, released: true, releasing: false, question: null, ...(turnEnded || session.outcome !== null ? {} : { outcome: 'stopped' as const, outcomeDetail: end.cause }) },
-    },
-  ];
-
-  // A process that may still run and change files is stopped.
-  if (end.stop) steps.push({ type: 'stop', session });
-
-  // A setup session whose turn had ended waited for its release to settle setup, so its end settles it now.
-  if (session.outcome === 'done' || waitsOnCard(session) || (turnEnded && session.kind === 'setup')) {
-    return [...steps, { type: 'ended', session: { ...session, state: 'ended' } }];
-  }
-
-  if (turnEnded || item === null || item.interactive === true) {
-    return steps;
-  }
-
-  if (item.unassignedAt !== null) {
-    return [...steps, { type: 'work', item, step: { type: 'done' } }];
-  }
-
-  if (returnsToApproval(item, approval)) {
-    return [...steps, restoreApproval(item, end.cause)];
-  }
-
-  return item.status === 'running' || item.status === 'setup' ? [...steps, block(item, end.cause)] : steps;
 }
 
 /**

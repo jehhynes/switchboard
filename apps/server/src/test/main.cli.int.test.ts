@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname } from 'node:path';
@@ -126,7 +126,7 @@ describe('server entry point', () => {
     expect(await start('report', 'handled', 's1', 'https://github.com/o/r/issues/7').exited).toMatchObject({ code: 2, stderr: `The Switchboard server (pid ${process.pid}) did not answer.\n` });
   });
 
-  it("sends the variables the providers name, such as the Claude copy's CLAUDE_CODE_SESSION_ID, and no others, and prints the server's refusal (PRD R78)", async () => {
+  it("sends the variables the providers name, such as the Claude copy's CLAUDE_CODE_SESSION_ID, and no others, and prints the server's refusal (PRD R93)", async () => {
     const bodies: unknown[] = [];
     const httpServer = createServer((req, res) => {
       let text = '';
@@ -139,7 +139,7 @@ describe('server entry point', () => {
 
         bodies.push(JSON.parse(text));
         res.statusCode = 409;
-        res.end(JSON.stringify({ error: 'Session old was replaced by fork new, so the report was not recorded.' }));
+        res.end(JSON.stringify({ error: 'Session old-copy is not the session Switchboard started, so the report was not recorded.' }));
       });
     });
     await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
@@ -151,7 +151,7 @@ describe('server entry point', () => {
       const refused = await startWith({ CLAUDE_CODE_SESSION_ID: 'old-copy', SWITCHBOARD_TEST_SECRET: 'kept' }, 'report', 'stage', 's1', 'Planning').exited;
       await startWith({ CLAUDE_CODE_SESSION_ID: undefined }, 'report', 'stage', 's1', 'Planning').exited;
 
-      expect(refused).toMatchObject({ code: 3, stderr: 'Refused: Session old was replaced by fork new, so the report was not recorded.\n' });
+      expect(refused).toMatchObject({ code: 3, stderr: 'Refused: Session old-copy is not the session Switchboard started, so the report was not recorded.\n' });
       expect(bodies).toEqual([
         { sessionId: 's1', kind: 'stage', stage: 'Planning', environment: { CLAUDE_CODE_SESSION_ID: 'old-copy' } },
         { sessionId: 's1', kind: 'stage', stage: 'Planning', environment: {} },
@@ -161,53 +161,9 @@ describe('server entry point', () => {
     }
   });
 
-  it('registers the session the server finds from the Claude copy in CLAUDE_CODE_SESSION_ID and prints its contract, with exit codes for usage, no server, no session and refusal (PRD R81)', async () => {
-    const native = { CLAUDE_CODE_SESSION_ID: '9273f594-1111-4222-8333-444455556666' };
-
-    expect(await startWith(native, 'register').exited).toMatchObject({ code: 1, stderr: 'Usage: register --title <text>\n' });
-    expect(await startWith(native, 'register', '--title', 'Fix it').exited).toMatchObject({ code: 2, stderr: 'The Switchboard server is not running; run the command again, which answers the contract of a session it registered.\n' });
-
-    const bodies: unknown[] = [];
-    const replies = [
-      { status: 200, body: { key: 'adhoc 4', already: false, contract: 'Report to Switchboard with these commands:\n- node server.js report done s9, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.' } },
-      { status: 200, body: { key: 'adhoc 4', already: true, contract: 'Report to Switchboard with these commands:' } },
-      { status: 409, body: { error: 'This session is a copy of adhoc 4, which Switchboard continues in its latest copy.' } },
-      { status: 400, body: { error: 'Only a Claude session can register, and the command did not run in one.' } },
-    ];
-    const httpServer = createServer((req, res) => {
-      let text = '';
-      req.on('data', (chunk: Buffer) => (text += chunk.toString('utf8')));
-      req.on('end', () => {
-        if (req.method === 'GET') {
-          res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
-          return;
-        }
-
-        bodies.push({ path: req.url, body: JSON.parse(text) });
-        const reply = replies.shift()!;
-        res.statusCode = reply.status;
-        res.end(JSON.stringify(reply.body));
-      });
-    });
-    await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
-    const { port } = httpServer.address() as AddressInfo;
-    mkdirSync(dirname(serverRecordPath(home)), { recursive: true });
-    writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
-
-    try {
-      expect(await startWith(native, 'register', '--title', 'Fix the badge').exited).toMatchObject({
-        code: 0,
-        stdout: 'Registered as adhoc 4.\n\nReport to Switchboard with these commands:\n- node server.js report done s9, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.\n',
-      });
-      expect(await startWith(native, 'register', '--title=Again').exited).toMatchObject({ code: 0, stdout: 'Already registered as adhoc 4.\n\nReport to Switchboard with these commands:\n' });
-      expect(await startWith(native, 'register', '--title', 'Copy').exited).toMatchObject({ code: 3, stderr: 'Refused: This session is a copy of adhoc 4, which Switchboard continues in its latest copy.\n' });
-      expect(await startWith({ CLAUDE_CODE_SESSION_ID: undefined }, 'register', '--title', 'Fix it').exited).toMatchObject({ code: 1, stderr: 'Refused: Only a Claude session can register, and the command did not run in one.\n' });
-      expect(bodies.map((entry) => (entry as { body: { title: string } }).body.title)).toEqual(['Fix the badge', 'Again', 'Copy', 'Fix it']);
-      expect(bodies[0]).toEqual({ path: '/register', body: { environment: native, title: 'Fix the badge' } });
-      expect(bodies[3]).toEqual({ path: '/register', body: { environment: {}, title: 'Fix it' } });
-    } finally {
-      httpServer.close();
-    }
+  it('refuses the register command an earlier server had, starting no server (PRD R81)', async () => {
+    expect(await startWith({ CLAUDE_CODE_SESSION_ID: '9273f594-1111-4222-8333-444455556666' }, 'register', '--title', 'Fix it').exited).toMatchObject({ code: 1, stdout: '', stderr: 'Switchboard no longer registers sessions started outside it.\n' });
+    expect(existsSync(serverRecordPath(home))).toBe(false);
   });
 
   it('attaches by session ID through the server, printing a refusal and asking again on Enter until input ends', async () => {

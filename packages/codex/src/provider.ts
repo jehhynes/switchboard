@@ -1,16 +1,17 @@
 import { join } from 'node:path';
 import { observeRunners, onPath } from '@switchboard/core';
-import type { Exec, LegacyEnd, ModelChoice, ProviderDeclaration, ProviderKind, Reconciled, RepeatedLog, Restored, Session, SessionLaunch, SessionOps, SessionRunner, StopTarget } from '@switchboard/core';
+import type { Exec, ModelChoice, ProviderDeclaration, ProviderKind, Reconciled, RepeatedLog, Restored, Session, SessionLaunch, SessionOps, SessionRunner, StopTarget } from '@switchboard/core';
 import type { AppServer } from './app-server/appServer.js';
 import { ThreadResume } from './app-server/threadResume.js';
 import type { ThreadResumePorts } from './app-server/threadResume.js';
-import { CodexStop, THREAD } from './app-server/threadStop.js';
+import { CodexStop } from './app-server/threadStop.js';
 import type { CodexStopPorts } from './app-server/threadStop.js';
 import { classifyCodex } from './triage/classifier.js';
 import { CODEX_INSTRUCTIONS } from './sessions/instructions.js';
 import { CODEX_SETTINGS, codexOwnsModel } from './settings.js';
-import { codexView } from './view.js';
-import { RetiredExecRunner } from './sessions/retiredExecRunner.js';
+import { codexView, isThread } from './view.js';
+import { installCodexHooks } from './hooks/install.js';
+import type { CodexHookDeps } from './hooks/install.js';
 
 /** How long the New session form waits for Codex's model list before it offers the configured model alone. */
 export const CODEX_MODELS_MS = 5_000;
@@ -53,19 +54,23 @@ export function withConfigured(choices: readonly ModelChoice[], configured: stri
 }
 
 /**
- * What stops a Codex session once Delete removes it (PRD R120), until its release has finished: an app-server thread in any state, a starting one
- * included, which the server ends once its start returns the thread; a `codex exec` run an earlier server started, once it has a short ID.
+ * What stops a Codex thread once Delete removes it (PRD R120), until its release has finished, in any state, a starting one included, which the
+ * server ends once its start returns the thread.
  */
 export function codexStopTarget(session: Session): StopTarget | null {
-  if (session.state === 'ended' || (session.released && !session.releasing)) {
-    return null;
-  }
+  return session.state === 'ended' || (session.released && !session.releasing) || !isThread(session) ? null : { sessionId: session.id, provider: session.provider, shortId: session.shortId };
+}
 
-  if (session.execution === 'app-server') {
-    return { sessionId: session.id, provider: session.provider, shortId: session.shortId, data: THREAD };
-  }
+/**
+ * Settles the starting Codex sessions a stopped server left (PRD R43): a thread through the app-server runner, and a start an earlier server made
+ * with codex exec fails, since nothing runs it now.
+ */
+export async function codexReconcile(sessions: Session[], thread: Pick<SessionRunner, 'reconcile'>): Promise<Reconciled[]> {
+  const starting = sessions.filter((one) => one.state === 'starting');
+  const threads = starting.filter(isThread);
+  const exec = starting.filter((one) => !isThread(one)).map((one) => ({ sessionId: one.id, failed: 'The server stopped while the session was starting.' }));
 
-  return session.state === 'starting' ? null : { sessionId: session.id, provider: session.provider, shortId: session.shortId };
+  return [...exec, ...(threads.length === 0 ? [] : await thread.reconcile(threads))];
 }
 
 /** Every Codex session runs as a thread of the server's app-server, under a launch chosen before its start (PRD R107). */
@@ -73,18 +78,7 @@ export function codexLaunch(newUuid: () => string): SessionLaunch {
   return { launchId: newUuid(), fields: { execution: 'app-server' } };
 }
 
-/** Why a session an earlier server ran as `codex exec` ended when the server started (PRD R107). */
-export const LEGACY_CODEX_ENDED = 'Switchboard no longer runs codex exec, so it ended this Codex session. Open it in a terminal to resume it with codex resume.';
-
-/** A `codex exec` run an earlier server started ends when the server starts, since nothing observes it now; its run ends with its turn. */
-export function codexLegacy(session: Session): LegacyEnd | null {
-  return session.execution === 'app-server' || session.external || session.registered === true ? null : { cause: LEGACY_CODEX_ENDED, stop: false };
-}
-
-/**
- * What Codex's runners are built from besides its home and variables: the app-server runner of its threads, and what the runner of `codex exec` runs an
- * earlier server started needs, which installs Codex's hooks and has Codex trust them.
- */
+/** What Codex's app-server runner and its hooks are built from besides its home and variables. */
 export interface CodexRunnerPorts {
   thread: Pick<SessionRunner, 'start' | 'reconcile' | 'stop' | 'observe'>;
   /** Read at each use, so a change to `sessions.codexPath` applies to the next trust call. */
@@ -92,23 +86,8 @@ export interface CodexRunnerPorts {
   /** The Node.js the hooks run (`sessions.nodePath`). */
   nodePath(): string;
   switchboardFolder: string;
-  /** A runner a test gives in place of the `codex exec` one. */
-  exec?: SessionRunner | undefined;
-}
-
-/** Codex's two runners. */
-interface CodexRunners {
-  thread: Pick<SessionRunner, 'reconcile'>;
-  exec: Pick<SessionRunner, 'reconcile'>;
-}
-
-/** Settles the starting Codex sessions a stopped server left, each through the runner that started it (PRD R43). */
-export async function codexReconcile(sessions: Session[], runners: CodexRunners): Promise<Reconciled[]> {
-  const starting = sessions.filter((one) => one.state === 'starting');
-  const exec = starting.filter((one) => one.execution !== 'app-server');
-  const threads = starting.filter((one) => one.execution === 'app-server');
-
-  return [...(exec.length === 0 ? [] : await runners.exec.reconcile(exec)), ...(threads.length === 0 ? [] : await runners.thread.reconcile(threads))];
+  /** Has Codex trust the hook commands; a test gives it in place of Codex's own trust exchange. */
+  trust?: CodexHookDeps['trust'];
 }
 
 /** Codex's own terminal app the server holds per app-server session for the web page's Console (architecture.md § Codex runner). */
@@ -121,12 +100,9 @@ export interface CodexConsoles {
   unended(): readonly string[];
 }
 
-/**
- * What the server can do with a Codex session: an app-server session resumes its thread (PRD R107) and has a Console terminal, which ends
- * without the session; a `codex exec` run takes nothing.
- */
+/** What the server can do with a Codex thread: resume it (PRD R107) and open its Console terminal, which ends without the session. */
 export function codexSession(session: Session, threads: Pick<ThreadResume, 'resume' | 'resumedElsewhere'>, consoles: Pick<CodexConsoles, 'ensure' | 'end'>): SessionOps {
-  return session.execution !== 'app-server'
+  return !isThread(session)
     ? {}
     : { resume: () => threads.resume(session.id), resumedElsewhere: () => threads.resumedElsewhere(session.id), openConsole: () => consoles.ensure(session.id), closeConsole: () => consoles.end(session.id) };
 }
@@ -137,18 +113,9 @@ export interface CodexInstructionPorts {
   rules(session: Session): string;
 }
 
-/**
- * What Codex's session-start hook gives a session again (PRD R23): an app-server thread its contract and the conversation rules after a compaction
- * or a resume; a `codex exec` run, which keeps the prompt it started with, its contract after a compaction only.
- */
-export function codexRestore(session: Session | null, source: 'compact' | 'resume', ports: CodexInstructionPorts): Restored | null {
-  if (session === null || (source === 'resume' && session.execution !== 'app-server')) {
-    return null;
-  }
-
-  const contract = ports.contract(session);
-
-  return { session, text: session.execution === 'app-server' ? `${contract}\n\n${ports.rules(session)}` : contract };
+/** What Codex's session-start hook gives a thread again after a compaction or a resume: its contract and the conversation rules (PRD R23). */
+export function codexRestore(session: Session, ports: CodexInstructionPorts): Restored | null {
+  return !isThread(session) ? null : { session, text: `${ports.contract(session)}\n\n${ports.rules(session)}` };
 }
 
 /** Codex as the server knows it before running it. */
@@ -165,11 +132,10 @@ export interface CodexReadPorts {
  * a read of its sessions that keeps failing, `consoles` its sessions' Console terminals, `instructions` the texts its session-start hook gives again,
  * and `runners` what its runners are built from; each part takes the runners from here. The model list is asked once per server start; a failed or slow answer is asked again next time (PRD R122).
  */
-export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread' | 'exec'>; reads: CodexReadPorts; consoles: CodexConsoles; instructions: CodexInstructionPorts; runners: CodexRunnerPorts }): ProviderKind {
-  const { thread } = deps.runners;
-  const exec = deps.runners.exec ?? new RetiredExecRunner({ codexPath: deps.runners.codexPath, nodePath: deps.runners.nodePath, switchboardFolder: deps.runners.switchboardFolder, codexHome: deps.codexHome, env: deps.env });
+export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; instructions: CodexInstructionPorts; runners: CodexRunnerPorts }): ProviderKind {
+  const { thread, codexPath, nodePath, switchboardFolder, trust } = deps.runners;
   const threads = new ThreadResume(deps.threads);
-  const stops = new CodexStop({ ...deps.stops, consoles: deps.consoles, thread, exec });
+  const stops = new CodexStop({ ...deps.stops, consoles: deps.consoles, thread });
   let listed: Promise<ModelChoice[]> | null = null;
   const listModels = async (): Promise<ModelChoice[]> => {
     listed ??= codexModelChoices(deps.appServer);
@@ -189,23 +155,16 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
     stopTarget: codexStopTarget,
     stop: (action, settle) => stops.stop(action, settle),
     wake: () => stops.wake(),
-    observe: (sessions) =>
-      observeRunners(
-        [
-          { name: 'Codex', runner: exec, sessions: sessions.filter((session) => session.execution !== 'app-server') },
-          { name: 'Codex app-server', runner: thread, sessions: sessions.filter((session) => session.execution === 'app-server') },
-        ],
-        deps.reads.repeated,
-      ),
+    // A session that is not a thread is read by nothing, so one still active has ended.
+    observe: (sessions) => observeRunners([{ name: 'Codex app-server', runner: thread, sessions: sessions.filter(isThread) }], deps.reads.repeated),
     available: (settings) => onPath(settings.sessions.codexPath),
     models: async (settings) => ({ configured: settings.sessions.codex.model, choices: withConfigured(await listModels(), settings.sessions.codex.model) }),
     classify: (input, settings) => classifyCodex({ ...input, codexPath: settings.sessions.codexPath, env: deps.env, configPath: join(deps.codexHome, 'config.toml') }, deps.exec),
     prepare: (_settings, newUuid) => codexLaunch(newUuid),
     start: (action) => thread.start(action),
-    reconcile: (sessions) => codexReconcile(sessions, { thread, exec }),
-    installHooks: () => exec.installHooks(),
-    legacy: codexLegacy,
+    reconcile: (sessions) => codexReconcile(sessions, thread),
+    installHooks: () => installCodexHooks({ codexPath, nodePath, switchboardFolder, codexHome: deps.codexHome, env: deps.env, ...(trust === undefined ? {} : { trust }) }),
     instructions: CODEX_INSTRUCTIONS,
-    restore: (session, _nativeSessionId, source) => codexRestore(session, source, deps.instructions),
+    restore: (session) => codexRestore(session, deps.instructions),
   };
 }

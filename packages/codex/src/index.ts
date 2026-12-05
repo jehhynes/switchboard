@@ -3,8 +3,6 @@ export * from './hooks/hooks.js';
 export * from './hooks/install.js';
 export * from './triage/log.js';
 export * from './sessions/cliErrors.js';
-export * from './sessions/records.js';
-export * from './sessions/retiredExecRunner.js';
 export * from './hooks/trust.js';
 export * from './triage/classifier.js';
 export * from './triage/routing.js';

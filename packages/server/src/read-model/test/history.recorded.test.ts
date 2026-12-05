@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
-import type { FlowEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
+import type { FlowEvent, HistoryFact, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_SETTINGS, MESSAGES, handle, parsePlaybook, reportTools } from '@switchboard/core';
-import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeLegacy, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
+import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { historyView } from '../history.js';
 import type { HistoryView } from '../history.js';
@@ -54,15 +54,15 @@ class Run {
     this.now += MINUTE;
   }
 
-  /** The server's start: Claude ends the active sessions it no longer runs. */
-  endLegacy(): void {
-    const sessions = this.store.sessions.activeSessions().flatMap((session) => {
-      const end = claudeLegacy(session);
-
-      return end === null ? [] : [{ sessionId: session.id, ...end }];
+  /** Stores an event as an earlier server recorded it, with `write`'s changes and `fact`, for a kind of event no server records now. */
+  earlier(record: { type: string; actor: 'operator' | 'server'; ticketId: number; workItemId: number; sessionId: string | null }, fact: HistoryFact, write: () => void = () => {}): void {
+    this.store.transaction(() => {
+      this.store.beginEvent({ at: this.now, triageId: null, ...record }, { logWithoutChanges: true });
+      write();
+      this.store.recordFact(fact);
+      this.store.endEvent();
     });
-
-    this.send({ type: 'end-legacy', sessions });
+    this.now += MINUTE;
   }
 
   views(): unknown[] {
@@ -246,7 +246,8 @@ function poolRun(): Run {
 function handledRun(): Run {
   const run = new Run();
 
-  run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/git/app', title: 'Prepare fix' });
+  run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Prepare fix' });
+  run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
   run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: false });
   run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '78', ref: '#78', repo: '', title: 'Other', url: ticket('78').url, key: 'I:B', release: false, assigned: false });
   run.send({ type: 'poll', source: 'github', tickets: [], assignments: [{ ticketId: 2, expectedKey: 'I:A', key: null }, { ticketId: 3, expectedKey: 'I:B', key: 'I:C' }] });
@@ -289,7 +290,7 @@ function sessionRun(): Run {
   run.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
   run.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
   run.send({ type: 'limit-found', sessionId: 's1', limit: USAGE });
-  run.send({ type: 'roster', checked: ['s1'], sessions: [{ sessionId: 's1', state: 'idle', detail: null, interactive: false }], identities: [{ sessionId: 's1', nativeSessionId: 'fork-native', shortId: 'fff00000', state: 'idle', detail: null, held: true }] });
+  run.send({ type: 'roster', checked: ['s1'], sessions: [{ sessionId: 's1', state: 'idle', detail: null }], identities: [{ sessionId: 's1', nativeSessionId: 'fork-native', shortId: 'fff00000', state: 'idle', detail: null }] });
   run.send({ type: 'idle-release', sessionId: 's1' });
   run.send({ type: 'stop-failed', sessionId: 's1', reason: 'release', message: 'The terminal holder did not answer.', shortId: 'fff00000' });
   run.send({ type: 'idle-release', sessionId: 's1' });
@@ -318,7 +319,7 @@ function sessionRun(): Run {
   return run;
 }
 
-/** Ad-hoc work moved to a ticket and a move refused, a registered session, a found worktree, and a poll's ticket changes (PRD R6, R81, R83, R90). */
+/** Ad-hoc work moved to a ticket and a move refused, a standalone session, a found worktree, and a poll's ticket changes (PRD R6, R83, R90, R122). */
 function adhocRun(): Run {
   const run = new Run();
 
@@ -334,7 +335,8 @@ function adhocRun(): Run {
   run.send({ type: 'poll', source: 'github', tickets: [{ ...ISSUE, title: 'Inbox badge counts twice' }] });
   run.send({ type: 'poll', source: 'github', tickets: [{ ...ISSUE, title: 'Inbox badge counts twice' }] });
   run.send({ type: 'poll', source: 'github', tickets: [] });
-  run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/app', title: 'Prepare fix' });
+  run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Prepare fix' });
+  run.send({ type: 'session-started', sessionId: 's2', nativeSessionId: 'native-r', shortId: 'rrr00000' });
   run.send({ type: 'handled', sessionId: 's2', source: 'github', sourceKey: '79', ref: '#79', repo: '', title: 'Other', url: ticket('79').url, key: 'I:A', release: false, assigned: false });
   run.send({ type: 'handled', sessionId: 's2', source: 'github', sourceKey: '79', ref: '#79', repo: '', title: 'Other', url: ticket('79').url, key: 'I:A', release: true, assigned: false });
   run.send({ type: 'adhoc', prompt: 'Tidy the docs', repoRoot: 'D:/git/app' });
@@ -407,16 +409,16 @@ function observationRun(): Run {
   run.send({ type: 'resumed', sessionId: 's3', launchId: 'launch-2' });
   run.send({ type: 'session-ended', sessionId: 's3', cause: MESSAGES.holderStopped });
   run.send({ type: 'poll-failed', source: 'github', error: 'Bad credentials' });
-  run.endLegacy();
 
   return run;
 }
 
-/** A handled assignment whose reporting work item ends, a release refused, a worktree found twice, and conversations (PRD R81, R85, R122). */
+/** A handled assignment whose reporting work item ends, a release refused, a worktree found twice, and conversations (PRD R85, R122). */
 function handledEndRun(): Run {
   const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions, installHooks: true } });
 
-  run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/git/app', title: 'Prepare fix' });
+  run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Prepare fix' });
+  run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
   run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: true });
   run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:B', release: true, assigned: true });
   run.send({ type: 'worktree-found', source: 'github', sourceKey: '77', path: 'D:/git/app.worktrees/fix', branch: 'fix' });
@@ -457,18 +459,37 @@ describe('History of recorded runs', () => {
     await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-observations.json');
   });
 
-  it('reads the same for those runs logged before facts', async () => {
+  it('reads those runs as logged before facts the same as before', async () => {
     // Each run's History as a server before facts and recorded changes logged it: no facts, a poll's handled-assignment releases in its detail,
-    // and each row it wrote as a logged change.
+    // and each row it wrote as a logged change. Those servers also registered sessions and ended, at their start, the sessions they no longer ran,
+    // which the runs above no longer do, so these views are kept apart from theirs.
     const logged = JSON.parse(readFileSync(new URL('./fixtures/history-logged.json', import.meta.url), 'utf8')) as { nows: Record<string, number>; runs: Record<string, TicketHistory[]> };
     const views = (run: string) => logged.runs[run]!.map((history) => historyView(history, logged.nows[run]!, HISTORY_PROVIDERS));
     const runs = { work: views('work'), approval: views('approval'), handoff: views('handoff'), triage: views('triage'), pool: views('pool'), handled: views('handled'), doneCheck: views('doneCheck') };
     const commands = { session: views('session'), adhoc: views('adhoc'), schedule: views('schedule') };
     const observations = { observation: views('observation'), handledEnd: views('handledEnd') };
 
-    await expect(`${JSON.stringify(runs, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-runs.json');
-    await expect(`${JSON.stringify(commands, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-commands.json');
-    await expect(`${JSON.stringify(observations, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-observations.json');
+    await expect(`${JSON.stringify(runs, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-logged-runs.json');
+    await expect(`${JSON.stringify(commands, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-logged-commands.json');
+    await expect(`${JSON.stringify(observations, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-logged-observations.json');
+  });
+
+  it('words the events earlier servers recorded with their facts for a registered session and for a session they ended at their start', () => {
+    const run = new Run();
+
+    run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Prepare fix' });
+    run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
+    run.earlier({ type: 'register', actor: 'operator', ticketId: 1, workItemId: 1, sessionId: null }, { type: 'registered' });
+    run.earlier({ type: 'end-legacy', actor: 'server', ticketId: 1, workItemId: 1, sessionId: 's1' }, { type: 'legacy-ended' }, () => {
+      run.store.sessions.updateSession('s1', { state: 'ended', endedAt: run.now, released: true, outcome: 'stopped', outcomeDetail: 'Switchboard ended this session at its start.' });
+    });
+
+    const entries = (run.views()[0] as HistoryView).sections.flatMap((section) => section.entries);
+    const registered = entries.find((entry) => entry.text === 'You registered the session');
+
+    expect(registered).toMatchObject({ category: 'you', refused: null });
+    // The end's fact says nothing of its own, so the session's changes word it.
+    expect(entries.find((entry) => entry.text === 'session native: running → ended')).toMatchObject({ category: 'session', lines: ['Outcome: stopped, Switchboard ended this session at its start.', 'Background process released'] });
   });
 
   it('stores a fact with every event, so none is worded from its type and detail', () => {
@@ -485,8 +506,7 @@ describe('History of recorded runs', () => {
 
     expect(runs.flatMap(facts).filter((fact) => fact.includes(': -'))).toEqual([]);
 
-    // The events whose changes are their whole record: New session, a provider's title, New session in this work item… and its refusal, and the end of
-    // sessions an earlier server ran outside the holder.
+    // The events whose changes are their whole record: New session, a provider's title, and New session in this work item… and its refusal.
     const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions, installHooks: true } });
 
     run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Explain the badge' });
@@ -495,8 +515,6 @@ describe('History of recorded runs', () => {
     run.send({ type: 'conversation-title', workItemId: 1, text: 'Badge counts', origin: 'provider-auto' });
     run.send({ type: 'item-session', workItemId: 1, prompt: 'And the inbox?' });
     run.send({ type: 'item-session', workItemId: 1, prompt: 'Again?' });
-    run.store.sessions.updateSession('s2', { codeMode: false });
-    run.endLegacy();
     // A resume's launch, and a release asked or cancelled, change nothing History shows, so they store no event.
     run.send({ type: 'resuming', sessionId: 's2', launchId: 'launch-2' });
     run.send({ type: 'idle-release', sessionId: 's1' });
@@ -509,7 +527,6 @@ describe('History of recorded runs', () => {
       'conversation-title: conversation-titled',
       'item-session: item-session-started',
       'item-session: item-session-asked (refused)',
-      'end-legacy: legacy-ended',
     ]);
     // A refused request is worded by what it asked.
     expect(run.views().flatMap((view) => (view as HistoryView).sections.flatMap((section) => section.entries)).find((entry) => entry.refused !== null)).toMatchObject({
@@ -619,7 +636,7 @@ describe('History of recorded runs', () => {
     expect(facts(sessionRun(), 4).slice(-2)).toEqual(['mark-done: marked-done', 'start: started']);
     // A ticket report records whether it moved the work, and a refused one what it asked.
     expect(facts(adhocRun(), 1).slice(0, 6)).toEqual(['adhoc: adhoc-created', 'session-started: session-started', 'ticket: ticket-reported', 'ticket: ticket-reported', 'ticket: ticket-reported', 'worktree-found: worktree-found']);
-    expect(facts(adhocRun(), 2)).toEqual(['register: registered']);
+    expect(facts(adhocRun(), 2)).toEqual(['new-session: session-opened', 'session-started: session-started']);
     expect(facts(adhocRun(), 3)).toEqual(['handled: handled-reported', 'handled: handled-reported']);
     // A schedule's first sighting, and the work the tick started, are worded from their changes.
     expect(facts(scheduleRun(), 1)).toEqual(['schedule: schedule-checked', 'schedule: schedule-due', 'tick: ticked', 'session-started: session-started', 'schedule: schedule-due', 'report: report', 'run-schedule: schedule-run', 'schedule: schedule-changed', 'schedule: schedule-removed']);

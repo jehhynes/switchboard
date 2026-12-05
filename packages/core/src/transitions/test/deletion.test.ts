@@ -34,7 +34,7 @@ describe('delete (PRD R120)', () => {
     expect(outcome).toEqual({ changes: { stops: [target('s2', { shortId: 'abc' }), starting], taskOrigins: [], workItemId: 4, unsnooze: null }, fact: { type: 'deleted' } });
   });
 
-  it("deletes with no stop for a session its provider gives none, as one in the operator's own window (PRD R81)", () => {
+  it('deletes with no stop for a session its provider gives none', () => {
     expect(deleteWorkItem(records({ sessions: [{ session: { id: 's1', state: 'running' }, stop: null }] }), DELETE)).toMatchObject({ changes: { stops: [] } });
   });
 

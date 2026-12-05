@@ -39,7 +39,7 @@ export type Change = ChangeOwner &
     | { type: 'session-state'; state: [SessionState, SessionState] | null; detail: [string | null, string | null] | null }
     | { type: 'outcome'; outcome: [SessionOutcome | null, SessionOutcome | null] | null; detail: string | null }
     | { type: 'released'; released: boolean }
-    /** A fork's copy, or the first short ID of a session that started (PRD R78). */
+    /** A new ID's copy, or the first short ID of a session that started (PRD R93). */
     | { type: 'short-id'; from: string | null; to: string | null }
     | { type: 'triage-added'; triageId: number }
     | { type: 'triage-attached'; triageId: number }

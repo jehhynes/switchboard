@@ -72,10 +72,13 @@ export interface RuntimeDeps {
   reports: Registry<ReportTool>;
   /** Claude's settings.json, where the hooks are installed: the operator's profile's even when the Switchboard folder is overridden. */
   claudeSettings: string;
-  /** Codex's home (`CODEX_HOME` or `~/.codex`) and the variables Codex runs need; defaults for tests that run no Codex session. */
-  codex?: { codexHome: string; env: Record<string, string> };
-  /** Fake runners for tests: Claude's background and held (Code Mode) runners, Codex's exec and app-server ones; each is built from the fields above otherwise. */
-  runners?: { claude?: SessionRunner; codeMode?: SessionRunner; codex?: SessionRunner; codexAppServer?: SessionRunner };
+  /**
+   * Codex's home (`CODEX_HOME` or `~/.codex`) and the variables Codex runs need; defaults for tests that run no Codex session. `trust` stands in
+   * for Codex's trust of the hook commands in tests.
+   */
+  codex?: { codexHome: string; env: Record<string, string>; trust?: (commands: ReadonlySet<string>) => Promise<string | null> };
+  /** Fake runners for tests: Claude's held (Code Mode) runner and Codex's app-server one; each is built from the fields above otherwise. */
+  runners?: { codeMode?: SessionRunner; codexAppServer?: SessionRunner };
   /** Whether a process runs; a stub for tests. */
   alive?(pid: number): boolean;
   log(line: string, level?: LogLevel): void;
@@ -219,14 +222,12 @@ export class Runtime {
 
     const latest = (session: Session) => deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id === session.id;
     const resuming = <T>(work: () => Promise<T>) => deps.activity.run('a session is being attached or resumed', work);
-    const held: Omit<HeldResumePorts, 'runner' | 'live'> = {
+    const held: Omit<HeldResumePorts, 'runner'> = {
       holder: (start) => this.holder.find(start),
       holderRecord: () => this.holder.record(),
       session: (id) => deps.store.sessions.session(id),
-      latest,
       launch: (session) => this.resumeLaunch(session),
       lanes: this.lanes,
-      projects: join(dirname(deps.claudeSettings), 'projects'),
       hooks,
       readRoster: () => this.readRoster(),
       guard: (sessionId, pids) => {
@@ -237,7 +238,6 @@ export class Runtime {
           this.changed();
         }
       },
-      followFrom: (sessionId, transcript, offset) => deps.store.conversations.setCheckpoint({ sessionId, transcript, offset, lastUuid: null, lastAt: deps.now() }),
       send: (event) => this.send(event),
       run: resuming,
       log: deps.log,
@@ -255,14 +255,14 @@ export class Runtime {
 
     const idleMs = deps.codeModeIdleMs ?? CODE_MODE_IDLE_MS;
     const ends = { ending: (id: string) => this.lanes.ending(id), endOf: (id: string) => this.lanes.endOf(id), end: (id: string, work: () => Promise<void>) => this.lanes.end(id, ENDING, work) };
-    const claudeStops: Omit<ClaudeStopPorts, 'held' | 'background'> = {
+    const claudeStops: Omit<ClaudeStopPorts, 'held'> = {
       session: (id) => deps.store.sessions.session(id),
       lanes: { ...ends, reserved: (id) => this.lanes.reserved(id), isTyping: (id) => this.lanes.isTyping(id) },
       idleMs,
       now: deps.now,
       log: deps.log,
     };
-    const codexStops: Omit<CodexStopPorts, 'consoles' | 'thread' | 'exec'> = {
+    const codexStops: Omit<CodexStopPorts, 'consoles' | 'thread'> = {
       session: (id) => deps.store.sessions.session(id),
       activeSessions: () => deps.store.sessions.activeSessions(),
       lanes: ends,
@@ -274,7 +274,7 @@ export class Runtime {
       now: deps.now,
     };
 
-    const signals: Omit<ClaudeSignalPorts, 'held' | 'background'> = {
+    const signals: Omit<ClaudeSignalPorts, 'held'> = {
       started: () => deps.store.sessions.startedSessions(),
       active: () => deps.store.sessions.activeSessions(),
       session: (id) => deps.store.sessions.session(id),
@@ -289,13 +289,13 @@ export class Runtime {
     };
 
     const instructions = { contract: (session: Session) => this.sessionContract(session), rules: (session: Session) => this.rules(session) };
-    const reports: Omit<ClaudeReportPorts, 'held' | 'background'> = { ...instructions, sessions: deps.store.sessions, readRoster: () => this.readRoster(), workItemKey: (id) => this.workItemKey(id) };
+    const reports: ClaudeReportPorts = { ...instructions, readRoster: () => this.readRoster() };
 
     const runners = { claudePath, nodePath, switchboardFolder: this.switchboardFolder, hooks, holder: (start: boolean) => this.holder.find(start), workItemKey: (id: number) => this.workItemKey(id), now: deps.now, sleep: deps.sleep, ...(deps.codeModeIdleMs === undefined ? {} : { idleMs: deps.codeModeIdleMs }), ...(deps.makeArtifactsDir === undefined ? {} : { makeArtifactsDir: deps.makeArtifactsDir }) };
-    const claude = claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops, signals, markers: { switchboardFolder: this.switchboardFolder, nativeSessionIds: () => deps.store.sessions.nativeSessionIds(), ...(deps.markerPruneMs === undefined ? {} : { pruneMs: deps.markerPruneMs }), log: deps.log }, reports, runners: { ...runners, held: deps.runners?.codeMode, background: deps.runners?.claude } });
+    const claude = claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops, signals, markers: { switchboardFolder: this.switchboardFolder, nativeSessionIds: () => deps.store.sessions.nativeSessionIds(), ...(deps.markerPruneMs === undefined ? {} : { pruneMs: deps.markerPruneMs }), log: deps.log }, reports, runners: { ...runners, held: deps.runners?.codeMode } });
 
     this.providers.add('claude', claude);
-    this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, reads: { repeated: this.repeated }, consoles: this.codexTerminals, instructions, runners: { thread, codexPath, nodePath, switchboardFolder: this.switchboardFolder, exec: deps.runners?.codex } }));
+    this.providers.add('codex', codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, reads: { repeated: this.repeated }, consoles: this.codexTerminals, instructions, runners: { thread, codexPath, nodePath, switchboardFolder: this.switchboardFolder, ...(codex.trust === undefined ? {} : { trust: codex.trust }) } }));
     this.starts = new SessionStarts({ providers: this.providers, sessions: deps.store.sessions, work: deps.store.work, send: (event) => this.send(event), stopped: () => this.stopped, changed: () => this.changed(), log: deps.log });
     this.held = new HeldSessions({
       holder: this.holder,
@@ -529,6 +529,8 @@ export class Runtime {
 
     await this.starts.startup();
     for (const triage of abandoned) this.send({ type: 'triage-cancelled', triageId: triage.id });
+    // Runs the flow once, so work that waits for a free slot starts now, not at the first minute timer.
+    this.send({ type: 'tick' });
 
     await this.readRoster();
 
@@ -774,7 +776,7 @@ export class Runtime {
     await this.findSetupWorktrees();
 
     const observed: ObservedSession[] = [];
-    const forks: IdentityChange[] = [];
+    const identities: IdentityChange[] = [];
     const checked: string[] = [];
     // Sessions of a terminal holder that is gone, and held sessions past the idle limit (PRD R94, R95).
     const lost: string[] = [];
@@ -806,7 +808,7 @@ export class Runtime {
       idle.push(...read.idle);
       Object.assign(idleSince, read.idleSince);
       observed.push(...read.sessions);
-      forks.push(...read.forks);
+      identities.push(...read.identities);
       checked.push(...own.filter((session) => !read.unobserved.includes(session.id)).map((session) => session.id));
     }
 
@@ -834,9 +836,9 @@ export class Runtime {
     if (revived.length > 0) void this.starts.reconcile(revived).catch((error: unknown) => this.deps.log(`holding sessions found running again failed: ${String(error)}`, 'warn'));
 
     if (fresh.length > 0) {
-      const filteredForks = forks.filter((fork) => !stale.has(fork.sessionId));
+      const changed = identities.filter((change) => !stale.has(change.sessionId));
 
-      this.send({ type: 'roster', sessions: observed.filter((entry) => !stale.has(entry.sessionId)), checked: fresh, ...(filteredForks.length > 0 ? { identities: filteredForks } : {}) });
+      this.send({ type: 'roster', sessions: observed.filter((entry) => !stale.has(entry.sessionId)), checked: fresh, ...(changed.length > 0 ? { identities: changed } : {}) });
     }
 
     for (const sessionId of lost.filter((id) => !stale.has(id))) {
@@ -916,7 +918,7 @@ export class Runtime {
     this.changed();
   }
 
-  /** Why the caller whose variables `environment` holds may not report for the session: its provider alone judges (PRD R78). */
+  /** Why the caller whose variables `environment` holds may not report for the session: its provider alone judges. */
   private callerRefused(sessionId: string, environment: Readonly<Record<string, string>>): string | null {
     const session = this.deps.store.sessions.session(sessionId);
 
@@ -934,39 +936,18 @@ export class Runtime {
   }
 
   /**
-   * What the session-start hook gives the session with this native ID again after a compaction or a resume, as its provider says; for an ID no
-   * session has, such as a fork not adopted yet, the provider that knows it says (PRD R23, R78). Null for none.
+   * What the session-start hook gives the session with this native ID again after a compaction or a resume, as its provider says (PRD R23).
+   * Null for none, and for an ID no session has.
    */
   contract(nativeSessionId: string, source: 'compact' | 'resume' = 'compact'): string | null {
     const session = this.deps.store.sessions.sessionByNativeId(nativeSessionId);
-    const kinds = session === null ? this.providers.all().map(([, kind]) => kind) : [this.providers.get(session.provider)];
-    const restored = kinds.reduce<Restored | null>((found, kind) => found ?? kind?.restore?.(session, nativeSessionId, source) ?? null, null);
+    const restored = session === null ? null : (this.providers.get(session.provider)?.restore?.(session, source) ?? null);
 
     if (restored !== null) {
       this.deps.log(`session ${restored.session.id}: ${source === 'resume' ? "resumed; the session hook supplied Switchboard's conversation rules" : 'context compacted; the session hook supplied the report instructions again'}`, 'debug');
     }
 
     return restored?.text ?? null;
-  }
-
-  /**
-   * Registers the live session that ran the register command, outside Switchboard, as a work item (PRD R81), when a provider finds one in the
-   * caller's variables, and answers its work item's key and its report contract; a session Switchboard has answers them again, so a retry after a
-   * lost reply recovers the contract. `invalid` when no provider finds a session there.
-   */
-  async register(environment: Readonly<Record<string, string>>, title: string): Promise<{ key: string; contract: string; already: boolean } | { refused: string } | { invalid: string }> {
-    const answer = (session: Session, already: boolean) => ({ key: this.workItemKey(session.workItemId)!, contract: this.sessionContract(session), already });
-    const registrars = this.providers.all().filter(([, kind]) => kind.register !== undefined);
-
-    for (const [provider, kind] of registrars) {
-      const found = await kind.register!(environment, (live) => this.send({ type: 'register', provider, ...live, title }).refused);
-
-      if (found !== null) {
-        return 'refused' in found ? found : answer(found.session, found.already);
-      }
-    }
-
-    return { invalid: `Only a ${registrars.map(([, kind]) => kind.label).join(' or ')} session can register, and the command did not run in one.` };
   }
 
   /**

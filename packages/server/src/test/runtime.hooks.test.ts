@@ -2,16 +2,15 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { ExternalSessionRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
+import { conversationRules, markerState, projectSlug, readMarkers } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
-import { RetiredExecRunner } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
-import type { ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
+import type { ContextResult, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
@@ -89,7 +88,7 @@ describe('Runtime', () => {
     codex.trustError = "Codex did not trust Switchboard's hooks: no app-server";
     await runtime.startup();
 
-    expect(readFileSync(join(home, '.codex', 'hooks.json'), 'utf8')).toContain('codex-hook.mjs');
+    expect(readFileSync(join(home, '.codex', 'hooks.json'), 'utf8')).toContain('contract.mjs');
     expect(runtime.snapshot().errors.hooks).toBe("Codex did not trust Switchboard's hooks: no app-server");
   });
 

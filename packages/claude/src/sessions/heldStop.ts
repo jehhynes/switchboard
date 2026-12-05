@@ -4,9 +4,6 @@ import type { Session, SessionRunner, StopAction, StopFailure } from '@switchboa
 /** How long input to a held session after its turn defers its end, for the prompt's marker to be read. */
 export const INPUT_SETTLE_MS = 60_000;
 
-/** Claude's stop data for a session held in the terminal holder; a session without it ran in Claude's background service under an earlier server. */
-export const HELD = 'held';
-
 /** The ports stopping and releasing Claude sessions use. */
 export interface ClaudeStopPorts {
   session(id: string): Session | null;
@@ -21,8 +18,6 @@ export interface ClaudeStopPorts {
   };
   /** The Code Mode runner, which ends held processes and reads their terminals, input and markers. */
   held: Pick<SessionRunner, 'stop' | 'heldActivity' | 'markers'>;
-  /** The runner of Claude's background service, which an earlier server ran sessions in. */
-  background: Pick<SessionRunner, 'stop'>;
   /** The idle limit a held session's end waits for. */
   idleMs: number;
   now(): number;
@@ -30,8 +25,8 @@ export interface ClaudeStopPorts {
 }
 
 /**
- * Stops and releases Claude sessions (PRD R40, R95, R120): a held one in the terminal holder, as the one end an attach waits for until its result
- * reaches the flow; its release only once nothing defers it; and one an earlier server ran in Claude's background service.
+ * Stops and releases held Claude sessions in the terminal holder (PRD R40, R95, R120), each as the one end an attach waits for until its result
+ * reaches the flow, and a release only once nothing defers it. Leftovers are processes of an ended held session's last run.
  */
 export class ClaudeStop {
   /** Held sessions whose end waits for an attached terminal, logged once each. */
@@ -42,11 +37,6 @@ export class ClaudeStop {
   stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void> {
     const { lanes } = this.ports;
 
-    // Leftovers are processes of an ended held session's last run.
-    if (action.data !== HELD && action.leftovers !== true) {
-      return this.#run(this.ports.background, action, settle);
-    }
-
     if (action.reason === 'release') {
       if (lanes.ending(action.sessionId)) {
         return Promise.resolve();
@@ -54,7 +44,7 @@ export class ClaudeStop {
 
       return lanes.end(action.sessionId, async () => {
         if (await this.#endsNow(action)) {
-          await this.#run(this.ports.held, action, settle);
+          await this.#run(action, settle);
         }
       });
     }
@@ -63,13 +53,13 @@ export class ClaudeStop {
     const earlier = lanes.endOf(action.sessionId);
 
     return lanes.end(action.sessionId, async () => {
-      await Promise.all([earlier, this.#run(this.ports.held, action, settle)]);
+      await Promise.all([earlier, this.#run(action, settle)]);
     });
   }
 
-  async #run(runner: Pick<SessionRunner, 'stop'>, action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void> {
+  async #run(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void> {
     const target = { sessionId: action.sessionId, shortId: action.shortId };
-    const failure = await runner.stop(action.leftovers === true ? { ...target, lastTree: this.ports.session(action.sessionId)?.lastTree ?? [] } : target, action.reason);
+    const failure = await this.ports.held.stop(action.leftovers === true ? { ...target, lastTree: this.ports.session(action.sessionId)?.lastTree ?? [] } : target, action.reason);
 
     await settle(failure);
   }

@@ -250,7 +250,7 @@ describe('triageLabel', () => {
 });
 
 describe('adhocLabel', () => {
-  it('names an ad-hoc work item by how it was made (PRD R6, R68, R81)', () => {
+  it('names an ad-hoc work item by how it was made, including one an earlier server made for a registered session (PRD R6, R68)', () => {
     const none = { sourceId: null };
 
     expect(adhocLabel({ parentId: null, prompted: true }, none)).toBe('ad-hoc');

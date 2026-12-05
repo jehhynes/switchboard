@@ -28,11 +28,11 @@ export type SessionFact =
 
 /**
  * What a marker or roster read changed in one session of the work item `workItemId`: its state, before and after, with its detail, such as what
- * a waiting session waits on, only when that changed (PRD R41, R70); or its copy, which a fork replaced (PRD R78).
+ * a waiting session waits on, only when that changed (PRD R41, R70); or its copy, which a new ID replaced (PRD R93).
  */
 export type SessionObservation =
   | { sessionId: string; workItemId: number; state: [SessionState, SessionState]; detail?: [string | null, string | null] }
-  /** `retired`: the short ID of the copy the fork retired; `shortId`: the fork's. */
+  /** `retired`: the short ID of the copy a new ID retired; `shortId`: the new one. */
   | { sessionId: string; workItemId: number; retired: string; shortId: string };
 
 /**
@@ -122,9 +122,9 @@ export function observedLine(fact: ObservedFact, workItemId: number | null, sess
     return null;
   }
 
-  // A fork replaced the session (PRD R78); the state it took shows as a line.
+  // The session continues under a new ID, as a held process does after `/clear` (PRD R93); the state it took shows as a line.
   if ('retired' in seen) {
-    return { category: 'session', icon: 'repo-forked', text: `The session continues in fork ${seen.shortId}`, detail: `Session ${seen.retired} is retired.`, says: ['nativeSessionId', 'shortId'] };
+    return { category: 'session', icon: 'repo-forked', text: `The session continues as ${seen.shortId}`, detail: `Session ${seen.retired} is retired.`, says: ['nativeSessionId', 'shortId'] };
   }
 
   const name = capital(sessions.name(seen.sessionId));

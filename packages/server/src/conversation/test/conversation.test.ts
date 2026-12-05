@@ -585,9 +585,9 @@ describe('sessionView', () => {
     expect(sessionView(session({ codeMode: true, state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'idle' })), true, false)).toMatchObject({ conversation: 'read-only', reason: 'Switchboard cannot track this session while Install hooks is off.' });
     expect(sessionView(session({ state: 'waiting', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'waiting', stateDetail: null })), false, true)).toMatchObject({ waitingFor: 'question', conversation: 'none', current: false });
     expect(sessionView(session({ codeMode: true, state: 'failed' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'failed' })), true, true)).toMatchObject({ state: 'idle', conversation: 'full' });
-    // An ended registered session resumes in the holder, so the page offers Resume; while it runs in the operator's window it has no conversation (PRD R81).
-    expect(sessionView(session({ registered: true, state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ registered: true, state: 'ended' })), true, true)).toMatchObject({ conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' });
-    expect(sessionView(session({ registered: true, state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ registered: true, state: 'idle' })), true, true)).toMatchObject({ conversation: 'none' });
+    // A session Switchboard did not hold has no conversation and cannot be resumed, ended or not.
+    expect(sessionView(session({ state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'ended' })), true, true)).toMatchObject({ conversation: 'none' });
+    expect(sessionView(session({ state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'idle' })), true, true)).toMatchObject({ conversation: 'none' });
   });
 
   it('counts the background work a turn left running, from the state detail of its Stop (mechanics M124)', () => {

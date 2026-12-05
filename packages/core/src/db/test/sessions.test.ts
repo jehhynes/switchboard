@@ -63,19 +63,18 @@ const NEW_SESSION: Session = {
   question: null,
   reports: ['done', 'link'],
   retiredIds: [],
-  external: false,
 };
 
 describe('decodeSession', () => {
-  it('reads a session with its flags, lists and JSON fields', () => {
+  it('reads a session with its flags, lists and JSON fields, leaving out the columns kept only for old rows', () => {
+    const { external: _external, registered: _registered, ...read } = SESSION_ROW;
+
     expect(decodeSession(SESSION_ROW)).toEqual({
-      ...SESSION_ROW,
+      ...read,
       released: false,
       releasing: false,
-      external: false,
       codeMode: true,
       promptless: false,
-      registered: false,
       withoutCodeMode: false,
       reports: ['done', 'link'],
       retiredIds: ['n1'],
@@ -142,7 +141,6 @@ describe('SessionQueries', () => {
       lastTree: [{ pid: 40, created: 'then' }],
       rateLimit: LIMIT,
       withoutCodeMode: false,
-      registered: false,
       execution: null,
       instructionsHash: null,
       instructionsCompactionId: null,

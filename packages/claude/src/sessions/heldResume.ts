@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { NOT_LATEST } from '@switchboard/core';
 import type { AttachResult, FlowEvent, PermissionMode, Session, SessionRunner } from '@switchboard/core';
-import { transcriptEnd } from '@switchboard/conversation';
-import { HOOKS_REQUIRED, readTranscriptLaunch } from './codeMode.js';
+import { HOOKS_REQUIRED } from './codeMode.js';
+import { NOT_HELD } from '../view.js';
 import type { HolderLookup } from '@switchboard/holder';
-import { findTranscript } from './transcript.js';
 
 /** How long `POST /attach` defers a held session's end for its client to connect (architecture.md § Code Mode sessions). */
 export const ATTACH_RESERVATION_MS = 15_000;
@@ -29,8 +27,6 @@ export interface HeldResumePorts {
   /** The port and token of the connected holder, which the attach client connects to; null while none answered. */
   holderRecord(): { port: number; token: string } | null;
   session(id: string): Session | null;
-  /** Whether the session is its work item's latest, which alone continues the work. */
-  latest(session: Session): boolean;
   /** What a resume of the session starts with; null when no work item holds it. */
   launch(session: Session): ResumeLaunch | null;
   /** The server's end and resume in progress per session, and the attach reservations that defer an end. */
@@ -44,17 +40,11 @@ export interface HeldResumePorts {
   };
   /** The Code Mode runner, which resumes, checks leftovers and ends held processes. */
   runner: Pick<SessionRunner, 'leftovers' | 'resumeHeld' | 'newLaunchId' | 'stop'>;
-  /** The live session with this native ID outside the holder, from Claude's roster, or null. */
-  live(nativeSessionId: string): Promise<{ shortId: string; cwd: string } | null | { error: string }>;
-  /** Claude's projects folder, which holds the transcripts. */
-  projects: string;
   hooks(): boolean;
   /** Reads every session's state again, which ends a session the holder no longer runs. */
   readRoster(): Promise<void>;
   /** Records the leftover pids a resume was refused for, or clears them with null (PRD R95). */
   guard(sessionId: string, pids: number[] | null): void;
-  /** Follows the session's conversation from the transcript's end. */
-  followFrom(sessionId: string, transcript: string, offset: number): void;
   /** Tells the flow the session's resume starts, or that it is held again under a launch. */
   send(event: Extract<FlowEvent, { type: 'resuming' | 'resumed' }>): void;
   /** Runs an attach as an operation the server's restart waits for. */
@@ -92,6 +82,10 @@ export class HeldResume {
 
     if (first === null) {
       return { refused: `No session ${sessionId}.`, status: 404 };
+    }
+
+    if (first.codeMode !== true) {
+      return { refused: NOT_HELD, status: 409 };
     }
 
     const name = first.shortId ?? sessionId;
@@ -204,33 +198,6 @@ export class HeldResume {
     }
   }
 
-  /**
-   * How an ended session that was never held resumes in the holder, a registered one (PRD R81) or one an earlier server ran in Claude's background
-   * service (PRD R93): refused while Claude's roster lists it with a process, as in the operator's window or the background service, since a resume
-   * would run a second copy (mechanics M18), and without a transcript to resume; otherwise in Code Mode only when it ran in Code Mode, with the
-   * permission mode and model it last ran with, where the transcript recorded them (mechanics M117).
-   */
-  async #adoptedLaunch(session: Session, name: string): Promise<{ codeMode: boolean; permissionMode: PermissionMode | null; model: string | null; transcript: string } | { refused: string }> {
-    if (session.nativeSessionId === null) {
-      return { refused: 'The session never started, so it cannot be resumed.' };
-    }
-
-    if (!this.ports.latest(session)) {
-      return { refused: NOT_LATEST };
-    }
-
-    const live = await this.ports.live(session.nativeSessionId);
-
-    if (live !== null) {
-      return { refused: 'error' in live ? `Switchboard could not check that session ${name} no longer runs elsewhere: ${live.error}` : `Session ${name} still runs outside Switchboard's terminal holder, in a Claude window or the background service; end it there, then resume it here.` };
-    }
-
-    const transcript = findTranscript(this.ports.projects, session.cwd, session.nativeSessionId);
-    const launch = transcript === null ? null : readTranscriptLaunch(transcript.path);
-
-    return launch === null || transcript === null ? { refused: `Claude keeps no transcript of session ${name}, so it cannot be resumed.` } : { ...launch, transcript: transcript.path };
-  }
-
   /** Spawns the ended session again; roster reads leave it alone meanwhile, since they cannot tell its new process from its old launch. */
   async #resume(session: Session, name: string, answer: () => AttachResult, refuse: (refused: string, status?: 404 | 409) => AttachResult): Promise<AttachResult> {
     const sessionId = session.id;
@@ -240,41 +207,19 @@ export class HeldResume {
       return refuse(`No work item holds session ${name}.`, 404);
     }
 
-    // A session that was never held resumes with its contract, which a registered one's start never had, and is followed from its resume on.
-    const adopted = session.codeMode !== true ? await this.#adoptedLaunch(session, name) : null;
-
-    if (adopted !== null && 'refused' in adopted) {
-      return refuse(adopted.refused);
-    }
-
-    // A newer session may have started during the roster read.
-    if (adopted !== null && !this.ports.latest(session)) {
-      return refuse(NOT_LATEST);
-    }
-
-    const options = { permissionMode: adopted?.permissionMode ?? launch.permissionMode, model: adopted?.model ?? launch.model };
-
     return this.ports.lanes.resume(sessionId, async () => {
       // Stored before the spawn, so a server that stops during it finds the live process under this launch.
       const launchId = this.ports.runner.newLaunchId?.() ?? randomUUID();
+      this.ports.send({ type: 'resuming', sessionId, launchId });
 
-      // The conversation of an adopted session is followed from its first resume on: its transcript's earlier lines, often days of work in the
-      // operator's window, are not read as new, which would flood every page showing it (architecture.md § Code Mode sessions).
-      if (adopted !== null) {
-        this.ports.followFrom(sessionId, adopted.transcript, transcriptEnd(adopted.transcript));
-      }
-
-      // An adopted session becomes held as its resume starts, in Code Mode only when it ran in it (PRD R81).
-      this.ports.send({ type: 'resuming', sessionId, launchId, ...(adopted === null ? {} : { launch: { codeMode: true, withoutCodeMode: !adopted.codeMode } }) });
-
-      // A roster read during the adopted session's checks may have found it running again, so the flow did not hold it.
+      // A roster read may have found it running again meanwhile, so the flow did not hold it.
       const held = this.ports.session(sessionId);
 
       if (held === null) {
         return refuse(`No session ${sessionId}.`, 404);
       }
 
-      if (held.codeMode !== true || held.state !== 'ended') {
+      if (held.state !== 'ended') {
         return refuse(`Session ${name} changed while it resumed; try again.`);
       }
 
@@ -282,14 +227,12 @@ export class HeldResume {
         ? { error: 'The Code Mode runner cannot resume sessions.' }
         : await this.ports.runner.resumeHeld(
             held,
-            options.permissionMode,
-            options.model,
+            launch.permissionMode,
+            launch.model,
             launch.label,
             launchId,
             // A session started with no prompt that ended before its first message starts again with its contract (mechanics M87).
             session.promptless === true ? { contract: launch.contract, name: launch.name } : undefined,
-            // A session that was never held gets its contract first in the appended prompt: a registered one's was only in its conversation (PRD R81).
-            adopted === null ? undefined : launch.contract,
           );
 
       if ('error' in resumed) {

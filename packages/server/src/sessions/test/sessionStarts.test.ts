@@ -129,41 +129,25 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
 });
 
 describe('SessionStarts at the server start (PRD R43, R93, R107)', () => {
-  it('ends the sessions each provider no longer runs, then settles through each provider only the starts the stopped server left', async () => {
+  it('settles through each provider only the starts the stopped server left, and sends nothing else', async () => {
     const stored = [session('s1', { state: 'running' }), session('s2'), session('s3', { provider: 'other' })];
-    const started: { into: Map<string, Session> | null } = { into: null };
-    const legacy = provider({
-      legacy: (one: Session) => {
-        // The legacy end frees a slot, and the session started in it is this server's own.
-        started.into?.set('s4', session('s4', { provider: 'other' }));
-        return one.id === 's1' ? { cause: 'No longer run.', stop: true } : null;
-      },
-    });
+    const acme = provider();
     const other = provider({ reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, failed: 'The server stopped while the session was starting.' }))) });
-    const { subject, sessions, sent } = starts(stored, { acme: legacy.kind, other: other.kind });
-    started.into = sessions;
+    const { subject, sent } = starts(stored, { acme: acme.kind, other: other.kind });
 
     await subject.startup();
 
-    expect(sent).toEqual([
-      { type: 'end-legacy', sessions: [{ sessionId: 's1', cause: 'No longer run.', stop: true }] },
-      { type: 'session-start-failed', sessionId: 's3', message: 'The server stopped while the session was starting.' },
-    ]);
-    expect(legacy.kind.reconcile).toHaveBeenCalledWith([stored[1]]);
+    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's3', message: 'The server stopped while the session was starting.' }]);
+    expect(acme.kind.reconcile).toHaveBeenCalledWith([stored[1]]);
     expect(other.kind.reconcile).toHaveBeenCalledWith([stored[2]]);
   });
 
-  it('ends a session of a provider not registered unless it is the operator\'s, and runs the flow even with nothing to end, so waiting work starts', async () => {
-    const stored = [session('s1', { provider: 'gone', state: 'running' }), session('s2', { provider: 'gone', external: true }), session('s3', { provider: 'gone', registered: true })];
-    const { subject, sent } = starts(stored, { acme: provider().kind });
+  it('leaves an active session of a provider not registered as it is, and sends nothing when no start was left', async () => {
+    const { subject, sent, sessions } = starts([session('s1', { provider: 'gone', state: 'running' })], { acme: provider().kind });
 
     await subject.startup();
-    expect(sent).toEqual([{ type: 'end-legacy', sessions: [{ sessionId: 's1', cause: 'gone is not a provider, so Switchboard ended this session.', stop: false }] }]);
-
-    const empty = starts([session('s1', { state: 'running' })], { acme: provider().kind });
-
-    await empty.subject.startup();
-    expect(empty.sent).toEqual([{ type: 'end-legacy', sessions: [] }]);
+    expect(sent).toEqual([]);
+    expect(sessions.get('s1')).toMatchObject({ state: 'running' });
   });
 
   it("applies each provider's answer as it comes, neither waiting for a slower provider nor lost when another fails", async () => {

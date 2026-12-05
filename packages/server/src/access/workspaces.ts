@@ -71,8 +71,7 @@ export function windowOf(item: WorkItemView, windows: string): CodeWindow | null
   const latest = item.sessions.at(-1);
   const first = latest?.cwd ?? item.worktree?.path ?? null;
 
-  // A registered session lives in the operator's own window until it ends; an item window would open it again as a copy (PRD R81).
-  if (first === null || first === '' || (latest?.external === true && latest.state !== 'ended')) {
+  if (first === null || first === '') {
     return null;
   }
 

@@ -362,7 +362,7 @@
               "at": 1791389580000,
               "category": "session",
               "icon": "repo-forked",
-              "text": "The session continues in fork fff00000",
+              "text": "The session continues as fff00000",
               "lines": [],
               "detail": "Session abc12345 is retired.",
               "shortId": "fff00000",
@@ -1068,7 +1068,7 @@
       "playbook": "dev:fix",
       "facts": [
         "Yours since 9:00 AM",
-        "1 work item, 1 session, 17m"
+        "1 work item, 1 session, 18m"
       ],
       "links": [
         {
@@ -1101,7 +1101,7 @@
           "tone": null,
           "facts": [
             "Created 9:00 AM",
-            "1 session, 17m"
+            "1 session, 18m"
           ],
           "prompt": null,
           "entries": [
@@ -1208,7 +1208,7 @@
               "links": [],
               "tone": "error",
               "reconstructed": false,
-              "refused": "Only an ad-hoc or registered work item can move to a ticket.",
+              "refused": "Only an ad-hoc work item can move to a ticket.",
               "stateChange": false,
               "stateId": null,
               "body": null,
@@ -1382,7 +1382,7 @@
       "playbook": null,
       "facts": [
         "Yours since 9:12 AM",
-        "1 work item, 1 session, 5m"
+        "1 work item, 1 session, 6m"
       ],
       "links": [],
       "reconstructed": false,
@@ -1391,29 +1391,62 @@
         {
           "key": "w2",
           "workItemId": 2,
-          "title": "Registered session",
+          "title": "Session",
           "status": "Running",
           "tone": null,
           "facts": [
             "Created 9:12 AM",
-            "1 session, 5m"
+            "1 session, 6m"
           ],
-          "prompt": null,
+          "prompt": "Prepare fix",
           "entries": [
             {
               "key": "12:2",
               "at": 1791378720000,
-              "category": "you",
-              "icon": "plug",
-              "text": "You registered the session",
+              "category": "session",
+              "icon": "terminal",
+              "text": "Work item created: Running",
               "lines": [
-                "Work item created: Running",
+                "Title from: — → the first message",
                 "Task session starting in D:/git/app"
               ],
               "detail": null,
               "shortId": "rrr00000",
               "links": [],
-              "tone": "accent",
+              "tone": null,
+              "reconstructed": false,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "13:2",
+              "at": 1791378780000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session rrr00000 started",
+              "lines": [],
+              "detail": null,
+              "shortId": "rrr00000",
+              "links": [
+                {
+                  "label": "Open in terminal",
+                  "icon": "terminal",
+                  "title": "Attach to session rrr00000 in a terminal",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s2",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "codeMode": true,
+                    "session": "s2",
+                    "workItemId": 2
+                  }
+                }
+              ],
+              "tone": null,
               "reconstructed": false,
               "refused": null,
               "stateChange": false,
@@ -1437,16 +1470,14 @@
             {
               "key": "12:t",
               "at": 1791378720000,
-              "category": "you",
-              "icon": "plug",
-              "text": "You registered the session",
-              "lines": [
-                "Switchboard first saw the ticket, assigned to you"
-              ],
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
               "detail": null,
               "shortId": null,
               "links": [],
-              "tone": "accent",
+              "tone": null,
               "reconstructed": false,
               "refused": null,
               "stateChange": false,
@@ -1495,8 +1526,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "13:t",
-              "at": 1791378780000,
+              "key": "14:t",
+              "at": 1791378840000,
               "category": "report",
               "icon": "issues",
               "text": "Registered the assignment as already handled",
@@ -1516,8 +1547,8 @@
               "stage": false
             },
             {
-              "key": "14:t",
-              "at": 1791378840000,
+              "key": "15:t",
+              "at": 1791378900000,
               "category": "report",
               "icon": "issues",
               "text": "Released the handled assignment",
@@ -1548,7 +1579,7 @@
       "tone": null,
       "playbook": null,
       "facts": [
-        "Yours since 9:15 AM",
+        "Yours since 9:16 AM",
         "Waited on you 1m",
         "1 work item, 0 sessions"
       ],
@@ -1563,14 +1594,14 @@
           "status": "Queued",
           "tone": null,
           "facts": [
-            "Created 9:15 AM",
+            "Created 9:16 AM",
             "Waited on you 1m (logged)"
           ],
           "prompt": "Tidy the docs and the README.",
           "entries": [
             {
-              "key": "15:3",
-              "at": 1791378900000,
+              "key": "16:3",
+              "at": 1791378960000,
               "category": "you",
               "icon": "add",
               "text": "You created a new session",
@@ -1589,8 +1620,8 @@
               "stage": false
             },
             {
-              "key": "16:3",
-              "at": 1791378960000,
+              "key": "17:3",
+              "at": 1791379020000,
               "category": "you",
               "icon": "play",
               "text": "You started it with an edited prompt",
@@ -1623,8 +1654,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "15:t",
-              "at": 1791378900000,
+              "key": "16:t",
+              "at": 1791378960000,
               "category": "you",
               "icon": "add",
               "text": "You created a new session",

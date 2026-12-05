@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveToTicket, newSession, nextAdhocKey, prompt, register } from '../adhoc.js';
+import { moveToTicket, newSession, nextAdhocKey, prompt } from '../adhoc.js';
 import type { MoveRecords, TicketEvent } from '../adhoc.js';
 
 // The transitions run on records built here: no store, no settings, no harness.
@@ -70,39 +70,17 @@ describe('a standalone session (PRD R122)', () => {
   });
 });
 
-describe('a registered session (PRD R81)', () => {
-  const event = { type: 'register', provider: 'claude', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/app', title: '  Prepare fix ' } as const;
-
-  it('makes a running ad-hoc work item in its directory with no prompt, and its released, external session offered the reports', () => {
-    const outcome = register({ key: '4', known: null, reports: ['done', 'task'] }, event, NOW);
-
-    expect(outcome).toMatchObject({
-      changes: {
-        insert: { ticket: { sourceKey: '4', title: 'Prepare fix', repoRoot: 'D:/git/app' }, item: { status: 'running', taskPrompt: null, interactive: false } },
-        session: { kind: 'task', provider: 'claude', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/app', state: 'running', released: true, external: true, registered: true, reports: ['done', 'task'] },
-      },
-      fact: { type: 'registered' },
-    });
-  });
-
-  it('refuses an empty title, then a session Switchboard already has, naming its ticket', () => {
-    expect(register({ key: '4', known: { source: 'adhoc', sourceKey: '2' }, reports: [] }, { ...event, title: ' ' }, NOW)).toEqual({ refused: 'The title is empty.' });
-    expect(register({ key: '4', known: { source: 'gh', sourceKey: '12' }, reports: [] }, event, NOW)).toEqual({ refused: 'This session is already in Switchboard as gh 12.' });
-  });
-});
-
 describe('a ticket report (PRD R83)', () => {
   const event: TicketEvent = { type: 'ticket', sessionId: 's1', source: 'acme', sourceKey: '77', ref: '#77', number: '77', repo: 'acme/app', title: 'Badge counts twice', url: 'https://example.com/acme/app/77', playbook: 'dev:fix' };
 
   function records(change: Partial<MoveRecords> = {}): MoveRecords {
     return {
-      session: { id: 's1', external: false },
+      session: { id: 's1' },
       item: { id: 3, status: 'running' },
       ticket: { id: 5, source: 'adhoc', sourceKey: '2', repoRoot: 'D:/git/app' },
       latest: true,
       playbook: { name: 'dev:fix', kind: 'task' },
       namespace: '',
-      playbookReports: null,
       existing: null,
       ...change,
     };
@@ -115,16 +93,13 @@ describe('a ticket report (PRD R83)', () => {
         ticket: { id: 5, patch: { source: 'acme', sourceKey: '77', ref: '#77', number: '77', repo: 'acme/app', sourceId: null, title: 'Badge counts twice', url: 'https://example.com/acme/app/77', assigned: false, pool: false, adhocKey: '2' } },
         adhocKey: '2',
         playbook: { workItemId: 3, playbook: 'dev:fix' },
-        reports: null,
       },
       fact: { type: 'ticket-reported', source: 'acme', sourceKey: '77', playbook: 'dev:fix', from: { sourceKey: '2', repoRoot: 'D:/git/app' } },
     });
   });
 
-  it("gives a registered session the playbook's reports at once, and replaces a bare ticket a poll stored", () => {
-    expect(moveToTicket(records({ session: { id: 's1', external: true }, playbookReports: ['done', 'approval'], existing: { id: 8, bare: true } }), event)).toMatchObject({
-      changes: { replaced: 8, reports: { sessionId: 's1', reports: ['done', 'approval'] } },
-    });
+  it('replaces a bare ticket a poll stored', () => {
+    expect(moveToTicket(records({ existing: { id: 8, bare: true } }), event)).toMatchObject({ changes: { replaced: 8 } });
   });
 
   it('changes nothing for a repeat after a lost reply, and records that it was asked', () => {
@@ -136,7 +111,7 @@ describe('a ticket report (PRD R83)', () => {
 
   it('refuses an unknown session, a ticket not ad-hoc, a done work item, an older session, a playbook outside the namespace and a ticket with work, in that order', () => {
     expect(moveToTicket(null, event)).toEqual({ refused: 'Unknown session s1.' });
-    expect(moveToTicket(records({ ticket: { id: 5, source: 'acme', sourceKey: '70', repoRoot: '' }, item: { id: 3, status: 'done' } }), event)).toEqual({ refused: 'Only an ad-hoc or registered work item can move to a ticket.' });
+    expect(moveToTicket(records({ ticket: { id: 5, source: 'acme', sourceKey: '70', repoRoot: '' }, item: { id: 3, status: 'done' } }), event)).toEqual({ refused: 'Only an ad-hoc work item can move to a ticket.' });
     expect(moveToTicket(records({ item: { id: 3, status: 'done' }, latest: false }), event)).toEqual({ refused: 'The work item is done.' });
     expect(moveToTicket(records({ latest: false, playbook: null }), event)).toEqual({ refused: "Only the work item's latest session can move it to a ticket." });
     expect(moveToTicket(records({ playbook: null }), event)).toEqual({ refused: 'dev:fix is not a task playbook.' });
@@ -146,6 +121,6 @@ describe('a ticket report (PRD R83)', () => {
   });
 
   it('moves with no playbook when the report names none, whatever the namespace', () => {
-    expect(moveToTicket(records({ namespace: 'support', playbook: null }), { ...event, playbook: null })).toMatchObject({ changes: { playbook: null, reports: null } });
+    expect(moveToTicket(records({ namespace: 'support', playbook: null }), { ...event, playbook: null })).toMatchObject({ changes: { playbook: null } });
   });
 });

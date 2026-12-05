@@ -35,7 +35,7 @@ describe('queueWaits', () => {
     h.triaged(triage, 'dev:question');
     const first = h.started(h.act({ type: 'start', workItemId: 1 })[0], 'a9d3f95b');
     h.report(first, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
-    h.act({ type: 'roster', sessions: [{ sessionId: first, state, detail: null, interactive: true }], checked: [first] });
+    h.act({ type: 'roster', sessions: [{ sessionId: first, state, detail: null }], checked: [first] });
 
     return { h, first };
   }
@@ -55,7 +55,7 @@ describe('queueWaits', () => {
   it('settles the approved work item by its latest session while the earlier one stays open idle', () => {
     const { h, first } = approvalKeptOpen('idle');
     const second = h.started(h.act({ type: 'approve', workItemId: 1 })[0], 'b7e2c4d1');
-    const open = { sessionId: first, state: 'idle' as const, detail: null, interactive: true };
+    const open = { sessionId: first, state: 'idle' as const, detail: null };
 
     h.act({ type: 'roster', sessions: [open], checked: [first, second] });
     expect(h.item(1)).toMatchObject({ status: 'blocked', unassignedAt: null });

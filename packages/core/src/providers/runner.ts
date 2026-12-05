@@ -4,9 +4,6 @@ import type { Session } from '../model.js';
 import type { PermissionMode } from '../settings/settings.js';
 import type { RepeatedLog } from '../log.js';
 
-/** `newer` and `older`: a fork of the session's family created after or before its current copy, or a retired copy (PRD R78). */
-export type CopyRelation = 'newer' | 'older' | 'unrelated';
-
 export type StartAction = Extract<FlowAction, { type: 'start-session' }>;
 export type StopAction = Extract<FlowAction, { type: 'stop-session' }>;
 export interface StopFailure { error: string; cancelled?: true }
@@ -27,16 +24,12 @@ export interface SessionTarget {
 }
 
 /**
- * What a session's hook marker, or the provider's other fast signals, say without starting a process: when it was last written,
- * the live state it gives, or null when it sets none, and whether only a roster read can decide the session, as when its process
- * may have ended or moved to an interactive process.
+ * What a session's hook marker, or the provider's other fast signals, say without starting a process: when it was last written, and the live
+ * state it gives, or null when it sets none.
  */
 export interface MarkerReading {
   at: number;
-  /** The session's working directory, when the marker records it. */
-  cwd?: string | null;
   observed: { state: LiveState; detail: string | null } | null;
-  recheck: boolean;
   /** A held session's compaction, which says nothing about whether a turn runs: a manual `/compact` ends with no Stop (mechanics M65). */
   compacted?: true;
 }
@@ -55,18 +48,10 @@ export interface SessionRunner {
    */
   start(action: StartAction): Promise<StartResult>;
   /**
-   * Liveness and state of the given started sessions; a session left out has ended. `forks` holds live forks that may replace a session
-   * (PRD R78). `unobserved` names sessions the read found but could not tell the state of; they stay as they are. A failed read changes nothing.
+   * Liveness and state of the given started sessions; a session left out has ended. `identities` holds held processes' new IDs, which replace
+   * their sessions'. `unobserved` names sessions the read found but could not tell the state of; they stay as they are. A failed read changes nothing.
    */
-  observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; forks?: IdentityChange[]; gone?: true; idle?: string[]; idleSince?: Record<string, number>; unobserved?: string[] } | { error: string }>;
-  /** How a native session relates to the session's current copy; a provider without forks leaves it out (PRD R78). */
-  relation?(nativeSessionId: string, session: Session): CopyRelation;
-  /** The session of which the native session is a newer fork, among the given sessions, or null. */
-  forkOf?(nativeSessionId: string, sessions: Session[]): Session | null;
-  /** The live session with this native ID, which the operator started outside Switchboard, or null; a provider that cannot register leaves it out (PRD R81). */
-  live?(nativeSessionId: string): Promise<{ shortId: string; cwd: string } | null | { error: string }>;
-  /** The Code Mode runner only: the given session whose held process, or a nested run of it, wrote the native session's marker, or null (PRD R81). */
-  heldBy?(nativeSessionId: string, sessions: Session[]): Session | null;
+  observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; identities?: IdentityChange[]; gone?: true; idle?: string[]; idleSince?: Record<string, number>; unobserved?: string[] } | { error: string }>;
   /** Fast readings of the given started sessions by native session ID, read without starting a process. */
   markers(sessions: Session[]): Map<string, MarkerReading>;
   /**
@@ -75,8 +60,8 @@ export interface SessionRunner {
    */
   heldActivity?(sessionId: string): Promise<{ clients: number; lastInputAt: number | null; lastOutputAt?: number | null } | { error: string }>;
   /**
-   * The Code Mode runner only: resumes an ended session in the holder under a new launch (PRD R95); `contract` goes in a registered session's
-   * appended prompt, which its start never had (PRD R81). `unconfirmed` says why the holder did not confirm the spawn, which may have run.
+   * The Code Mode runner only: resumes an ended session in the holder under a new launch (PRD R95). `unconfirmed` says why the holder did not
+   * confirm the spawn, which may have run.
    */
   resumeHeld?(
     session: Pick<Session, 'id' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'withoutCodeMode'>,
@@ -85,7 +70,6 @@ export interface SessionRunner {
     label: string,
     launchId?: string,
     fresh?: { contract: string; name: string },
-    contract?: string,
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }>;
   /** The Code Mode runner only: a new launch ID for a resume, which the server stores before the spawn (PRD R95). */
   newLaunchId?(): string;
@@ -101,8 +85,8 @@ export interface SessionRunner {
 /** What one read of a provider's started sessions found; a session the read looked at and lists nowhere has ended. */
 export interface Observations {
   sessions: ObservedSession[];
-  /** Live copies under new native IDs that may replace a session (PRD R78). */
-  forks: IdentityChange[];
+  /** Held processes' new native IDs, which replace their sessions' (PRD R93). */
+  identities: IdentityChange[];
   /** Sessions whose terminal holder is gone, which end with that cause rather than through the read (PRD R94). */
   lost: string[];
   /** Held sessions past the idle limit, and when each live held session's idle time started (PRD R95). */
@@ -122,7 +106,7 @@ export interface Observations {
  * sessions as they are and is warned of once until it succeeds again; a read that finds the terminal holder gone ends its live sessions.
  */
 export async function observeRunners(reads: ReadonlyArray<{ name: string; runner: Pick<SessionRunner, 'observe'>; sessions: Session[] }>, repeated: Pick<RepeatedLog, 'warn' | 'recovered'>): Promise<Observations> {
-  const all: Observations = { sessions: [], forks: [], lost: [], idle: [], idleSince: {}, unobserved: [] };
+  const all: Observations = { sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: [] };
 
   for (const { name, runner, sessions } of reads) {
     if (sessions.length === 0) {
@@ -147,7 +131,7 @@ export async function observeRunners(reads: ReadonlyArray<{ name: string; runner
     }
 
     all.sessions.push(...read.sessions);
-    all.forks.push(...(read.forks ?? []));
+    all.identities.push(...(read.identities ?? []));
     all.idle.push(...(read.idle ?? []));
     Object.assign(all.idleSince, read.idleSince ?? {});
     all.unobserved.push(...(read.unobserved ?? []));

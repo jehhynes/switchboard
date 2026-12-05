@@ -74,7 +74,8 @@ function texts(entries: Entry[]): string[] {
 describe('History model', () => {
   it('explains handled registration and release without exposing assignment keys', () => {
     const run = new Run();
-    run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
+    run.send({ type: 'new-session', repoRoot: 'D:/repo', prompt: 'Prepare fix' });
+    run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
     const event = { type: 'handled' as const, sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:opaque-event-id', release: false, assigned: false };
     run.send(event);
     run.send({ ...event, release: true });
@@ -86,7 +87,8 @@ describe('History model', () => {
   });
   it('says a handled assignment ended with the reporting work item, not what ended that work item (PRD R85)', () => {
     const run = new Run();
-    run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
+    run.send({ type: 'new-session', repoRoot: 'D:/repo', prompt: 'Prepare fix' });
+    run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
     run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: false });
     run.send({ type: 'mark-done', workItemId: 1 });
     const entries = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_PROVIDERS).sections.flatMap((section) => section.entries);
@@ -94,7 +96,8 @@ describe('History model', () => {
   });
   it('words only the ticket entry as the release when the ended registration gives an assigned ticket a work item (PRD R85)', () => {
     const run = new Run();
-    run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
+    run.send({ type: 'new-session', repoRoot: 'D:/repo', prompt: 'Prepare fix' });
+    run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
     run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: true });
     run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
     run.send({ type: 'mark-done', workItemId: 1 });
@@ -146,7 +149,7 @@ describe('History model', () => {
     ]);
   });
 
-  it("shows an ad-hoc work item's prompt, the edited one after Start with prompt…, and no prompt for a playbook's or a registered session (PRD R59, R77)", () => {
+  it("shows an ad-hoc work item's prompt, the edited one after Start with prompt…, and no prompt for a playbook's or a new session (PRD R59, R77, R122)", () => {
     const run = new Run();
 
     run.send({ type: 'adhoc', prompt: 'Fix the <badge>', repoRoot: 'D:/git/widgets' });
@@ -158,25 +161,26 @@ describe('History model', () => {
     expect(section.prompt).toBe('Fix the <badge>\nin the inbox');
     expect(section.entries.at(-1)).toMatchObject({ text: 'You started it with an edited prompt', detail: 'Fix the <badge>\nin the inbox' });
 
-    run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native-9', shortId: 'feed1234', cwd: 'D:/git/widgets', title: 'My session' });
+    run.send({ type: 'new-session', repoRoot: 'D:/git/widgets' });
     expect(historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS).sections[0]!.prompt).toBeNull();
     expect(historyView(approvedRun().history(), T0, HISTORY_PROVIDERS).sections[0]!.prompt).toBeNull();
   });
 
-  it('titles an ad-hoc section by how the work item was made (PRD R6, R68, R81)', () => {
+  it('titles an ad-hoc section by how the work item was made (PRD R6, R68, R122)', () => {
     const run = new Run();
 
     run.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/git/widgets' });
-    run.send({ type: 'register', provider: 'claude', nativeSessionId: 'native-9', shortId: 'feed1234', cwd: 'D:/git/widgets', title: 'My session' });
+    run.send({ type: 'new-session', repoRoot: 'D:/git/widgets' });
+    run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-9', shortId: 'feed1234' });
 
     expect(historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.title).toBe('Ad-hoc prompt');
-    expect(historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS).sections[0]!.title).toBe('Registered session');
+    expect(historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS).sections[0]!.title).toBe('Session');
 
     // A ticket report keeps the section's origin, and its entry hides the ticket's own field changes (PRD R83).
     run.send({ type: 'ticket', sessionId: 's1', source: 'github', sourceKey: '115', ref: '#115', repo: '', title: 'Snapshot wrapper', url: 'https://github.com/o/r/issues/115', playbook: null });
     const moved = historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS).sections[0]!;
 
-    expect(moved.title).toBe('Registered session');
+    expect(moved.title).toBe('Session');
     expect(moved.entries.at(-1)).toMatchObject({ text: 'Moved this work from widgets 2 to gh 115', lines: [] });
 
     // A later work item of the ticket, here with no playbook loaded to triage it, is not the moved one.
@@ -184,24 +188,21 @@ describe('History model', () => {
     run.send({ type: 'poll', source: 'github', tickets: [{ ...ISSUE, sourceKey: '115', ref: '#115', repo: '', url: 'https://github.com/o/r/issues/115' }] });
     const sections = historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS).sections;
 
-    expect(sections.map((section) => section.title)).toEqual(['No playbook yet', 'Registered session', 'Ticket']);
+    expect(sections.map((section) => section.title)).toEqual(['No playbook yet', 'Session', 'Ticket']);
   });
 
-  it("names each entry by the copy the session had then (PRD R78)", () => {
+  it("names each entry by the ID a held session had then, across its ID change (PRD R93)", () => {
     const run = new Run();
-    const fork = { sessionId: 's1', nativeSessionId: '9e8d7c6b-0000', shortId: '9e8d7c6b', state: 'running' as const, detail: null, held: false };
+    const change = { sessionId: 's1', nativeSessionId: '9e8d7c6b-0000', shortId: '9e8d7c6b', state: 'running' as const, detail: null };
 
     run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
     run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: 'claude-sonnet-5' });
     run.send({ type: 'start', workItemId: 1 });
-    run.store.sessions.updateSession('s1', { codeMode: false, withoutCodeMode: false, launchId: null });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
     run.now += MINUTE;
-    run.send({ type: 'roster', sessions: [{ sessionId: 's1', state: 'idle', detail: null, interactive: false }] });
+    run.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     run.now += MINUTE;
-    run.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'release', shortId: 'abc12345' });
-    run.now += MINUTE;
-    run.send({ type: 'roster', sessions: [], identities: [fork] });
+    run.send({ type: 'roster', sessions: [], identities: [change] });
     run.now += MINUTE;
     run.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
 
@@ -213,11 +214,10 @@ describe('History model', () => {
       'You started it',
       'Session abc12345 started',
       'Session abc12345 finished its turn',
-      'Switchboard ended session abc12345 after its turn',
-      'The session continues in fork 9e8d7c6b',
+      'The session continues as 9e8d7c6b',
       'Session 9e8d7c6b finished its turn',
     ]);
-    expect(entries[6]).toMatchObject({ detail: 'Session abc12345 is retired.', lines: ['session 9e8d7c6b: ended → running', 'Status: Blocked → Running'] });
+    expect(entries[5]).toMatchObject({ detail: 'Session abc12345 is retired.' });
   });
 
   it('says a triage waits for Start when nothing is newer than the earlier work item (PRD R80)', () => {
@@ -297,7 +297,7 @@ describe('History model', () => {
     expect(item!.entries.at(-1)!.links).toEqual([{ label: 'PR 12', icon: 'link-external', title: 'https://github.com/o/r/pull/12', open: { type: 'openUrl', url: 'https://github.com/o/r/pull/12' } }]);
   });
 
-  it('marks reconstructed entries, and opens a session in Claude unless it runs in its background process', () => {
+  it('marks reconstructed entries, and opens no Claude session Switchboard did not hold', () => {
     const run = approvedRun();
     const history = run.history();
     const fact: HistoryEvent = { id: 0, at: T0 - MINUTE, type: 'reconstructed', actor: 'server', ticketId: 1, workItemId: 1, sessionId: null, detail: { fact: 'stage', stage: 'old stage' }, refused: null, fact: null, changes: [], logged: [] };
@@ -307,16 +307,10 @@ describe('History model', () => {
     expect(view.reconstructed).toBe(true);
     expect(view.sections[0]!.entries[0]).toMatchObject({ text: 'old stage', reconstructed: true, category: 'state', stage: true, stateId: null });
     expect(sessionOpen({ ...session, state: 'running' }, HISTORY_PROVIDERS.view({ ...session, state: 'running' }))).toBeNull();
-    expect(sessionOpen({ ...session, state: 'idle', released: true }, HISTORY_PROVIDERS.view({ ...session, state: 'idle', released: true }))).toEqual({ type: 'open', sessionId: 'native-1', cwd: 'D:/git/widgets', provider: 'claude', session: session.id, workItemId: session.workItemId });
-    // An ended session that was never held resumes in the terminal holder, by its Switchboard session ID (PRD R93).
-    expect(sessionOpen({ ...session, state: 'ended', released: true }, HISTORY_PROVIDERS.view({ ...session, state: 'ended', released: true }))).toEqual({ type: 'open', sessionId: session.id, cwd: 'D:/git/widgets', provider: 'claude', codeMode: true, session: session.id, workItemId: session.workItemId });
+    expect(sessionOpen({ ...session, state: 'idle', released: true }, HISTORY_PROVIDERS.view({ ...session, state: 'idle', released: true }))).toBeNull();
+    // An ended session Switchboard never held has neither attach nor resume.
+    expect(sessionOpen({ ...session, state: 'ended', released: true }, HISTORY_PROVIDERS.view({ ...session, state: 'ended', released: true }))).toBeNull();
     expect(sessionOpen({ ...session, state: 'ended', nativeSessionId: null }, HISTORY_PROVIDERS.view({ ...session, state: 'ended', nativeSessionId: null }))).toBeNull();
-    // A registered session opens only once it has left the operator's window (PRD R81).
-    expect(sessionOpen({ ...session, state: 'idle', released: true, external: true }, HISTORY_PROVIDERS.view({ ...session, state: 'idle', released: true, external: true }))).toBeNull();
-    expect(sessionOpen({ ...session, state: 'ended', released: true, external: false }, HISTORY_PROVIDERS.view({ ...session, state: 'ended', released: true, external: false }))).toEqual({ type: 'open', sessionId: session.id, cwd: 'D:/git/widgets', provider: 'claude', codeMode: true, session: session.id, workItemId: session.workItemId });
-    // An ended registered session resumes in the terminal holder, by its Switchboard session ID (PRD R81).
-    expect(sessionOpen({ ...session, state: 'ended', released: true, registered: true }, HISTORY_PROVIDERS.view({ ...session, state: 'ended', released: true, registered: true }))).toEqual({ type: 'open', sessionId: session.id, cwd: 'D:/git/widgets', provider: 'claude', codeMode: true, session: session.id, workItemId: session.workItemId });
-    expect(sessionOpen({ ...session, state: 'idle', released: true, external: true, registered: true }, HISTORY_PROVIDERS.view({ ...session, state: 'idle', released: true, external: true, registered: true }))).toBeNull();
     expect(sessionOpen({ ...session, state: 'idle', released: true, releasing: true }, HISTORY_PROVIDERS.view({ ...session, state: 'idle', released: true, releasing: true }))).toBeNull();
   });
 
@@ -340,7 +334,7 @@ describe('History model', () => {
 
     expect(entries.find((entry) => entry.text.startsWith('Session abc12345 started'))).toMatchObject({ text: 'Session abc12345 started in Code Mode', links: [link] });
     expect(entries.filter((entry) => entry.links.length > 0).map((entry) => entry.links)).toEqual([[link], [link]]);
-    // A Claude background session's start keeps its wording, and so does one held without Code Mode, whose link names no Code Mode.
+    // The start of a session Switchboard did not hold keeps its wording, and so does one held without Code Mode, whose link names no Code Mode.
     expect(texts(historyView(approvedRun().history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries)).toContain('Session abc12345 started');
     run.store.sessions.updateSession('s1', { withoutCodeMode: true });
     const plain = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries;
@@ -351,12 +345,13 @@ describe('History model', () => {
     }
   });
 
-  it("opens a Codex session in Codex, and names it by its thread ID's last 8 characters", () => {
+  it("opens a Codex thread in Codex, naming it by its thread ID's last 8 characters, and no session an earlier server ran with codex exec", () => {
     const history = approvedRun().history();
-    const codex = { ...history, workItems: history.workItems.map((item) => ({ ...item, sessions: item.sessions.map((session) => ({ ...session, provider: 'codex' as const, shortId: '01a128b1-5384-7b62-a7be-64a4b4c611a9', state: 'ended' as const, released: true })) })) };
-    const started = historyView(codex, T0, HISTORY_PROVIDERS).sections[0]!.entries.find((entry) => entry.links.length > 0 && entry.links[0]!.label.startsWith('Open in'))!;
+    const codex = (execution: 'app-server' | null) => ({ ...history, workItems: history.workItems.map((item) => ({ ...item, sessions: item.sessions.map((session) => ({ ...session, provider: 'codex' as const, shortId: '01a128b1-5384-7b62-a7be-64a4b4c611a9', state: 'ended' as const, released: true, execution })) })) });
+    const opens = (execution: 'app-server' | null) => historyView(codex(execution), T0, HISTORY_PROVIDERS).sections[0]!.entries.filter((entry) => entry.links.some((link) => link.label.startsWith('Open in')));
 
-    expect(started.links[0]).toMatchObject({ label: 'Open in Codex', title: 'Open session b4c611a9 in Codex', open: { type: 'open', provider: 'codex' } });
+    expect(opens('app-server')[0]!.links[0]).toMatchObject({ label: 'Open in Codex', title: 'Open session b4c611a9 in Codex', open: { type: 'open', provider: 'codex' } });
+    expect(opens(null)).toEqual([]);
   });
 
   it('words every event, report and reconstructed fact, and every logged field', () => {
@@ -441,11 +436,11 @@ describe('History model', () => {
       [event('roster', 'server', null, [change('session', 'update', { released: [false, true] }, { sessionId: 's1' })]), { text: 'Background process released', category: 'session' }],
       [
         event('roster', 'server', null, [change('session', 'update', { nativeSessionId: ['0f1e2d3c-0000', '9e8d7c6b-0000'], shortId: ['0f1e2d3c', '9e8d7c6b'], state: ['ended', 'running'] }, { sessionId: 's1' })]),
-        { text: 'The session continues in fork 9e8d7c6b', detail: 'Session 0f1e2d3c is retired.', lines: ['session abc12345: ended → running'], category: 'session', stateChange: false },
+        { text: 'The session continues as 9e8d7c6b', detail: 'Session 0f1e2d3c is retired.', lines: ['session abc12345: ended → running'], category: 'session', stateChange: false },
       ],
       [
         event('roster', 'server', null, [change('session', 'update', { nativeSessionId: ['0f1e2d3c-0000', '9e8d7c6b-0000'], shortId: ['0f1e2d3c', '9e8d7c6b'] }, { sessionId: 's1' })]),
-        { text: 'The session continues in fork 9e8d7c6b', lines: [], stateChange: false },
+        { text: 'The session continues as 9e8d7c6b', lines: [], stateChange: false },
       ],
       [event('poll', 'source', { source: 'github' }, [change('workItem', 'update', { unassignedAt: [null, 5] })], null), { text: 'Stopped being yours while a session was active', category: 'ticket' }],
       [event('poll', 'source', { source: 'github' }, [change('workItem', 'update', { unassignedAt: [5, null], warning: [null, 'Odd'], stage: ['a', 'b'], approvalSummary: [null, 'Ship'], custom: [1, 2] })], null), { text: 'Assigned to you again', lines: ['Warning: Odd', 'State: b', 'Approval: Ship', 'custom: 1 → 2'] }],

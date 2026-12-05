@@ -10,7 +10,7 @@
       "playbook": "dev:fix",
       "facts": [
         "Yours since 9:00 AM",
-        "Waited on you 19m",
+        "Waited on you 18m",
         "1 work item, 1 session, 13m"
       ],
       "links": [
@@ -36,7 +36,7 @@
           "facts": [
             "Created 9:00 AM",
             "1 session, 13m",
-            "Waited on you 19m (logged)"
+            "Waited on you 18m (logged)"
           ],
           "prompt": null,
           "entries": [
@@ -407,7 +407,7 @@
       "facts": [
         "Yours since 9:00 AM",
         "Waited on you 12m",
-        "1 work item, 1 session, 16m"
+        "1 work item, 1 session, 15m"
       ],
       "links": [
         {
@@ -431,7 +431,7 @@
           "tone": null,
           "facts": [
             "Created 9:00 AM",
-            "1 session, 16m",
+            "1 session, 15m",
             "Waited on you 12m (logged)"
           ],
           "prompt": null,
@@ -646,7 +646,7 @@
       "playbook": "dev:fix",
       "facts": [
         "Yours since 9:00 AM",
-        "Waited on you 24m",
+        "Waited on you 23m",
         "1 work item, 1 session, 6m"
       ],
       "links": [
@@ -672,7 +672,7 @@
           "facts": [
             "Created 9:00 AM",
             "1 session, 6m",
-            "Waited on you 24m (logged)"
+            "Waited on you 23m (logged)"
           ],
           "prompt": null,
           "entries": [
@@ -859,7 +859,7 @@
       "playbook": null,
       "facts": [
         "Yours since 9:00 AM",
-        "1 work item, 1 session, 9m"
+        "1 work item, 1 session, 10m"
       ],
       "links": [],
       "reconstructed": false,
@@ -868,30 +868,30 @@
         {
           "key": "w1",
           "workItemId": 1,
-          "title": "Registered session",
+          "title": "Session",
           "status": "Marked done",
           "tone": "success",
           "facts": [
             "Created 9:00 AM",
-            "Done 9:05 AM",
-            "1 session, 9m"
+            "Done 9:06 AM",
+            "1 session, 10m"
           ],
-          "prompt": null,
+          "prompt": "Prepare fix",
           "entries": [
             {
               "key": "2:1",
               "at": 1791378000000,
-              "category": "you",
-              "icon": "plug",
-              "text": "You registered the session",
+              "category": "session",
+              "icon": "terminal",
+              "text": "Work item created: Running",
               "lines": [
-                "Work item created: Running",
+                "Title from: — → the first message",
                 "Task session starting in D:/git/app"
               ],
               "detail": null,
               "shortId": "native",
               "links": [],
-              "tone": "accent",
+              "tone": null,
               "reconstructed": false,
               "refused": null,
               "stateChange": false,
@@ -900,8 +900,41 @@
               "stage": false
             },
             {
-              "key": "6:1",
-              "at": 1791378300000,
+              "key": "3:1",
+              "at": 1791378060000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session native started",
+              "lines": [],
+              "detail": null,
+              "shortId": "native",
+              "links": [
+                {
+                  "label": "Open in terminal",
+                  "icon": "terminal",
+                  "title": "Attach to session native in a terminal",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s1",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "codeMode": true,
+                    "session": "s1",
+                    "workItemId": 1
+                  }
+                }
+              ],
+              "tone": null,
+              "reconstructed": false,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "7:1",
+              "at": 1791378360000,
               "category": "you",
               "icon": "pass",
               "text": "You marked it done",
@@ -935,16 +968,14 @@
             {
               "key": "2:t",
               "at": 1791378000000,
-              "category": "you",
-              "icon": "plug",
-              "text": "You registered the session",
-              "lines": [
-                "Switchboard first saw the ticket, assigned to you"
-              ],
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
               "detail": null,
               "shortId": null,
               "links": [],
-              "tone": "accent",
+              "tone": null,
               "reconstructed": false,
               "refused": null,
               "stateChange": false,
@@ -1002,8 +1033,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "3:t",
-              "at": 1791378060000,
+              "key": "4:t",
+              "at": 1791378120000,
               "category": "report",
               "icon": "issues",
               "text": "Registered the assignment as already handled",
@@ -1023,8 +1054,8 @@
               "stage": false
             },
             {
-              "key": "4:t",
-              "at": 1791378120000,
+              "key": "5:t",
+              "at": 1791378180000,
               "category": "report",
               "icon": "issues",
               "text": "Released the handled assignment",
@@ -1041,8 +1072,8 @@
               "stage": false
             },
             {
-              "key": "5:t",
-              "at": 1791378180000,
+              "key": "6:t",
+              "at": 1791378240000,
               "category": "ticket",
               "icon": "repo",
               "text": "Found the worktree D:/git/app.worktrees/fix (fix)",
@@ -1069,8 +1100,8 @@
               "stage": false
             },
             {
-              "key": "6:t",
-              "at": 1791378300000,
+              "key": "7:t",
+              "at": 1791378360000,
               "category": "ticket",
               "icon": "issues",
               "text": "The session that handled this assignment ended",
@@ -1099,7 +1130,7 @@
       "tone": null,
       "playbook": null,
       "facts": [
-        "Yours since 9:06 AM",
+        "Yours since 9:07 AM",
         "1 work item, 1 session, 3m"
       ],
       "links": [],
@@ -1113,14 +1144,14 @@
           "status": "Running",
           "tone": null,
           "facts": [
-            "Created 9:06 AM",
+            "Created 9:07 AM",
             "1 session, 3m"
           ],
           "prompt": "Explain the badge",
           "entries": [
             {
-              "key": "7:2",
-              "at": 1791378360000,
+              "key": "8:2",
+              "at": 1791378420000,
               "category": "session",
               "icon": "terminal",
               "text": "Work item created: Running",
@@ -1153,8 +1184,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "7:t",
-              "at": 1791378360000,
+              "key": "8:t",
+              "at": 1791378420000,
               "category": "ticket",
               "icon": "issues",
               "text": "Switchboard first saw the ticket, assigned to you",

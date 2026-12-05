@@ -8,7 +8,7 @@ import { linkKindRegistry } from '@switchboard/core/linkKinds';
 import { githubLinkKinds } from '@switchboard/github/links';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { ATTACH_TIMEOUT_MS, BUILT_IN_ACTIONS, BUILT_IN_PROVIDERS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, handledBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, registerTitle, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody, workActionRegistry } from '@switchboard/server';
+import { ATTACH_TIMEOUT_MS, BUILT_IN_ACTIONS, BUILT_IN_PROVIDERS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, handledBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody, workActionRegistry } from '@switchboard/server';
 
 declare const __SWITCHBOARD_VERSION__: string | undefined;
 
@@ -18,15 +18,15 @@ const VERSION = typeof __SWITCHBOARD_VERSION__ === 'string' ? __SWITCHBOARD_VERS
 const BUILT_IN_PLUGINS: readonly SourcePlugin[] = [githubPlugin, zohoPlugin];
 
 const REPORT_TIMEOUT_MS = 10_000;
-/** Longer than the server's Claude roster read, 15 seconds, which a registration waits for. */
-const REGISTER_TIMEOUT_MS = 30_000;
+/** Longer than the holder's kill, which a held session's stop waits for, 15 seconds. */
+const STOP_TIMEOUT_MS = 30_000;
 
 /** The report tools the `report` command parses (PRD R23). */
 const REPORT_TOOLS = reportTools();
 
 /**
  * The variables the providers name that this command's environment sets, which the server passes to the reporting session's provider, so it tells
- * the copy that runs the command (PRD R78, R81).
+ * the copy that runs the command.
  */
 function callerEnvironment(): Record<string, string> {
   const names = BUILT_IN_PROVIDERS.flatMap(([, provider]) => provider.environment ?? []);
@@ -140,7 +140,7 @@ async function report(home: string, argv: readonly string[]): Promise<number> {
     return 1;
   }
 
-  // The session's provider tells the reporting copy by its variables, so the server can refuse a copy a fork retired (PRD R78).
+  // The session's provider tells the reporting copy by its variables, so the server can refuse a copy that is not the session's.
   const reply = await postCommand(home, '/report', { ...body, environment: callerEnvironment() }, REPORT_TIMEOUT_MS);
 
   if (reply === null) {
@@ -154,36 +154,6 @@ async function report(home: string, argv: readonly string[]): Promise<number> {
   }
 
   process.stdout.write('recorded\n');
-  return 0;
-}
-
-/**
- * Registers the session that runs the command, which a provider finds by the command's variables, as a work item and prints its report contract
- * (PRD R81). The usage text of `report` does not name it, so only the skill the operator invokes runs it. Exit codes as for a report.
- */
-async function register(home: string, argv: readonly string[]): Promise<number> {
-  const title = registerTitle(argv);
-
-  if (title === null) {
-    process.stderr.write('Usage: register --title <text>\n');
-    return 1;
-  }
-
-  const reply = await postCommand(home, '/register', { environment: callerEnvironment(), title }, REGISTER_TIMEOUT_MS);
-
-  if (reply === null) {
-    process.stderr.write(`${noServer(home)}; run the command again, which answers the contract of a session it registered.\n`);
-    return 2;
-  }
-
-  if (reply.status !== 200) {
-    process.stderr.write(`Refused: ${reply.error ?? `status ${reply.status}`}\n`);
-    return reply.status === 400 ? 1 : 3;
-  }
-
-  const { key, contract, already } = reply.body as { key: string; contract: string; already: boolean };
-
-  process.stdout.write(`${already ? 'Already registered' : 'Registered'} as ${key}.\n\n${contract}\n`);
   return 0;
 }
 
@@ -224,8 +194,7 @@ function holder(home: string, argv: readonly string[]): Promise<number> {
   return runHolder(argv, {
     post: async (path, body) => {
       const server = await findServer(home, REPORT_TIMEOUT_MS);
-      // A stop waits for the holder's kill, which answers within 15 seconds.
-      const reply = server === null ? null : await postToServer(server, path, body, REGISTER_TIMEOUT_MS);
+      const reply = server === null ? null : await postToServer(server, path, body, STOP_TIMEOUT_MS);
 
       return reply ?? noServer(home);
     },
@@ -687,12 +656,19 @@ let writeError = (text: string): void => {
 async function main(argv: readonly string[]): Promise<number> {
   const bundle = process.argv[1];
 
-  if (argv[0] === 'report' || argv[0] === 'register' || argv[0] === 'attach' || argv[0] === 'holder' || argv[0] === 'web' || argv[0] === 'restart' || argv[0] === 'install' || argv[0] === 'start' || argv[0] === 'autostart' || argv[0] === 'config' || argv[0] === 'supervise') {
+  // The skills of an earlier setup may still run it; without this it would start a server.
+  if (argv[0] === 'register') {
+    process.stderr.write('Switchboard no longer registers sessions started outside it.\n');
+
+    return 1;
+  }
+
+  if (argv[0] === 'report' || argv[0] === 'attach' || argv[0] === 'holder' || argv[0] === 'web' || argv[0] === 'restart' || argv[0] === 'install' || argv[0] === 'start' || argv[0] === 'autostart' || argv[0] === 'config' || argv[0] === 'supervise') {
     // A session runs `<home folder>/.switchboard/server.js report …`, so the bundle's location names its home folder; a build folder's bundle names none.
     const home = flag(argv, 'home') || bundleHome(bundle, homedir());
     const rest = argv.slice(1).filter((argument) => !argument.startsWith('--home'));
 
-    const commands = { report, register, attach, holder, web, restart, start, autostart, config, supervise, install: (home: string, rest: readonly string[]) => install(home, rest, bundle) };
+    const commands = { report, attach, holder, web, restart, start, autostart, config, supervise, install: (home: string, rest: readonly string[]) => install(home, rest, bundle) };
 
     return commands[argv[0] as keyof typeof commands](home, rest);
   }

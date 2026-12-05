@@ -81,7 +81,6 @@ function seed(): Seed {
         question: null,
         reports: ['stage', 'done', 'link'],
         retiredIds: [],
-        external: false,
         ...patch,
       }),
   };

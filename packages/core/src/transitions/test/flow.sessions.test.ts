@@ -49,7 +49,7 @@ describe('sessions', () => {
     expect(h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null })).toEqual([]);
     expect(h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null })).toEqual([]);
     expect(h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null })).toEqual([]);
-    expect(h.act({ type: 'idle-release', sessionId: session })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'release', data: 'held' }]);
+    expect(h.act({ type: 'idle-release', sessionId: session })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'release' }]);
 
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
     expect(h.store.sessions.session(session)).toMatchObject({ state: 'ended', outcome: 'done', outcomeDetail: null, endedAt: T0 });
@@ -522,7 +522,7 @@ describe('sessions', () => {
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'operator' });
     expect(h.send({ type: 'mark-done', workItemId: item }).refused).toBe('The work item is done.');
 
-    expect(h.act({ type: 'stop', workItemId: item })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'operator', data: 'held' }]);
+    expect(h.act({ type: 'stop', workItemId: item })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'operator' }]);
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'operator', error: null });
     expect(h.store.sessions.session(session)?.state).toBe('ended');
@@ -583,7 +583,7 @@ describe('sessions', () => {
     h.act({ type: 'stop', workItemId: item });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });
     h.act({ type: 'mark-done', workItemId: item });
-    h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null, interactive: true }] });
+    h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null }] });
 
     h.act({ type: 'reopen', workItemId: item });
     expect(h.item(item).status).toBe('running');

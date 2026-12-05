@@ -8,7 +8,7 @@ function session(patch: Partial<Session> = {}): Session {
   return {
     id: 's1', workItemId: 1, kind: 'task', provider: 'codex', nativeSessionId: 'thread-1', shortId: 'thread-1', cwd: 'D:/work', state: 'ended', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: 5, released: true, releasing: false, question: null, reports: [],
-    retiredIds: [], external: false, execution: 'app-server', launchId: 'launch-1', ...patch,
+    retiredIds: [], execution: 'app-server', launchId: 'launch-1', ...patch,
   };
 }
 

@@ -362,7 +362,7 @@ describe('History facts', () => {
     const sessionId = running(h);
 
     h.act({ type: 'stop', workItemId: 1 });
-    // The result for a copy a fork retired changes nothing (PRD R78), so it has no event; the next one ends the session.
+    // The result for an ID the held process left changes nothing (mechanics M73), so it has no event; the next one ends the session.
     h.act({ type: 'stop-succeeded', sessionId, reason: 'operator', shortId: 'retired' });
     h.act({ type: 'stop-succeeded', sessionId, reason: 'operator' });
     h.send({ type: 'retry', workItemId: 1 });

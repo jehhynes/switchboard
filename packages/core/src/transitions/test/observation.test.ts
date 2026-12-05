@@ -17,7 +17,7 @@ const USAGE = { kind: 'usage' as const, window: null, resetsAt: NOW + 60 * MINUT
 function session(patch: Partial<Session> = {}): Session {
   return {
     id: 's1', workItemId: 1, kind: 'task', provider: 'acme', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'running', stateAt: NOW - MINUTE, stateDetail: null,
-    outcome: null, outcomeDetail: null, startedAt: NOW - 10 * MINUTE, endedAt: null, released: false, releasing: false, question: null, reports: ['done'], retiredIds: [], external: false, ...patch,
+    outcome: null, outcomeDetail: null, startedAt: NOW - 10 * MINUTE, endedAt: null, released: false, releasing: false, question: null, reports: ['done'], retiredIds: [], ...patch,
   };
 }
 
@@ -69,22 +69,23 @@ describe('the idle limit (PRD R95, R107)', () => {
   });
 });
 
-describe('identity changes (PRD R78, R93)', () => {
+describe('identity changes (PRD R93, mechanics M73)', () => {
   const change = { sessionId: 's1', nativeSessionId: 'native-2', shortId: 'native-2', state: 'running' as const, detail: null };
 
-  it("follows a held process's new ID even when a newer session started, and a fork only of the latest session", () => {
-    const adopted = { nativeSessionId: 'native-2', shortId: 'native-2', retiredIds: ['native-1'] };
-
-    expect(adoptIdentity(session(), false, { ...change, held: true })?.steps).toEqual([{ type: 'session', sessionId: 's1', patch: adopted }]);
-    expect(adoptIdentity(session(), false, { ...change, held: false })).toBeNull();
-    expect(adoptIdentity(session(), true, { ...change, held: false })).toEqual({ steps: [{ type: 'session', sessionId: 's1', patch: adopted }], observations: [{ sessionId: 's1', workItemId: 1, retired: 'native-1', shortId: 'native-2' }] });
+  it("follows a held process's new ID, retiring the old one, and records the short ID change", () => {
+    expect(adoptIdentity(session(), change)).toEqual({ steps: [{ type: 'session', sessionId: 's1', patch: { nativeSessionId: 'native-2', shortId: 'native-2', retiredIds: ['native-1'] } }], observations: [{ sessionId: 's1', workItemId: 1, retired: 'native-1', shortId: 'native-2' }] });
   });
 
-  it('returns a held process to an ID it retired, but never a fork', () => {
+  it('returns a held process to an ID it retired', () => {
     const retired = session({ retiredIds: ['native-2'] });
 
-    expect(adoptIdentity(retired, true, { ...change, held: true })?.steps).toEqual([{ type: 'session', sessionId: 's1', patch: { nativeSessionId: 'native-2', shortId: 'native-2', retiredIds: ['native-1'] } }]);
-    expect(adoptIdentity(retired, true, { ...change, held: false })).toBeNull();
+    expect(adoptIdentity(retired, change)?.steps).toEqual([{ type: 'session', sessionId: 's1', patch: { nativeSessionId: 'native-2', shortId: 'native-2', retiredIds: ['native-1'] } }]);
+  });
+
+  it('ignores a change to the current ID, a session that is still starting, and an unknown session', () => {
+    expect(adoptIdentity(session({ nativeSessionId: 'native-2' }), change)).toBeNull();
+    expect(adoptIdentity(session({ state: 'starting' }), change)).toBeNull();
+    expect(adoptIdentity(null, change)).toBeNull();
   });
 });
 

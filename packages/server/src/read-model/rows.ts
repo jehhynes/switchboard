@@ -81,7 +81,7 @@ type ShownSession = WorkItemView['sessions'][number];
 
 /**
  * A session Switchboard runs, held in the terminal holder or on Codex's app-server, including one whose end has not finished or failed, so Stop session
- * stays offered; a released session that is active is a registered one in the operator's own window (PRD R81).
+ * stays offered.
  */
 export function isStoppableSession(session: ShownSession | null): session is ShownSession & { shortId: string } {
   return session !== null && session.state !== 'starting' && session.shortId !== null && (!session.released || session.releasing);
@@ -408,8 +408,13 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
   const held = session.view.held;
   const lines = [limit.message ?? (limit.kind === 'throttle' ? 'The provider is limiting requests.' : 'The session stopped at a usage limit.')];
 
-  // A session outside the holder or app-server is released after its turn, so its blocked work item shows the reset until it passes.
+  // A session outside the holder or app-server is released after its turn, so its blocked work item shows the reset until it passes; one nothing
+  // can resume, such as one an earlier server ran outside the holder, has nothing to continue.
   if (!held) {
+    if (session.kind !== 'setup' && session.view.resumeArgs === null) {
+      return [];
+    }
+
     const next = session.kind === 'setup' ? 'Retry setup after the reset.' : 'Open the session after the reset to continue it.';
 
     return limit.resetsAt === null || limit.resetsAt <= now || item.status !== 'blocked' ? [] : [{ text: `${limitWord(limit)} · resets ${limitTime(limit.resetsAt, now)}`, title: [...lines, next].join('\n') }];

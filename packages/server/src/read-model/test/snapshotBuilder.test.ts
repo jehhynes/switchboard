@@ -33,7 +33,7 @@ describe('buildSnapshot', () => {
       expect(buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS).providers.map((one) => one.id)).toEqual(['claude', 'codex']);
       expect(buildSnapshot(store, codex, BUILT_IN_PROVIDERS).workItems[0]).toMatchObject({ latestProvider: 'codex', providerLabels: { claude: 'Claude', codex: 'Codex' } });
 
-      store.sessions.insertSession({ id: 's1', workItemId: 1, kind: 'task', provider: 'claude', cwd: '', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false, nativeSessionId: null, shortId: null });
+      store.sessions.insertSession({ id: 's1', workItemId: 1, kind: 'task', provider: 'claude', cwd: '', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null });
       expect(buildSnapshot(store, codex, BUILT_IN_PROVIDERS).workItems[0]!.latestProvider).toBe('claude');
     } finally {
       store.close();

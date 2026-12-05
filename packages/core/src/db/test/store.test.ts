@@ -246,7 +246,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it('marks the sessions the register event inserted as registered when upgrading, and no other (PRD R81)', () => {
+  it('marks the sessions the register event inserted as registered when upgrading, and no other', () => {
     const version = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN registered'));
     const path = join(dir, 'registered.db');
     const raw = legacyDb(path);
@@ -260,10 +260,13 @@ describe('Store', () => {
         (1001, 1, 1, 's1', 'session', 's1', 'insert', '{}'), (1002, 2, 2, 's2', 'session', 's2', 'insert', '{}');`);
     raw.close();
 
-    const store = Store.open(path);
+    Store.open(path).close();
 
-    expect([store.sessions.session('s1'), store.sessions.session('s2')].map((session) => [session!.registered, session!.withoutCodeMode])).toEqual([[true, false], [false, false]]);
-    store.close();
+    // No session reads the column now; History still shows the work items those sessions made.
+    const upgraded = new DatabaseSync(path);
+
+    expect(upgraded.prepare('SELECT registered, withoutCodeMode FROM sessions ORDER BY id').all().map((row) => [row['registered'], row['withoutCodeMode']])).toEqual([[1, 0], [0, 0]]);
+    upgraded.close();
   });
 
   it("keeps a task report's prompt as its reported prompt when upgrading, and none for another work item (PRD R68, R77)", () => {
@@ -653,12 +656,12 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect(store.sessions.session('s1')).toMatchObject({ retiredIds: [], external: false });
-    store.sessions.updateSession('s1', { nativeSessionId: 'n3', shortId: 'n3', retiredIds: ['n1', 'n2'], external: true });
+    expect(store.sessions.session('s1')).toMatchObject({ retiredIds: [] });
+    store.sessions.updateSession('s1', { nativeSessionId: 'n3', shortId: 'n3', retiredIds: ['n1', 'n2'] });
     store.close();
 
     const reopened = Store.open(path);
-    expect(reopened.sessions.session('s1')).toMatchObject({ nativeSessionId: 'n3', retiredIds: ['n1', 'n2'], external: true });
+    expect(reopened.sessions.session('s1')).toMatchObject({ nativeSessionId: 'n3', retiredIds: ['n1', 'n2'] });
     reopened.close();
   });
 

@@ -11,7 +11,7 @@ function ticket(id: number, source: string, url: string, snoozed = false): Ticke
 }
 
 function session(state: Session['state']): ShownSession {
-  return shown({ id: 's', workItemId: 0, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: '', state, stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false });
+  return shown({ id: 's', workItemId: 0, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: '', state, stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] });
 }
 
 function item(id: number, owner: Ticket, status: WorkItemView['status'], playbook: string | null, sessions: ShownSession[] = []): WorkItemView {

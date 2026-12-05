@@ -3,6 +3,7 @@ import { PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
 import { PERMISSION_PROMPT as CODEX_APPROVAL } from '@switchboard/codex';
 import { groupOf } from '@switchboard/core/group';
 import { SETUP_AT_LIMIT } from '@switchboard/core/limit';
+import { sessionViewOf } from '@switchboard/core';
 import {
   clockOf,
   listGroups,
@@ -216,7 +217,7 @@ describe('the built-in work item actions', () => {
     expect(labels(waiting)).toContain('Stop session');
     expect(mainOf(waiting)).toBeNull();
     expect(startPromptText(waiting)).toEqual([{ text: 'Waits for your permission in its terminal', title: 'Claude asks to approve a tool call. Open in terminal to answer it; stopping the session would drop the prompt.' }]);
-    // A registered session shows the prompt in the operator's own window.
+    // A released session has no terminal to answer the prompt in.
     expect(startPromptText(item(7, { sessions: [session({ state: 'waiting', stateDetail: PERMISSION_PROMPT, released: true })] }))).toEqual([]);
   });
 
@@ -540,6 +541,9 @@ describe('errorNotices and setupNotices', () => {
 });
 
 describe('limitTexts (architecture.md § Rate limits)', () => {
+  /** The view of a provider's session it resumes in its CLI but does not hold, such as a plugin provider's. */
+  const resumable = { ...sessionViewOf([], session({ provider: 'acme' })), resumeArgs: ['--resume'] };
+
   const RESET = NOW + 2 * 3_600_000;
   const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: RESET, exact: true, cli: true, message: "You've hit your 5-hour limit · resets 2:00pm (America/New_York)", since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: RESET + 180_000 };
   const time = (at: number) => limitTime(at, NOW);
@@ -562,15 +566,17 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
     const shown = (kind: 'usage' | 'throttle', status: 'running' | 'blocked', patch: object) => limitTexts(item(1, { status, sessions: [session({ state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...limit, kind }, ...patch })] }), NOW)[0]!.text;
 
     expect(shown('throttle', 'running', { codeMode: true })).toBe(`Rate limited · resumes ${time(RESET)}`);
-    expect(shown('throttle', 'blocked', {})).toBe(`Rate limited · resets ${time(RESET)}`);
-    expect(shown('usage', 'blocked', {})).toBe(`Usage limit · resets ${time(RESET)}`);
+    expect(shown('throttle', 'blocked', { view: resumable })).toBe(`Rate limited · resets ${time(RESET)}`);
+    expect(shown('usage', 'blocked', { view: resumable })).toBe(`Usage limit · resets ${time(RESET)}`);
   });
 
-  it('shows when a session outside the holder or app-server can be continued, and nothing once a turn runs or without a limit', () => {
-    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'failed', stateDetail: 'rate_limit', rateLimit: limit })] }), NOW)[0]?.text).toBe(`Usage limit · resets ${time(RESET)}`);
-    // An ended Claude session resumes in the holder, so this ended session is a Codex exec run.
-    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended', released: true, rateLimit: limit })] }), NOW)[0]?.text).toBe(`Usage limit · resets ${time(RESET)}`);
-    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended', released: true, rateLimit: limit })] }), RESET)).toEqual([]);
+  it('shows when a session outside the holder or app-server can be continued, and nothing once a turn runs, without a limit, or when nothing can resume it', () => {
+    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'failed', stateDetail: 'rate_limit', rateLimit: limit, view: resumable })] }), NOW)[0]?.text).toBe(`Usage limit · resets ${time(RESET)}`);
+    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'ended', released: true, rateLimit: limit, view: resumable })] }), NOW)[0]?.text).toBe(`Usage limit · resets ${time(RESET)}`);
+    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'ended', released: true, rateLimit: limit, view: resumable })] }), RESET)).toEqual([]);
+    // Sessions an earlier server ran outside the holder or as codex exec cannot be resumed, so they have nothing to continue.
+    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'ended', released: true, rateLimit: limit })] }), NOW)).toEqual([]);
+    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended', released: true, rateLimit: limit })] }), NOW)).toEqual([]);
     expect(limitTexts(item(1, { status: 'running', sessions: [session({ state: 'running', rateLimit: limit })] }), NOW)).toEqual([]);
     expect(limitTexts(item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'running', rateLimit: limit })] }), NOW)).toEqual([]);
     expect(limitTexts(item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'idle' })] }), NOW)).toEqual([]);

@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
 import { MESSAGES, observeRunners, QUESTION_CARD, waitsOnLimit } from '@switchboard/core';
-import type { FlowEvent, LimitReading, MarkerReading, ObservedSession, Observations, RepeatedLog, Session, SessionRunner } from '@switchboard/core';
+import type { FlowEvent, LimitReading, ObservedSession, Observations, RepeatedLog, Session, SessionRunner } from '@switchboard/core';
 import { markerPass } from '../hooks/install.js';
 import { readTranscriptLimit } from '../usage/limit.js';
 import { findTranscript } from './transcript.js';
@@ -14,14 +14,13 @@ export interface ClaudeSignalPorts {
   started(): Session[];
   active(): Session[];
   session(id: string): Session | null;
-  /** The Code Mode runner's and the background runner's reads and markers. */
+  /** The Code Mode runner's reads and markers. */
   held: Pick<SessionRunner, 'markers' | 'observe'>;
-  background: Pick<SessionRunner, 'markers' | 'observe'>;
   /** Warns once of a read that keeps failing, and says when it works again. */
   repeated: Pick<RepeatedLog, 'warn' | 'recovered'>;
   /** Claude's projects folder, which holds the transcripts. */
   projects: string;
-  /** Reads every session's state again; only it can decide a session whose process may have ended, moved or forked. */
+  /** Reads every session's state again; only it can decide a session whose process may have ended or taken a new ID. */
   readRoster(): Promise<void>;
   /** Calls `listener` when no terminal holder holds the lock any more, as a lookup before a start finds. */
   onHolderGone(listener: () => void): void;
@@ -39,8 +38,6 @@ export interface ClaudeSignalPorts {
 export class ClaudeSignals {
   /** The marker time last checked per ended session, so each marker an ended session writes reads the roster once. */
   readonly #markerSeen = new Map<string, number>();
-  /** The marker time last checked per native ID that is no session's, in a session's project directory: it may be a fork (PRD R78). */
-  readonly #unknownSeen = new Map<string, number>();
   /** The transcript size last read for a limit, per session, so an unchanged transcript is not read again. */
   readonly #limitReads = new Map<string, string>();
   /** The turn ends read for a limit since the server started, by session, launch and turn end time. */
@@ -50,16 +47,16 @@ export class ClaudeSignals {
     ports.onHolderGone(() => this.#holderGone());
   }
 
-  /** Sends the state of each live session whose marker shows another state; both runners' markers come from one read of the folder. */
+  /** Sends the state of each live session whose marker shows another state. */
   read(): void {
     markerPass(() => this.#read());
   }
 
   #read(): void {
     const started = this.ports.started().filter(claude);
-    const markers = new Map<string, MarkerReading>([...this.ports.background.markers(started.filter((session) => session.codeMode !== true)), ...this.ports.held.markers(started.filter((session) => session.codeMode === true))]);
+    const markers = this.ports.held.markers(started.filter((session) => session.codeMode === true));
 
-    // A new marker from an ended session can mean the operator resumed it, as in a VS Code tab; only the roster can revive it.
+    // A new marker from an ended session can mean a client outside Switchboard resumed it; only the roster can revive it.
     const changed = started.filter((session) => {
       const at = session.state === 'ended' && session.nativeSessionId !== null ? markers.get(session.nativeSessionId)?.at : undefined;
 
@@ -72,31 +69,12 @@ export class ClaudeSignals {
       return true;
     });
 
-    const known = new Set(started.flatMap((session) => [...(session.nativeSessionId === null ? [] : [session.nativeSessionId]), ...session.retiredIds]));
-    const projects = new Set(started.map((session) => projectOf(session.cwd)));
-    // A marker from an unknown copy in a session's project directory may be a fork, which only a roster read can adopt.
-    const forked = [...markers].filter(([id, reading]) => {
-      if (known.has(id) || reading.cwd == null || !projects.has(projectOf(reading.cwd)) || this.#unknownSeen.get(id) === reading.at) {
-        return false;
-      }
-
-      this.#unknownSeen.set(id, reading.at);
-
-      return true;
-    });
-
-    const active = this.ports.active().filter(claude);
-    // Only a roster read can decide a session whose process may have ended or moved, such as to an interactive process.
-    const recheck = active.some((session) => session.nativeSessionId !== null && markers.get(session.nativeSessionId)?.recheck === true);
-
-    if (changed.length > 0 || recheck || forked.length > 0) {
+    if (changed.length > 0) {
       void this.ports.readRoster();
     }
 
-    for (const session of active) {
-      const reading = session.nativeSessionId === null ? undefined : markers.get(session.nativeSessionId);
-      // A reading that needs the roster read is left to it, so a provisional state never releases a session.
-      const observed = reading === undefined || reading.recheck ? null : reading.observed;
+    for (const session of this.ports.active().filter(claude)) {
+      const observed = session.nativeSessionId === null ? null : (markers.get(session.nativeSessionId)?.observed ?? null);
 
       // A turn that ended waiting on a question card's answer reads idle from its marker until its next turn (PRD R103).
       const card = observed?.state === 'idle' && observed.detail === null && session.state === 'idle' && session.stateDetail === QUESTION_CARD;
@@ -118,21 +96,15 @@ export class ClaudeSignals {
   }
 
   /**
-   * Reads the given Claude sessions: held ones from the terminal holder's list, the others from Claude's roster. A turn end the read finds
-   * carries the limit its transcript shows, as a marker's does, and a held session that waits on its usage limit carries when a terminal
+   * Reads the given Claude sessions' held ones from the terminal holder's list; any other has ended, since nothing runs it. A turn end the read
+   * finds carries the limit its transcript shows, as a marker's does, and a held session that waits on its usage limit carries when a terminal
    * attached to it last typed a key.
    */
   async observe(sessions: Session[]): Promise<Observations> {
     const held = sessions.filter((session) => session.codeMode === true);
     // Only a resume through the holder revives an ended held session, so ended ones need no holder read.
     const holderRead = held.some((session) => session.state !== 'ended');
-    const read = await observeRunners(
-      [
-        { name: 'Claude', runner: this.ports.background, sessions: sessions.filter((session) => session.codeMode !== true) },
-        { name: 'Code Mode', runner: this.ports.held, sessions: holderRead ? held : [] },
-      ],
-      this.ports.repeated,
-    );
+    const read = await observeRunners([{ name: 'Code Mode', runner: this.ports.held, sessions: holderRead ? held : [] }], this.ports.repeated);
     const typedAt: Record<string, number | null> = {};
 
     for (const session of held.filter(waitsOnLimit)) {
@@ -230,9 +202,4 @@ export class ClaudeSignals {
 /** Whether the session is Claude's, by the ID the server registers Claude under. */
 function claude(session: Session): boolean {
   return session.provider === 'claude';
-}
-
-/** Claude's project directory name for a working directory, ignoring case. */
-function projectOf(cwd: string): string {
-  return cwd.replace(/[^A-Za-z0-9]/g, '-').toLowerCase();
 }

@@ -334,7 +334,7 @@ describe('stop', () => {
     h.triaged(triage, 'dev:question');
     const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
 
-    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'operator', data: 'held' }]);
+    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'operator' }]);
     expect(h.status(1)).toBe('running');
 
     h.act({ type: 'stop-failed', sessionId: session, reason: 'operator', message: 'timed out' });
@@ -433,7 +433,7 @@ describe('setup', () => {
   it('starts the task when a setup session the operator answers in a tab ends its turn with a worktree, though its process stays', () => {
     const h = new Harness();
     const setup = toSetup(h);
-    const tab = (state: 'running' | 'idle') => h.act({ type: 'roster', sessions: [{ sessionId: setup, state, detail: null, interactive: true }] });
+    const tab = (state: 'running' | 'idle') => h.act({ type: 'roster', sessions: [{ sessionId: setup, state, detail: null }] });
 
     h.act({ type: 'state-observed', sessionId: setup, state: 'waiting', detail: null });
     tab('running');
@@ -456,7 +456,7 @@ describe('setup', () => {
   it('retries setup when its session resumes after failing because its process was gone, and only then', () => {
     const h = new Harness();
     const setup = toSetup(h);
-    const tab = (state: 'running' | 'idle') => h.act({ type: 'roster', sessions: [{ sessionId: setup, state, detail: null, interactive: true }] });
+    const tab = (state: 'running' | 'idle') => h.act({ type: 'roster', sessions: [{ sessionId: setup, state, detail: null }] });
 
     h.act({ type: 'state-observed', sessionId: setup, state: 'waiting', detail: null });
     h.act({ type: 'roster', sessions: [] });
@@ -480,7 +480,7 @@ describe('setup', () => {
     h.act({ type: 'roster', sessions: [] });
     h.store.work.updateWorkItem(1, { error: 'The start failed.' });
 
-    h.act({ type: 'roster', sessions: [{ sessionId: setup, state: 'running', detail: null, interactive: true }] });
+    h.act({ type: 'roster', sessions: [{ sessionId: setup, state: 'running', detail: null }] });
     expect(h.store.sessions.session(setup)?.state).toBe('running');
     expect(h.item(1)).toMatchObject({ status: 'failed', error: 'The start failed.' });
   });

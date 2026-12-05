@@ -222,7 +222,7 @@ describe('the end of a wait nothing will continue', () => {
 
     h.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: 'thread-1', shortId: 'thread-1' });
     h.act({ type: 'state-observed', sessionId: action.sessionId, state: 'failed', detail: 'rate_limit', limit: USAGE });
-    expect(h.act({ type: 'mark-done', workItemId: 1 })).toEqual([expect.objectContaining({ type: 'stop-session', reason: 'release', data: 'thread' })]);
+    expect(h.act({ type: 'mark-done', workItemId: 1 })).toEqual([expect.objectContaining({ type: 'stop-session', reason: 'release' })]);
     expect(h.store.sessions.session(action.sessionId)?.rateLimit).toBeNull();
 
     const held = new Harness();
@@ -231,16 +231,17 @@ describe('the end of a wait nothing will continue', () => {
     held.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
     expect(held.act({ type: 'mark-done', workItemId: 1 })).toEqual([]);
     expect(held.store.sessions.session(id)?.rateLimit).toBeNull();
-    expect(held.act({ type: 'idle-release', sessionId: id })).toEqual([expect.objectContaining({ type: 'stop-session', reason: 'release', data: 'held' })]);
+    expect(held.act({ type: 'idle-release', sessionId: id })).toEqual([expect.objectContaining({ type: 'stop-session', reason: 'release' })]);
   });
 });
 
 describe('a session outside the terminal holder at a limit (display only)', () => {
-  it("blocks a registered session's work item with the cause, keeping the limit for the row, and stops nothing", () => {
+  it("blocks the work item of a session Switchboard does not hold with the cause, keeping the limit for the row, and stops nothing", () => {
     const h = new Harness();
+    const [triage] = h.poll(issue('7'));
 
-    h.act({ type: 'register', provider: 'claude', nativeSessionId: 'native-7', shortId: 'native-7', cwd: 'D:/git/widgets', title: 'Mine' });
-    const id = h.store.sessions.sessionByNativeId('native-7')!.id;
+    h.triaged(triage, 'dev:question');
+    const id = h.legacy(h.started(h.act({ type: 'start', workItemId: 1 })[0]));
     const actions = h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
 
     expect(actions).toEqual([]);
@@ -271,7 +272,7 @@ describe('a session outside the terminal holder at a limit (display only)', () =
 
     h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
     h.act({ type: 'roster', sessions: [] });
-    h.act({ type: 'roster', sessions: [{ sessionId: id, state: 'running', detail: null, interactive: true }] });
+    h.act({ type: 'roster', sessions: [{ sessionId: id, state: 'running', detail: null }] });
     expect(h.item(1)).toMatchObject({ status: 'setup', error: null });
   });
 
@@ -286,7 +287,7 @@ describe('a session outside the terminal holder at a limit (display only)', () =
       h.store.work.updateWorkItem(1, { status: 'failed' });
 
       if (resume) {
-        h.act({ type: 'roster', sessions: [{ sessionId: id, state: 'running', detail: null, interactive: true }] });
+        h.act({ type: 'roster', sessions: [{ sessionId: id, state: 'running', detail: null }] });
       } else {
         expect(h.act({ type: 'retry', workItemId: 1 })).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'start-session', kind: 'setup' })]));
       }

@@ -16,7 +16,7 @@ function session(patch: Partial<Session> = {}): Session {
   return {
     id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'idle', stateAt: NOW - 2 * IDLE_MS,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], external: false, codeMode: true, launchId: 'launch-1', ...patch,
+    retiredIds: [], codeMode: true, launchId: 'launch-1', ...patch,
   };
 }
 
@@ -36,7 +36,6 @@ function claude(stored: Session | null, activity: Activity = { clients: 0, lastI
     heldActivity: vi.fn(async () => activity),
     markers: () => markers,
   };
-  const background = { stop: vi.fn<SessionRunner['stop']>(async () => null) };
   const stops: ClaudeStopPorts = {
     session: (id) => sessions.get(id) ?? null,
     lanes: {
@@ -54,38 +53,33 @@ function claude(stored: Session | null, activity: Activity = { clients: 0, lastI
       isTyping: (id) => typing.has(id),
     },
     held,
-    background,
     idleMs: IDLE_MS,
     now: () => NOW,
     log: (line) => logs.push(line),
   };
-  const provider = claudeProvider({ exec: vi.fn(), settingsPath: '', foreign: () => false, held: {} as HeldResumePorts, stops, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts, markers: {} as Omit<MarkerWatchPorts, 'read'>, reports: {} as ClaudeReportPorts, runners: { held, background, nodePath: () => 'node' } as unknown as ClaudeRunnerPorts });
+  const provider = claudeProvider({ exec: vi.fn(), settingsPath: '', foreign: () => false, held: {} as HeldResumePorts, stops, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts, markers: {} as Omit<MarkerWatchPorts, 'read'>, reports: {} as ClaudeReportPorts, runners: { held } as unknown as ClaudeRunnerPorts });
   const stop = (action: StopAction) => provider.stop(action, async (failure) => void settled.push(failure));
 
-  return { provider, stop, sessions, ends, settled, logs, reserved, typing, markers, held, background };
+  return { provider, stop, sessions, ends, settled, logs, reserved, typing, markers, held };
 }
 
 /** The stop action the flow sends for the stored session, with what Claude's stop target gives. */
 const action = (stored: Session, reason: StopAction['reason'] = 'operator'): StopAction => ({ type: 'stop-session', ...claudeStopTarget(stored)!, reason });
 
 describe("Claude's stop (PRD R40, R95, R120)", () => {
-  it('ends a held session in the holder and reports it, and one an earlier server ran in Claude\'s background service through that service', async () => {
+  it('ends a held session in the holder and reports the result, a failure included', async () => {
     const held = session();
     const c = claude(held);
 
     await c.stop(action(held));
     expect(c.held.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'native-1' }, 'operator');
-    expect(c.background.stop).not.toHaveBeenCalled();
     expect(c.settled).toEqual([null]);
 
-    const background = session({ id: 's2', codeMode: false, shortId: 'abc12345' });
-    const b = claude(background);
+    const b = claude(held);
 
-    b.background.stop.mockResolvedValueOnce({ error: 'claude stop failed.' });
-    await b.stop(action(background));
-    expect(b.background.stop).toHaveBeenCalledWith({ sessionId: 's2', shortId: 'abc12345' }, 'operator');
-    expect(b.held.stop).not.toHaveBeenCalled();
-    expect(b.settled).toEqual([{ error: 'claude stop failed.' }]);
+    b.held.stop.mockResolvedValueOnce({ error: 'The terminal holder did not answer.' });
+    await b.stop(action(held));
+    expect(b.settled).toEqual([{ error: 'The terminal holder did not answer.' }]);
   });
 
   it('stops a held session Delete removed, from the stop target alone', async () => {
@@ -163,7 +157,7 @@ describe("Claude's release (PRD R95)", () => {
     const recent = session({ releasing: true });
     const r = claude(recent, { clients: 0, lastInputAt: null, lastOutputAt: NOW - 2 * INPUT_SETTLE_MS });
 
-    r.markers.set('native-1', { at: NOW - 2 * INPUT_SETTLE_MS, observed: { state: 'idle', detail: null }, recheck: false, compacted: true });
+    r.markers.set('native-1', { at: NOW - 2 * INPUT_SETTLE_MS, observed: { state: 'idle', detail: null }, compacted: true });
     await r.stop(action(recent, 'release'));
     expect(r.held.stop).not.toHaveBeenCalled();
     expect(r.logs).toEqual(['end of held session s1 deferred: it was active within the idle limit']);
@@ -179,7 +173,7 @@ describe("Claude's release (PRD R95)", () => {
     const releasing = session({ releasing: true });
     const m = claude(releasing);
 
-    m.markers.set('native-1', { at: NOW, observed: { state: 'running', detail: null }, recheck: false });
+    m.markers.set('native-1', { at: NOW, observed: { state: 'running', detail: null } });
     await m.stop(action(releasing, 'release'));
     expect(m.logs).toEqual(['end of held session s1 skipped: its last marker is not a turn end']);
 

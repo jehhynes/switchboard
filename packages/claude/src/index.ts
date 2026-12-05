@@ -5,8 +5,6 @@ export * from './hooks/hooks.js';
 export * from './sessions/roster.js';
 export * from './hooks/install.js';
 export * from './sessions/transcript.js';
-export * from './sessions/fork.js';
-export * from './sessions/externalSessionRunner.js';
 export * from './sessions/codeMode.js';
 export * from './sessions/conversationRules.js';
 export * from './usage/limit.js';

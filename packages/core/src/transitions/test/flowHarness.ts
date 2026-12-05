@@ -108,17 +108,6 @@ export class Harness {
     );
   }
 
-  /** The server's start: ends the active sessions the built-in providers no longer run, as the server asks them; none sends nothing. */
-  endLegacy(): FlowAction[] {
-    const sessions = this.store.sessions.activeSessions().flatMap((session) => {
-      const end = BUILT_IN_SESSIONS[session.provider]?.legacy?.(session) ?? null;
-
-      return end === null ? [] : [{ sessionId: session.id, ...end }];
-    });
-
-    return sessions.length === 0 ? [] : this.act({ type: 'end-legacy', sessions });
-  }
-
   /** Sends an event that must not be refused, returning its actions. */
   act(event: FlowEvent): FlowAction[] {
     const result = this.send(event);
@@ -154,7 +143,7 @@ export class Harness {
     return action.sessionId;
   }
 
-  /** Makes a started Claude session one an earlier server ran in Claude's background service, which no server starts now (PRD R93). */
+  /** Makes a started Claude session one Switchboard does not hold in its terminal holder, as an earlier server ran it. */
   legacy(sessionId: string): string {
     this.store.sessions.updateSession(sessionId, { codeMode: false, withoutCodeMode: false, launchId: null });
 

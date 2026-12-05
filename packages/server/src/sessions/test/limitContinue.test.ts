@@ -11,7 +11,7 @@ function session(patch: Partial<Session> = {}): Session {
   return {
     id: 's1', workItemId: 1, kind: 'task', provider: 'acme', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'failed', stateAt: LIMIT.at,
     stateDetail: 'rate_limit', outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], external: false, launchId: 'launch-1', rateLimit: LIMIT, ...patch,
+    retiredIds: [], launchId: 'launch-1', rateLimit: LIMIT, ...patch,
   };
 }
 

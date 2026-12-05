@@ -2,7 +2,6 @@ import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Exec } from '@switchboard/claude';
-import { RetiredExecRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { createServer as createNetServer } from 'node:net';
@@ -14,7 +13,7 @@ import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
 import type { Snapshot } from '../read-model/snapshot.js';
-import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
+import { gitBashRoot, handledBody, isPastePath, reportBody, ticketBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { RuntimeDeps } from '../runtime.js';
@@ -191,7 +190,7 @@ describe('createServerApp', () => {
     app.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: false });
     app.runtime['deps'].store.sessions.insertSession({
       id: 'held-1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
-      question: null, reports: [], retiredIds: [], external: false, nativeSessionId: 'n', shortId: 'n', codeMode: true, launchId: 'l',
+      question: null, reports: [], retiredIds: [], nativeSessionId: 'n', shortId: 'n', codeMode: true, launchId: 'l',
     });
 
     expect(logs).toContain('Code Mode idle limit: 60000 ms');
@@ -330,7 +329,7 @@ describe('createServerApp', () => {
     app.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: false });
     app.runtime['deps'].store.sessions.insertSession({
       id: 'held-1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
-      question: null, reports: [], retiredIds: [], external: false, nativeSessionId: 'n-native', shortId: 'n-native', codeMode: true, launchId: 'l',
+      question: null, reports: [], retiredIds: [], nativeSessionId: 'n-native', shortId: 'n-native', codeMode: true, launchId: 'l',
     });
     const run = { executable: '/opt/node/bin/node', args: [join(temp.home, '.switchboard', 'server.js'), 'attach', 'held-1'] };
 

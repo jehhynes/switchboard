@@ -7,43 +7,37 @@ export const START_PROMPT = 'start-prompt';
 /** The state detail of a `waiting` session that waits on a permission prompt for a tool call, not on a question (PRD R70). */
 export const PERMISSION_PROMPT = 'permission-prompt';
 
-/**
- * An ended Claude session that is not held yet: a registered one (PRD R81), or one an earlier server ran in Claude's background service (PRD R93).
- * Opening it resumes it in the terminal holder, where it becomes a held session (PRD R95).
- */
-export function resumesHeld(session: Pick<Session, 'codeMode' | 'state' | 'nativeSessionId'>): boolean {
-  return session.codeMode !== true && session.state === 'ended' && session.nativeSessionId !== null;
-}
+/** Why a Claude session an earlier server ran outside the terminal holder takes no messages and has no console. */
+export const NOT_HELD = 'Switchboard did not hold this session in its terminal holder, so it cannot reach it.';
 
 /**
- * A Claude session as the server shows it. A held session lives in the terminal holder, and so does an ended one that was never held once it
- * resumes: a registered session, or one an earlier server ran in Claude's background service (PRD R81, R93, R95). Any other session runs in the
- * operator's own Claude window.
+ * A Claude session as the server shows it. Every session Switchboard starts is held in the terminal holder (PRD R93, R95); one an earlier server
+ * did not hold shows in History and takes nothing here.
  */
 export function claudeView(session: Session): ProviderSessionView {
-  const held = session.codeMode === true || resumesHeld(session);
-  // A held session runs without Code Mode when sessions.codeMode was off at its start, or a registered one ran without it (PRD R81, R93).
-  const mode = session.codeMode === true && session.withoutCodeMode !== true ? 'Code Mode' : null;
+  const held = session.codeMode === true;
+  // A held session runs without Code Mode when sessions.codeMode was off at its start (PRD R93).
+  const mode = held && session.withoutCodeMode !== true ? 'Code Mode' : null;
   const waitsOn = waitOf(session);
 
   return {
     displayId: session.shortId,
     held,
-    keptBetweenTurns: session.codeMode === true,
+    keptBetweenTurns: held,
     ...(held ? { console: CLAUDE_TERMINAL } : {}),
     terminal: held ? 'attach' : null,
     terminalFields: held ? { codeMode: true } : {},
-    resumeArgs: session.nativeSessionId === null ? null : ['--resume', session.nativeSessionId],
+    resumeArgs: !held || session.nativeSessionId === null ? null : ['--resume', session.nativeSessionId],
     messageResumes: false,
     stopsWhileActive: false,
     needsHooks: held,
     mode,
-    attachMode: session.registered === true ? null : mode,
+    attachMode: mode,
     waitsOn,
     asks: asks(waitsOn, mode),
     limitContinues: 'Claude Code continues on its own',
-    noMessages: held ? null : 'This session runs in your own Claude window; talk to it there.',
-    noConsole: held ? null : 'This session runs in your own Claude window, so it has a console here only once it ends there.',
+    noMessages: held ? null : NOT_HELD,
+    noConsole: held ? null : NOT_HELD,
   };
 }
 

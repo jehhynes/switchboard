@@ -40,6 +40,7 @@ export type RecordFact =
   | { type: 'session-opened' }
   | { type: 'item-session-started' }
   | { type: 'conversation-titled'; title: string }
+  /** Earlier servers ended sessions they no longer ran at their start; History still reads these events. */
   | { type: 'legacy-ended' }
   /** A triage's result or failure for an attempt that already ended, or whose triage or work item is gone. */
   | { type: 'triage-dropped' }

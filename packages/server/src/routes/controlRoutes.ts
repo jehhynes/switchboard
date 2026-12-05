@@ -14,7 +14,7 @@ const token = { localOnly: true, control: 'token' } as const;
 /** A body the route does not read: any JSON, an empty body included. */
 const anything: Schema<Record<string, never>> = { parse: () => ({ value: {} }) };
 const nonEmpty: Schema<string> = { parse: (value) => (typeof value === 'string' && value !== '' ? { value } : { error: 'Expected text.' }) };
-/** The caller's variables a report or register command sends, which the session's provider tells the calling copy by (PRD R78, R81). */
+/** The caller's variables a report command sends, by which the session's provider tells whether the caller is the session it started. */
 export type CallerEnvironment = Readonly<Record<string, string>>;
 const environmentSchema: Schema<CallerEnvironment> = {
   parse: (value) => (value === undefined ? { value: {} } : isObject(value) && Object.values(value).every((one) => typeof one === 'string') ? { value: value as CallerEnvironment } : { error: 'Expected the variables as text.' }),
@@ -86,18 +86,6 @@ export const CONTRACT: ControlRoute<{ nativeSessionId: string; source?: 'compact
   // An older contract hook names no source; it runs only after a compaction.
   input: expecting('Expected {nativeSessionId, source?} with source compact or resume.', objectOf<{ nativeSessionId: string; source?: 'compact' | 'resume' }>({ nativeSessionId: stringSchema, source: absentOr(oneOf('compact', 'resume')) })),
   response: objectOf<{ contract: string }>({ contract: stringSchema }),
-  access: token,
-};
-
-/**
- * The register command (PRD R81), which no report contract or usage text lists, with the caller's variables: the work item's key and contract; 400
- * when no provider finds a session in them, 409 with the refusal.
- */
-export const REGISTER: ControlRoute<{ environment: CallerEnvironment; title: string }, { key: string; contract: string; already: boolean }, 'POST'> = {
-  method: 'POST',
-  path: '/register',
-  input: expecting('Expected {environment, title}.', objectOf<{ environment: CallerEnvironment; title: string }>({ environment: environmentSchema, title: stringSchema })),
-  response: objectOf<{ key: string; contract: string; already: boolean }>({ key: stringSchema, contract: stringSchema, already: booleanSchema }),
   access: token,
 };
 

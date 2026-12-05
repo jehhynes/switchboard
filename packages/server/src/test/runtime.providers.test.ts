@@ -2,9 +2,9 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { CLAUDE_INSTRUCTIONS, ExternalSessionRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
+import { CLAUDE_INSTRUCTIONS, conversationRules, markerState, projectSlug, readMarkers } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
-import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, RetiredExecRunner } from '@switchboard/codex';
+import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS } from '@switchboard/codex';
 import type { Json } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, MESSAGES, parsePlaybook, QUESTION_CARD, sessionViewOf, Store } from '@switchboard/core';
@@ -12,7 +12,7 @@ import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
-import type { ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, StopAction, StopFailure, Ticket } from '@switchboard/core';
+import type { ContextResult, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, StopAction, StopFailure, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
@@ -23,7 +23,7 @@ import type { RuntimeDeps } from '../runtime.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex, questionsSince, QUESTIONS_SINCE } from '../conversation/questions.js';
-import { T0, home, playbook, claudeCopy, claudeRunner, writeMarker, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner, readMarkersOf } from './runtimeFixtures.js';
+import { T0, home, playbook, claudeCopy, writeMarker, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner, readMarkersOf } from './runtimeFixtures.js';
 import { PROVIDERS } from './helpers.js';
 import { CodexConversationAdapter } from '../conversation/codexConversation.js';
 import { ServerRestart } from '../lifecycle/restart.js';
@@ -147,316 +147,25 @@ describe('activity since the earlier work item (PRD R80)', () => {
   });
 });
 
-describe('forks (PRD R78)', () => {
-  const FORK = { nativeSessionId: '9e8d7c6b-0000', shortId: '9e8d7c6b' };
-
-  /** A Claude runner whose roster and transcript answers the test sets, reading the markers the test writes. */
-  function forking() {
-    const real = claudeRunner();
-    const state = {
-      reads: 0,
-      listed: true,
-      forks: [] as { sessionId: string; nativeSessionId: string; shortId: string; state: 'running' | 'idle'; detail: null; held: boolean }[],
-      relation: 'unrelated' as 'newer' | 'older' | 'unrelated',
-      forkOf: null as Session | null,
-    };
-    const runner: SessionRunner = Object.assign(Object.create(real) as SessionRunner, {
-      start: async () => ({ shortId: 'abc12345', nativeSessionId: 'native-1' }),
-      stop: async () => null,
-      observe: async (sessions: Session[]) => {
-        state.reads += 1;
-        return { sessions: state.listed ? sessions.filter((session) => session.state !== 'ended').map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) : [], forks: state.forks };
-      },
-      relation: () => state.relation,
-      forkOf: () => state.forkOf,
-    });
-
-    return { runner, state };
-  }
-
-  /** A session Switchboard does not hold, which Claude's roster follows, as a registered one is (PRD R81), whose turn ended. */
-  async function released() {
-    const fake = forking();
-    const setUp = setup(config(), () => T0, { claude: fake.runner, codeMode: fake.runner });
-
-    setUp.runtime.send({ type: 'adhoc', prompt: 'test', repoRoot: 'D:/git/widgets', start: true });
-    await setUp.activity.settled();
-    // Registered, so its process is the operator's and already released (PRD R81).
-    setUp.store.sessions.updateSession('s1', { codeMode: false, launchId: null, released: true });
-    // The turn ends.
-    await setUp.runtime.readRoster();
-    await setUp.activity.settled();
-    fake.state.listed = false;
-    expect(setUp.store.sessions.session('s1')).toMatchObject({ nativeSessionId: 'native-1', released: true, releasing: false });
-
-    return { ...setUp, ...fake };
-  }
-
-  it("sends the runner's forks with the roster, and the flow continues the session as the fork", async () => {
-    const { runtime, store, state } = await released();
-
-    state.forks = [{ sessionId: 's1', ...FORK, state: 'running', detail: null, held: false }];
-    await runtime.readRoster();
-    expect(store.sessions.session('s1')).toMatchObject({ ...FORK, retiredIds: ['native-1'], state: 'running' });
-    runtime.stop();
-  });
-
-  it("reads the roster when an unknown copy's marker changes in a session's project directory", async () => {
-    const { runtime, state } = await released();
-    const reads = async () => {
-      readMarkersOf(runtime);
-      await new Promise((done) => setImmediate(done));
-      return state.reads;
-    };
-    const before = state.reads;
-
-    writeMarker(FORK, { at: 1, cwd: 'd:\\git\\widgets' });
-    expect(await reads()).toBe(before + 1);
-    expect(await reads()).toBe(before + 1);
-    writeMarker(FORK, { at: 2, cwd: 'd:\\git\\widgets' });
-    expect(await reads()).toBe(before + 2);
-    writeMarker({ nativeSessionId: 'other' }, { at: 1, cwd: 'D:/git/other' });
-    writeMarker({ nativeSessionId: 'old' }, { at: 1 });
-    expect(await reads()).toBe(before + 2);
-    runtime.stop();
-  });
-
-  it('refuses a report from a retired copy, records one from a newer fork and reads the roster, and records one from an unrelated copy', async () => {
-    const { runtime, store, state } = await released();
-    const before = state.reads;
-
-    state.relation = 'older';
-    expect(await runtime.report({ sessionId: 's1', kind: 'stage', stage: 'Planning' }, claudeCopy('old-copy'))).toEqual({ refused: 'Session old-copy was replaced by fork abc12345, so the report was not recorded.' });
-    expect(store.conversations.workItemState(1)).toBeNull();
-
-    state.relation = 'newer';
-    expect(await runtime.report({ sessionId: 's1', kind: 'stage', stage: 'Planning' }, claudeCopy('new-copy'))).toEqual({ refused: null });
-    expect(state.reads).toBe(before + 1);
-
-    state.relation = 'unrelated';
-    expect(await runtime.report({ sessionId: 's1', kind: 'stage', stage: 'Testing' }, claudeCopy('other'))).toEqual({ refused: null });
-    // The current copy, or a report without a copy, is not resolved.
-    state.relation = 'older';
-    expect(await runtime.report({ sessionId: 's1', kind: 'stage', stage: 'Testing' }, claudeCopy('native-1'))).toEqual({ refused: null });
-    expect(await runtime.report({ sessionId: 's1', kind: 'stage', stage: 'Testing' })).toEqual({ refused: null });
-    runtime.stop();
-  });
-
-  it('refuses a report from the copy a fork retired while its worktree check ran', async () => {
-    const { runtime, store, state, cli } = await released();
-    const gate = deferred();
-    const entered = deferred();
-
-    cli.gitGate = gate.promise;
-    cli.gitEntered = entered.resolve;
-    const report = runtime.report({ sessionId: 's1', kind: 'worktree', path: 'D:/git/widgets-wt/7-fix' }, claudeCopy('native-1'));
-    await entered.promise;
-    state.forks = [{ sessionId: 's1', ...FORK, state: 'running', detail: null, held: false }];
-    state.relation = 'older';
-    await runtime.readRoster();
-    gate.resolve();
-
-    expect(await report).toEqual({ refused: 'Session native-1 was replaced by fork 9e8d7c6b, so the report was not recorded.' });
-    expect(store.work.worktreeFor(1)).toBeNull();
-    runtime.stop();
-  });
-
-  it('refuses a done report from the copy a fork retired while the assignment read ran', async () => {
-    const fake = forking();
-    const { runtime, activity, store, source } = setup(config(), () => T0, { claude: fake.runner, codeMode: fake.runner });
-    source.result = { tickets: [issue('8')] };
-    await runtime.sources.poll('github');
-    await activity.settled();
-    store.sessions.updateSession('s1', { codeMode: false, launchId: null });
-    await runtime.readRoster();
-    await activity.settled();
-    fake.state.listed = false;
-    const gate = deferred();
-
-    source.gate = gate.promise;
-    const report = runtime.report({ sessionId: 's1', kind: 'done' }, claudeCopy('native-1'));
-    await new Promise((done) => setImmediate(done));
-    fake.state.forks = [{ sessionId: 's1', ...FORK, state: 'running', detail: null, held: false }];
-    fake.state.relation = 'older';
-    await runtime.readRoster();
-    gate.resolve();
-
-    expect(await report).toEqual({ refused: 'Session native-1 was replaced by fork 9e8d7c6b, so the report was not recorded.' });
-    expect(store.sessions.session('s1')).toMatchObject({ ...FORK, outcome: null });
-    expect(store.work.workItem(1)?.status).toBe('running');
-    runtime.stop();
-  });
-
-  it("authorizes a Codex caller by Codex's rules, ignoring the Claude copy it inherited, which Claude's rules refuse", async () => {
-    const { runtime, store, state } = await released();
-
-    state.relation = 'older';
-    expect(await runtime.report({ sessionId: 's1', kind: 'stage', stage: 'Planning' }, claudeCopy('inherited'))).toEqual({ refused: 'Session inherite was replaced by fork abc12345, so the report was not recorded.' });
-    store.sessions.updateSession('s1', { provider: 'codex' });
-    expect(await runtime.report({ sessionId: 's1', kind: 'stage', stage: 'Testing' }, claudeCopy('inherited'))).toEqual({ refused: null });
-    expect(store.conversations.workItemState(1)?.headline).toBe('Testing');
-    runtime.stop();
-  });
-
-  it('restores the contract of a session to a newer fork that compacts before it is adopted', async () => {
-    const { runtime, store, state } = await released();
-
-    expect(runtime.contract(FORK.nativeSessionId)).toBeNull();
-    state.forkOf = store.sessions.session('s1');
-    expect(runtime.contract(FORK.nativeSessionId)).toContain('report stage s1');
-    runtime.stop();
-  });
-
-  it('names the copy a stop targeted in its result', async () => {
-    const { runtime, activity, store } = await released();
-    const send = vi.spyOn(runtime, 'send');
-
-    store.sessions.updateSession('s1', { state: 'idle', released: false });
-    runtime.send({ type: 'stop', workItemId: 1 });
-    await activity.settled();
-    expect(send).toHaveBeenCalledWith({ type: 'stop-succeeded', sessionId: 's1', reason: 'operator', shortId: 'abc12345' });
-    runtime.stop();
-  });
-});
-
-describe('registered sessions (PRD R81)', () => {
-  const NATIVE = '9273f594-1111-4222-8333-444455556666';
-
-  /** A Claude runner whose roster lists `live` and whose transcripts relate a native ID to a session by `relation`. */
-  function registering(live: Awaited<ReturnType<NonNullable<SessionRunner['live']>>>, relation: (native: string) => CopyRelation = () => 'unrelated') {
-    const real = claudeRunner();
-
-    return Object.assign(Object.create(real) as SessionRunner, { live: async () => live, relation });
-  }
-
-  it('registers a live session in its directory and answers its key and contract, which the compaction hook also gets', async () => {
-    const { runtime, store } = setup(config(), () => T0, { claude: registering({ shortId: '9273f594', cwd: 'D:/git/widgets' }) });
-
-    const result = await runtime.register(claudeCopy(NATIVE), 'Fix the badge');
-
-    expect(result).toEqual({ key: 'adhoc 1', already: false, contract: expect.stringMatching(/^Report to Switchboard with these commands:\n- node ".*server\.js" report stage s1 /) });
-    expect(runtime.contract(NATIVE)).toBe((result as { contract: string }).contract);
-    expect(store.sessions.session('s1')).toMatchObject({ nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets', released: true, external: true });
-    expect(runtime.snapshot().workItems).toMatchObject([{ status: 'running', ticket: { title: 'Fix the badge', repoRoot: 'D:/git/widgets' } }]);
-
-    // Its hook's marker in the Switchboard folder gives its state.
-    writeMarker({ nativeSessionId: NATIVE }, { event: 'Stop', at: 1, backgroundTasks: 0 });
-    readMarkersOf(runtime);
-    expect(store.sessions.session('s1')?.state).toBe('idle');
-  });
-
-  it('refuses a session the roster does not list, a failed roster read, and a newer, older or retired copy of a Switchboard session, and answers a second registration again', async () => {
-    const unlisted = setup(config(), () => T0, { claude: registering(null) });
-    expect(await unlisted.runtime.register(claudeCopy(NATIVE), 'x')).toEqual({ refused: `Claude does not list session ${NATIVE} as running.` });
-
-    const failed = setup(config(), () => T0, { claude: registering({ error: 'claude agents timed out' }) });
-    expect(await failed.runtime.register(claudeCopy(NATIVE), 'x')).toEqual({ refused: 'claude agents timed out' });
-
-    const copies: Record<string, CopyRelation> = { 'newer-copy': 'newer', 'older-copy': 'older' };
-    const { runtime, store } = setup(config(), () => T0, { claude: registering({ shortId: '9273f594', cwd: 'D:/git/widgets' }, (native) => copies[native] ?? 'unrelated') });
-
-    const first = await runtime.register(claudeCopy(NATIVE), 'First');
-    expect(await runtime.register(claudeCopy(NATIVE), 'Again')).toEqual({ ...first, already: true });
-
-    for (const copy of ['newer-copy', 'older-copy']) {
-      expect(await runtime.register(claudeCopy(copy), 'Copy')).toEqual({ refused: 'This session is a copy of adhoc 1, which Switchboard continues in its latest copy.' });
-    }
-
-    store.sessions.updateSession('s1', { retiredIds: ['retired-copy'] });
-    expect(await runtime.register(claudeCopy('retired-copy'), 'Copy')).toEqual({ refused: 'This session is a copy of adhoc 1, which Switchboard continues in its latest copy.' });
-    expect(store.work.tickets('adhoc')).toHaveLength(1);
-    expect(unlisted.store.work.tickets('adhoc')).toEqual([]);
-  });
-
-  it('answers the same key and contract to a retry sent while the first registration still reads the roster', async () => {
-    const reads: Array<() => void> = [];
-    const claude = Object.assign(registering(null), {
-      live: () => new Promise<{ shortId: string; cwd: string }>((done) => reads.push(() => done({ shortId: '9273f594', cwd: 'D:/git/widgets' }))),
-    });
-    const { runtime, store } = setup(config(), () => T0, { claude });
-
-    const first = runtime.register(claudeCopy(NATIVE), 'First');
-    const retry = runtime.register(claudeCopy(NATIVE), 'First');
-    expect(reads).toHaveLength(2);
-    reads[0]!();
-    const answered = await first;
-    reads[1]!();
-
-    expect(answered).toMatchObject({ key: 'adhoc 1', already: false });
-    expect(await retry).toEqual({ ...answered, already: true });
-    expect(store.work.tickets('adhoc')).toHaveLength(1);
-  });
-
-  it('registers once when the roster reads of a registration, its retry and a related copy answer together', async () => {
-    const reads: Array<() => void> = [];
-    const claude = Object.assign(registering(null, (native) => (native === 'newer-copy' ? 'newer' : 'unrelated')), {
-      live: (native: string) => new Promise<{ shortId: string; cwd: string }>((done) => reads.push(() => done({ shortId: native.slice(0, 8), cwd: 'D:/git/widgets' }))),
-    });
-    const { runtime, store } = setup(config(), () => T0, { claude });
-
-    const first = runtime.register(claudeCopy(NATIVE), 'First');
-    const retry = runtime.register(claudeCopy(NATIVE), 'First');
-    const copy = runtime.register(claudeCopy('newer-copy'), 'Copy');
-    reads.forEach((read) => read());
-    const [answered, again, refused] = await Promise.all([first, retry, copy]);
-
-    expect(answered).toMatchObject({ key: 'adhoc 1', already: false });
-    expect(again).toEqual({ ...answered, already: true });
-    expect(refused).toEqual({ refused: 'This session is a copy of adhoc 1, which Switchboard continues in its latest copy.' });
-    expect(store.work.tickets('adhoc')).toHaveLength(1);
-  });
-
-  it("answers a retry whose own roster read fails once the first registered, and refuses a copy related to a session registered during its read", async () => {
-    const reads: Array<(live: { shortId: string; cwd: string } | { error: string }) => void> = [];
-    const related: Record<string, CopyRelation> = {};
-    const claude = Object.assign(registering(null, (native) => related[native] ?? 'unrelated'), {
-      live: () => new Promise<{ shortId: string; cwd: string } | { error: string }>((done) => reads.push(done)),
-    });
-    const { runtime, store } = setup(config(), () => T0, { claude });
-
-    const first = runtime.register(claudeCopy(NATIVE), 'First');
-    const retry = runtime.register(claudeCopy(NATIVE), 'First');
-    const copy = runtime.register(claudeCopy('newer-copy'), 'Copy');
-    expect(reads).toHaveLength(3);
-    reads[0]!({ shortId: '9273f594', cwd: 'D:/git/widgets' });
-    const answered = await first;
-    related['newer-copy'] = 'newer';
-    reads[1]!({ error: 'claude agents timed out' });
-    reads[2]!({ shortId: 'newer-co', cwd: 'D:/git/widgets' });
-
-    expect(await retry).toEqual({ ...answered, already: true });
-    expect(await copy).toEqual({ refused: 'This session is a copy of adhoc 1, which Switchboard continues in its latest copy.' });
-    expect(store.work.tickets('adhoc')).toHaveLength(1);
-  });
-});
-
 describe('ticket reports (PRD R83)', () => {
-  const NATIVE = '9273f594-1111-4222-8333-444455556666';
+  const NATIVE = 's1-native';
   const URL = 'https://github.com/o/r/issues/115';
   const found = (open = true) => ({ ticket: { sourceKey: '115', ref: '#115', number: '115', repo: '', title: 'Snapshot wrapper', url: URL, open } });
 
-  async function registered() {
-    const real = claudeRunner();
-    // `old-copy` is a copy a fork retired, and so is the registered copy once a fork named `fork-copy` continues it (PRD R78).
-    const claude = Object.assign(Object.create(real) as SessionRunner, {
-      live: async () => ({ shortId: '9273f594', cwd: 'D:/git/widgets' }),
-      relation: (native: string, session: Session): CopyRelation => (native === 'old-copy' || (native === NATIVE && session.nativeSessionId === 'fork-copy') ? 'older' : 'unrelated'),
-    });
-    const harness = setup(config(), () => T0, { claude });
-
-    await harness.runtime.register(claudeCopy(NATIVE), 'Explore snapshots');
+  /** An ad-hoc work item in D:/git/widgets whose held Claude session s1 runs. */
+  async function adhoc(harness = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() })) {
+    harness.runtime.send({ type: 'adhoc', prompt: 'Explore snapshots', repoRoot: 'D:/git/widgets', start: true });
+    await harness.activity.settled();
+    expect(harness.store.sessions.session('s1')).toMatchObject({ nativeSessionId: NATIVE, codeMode: true });
 
     return harness;
   }
 
   it('asks each enabled source until one has the issue on its board, refuses when none has, and treats a failed read as a refusal (PRD R83)', async () => {
-    const real = claudeRunner();
-    const claude = Object.assign(Object.create(real) as SessionRunner, { live: async () => ({ shortId: '9273f594', cwd: 'D:/git/widgets' }), relation: (): CopyRelation => 'unrelated' });
-    const cfg = config();
+    const cfg = config({ codeMode: true });
     cfg.settings.sources['personal'] = { ...cfg.settings.sources['github']! };
     const personal = new FakeSource();
-    const { runtime, source, store } = setup(cfg, () => T0, { claude }, undefined, { personal });
-    await runtime.register(claudeCopy(NATIVE), 'Explore snapshots');
+    const { runtime, source, store } = await adhoc(setup(cfg, () => T0, { codeMode: fakeRunner() }, undefined, { personal }));
     const asked: string[] = [];
     source.ticketAt = async () => (asked.push('github'), null);
     personal.ticketAt = async () => (asked.push('personal'), { ticket: { ...found().ticket, sourceKey: 'o/r#115', ref: 'o/r#115', repo: 'o/r' } });
@@ -476,14 +185,10 @@ describe('ticket reports (PRD R83)', () => {
     expect(runtime.sources.setEnabled('personal', true)).toBeNull();
     source.ticketAt = async () => ({ error: 'offline' });
     expect(await runtime.ticket('s1', 'https://github.com/o/r/issues/9', null, claudeCopy(NATIVE))).toEqual({ refused: 'offline' });
-    // Its hook's marker in the Switchboard folder gives its state.
-    writeMarker({ nativeSessionId: NATIVE }, { event: 'Stop', at: 1, backgroundTasks: 0 });
-    readMarkersOf(runtime);
-    expect(store.sessions.session('s1')?.state).toBe('idle');
   });
 
-  it("moves a registered session's work item onto the issue and answers its key and the playbook's contract, again for a retry and after compaction", async () => {
-    const { runtime, activity, source, store } = await registered();
+  it("moves an ad-hoc session's work item onto the issue and answers its key and the playbook's contract, again for a retry and after compaction", async () => {
+    const { runtime, activity, source, store } = await adhoc();
     const urls: string[] = [];
     source.ticketAt = async (url) => {
       urls.push(url);
@@ -495,16 +200,11 @@ describe('ticket reports (PRD R83)', () => {
     expect(result).toEqual({ key: 'github 115', contract: expect.stringMatching(/^Report to Switchboard with these commands:\n/) });
     const { contract } = result as { contract: string };
     expect(contract).toContain('report approval s1 ');
-    expect(contract).not.toContain('report paste s1 ');
-    expect(runtime.contract(NATIVE)).toBe(contract);
+    expect(runtime.contract(NATIVE)?.startsWith(`${contract}\n\n`)).toBe(true);
     expect(urls).toEqual([URL]);
     expect(store.work.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', number: '115', title: 'Snapshot wrapper', url: URL, assigned: false, adhocKey: '1' });
     expect(runtime.snapshot().workItems).toMatchObject([{ playbook: 'dev:develop', status: 'running', moved: true, ticket: { source: 'github', sourceKey: '115' } }]);
     expect(await runtime.ticket('s1', URL, 'dev:develop', claudeCopy(NATIVE))).toEqual(result);
-    // Its hook's marker in the Switchboard folder gives its state.
-    writeMarker({ nativeSessionId: NATIVE }, { event: 'Stop', at: 1, backgroundTasks: 0 });
-    readMarkersOf(runtime);
-    expect(store.sessions.session('s1')?.state).toBe('idle');
 
     // Once the work is done, the issue's return to scope makes a work item of its own, which was not moved.
     runtime.send({ type: 'mark-done', workItemId: 1 });
@@ -519,8 +219,8 @@ describe('ticket reports (PRD R83)', () => {
     ]);
   });
 
-  it('refuses a URL no enabled source has, a closed issue, a failed or late lookup, an unknown session and a retired copy, and logs each refusal', async () => {
-    const { runtime, source, store, late } = await registered();
+  it('refuses a URL no enabled source has, a closed issue, a failed or late lookup, an unknown session and another copy, and logs each refusal', async () => {
+    const { runtime, source, store, late } = await adhoc();
     const refused = async (url = URL, native: string | null = NATIVE, sessionId = 's1') => ((await runtime.ticket(sessionId, url, null, native === null ? {} : claudeCopy(native))) as { refused: string }).refused;
 
     expect(await refused()).toBe(`No enabled source has ${URL} on its board.`);
@@ -541,14 +241,14 @@ describe('ticket reports (PRD R83)', () => {
     expect(await refused(URL, null, 's9')).toBe('Unknown session s9.');
 
     source.ticketAt = async () => found();
-    expect(await refused(URL, 'old-copy')).toBe('Session old-copy was replaced by fork 9273f594, so the report was not recorded.');
-    // A roster read continues the session as a fork while the lookup runs.
+    expect(await refused(URL, 'old-copy')).toBe('Session old-copy is not the session Switchboard started, so the report was not recorded.');
+    // A roster read follows an ID change of the held process while the lookup runs (mechanics M73).
     source.ticketAt = async () => {
-      store.sessions.updateSession('s1', { nativeSessionId: 'fork-copy', shortId: 'f0f0f0f0' });
+      store.sessions.updateSession('s1', { nativeSessionId: 'cleared-copy', shortId: 'cleared-' });
       return found();
     };
-    expect(await refused()).toBe('Session 9273f594 was replaced by fork f0f0f0f0, so the report was not recorded.');
-    store.sessions.updateSession('s1', { nativeSessionId: NATIVE, shortId: '9273f594' });
+    expect(await refused()).toBe('Session s1-nativ is not the session Switchboard started, so the report was not recorded.');
+    store.sessions.updateSession('s1', { nativeSessionId: NATIVE, shortId: 's1-short' });
     // The operator turns the source off while the lookup runs.
     source.ticketAt = async () => {
       runtime.sources.setEnabled('github', false);
@@ -564,8 +264,8 @@ describe('ticket reports (PRD R83)', () => {
       [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'Issue #115 was not found in o/r.'],
       [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'Error: boom'],
       [{ type: 'report', report: { kind: 'ticket', url: URL } }, `github did not answer within ${REPORT_CHECK_MS / 1000} seconds.`],
-      [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'Session old-copy was replaced by fork 9273f594, so the report was not recorded.'],
-      [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'Session 9273f594 was replaced by fork f0f0f0f0, so the report was not recorded.'],
+      [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'Session old-copy is not the session Switchboard started, so the report was not recorded.'],
+      [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'Session s1-nativ is not the session Switchboard started, so the report was not recorded.'],
       [{ type: 'report', report: { kind: 'ticket', url: URL } }, 'The github source changed during the lookup. Send the report again.'],
     ]);
   });
@@ -1084,7 +784,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     let now = T0;
     let observed: { state: 'running' | 'idle' | 'failed'; detail: string | null } = { state: 'running', detail: null };
     const codeMode = runner({
-      markers: (sessions) => new Map(sessions.filter((session) => session.nativeSessionId !== null).map((session) => [session.nativeSessionId!, { at: now, observed, recheck: false }])),
+      markers: (sessions) => new Map(sessions.filter((session) => session.nativeSessionId !== null).map((session) => [session.nativeSessionId!, { at: now, observed }])),
     });
     const context = setup(config({ codeMode: true }), () => now, { codeMode });
     const typed: string[] = [];
@@ -1301,7 +1001,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     t.runtime.stop();
   });
 
-  it('does not continue a session resumed under another launch, or a background one', async () => {
+  it('does not continue a session resumed under another launch, or one Switchboard does not hold', async () => {
     const t = await heldWith([prompt, usage]);
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
@@ -1319,7 +1019,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 });
 
 describe('stop through a provider registered at run time (PRD R40, R120)', () => {
-  const session = (provider: string): Session => ({ id: 's9', workItemId: 1, kind: 'task', provider, cwd: 'D:/git/widgets', state: 'running', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false, nativeSessionId: 'acme-native', shortId: 'acme-7' });
+  const session = (provider: string): Session => ({ id: 's9', workItemId: 1, kind: 'task', provider, cwd: 'D:/git/widgets', state: 'running', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: 'acme-native', shortId: 'acme-7' });
 
   /** A provider no shared code knows, whose stop target carries its own data, which only its own stop reads. */
   function acme(h: ReturnType<typeof setup>, stop: (action: StopAction) => StopFailure | null) {
@@ -1339,7 +1039,7 @@ describe('stop through a provider registered at run time (PRD R40, R120)', () =>
   }
 
   it("stops a deleted session by the provider's own stop target, which carries the data its stop reads", async () => {
-    const h = setup(config(), () => T0, { claude: fakeRunner() });
+    const h = setup(config(), () => T0, { codeMode: fakeRunner() });
     const stops = acme(h, () => null);
 
     h.runtime.send({ type: 'adhoc', prompt: 'acme work', repoRoot: 'D:/git/widgets', start: false });
@@ -1353,7 +1053,7 @@ describe('stop through a provider registered at run time (PRD R40, R120)', () =>
   });
 
   it("shows a failed stop on the work item, and a Stop of a session whose provider is not registered as failed", async () => {
-    const h = setup(config(), () => T0, { claude: fakeRunner() });
+    const h = setup(config(), () => T0, { codeMode: fakeRunner() });
 
     acme(h, () => ({ error: 'The acme daemon did not answer.' }));
     h.runtime.send({ type: 'adhoc', prompt: 'acme work', repoRoot: 'D:/git/widgets', start: false });

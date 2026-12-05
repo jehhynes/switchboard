@@ -6,8 +6,8 @@ import { CLAUDE_SETTINGS, claudeOwnsModel } from '../../../../claude/src/setting
 import { CODEX_SETTINGS, codexOwnsModel } from '../../../../codex/src/settings.js';
 import { claudeView } from '../../../../claude/src/view.js';
 import { codexView } from '../../../../codex/src/view.js';
-import { claudeLaunch, claudeLegacy, claudeStopTarget, NEEDS_HOOKS } from '../../../../claude/src/provider.js';
-import { codexLaunch, codexLegacy, codexStopTarget } from '../../../../codex/src/provider.js';
+import { claudeLaunch, claudeStopTarget, NEEDS_HOOKS } from '../../../../claude/src/provider.js';
+import { codexLaunch, codexStopTarget } from '../../../../codex/src/provider.js';
 import { CLAUDE_INSTRUCTIONS } from '../../../../claude/src/sessions/instructions.js';
 import { CODEX_INSTRUCTIONS } from '../../../../codex/src/sessions/instructions.js';
 
@@ -17,10 +17,10 @@ export const PROVIDERS: ProviderDeclarations = [
   ['codex', { label: 'Codex', icon: '', settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView }],
 ];
 
-/** What Claude and Codex choose for a new session, tell it, stop it by, refuse and end at the server's start, as the server registers them. */
-export const BUILT_IN_SESSIONS: Record<string, Pick<ProviderKind, 'prepare' | 'instructions' | 'stopTarget' | 'interactiveRefusal' | 'legacy'>> = {
-  claude: { prepare: claudeLaunch, instructions: CLAUDE_INSTRUCTIONS, stopTarget: claudeStopTarget, interactiveRefusal: (installHooks) => (installHooks ? null : NEEDS_HOOKS), legacy: claudeLegacy },
-  codex: { prepare: (_settings, newUuid) => codexLaunch(newUuid), instructions: CODEX_INSTRUCTIONS, stopTarget: codexStopTarget, legacy: codexLegacy },
+/** What Claude and Codex choose for a new session, tell it, stop it by and refuse, as the server registers them. */
+export const BUILT_IN_SESSIONS: Record<string, Pick<ProviderKind, 'prepare' | 'instructions' | 'stopTarget' | 'interactiveRefusal'>> = {
+  claude: { prepare: claudeLaunch, instructions: CLAUDE_INSTRUCTIONS, stopTarget: claudeStopTarget, interactiveRefusal: (installHooks) => (installHooks ? null : NEEDS_HOOKS) },
+  codex: { prepare: (_settings, newUuid) => codexLaunch(newUuid), instructions: CODEX_INSTRUCTIONS, stopTarget: codexStopTarget },
 };
 
 /** A provider's settings by ID. */

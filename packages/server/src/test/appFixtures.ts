@@ -2,7 +2,6 @@ import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 import type { Exec } from '@switchboard/claude';
-import { RetiredExecRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../app.js';
@@ -14,10 +13,10 @@ import type { RouteContext, RouteHandler } from '../routes/http.js';
 import { declared } from '../routes/test/declared.js';
 import { SOURCE_SET } from '@switchboard/protocol/listHeaderRoutes';
 import type { Snapshot } from '../read-model/snapshot.js';
-import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
+import { gitBashRoot, handledBody, isPastePath, reportBody, ticketBody } from '../sessions/report.js';
 import { appServerRunner, tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
-import type { RuntimeDeps } from '../runtime.js';
+import type { Runtime, RuntimeDeps } from '../runtime.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { migrated } from './migrated.js';
@@ -70,13 +69,30 @@ export const noCli: Exec = async (file, args) => {
 };
 
 /**
- * Fakes for the Codex runners: an app-server start gives the session a thread at once, and the hooks' trust exchange answers trusted, so no
- * test starts a real `codex` (testing.md § Codex app-server).
+ * Fakes for Codex: an app-server start gives the session a thread at once, and the hooks' trust exchange answers trusted, so no test starts a
+ * real `codex` (testing.md § Codex app-server).
  */
-export function fakeCodex(): NonNullable<RuntimeDeps['runners']> {
-  const codex = new RetiredExecRunner({ codexPath: () => 'codex', nodePath: () => 'node', switchboardFolder: join(temp.home, '.switchboard'), codexHome: join(temp.home, '.codex'), env: {}, trust: async () => null });
+export function fakeCodex(): { runners: NonNullable<RuntimeDeps['runners']>; codex: NonNullable<RuntimeDeps['codex']> } {
+  return { runners: { codexAppServer: appServerRunner() }, codex: { codexHome: join(temp.home, '.codex'), env: {}, trust: async () => null } };
+}
 
-  return { codexAppServer: appServerRunner(), codex };
+/**
+ * An unstarted ad-hoc work item in `cwd` given a running held Claude session, as a start leaves it, with the ad-hoc reports and no process; returns
+ * the session's ID.
+ */
+export function runningSession(app: { runtime: Runtime }, cwd: string, id = 'held-1'): string {
+  const store = app.runtime['deps'].store;
+
+  app.runtime.send({ type: 'adhoc', prompt: 'Prepare fix', repoRoot: cwd, start: false });
+  const ticket = store.work.tickets('adhoc').at(-1)!;
+
+  store.sessions.insertSession({
+    id, workItemId: store.work.workItemsForTicket(ticket.id)[0]!.id, kind: 'task', provider: 'claude', cwd, state: 'running', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0,
+    endedAt: null, released: false, releasing: false, question: null, reports: ['stage', 'worktree', 'done', 'approval', 'link', 'paste', 'task'], retiredIds: [], nativeSessionId: `${id}-native`,
+    shortId: `${id}-short`, codeMode: true, launchId: 'launch-1',
+  });
+
+  return id;
 }
 
 export function writeSettings(settings: unknown): void {
@@ -87,7 +103,7 @@ export function writeSettings(settings: unknown): void {
 
 export async function start(log: (line: string) => void = () => {}) {
   // A settings file the server cannot use leaves the default installHooks on, so the Codex hooks' trust exchange is stubbed too.
-  const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log, deps: { exec: noCli, runners: { codex: fakeCodex().codex! } } });
+  const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log, deps: { exec: noCli, codex: fakeCodex().codex } });
   closers.push(() => app.close());
 
   return app;

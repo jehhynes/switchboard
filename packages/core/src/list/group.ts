@@ -409,8 +409,8 @@ export function triageLabel(source: string, namespaces: Record<string, string>):
 
 /**
  * The playbook slot of an ad-hoc work item, by how it was made: `task` from a session's task report,
- * whose ticket's `sourceId` keeps it after Delete clears the parent, `session` for a standalone session (PRD R122), `registered` for a
- * registered session, else `ad-hoc`.
+ * whose ticket's `sourceId` keeps it after Delete clears the parent, `session` for a standalone session (PRD R122), `registered` for one with
+ * no prompt, which only a session registered under an earlier server made, else `ad-hoc`.
  */
 export function adhocLabel(item: { parentId: number | null; prompted: boolean; interactive?: boolean | undefined }, ticket: { sourceId: string | null }): 'ad-hoc' | 'task' | 'registered' | 'session' {
   return item.parentId !== null || ticket.sourceId === 'task' ? 'task' : item.interactive === true ? 'session' : item.prompted ? 'ad-hoc' : 'registered';

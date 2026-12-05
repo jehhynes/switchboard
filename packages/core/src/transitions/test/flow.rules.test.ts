@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { PolledTicket } from '../../sources/source.js';
 import { MESSAGES } from '../flow.js';
-import { resumesHeld } from '../../../../claude/src/view.js';
 import { Harness, defaultRepositoryIdentity, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
-import { CONTRACT, FINISHING_REPORTS, only } from './flowFixtures.js';
+import { CONTRACT, only } from './flowFixtures.js';
 
 describe('limits and the one-session-in-a-turn rule', () => {
   it('ends only the sessions a roster read looked for, so a start confirmed during the read survives it', () => {
@@ -62,14 +61,14 @@ describe('limits and the one-session-in-a-turn rule', () => {
     h.triaged(triages[1], 'support:defect');
     h.triaged(triages[2], 'support:defect');
 
-    const interactive = [{ sessionId: first, state: 'idle' as const, detail: null, interactive: true }];
+    const interactive = [{ sessionId: first, state: 'idle' as const, detail: null }];
     const second = only(h.act({ type: 'roster', sessions: interactive }), 'start-session');
     expect(second.workItemId).toBe(2);
     h.started(second);
 
     // The operator resumes the first session, so it takes a slot again while the second session ends.
     h.act({ type: 'state-observed', sessionId: first, state: 'running', detail: null });
-    expect(h.act({ type: 'roster', sessions: [{ sessionId: first, state: 'running', detail: null, interactive: true }] })).toEqual([]);
+    expect(h.act({ type: 'roster', sessions: [{ sessionId: first, state: 'running', detail: null }] })).toEqual([]);
     expect([1, 2, 3].map((id) => h.status(id))).toEqual(['running', 'blocked', 'queued']);
 
     const third = only(h.act({ type: 'state-observed', sessionId: first, state: 'failed', detail: 'api' }), 'start-session');
@@ -206,7 +205,7 @@ describe('operator actions', () => {
 
     h.act({ type: 'roster', sessions: [] });
     // The operator reopened the setup session in a tab, which has run no turn.
-    h.act({ type: 'roster', sessions: [{ sessionId: setup, state: 'idle', detail: null, interactive: true }] });
+    h.act({ type: 'roster', sessions: [{ sessionId: setup, state: 'idle', detail: null }] });
     expect(h.item(1)).toMatchObject({ status: 'failed', error: MESSAGES.setupWithoutWorktree });
     expect(h.send({ type: 'retry', workItemId: 1 }).refused).toBe('The work item has an active session.');
     expect(h.status(1)).toBe('failed');
@@ -478,102 +477,11 @@ describe('task reports (PRD R68)', () => {
   });
 });
 
-describe('registered sessions (PRD R81)', () => {
-  const NATIVE = '9273f594-1111-4222-8333-444455556666';
-  const register = (h: Harness, title = ' Fix the badge ') => h.send({ type: 'register', provider: 'claude', nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets.worktrees/18941', title });
-
-  it('creates a running ad-hoc work item in the session directory, whose session is released, external and offered the ad-hoc reports', () => {
-    const h = new Harness();
-
-    expect(register(h)).toEqual({ actions: [], refused: null });
-    expect(h.store.work.ticket(1)).toMatchObject({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', title: 'Fix the badge', url: '', assigned: true, repoRoot: 'D:/git/widgets.worktrees/18941', arrivedAt: T0 });
-    expect(h.item(1)).toMatchObject({ ticketId: 1, playbook: null, status: 'running', taskPrompt: null, queuedAt: null, runStartedAt: T0, statusAt: T0, parentId: null });
-    expect(h.store.sessions.sessionsFor(1)).toEqual([
-      expect.objectContaining({ id: 's1', kind: 'task', provider: 'claude', nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets.worktrees/18941', state: 'running', released: true, releasing: false, external: true, reports: ['stage', 'worktree', 'done', 'approval', 'link', 'paste', 'task'] }),
-    ]);
-    expect(h.store.ticketHistory(1)!.events.map((event) => [event.type, event.actor, event.fact])).toEqual([['register', 'operator', { type: 'registered' }]]);
-  });
-
-  it('ends a turn without a done report as an ad-hoc session does, with no release stop, and stays external until its process ends', () => {
-    const h = new Harness();
-    register(h);
-
-    expect(h.act({ type: 'roster', sessions: [{ sessionId: 's1', state: 'idle', detail: null, interactive: true }] })).toEqual([]);
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEnded });
-    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', external: true });
-
-    h.act({ type: 'roster', sessions: [] });
-    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', external: false });
-  });
-
-  it('becomes a held session, without Code Mode when it ran without it, once its resume in the holder starts (PRD R81, R95)', () => {
-    const h = new Harness();
-    register(h);
-    expect(h.store.sessions.session('s1')).toMatchObject({ registered: true, codeMode: false });
-
-    // While it runs in the operator's window, or without an adopting resume, nothing changes.
-    h.act({ type: 'resuming', sessionId: 's1', launchId: 'l1', launch: { codeMode: true, withoutCodeMode: true } });
-    expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: false, launchId: null });
-
-    h.act({ type: 'roster', sessions: [] });
-    expect(resumesHeld(h.store.sessions.session('s1')!)).toBe(true);
-
-    h.act({ type: 'resuming', sessionId: 's1', launchId: 'l2', launch: { codeMode: true, withoutCodeMode: true } });
-    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', codeMode: true, withoutCodeMode: true, launchId: 'l2' });
-    expect(resumesHeld(h.store.sessions.session('s1')!)).toBe(false);
-
-    h.act({ type: 'resumed', sessionId: 's1', launchId: 'l2' });
-    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, endedAt: null, launchId: 'l2' });
-  });
-
-  it('becomes a Code Mode held session when it ran in Code Mode, and a Claude background session from an earlier server adopts too', () => {
-    const h = new Harness();
-    register(h);
-    h.act({ type: 'roster', sessions: [] });
-
-    h.act({ type: 'resuming', sessionId: 's1', launchId: 'l1', launch: { codeMode: true, withoutCodeMode: false } });
-    expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: true, withoutCodeMode: false, launchId: 'l1' });
-
-    h.store.sessions.updateSession('s1', { registered: false, codeMode: false });
-    h.act({ type: 'resuming', sessionId: 's1', launchId: 'l2', launch: { codeMode: true, withoutCodeMode: true } });
-    expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: true, withoutCodeMode: true, launchId: 'l2' });
-  });
-
-  it('refuses Stop, because the session runs in the operator window', () => {
-    const h = new Harness();
-    register(h);
-
-    expect(h.send({ type: 'stop', workItemId: 1 })).toEqual({ actions: [], refused: 'The session runs in your own window; stop it there.' });
-  });
-
-  it('is done by its done report', () => {
-    const h = new Harness();
-    register(h);
-
-    expect(h.report('s1', { kind: 'done' }).refused).toBeNull();
-    expect(h.item(1)).toMatchObject({ status: 'done', doneReason: 'session' });
-  });
-
-  it('refuses an empty title, a session already registered, and a copy a fork retired', () => {
-    const h = new Harness();
-
-    expect(register(h, ' ').refused).toBe('The title is empty.');
-    expect(h.store.work.tickets('adhoc')).toEqual([]);
-
-    register(h);
-    expect(register(h).refused).toBe('This session is already in Switchboard as adhoc 1.');
-
-    h.store.sessions.updateSession('s1', { nativeSessionId: 'aa2285b2-0000-4000-8000-000000000000', retiredIds: [NATIVE] });
-    expect(register(h).refused).toBe('This session is already in Switchboard as adhoc 1.');
-    expect(h.store.work.tickets('adhoc')).toHaveLength(1);
-  });
-});
-
 describe('ticket reports (PRD R83)', () => {
-  const NATIVE = '9273f594-1111-4222-8333-444455556666';
   const URL = 'https://github.com/acme/widgets/issues/115';
   const AD_HOC_REPORTS = ['stage', 'worktree', 'done', 'approval', 'link', 'paste', 'task'];
-  const register = (h: Harness) => h.send({ type: 'register', provider: 'claude', nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets.worktrees/115', title: 'Explore snapshots' });
+  /** An ad-hoc work item whose session runs, as its first session. */
+  const adhoc = (h: Harness) => h.started(only(h.act({ type: 'adhoc', prompt: 'Explore snapshots', repoRoot: 'D:/git/widgets', start: true }), 'start-session'));
   const move = (h: Harness, playbook: string | null = 'dev:develop', sessionId = 's1') => h.send({ type: 'ticket', sessionId, source: 'github', sourceKey: '115', ref: '#115', repo: '', title: 'Issue 115', url: URL, playbook });
   const harness = () => {
     const h = new Harness();
@@ -583,24 +491,23 @@ describe('ticket reports (PRD R83)', () => {
   /** The ad-hoc ticket as it stands, to show a refusal changed nothing. */
   const unmoved = { source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', title: 'Explore snapshots', url: '', assigned: true, adhocKey: null };
 
-  it("moves a registered session's work item onto the issue in place, out of the assigned state, and gives the session the playbook's reports", () => {
+  it("moves an ad-hoc session's work item onto the issue in place, out of the assigned state, keeping the session's reports", () => {
     const h = harness();
-    register(h);
+    adhoc(h);
 
     expect(move(h)).toEqual({ actions: [], refused: null });
-    expect(h.store.work.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', ref: '#115', repo: '', sourceId: null, title: 'Issue 115', url: URL, assigned: false, pool: false, repoRoot: 'D:/git/widgets.worktrees/115', adhocKey: '1', arrivedAt: T0 });
+    expect(h.store.work.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', ref: '#115', repo: '', sourceId: null, title: 'Issue 115', url: URL, assigned: false, pool: false, repoRoot: 'D:/git/widgets', adhocKey: '1', arrivedAt: T0 });
     expect(h.store.work.findTicket('adhoc', '1')).toBeNull();
     expect(h.item(1)).toMatchObject({ ticketId: 1, playbook: 'dev:develop', status: 'running' });
-    expect(h.store.sessions.session('s1')!.reports).toEqual(FINISHING_REPORTS);
-    expect(h.store.ticketHistory(1)!.events.map((event) => [event.type, event.actor, event.fact])).toEqual([
-      ['register', 'operator', { type: 'registered' }],
-      ['ticket', 'session', { type: 'ticket-reported', source: 'github', sourceKey: '115', playbook: 'dev:develop', from: { sourceKey: '1', repoRoot: 'D:/git/widgets.worktrees/115' } }],
-    ]);
+    expect(h.store.sessions.session('s1')!.reports).toEqual(AD_HOC_REPORTS);
+    expect(h.store.ticketHistory(1)!.events.map((event) => [event.type, event.actor, event.fact]).at(-1)).toEqual(
+      ['ticket', 'session', { type: 'ticket-reported', source: 'github', sourceKey: '115', playbook: 'dev:develop', from: { sourceKey: '1', repoRoot: 'D:/git/widgets' } }],
+    );
   });
 
   it('creates no second work item when the issue enters the assigned state, and a retry changes nothing', () => {
     const h = harness();
-    register(h);
+    adhoc(h);
     move(h);
 
     expect(h.poll(issue('115'))).toEqual([]);
@@ -610,29 +517,28 @@ describe('ticket reports (PRD R83)', () => {
     expect(h.store.work.workItemsForTicket(1)).toHaveLength(1);
     expect(h.store.work.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', assigned: true, adhocKey: '1' });
     expect(h.item(1)).toMatchObject({ playbook: 'dev:develop' });
-    expect(h.store.sessions.session('s1')!.reports).toEqual(FINISHING_REPORTS);
+    expect(h.store.sessions.session('s1')!.reports).toEqual(AD_HOC_REPORTS);
   });
 
   it("keeps a started session's reports, because its contract is in its system prompt, and keeps the ad-hoc work item unplaybooked without --playbook", () => {
     const h = harness();
-    h.act({ type: 'adhoc', prompt: 'Explore snapshots', repoRoot: 'D:/git/widgets', start: true });
+    adhoc(h);
 
     expect(move(h).refused).toBeNull();
     expect(h.item(1)).toMatchObject({ playbook: 'dev:develop', taskPrompt: 'Explore snapshots' });
     expect(h.store.sessions.session('s1')!.reports).toEqual(AD_HOC_REPORTS);
 
     const g = harness();
-    register(g);
+    adhoc(g);
     expect(move(g, null).refused).toBeNull();
     expect(g.item(1)).toMatchObject({ playbook: null });
-    expect(g.store.sessions.session('s1')!.reports).toEqual(AD_HOC_REPORTS);
   });
 
   it('takes the place of a ticket a poll stored with nothing on it, and refuses one with a work item', () => {
     const h = harness();
     // The issue is assigned on a status outside scope, so the poll stores a ticket with no work item.
     h.poll(issue('115', false));
-    register(h);
+    adhoc(h);
 
     expect(move(h).refused).toBeNull();
     expect(h.store.work.findTicket('github', '115')).toMatchObject({ id: 2, adhocKey: '1' });
@@ -640,14 +546,14 @@ describe('ticket reports (PRD R83)', () => {
 
     const g = harness();
     g.poll(issue('115'));
-    register(g);
+    adhoc(g);
     expect(move(g).refused).toBe('Switchboard already has github 115.');
     expect(g.store.work.ticket(2)).toMatchObject(unmoved);
   });
 
   it('refuses an unknown playbook, one outside the namespace, a work item that is not ad-hoc, a done one, and an earlier session, changing nothing', () => {
     const h = harness();
-    register(h);
+    adhoc(h);
 
     expect(move(h, 'dev:gone').refused).toBe('dev:gone is not a task playbook in the dev namespace.');
     expect(move(h, 'support:defect').refused).toBe('support:defect is not a task playbook in the dev namespace.');
@@ -662,7 +568,7 @@ describe('ticket reports (PRD R83)', () => {
     const [triage] = g.poll(issue('20'));
     g.triaged(triage, 'dev:question');
     const session = g.started(g.act({ type: 'start', workItemId: 1 })[0]);
-    expect(move(g, null, session).refused).toBe('Only an ad-hoc or registered work item can move to a ticket.');
+    expect(move(g, null, session).refused).toBe('Only an ad-hoc work item can move to a ticket.');
 
     const k = harness();
     const first = k.started(only(k.act({ type: 'adhoc', prompt: 'Explore snapshots', repoRoot: 'D:/git/widgets', start: true }), 'start-session'));
@@ -677,7 +583,7 @@ describe('ticket reports (PRD R83)', () => {
 
   it('never gives a moved ad-hoc key to a new ad-hoc ticket', () => {
     const h = harness();
-    register(h);
+    adhoc(h);
     move(h);
     h.act({ type: 'adhoc', prompt: 'Second', repoRoot: 'D:/git/widgets' });
 
@@ -796,7 +702,7 @@ describe('agents (PRD R22)', () => {
     expect(h.store.sessions.session('s1')).toMatchObject({ provider: 'codex' });
 
     h.started(start);
-    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'codex', shortId: 'abc12345', reason: 'operator', data: 'thread' }]);
+    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'codex', shortId: 'abc12345', reason: 'operator' }]);
   });
 
   it("takes sessions.provider for a playbook that names none and for an ad-hoc prompt, and a playbook's own mode and model over the provider's", () => {
@@ -841,10 +747,10 @@ describe('release in progress (PRD R39)', () => {
       expect(h.store.sessions.session(session)).toMatchObject({ state: 'idle', released: false, releasing: false });
     }
 
-    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: one, provider: 'claude', shortId: 'abc00001', reason: 'operator', data: 'held' }]);
+    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: one, provider: 'claude', shortId: 'abc00001', reason: 'operator' }]);
     h.act({ type: 'stop-succeeded', sessionId: one, reason: 'operator' });
     expect(h.store.sessions.session(one)).toMatchObject({ state: 'ended', releasing: false });
-    expect(h.act({ type: 'delete', workItemId: 2 })).toEqual([{ type: 'stop-session', sessionId: two, provider: 'claude', shortId: 'abc00002', reason: 'operator', data: 'held' }]);
+    expect(h.act({ type: 'delete', workItemId: 2 })).toEqual([{ type: 'stop-session', sessionId: two, provider: 'claude', shortId: 'abc00002', reason: 'operator' }]);
   });
 
   it('clears releasing when the release stop succeeds', () => {

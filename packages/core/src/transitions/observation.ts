@@ -1,5 +1,5 @@
 import { awaitsRecheck, QUESTION_CARD, waitsOnCard } from '../list/group.js';
-import type { Approval, DoneCheck, LimitReading, ProviderFields, Session, SessionState, WorkItem } from '../model.js';
+import type { Approval, DoneCheck, LimitReading, Session, SessionState, WorkItem } from '../model.js';
 import type { ProviderSessionView } from '../providers/provider.js';
 import { returnsToApproval } from './approval.js';
 import type { StatusPatch } from './domain.js';
@@ -7,7 +7,7 @@ import { backoff, limitFor, MAX_ATTEMPTS, SETUP_AT_LIMIT, waitsOnLimit } from '.
 import type { SessionObservation } from './sessionHistory.js';
 
 /**
- * Session observations (PRD R39, R41, R78, R93–R95, R107, R111): what a provider observed of its sessions, and the usage limits their turns ended
+ * Session observations (PRD R39, R41, R93–R95, R107, R111): what a provider observed of its sessions, and the usage limits their turns ended
  * at. Each provider translates its own signals into these events; each transition takes the records it declares and returns the steps its store
  * module writes, in order (target-architecture.md § 4.2).
  */
@@ -19,8 +19,6 @@ export interface ObservedSession {
   sessionId: string;
   state: LiveState;
   detail: string | null;
-  /** Listed as an interactive session, such as a registered session in the operator's own window, rather than one Switchboard holds. */
-  interactive?: boolean;
   /** A held session's process tree as the read found it, which the resume guard checks (PRD R95). */
   tree?: Array<{ pid: number; created: string }>;
   /** The usage or rate limit the turn the read found ended at (architecture.md § Rate limits). */
@@ -29,15 +27,13 @@ export interface ObservedSession {
   launchId?: string;
 }
 
-/** A live copy under a new native ID that may replace a session (PRD R78), with the copy's own state. */
+/** A held process's session under a new native ID, as after `/clear`, `/branch` or `/resume` in its terminal, with its own state (PRD R93). */
 export interface IdentityChange {
   sessionId: string;
   nativeSessionId: string;
   shortId: string;
   state: LiveState;
   detail: string | null;
-  /** The copy is the session's own held process under a new ID, followed at once, rather than a fork in the operator's own window (PRD R93). */
-  held: boolean;
 }
 
 export type ObservationEvent =
@@ -60,9 +56,8 @@ export type ObservationEvent =
   | { type: 'idle-release'; sessionId: string }
   /**
    * A resume of this ended session is about to start under this launch, stored first so a server restart during the spawn can recognize it (PRD R95).
-   * `launch`: the provider's fields an ended session it never held takes as its resume starts, so its later resumes keep them (PRD R81).
    */
-  | { type: 'resuming'; sessionId: string; launchId: string; launch?: ProviderFields }
+  | { type: 'resuming'; sessionId: string; launchId: string }
   /** The ended session runs again under this launch, resumed by the server or found live under its stored launch (PRD R95, R107). */
   | { type: 'resumed'; sessionId: string; launchId: string };
 
@@ -171,7 +166,7 @@ export function observeState(records: StateRecords, state: LiveState, given: str
   const current: Session = { ...session, state, stateDetail: detail, ...reopened, ...limited };
   const atLimit = waitsOnLimit(current);
 
-  // A registered session in the operator's window is theirs, so only a held session ends here (PRD R39, R95).
+  // Only a held session ends here (PRD R39, R95).
   if (TURN_ENDED.includes(state)) {
     if (holding.held && !atLimit) {
       steps.push({ type: 'end-held', session: current });
@@ -203,7 +198,7 @@ export function observeState(records: StateRecords, state: LiveState, given: str
   const reopensApproval = returnsToApproval(item, approval);
 
   if (TURN_ENDED.includes(state) && current.outcome === null && item.status === 'running' && atLimit) {
-    // A held session continues after the reset; a registered one in the operator's window is theirs to continue (architecture.md § Rate limits).
+    // A held session continues after the reset; one Switchboard does not hold blocks its work item (architecture.md § Rate limits).
     if (!holding.held) {
       steps.push(reopensApproval ? restoreApproval(item, TURN_AT_LIMIT) : block(item, TURN_AT_LIMIT));
     }
@@ -278,17 +273,12 @@ export function treeChange(session: Session | null, holding: SessionHolding | nu
 }
 
 /**
- * A copy under a new ID replaces the work item's latest session, whose current copy is retired (PRD R78): a held session's ID change in its
- * terminal, or a fork of a registered session in the operator's own window. Null when the copy does not replace it.
+ * A held session's ID change, by `/clear`, `/branch` or `/resume` in its terminal, is its own process, so it is followed at once and the session's
+ * earlier ID is retired (PRD R93). Null when nothing changes.
  */
-export function adoptIdentity(session: Session | null, latest: boolean, change: IdentityChange): SessionChanges | null {
+export function adoptIdentity(session: Session | null, change: IdentityChange): SessionChanges | null {
   // A held process can resume an ID it left, such as `/resume` back to the ID before a `/clear` (mechanics M73).
-  if (session === null || session.state === 'starting' || session.nativeSessionId === null || session.nativeSessionId === change.nativeSessionId || (!change.held && session.retiredIds.includes(change.nativeSessionId))) {
-    return null;
-  }
-
-  // A held session's ID change, by /clear, /branch or /resume in its terminal, is its own process, so it is followed at once (PRD R93).
-  if (!change.held && !latest) {
+  if (session === null || session.state === 'starting' || session.nativeSessionId === null || session.nativeSessionId === change.nativeSessionId) {
     return null;
   }
 
@@ -299,8 +289,8 @@ export function adoptIdentity(session: Session | null, latest: boolean, change: 
 }
 
 /**
- * A listed session's entry before its state: an ended session found running again under a new launch is held again, and an interactive one is the
- * operator's, which Switchboard never stops (PRD R39, R107). Returns the session as its state decides it, or null when its state is not observed.
+ * A listed session's entry before its state: an ended session found running again under a new launch is held again (PRD R107). Returns the session
+ * as its state decides it, or null when its state is not observed.
  */
 export function listedSession(session: Session | null, entry: ObservedSession): { steps: SessionStep[]; session: Session } | null {
   if (session === null) {
@@ -317,22 +307,14 @@ export function listedSession(session: Session | null, entry: ObservedSession): 
     listed = { ...listed, ...patch };
   }
 
-  if (listed.state === 'starting') {
-    return null;
-  }
-
-  if (entry.interactive === true && (!listed.released || listed.releasing || listed.question !== null)) {
-    steps.push({ type: 'session', sessionId: listed.id, patch: { released: true, releasing: false, question: null } });
-  }
-
-  return { steps, session: { ...listed, released: listed.released || entry.interactive === true, releasing: listed.releasing && entry.interactive !== true } };
+  return listed.state === 'starting' ? null : { steps, session: listed };
 }
 
 /** An active session a read of its provider's sessions no longer lists: its process is gone, so a later resume is never released (PRD R39). */
 export function unlisted(session: Session, now: number): SessionChanges {
   return {
     steps: [
-      { type: 'session', sessionId: session.id, patch: { state: 'ended', stateAt: now, stateDetail: null, endedAt: now, released: true, releasing: false, question: null, external: false } },
+      { type: 'session', sessionId: session.id, patch: { state: 'ended', stateAt: now, stateDetail: null, endedAt: now, released: true, releasing: false, question: null } },
       { type: 'ended', session: { ...session, state: 'ended' } },
     ],
     observations: [{ sessionId: session.id, workItemId: session.workItemId, state: [session.state, 'ended'], ...(session.stateDetail === null ? {} : { detail: [session.stateDetail, null] }) }],
@@ -395,18 +377,9 @@ export function idleRelease(session: Session | null, holding: SessionHolding, in
   return TURN_ENDED.includes(session.state) || (holding.needsHooks && !installHooks) ? [{ type: 'release', session }] : [];
 }
 
-/**
- * A resume of the ended session is about to start: it stores the launch first, and one its provider never held takes the provider's fields, so its
- * later resumes keep them (PRD R81, R95, mechanics M68).
- */
+/** A resume of the ended session is about to start: it stores the launch first (PRD R95). */
 export function sessionResuming(session: Session | null, event: Extract<ObservationEvent, { type: 'resuming' }>): SessionStep[] {
-  if (session === null || session.state !== 'ended') {
-    return [];
-  }
-
-  const adopted: SessionStep[] = event.launch === undefined ? [] : [{ type: 'session', sessionId: session.id, patch: event.launch }];
-
-  return [...adopted, { type: 'session', sessionId: session.id, patch: { launchId: event.launchId } }];
+  return session === null || session.state !== 'ended' ? [] : [{ type: 'session', sessionId: session.id, patch: { launchId: event.launchId } }];
 }
 
 /** A resume holds the ended session again under a new launch (PRD R95, R107); its outcome and its work item's status stand until a new turn. */

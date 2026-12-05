@@ -739,318 +739,12 @@
       ]
     }
   },
-  "claude registered held permission": {
-    "rows": {
-      "startPrompt": [
-        {
-          "text": "Waits for your permission in its terminal",
-          "title": "Claude asks to approve a tool call in the Code Mode session. Open in terminal to answer it; stopping the session would drop the prompt."
-        }
-      ],
-      "limit": []
-    },
-    "console": null,
-    "conversation": {
-      "hooks": {
-        "provider": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "waiting",
-        "waitingFor": "permission",
-        "launch": null,
-        "current": true,
-        "conversation": "full",
-        "reason": null,
-        "limit": null,
-        "background": null
-      },
-      "withoutHooks": {
-        "provider": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "waiting",
-        "waitingFor": "permission",
-        "launch": null,
-        "current": true,
-        "conversation": "read-only",
-        "reason": "Switchboard cannot track this session while Install hooks is off.",
-        "limit": null,
-        "background": null
-      },
-      "state": {
-        "id": "st-1",
-        "sessionId": "s1",
-        "at": 1795089600000,
-        "headline": "Working",
-        "body": null,
-        "stale": null,
-        "unread": true,
-        "shortId": "aaaa1111",
-        "endedAt": null
-      }
-    },
-    "history": {
-      "open": {
-        "type": "open",
-        "sessionId": "s1",
-        "cwd": "D:/git/app",
-        "provider": "claude",
-        "codeMode": true,
-        "session": "s1",
-        "workItemId": 1
-      },
-      "entries": [
-        {
-          "text": "Session aaaa1111 started in Code Mode",
-          "shortId": "aaaa1111",
-          "links": [
-            {
-              "label": "Open in terminal",
-              "icon": "terminal",
-              "title": "Attach to session aaaa1111 in a terminal",
-              "open": {
-                "type": "open",
-                "sessionId": "s1",
-                "cwd": "D:/git/app",
-                "provider": "claude",
-                "codeMode": true,
-                "session": "s1",
-                "workItemId": 1
-              }
-            }
-          ]
-        }
-      ]
-    }
-  },
-  "claude registered held ended without Code Mode": {
-    "rows": {
-      "startPrompt": [],
-      "limit": []
-    },
-    "console": null,
-    "conversation": {
-      "hooks": {
-        "provider": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "ended",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "read-only",
-        "reason": "The session has ended. Resume it to send a message.",
-        "limit": null,
-        "background": null
-      },
-      "withoutHooks": {
-        "provider": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "ended",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "read-only",
-        "reason": "The session has ended. Resume it to send a message.",
-        "limit": null,
-        "background": null
-      },
-      "state": {
-        "id": "st-1",
-        "sessionId": "s1",
-        "at": 1795089600000,
-        "headline": "Working",
-        "body": null,
-        "stale": "session",
-        "unread": true,
-        "shortId": "aaaa1111",
-        "endedAt": 1795089600000
-      }
-    },
-    "history": {
-      "open": {
-        "type": "open",
-        "sessionId": "s1",
-        "cwd": "D:/git/app",
-        "provider": "claude",
-        "codeMode": true,
-        "session": "s1",
-        "workItemId": 1
-      },
-      "entries": [
-        {
-          "text": "Session aaaa1111 started",
-          "shortId": "aaaa1111",
-          "links": [
-            {
-              "label": "Open in terminal",
-              "icon": "terminal",
-              "title": "Attach to session aaaa1111 in a terminal",
-              "open": {
-                "type": "open",
-                "sessionId": "s1",
-                "cwd": "D:/git/app",
-                "provider": "claude",
-                "codeMode": true,
-                "session": "s1",
-                "workItemId": 1
-              }
-            }
-          ]
-        }
-      ]
-    }
-  },
-  "claude registered in its window": {
-    "rows": {
-      "startPrompt": [],
-      "limit": []
-    },
-    "console": "This session runs in your own Claude window, so it has a console here only once it ends there.",
-    "conversation": {
-      "hooks": {
-        "provider": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "idle",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "none",
-        "reason": "This session runs in your own Claude window; talk to it there.",
-        "limit": null,
-        "background": null
-      },
-      "withoutHooks": {
-        "provider": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "idle",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "none",
-        "reason": "This session runs in your own Claude window; talk to it there.",
-        "limit": null,
-        "background": null
-      },
-      "state": {
-        "id": "st-1",
-        "sessionId": "s1",
-        "at": 1795089600000,
-        "headline": "Working",
-        "body": null,
-        "stale": "turn",
-        "unread": true,
-        "shortId": "aaaa1111",
-        "endedAt": null
-      }
-    },
-    "history": {
-      "open": null,
-      "entries": [
-        {
-          "text": "Session aaaa1111 started",
-          "shortId": "aaaa1111",
-          "links": []
-        }
-      ]
-    }
-  },
-  "claude registered ended": {
-    "rows": {
-      "startPrompt": [],
-      "limit": []
-    },
-    "console": null,
-    "conversation": {
-      "hooks": {
-        "provider": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "ended",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "read-only",
-        "reason": "The session has ended. Resume it to send a message.",
-        "limit": null,
-        "background": null
-      },
-      "withoutHooks": {
-        "provider": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "ended",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "read-only",
-        "reason": "The session has ended. Resume it to send a message.",
-        "limit": null,
-        "background": null
-      },
-      "state": {
-        "id": "st-1",
-        "sessionId": "s1",
-        "at": 1795089600000,
-        "headline": "Working",
-        "body": null,
-        "stale": "session",
-        "unread": true,
-        "shortId": "aaaa1111",
-        "endedAt": 1795089600000
-      }
-    },
-    "history": {
-      "open": {
-        "type": "open",
-        "sessionId": "s1",
-        "cwd": "D:/git/app",
-        "provider": "claude",
-        "codeMode": true,
-        "session": "s1",
-        "workItemId": 1
-      },
-      "entries": [
-        {
-          "text": "Session aaaa1111 started",
-          "shortId": "aaaa1111",
-          "links": [
-            {
-              "label": "Open in terminal",
-              "icon": "terminal",
-              "title": "Attach to session aaaa1111 in a terminal",
-              "open": {
-                "type": "open",
-                "sessionId": "s1",
-                "cwd": "D:/git/app",
-                "provider": "claude",
-                "codeMode": true,
-                "session": "s1",
-                "workItemId": 1
-              }
-            }
-          ]
-        }
-      ]
-    }
-  },
   "claude background running": {
     "rows": {
       "startPrompt": [],
       "limit": []
     },
-    "console": "This session runs in your own Claude window, so it has a console here only once it ends there.",
+    "console": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
     "conversation": {
       "hooks": {
         "provider": "claude",
@@ -1062,7 +756,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "This session runs in your own Claude window; talk to it there.",
+        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -1076,7 +770,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "This session runs in your own Claude window; talk to it there.",
+        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -1108,7 +802,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": null,
+    "console": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
     "conversation": {
       "hooks": {
         "provider": "claude",
@@ -1119,8 +813,8 @@
         "waitingFor": null,
         "launch": null,
         "current": true,
-        "conversation": "read-only",
-        "reason": "The session has ended. Resume it to send a message.",
+        "conversation": "none",
+        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -1133,8 +827,8 @@
         "waitingFor": null,
         "launch": null,
         "current": true,
-        "conversation": "read-only",
-        "reason": "The session has ended. Resume it to send a message.",
+        "conversation": "none",
+        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -1151,35 +845,12 @@
       }
     },
     "history": {
-      "open": {
-        "type": "open",
-        "sessionId": "s1",
-        "cwd": "D:/git/app",
-        "provider": "claude",
-        "codeMode": true,
-        "session": "s1",
-        "workItemId": 1
-      },
+      "open": null,
       "entries": [
         {
           "text": "Session aaaa1111 started",
           "shortId": "aaaa1111",
-          "links": [
-            {
-              "label": "Open in terminal",
-              "icon": "terminal",
-              "title": "Attach to session aaaa1111 in a terminal",
-              "open": {
-                "type": "open",
-                "sessionId": "s1",
-                "cwd": "D:/git/app",
-                "provider": "claude",
-                "codeMode": true,
-                "session": "s1",
-                "workItemId": 1
-              }
-            }
-          ]
+          "links": []
         }
       ]
     }
@@ -1189,7 +860,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": null,
+    "console": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
     "conversation": {
       "hooks": {
         "provider": "claude",
@@ -1200,8 +871,8 @@
         "waitingFor": null,
         "launch": null,
         "current": true,
-        "conversation": "read-only",
-        "reason": "The session has ended. Resume it to send a message.",
+        "conversation": "none",
+        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -1214,8 +885,8 @@
         "waitingFor": null,
         "launch": null,
         "current": true,
-        "conversation": "read-only",
-        "reason": "The session has ended. Resume it to send a message.",
+        "conversation": "none",
+        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -1232,35 +903,12 @@
       }
     },
     "history": {
-      "open": {
-        "type": "open",
-        "sessionId": "s1",
-        "cwd": "D:/git/app",
-        "provider": "claude",
-        "codeMode": true,
-        "session": "s1",
-        "workItemId": 1
-      },
+      "open": null,
       "entries": [
         {
           "text": "Session aaaa1111 started",
           "shortId": "aaaa1111",
-          "links": [
-            {
-              "label": "Open in terminal",
-              "icon": "terminal",
-              "title": "Attach to session aaaa1111 in a terminal",
-              "open": {
-                "type": "open",
-                "sessionId": "s1",
-                "cwd": "D:/git/app",
-                "provider": "claude",
-                "codeMode": true,
-                "session": "s1",
-                "workItemId": 1
-              }
-            }
-          ]
+          "links": []
         }
       ]
     }
@@ -1852,7 +1500,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "This session is not a held session, so it has no console here.",
+    "console": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
     "conversation": {
       "hooks": {
         "provider": "codex",
@@ -1864,7 +1512,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "This session ran as a codex exec run, which Switchboard no longer runs; Open in terminal resumes it with codex resume.",
+        "reason": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -1878,7 +1526,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "This session ran as a codex exec run, which Switchboard no longer runs; Open in terminal resumes it with codex resume.",
+        "reason": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -1910,7 +1558,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "This session is not a held session, so it has no console here.",
+    "console": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
     "conversation": {
       "hooks": {
         "provider": "codex",
@@ -1922,7 +1570,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "This session ran as a codex exec run, which Switchboard no longer runs; Open in terminal resumes it with codex resume.",
+        "reason": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -1936,7 +1584,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "This session ran as a codex exec run, which Switchboard no longer runs; Open in terminal resumes it with codex resume.",
+        "reason": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -1953,33 +1601,12 @@
       }
     },
     "history": {
-      "open": {
-        "type": "open",
-        "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-        "cwd": "D:/git/app",
-        "provider": "codex",
-        "session": "s1",
-        "workItemId": 1
-      },
+      "open": null,
       "entries": [
         {
           "text": "Session c5d6e7f8 started",
           "shortId": "c5d6e7f8",
-          "links": [
-            {
-              "label": "Open in Codex",
-              "icon": "comment-discussion",
-              "title": "Open session c5d6e7f8 in Codex",
-              "open": {
-                "type": "open",
-                "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-                "cwd": "D:/git/app",
-                "provider": "codex",
-                "session": "s1",
-                "workItemId": 1
-              }
-            }
-          ]
+          "links": []
         }
       ]
     }

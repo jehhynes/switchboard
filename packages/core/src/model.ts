@@ -228,31 +228,24 @@ export interface Session {
   outcomeDetail: string | null;
   startedAt: number;
   endedAt: number | null;
-  /** `claude stop` was sent to release the finished turn (PRD R39). */
+  /** The session's process was released once it was no longer needed (PRD R39). */
   released: boolean;
-  /** The release stop was sent and has not finished, so the background process may still hold the session. */
+  /** The release was sent and has not finished, so the process may still hold the session. */
   releasing: boolean;
   /** The question a Codex session reported and waits on once its turn ends (PRD R70). */
   question: SessionQuestionReport | null;
   /** The report tools its prompt offers, by kind; the server refuses the rest (PRD R23). */
   reports: string[];
-  /** Native IDs of the copies a fork replaced; they no longer change the session (PRD R78). */
+  /** Native IDs a held process left, as after `/clear` in its terminal; they no longer change the session (PRD R93). */
   retiredIds: string[];
-  /** Registered from a window Switchboard did not open, until it ends, so no item window opens it as a copy (PRD R81). */
-  external: boolean;
   /**
    * Held in the terminal holder, in Claude Code's Code Mode as `sessions.codeMode` said at its start, unless `withoutCodeMode`; its resumes keep it
    * (PRD R93, R95). Absent reads as false.
    */
   codeMode?: boolean;
-  /**
-   * A held session that runs without Code Mode: a registered session that did not run in Code Mode, resumed in the holder as a plain `claude`,
-   * since Claude resumes a session only in the mode it ran in (PRD R81, mechanics M68, M117). Absent reads as false.
-   */
+  /** A held session that runs without Code Mode, as `sessions.codeMode` said at its start; its resumes keep it (PRD R93, mechanics M148). Absent reads as false. */
   withoutCodeMode?: boolean;
-  /** Registered by the operator from their own Claude session (PRD R81); once ended it resumes in the terminal holder. Absent reads as false. */
-  registered?: boolean;
-  /** Codex app-server; null or absent preserves the existing exec/holder session. */
+  /** Codex app-server; null or absent for a session an earlier server ran outside it. */
   execution?: 'app-server' | null;
   /** Hash of the complete developer instructions delivered to a Codex app-server thread. */
   instructionsHash?: string | null;
@@ -270,7 +263,7 @@ export interface Session {
 
 /**
  * The fields of a session only its provider reads and writes: how it runs the session (PRD R93, R107). The flow stores them as the provider gives
- * them, at the start and when a resume adopts a session, and never tests them.
+ * them at the start and never tests them.
  */
 export type ProviderFields = Pick<Session, 'codeMode' | 'withoutCodeMode' | 'execution'>;
 

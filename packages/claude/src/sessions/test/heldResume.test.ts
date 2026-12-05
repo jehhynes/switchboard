@@ -1,14 +1,10 @@
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NOT_LATEST } from '@switchboard/core';
+import { describe, expect, it, vi } from 'vitest';
 import type { FlowEvent, Session, SessionRunner } from '@switchboard/core';
 import type { HolderLookup, SessionEntry } from '@switchboard/holder';
 import { HOOKS_REQUIRED } from '../codeMode.js';
 import { ATTACH_RESERVATION_MS, HeldResume } from '../heldResume.js';
 import type { HeldResumePorts, ResumeLaunch } from '../heldResume.js';
-import { projectSlug } from '../transcript.js';
+import { NOT_HELD } from '../../view.js';
 
 const HOLDER = { port: 4100, token: 'holder-token', session: 's1' };
 const LAUNCH: ResumeLaunch = { permissionMode: 'auto', model: 'haiku', label: 'Task 1 native-1', contract: 'Report to Switchboard.', name: 'Task 1' };
@@ -17,23 +13,13 @@ function session(patch: Partial<Session> = {}): Session {
   return {
     id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'ended', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: 5, released: true, releasing: false, question: null, reports: [],
-    retiredIds: [], external: false, codeMode: true, launchId: 'launch-1', ...patch,
+    retiredIds: [], codeMode: true, launchId: 'launch-1', ...patch,
   };
 }
 
 function entry(id: string, exited = false): SessionEntry {
   return { session: id, label: 'l', pid: 900, cwd: 'D:/git/widgets', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? 1 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null };
 }
-
-let projects: string;
-
-beforeEach(() => {
-  projects = mkdtempSync(join(tmpdir(), 'switchboard-held-resume-'));
-});
-
-afterEach(() => {
-  rmSync(projects, { recursive: true, force: true });
-});
 
 /** The ports over one stored session and a holder that lists `entries`; the flow's held events change the stored session as the flow does. */
 function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
@@ -43,7 +29,6 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
   const logs: string[] = [];
   const guarded = new Map<string, number[] | null>();
   const reserved = new Map<string, number>();
-  const followed: Array<{ sessionId: string; transcript: string; offset: number }> = [];
   const resuming = new Set<string>();
   let end: Promise<void> | null = null;
   let lookup: HolderLookup = { holder: { list: async () => entries, spawn: async () => ({ session: 's', pid: 1 }), kill: async () => 0, screen: async () => ({ head: '', text: '' }) } };
@@ -61,7 +46,6 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
     holder: async () => lookup,
     holderRecord: () => ({ port: 4100, token: 'holder-token' }),
     session: (id) => sessions.get(id) ?? null,
-    latest: () => true,
     launch: () => LAUNCH,
     lanes: {
       ending: () => end !== null,
@@ -84,18 +68,11 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
       unreserve: (id) => reserved.delete(id),
     },
     runner,
-    live: async () => null,
-    projects,
     hooks: () => true,
     readRoster: async () => {},
     guard: (id, pids) => guarded.set(id, pids),
-    followFrom: (sessionId, transcript, offset) => followed.push({ sessionId, transcript, offset }),
     send: (event) => {
       events.push(event);
-
-      if (event.type === 'resuming' && event.launch !== undefined) {
-        sessions.set(event.sessionId, { ...sessions.get(event.sessionId)!, ...event.launch, launchId: event.launchId });
-      }
 
       if (event.type === 'resumed') {
         sessions.set(event.sessionId, { ...sessions.get(event.sessionId)!, state: 'idle', released: false, launchId: event.launchId });
@@ -107,7 +84,7 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
   };
 
   return {
-    ports: all, sessions, entries, events, logs, guarded, reserved, followed, resuming, runner, resumes,
+    ports: all, sessions, entries, events, logs, guarded, reserved, resuming, runner, resumes,
     holderIs: (value: HolderLookup) => (lookup = value),
     ending: (promise: Promise<void> | null) => (end = promise),
   };
@@ -139,7 +116,7 @@ describe('HeldResume attach (PRD R95)', () => {
     const held = new HeldResume(h.ports);
 
     expect(await Promise.all([held.attach('s1'), held.attach('s1')])).toEqual([HOLDER, HOLDER]);
-    expect(h.resumes).toEqual([[expect.objectContaining({ id: 's1' }), 'auto', 'haiku', 'Task 1 native-1', 'launch-2', undefined, undefined]]);
+    expect(h.resumes).toEqual([[expect.objectContaining({ id: 's1' }), 'auto', 'haiku', 'Task 1 native-1', 'launch-2', undefined]]);
     expect(h.events).toEqual([{ type: 'resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'resumed', sessionId: 's1', launchId: 'launch-2' }]);
     expect(h.guarded.get('s1')).toBeNull();
     expect(h.resuming.size).toBe(0);
@@ -214,34 +191,14 @@ describe('HeldResume attach (PRD R95)', () => {
   });
 });
 
-describe('HeldResume of a session never held (PRD R81, R93)', () => {
-  const adopted = () => session({ codeMode: false, launchId: null, registered: true });
+describe('HeldResume of a session Switchboard did not hold', () => {
+  it('refuses to attach or resume it, whatever its state, and starts nothing', async () => {
+    for (const state of ['ended', 'running'] as const) {
+      const h = ports(session({ state, codeMode: false, launchId: null }));
 
-  function transcript(lines: Array<Record<string, unknown>>): string {
-    const dir = join(projects, projectSlug('D:/git/widgets'));
-    const path = join(dir, 'native-1.jsonl');
-
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(path, lines.map((line) => JSON.stringify(line)).join('\n'));
-    appendFileSync(path, '\n');
-
-    return path;
-  }
-
-  it('resumes it with its contract and the mode and model its transcript recorded, followed from the transcript end', async () => {
-    const h = ports(adopted());
-    const path = transcript([{ type: 'user', message: { role: 'user', content: 'hi' }, permissionMode: 'bypassPermissions', sessionId: 'native-1' }, { type: 'assistant', message: { model: 'claude-sonnet-5', role: 'assistant', content: [] }, sessionId: 'native-1' }]);
-
-    expect(await new HeldResume(h.ports).attach('s1')).toEqual(HOLDER);
-    expect(h.resumes[0]!.slice(1)).toEqual(['bypassPermissions', 'claude-sonnet-5', 'Task 1 native-1', 'launch-2', undefined, LAUNCH.contract]);
-    expect(h.events[0]).toEqual({ type: 'resuming', sessionId: 's1', launchId: 'launch-2', launch: { codeMode: true, withoutCodeMode: true } });
-    expect(h.followed).toEqual([{ sessionId: 's1', transcript: `${projects}/${projectSlug('D:/git/widgets')}/native-1.jsonl`, offset: statSync(path).size }]);
-  });
-
-  it('refuses one still running elsewhere, one whose roster cannot be read, one with no transcript and one a newer session replaced', async () => {
-    expect(await new HeldResume(ports(adopted(), { live: async () => ({ shortId: 'native-1', cwd: 'D:/git/widgets' }) }).ports).attach('s1')).toEqual({ refused: "Session native-1 still runs outside Switchboard's terminal holder, in a Claude window or the background service; end it there, then resume it here.", status: 409 });
-    expect(await new HeldResume(ports(adopted(), { live: async () => ({ error: 'claude agents timed out' }) }).ports).attach('s1')).toEqual({ refused: 'Switchboard could not check that session native-1 no longer runs elsewhere: claude agents timed out', status: 409 });
-    expect(await new HeldResume(ports(adopted()).ports).attach('s1')).toEqual({ refused: 'Claude keeps no transcript of session native-1, so it cannot be resumed.', status: 409 });
-    expect(await new HeldResume(ports(adopted(), { latest: () => false }).ports).attach('s1')).toEqual({ refused: NOT_LATEST, status: 409 });
+      expect(await new HeldResume(h.ports).attach('s1')).toEqual({ refused: NOT_HELD, status: 409 });
+      expect(h.runner.resumeHeld).not.toHaveBeenCalled();
+      expect(h.events).toEqual([]);
+    }
   });
 });

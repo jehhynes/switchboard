@@ -500,7 +500,7 @@ const question = reportTool({
   usage: true,
   contract: `- {{report}} question {{session.id}} --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.`,
   reads: ['freshId'],
-  // A session the operator resumed elsewhere asks there; only its background run waits on a reported question.
+  // Only a session the server still runs waits on a reported question.
   apply: ({ session, freshId }, input) => ({
     changes: session.state !== 'ended' && (!session.released || session.releasing) ? { question: { sessionId: session.id, question: { id: freshId, text: input.text } } } : {},
   }),

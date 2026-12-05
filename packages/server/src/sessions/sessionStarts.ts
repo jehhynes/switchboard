@@ -15,8 +15,8 @@ export interface SessionStartsDeps {
 }
 
 /**
- * Starts sessions through their providers (PRD R22, R41), ends at the server's start the sessions an earlier server ran in a way this one no longer
- * runs (PRD R93, R107), and settles the starts a stopped server left, asking again at each roster read until each settles (PRD R43).
+ * Starts sessions through their providers (PRD R22, R41), and settles the starts a stopped server left, asking again at each roster read until
+ * each settles (PRD R43).
  */
 export class SessionStarts {
   /** Sessions whose start no provider has settled yet, with the reason last logged for each. */
@@ -24,29 +24,9 @@ export class SessionStarts {
 
   constructor(private readonly deps: SessionStartsDeps) {}
 
-  /**
-   * At the server's start, ends the active sessions their providers no longer run, then settles the starts a stopped server left. Those are read
-   * first: an end frees a slot, and a session started in it is this server's own start.
-   */
+  /** At the server's start, settles the starts a stopped server left. */
   async startup(): Promise<void> {
-    const left = new Set(this.deps.sessions.activeSessions().flatMap((session) => (session.state === 'starting' ? [session.id] : [])));
-
-    this.#endLegacy();
-    await this.reconcile(this.deps.sessions.activeSessions().filter((session) => session.state === 'starting' && left.has(session.id)));
-  }
-
-  /** Sent even with no session to end, since the flow then starts what waits for a slot. */
-  #endLegacy(): void {
-    const sessions = this.deps.sessions.activeSessions().flatMap((session) => {
-      const provider = this.deps.providers.get(session.provider);
-      // A session of a provider not registered, as from another build, is observed by nothing here; the operator's own sessions stay theirs.
-      const unknown = session.external || session.registered === true ? null : { cause: `${session.provider} is not a provider, so Switchboard ended this session.`, stop: false };
-      const end = provider === undefined ? unknown : (provider.legacy?.(session) ?? null);
-
-      return end === null ? [] : [{ sessionId: session.id, ...end }];
-    });
-
-    this.deps.send({ type: 'end-legacy', sessions });
+    await this.reconcile(this.deps.sessions.activeSessions().filter((session) => session.state === 'starting'));
   }
 
   /** Whether the session's start is one a provider has not settled yet. */

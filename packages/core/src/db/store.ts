@@ -1089,7 +1089,7 @@ export interface TicketHistory {
   ticket: Ticket;
   /** Newest first, each with its sessions, triages, pastes and kept states oldest first; no task prompt. */
   /**
-   * `prompted`: the work item has a task prompt, which a registered session's lacks (PRD R81); `prompt`: the prompt of an ad-hoc or task work
+   * `prompted`: the work item has a task prompt, which a session registered under an earlier server lacks; `prompt`: the prompt of an ad-hoc or task work
    * item, which has no ticket elsewhere to show it (PRD R59).
    */
   workItems: (Omit<WorkItem, 'taskPrompt' | 'reportedPrompt'> & { prompted: boolean; prompt: string | null; sessions: Session[]; triages: HistoryTriage[]; pastes: Paste[]; states: ConversationState[] })[];

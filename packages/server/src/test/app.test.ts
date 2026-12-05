@@ -2,7 +2,6 @@ import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS, TEST_PLUGINS } from './sourcePlu
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Exec } from '@switchboard/claude';
-import { RetiredExecRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
 import type { Issue, SessionRunner } from '@switchboard/core';
 import { GithubCodeHost } from '@switchboard/github';
@@ -16,12 +15,12 @@ import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
 import type { Snapshot } from '../read-model/snapshot.js';
-import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
+import { gitBashRoot, handledBody, isPastePath, reportBody, ticketBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import { BUILT_IN_PROVIDERS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
-import { routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
+import { routeOf, runningSession, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
@@ -137,15 +136,6 @@ describe('parseReport and reportBody', () => {
 
     for (const patch of [{ prompt: '' }, { prompt: 3 }, { repo: 'git/widgets' }, { title: 2 }]) {
       expect(parseReport({ sessionId: 's1', kind: 'task', prompt: 'Fix it', ...patch })).toBeNull();
-    }
-  });
-
-  it('reads the register title in either flag form and refuses a missing or blank one (PRD R81)', () => {
-    expect(registerTitle(['--title', 'Fix the badge'])).toBe('Fix the badge');
-    expect(registerTitle(['--title=Fix it'])).toBe('Fix it');
-
-    for (const argv of [[], ['--title'], ['--title', ' '], ['--title='], ['--title', '--home']]) {
-      expect(registerTitle(argv)).toBeNull();
     }
   });
 
@@ -298,7 +288,7 @@ describe('createServerApp', () => {
     app.runtime.send({ type: 'adhoc', prompt: 'p', repoRoot: 'D:/scratch', start: false });
     store.sessions.insertSession({
       id: 's1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
-      question: null, reports: [], retiredIds: [], external: false, nativeSessionId: 'n', shortId: 'n', codeMode: true, launchId: 'l',
+      question: null, reports: [], retiredIds: [], nativeSessionId: 'n', shortId: 'n', codeMode: true, launchId: 'l',
     });
     expect(await routeOf(app, '/report')({ sessionId: 's1', kind: 'stage', stage: '' })).toMatchObject({ status: 400 });
     expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', sessionId: 's1', fact: { type: 'report', report: { kind: 'stage', stage: '' } }, refused: 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.' });
@@ -320,7 +310,6 @@ describe('createServerApp', () => {
     await expect(routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).rejects.toThrow(Paused);
     await expect(routeOf(app, '/handled')({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
     await expect(routeOf(app, '/ticket')({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
-    await expect(routeOf(app, '/register')({ environment: { CLAUDE_CODE_SESSION_ID: 'n' }, title: 'x' })).rejects.toThrow(Paused);
     paused.resume();
 
     expect(await routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
@@ -489,34 +478,15 @@ describe('createServerApp', () => {
 
     expect(existsSync(join(temp.home, '.switchboard', 'window-queue.json'))).toBe(false);
   });
-  it('registers a session the Claude roster lists from the copy the variables name, answering its key and contract, and refuses a bad body or variables naming no Claude copy (PRD R81)', async () => {
+  it("answers a held session's contract after a compaction, and refuses a bad ticket body before any lookup and a URL no enabled source has (PRD R23, R83)", async () => {
     writeSettings({ sessions: { installHooks: false } });
-    const native = '9273f594-1111-4222-8333-444455556666';
-    const roster: Exec = async (file, args) => {
-      if (file === 'claude' && args.join(' ') === 'agents --json') {
-        return { code: 0, stdout: JSON.stringify([{ sessionId: native, pid: 7, kind: 'interactive', status: 'busy', cwd: 'D:/git/widgets' }]), stderr: '', missing: false, timedOut: false };
-      }
-
-      return noCli(file, args, { timeoutMs: 0 });
-    };
-    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: roster } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
     const copy = (nativeSessionId: unknown) => ({ CLAUDE_CODE_SESSION_ID: nativeSessionId });
+    const native = `${runningSession(app, 'D:/git/widgets')}-native`;
 
-    expect(await routeOf(app, '/register')({ environment: copy(native) })).toEqual({ status: 400, body: { error: 'Expected {environment, title}.', code: 'invalid-input' } });
-    expect(await routeOf(app, '/register')({ environment: copy(7), title: 'x' })).toEqual({ status: 400, body: { error: 'Expected {environment, title}.', code: 'invalid-input' } });
-    // No Claude copy runs the command: an empty ID is none, as a shell outside Claude Code has.
-    for (const environment of [{}, copy(''), { OTHER_SESSION_ID: native }]) {
-      expect(await routeOf(app, '/register')({ environment, title: 'x' })).toEqual({ status: 400, body: { error: 'Only a Claude session can register, and the command did not run in one.' } });
-    }
-    expect(await routeOf(app, '/register')({ environment: copy('not-listed'), title: 'x' })).toEqual({ status: 409, body: { error: 'Claude does not list session not-listed as running.' } });
-
-    const registered = await routeOf(app, '/register')({ environment: copy(native), title: 'Fix the badge' });
-
-    expect(registered).toEqual({ status: 200, body: { key: 'adhoc 1', already: false, contract: expect.stringContaining('Report to Switchboard with these commands:') } });
-    expect(await routeOf(app, '/contract')({ nativeSessionId: native })).toEqual({ status: 200, body: { contract: (registered.body as { contract: string }).contract } });
-    expect(app.busy()).toBe(true);
+    expect(await routeOf(app, '/contract')({ nativeSessionId: native })).toEqual({ status: 200, body: { contract: expect.stringContaining('Report to Switchboard with these commands:') } });
 
     // The ticket route (PRD R83): a bad body is refused before any lookup, and a URL no enabled source has is refused by the runtime.
     for (const body of [{ url: 'https://github.com/o/r/issues/1' }, { sessionId: 's1' }, { sessionId: 's1', url: 'github.com/o/r/issues/1' }, { sessionId: 's1', url: 'https://x', playbook: 3 }, { sessionId: 's1', url: 'https://x', playbook: '' }]) {
@@ -535,7 +505,7 @@ describe('createServerApp', () => {
     const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source }) } });
     closers.push(() => app.close());
     await toggleSource(app, { name: 'github', enabled: true });
-    app.runtime.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
+    runningSession(app, 'D:/repo');
     const sessionId = app.runtime.snapshot().workItems[0]!.sessions[0]!.id;
     for (const body of [{}, { sessionId, url: 'file:///x' }, { sessionId, url, releaseKey: '' }, { sessionId, url, releaseKey: 1 }]) {
       expect((await routeOf(app, '/handled')(body)).status).toBe(400);
@@ -585,7 +555,7 @@ describe('createServerApp', () => {
     const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource } });
     closers.push(() => app.close());
 
-    app.runtime.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/repo', title: 'Prepare fix' });
+    runningSession(app, 'D:/repo');
     const sessionId = app.runtime.snapshot().workItems[0]!.sessions[0]!.id;
     expect(await routeOf(app, '/report')({ sessionId, kind: 'link', label: 'PR', target: 'https://github.com/acme/app/pull/12' })).toMatchObject({ status: 200 });
 

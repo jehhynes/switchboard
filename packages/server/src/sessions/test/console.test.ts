@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { sessionViewOf } from '@switchboard/core';
 import type { Session, ProviderSessionView } from '@switchboard/core';
-import { CODEX_TERMINAL } from '@switchboard/codex';
-import { CLAUDE_TERMINAL } from '@switchboard/claude';
+import { CODEX_TERMINAL, NOT_THREAD } from '@switchboard/codex';
+import { CLAUDE_TERMINAL, NOT_HELD } from '@switchboard/claude';
 import { PageConsole } from '../console.js';
 import { CONSOLE_INPUT_CHARS } from '@switchboard/core/sessionInputRoutes';
 import type { HeldViewHandlers } from '../heldSessions.js';
@@ -193,7 +193,7 @@ describe('the page console stream', () => {
     expect(t.views).toEqual([]);
   });
 
-  it('says why a session has no console: not held, a Codex app-server session with no thread, or a holder that cannot show it', async () => {
+  it('says why a session has no console: not held, not a Codex thread, a Codex thread not started yet, or a holder that cannot show it', async () => {
     const t = setup();
 
     current = t.pageConsole;
@@ -205,13 +205,11 @@ describe('the page console stream', () => {
     expect(codex.events).toEqual([['unavailable', { reason: 'This Codex session has no thread yet, so it has no console.' }]]);
     expect(codex.ended()).toBe(1);
     expect(t.views).toEqual([]);
-    expect(noConsole(held({ provider: 'codex', codeMode: false } as Partial<Session>))).toContain('is not a held session');
+    expect(noConsole(held({ provider: 'codex', codeMode: false } as Partial<Session>))).toBe(NOT_THREAD);
     expect(noConsole(held())).toBeNull();
-    // An ended registered session resumes in the holder (PRD R81).
-    expect(noConsole(held({ codeMode: false, registered: true, state: 'ended', provider: 'claude', nativeSessionId: 'n1' } as Partial<Session>))).toBeNull();
-    expect(noConsole(held({ codeMode: false, registered: true, state: 'idle', provider: 'claude', nativeSessionId: 'n1' } as Partial<Session>))).toBe('This session runs in your own Claude window, so it has a console here only once it ends there.');
-    // So does one an earlier server ran in Claude's background service (PRD R93).
-    expect(noConsole(held({ codeMode: false, state: 'ended', provider: 'claude', nativeSessionId: 'n1' } as Partial<Session>))).toBeNull();
+    // A Claude session Switchboard did not hold, such as one an earlier server ran in the background, has none, ended or not.
+    expect(noConsole(held({ codeMode: false, state: 'ended', provider: 'claude', nativeSessionId: 'n1' }))).toBe(NOT_HELD);
+    expect(noConsole(held({ codeMode: false, state: 'idle', provider: 'claude', nativeSessionId: 'n1' }))).toBe(NOT_HELD);
 
     // A Codex app-server session with a thread has its console: the view starts its Codex terminal.
     t.sessions.set('s1', held({ provider: 'codex', codeMode: false, execution: 'app-server', nativeSessionId: 'thread-1' } as Partial<Session>));

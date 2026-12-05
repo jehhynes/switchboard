@@ -50,7 +50,7 @@ function itemsOf(store: Store, key: string): WorkItem[] {
 }
 
 function session(id: string, workItemId: number, state: 'running' | 'ended'): Session {
-  return { id, workItemId, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/w', state, stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: state === 'ended' ? 0 : null, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false };
+  return { id, workItemId, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/w', state, stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: state === 'ended' ? 0 : null, released: false, releasing: false, question: null, reports: [], retiredIds: [] };
 }
 
 describe('applyPoll (PRD R7, R10, R85)', () => {

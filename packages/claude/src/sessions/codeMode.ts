@@ -47,9 +47,9 @@ const REMOVED =
 
 /**
  * The environment of a Code Mode session's process, from the server's: Code Mode on, the direct API, the launch, the work item's artifact folder
- * (`CLAUDE_ARTIFACTS_DIR`), `TERM` for the holder's xterm, and an absolute `sessions.claudePath`'s folder first on PATH. `CLAUDE_CONFIG_DIR` passes through as for background
- * sessions. A held session without Code Mode (`codeMode` false) gets neither Code Mode nor the direct API and keeps the credential variables, so
- * it runs as the operator's own `claude` does (PRD R81).
+ * (`CLAUDE_ARTIFACTS_DIR`), `TERM` for the holder's xterm, and an absolute `sessions.claudePath`'s folder first on PATH. `CLAUDE_CONFIG_DIR`
+ * passes through. A held session without Code Mode (`codeMode` false) gets neither Code Mode nor the direct API and keeps the credential
+ * variables, so it runs as the operator's own `claude` does (mechanics M148).
  */
 export function codeModeEnvironment(base: NodeJS.ProcessEnv, launchId: string, claudePath: string, artifacts: string, codeMode = true): Record<string, string> {
   const env: Record<string, string> = {};
@@ -136,18 +136,9 @@ export function codeModeStartArgs(
 /**
  * A promptless resume, which reads as idle until the operator types (mechanics M68). Claude resends the start's system prompt until a
  * compaction, which renders it again from this process's flags (mechanics M30), so the resume appends `codeModePrompt`; the contract hook
- * restores the contract after a compaction. A registered session's start had no contract in its system prompt, so `held.contract` puts it
- * first, and `held.codeMode` false resumes one that ran without Code Mode (PRD R81).
+ * restores the contract after a compaction. `codeMode` false resumes one that ran without Code Mode (mechanics M148).
  */
-export function codeModeResumeArgs(
-  nativeSessionId: string,
-  permissionMode: PermissionMode,
-  model: string | null,
-  artifacts: string,
-  held: { codeMode?: boolean; contract?: string } = {},
-): string[] {
-  const prompt = codeModePrompt(artifacts);
-
+export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, model: string | null, artifacts: string, codeMode = true): string[] {
   return [
     '--resume',
     nativeSessionId,
@@ -155,131 +146,10 @@ export function codeModeResumeArgs(
     permissionMode,
     ...(model === null ? [] : ['--model', model]),
     '--append-system-prompt',
-    held.contract === undefined ? prompt : `${held.contract}\n\n${prompt}`,
+    codeModePrompt(artifacts),
     '--settings',
-    codeModeSettings(held.codeMode ?? true),
+    codeModeSettings(codeMode),
   ];
-}
-
-/** How a registered session last ran, from its transcript (mechanics M117); null fields were not recorded. */
-export interface TranscriptLaunch {
-  codeMode: boolean;
-  permissionMode: PermissionMode | null;
-  model: string | null;
-}
-
-/**
- * Reads a transcript's text from its end: Code Mode from the last `repl-mode` line, which only a Code Mode session writes, the mode of the last
- * `permission-mode` line or user line that has one, with Claude's older `default` read as `manual`, and the last assistant line's model, skipping Claude's own
- * `<synthetic>` notes (mechanics M117).
- */
-export function transcriptLaunch(text: string): TranscriptLaunch {
-  const lines = text.split('\n');
-  let codeMode: boolean | null = null;
-  let permissionMode: PermissionMode | null | undefined;
-  let model: string | null | undefined;
-
-  for (let index = lines.length - 1; index >= 0 && (codeMode === null || permissionMode === undefined || model === undefined); index--) {
-    const line = lines[index]!;
-    const kind =
-      /^\{"type":"(repl-mode|permission-mode)"/.exec(line)?.[1] ??
-      (permissionMode === undefined && line.includes('"type":"user"') && line.includes('"permissionMode"') ? 'user' : null) ??
-      (model === undefined && line.includes('"type":"assistant"') ? 'assistant' : null);
-
-    if (kind === null) {
-      continue;
-    }
-
-    let entry: Record<string, unknown>;
-
-    try {
-      entry = JSON.parse(line) as Record<string, unknown>;
-    } catch {
-      continue;
-    }
-
-    if (kind === 'repl-mode' && codeMode === null && typeof entry['replMode'] === 'boolean') {
-      codeMode = entry['replMode'];
-    } else if ((kind === 'permission-mode' || (kind === 'user' && entry['type'] === 'user')) && permissionMode === undefined && typeof entry['permissionMode'] === 'string') {
-      const mode = entry['permissionMode'] === 'default' ? 'manual' : entry['permissionMode'];
-
-      permissionMode = (PERMISSION_MODES as readonly string[]).includes(mode) ? (mode as PermissionMode) : null;
-    } else if (kind === 'assistant' && entry['type'] === 'assistant') {
-      const named = (entry['message'] as { model?: unknown } | undefined)?.model;
-
-      if (typeof named === 'string' && named !== '' && named !== '<synthetic>') {
-        model = named;
-      }
-    }
-  }
-
-  return { codeMode: codeMode ?? false, permissionMode: permissionMode ?? null, model: model ?? null };
-}
-
-/**
- * How much of a transcript's end `readTranscriptLaunch` reads. A Code Mode session writes a `repl-mode` line with each mode line, thousands in a
- * long transcript (mechanics M117), and a transcript can grow to hundreds of megabytes, which read whole would hold up the server.
- */
-export const LAUNCH_TAIL_BYTES = 8 * 1024 * 1024;
-
-/** The start of the lines a Code Mode session writes, and of one that says it is on (mechanics M117). */
-const REPL_MODE = Buffer.from('{"type":"repl-mode"');
-const REPL_MODE_ON = Buffer.from('{"type":"repl-mode","replMode":true');
-
-/** Whether a file's first `end` bytes hold `bytes`, read from the end in chunks. */
-function holdsBefore(fd: number, end: number, bytes: Buffer): boolean {
-  const chunk = Buffer.alloc(LAUNCH_TAIL_BYTES + bytes.length);
-
-  for (let to = end; to > 0; ) {
-    const from = Math.max(0, to - LAUNCH_TAIL_BYTES);
-    // Each chunk overlaps the one after it, so a match across their boundary is found.
-    const length = Math.min(to + bytes.length, end) - from;
-
-    readSync(fd, chunk, 0, length, from);
-
-    if (chunk.subarray(0, length).includes(bytes)) {
-      return true;
-    }
-
-    to = from;
-  }
-
-  return false;
-}
-
-/** `transcriptLaunch` of the end of the transcript at `path`, with Code Mode also from any earlier line, or null when it cannot be read. */
-export function readTranscriptLaunch(path: string, tailBytes = LAUNCH_TAIL_BYTES): TranscriptLaunch | null {
-  let fd: number;
-
-  try {
-    fd = openSync(path, 'r');
-  } catch {
-    return null;
-  }
-
-  try {
-    const size = fstatSync(fd).size;
-    const length = Math.min(size, tailBytes);
-    const buffer = Buffer.alloc(length);
-
-    readSync(fd, buffer, 0, length, size - length);
-
-    // A line the tail cuts does not parse, and is passed over.
-    const launch = transcriptLaunch(buffer.toString('utf8'));
-
-    // A turn can write more than the tail after the last mode line: with none in the tail, the rest is searched for a Code Mode line as bytes,
-    // without parsing it.
-    if (!buffer.includes(REPL_MODE) && size > length) {
-      // Up to the tail's start and a little into it, for a line the tail cuts.
-      launch.codeMode = holdsBefore(fd, Math.min(size, size - length + REPL_MODE_ON.length), REPL_MODE_ON);
-    }
-
-    return launch;
-  } catch {
-    return null;
-  } finally {
-    closeSync(fd);
-  }
 }
 
 /**
@@ -501,8 +371,8 @@ export class CodeModeRunner implements SessionRunner {
   /**
    * Resumes an ended session in the holder with a new launch; the session keeps the mode, model and permission mode it started with. A session
    * started with no prompt that ended before its first message has no transcript, which `claude --resume` refuses, so with `fresh`, its contract
-   * and name, it starts again under its session ID with no prompt (mechanics M87). A registered session's `contract` goes first in the appended
-   * prompt, and one that ran without Code Mode (`withoutCodeMode`) resumes without it (PRD R81). A spawn whose answer was lost resumes
+   * and name, it starts again under its session ID with no prompt (mechanics M87). One that ran without Code Mode (`withoutCodeMode`) resumes
+   * without it (mechanics M148). A spawn whose answer was lost resumes
    * `unconfirmed`, since the process may run; the next roster read finds it or ends the session.
    */
   async resumeHeld(
@@ -512,7 +382,6 @@ export class CodeModeRunner implements SessionRunner {
     label: string,
     launch?: string,
     fresh?: { contract: string; name: string },
-    contract?: string,
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
     if (session.nativeSessionId === null) {
       return { error: 'The session never started, so it cannot be resumed.' };
@@ -524,7 +393,7 @@ export class CodeModeRunner implements SessionRunner {
     const codeMode = session.withoutCodeMode !== true;
     const args = again
       ? codeModeStartArgs({ permissionMode, name: fresh.name, model, contract: fresh.contract, prompt: '', cwd: session.cwd, workItemId: session.workItemId }, session.nativeSessionId, codeMode)
-      : codeModeResumeArgs(session.nativeSessionId, permissionMode, model, artifacts, { codeMode, ...(contract === undefined ? {} : { contract }) });
+      : codeModeResumeArgs(session.nativeSessionId, permissionMode, model, artifacts, codeMode);
     const spawned = await this.spawn(this.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, launchId, artifacts, codeMode);
 
     if ('error' in spawned) {
@@ -663,14 +532,14 @@ export class CodeModeRunner implements SessionRunner {
 
   /**
    * Liveness from the holder's list, state from markers of the current launch; a session the holder no longer holds live has ended. A launch's
-   * SessionStart with source clear, fork or resume under another session ID is the held process changing its ID (mechanics M73), reported as a
-   * fork. A Code Mode session started waiting on a prompt is checked for Code Mode when its first marker arrives.
+   * SessionStart with source clear, fork or resume under another session ID is the held process changing its ID (mechanics M73), reported as an
+   * identity change. A Code Mode session started waiting on a prompt is checked for Code Mode when its first marker arrives.
    */
-  async observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; forks: IdentityChange[]; gone?: true; idle: string[]; idleSince?: Record<string, number> } | { error: string }> {
+  async observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; identities: IdentityChange[]; gone?: true; idle: string[]; idleSince?: Record<string, number> } | { error: string }> {
     const found = await this.deps.holder(false);
 
     if ('gone' in found) {
-      return { sessions: [], forks: [], gone: true, idle: [] };
+      return { sessions: [], identities: [], gone: true, idle: [] };
     }
 
     if ('error' in found) {
@@ -687,7 +556,7 @@ export class CodeModeRunner implements SessionRunner {
 
     const markers = this.markerMap();
     const observed: ObservedSession[] = [];
-    const forks: IdentityChange[] = [];
+    const identities: IdentityChange[] = [];
     const idle: string[] = [];
     const idleSinces: Record<string, number> = {};
     const now = this.deps.now();
@@ -719,7 +588,7 @@ export class CodeModeRunner implements SessionRunner {
       const moved = candidates.length === 0 ? undefined : await this.confirmed(candidates, entry);
 
       if (moved !== undefined) {
-        forks.push({ sessionId: session.id, nativeSessionId: moved.sessionId, shortId: moved.sessionId.slice(0, 8), ...(heldState(moved, session.promptless === true) ?? { state: 'running', detail: null }), held: true });
+        identities.push({ sessionId: session.id, nativeSessionId: moved.sessionId, shortId: moved.sessionId.slice(0, 8), ...(heldState(moved, session.promptless === true) ?? { state: 'running', detail: null }) });
       }
 
       if (marker !== undefined && session.stateDetail === START_PROMPT && session.withoutCodeMode !== true) {
@@ -728,7 +597,7 @@ export class CodeModeRunner implements SessionRunner {
 
         // A failed read is no evidence either way; the next observation looks again.
         if (screen === null) {
-          observed.push({ sessionId: session.id, state: session.state === 'starting' || session.state === 'ended' ? 'waiting' : session.state, detail: session.stateDetail, interactive: false, ...tree });
+          observed.push({ sessionId: session.id, state: session.state === 'starting' || session.state === 'ended' ? 'waiting' : session.state, detail: session.stateDetail, ...tree });
           continue;
         }
 
@@ -742,10 +611,10 @@ export class CodeModeRunner implements SessionRunner {
 
       const state = marker === undefined ? null : heldState(marker, session.promptless === true);
 
-      observed.push({ sessionId: session.id, ...(state ?? { state: session.state === 'starting' || session.state === 'ended' ? 'running' : session.state, detail: session.stateDetail }), interactive: false, ...tree });
+      observed.push({ sessionId: session.id, ...(state ?? { state: session.state === 'starting' || session.state === 'ended' ? 'running' : session.state, detail: session.stateDetail }), ...tree });
     }
 
-    return { sessions: observed, forks, idle, idleSince: idleSinces };
+    return { sessions: observed, identities, idle, idleSince: idleSinces };
   }
 
   /**
@@ -765,14 +634,6 @@ export class CodeModeRunner implements SessionRunner {
     return candidates.find((candidate) => held.has(candidate.sessionId));
   }
 
-  /** The session whose held process, or a nested run of it, wrote the native session's marker under its launch, or null. */
-  heldBy(nativeSessionId: string, sessions: Session[]): Session | null {
-    // Read whatever the hooks setting, since a held session can change its ID before hooks are turned off.
-    const launch = readMarkers(this.deps.switchboardFolder).get(nativeSessionId)?.launch;
-
-    return launch == null ? null : (sessions.find((session) => session.codeMode === true && session.launchId === launch) ?? null);
-  }
-
   markers(sessions: Session[]): Map<string, MarkerReading> {
     const readings = new Map<string, MarkerReading>();
     const markers = this.markerMap();
@@ -781,7 +642,7 @@ export class CodeModeRunner implements SessionRunner {
       const marker = ownMarker(markers, session);
 
       if (marker !== undefined) {
-        readings.set(marker.sessionId, { at: marker.at ?? 0, cwd: marker.cwd ?? null, observed: heldState(marker, session.promptless === true), recheck: false, ...(marker.event === 'SessionStart' && marker.source === 'compact' ? { compacted: true as const } : {}) });
+        readings.set(marker.sessionId, { at: marker.at ?? 0, observed: heldState(marker, session.promptless === true), ...(marker.event === 'SessionStart' && marker.source === 'compact' ? { compacted: true as const } : {}) });
       }
     }
 

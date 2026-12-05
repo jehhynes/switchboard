@@ -5,7 +5,7 @@ import { answers } from './answers.js';
 import { switchboardFolderOf } from './paths.js';
 
 /** A script Switchboard installs as a hook: one of its files directly in a Switchboard folder, which is always named `.switchboard`. */
-const SCRIPT = /^(.*\/\.switchboard)\/(?:hook|codex-hook|contract)\.mjs$/;
+const SCRIPT = /^(.*\/\.switchboard)\/(?:hook|contract)\.mjs$/;
 
 /** The Switchboard folder a hook script belongs to, with forward slashes, or null for any other path. */
 export function scriptFolder(path: string): string | null {

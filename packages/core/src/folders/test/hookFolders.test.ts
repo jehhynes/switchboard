@@ -7,7 +7,7 @@ import { serverRunning, lockAddress, scriptFolder, stoppedFolders } from '../hoo
 
 describe('scriptFolder', () => {
   it('reads the Switchboard folder of each script Switchboard installs, with either slash', () => {
-    expect(scriptFolder('C:/Temp/sb-live-folder-a/.switchboard/codex-hook.mjs')).toBe('C:/Temp/sb-live-folder-a/.switchboard');
+    expect(scriptFolder('C:/Temp/sb-live-folder-a/.switchboard/hook.mjs')).toBe('C:/Temp/sb-live-folder-a/.switchboard');
     expect(scriptFolder('C:\\Users\\me\\.switchboard\\hook.mjs')).toBe('C:/Users/me/.switchboard');
     expect(scriptFolder('/folder/me/.switchboard/contract.mjs')).toBe('/folder/me/.switchboard');
   });

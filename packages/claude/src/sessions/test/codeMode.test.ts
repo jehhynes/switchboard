@@ -19,10 +19,7 @@ import {
   codeModeSettings,
   codeModeStartArgs,
   makeArtifactsDir,
-  LAUNCH_TAIL_BYTES,
-  readTranscriptLaunch,
   showsStartPrompt,
-  transcriptLaunch,
 } from '../codeMode.js';
 import type { CodeModeRunnerDeps } from '../codeMode.js';
 import { conversationRules } from '../conversationRules.js';
@@ -82,7 +79,7 @@ describe('Code Mode command', () => {
     });
   });
 
-  it('builds a held session without Code Mode with neither Code Mode nor the direct API, even when the server has them, and keeps the credentials (PRD R81)', () => {
+  it('builds a held session without Code Mode with neither Code Mode nor the direct API, even when the server has them, and keeps the credentials (PRD R93)', () => {
     const env = codeModeEnvironment({ PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'http://127.0.0.1:8318', ANTHROPIC_API_KEY: 'key', NO_COLOR: '1' }, LAUNCH, 'claude', ARTIFACTS, false);
 
     expect(env).toEqual({ PATH: 'C:/bin', ANTHROPIC_BASE_URL: 'http://127.0.0.1:8318', ANTHROPIC_API_KEY: 'key', TERM: 'xterm-256color', SWITCHBOARD_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: ARTIFACTS });
@@ -220,9 +217,8 @@ describe('Code Mode command', () => {
     expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--settings', SETTINGS]);
   });
 
-  it("resumes a registered session with its contract first in the appended prompt, and without Code Mode's settings when it ran without it (PRD R81)", () => {
-    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, { contract: 'Report with …' })).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', `Report with …\n\n${PROMPT}`, '--settings', SETTINGS]);
-    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, { codeMode: false, contract: 'Report with …' }).at(-1)).toBe('{"viewMode":"focus","tui":"default"}');
+  it("resumes a session that ran without Code Mode without Code Mode's settings", () => {
+    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, false)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--settings', '{"viewMode":"focus","tui":"default"}']);
   });
 
 });
@@ -338,7 +334,7 @@ function session(overrides: Partial<Session> = {}): Session {
   return {
     id: 'sb-1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: NATIVE, shortId: NATIVE.slice(0, 8), cwd: 'D:/work', state: 'running', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], external: false, codeMode: true, launchId: LAUNCH, ...overrides,
+    retiredIds: [], codeMode: true, launchId: LAUNCH, ...overrides,
   };
 }
 
@@ -601,7 +597,7 @@ describe('CodeModeRunner.observe', () => {
     holder.entries = [entry('sb-1'), entry('sb-2', true)];
     marker(NATIVE, { event: 'Stop', launch: LAUNCH });
 
-    expect(await runner().observe([session(), session({ id: 'sb-2' }), session({ id: 'sb-3' })])).toEqual({ sessions: [{ sessionId: 'sb-1', state: 'idle', detail: null, interactive: false }], forks: [], idle: [], idleSince: { 'sb-1': 1_000 } });
+    expect(await runner().observe([session(), session({ id: 'sb-2' }), session({ id: 'sb-3' })])).toEqual({ sessions: [{ sessionId: 'sb-1', state: 'idle', detail: null }], identities: [], idle: [], idleSince: { 'sb-1': 1_000 } });
   });
 
   it('keeps the last state when no marker of the launch exists, and reads a promptless resume as idle (mechanics M68)', async () => {
@@ -628,7 +624,7 @@ describe('CodeModeRunner.observe', () => {
     marker(NATIVE, { event: 'PostToolBatch', launch: LAUNCH });
     marker('resumed-elsewhere', { event: 'SessionStart', source: 'resume', launch: LAUNCH, startSource: 'resume' });
 
-    expect(await runner().observe([session()])).toMatchObject({ forks: [] });
+    expect(await runner().observe([session()])).toMatchObject({ identities: [] });
   });
 
   it('keeps a session waiting on its start prompt when its screen cannot be read', async () => {
@@ -643,14 +639,14 @@ describe('CodeModeRunner.observe', () => {
     holder.entries = [entry('sb-1')];
     marker('nested', { event: 'Stop', launch: LAUNCH, startSource: null });
 
-    expect(await runner().observe([session()])).toMatchObject({ forks: [] });
+    expect(await runner().observe([session()])).toMatchObject({ identities: [] });
 
     marker('cleared-id', { event: 'UserPromptSubmit', launch: LAUNCH, startSource: 'clear' });
     // Not followed until the roster lists the held process with the new ID.
-    expect(await runner().observe([session()])).toMatchObject({ forks: [] });
+    expect(await runner().observe([session()])).toMatchObject({ identities: [] });
 
     roster = [{ sessionId: 'cleared-id', pid: 100 }];
-    expect((await runner().observe([session()]) as { forks: unknown[] }).forks).toEqual([{ sessionId: 'sb-1', nativeSessionId: 'cleared-id', shortId: 'cleared-', state: 'running', detail: null, held: true }]);
+    expect((await runner().observe([session()]) as { identities: unknown[] }).identities).toEqual([{ sessionId: 'sb-1', nativeSessionId: 'cleared-id', shortId: 'cleared-', state: 'running', detail: null }]);
   });
 
   it('follows the ID the roster lists for the held process when a nested resumed run left a marker too', async () => {
@@ -659,7 +655,7 @@ describe('CodeModeRunner.observe', () => {
     marker('cleared-id', { event: 'SessionStart', source: 'clear', launch: LAUNCH, startSource: 'clear' });
     roster = [{ sessionId: 'nested-resumed' }, { sessionId: 'cleared-id', pid: 100 }];
 
-    expect((await runner().observe([session()]) as { forks: Array<{ nativeSessionId: string }> }).forks.map((fork) => fork.nativeSessionId)).toEqual(['cleared-id']);
+    expect((await runner().observe([session()]) as { identities: Array<{ nativeSessionId: string }> }).identities.map((change) => change.nativeSessionId)).toEqual(['cleared-id']);
   });
 
   it('fails and ends a session that started on a prompt when its first marker comes without Code Mode', async () => {
@@ -685,7 +681,7 @@ describe('CodeModeRunner.observe', () => {
 
   it('reports a gone holder and a failed read apart', async () => {
     lookup = { gone: true };
-    expect(await runner().observe([session()])).toEqual({ sessions: [], forks: [], gone: true, idle: [] });
+    expect(await runner().observe([session()])).toEqual({ sessions: [], identities: [], gone: true, idle: [] });
 
     lookup = { error: 'The terminal holder did not answer.' };
     expect(await runner().observe([session()])).toEqual({ error: 'The terminal holder did not answer.' });
@@ -776,17 +772,6 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: [] });
   });
 
-  it('finds the held session whose launch wrote a marker of another session ID, as after /clear (PRD R81)', () => {
-    marker('cleared-uuid', { event: 'SessionStart', source: 'clear', launch: LAUNCH });
-    marker('own-uuid', { event: 'Stop' });
-
-    expect(runner().heldBy('cleared-uuid', [session({ id: 'sb-0', codeMode: false, launchId: null }), session()])?.id).toBe('sb-1');
-    expect(runner().heldBy('own-uuid', [session()])).toBeNull();
-    expect(runner().heldBy('unknown', [session()])).toBeNull();
-    hooks = false;
-    expect(runner().heldBy('cleared-uuid', [session()])?.id).toBe('sb-1');
-  });
-
   it('reads the terminals attached to a held session and its last input, none for an exited one or a gone holder, and fails a failed read', async () => {
     holder.entries = [{ ...entry('sb-1'), clients: 2 }, { ...entry('sb-2', true), clients: 1 }];
 
@@ -804,11 +789,11 @@ describe('CodeModeRunner.observe', () => {
     marker(NATIVE, { event: 'PermissionRequest', toolName: 'Bash', launch: LAUNCH, at: 42 });
     marker('other', { event: 'Stop', launch: 'x' });
 
-    expect([...runner().markers([session()])]).toEqual([[NATIVE, { at: 42, cwd: null, observed: { state: 'waiting', detail: PERMISSION_PROMPT }, recheck: false }]]);
+    expect([...runner().markers([session()])]).toEqual([[NATIVE, { at: 42, observed: { state: 'waiting', detail: PERMISSION_PROMPT } }]]);
     expect(runner().markers([session({ launchId: 'other' })]).size).toBe(0);
 
     marker(NATIVE, { event: 'SessionStart', source: 'compact', launch: LAUNCH, at: 43 });
-    expect(runner().markers([session()]).get(NATIVE)).toEqual({ at: 43, cwd: null, observed: null, recheck: false, compacted: true });
+    expect(runner().markers([session()]).get(NATIVE)).toEqual({ at: 43, observed: null, compacted: true });
 
     hooks = false;
     expect(runner().markers([session()]).size).toBe(0);
@@ -856,16 +841,16 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     expect(runner().markers([session({ promptless: true })]).get(NATIVE)?.observed).toEqual({ state: 'idle', detail: null });
   });
 
-  it('resumes a registered session without Code Mode with its contract, and one that ran in Code Mode with Code Mode (PRD R81)', async () => {
+  it('resumes a session that ran without Code Mode without it, and one that ran in Code Mode with Code Mode', async () => {
     const artifacts = join('D:/work', '.wip', 'artifacts', 'w1');
 
-    expect(await runner({ environment: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' } }).resumeHeld(session({ withoutCodeMode: true }), 'auto', null, 'label', 'l1', undefined, 'Report with …')).toEqual({ launchId: 'l1' });
-    expect(holder.spawned[0]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts, { codeMode: false, contract: 'Report with …' }));
+    expect(await runner({ environment: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' } }).resumeHeld(session({ withoutCodeMode: true }), 'auto', null, 'label', 'l1')).toEqual({ launchId: 'l1' });
+    expect(holder.spawned[0]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts, false));
     expect(holder.spawned[0]!.env).not.toHaveProperty('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE');
     expect(holder.spawned[0]!.env).not.toHaveProperty('ANTHROPIC_BASE_URL');
 
-    expect(await runner().resumeHeld(session({ withoutCodeMode: false }), 'auto', null, 'label', 'l2', undefined, 'Report with …')).toEqual({ launchId: 'l2' });
-    expect(holder.spawned[1]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts, { contract: 'Report with …' }));
+    expect(await runner().resumeHeld(session({ withoutCodeMode: false }), 'auto', null, 'label', 'l2')).toEqual({ launchId: 'l2' });
+    expect(holder.spawned[1]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts));
     expect(holder.spawned[1]!.env).toMatchObject({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'https://api.anthropic.com' });
   });
 
@@ -1111,60 +1096,5 @@ describe('CodeModeRunner attach support (PRD R95)', () => {
 
   it('fails a leftover stop when the process table cannot be read', async () => {
     expect(await runner({ processes: async () => ({ error: 'Access is denied.' }) }).stop({ sessionId: 'sb-1', shortId: null, lastTree: TREE }, 'operator')).toEqual({ error: 'The process table could not be read: Access is denied.' });
-  });
-});
-
-describe('transcriptLaunch (mechanics M117)', () => {
-  const line = (entry: Record<string, unknown>) => JSON.stringify(entry);
-  const user = (permissionMode: string) => line({ parentUuid: null, type: 'user', message: { role: 'user', content: 'hi' }, permissionMode, sessionId: NATIVE });
-  const assistant = (model: string) => line({ parentUuid: 'u', type: 'assistant', message: { model, role: 'assistant', content: [] }, sessionId: NATIVE });
-
-  it('reads Code Mode from the last repl-mode line, and the last permission mode and model', () => {
-    const text = [
-      line({ type: 'mode', mode: 'normal', sessionId: NATIVE }),
-      line({ type: 'repl-mode', replMode: true, sessionId: NATIVE }),
-      line({ type: 'permission-mode', permissionMode: 'plan', sessionId: NATIVE }),
-      user('plan'),
-      assistant('claude-opus-5-5'),
-      line({ type: 'permission-mode', permissionMode: 'auto', sessionId: NATIVE }),
-      assistant('<synthetic>'),
-      '',
-    ].join('\n');
-
-    expect(transcriptLaunch(text)).toEqual({ codeMode: true, permissionMode: 'auto', model: 'claude-opus-5-5' });
-  });
-
-  it("reads a VS Code panel session, which writes no repl-mode or permission-mode line, from its user lines, with Claude's older default as manual", () => {
-    expect(transcriptLaunch([user('bypassPermissions'), assistant('claude-sonnet-5'), user('default'), assistant('claude-haiku-5-5')].join('\n'))).toEqual({ codeMode: false, permissionMode: 'manual', model: 'claude-haiku-5-5' });
-  });
-
-  it('records nothing it cannot read: an unknown mode, malformed lines and an empty transcript', () => {
-    expect(transcriptLaunch([user('somethingNew'), '{"type":"repl-mode",', assistant('<synthetic>')].join('\n'))).toEqual({ codeMode: false, permissionMode: null, model: null });
-    expect(transcriptLaunch('')).toEqual({ codeMode: false, permissionMode: null, model: null });
-  });
-
-  it('reads a transcript file, and none that is missing', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'switchboard-transcript-'));
-
-    try {
-      writeFileSync(join(dir, 't.jsonl'), line({ type: 'repl-mode', replMode: true, sessionId: NATIVE }));
-      expect(readTranscriptLaunch(join(dir, 't.jsonl'))).toEqual({ codeMode: true, permissionMode: null, model: null });
-      expect(readTranscriptLaunch(join(dir, 'missing.jsonl'))).toBeNull();
-      // Only the end is read for the mode and the model: a line before it, here the only one with the model, and one it cuts are not.
-      const tail = `${line({ type: 'repl-mode', replMode: true, sessionId: NATIVE })}\n${line({ type: 'permission-mode', permissionMode: 'plan', sessionId: NATIVE })}`;
-      writeFileSync(join(dir, 't.jsonl'), `${line({ type: 'assistant', message: { model: 'claude-opus-5-5', content: [] } })}\n${tail}`);
-      expect(readTranscriptLaunch(join(dir, 't.jsonl'), tail.length + 1)).toEqual({ codeMode: true, permissionMode: 'plan', model: null });
-      // Code Mode is found before the end, however far, as a turn can write more than the end after its last mode line.
-      expect(readTranscriptLaunch(join(dir, 't.jsonl'), tail.length - 5)).toEqual({ codeMode: true, permissionMode: 'plan', model: null });
-      writeFileSync(join(dir, 't.jsonl'), `${line({ type: 'repl-mode', replMode: true, sessionId: NATIVE })}\n${'x'.repeat(LAUNCH_TAIL_BYTES + 10)}\n${tail.split('\n')[1]}`);
-      expect(readTranscriptLaunch(join(dir, 't.jsonl'))).toEqual({ codeMode: true, permissionMode: 'plan', model: null });
-      writeFileSync(join(dir, 't.jsonl'), `${line({ type: 'mode', mode: 'normal' })}\n${'x'.repeat(LAUNCH_TAIL_BYTES + 10)}\n${tail.split('\n')[1]}`);
-      expect(readTranscriptLaunch(join(dir, 't.jsonl'))).toEqual({ codeMode: false, permissionMode: 'plan', model: null });
-      // A mode line in the tail decides, over an earlier one.
-      writeFileSync(join(dir, 't.jsonl'), `${line({ type: 'repl-mode', replMode: true, sessionId: NATIVE })}\n${'x'.repeat(LAUNCH_TAIL_BYTES + 10)}\n${line({ type: 'repl-mode', replMode: false, sessionId: NATIVE })}`);
-      expect(readTranscriptLaunch(join(dir, 't.jsonl'))).toMatchObject({ codeMode: false });
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });

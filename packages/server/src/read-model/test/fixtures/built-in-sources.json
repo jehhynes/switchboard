@@ -52,7 +52,7 @@
       "ref": "#3",
       "sourceId": null,
       "adhocKey": null,
-      "repoRoot": "D:/git/app"
+      "repoRoot": "D:/scratch"
     },
     {
       "id": 7,
@@ -68,15 +68,6 @@
       "source": "adhoc",
       "sourceKey": "5",
       "ref": "#5",
-      "sourceId": null,
-      "adhocKey": null,
-      "repoRoot": "D:/scratch"
-    },
-    {
-      "id": 9,
-      "source": "adhoc",
-      "sourceKey": "6",
-      "ref": "#6",
       "sourceId": null,
       "adhocKey": null,
       "repoRoot": "D:/git/app"
@@ -96,20 +87,16 @@
   ],
   "windows": [
     {
-      "workItemId": 10,
-      "window": null
-    },
-    {
       "workItemId": 9,
       "window": null
     },
     {
       "workItemId": 8,
-      "window": "adhoc-4-scratch-fc84c9"
+      "window": null
     },
     {
       "workItemId": 7,
-      "window": null
+      "window": "adhoc-3-scratch-fc84c9"
     },
     {
       "workItemId": 6,
@@ -134,20 +121,16 @@
   ],
   "prompts": [
     {
-      "workItemId": 10,
+      "workItemId": 9,
       "taskPrompt": "Update the changelog"
     },
     {
-      "workItemId": 9,
+      "workItemId": 8,
       "taskPrompt": "Tidy the docs"
     },
     {
-      "workItemId": 8,
-      "taskPrompt": "Explain the badge"
-    },
-    {
       "workItemId": 7,
-      "taskPrompt": null
+      "taskPrompt": "Explain the badge"
     },
     {
       "workItemId": 6,
@@ -706,8 +689,8 @@
               "stage": false
             },
             {
-              "key": "25:t",
-              "at": 1791475740000,
+              "key": "24:t",
+              "at": 1791475680000,
               "category": "ticket",
               "icon": "issues",
               "text": "Runs every day at 13:00",
@@ -737,7 +720,7 @@
       "playbook": "ops:review",
       "facts": [
         "Yours since 12:04 PM",
-        "1 work item, 1 session, 6m"
+        "1 work item, 1 session, 5m"
       ],
       "links": [],
       "reconstructed": false,
@@ -751,7 +734,7 @@
           "tone": null,
           "facts": [
             "Created 12:04 PM",
-            "1 session, 6m"
+            "1 session, 5m"
           ],
           "prompt": null,
           "entries": [
@@ -810,8 +793,8 @@
               "stage": false
             },
             {
-              "key": "24:t",
-              "at": 1791475740000,
+              "key": "23:t",
+              "at": 1791475680000,
               "category": "ticket",
               "icon": "issues",
               "text": "The schedule was removed from settings.json",
@@ -832,16 +815,16 @@
       ]
     },
     {
-      "key": "app 3",
-      "title": "Prepare fix",
+      "key": "scratch 3",
+      "title": "Explain the badge",
       "url": "",
-      "repo": "app",
+      "repo": "scratch",
       "status": "Running",
       "tone": null,
       "playbook": null,
       "facts": [
         "Yours since 12:05 PM",
-        "1 work item, 1 session, 5m"
+        "1 work item, 1 session, 4m"
       ],
       "links": [],
       "reconstructed": false,
@@ -850,104 +833,18 @@
         {
           "key": "w7",
           "workItemId": 7,
-          "title": "Registered session",
-          "status": "Running",
-          "tone": null,
-          "facts": [
-            "Created 12:05 PM",
-            "1 session, 5m"
-          ],
-          "prompt": null,
-          "entries": [
-            {
-              "key": "20:7",
-              "at": 1791475500000,
-              "category": "you",
-              "icon": "plug",
-              "text": "You registered the session",
-              "lines": [
-                "Work item created: Running",
-                "Task session starting in D:/git/app"
-              ],
-              "detail": null,
-              "shortId": "rrr00000",
-              "links": [],
-              "tone": "accent",
-              "reconstructed": false,
-              "refused": null,
-              "stateChange": false,
-              "stateId": null,
-              "body": null,
-              "stage": false
-            }
-          ]
-        },
-        {
-          "key": "ticket",
-          "workItemId": null,
-          "title": "Ticket",
-          "status": "",
-          "tone": null,
-          "facts": [
-            "Assignment, pool, snoozes and worktree"
-          ],
-          "prompt": null,
-          "entries": [
-            {
-              "key": "20:t",
-              "at": 1791475500000,
-              "category": "you",
-              "icon": "plug",
-              "text": "You registered the session",
-              "lines": [
-                "Switchboard first saw the ticket, assigned to you"
-              ],
-              "detail": null,
-              "shortId": null,
-              "links": [],
-              "tone": "accent",
-              "reconstructed": false,
-              "refused": null,
-              "stateChange": false,
-              "stateId": null,
-              "body": null,
-              "stage": false
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "key": "scratch 4",
-      "title": "Explain the badge",
-      "url": "",
-      "repo": "scratch",
-      "status": "Running",
-      "tone": null,
-      "playbook": null,
-      "facts": [
-        "Yours since 12:06 PM",
-        "1 work item, 1 session, 4m"
-      ],
-      "links": [],
-      "reconstructed": false,
-      "recordedSince": null,
-      "sections": [
-        {
-          "key": "w8",
-          "workItemId": 8,
           "title": "Session",
           "status": "Running",
           "tone": null,
           "facts": [
-            "Created 12:06 PM",
+            "Created 12:05 PM",
             "1 session, 4m"
           ],
           "prompt": "Explain the badge",
           "entries": [
             {
-              "key": "21:8",
-              "at": 1791475560000,
+              "key": "20:7",
+              "at": 1791475500000,
               "category": "session",
               "icon": "terminal",
               "text": "Work item created: Running",
@@ -980,8 +877,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "21:t",
-              "at": 1791475560000,
+              "key": "20:t",
+              "at": 1791475500000,
               "category": "ticket",
               "icon": "issues",
               "text": "Switchboard first saw the ticket, assigned to you",
@@ -1002,7 +899,7 @@
       ]
     },
     {
-      "key": "scratch 5",
+      "key": "scratch 4",
       "title": "Tidy the docs",
       "url": "",
       "repo": "scratch",
@@ -1010,7 +907,7 @@
       "tone": "accent",
       "playbook": null,
       "facts": [
-        "Yours since 12:07 PM",
+        "Yours since 12:06 PM",
         "Waited on you 3m",
         "1 work item, 0 sessions"
       ],
@@ -1019,20 +916,20 @@
       "recordedSince": null,
       "sections": [
         {
-          "key": "w9",
-          "workItemId": 9,
+          "key": "w8",
+          "workItemId": 8,
           "title": "Ad-hoc prompt",
           "status": "Unstarted",
           "tone": "accent",
           "facts": [
-            "Created 12:07 PM",
+            "Created 12:06 PM",
             "Waited on you 3m (logged)"
           ],
           "prompt": "Tidy the docs",
           "entries": [
             {
-              "key": "22:9",
-              "at": 1791475620000,
+              "key": "21:8",
+              "at": 1791475560000,
               "category": "you",
               "icon": "add",
               "text": "You created a new session",
@@ -1064,8 +961,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "22:t",
-              "at": 1791475620000,
+              "key": "21:t",
+              "at": 1791475560000,
               "category": "you",
               "icon": "add",
               "text": "You created a new session",
@@ -1088,7 +985,7 @@
       ]
     },
     {
-      "key": "app 6",
+      "key": "app 5",
       "title": "Update the changelog",
       "url": "",
       "repo": "app",
@@ -1096,7 +993,7 @@
       "tone": null,
       "playbook": null,
       "facts": [
-        "Yours since 12:08 PM",
+        "Yours since 12:07 PM",
         "1 work item, 0 sessions"
       ],
       "links": [],
@@ -1104,19 +1001,19 @@
       "recordedSince": null,
       "sections": [
         {
-          "key": "w10",
-          "workItemId": 10,
+          "key": "w9",
+          "workItemId": 9,
           "title": "Ad-hoc prompt",
           "status": "Queued",
           "tone": null,
           "facts": [
-            "Created 12:08 PM"
+            "Created 12:07 PM"
           ],
           "prompt": "Update the changelog",
           "entries": [
             {
-              "key": "23:10",
-              "at": 1791475680000,
+              "key": "22:9",
+              "at": 1791475620000,
               "category": "you",
               "icon": "add",
               "text": "You created a new session",
@@ -1148,8 +1045,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "23:t",
-              "at": 1791475680000,
+              "key": "22:t",
+              "at": 1791475620000,
               "category": "you",
               "icon": "add",
               "text": "You created a new session",

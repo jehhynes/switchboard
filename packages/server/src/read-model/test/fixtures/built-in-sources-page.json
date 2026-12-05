@@ -127,7 +127,7 @@
           "title": "Review the week",
           "priority": null,
           "time": {
-            "text": "6m",
+            "text": "5m",
             "title": "Started working 2026-10-08 16:04 UTC"
           },
           "ticket": "schedule review",
@@ -219,102 +219,13 @@
         {
           "workItemId": 7,
           "ticketId": null,
-          "title": "Prepare fix",
-          "priority": null,
-          "time": {
-            "text": "5m",
-            "title": "Started working 2026-10-08 16:05 UTC"
-          },
-          "ticket": "app 3",
-          "sourceKind": "adhoc",
-          "url": "",
-          "playbook": "registered",
-          "links": [],
-          "returned": 0,
-          "comment": null,
-          "mark": {
-            "kind": "running",
-            "glyph": "",
-            "title": "Working"
-          },
-          "details": [
-            {
-              "text": "Working",
-              "title": null,
-              "tone": null
-            }
-          ],
-          "stripe": null,
-          "dim": false,
-          "actions": [
-            {
-              "id": "mark-done",
-              "label": "Mark done",
-              "action": "mark-done",
-              "icon": "pass",
-              "group": "state",
-              "confirm": null,
-              "input": null
-            },
-            {
-              "id": "snooze",
-              "label": "Snooze…",
-              "action": "snooze",
-              "icon": "clockface",
-              "group": "state",
-              "confirm": null,
-              "input": null
-            },
-            {
-              "id": "comment",
-              "label": "Add comment…",
-              "action": "comment",
-              "icon": "comment",
-              "group": "notes",
-              "confirm": null,
-              "input": {
-                "question": "Add comment",
-                "detail": "Shown on the work item only; it is not sent to the ticket.",
-                "action": "Add",
-                "text": null,
-                "choice": null
-              }
-            },
-            {
-              "id": "delete",
-              "label": "Delete",
-              "action": "delete",
-              "icon": "trash",
-              "group": "asking",
-              "confirm": {
-                "question": "Delete app 3?",
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
-                "action": "Delete"
-              },
-              "input": null
-            }
-          ],
-          "main": null,
-          "pastes": [],
-          "opens": [],
-          "search": "Prepare fix · app 3 · registered · In progress",
-          "band": null,
-          "questions": 0,
-          "history": {
-            "ticketId": 6,
-            "key": "adhoc 3"
-          }
-        },
-        {
-          "workItemId": 8,
-          "ticketId": null,
           "title": "Explain the badge",
           "priority": null,
           "time": {
             "text": "4m",
-            "title": "Started working 2026-10-08 16:06 UTC"
+            "title": "Started working 2026-10-08 16:05 UTC"
           },
-          "ticket": "scratch 4",
+          "ticket": "scratch 3",
           "sourceKind": "adhoc",
           "url": "",
           "playbook": "session",
@@ -376,7 +287,7 @@
               "icon": "trash",
               "group": "asking",
               "confirm": {
-                "question": "Delete scratch 4?",
+                "question": "Delete scratch 3?",
                 "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
                 "action": "Delete"
               },
@@ -391,12 +302,12 @@
               "icon": "vscode"
             }
           ],
-          "search": "Explain the badge · scratch 4 · session · In progress",
+          "search": "Explain the badge · scratch 3 · session · In progress",
           "band": null,
           "questions": 0,
           "history": {
-            "ticketId": 7,
-            "key": "adhoc 4"
+            "ticketId": 6,
+            "key": "adhoc 3"
           }
         }
       ]
@@ -516,7 +427,7 @@
           "title": "Remove finished worktrees",
           "priority": null,
           "time": {
-            "text": "8m",
+            "text": "7m",
             "title": "Yours since 2026-10-08 16:02 UTC"
           },
           "ticket": "schedule cleanup",
@@ -534,7 +445,7 @@
           },
           "details": [
             {
-              "text": "Waits to start · 4 of 2 sessions running",
+              "text": "Waits to start · 3 of 2 sessions running",
               "title": "Switchboard starts at most 2 sessions at once (Settings › Sessions); this one starts when fewer are running.",
               "tone": null
             },
@@ -606,15 +517,15 @@
           }
         },
         {
-          "workItemId": 9,
+          "workItemId": 8,
           "ticketId": null,
           "title": "Tidy the docs",
           "priority": null,
           "time": {
             "text": "3m",
-            "title": "Yours since 2026-10-08 16:07 UTC"
+            "title": "Yours since 2026-10-08 16:06 UTC"
           },
-          "ticket": "scratch 5",
+          "ticket": "scratch 4",
           "sourceKind": "adhoc",
           "url": "",
           "playbook": "ad-hoc",
@@ -690,7 +601,7 @@
               "icon": "trash",
               "group": "asking",
               "confirm": {
-                "question": "Delete scratch 5?",
+                "question": "Delete scratch 4?",
                 "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
                 "action": "Delete"
               },
@@ -700,24 +611,24 @@
           "main": "Start with prompt…",
           "pastes": [],
           "opens": [],
-          "search": "Tidy the docs · scratch 5 · ad-hoc · Unstarted",
+          "search": "Tidy the docs · scratch 4 · ad-hoc · Unstarted",
           "band": null,
           "questions": 0,
           "history": {
-            "ticketId": 8,
-            "key": "adhoc 5"
+            "ticketId": 7,
+            "key": "adhoc 4"
           }
         },
         {
-          "workItemId": 10,
+          "workItemId": 9,
           "ticketId": null,
           "title": "Update the changelog",
           "priority": null,
           "time": {
             "text": "2m",
-            "title": "Yours since 2026-10-08 16:08 UTC"
+            "title": "Yours since 2026-10-08 16:07 UTC"
           },
-          "ticket": "app 6",
+          "ticket": "app 5",
           "sourceKind": "adhoc",
           "url": "",
           "playbook": "ad-hoc",
@@ -731,7 +642,7 @@
           },
           "details": [
             {
-              "text": "Waits to start · 4 of 2 sessions running",
+              "text": "Waits to start · 3 of 2 sessions running",
               "title": "Switchboard starts at most 2 sessions at once (Settings › Sessions); this one starts when fewer are running.",
               "tone": null
             }
@@ -779,7 +690,7 @@
               "icon": "trash",
               "group": "asking",
               "confirm": {
-                "question": "Delete app 6?",
+                "question": "Delete app 5?",
                 "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
                 "action": "Delete"
               },
@@ -789,12 +700,12 @@
           "main": null,
           "pastes": [],
           "opens": [],
-          "search": "Update the changelog · app 6 · ad-hoc · Unstarted",
+          "search": "Update the changelog · app 5 · ad-hoc · Unstarted",
           "band": null,
           "questions": 0,
           "history": {
-            "ticketId": 9,
-            "key": "adhoc 6"
+            "ticketId": 8,
+            "key": "adhoc 5"
           }
         }
       ]

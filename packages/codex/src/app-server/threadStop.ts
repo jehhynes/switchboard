@@ -1,7 +1,5 @@
 import type { FlowEvent, Session, SessionRunner, StopAction, StopFailure } from '@switchboard/core';
-
-/** Codex's stop data for an app-server thread; a session without it ran as `codex exec` under an earlier server. */
-export const THREAD = 'thread';
+import { isThread } from '../view.js';
 
 /** The ports stopping and releasing Codex sessions use. */
 export interface CodexStopPorts {
@@ -17,8 +15,6 @@ export interface CodexStopPorts {
   };
   /** The app-server runner, which interrupts and leaves threads. */
   thread: Pick<SessionRunner, 'stop'>;
-  /** The runner of `codex exec` runs, which an earlier server started. */
-  exec: Pick<SessionRunner, 'stop'>;
   /** The sessions' Console terminals in the holder. */
   consoles: {
     end(sessionId: string): Promise<void>;
@@ -39,16 +35,17 @@ export interface CodexStopPorts {
 
 /**
  * Stops and releases Codex sessions (PRD R39, R40, R107, R120): an app-server thread as the one end a resume waits for, with its Console terminal,
- * and a thread idle past the limit; a `codex exec` run an earlier server started has nothing left to stop.
+ * and a thread idle past the limit.
  */
 export class CodexStop {
   constructor(private readonly ports: CodexStopPorts) {}
 
   stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void> {
-    const target = { sessionId: action.sessionId, shortId: action.shortId };
+    const session = this.ports.session(action.sessionId);
 
-    if (action.data !== THREAD) {
-      return this.ports.exec.stop(target, action.reason).then(settle);
+    // A session an earlier server ran with codex exec has no process left, and its ID must not reach the daemon.
+    if (session !== null && !isThread(session)) {
+      return settle(null);
     }
 
     // A resume of the thread waits for every stop of it until its result reaches the flow.

@@ -7,6 +7,6 @@ export function storeOwners(store: Store, workItems: readonly number[], sessions
   while (store.work.insertWorkItem({ ticketId: ticket.id, status: 'running', createdAt: 1 } as never).id < Math.max(...workItems));
 
   for (const [id, workItemId] of Object.entries(sessions)) {
-    store.sessions.insertSession({ id, workItemId, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/acme', state: 'running', stateAt: 1, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 1, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false });
+    store.sessions.insertSession({ id, workItemId, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/acme', state: 'running', stateAt: 1, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 1, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] });
   }
 }

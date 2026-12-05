@@ -6,7 +6,7 @@ import type { SessionRunner } from '../runner.js';
 function session(id: string, state: Session['state'] = 'running'): Session {
   return {
     id, workItemId: 1, kind: 'task', provider: 'acme', nativeSessionId: `native-${id}`, shortId: id, cwd: 'D:/git/widgets', state, stateAt: 0, stateDetail: null,
-    outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false,
+    outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [],
   };
 }
 
@@ -25,7 +25,7 @@ function repeated() {
 describe('observeRunners', () => {
   it("joins its runners' reads, each over its own sessions, and reads none for a runner with no session", async () => {
     const log = repeated();
-    const first = reading({ sessions: [{ sessionId: 'a', state: 'idle', detail: null }], forks: [{ sessionId: 'a', nativeSessionId: 'n2', shortId: 'n2', state: 'running', detail: null, held: true }], idle: ['a'], idleSince: { a: 5 } });
+    const first = reading({ sessions: [{ sessionId: 'a', state: 'idle', detail: null }], identities: [{ sessionId: 'a', nativeSessionId: 'n2', shortId: 'n2', state: 'running', detail: null }], idle: ['a'], idleSince: { a: 5 } });
     const second = reading({ sessions: [{ sessionId: 'b', state: 'running', detail: null }], unobserved: ['c'] });
     const unused = reading({ sessions: [] });
 
@@ -40,7 +40,7 @@ describe('observeRunners', () => {
 
     expect(read).toEqual({
       sessions: [{ sessionId: 'a', state: 'idle', detail: null }, { sessionId: 'b', state: 'running', detail: null }],
-      forks: [{ sessionId: 'a', nativeSessionId: 'n2', shortId: 'n2', state: 'running', detail: null, held: true }],
+      identities: [{ sessionId: 'a', nativeSessionId: 'n2', shortId: 'n2', state: 'running', detail: null }],
       lost: [],
       idle: ['a'],
       idleSince: { a: 5 },
@@ -70,6 +70,6 @@ describe('observeRunners', () => {
   it("ends the live sessions of a read that finds the terminal holder gone, and leaves its ended ones as they are", async () => {
     const read = await observeRunners([{ name: 'Widget', runner: reading({ sessions: [], gone: true }), sessions: [session('a'), session('b', 'ended'), session('c', 'idle')] }], repeated());
 
-    expect(read).toEqual({ sessions: [], forks: [], lost: ['a', 'c'], idle: [], idleSince: {}, unobserved: ['a', 'b', 'c'] });
+    expect(read).toEqual({ sessions: [], identities: [], lost: ['a', 'c'], idle: [], idleSince: {}, unobserved: ['a', 'b', 'c'] });
   });
 });

@@ -111,7 +111,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
   }
 
   function resume(h: Harness, session: string): void {
-    h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null, interactive: true }] });
+    h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null }] });
   }
 
   it('runs in Ready for review with the approval pending and Approve refused, then waits for approval again when the turn ends', () => {
@@ -593,7 +593,7 @@ describe('approvals on a database migrated from before approvals were records (P
       const before = new Harness({ playbooks: questions(), store: open() });
       const waiting = awaiting(before, '1', ['1']);
       const pendingApproval = awaiting(before, '2', ['1', '2']);
-      before.act({ type: 'roster', sessions: [{ sessionId: pendingApproval.session, state: 'running', detail: null, interactive: true }] });
+      before.act({ type: 'roster', sessions: [{ sessionId: pendingApproval.session, state: 'running', detail: null }] });
       const kept = awaiting(before, '3', ['1', '2', '3']);
       before.act({ type: 'mark-done', workItemId: kept.item });
       const items = [waiting.item, pendingApproval.item, kept.item];
@@ -732,7 +732,7 @@ describe('approvals on a database migrated from an earlier approval state (PRD R
         const approved = awaiting(before, '4');
         const kept = awaiting(before, '5');
         const run = before.started(only(before.act({ type: 'approve', workItemId: started.item }), 'start-session'));
-        before.act({ type: 'roster', sessions: [{ sessionId: run, state: 'running', detail: null }, { sessionId: pendingApproval.session, state: 'running', detail: null, interactive: true }] });
+        before.act({ type: 'roster', sessions: [{ sessionId: run, state: 'running', detail: null }, { sessionId: pendingApproval.session, state: 'running', detail: null }] });
         expect(before.act({ type: 'approve', workItemId: approved.item })).toEqual([]);
         before.act({ type: 'mark-done', workItemId: kept.item });
         const items = [waiting.item, started.item, pendingApproval.item, approved.item, kept.item];
@@ -825,7 +825,7 @@ describe('approvals on a database migrated from an earlier approval state (PRD R
       const waiting = awaiting(before, '1');
       const pendingApproval = awaiting(before, '2');
       const kept = awaiting(before, '3');
-      before.act({ type: 'roster', sessions: [{ sessionId: pendingApproval.session, state: 'running', detail: null, interactive: true }] });
+      before.act({ type: 'roster', sessions: [{ sessionId: pendingApproval.session, state: 'running', detail: null }] });
       before.act({ type: 'mark-done', workItemId: kept.item });
       before.store.close();
 

@@ -7,8 +7,8 @@ import type { Provider } from '../settings/settings.js';
 import { adhocIdentity, builtInSource } from '../sources/builtInSources.js';
 
 /**
- * The ad-hoc source's work: a typed prompt, a standalone session, a registered session, and a ticket report that moves an ad-hoc work item
- * to a source's ticket (PRD R6, R81, R83, R122). Each transition takes the records it declares and the event, and returns a refusal or the
+ * The ad-hoc source's work: a typed prompt, a standalone session, and a ticket report that moves an ad-hoc work item to a source's ticket
+ * (PRD R6, R83, R122). Each transition takes the records it declares and the event, and returns a refusal or the
  * changes the caller writes in the event's transaction (target-architecture.md § 4.2).
  */
 
@@ -19,14 +19,12 @@ export const NEW_SESSION_TITLE = 'New session';
 export type PromptEvent = { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; provider?: Provider; model?: string | null };
 /** A standalone session (PRD R122), empty or with `prompt` as its first message. */
 export type NewSessionEvent = { type: 'new-session'; repoRoot: string; provider?: Provider; model?: string | null; prompt?: string };
-/** A live session the operator started outside Switchboard, as its provider found it (PRD R81). */
-export type RegisterEvent = { type: 'register'; provider: Provider; nativeSessionId: string; shortId: string; cwd: string; title: string };
 /**
  * A ticket report: the session's ad-hoc work item continues as the work item of the source's ticket the server read, with `playbook` when
  * the report names one (PRD R83).
  */
 export type TicketEvent = { type: 'ticket'; sessionId: string; source: string; sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; playbook: string | null };
-export type AdhocEvent = PromptEvent | NewSessionEvent | RegisterEvent | TicketEvent;
+export type AdhocEvent = PromptEvent | NewSessionEvent | TicketEvent;
 
 /** The prompt's first non-empty line, which titles an ad-hoc ticket. */
 export function firstLine(prompt: string): string {
@@ -67,7 +65,7 @@ export interface AdhocInsert {
 
 /**
  * An ad-hoc ticket under `key` and its work item: queued when the operator chose Start automatically, otherwise unstarted, and running for a
- * session that starts or runs now (PRD R6, R68, R81, R122).
+ * session that starts or runs now (PRD R6, R68, R122).
  */
 export function adhocInsert(key: string, adhoc: NewAdhoc, now: number): AdhocInsert {
   const { prompt, title, repoRoot, parentId, status, provider, interactive = false } = adhoc;
@@ -156,71 +154,11 @@ export function newSession({ key, providerRefusal }: AdhocRecords, event: NewSes
   return { changes: { insert, set: { ...modelSet(event.model), ...(title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) } } };
 }
 
-export interface RegisterRecords {
-  key: string;
-  /** The ticket of the session Switchboard already has under this native ID, current or retired by a fork, or null. */
-  known: Pick<Ticket, 'source' | 'sourceKey'> | null;
-  /** The reports an ad-hoc task session's contract offers in the provider whose session registers. */
-  reports: string[];
-}
-
-/** The registered session, without the ID the write chooses and the work item it inserts. */
-export type RegisteredSession = Omit<Session, 'id' | 'workItemId'>;
-
-export interface RegisterChanges {
-  insert: AdhocInsert;
-  session: RegisteredSession;
-}
-
-/**
- * PRD R81: a live session the operator started outside Switchboard becomes a running ad-hoc work item in its own directory. The session
- * counts as released, because its process is the operator's, and stays external until it ends.
- */
-export function register({ key, known, reports }: RegisterRecords, event: RegisterEvent, now: number): Outcome<RegisterChanges, CommandFact> {
-  const title = event.title.trim();
-
-  if (title === '') {
-    return { refused: 'The title is empty.' };
-  }
-
-  if (known !== null) {
-    return { refused: `This session is already in Switchboard as ${known.source} ${known.sourceKey}.` };
-  }
-
-  const insert = adhocInsert(key, { prompt: null, title, repoRoot: event.cwd, parentId: null, status: 'running' }, now);
-  const session: RegisteredSession = {
-    kind: 'task',
-    provider: event.provider,
-    nativeSessionId: event.nativeSessionId,
-    shortId: event.shortId,
-    cwd: event.cwd,
-    state: 'running',
-    stateAt: now,
-    turnAt: now,
-    stateDetail: null,
-    outcome: null,
-    outcomeDetail: null,
-    startedAt: now,
-    endedAt: null,
-    released: true,
-    releasing: false,
-    question: null,
-    reports,
-    retiredIds: [],
-    external: true,
-    codeMode: false,
-    launchId: null,
-    registered: true,
-  };
-
-  return { changes: { insert, session }, fact: { type: 'registered' } };
-}
-
 /** The playbook a ticket report names, as its check reads it. */
 export type ReportedPlaybook = Pick<Playbook, 'name' | 'kind'>;
 
 export interface MoveRecords {
-  session: Pick<Session, 'id' | 'external'>;
+  session: Pick<Session, 'id'>;
   item: Pick<WorkItem, 'id' | 'status'>;
   ticket: Pick<Ticket, 'id' | 'source' | 'sourceKey' | 'repoRoot'>;
   /** The session is its work item's latest. */
@@ -229,11 +167,6 @@ export interface MoveRecords {
   playbook: ReportedPlaybook | null;
   /** The target source's playbook namespace, empty for none. */
   namespace: string;
-  /**
-   * The reports a registered session's contract offers under the named playbook, or null for a session Switchboard started, whose contract
-   * is in its system prompt.
-   */
-  playbookReports: string[] | null;
   /** The target ticket when Switchboard already has it, and whether it holds nothing: no work item, handled assignment, worktree, link or pool triage. */
   existing: { id: number; bare: boolean } | null;
 }
@@ -245,22 +178,20 @@ export interface MoveChanges {
   /** The ad-hoc key the ticket held, which the event's detail names (PRD R83). */
   adhocKey: string;
   playbook: { workItemId: number; playbook: string } | null;
-  reports: { sessionId: string; reports: string[] } | null;
 }
 
 /**
  * PRD R83: the ad-hoc ticket of the session's work item becomes the source's ticket in place, so its work item, sessions, worktree, links and
  * History stay with it. It is stored out of the assigned state, so the poll that first lists it in scope finds the open work item and creates
- * none (PRD R7). A ticket a poll stored with nothing on it gives way. A registered session takes the playbook's reports at once, because its
- * contract is only in its conversation; a session Switchboard started keeps the contract in its system prompt, and its later sessions get the
- * playbook's. A retry after a lost reply changes nothing. `records` is null when the session is unknown.
+ * none (PRD R7). A ticket a poll stored with nothing on it gives way. The session keeps the contract in its system prompt, and its work item's
+ * later sessions get the playbook's. A retry after a lost reply changes nothing. `records` is null when the session is unknown.
  */
 export function moveToTicket(records: MoveRecords | null, event: TicketEvent): Outcome<MoveChanges | null, AssignmentFact> {
   if (records === null) {
     return { refused: `Unknown session ${event.sessionId}.` };
   }
 
-  const { session, item, ticket, playbook, namespace } = records;
+  const { item, ticket, playbook, namespace } = records;
   const reported = { type: 'ticket-reported', source: event.source, sourceKey: event.sourceKey, playbook: event.playbook } as const;
 
   if (ticket.source === event.source && ticket.sourceKey === event.sourceKey) {
@@ -268,7 +199,7 @@ export function moveToTicket(records: MoveRecords | null, event: TicketEvent): O
   }
 
   if (builtInSource(ticket.source)?.movesToTicket !== true) {
-    return { refused: 'Only an ad-hoc or registered work item can move to a ticket.' };
+    return { refused: 'Only an ad-hoc work item can move to a ticket.' };
   }
 
   if (item.status === 'done') {
@@ -295,7 +226,6 @@ export function moveToTicket(records: MoveRecords | null, event: TicketEvent): O
       ticket: { id: ticket.id, patch },
       adhocKey: ticket.sourceKey,
       playbook: event.playbook === null ? null : { workItemId: item.id, playbook: event.playbook },
-      reports: session.external && records.playbookReports !== null ? { sessionId: session.id, reports: records.playbookReports } : null,
     },
     fact: { ...reported, from: { sourceKey: ticket.sourceKey, repoRoot: ticket.repoRoot } },
   };

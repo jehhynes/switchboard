@@ -2,16 +2,15 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFi
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { ExternalSessionRunner, LEGACY_ENDED, MARKER_MS, MARKER_WATCH_RETRY_MS, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
+import { MARKER_MS, MARKER_WATCH_RETRY_MS, conversationRules, markerState, projectSlug, readMarkers } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
-import { LEGACY_CODEX_ENDED, RetiredExecRunner } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
-import type { ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
+import type { ContextResult, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
@@ -21,7 +20,7 @@ import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SES
 import type { RuntimeDeps } from '../runtime.js';
 import { doneSince } from '../read-model/rows.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
-import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, fakeRunner, FakeCodex, writeMarker, claudeRunner, readMarkersOf } from './runtimeFixtures.js';
+import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, fakeRunner, FakeCodex, writeMarker, readMarkersOf } from './runtimeFixtures.js';
 import { appServerRunner, busyWith, until } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { WORK_ACTIONS } from './workActions.js';
@@ -434,12 +433,30 @@ describe('Runtime', () => {
     runtime.stop();
   });
 
-  it('ends at startup the active sessions an earlier server ran in Claude background sessions or codex exec, stopping a Claude one that still runs (PRD R93, R107)', async () => {
-    // The runners list only what still runs, as Claude's roster and the codex exec runs do.
-    const running: SessionRunner['observe'] = async (sessions) => ({ sessions: sessions.filter((session) => session.state !== 'ended').map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) });
-    const claude = fakeRunner({ observe: running });
-    const codex = fakeRunner({ observe: running });
-    const { store, runtime, activity } = setup(config(), () => T0, { claude, codex });
+  it('starts work that waits for a free slot at startup, though no source polls and no session runs (PRD R43)', async () => {
+    const codeMode = fakeRunner();
+    const { store, runtime, activity } = setup(config({ concurrency: 1 }), () => T0, { codeMode });
+
+    runtime.send({ type: 'adhoc', prompt: 'First', repoRoot: 'D:/git/widgets', start: true });
+    runtime.send({ type: 'adhoc', prompt: 'Second', repoRoot: 'D:/git/widgets', start: true });
+    await activity.settled();
+    expect(codeMode.starts).toEqual(['s1']);
+    expect(store.work.workItem(2)).toMatchObject({ status: 'queued' });
+    // A database a stopped server left: its session ended while no server ran, which no event told the flow.
+    store.sessions.updateSession('s1', { state: 'ended', endedAt: T0, released: true });
+
+    await runtime.startup();
+    await activity.settled();
+
+    expect(codeMode.starts).toEqual(['s1', 's2']);
+    expect(store.work.workItem(2)).toMatchObject({ status: 'running' });
+    runtime.stop();
+  });
+
+  it('reads at startup no session an earlier server ran with claude --bg or codex exec, so the roster read ends each, and leaves held sessions running (PRD R93, R107)', async () => {
+    const codeMode = fakeRunner();
+    const codexAppServer = fakeRunner();
+    const { store, runtime, activity } = setup(config({ concurrency: 3 }), () => T0, { codeMode, codexAppServer });
 
     runtime.send({ type: 'adhoc', prompt: 'Claude work', repoRoot: 'D:/git/widgets', start: true, provider: 'claude' });
     runtime.send({ type: 'adhoc', prompt: 'Codex work', repoRoot: 'D:/git/widgets', start: true, provider: 'codex' });
@@ -452,14 +469,16 @@ describe('Runtime', () => {
     await runtime.startup();
     await activity.settled();
 
-    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: LEGACY_ENDED });
-    expect(store.sessions.session('s2')).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: LEGACY_CODEX_ENDED });
-    expect(store.sessions.session('s3')?.state).not.toBe('ended');
-    expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: LEGACY_ENDED });
-    expect(store.work.workItem(2)).toMatchObject({ status: 'blocked', error: LEGACY_CODEX_ENDED });
-    // Only the Claude one may still run and change files; a codex exec run ends with its turn.
-    expect(claude.stops).toEqual(['s1']);
-    expect(codex.stops).toEqual([]);
+    expect(store.sessions.session('s1')?.state).toBe('ended');
+    expect(store.sessions.session('s2')?.state).toBe('ended');
+    expect(store.sessions.session('s3')?.state).toBe('running');
+    // Nothing runs them, so nothing is stopped.
+    expect([...codeMode.stops, ...codexAppServer.stops]).toEqual([]);
+    // Their work items block as for any session that ended without its report.
+    expect([1, 2].map((id) => store.work.workItem(id))).toMatchObject([
+      { status: 'blocked', error: 'The session ended without reporting done.' },
+      { status: 'blocked', error: 'The session ended without reporting done.' },
+    ]);
     runtime.stop();
   });
 
@@ -587,26 +606,6 @@ describe('Runtime', () => {
     expect(runtime.hasActiveSessions()).toBe(false);
   });
 
-  it('reads the activity folder once for every runner in a marker read', () => {
-    const dir = join(home, '.switchboard', 'activity');
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'a.json'), JSON.stringify({ sessionId: 'a', event: 'Stop' }));
-    const seen: string[][] = [];
-    const reading = (write: boolean): SessionRunner['markers'] => () => {
-      seen.push([...readMarkers(join(home, '.switchboard')).keys()]);
-      // A marker written after the first runner's read is left to the next marker read.
-      if (write) writeFileSync(join(dir, 'b.json'), JSON.stringify({ sessionId: 'b', event: 'Stop' }));
-      return new Map();
-    };
-    const { runtime } = setup(config({ installHooks: true }), () => T0, { claude: { ...appServerRunner(), markers: reading(true) }, codeMode: { ...appServerRunner(), markers: reading(false) } });
-
-    readMarkersOf(runtime);
-    expect(seen).toEqual([['a'], ['a']]);
-
-    readMarkersOf(runtime);
-    expect(seen.slice(2).map((keys) => keys.sort())).toEqual([['a', 'b'], ['a', 'b']]);
-  });
-
   it('deletes week-old markers of sessions the store does not hold at start, and logs how many', async () => {
     const { store, source, runtime, activity, logs } = setup(config({ installHooks: true }));
     source.result = { tickets: [issue('8')] };
@@ -710,62 +709,6 @@ describe('Runtime', () => {
     }
   }, MARKER_MS + MARKER_WATCH_RETRY_MS * 4 + 2_000);
 
-  it('reads the roster when a session that ended writes a marker, so a session resumed outside the holder returns to Working at once', async () => {
-    let now = T0;
-    // Claude's roster (`claude agents --json`), which the runner of sessions Switchboard does not hold reads.
-    let roster: RosterEntry[] = [];
-    let rosterReads = 0;
-    const claude = new ExternalSessionRunner({
-      claudePath: () => 'claude',
-      exec: async (_file, args) => {
-        if (args[0] !== 'agents') throw new Error(`unexpected call claude ${args.join(' ')}`);
-        rosterReads += 1;
-        return ok(JSON.stringify(roster));
-      },
-      now: () => now,
-      switchboardFolder: join(home, '.switchboard'),
-      claudeSettings: join(home, '.claude', 'settings.json'),
-      hooks: () => true,
-      nodePath: () => 'node',
-    });
-    const { store, source, runtime, activity } = setup(config({ installHooks: true }), () => now, { claude });
-    source.result = { tickets: [issue('8')] };
-    await runtime.sources.poll('github');
-    await activity.settled();
-    // A session Switchboard does not hold, which Claude's roster follows, as an earlier server's Claude background session (PRD R93).
-    store.sessions.updateSession('s1', { codeMode: false, launchId: null, released: true });
-    const native = store.sessions.session('s1')!.nativeSessionId!;
-
-    const dir = join(home, '.switchboard', 'activity');
-    // A process Switchboard does not hold has no launch, so its hook writes none.
-    writeFileSync(join(dir, `${native}.json`), JSON.stringify({ sessionId: native, event: 'Stop', backgroundTasks: 0, at: T0 }));
-    await runtime.readRoster();
-    await activity.settled();
-    expect(store.sessions.session('s1')?.state).toBe('ended');
-    expect(store.work.workItem(1)?.status).toBe('blocked');
-
-    // Each marker reads the roster once, so a marker left by a process that is gone reads it once only.
-    const reads = () => rosterReads;
-    const before = reads();
-    readMarkersOf(runtime);
-    await vi.waitFor(() => expect(reads()).toBe(before + 1));
-    await activity.settled();
-    readMarkersOf(runtime);
-    // Nothing to wait for: a window of 20 ms shows no second read.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    await activity.settled();
-    expect(reads()).toBe(before + 1);
-    expect(store.sessions.session('s1')?.state).toBe('ended');
-
-    // The marker time is the hook's clock, so a resume counts even when it is earlier than the server's end time.
-    now = T0 + 60_000;
-    roster = [{ sessionId: native, pid: 200, kind: 'interactive', cwd: 'D:/w', status: 'busy' }];
-    writeFileSync(join(dir, `${native}.json`), JSON.stringify({ sessionId: native, event: 'UserPromptSubmit', at: T0 - 1 }));
-    readMarkersOf(runtime);
-    await vi.waitFor(() => expect(store.work.workItem(1)?.status).toBe('running'));
-    expect(store.sessions.session('s1')?.state).toBe('running');
-  });
-
   it('takes in the hook markers after worktree discovery, so a marker written during it is not overwritten', async () => {
     const cfg = config({ installHooks: true });
     cfg.settings.sources['github']!.setupPrompt = '/init-worktree {{ticket.sourceKey}}';
@@ -792,37 +735,6 @@ describe('Runtime', () => {
     gate.resolve();
     await read;
     await activity.settled();
-    expect(store.sessions.session('s1')).toMatchObject({ state: 'running', released: false, releasing: false, question: null });
-    runtime.stop();
-  });
-
-  it('leaves a marker reading that needs the roster read to it, without changing the session', async () => {
-    const real = claudeRunner();
-    const roster = deferred();
-    let reads = 0;
-    const runner: SessionRunner = Object.assign(Object.create(real) as SessionRunner, {
-      start: async () => ({ shortId: 'abc', nativeSessionId: 'native-1' }),
-      // The hook's marker, read as one whose process may have ended.
-      markers: (sessions: Session[]) => new Map([...real.markers(sessions)].map(([id, reading]) => [id, { ...reading, recheck: true }])),
-      observe: async (sessions: Session[]) => {
-        reads += 1;
-        await roster.promise;
-        return { sessions: sessions.map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) };
-      },
-    });
-    const { runtime, activity, store } = setup(config(), () => T0, { codeMode: runner });
-
-    runtime.send({ type: 'adhoc', prompt: 'test', repoRoot: 'D:/git/widgets', start: true });
-    await activity.settled();
-    writeMarker({ nativeSessionId: 'native-1' }, { event: 'Stop', at: 1, backgroundTasks: 0 });
-    readMarkersOf(runtime);
-    await new Promise((done) => setImmediate(done));
-
-    expect(reads).toBe(1);
-    expect(store.sessions.session('s1')).toMatchObject({ state: 'running', released: false, releasing: false, question: null });
-
-    roster.resolve();
-    await runtime.readRoster();
     expect(store.sessions.session('s1')).toMatchObject({ state: 'running', released: false, releasing: false, question: null });
     runtime.stop();
   });

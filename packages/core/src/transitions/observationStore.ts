@@ -4,7 +4,7 @@ import type { ApprovalState, LimitReading, Session, WorkItem } from '../model.js
 import type { StatusPatch } from './domain.js';
 import { adoptIdentity, holdingOf, idleRelease, LIMIT_GAVE_UP, LIMIT_SKIPPED, limitAttempted, limitFound, listedSession, observeState, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from './observation.js';
 import type { FlowView, ObservationEvent, ObservedSession, SessionChanges, SessionHolding, SessionStep, StateRecords } from './observation.js';
-import { legacyEnded, sessionStarted, startFailed, startPending } from './sessionStart.js';
+import { sessionStarted, startFailed, startPending } from './sessionStart.js';
 import type { StartEvent } from './sessionStart.js';
 import type { ObservedFact, SessionObservation } from './sessionHistory.js';
 import { givesUp, waitsOnLimit } from './limit.js';
@@ -131,11 +131,11 @@ function applyRoster(store: ObservationStore, context: ObservationContext, write
 
   for (const change of event.identities ?? []) {
     const session = store.sessions.session(change.sessionId);
-    const adopted = adoptIdentity(session, session !== null && store.sessions.sessionsFor(session.workItemId).at(-1)?.id === session.id, change);
+    const adopted = adoptIdentity(session, change);
 
     if (adopted !== null) {
       apply(adopted);
-      listed.set(change.sessionId, { sessionId: change.sessionId, state: change.state, detail: change.detail, interactive: !change.held });
+      listed.set(change.sessionId, { sessionId: change.sessionId, state: change.state, detail: change.detail });
     }
   }
 
@@ -217,19 +217,8 @@ export function applyObservation(store: ObservationStore, context: ObservationCo
   return { fact: null };
 }
 
-/** Applies a session's start as its provider reported it, or the end of sessions an earlier server ran; refuses one for a session the store does not hold. */
+/** Applies a session's start as its provider reported it; refuses one for a session the store does not hold. */
 export function applyStart(store: ObservationStore, context: ObservationContext, writes: SessionWrites, event: StartEvent, now: number): { refused: string } | { fact: null } {
-  if (event.type === 'end-legacy') {
-    for (const end of event.sessions) {
-      const session = store.sessions.session(end.sessionId);
-      const item = session === null ? null : latest(store, session);
-
-      write(store, writes, session === null ? [] : legacyEnded(session, item, item === null ? null : store.work.approval(item.id), end, now));
-    }
-
-    return { fact: null };
-  }
-
   const session = store.sessions.session(event.sessionId);
 
   if (session === null) {

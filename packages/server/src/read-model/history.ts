@@ -114,7 +114,7 @@ export const STATUS_WORDS: Record<WorkItemStatus, string> = {
   done: 'Done',
 };
 
-/** An ad-hoc work item's section title, by how it was made. */
+/** An ad-hoc work item's section title, by how it was made; only an earlier server registered sessions. */
 const ADHOC_SECTIONS: Record<ReturnType<typeof adhocLabel>, string> = { 'ad-hoc': 'Ad-hoc prompt', task: 'Follow-up task', registered: 'Registered session', session: 'Session' };
 
 /** Statuses that wait for the operator. */
@@ -352,16 +352,16 @@ export interface HistoryProviders {
 }
 
 /**
- * What a click on a session opens: the session in its provider, unless it runs in its background process, lives in the operator's window it was
- * registered from (PRD R81), or has no native ID yet; then null. A session the server attaches to opens in its attach terminal in every state, by
- * its Switchboard session ID (PRD R81, R93, R95).
+ * What a click on a session opens: the session in its provider, unless it still runs unreleased, its provider cannot resume it, or it has no
+ * native ID yet; then null. A session the server attaches to opens in its attach terminal in every state, by its Switchboard session ID (PRD R93,
+ * R95).
  */
 export function sessionOpen(session: Session, shown: ProviderSessionView): EntryLink['open'] | null {
   if (shown.terminal === 'attach') {
     return { type: 'open', sessionId: session.id, cwd: session.cwd, provider: session.provider, ...shown.terminalFields, session: session.id, workItemId: session.workItemId };
   }
 
-  if (session.state !== 'starting' && session.state !== 'ended' && session.shortId !== null && (!session.released || session.releasing || session.external === true)) {
+  if (session.state !== 'starting' && session.state !== 'ended' && session.shortId !== null && (!session.released || session.releasing)) {
     return null;
   }
 
@@ -379,8 +379,8 @@ class Builder {
   readonly sessions = new Map<string, Session>();
   /** Each session's state as of the event being worded, so a change of the question alone keeps its state. */
   readonly states = new Map<string, string>();
-  /** Each session's short ID changes from a fork (PRD R78), oldest first, so an entry names the copy the session had then. */
-  readonly forks = new Map<string, { eventId: number; before: string }[]>();
+  /** Each session's short ID changes, oldest first, so an entry names the copy the session had then. */
+  readonly idChanges = new Map<string, { eventId: number; before: string }[]>();
   /** The event being worded. */
   eventId = 0;
   /** Each stage entry's session, by entry key, to find the state its report stored. */
@@ -402,7 +402,7 @@ class Builder {
         const before = change.shortId?.[0];
 
         if (change.entity === 'session' && change.sessionId !== null && typeof before === 'string') {
-          this.forks.set(change.sessionId, [...(this.forks.get(change.sessionId) ?? []), { eventId: event.id, before }]);
+          this.idChanges.set(change.sessionId, [...(this.idChanges.get(change.sessionId) ?? []), { eventId: event.id, before }]);
         }
       }
     }
@@ -452,7 +452,7 @@ class Builder {
   /** The short ID the session had at the event being worded, as its provider shows it. */
   shortId(sessionId: string | null): string | null {
     const session = sessionId === null ? undefined : this.sessions.get(sessionId);
-    const later = sessionId === null ? undefined : this.forks.get(sessionId)?.find((fork) => fork.eventId > this.eventId);
+    const later = sessionId === null ? undefined : this.idChanges.get(sessionId)?.find((change) => change.eventId > this.eventId);
     const id = later?.before ?? session?.shortId ?? null;
 
     return id === null || session === undefined ? id : this.providers.view({ ...session, shortId: id }).displayId;

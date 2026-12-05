@@ -60,13 +60,6 @@ function hasFlag(argv: readonly string[], name: string): boolean {
   return argv.some((argument) => argument === `--${name}` || argument.startsWith(`--${name}=`));
 }
 
-/** The title from `register --title <text>`, or null for bad usage (PRD R81). */
-export function registerTitle(argv: readonly string[]): string | null {
-  const title = valueOf(argv, 'title');
-
-  return title === null || title.trim() === '' ? null : title;
-}
-
 /** The body of `report ticket <sessionId> <url> [--playbook <name>]` (PRD R83), or null for bad usage. */
 export function ticketBody(argv: readonly string[], tools: Registry<ReportTool> = reportTools()): { sessionId: string; url: string; playbook: string | null } | null {
   return argv[0] === 'ticket' ? (cliBody(tools.get('ticket')!, argv, null) as { sessionId: string; url: string; playbook: string | null } | null) : null;

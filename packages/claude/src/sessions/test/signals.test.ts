@@ -17,7 +17,7 @@ function session(patch: Partial<Session> = {}): Session {
   return {
     id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'running', stateAt: NOW - 1_000,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], external: false, codeMode: true, launchId: 'launch-1', ...patch,
+    retiredIds: [], codeMode: true, launchId: 'launch-1', ...patch,
   };
 }
 
@@ -28,10 +28,10 @@ afterEach(() => {
 });
 
 /**
- * Claude's signals over the given sessions, with the held and background runners' markers by native ID and their reads, which list every session
- * asked as running unless a test gives its own, and a projects folder of its own.
+ * Claude's signals over the given sessions, with the held runner's markers by native ID and its reads, which list every session asked as running
+ * unless a test gives its own, and a projects folder of its own.
  */
-function signals(sessions: Session[], markers: { held?: Record<string, MarkerReading>; background?: Record<string, MarkerReading> } = {}, reads: { held?: SessionRunner['observe']; background?: SessionRunner['observe'] } = {}) {
+function signals(sessions: Session[], markers: { held?: Record<string, MarkerReading> } = {}, reads: { held?: SessionRunner['observe'] } = {}) {
   const projects = mkdtempSync(join(tmpdir(), 'switchboard-signals-'));
   const sent: FlowEvent[] = [];
   const logs: string[] = [];
@@ -44,8 +44,7 @@ function signals(sessions: Session[], markers: { held?: Record<string, MarkerRea
     started: () => sessions.filter((one) => one.state !== 'starting'),
     active: () => sessions.filter((one) => one.state !== 'ended'),
     session: (id) => sessions.find((one) => one.id === id) ?? null,
-    held: { markers: (asked) => new Map(Object.entries(markers.held ?? {}).filter(([id]) => asked.some((one) => one.nativeSessionId === id))), observe: vi.fn(reads.held ?? running) },
-    background: { markers: () => new Map(Object.entries(markers.background ?? {})), observe: vi.fn(reads.background ?? running) },
+    held: { markers: vi.fn((asked: Session[]) => new Map(Object.entries(markers.held ?? {}).filter(([id]) => asked.some((one) => one.nativeSessionId === id)))), observe: vi.fn(reads.held ?? running) },
     repeated: { warn: (_key, line) => warnings.push(line), recovered: () => {} },
     projects,
     readRoster: vi.fn(async () => {}),
@@ -76,34 +75,32 @@ function signals(sessions: Session[], markers: { held?: Record<string, MarkerRea
   };
 }
 
-const marker = (state: 'running' | 'idle' | 'failed', detail: string | null = null, patch: Partial<MarkerReading> = {}): MarkerReading => ({ at: NOW, observed: { state, detail }, recheck: false, ...patch });
+const marker = (state: 'running' | 'idle' | 'failed', detail: string | null = null, patch: Partial<MarkerReading> = {}): MarkerReading => ({ at: NOW, observed: { state, detail }, ...patch });
 
 describe("Claude's signals (PRD R93, R94)", () => {
-  it("sends the state a held session's marker shows, with the limit its transcript shows for a failed turn, and leaves a marker the roster must decide to it", () => {
+  it("sends the state a held session's marker shows, with the limit its transcript shows for a failed turn, and no roster read", () => {
     const held = session();
-    const s = signals([held, session({ id: 's2', nativeSessionId: 'native-2', shortId: 'native-2', cwd: 'D:/git/gears' })], { held: { 'native-1': marker('failed', 'rate_limit'), 'native-2': marker('idle', null, { recheck: true }) } });
+    const s = signals([held], { held: { 'native-1': marker('failed', 'rate_limit') } });
 
     s.transcript(held, [prompt, usage]);
     s.signals.read();
     expect(s.sent).toEqual([{ type: 'state-observed', sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ kind: 'usage', resetsAt: RESET, exact: true }) }]);
-    expect(s.ports.readRoster).toHaveBeenCalledTimes(1);
+    expect(s.ports.readRoster).not.toHaveBeenCalled();
   });
 
-  it('reads the background runner\'s markers for a session not held, and none for another provider\'s session', () => {
-    const background = session({ codeMode: false });
+  it("asks for no marker of a session Switchboard does not hold, nor of another provider's session", () => {
+    const unheld = session({ codeMode: false });
     const other = session({ id: 's2', provider: 'codex', nativeSessionId: 'thread-2', codeMode: false });
-    const s = signals([background, other], { background: { 'native-1': marker('idle'), 'thread-2': marker('idle') } });
+    const s = signals([unheld, other], { held: { 'native-1': marker('idle'), 'thread-2': marker('idle') } });
 
     s.signals.read();
-    expect(s.sent).toEqual([{ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null }]);
+    expect(s.ports.held.markers).toHaveBeenCalledWith([]);
+    expect(s.sent).toEqual([]);
   });
 
-  it("asks for one roster read per new marker of an ended session or of an unknown copy in a session's project, since only it can revive or adopt one", () => {
+  it('asks for one roster read per new marker of an ended session, since only it can revive one', () => {
     const ended = session({ state: 'ended', released: true });
-    const s = signals([ended, session({ id: 's2', nativeSessionId: 'native-2', cwd: 'D:/git/gears', state: 'idle' })], {
-      held: { 'native-1': marker('idle') },
-      background: { 'fork-1': marker('idle', null, { cwd: 'd:\\git\\gears' }), 'stranger-1': marker('idle', null, { cwd: 'D:/git/elsewhere' }) },
-    });
+    const s = signals([ended, session({ id: 's2', nativeSessionId: 'native-2', cwd: 'D:/git/gears', state: 'idle' })], { held: { 'native-1': marker('idle') } });
 
     s.signals.read();
     s.signals.read();
@@ -147,17 +144,16 @@ describe("Claude's signals (PRD R93, R94)", () => {
     expect(s.logs).toEqual(['session s1 ended: the terminal holder stopped', 'session s2 ended: the terminal holder stopped']);
   });
 
-  it("reads held sessions from the holder's list and the others from Claude's roster, and skips the holder read when every held session has ended", async () => {
+  it("reads held sessions from the holder's list and no other, and skips the holder read when every held session has ended", async () => {
     const held = session();
-    const background = session({ id: 's2', nativeSessionId: 'native-2', codeMode: false });
-    const s = signals([held, background]);
+    const unheld = session({ id: 's2', nativeSessionId: 'native-2', codeMode: false });
+    const s = signals([held, unheld]);
 
-    expect(await s.signals.observe([held, background])).toEqual({
-      sessions: [{ sessionId: 's2', state: 'running', detail: null }, { sessionId: 's1', state: 'running', detail: null }],
-      forks: [], lost: [], idle: [], idleSince: {}, unobserved: [], typedAt: {},
+    expect(await s.signals.observe([held, unheld])).toEqual({
+      sessions: [{ sessionId: 's1', state: 'running', detail: null }],
+      identities: [], lost: [], idle: [], idleSince: {}, unobserved: [], typedAt: {},
     });
     expect(s.ports.held.observe).toHaveBeenCalledWith([held]);
-    expect(s.ports.background.observe).toHaveBeenCalledWith([background]);
 
     const ended = session({ state: 'ended', released: true });
 

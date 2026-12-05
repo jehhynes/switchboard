@@ -4,10 +4,9 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, parsePlaybooks } from '@switchboard/core';
 import type { ClassifyInput, Exec, Playbook, Session, Settings } from '@switchboard/core';
-import { claudeLaunch, claudeLegacy, claudeModelChoices, claudeProvider, claudeReconcile, claudeStopTarget, LEGACY_ENDED } from '../provider.js';
+import { claudeLaunch, claudeModelChoices, claudeProvider, claudeReconcile, claudeStopTarget } from '../provider.js';
 import type { ClaudeRunnerPorts } from '../provider.js';
 import type { HeldResumePorts } from '../sessions/heldResume.js';
-import { HELD } from '../sessions/heldStop.js';
 import type { ClaudeStopPorts } from '../sessions/heldStop.js';
 import type { ClaudeSignalPorts } from '../sessions/signals.js';
 import type { MarkerWatchPorts } from '../hooks/markerWatch.js';
@@ -23,8 +22,8 @@ const stops = {} as ClaudeStopPorts;
 const signals = { onHolderGone: () => {} } as unknown as ClaudeSignalPorts;
 const markers = {} as Omit<MarkerWatchPorts, 'read'>;
 const reports = {} as ClaudeReportPorts;
-/** Claude's runners, given so the provider builds none: `held` the holder's, and the background service's unused. */
-const runners = (held: object = {}) => ({ held, background: {}, nodePath: () => 'node' }) as unknown as ClaudeRunnerPorts;
+/** Claude's runners, given so the provider builds none: `held` the holder's. */
+const runners = (held: object = {}) => ({ held, nodePath: () => 'node' }) as unknown as ClaudeRunnerPorts;
 const OUTPUT = readFileSync(join(import.meta.dirname, 'fixtures', 'classifier-output.json'), 'utf8');
 const INPUT: ClassifyInput = { systemPrompt: 'Classify the issue.', choices: [{ name: 'dev:develop', description: 'Build a change', focus: null }], rates: false, focusIds: [], context: 'Issue #1 text', model: null, timeoutSeconds: 180, cwd: 'C:/home/.switchboard' };
 
@@ -59,6 +58,23 @@ describe('claudeProvider', () => {
     expect(exec.mock.calls[0]![0]).toBe('custom-claude');
   });
 
+  it("installs the hooks into Claude's settings file, and reports a settings file it must not change", async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'switchboard-claude-'));
+    const settingsPath = join(dir, '.claude', 'settings.json');
+    const provider = claudeProvider({ exec: vi.fn<Exec>(), settingsPath, foreign, held, stops, signals, markers, reports, runners: { ...runners(), switchboardFolder: join(dir, '.switchboard') } as ClaudeRunnerPorts });
+
+    try {
+      expect(await provider.installHooks!()).toBeNull();
+      expect(readFileSync(settingsPath, 'utf8')).toContain(`${join(dir, '.switchboard', 'hook.mjs').replaceAll('\\', '/')}`);
+
+      writeFileSync(settingsPath, '{ not json');
+      expect(await provider.installHooks!()).toMatch(/settings/i);
+      expect(readFileSync(settingsPath, 'utf8')).toBe('{ not json');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('is available when the configured CLI is found, and not when it is missing', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'switchboard-claude-'));
     const cli = join(dir, 'claude.exe');
@@ -87,7 +103,7 @@ describe('a new Claude session (PRD R93)', () => {
   });
 });
 
-describe("a Claude session's operations (PRD R81, R95)", () => {
+describe("a Claude session's operations (PRD R95)", () => {
   const stored = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'claude', state: 'ended', nativeSessionId: 'native-1', codeMode: true, ...patch }) as Session;
 
   /** Ports of a holder that holds `s1` live, with the sessions this test stores; what the operations here do not use throws. */
@@ -104,16 +120,12 @@ describe("a Claude session's operations (PRD R81, R95)", () => {
       holder: async () => ({ holder: { list: async () => [{ session: 's1', exitedAt: null }] } }) as never,
       holderRecord: () => ({ port: 4100, token: 't' }),
       session: (id) => sessions.find((one) => one.id === id) ?? null,
-      latest: () => true,
       launch: unused,
       lanes: { ending: () => false, afterEnd: unused, isResuming: () => false, resume: unused, reserve: (id) => void reserved.push(id), unreserve: () => {} },
       runner: { leftovers: unused, resumeHeld: unused, newLaunchId: unused, stop: unused },
-      live: unused,
-      projects: '',
       hooks: () => true,
       readRoster: unused,
       guard: () => {},
-      followFrom: unused,
       send: (event) => void sent.push(event),
       run: (work) => work(),
       log: () => {},
@@ -121,17 +133,26 @@ describe("a Claude session's operations (PRD R81, R95)", () => {
   };
   const provider = (held: HeldResumePorts) => claudeProvider({ exec: vi.fn<Exec>(), settingsPath: '', foreign, held, stops, signals, markers, reports, runners: runners(held.runner) });
 
-  it('attaches to and resumes a held session or an ended one never held, and offers one in your own window only the check of its reports', async () => {
+  it('attaches to and resumes a held session, checks its reports, and only checks the reports of a session Switchboard did not hold', async () => {
     const held = ports([stored({ state: 'idle' })]);
     const claude = provider(held);
     const ops = claude.session(stored({ state: 'idle' }));
 
+    expect(Object.keys(ops).sort()).toEqual(['attach', 'authorizeReport', 'resume']);
     expect(await ops.attach?.()).toEqual({ port: 4100, token: 't', session: 's1' });
     expect(held.reserved).toEqual(['s1']);
     expect(await ops.resume?.()).toBeNull();
-    expect(await claude.session(stored({ id: 's2', codeMode: false })).resume?.()).toBe('No session s2.');
-    expect(Object.keys(claude.session(stored({ codeMode: false, state: 'running' })))).toEqual(['authorizeReport']);
-    expect(Object.keys(claude.session(stored({ codeMode: false, nativeSessionId: null })))).toEqual(['authorizeReport']);
+    for (const unheld of [stored({ id: 's2', codeMode: false }), stored({ codeMode: false, state: 'running' })]) {
+      expect(Object.keys(claude.session(unheld))).toEqual(['authorizeReport']);
+    }
+
+    // A copy that is not the session's own is refused, held or not.
+    const readRoster = vi.fn(async () => {});
+    const checking = claudeProvider({ exec: vi.fn<Exec>(), settingsPath: '', foreign, held, stops, signals, markers, reports: { ...reports, readRoster }, runners: runners(held.runner) });
+    const unheld = checking.session(stored({ codeMode: false, nativeSessionId: 'native-1' }));
+
+    expect(unheld.authorizeReport?.({ CLAUDE_CODE_SESSION_ID: 'native-1' })).toBeNull();
+    expect(unheld.authorizeReport?.({ CLAUDE_CODE_SESSION_ID: 'old-copy-1' })).toBe('Session old-copy is not the session Switchboard started, so the report was not recorded.');
   });
 
   it('holds a held session again when a roster read finds it running, and never one that was not held', async () => {
@@ -145,54 +166,38 @@ describe("a Claude session's operations (PRD R81, R95)", () => {
 });
 
 describe('a restart (PRD R43, R93)', () => {
-  const stored = (id: string, patch: Partial<Session>): Session => ({ id, provider: 'claude', state: 'starting', shortId: null, external: false, released: false, releasing: false, ...patch }) as Session;
+  const stored = (id: string, patch: Partial<Session>): Session => ({ id, provider: 'claude', state: 'starting', shortId: null, released: false, releasing: false, ...patch }) as Session;
 
-  it('settles each start a stopped server left through the runner that started it, in the holder or in Claude\'s background service', async () => {
+  it('settles each start a stopped server left through the Code Mode runner, and holds again an ended one a read found running', async () => {
     const held = { reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, failed: 'held' }))) };
-    const background = { reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, failed: 'background' }))) };
     const revived: string[] = [];
-    const inHolder = stored('s1', { codeMode: true });
-    const inService = stored('s2', { codeMode: false });
+    const starting = stored('s1', { codeMode: true });
 
-    expect(await claudeReconcile([inHolder, inService, stored('s3', { state: 'ended', codeMode: true })], { held, background }, { revive: (id) => void revived.push(id) })).toEqual([
-      { sessionId: 's2', failed: 'background' },
-      { sessionId: 's1', failed: 'held' },
-    ]);
-    expect(held.reconcile).toHaveBeenCalledWith([inHolder]);
-    expect(background.reconcile).toHaveBeenCalledWith([inService]);
-    // An ended one a read found running is held again, not started.
+    expect(await claudeReconcile([starting, stored('s3', { state: 'ended', codeMode: true })], held, { revive: (id) => void revived.push(id) })).toEqual([{ sessionId: 's1', failed: 'held' }]);
+    expect(held.reconcile).toHaveBeenCalledWith([starting]);
     expect(revived).toEqual(['s3']);
   });
 
-  it('ends a session an earlier server ran with claude --bg, stopping it while its process may run, and leaves held, registered and external ones', () => {
-    expect(claudeLegacy(stored('s1', { state: 'running', shortId: 'abc12345', codeMode: false }))).toEqual({ cause: LEGACY_ENDED, stop: true });
-    expect(claudeLegacy(stored('s1', { state: 'idle', shortId: 'abc12345', codeMode: false, released: true }))).toEqual({ cause: LEGACY_ENDED, stop: false });
-    expect(claudeLegacy(stored('s1', { state: 'idle', shortId: 'abc12345', codeMode: false, released: true, releasing: true }))).toEqual({ cause: LEGACY_ENDED, stop: true });
-    expect(claudeLegacy(stored('s1', { codeMode: false }))).toEqual({ cause: LEGACY_ENDED, stop: false });
-    expect(claudeLegacy(stored('s1', { state: 'running', codeMode: true }))).toBeNull();
-    expect(claudeLegacy(stored('s1', { state: 'running', codeMode: false, registered: true }))).toBeNull();
-    expect(claudeLegacy(stored('s1', { state: 'running', codeMode: false, external: true }))).toBeNull();
+  it('asks the runner nothing when no session is starting', async () => {
+    const held = { reconcile: vi.fn(async () => []) };
+
+    expect(await claudeReconcile([stored('s1', { state: 'idle', codeMode: true })], held, { revive: () => {} })).toEqual([]);
+    expect(held.reconcile).not.toHaveBeenCalled();
   });
 });
 
 describe('stop target (PRD R120)', () => {
-  const session = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'claude', state: 'running', shortId: 'abc12345', external: false, released: false, releasing: false, ...patch }) as Session;
+  const session = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'claude', state: 'running', shortId: 'abc12345', released: false, releasing: false, ...patch }) as Session;
 
   it('stops a held session by its short ID, a starting one included, since the holder ends it once its start returns', () => {
-    expect(claudeStopTarget(session({ codeMode: true }))).toEqual({ sessionId: 's1', provider: 'claude', shortId: 'abc12345', data: HELD });
-    expect(claudeStopTarget(session({ codeMode: true, state: 'starting', shortId: null }))).toEqual({ sessionId: 's1', provider: 'claude', shortId: null, data: HELD });
+    expect(claudeStopTarget(session({ codeMode: true }))).toEqual({ sessionId: 's1', provider: 'claude', shortId: 'abc12345' });
+    expect(claudeStopTarget(session({ codeMode: true, state: 'starting', shortId: null }))).toEqual({ sessionId: 's1', provider: 'claude', shortId: null });
   });
 
-  it('stops a background session by its short ID, and one Switchboard is releasing', () => {
-    expect(claudeStopTarget(session({}))).toEqual({ sessionId: 's1', provider: 'claude', shortId: 'abc12345' });
-    expect(claudeStopTarget(session({ released: true, releasing: true }))).toEqual({ sessionId: 's1', provider: 'claude', shortId: 'abc12345' });
-  });
-
-  it("gives no target for an ended or released session, one in the operator's own window, or a background session still starting", () => {
-    expect(claudeStopTarget(session({ state: 'ended' }))).toBeNull();
+  it('gives no target for an ended session, or for any session Switchboard did not hold', () => {
     expect(claudeStopTarget(session({ state: 'ended', codeMode: true }))).toBeNull();
-    expect(claudeStopTarget(session({ released: true }))).toBeNull();
-    expect(claudeStopTarget(session({ external: true }))).toBeNull();
+    expect(claudeStopTarget(session({}))).toBeNull();
+    expect(claudeStopTarget(session({ released: true, releasing: true }))).toBeNull();
     expect(claudeStopTarget(session({ state: 'starting', shortId: null }))).toBeNull();
   });
 });

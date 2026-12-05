@@ -33,8 +33,7 @@ export interface DeleteChanges {
 
 /**
  * Deletes the work item and stops each of its sessions its provider can still end, a starting one included. A session the server cannot end
- * while it starts, which has no short ID to stop yet, refuses the delete until it has started. A registered session in the operator's own
- * window gives no stop target, so it keeps running (PRD R81). A snoozed ticket with no work item left and not in the pool stops being
+ * while it starts, which has no short ID to stop yet, refuses the delete until it has started. A snoozed ticket with no work item left and not in the pool stops being
  * snoozed, or it would stay hidden on GitHub boards (PRD R56) until it left scope.
  */
 export function deleteWorkItem({ item, sessions, childTickets, ticket }: DeleteRecords, event: DeleteEvent): Outcome<DeleteChanges, CommandFact> {

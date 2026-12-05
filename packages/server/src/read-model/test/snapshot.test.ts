@@ -31,10 +31,6 @@ const VARIANTS: Record<string, { status: WorkItemStatus; session: Partial<Sessio
   'claude held released': { status: 'running', session: { codeMode: true, state: 'idle', released: true } },
   'claude held limit': { status: 'running', session: { codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: LIMIT } },
   'claude held ended': { status: 'blocked', session: { codeMode: true, state: 'ended', endedAt: T0 } },
-  'claude registered held permission': { status: 'running', session: { codeMode: true, registered: true, state: 'waiting', stateDetail: PERMISSION_PROMPT } },
-  'claude registered held ended without Code Mode': { status: 'blocked', session: { codeMode: true, withoutCodeMode: true, registered: true, state: 'ended', endedAt: T0 } },
-  'claude registered in its window': { status: 'running', session: { registered: true, external: true, released: true, state: 'idle' } },
-  'claude registered ended': { status: 'blocked', session: { registered: true, released: true, state: 'ended', endedAt: T0 } },
   'claude background running': { status: 'running', session: {} },
   'claude background ended': { status: 'blocked', session: { released: true, state: 'ended', endedAt: T0 } },
   'claude background ended at a limit': { status: 'blocked', session: { released: true, state: 'ended', endedAt: T0, rateLimit: LIMIT } },
@@ -76,7 +72,6 @@ function stored(patch: Partial<Session>, status: WorkItemStatus): { store: Store
     question: null,
     reports: ['stage', 'done'],
     retiredIds: [],
-    external: false,
     ...patch,
   });
 

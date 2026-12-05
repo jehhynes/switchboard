@@ -186,7 +186,7 @@ describe('stopping the server', () => {
         return { shortId: `${action.sessionId}-short`, nativeSessionId: `${action.sessionId}-native` };
       },
     });
-    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: { claude: runner, codeMode: runner, codex: fakeCodex().codex! } } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: { codeMode: runner }, codex: fakeCodex().codex } });
 
     app.runtime.send({ type: 'adhoc', prompt: 'Build it', repoRoot: 'D:/scratch', start: true });
     await until(() => (busyWith(app.activity).includes('a session is starting') ? true : null));

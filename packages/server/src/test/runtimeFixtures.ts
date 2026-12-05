@@ -2,8 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { CODE_MODE_ON, ExternalSessionRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
-import { RetiredExecRunner } from '@switchboard/codex';
+import { CODE_MODE_ON, conversationRules, markerState, projectSlug, readMarkers } from '@switchboard/claude';
 import { describeGithub, GithubSource, parseGithubConfig } from '@switchboard/github';
 import type { ClaudeProvider, Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, reportTools, sessionViewOf, Store } from '@switchboard/core';
@@ -11,7 +10,7 @@ import { HolderError, PROTOCOL, recordPath } from '@switchboard/holder';
 import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
-import type { AttachResult, ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
+import type { AttachResult, ContextResult, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { Git } from '../git/command.js';
@@ -48,7 +47,7 @@ export function sessionOwner(store: Store, sessionId = 's1'): void {
   const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', sourceId: null, title: 'Owner', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
   const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: T0 } as never);
 
-  store.sessions.insertSession({ id: sessionId, workItemId: item.id, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/git/widgets', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: true, releasing: false, question: null, reports: [], retiredIds: [], external: false });
+  store.sessions.insertSession({ id: sessionId, workItemId: item.id, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/git/widgets', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: true, releasing: false, question: null, reports: [], retiredIds: [] });
 }
 
 export function playbook(name: string, entry: unknown): [string, Playbook] {
@@ -203,25 +202,22 @@ export function deferred(): { promise: Promise<void>; resolve: () => void } {
   return { promise, resolve };
 }
 
-/** A fake Codex trust call for the Codex runner, which installs the Codex hooks, so no test starts a real Codex process. */
+/** A fake Codex trust call for the Codex hook install, so no test starts a real Codex process. */
 export class FakeCodex {
   trustError: string | null = null;
   trustCalls = 0;
   /** When set, each trust call waits here for its answer instead of answering `trustError`. */
   heldTrust: ((answer: string | null) => void)[] | null = null;
 
-  runner(): RetiredExecRunner {
-    return new RetiredExecRunner({
-      codexPath: () => 'codex',
-      switchboardFolder: join(home, '.switchboard'),
+  deps(): NonNullable<RuntimeDeps['codex']> {
+    return {
       codexHome: join(home, '.codex'),
       env: {},
-      nodePath: () => 'node',
       trust: async () => {
         this.trustCalls += 1;
         return this.heldTrust === null ? this.trustError : new Promise((answer) => this.heldTrust!.push(answer));
       },
-    });
+    };
   }
 }
 
@@ -231,11 +227,6 @@ export function writeMarker(session: { nativeSessionId: string | null; launchId?
 
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${session.nativeSessionId}.json`), JSON.stringify({ sessionId: session.nativeSessionId, launch: session.launchId, startSource: null, ...fields }));
-}
-
-/** Claude's runner of sessions Switchboard does not hold, with an empty roster, reading the markers {@link writeMarker} writes. */
-export function claudeRunner(): ExternalSessionRunner {
-  return new ExternalSessionRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, switchboardFolder: join(home, '.switchboard'), claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
 }
 
 /** The start of Claude's output in a held terminal with Code Mode on (mechanics M63). */
@@ -411,7 +402,8 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
       claudeSettings: join(home, '.claude', 'settings.json'),
       configDir: join(home, 'cfg'),
       log: (line) => logs.push(line),
-      runners: { codexAppServer: appServerRunner(), ...(codex === null ? {} : { codex: codex.runner() }), ...runners },
+      runners: { codexAppServer: appServerRunner(), ...runners },
+      ...(codex === null ? {} : { codex: codex.deps() }),
       holder: { connect: async () => holder, lockHeld: async () => true },
       makeArtifactsDir: () => {},
       activity,
@@ -448,10 +440,9 @@ export function fakeRunner(overrides: Partial<SessionRunner> = {}): SessionRunne
   };
 }
 
-/** A session s1 Switchboard does not hold, which Claude's roster follows, and a held Code Mode session s2, both running. */
+/** A session s1 Switchboard does not hold, as an earlier server left one, and a held Code Mode session s2, both running. */
 export async function twoSessions(codeMode: SessionRunner) {
-  const claude = fakeRunner();
-  const context = setup(config(), () => T0, { claude, codeMode });
+  const context = setup(config(), () => T0, { codeMode });
 
   context.runtime.send({ type: 'adhoc', prompt: 'background', repoRoot: 'D:/git/widgets', start: true });
   context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
@@ -459,7 +450,7 @@ export async function twoSessions(codeMode: SessionRunner) {
   context.store.sessions.updateSession('s1', { codeMode: false, launchId: null });
   context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-2' });
 
-  return { ...context, claude };
+  return context;
 }
 
 /** A held session whose transcript the real Claude conversation adapter reads, with each wait between its reads counted; `codeMode` sets its runner's answers. */

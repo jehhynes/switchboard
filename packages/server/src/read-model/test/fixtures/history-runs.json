@@ -2730,7 +2730,7 @@
       "playbook": null,
       "facts": [
         "Yours since 9:00 AM",
-        "1 work item, 1 session, 4m"
+        "1 work item, 1 session, 5m"
       ],
       "links": [],
       "reconstructed": false,
@@ -2739,29 +2739,62 @@
         {
           "key": "w1",
           "workItemId": 1,
-          "title": "Registered session",
+          "title": "Session",
           "status": "Running",
           "tone": null,
           "facts": [
             "Created 9:00 AM",
-            "1 session, 4m"
+            "1 session, 5m"
           ],
-          "prompt": null,
+          "prompt": "Prepare fix",
           "entries": [
             {
               "key": "2:1",
               "at": 1791378000000,
-              "category": "you",
-              "icon": "plug",
-              "text": "You registered the session",
+              "category": "session",
+              "icon": "terminal",
+              "text": "Work item created: Running",
               "lines": [
-                "Work item created: Running",
+                "Title from: — → the first message",
                 "Task session starting in D:/git/app"
               ],
               "detail": null,
               "shortId": "native",
               "links": [],
-              "tone": "accent",
+              "tone": null,
+              "reconstructed": false,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "3:1",
+              "at": 1791378060000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session native started",
+              "lines": [],
+              "detail": null,
+              "shortId": "native",
+              "links": [
+                {
+                  "label": "Open in terminal",
+                  "icon": "terminal",
+                  "title": "Attach to session native in a terminal",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s1",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "codeMode": true,
+                    "session": "s1",
+                    "workItemId": 1
+                  }
+                }
+              ],
+              "tone": null,
               "reconstructed": false,
               "refused": null,
               "stateChange": false,
@@ -2785,16 +2818,14 @@
             {
               "key": "2:t",
               "at": 1791378000000,
-              "category": "you",
-              "icon": "plug",
-              "text": "You registered the session",
-              "lines": [
-                "Switchboard first saw the ticket, assigned to you"
-              ],
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
               "detail": null,
               "shortId": null,
               "links": [],
-              "tone": "accent",
+              "tone": null,
               "reconstructed": false,
               "refused": null,
               "stateChange": false,
@@ -2843,8 +2874,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "3:t",
-              "at": 1791378060000,
+              "key": "4:t",
+              "at": 1791378120000,
               "category": "report",
               "icon": "issues",
               "text": "Registered the assignment as already handled",
@@ -2864,8 +2895,8 @@
               "stage": false
             },
             {
-              "key": "5:t",
-              "at": 1791378180000,
+              "key": "6:t",
+              "at": 1791378240000,
               "category": "ticket",
               "icon": "issues",
               "text": "Handled assignment ended: unassigned",
@@ -2922,8 +2953,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "4:t",
-              "at": 1791378120000,
+              "key": "5:t",
+              "at": 1791378180000,
               "category": "report",
               "icon": "issues",
               "text": "Registered the assignment as already handled",
@@ -2943,8 +2974,8 @@
               "stage": false
             },
             {
-              "key": "5:t",
-              "at": 1791378180000,
+              "key": "6:t",
+              "at": 1791378240000,
               "category": "ticket",
               "icon": "issues",
               "text": "Handled assignment ended: assigned again",

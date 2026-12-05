@@ -1,12 +1,12 @@
-import { adhocInsert, moveToTicket, newSession, nextAdhocKey, prompt, register } from './adhoc.js';
-import type { AdhocChanges, AdhocInsert, MoveRecords, NewAdhoc, NewSessionEvent, PromptEvent, RegisterEvent, TicketEvent } from './adhoc.js';
+import { adhocInsert, moveToTicket, newSession, nextAdhocKey, prompt } from './adhoc.js';
+import type { AdhocChanges, AdhocInsert, MoveRecords, NewAdhoc, NewSessionEvent, PromptEvent, TicketEvent } from './adhoc.js';
 import type { AssignmentFact } from './assignmentHistory.js';
 import type { CommandFact } from './commandHistory.js';
 import type { Applied, SourceCommands } from './domain.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
-import type { Session, Ticket, WorkItem } from '../model.js';
-import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
+import type { Ticket, WorkItem } from '../model.js';
+import type { Playbook } from '../settings/playbook.js';
 import type { Provider } from '../settings/settings.js';
 
 /** What the ad-hoc source's transitions read and write. */
@@ -15,7 +15,7 @@ export interface AdhocStore {
     WorkQueries,
     'adhocKeys' | 'insertTicket' | 'insertWorkItem' | 'updateWorkItem' | 'workItem' | 'ticket' | 'updateTicket' | 'findTicket' | 'workItemsForTicket' | 'worktreeFor' | 'linksFor' | 'poolTriages'
   >;
-  sessions: Pick<SessionQueries, 'session' | 'sessionByNativeId' | 'startedSessions' | 'sessionsFor' | 'insertSession' | 'updateSession'>;
+  sessions: Pick<SessionQueries, 'session' | 'sessionsFor'>;
   /** Deletes a ticket that holds nothing, with its activity (PRD R83). */
   deleteBareTicket(id: number): void;
 }
@@ -72,11 +72,6 @@ export function applyNewSession(store: AdhocStore, event: NewSessionEvent, provi
   return 'refused' in outcome ? outcome : { made: { workItemId: writeAdhoc(store, outcome.changes) }, fact: null };
 }
 
-/** A session Switchboard has under this native ID, current or retired by a fork. */
-function knownSession(store: AdhocStore, nativeSessionId: string): Session | null {
-  return store.sessions.sessionByNativeId(nativeSessionId) ?? store.sessions.startedSessions().find((session) => session.retiredIds.includes(nativeSessionId)) ?? null;
-}
-
 function stored<T>(record: T | null, what: string): T {
   if (record === null) {
     throw new Error(`${what} is missing.`);
@@ -85,35 +80,10 @@ function stored<T>(record: T | null, what: string): T {
   return record;
 }
 
-function ticketOf(store: AdhocStore, workItemId: number): Ticket {
-  const item = stored(store.work.workItem(workItemId), `Work item ${workItemId}`);
-
-  return stored(store.work.ticket(item.ticketId), `Ticket ${item.ticketId}`);
-}
-
-/**
- * A registered session of `provider` (PRD R81): `reports` are the reports an ad-hoc task session's contract offers in it, and `newSessionId`
- * names the session once it is not refused.
- */
-export function applyRegister(store: AdhocStore, event: RegisterEvent, reports: string[], newSessionId: () => string, now: number): Applied<CommandFact> {
-  const known = knownSession(store, event.nativeSessionId);
-  const outcome = register({ key: nextKey(store.work), known: known === null ? null : ticketOf(store, known.workItemId), reports }, event, now);
-
-  if ('refused' in outcome) {
-    return outcome;
-  }
-
-  const { item } = writeInsert(store.work, outcome.changes.insert);
-
-  store.sessions.insertSession({ id: newSessionId(), workItemId: item.id, ...outcome.changes.session });
-  return { made: null, fact: outcome.fact };
-}
-
-/** What a ticket report's check reads besides the store: the loaded playbooks, a source's playbook namespace and a session's reports under a playbook. */
+/** What a ticket report's check reads besides the store: the loaded playbooks and a source's playbook namespace. */
 export interface MoveContext {
   playbooks: ReadonlyMap<string, Playbook>;
   namespace(source: string): string;
-  reports(playbook: TaskPlaybook, session: Session): string[];
 }
 
 function moveRecords(store: AdhocStore, context: MoveContext, event: TicketEvent): MoveRecords | null {
@@ -137,7 +107,6 @@ function moveRecords(store: AdhocStore, context: MoveContext, event: TicketEvent
     latest: store.sessions.sessionsFor(item.id).at(-1)?.id === session.id,
     playbook,
     namespace: context.namespace(event.source),
-    playbookReports: session.external && playbook?.kind === 'task' ? context.reports(playbook, session) : null,
     existing: existing === null ? null : { id: existing.id, bare: bare(existing) },
   };
 }
@@ -161,10 +130,6 @@ export function applyMove(store: AdhocStore, context: MoveContext, event: Ticket
 
     if (changes.playbook !== null) {
       store.work.updateWorkItem(changes.playbook.workItemId, { playbook: changes.playbook.playbook });
-    }
-
-    if (changes.reports !== null) {
-      store.sessions.updateSession(changes.reports.sessionId, { reports: changes.reports.reports });
     }
   }
 

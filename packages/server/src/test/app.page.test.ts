@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Exec } from '@switchboard/claude';
-import { RetiredExecRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +14,7 @@ import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
 import type { Snapshot } from '../read-model/snapshot.js';
-import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
+import { gitBashRoot, handledBody, isPastePath, reportBody, ticketBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { RuntimeDeps } from '../runtime.js';
@@ -32,6 +31,7 @@ import { BUILT_IN_ACTIONS } from '../work-item-actions/builtInActions.js';
 import { workAction, workActionRegistry } from '../work-item-actions/workActions.js';
 import type { ActionRow } from '../work-item-actions/workActions.js';
 import { PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';
+import { TICKET_HISTORY } from '@switchboard/protocol/viewRoutes';
 
 /** The needs-you alerts the server shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
@@ -44,7 +44,7 @@ beforeEach(() => {
 
 /** A server on the test's home whose own close the test may call first, as a server restart does. */
 async function reopened() {
-  const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
+  const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, ...fakeCodex() } });
   const closeOnce = app.close.bind(app);
   let closing: Promise<void> | null = null;
   const close = (): Promise<void> => (closing ??= Promise.resolve(closeOnce()));
@@ -83,11 +83,62 @@ describe('createServerApp', () => {
     expect((app.runtime.snapshot() as { workItems: { ticket: { title: string } }[] }).workItems.map((one) => one.ticket.title)).toContain('From the page');
   });
 
+  it('opens a store that holds ended sessions earlier servers ran with claude --bg, registered or ran with codex exec, and shows each in History with nothing to open (PRD R81, R93, R107)', async () => {
+    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    const path = join(temp.home, '.switchboard', 'switchboard.db');
+    const first = await reopened();
+
+    for (const prompt of ['Background work', 'Registered work', 'Exec work']) {
+      first.runtime.send({ type: 'adhoc', prompt, repoRoot: 'D:/scratch', start: false });
+    }
+    await first.activity.settled();
+    await first.close();
+
+    // The rows and events an earlier server wrote: each session ended, by its own event.
+    const writer = Store.open(path);
+    const old = (workItemId: number, id: string, provider: 'claude' | 'codex', type: string, fact: { type: 'registered' } | { type: 'legacy-ended' }) => {
+      writer.transaction(() => {
+        writer.beginEvent({ at: Date.now(), triageId: null, type, actor: type === 'register' ? 'operator' : 'server', ticketId: workItemId, workItemId, sessionId: null }, { logWithoutChanges: true });
+        writer.sessions.insertSession({
+          id, workItemId, kind: 'task', provider, cwd: 'D:/scratch', state: 'ended', stateAt: 0, stateDetail: null, outcome: 'stopped', outcomeDetail: null, startedAt: 0, endedAt: 0,
+          released: true, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: `${id}-native`, shortId: `${id}-sh`, codeMode: false, launchId: null,
+        });
+        writer.recordFact(fact);
+        writer.endEvent();
+      });
+    };
+    old(1, 'bg', 'claude', 'end-legacy', { type: 'legacy-ended' });
+    old(2, 'reg', 'claude', 'register', { type: 'registered' });
+    old(3, 'exec', 'codex', 'end-legacy', { type: 'legacy-ended' });
+    writer.close();
+    const raw = new DatabaseSync(path);
+    raw.exec("UPDATE sessions SET registered = 1, external = 1 WHERE id = 'reg'");
+    raw.close();
+
+    const app = await reopened();
+    const page = app.page!.opened(false, false, 'sign-in-a');
+
+    for (const [ticketId, shortId] of [[1, 'bg-sh'], [2, 'reg-sh'], [3, 'exec-sh']] as const) {
+      const reply = await routeOf(app, TICKET_HISTORY.path)({ pageKey: page, ticketId });
+      const entries = (reply.body as { view: { sections: { entries: { shortId: string | null; links: { label: string }[] }[] }[] } }).view.sections.flatMap((section) => section.entries);
+
+      expect(reply.status).toBe(200);
+      expect(entries.some((entry) => entry.shortId === shortId)).toBe(true);
+      expect(entries.flatMap((entry) => entry.links).filter((link) => link.label.startsWith('Open in'))).toEqual([]);
+    }
+    // Their rows offer no terminal, resume or console.
+    const shown = (app.runtime.snapshot() as unknown as { workItems: { sessions: { id: string; view: { terminal: string | null; resumeArgs: string[] | null; noConsole: string | null } }[] }[] }).workItems.flatMap((item) => item.sessions);
+    expect(shown.map((one) => [one.id, one.view.terminal, one.view.resumeArgs, one.view.noConsole !== null]).sort()).toEqual([['bg', null, null, true], ['exec', null, null, true], ['reg', null, null, true]]);
+    const store = Store.open(path);
+    expect(['bg', 'reg', 'exec'].map((id) => store.sessions.session(id)?.state)).toEqual(['ended', 'ended', 'ended']);
+    store.close();
+  });
+
   it('creates one standalone session or task from the page and keeps its recent folders, the newest first (PRD R122)', async () => {
     writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
     const other = join(temp.home, 'other');
     mkdirSync(other, { recursive: true });
-    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, ...fakeCodex() } });
     closers.push(() => app.close());
     const page = app.page!.opened(false, false, 'sign-in-a');
     const frames: string[] = [];
@@ -211,7 +262,7 @@ describe('createServerApp', () => {
 
   it("starts the page's New session in this work item… as a new session of the work item it shows, keeping the earlier one (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
-    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
+    const app = await createServerApp({ linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, ...fakeCodex() } });
     closers.push(() => app.close());
     const page = app.page!.opened(false, false, 'sign-in-a');
 

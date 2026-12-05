@@ -13,6 +13,7 @@ export type CommandFact =
   | { type: 'stop-asked' }
   | { type: 'deleted' }
   | { type: 'adhoc-created' }
+  /** Recorded by earlier servers, which registered sessions; History still reads these events. */
   | { type: 'registered' }
   | { type: 'schedule-run' }
   /** A refused New session in this work item…; an accepted one is worded by the session it started. */

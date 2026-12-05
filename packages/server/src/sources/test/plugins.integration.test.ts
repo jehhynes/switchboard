@@ -52,7 +52,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
     codeHosts: () => [],
     home: temp.home, sourcePlugins: [], log: () => {},
     deps: {
-      runners: { codex: fakeCodex().codex! },
+      codex: fakeCodex().codex,
       exec: async (file, args, options) => {
         if (args[0] !== '-p') return noCli(file, args, options);
         contexts.push(options.stdin ?? '');

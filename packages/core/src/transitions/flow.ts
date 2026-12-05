@@ -1,4 +1,4 @@
-import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
+import type { Playbook } from '../settings/playbook.js';
 import { playbookRefusal } from '../settings/playbook.js';
 import type { AssignmentEvent } from './assignment.js';
 import { applyArrival, applyPick, applyPoll, applyRetriagePool } from './assignmentStore.js';
@@ -40,7 +40,7 @@ import { applyHandled } from './handledStore.js';
 import type { HandledEvent } from './handledStore.js';
 import { NEW_SESSION_TITLE, summarizeMessage } from './adhoc.js';
 import type { AdhocEvent } from './adhoc.js';
-import { applyMove, applyNewSession, applyRegister } from './adhocStore.js';
+import { applyMove, applyNewSession } from './adhocStore.js';
 import type { Actor, EventRecord, Store } from '../db/store.js';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from '../settings/template.js';
 import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from './triage.js';
@@ -101,8 +101,8 @@ export type FlowEvent =
    */
   | { type: 'done-checked'; sessionId: string; attempt: number; assigned: boolean }
   /**
-   * `shortId` is the copy the stop targeted; a result for a copy a fork retired changes nothing (PRD R78). `leftovers`: the stop ended the processes an
-   * ended Code Mode session's last run left (PRD R95).
+   * `shortId` is the copy the stop targeted; a result for a copy a new ID retired changes nothing (PRD R93). `leftovers`: the stop ended the
+   * processes an ended Code Mode session's last run left (PRD R95).
    */
   | { type: 'stop-succeeded'; sessionId: string; reason: StopReason; shortId?: string | null; leftovers?: true }
   | { type: 'stop-failed'; sessionId: string; reason: StopReason; message: string; shortId?: string | null; leftovers?: true }
@@ -217,7 +217,7 @@ function textOf(text: string | null | undefined): string | null {
   return text?.trim() || null;
 }
 
-const OPERATOR_EVENTS: ReadonlySet<FlowEvent['type']> = new Set(['adhoc', 'new-session', 'item-session', 'register', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'restore', 'snooze', 'comment', 'move', 'reset-position']);
+const OPERATOR_EVENTS: ReadonlySet<FlowEvent['type']> = new Set(['adhoc', 'new-session', 'item-session', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'restore', 'snooze', 'comment', 'move', 'reset-position']);
 
 /**
  * Events logged even when they change nothing, because they record a request or a report (PRD R59). The rest, such as polls and
@@ -247,7 +247,7 @@ function actorOf(type: FlowEvent['type']): Actor {
   }
 }
 
-/** A stop result for a copy that a fork retired after the stop was sent. */
+/** A stop result for a copy that a new ID retired after the stop was sent. */
 function retiredStop(session: Session, shortId: string | null | undefined): boolean {
   return shortId !== undefined && shortId !== session.shortId;
 }
@@ -373,8 +373,6 @@ function recordFact(event: FlowEvent): RecordFact | null {
       return { type: 'item-session-started' };
     case 'conversation-title':
       return { type: 'conversation-titled', title: event.text };
-    case 'end-legacy':
-      return { type: 'legacy-ended' };
     // A dropped result's entry is what later work in the same event changed, such as the next triage the queue started.
     case 'triage-succeeded':
     case 'triage-failed':
@@ -550,7 +548,6 @@ class Flow {
       case 'session-started':
       case 'session-start-pending':
       case 'session-start-failed':
-      case 'end-legacy':
       case 'roster':
       case 'state-observed':
       case 'limit-found':
@@ -584,14 +581,9 @@ class Flow {
         return this.itemSession(this.openItem(event.workItemId), event.prompt, event.provider);
       case 'conversation-title':
         return this.conversationTitle(event.workItemId, event.text, event.origin);
-      case 'register': {
-        const reports = sessionReports(this.context.reports, 'task', false, null, this.context.instructions(event.provider)?.questionReport === true);
-        return this.applied(applyRegister(this.store, event, reports, () => this.context.newSessionId(), this.now));
-      }
       case 'ticket': {
         const namespace = (source: string) => this.context.settings.sources[source]?.namespace ?? '';
-        const reports = (playbook: TaskPlaybook, session: Session) => sessionReports(this.context.reports, 'task', false, playbook, this.context.instructions(session.provider)?.questionReport === true);
-        return this.applied(applyMove(this.store, { playbooks: this.context.playbooks, namespace, reports }, event));
+        return this.applied(applyMove(this.store, { playbooks: this.context.playbooks, namespace }, event));
       }
       case 'start':
         return this.start(this.openItem(event.workItemId), textOf(event.guidance), event.playbook ?? null, editedPrompt(this.store, event.workItemId, event.prompt));
@@ -953,11 +945,6 @@ class Flow {
       }
 
       throw new Refusal('The work item has no active session.');
-    }
-
-    // A registered session runs in the operator's window, so Switchboard never stops it (PRD R81).
-    if (session.external) {
-      throw new Refusal('The session runs in your own window; stop it there.');
     }
 
     this.actions.push(this.stopOf(session, 'operator'));
@@ -1391,7 +1378,6 @@ class Flow {
       question: null,
       reports,
       retiredIds: [],
-      external: false,
       ...launch.fields,
       launchId: launch.launchId ?? null,
       promptless: interactive && prompt === '',

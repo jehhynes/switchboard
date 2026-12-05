@@ -5,7 +5,7 @@ import type { CodeHost, StackPull } from '@switchboard/core';
 import { SELECT } from '@switchboard/core/selectionRoutes';
 import { createServerApp } from '../app.js';
 import { isolateGit, makeRepo, removeRepos } from '../changes/test/gitFixture.js';
-import { closers, noCli, routeOf, start, temp, writeSettings } from './appFixtures.js';
+import { closers, noCli, routeOf, runningSession, start, temp, writeSettings } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 
@@ -101,7 +101,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
     writeSettings({ sessions: { installHooks: false } });
     const app = await createServerApp({ home: temp.home, log: () => {}, sourcePlugins: [], codeHosts: () => [host], linkKinds: LINK_KINDS, workActions: WORK_ACTIONS, deps: { exec: noCli } });
     closers.push(() => app.close());
-    app.runtime.send({ type: 'register', provider: 'claude', nativeSessionId: 'native', shortId: 'native', cwd: repo.root, title: 'Prepare fix' });
+    runningSession(app, repo.root);
     const item = app.runtime.snapshot().workItems[0]!;
     expect(await routeOf(app, '/report')({ sessionId: item.sessions[0]!.id, kind: 'link', label: 'PR', target: pull.url })).toMatchObject({ status: 200 });
     const page = app.page!.opened();

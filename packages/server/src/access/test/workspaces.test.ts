@@ -61,17 +61,6 @@ describe('windowOf', () => {
     expect(after.file).toBe(before.file);
   });
 
-  it('gives a registered session no item window while it lives in the operator window, and one once it ends (PRD R81)', () => {
-    const adhoc = { ...item(7).ticket, source: 'adhoc', sourceKey: '3', url: '' };
-    const live = item(7, { ticket: adhoc, focus: null, sessions: [session({ released: true, external: true, cwd: 'D:/git/widgets' })] });
-    const ended = item(7, { ticket: adhoc, focus: null, status: 'blocked', sessions: [session({ released: true, external: false, state: 'ended', cwd: 'D:/git/widgets' })] });
-
-    expect(windowOf(live, W)).toBeNull();
-    expect(row(live).opens).toEqual([]);
-    expect(windowOf(ended, W)).toMatchObject({ folders: ['D:/git/widgets'] });
-    expect(row(ended).opens).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }]);
-  });
-
   it('gives each first folder its own name, so a window never changes its first folder', () => {
     const names = ['D:/one/review', 'D:/two/review'].map((cwd) => windowOf(item(7, { sessions: [session({ cwd })] }), W)!.name);
     const moved = windowOf(item(7, { worktree: { ...worktree, path: 'E:/wt/107-fix' } }), W)!.name;
