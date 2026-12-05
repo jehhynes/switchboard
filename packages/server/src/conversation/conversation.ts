@@ -252,8 +252,8 @@ const RESTARTED_UNTYPED = 'The server restarted before typing the message. Send 
 const CARD_GONE = 'That card is no longer in the conversation.';
 
 export interface ConversationServiceDeps {
-  /** The providers' adapters, given where they write each session's conversation; the first that supports a session serves it. */
-  adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink): ConversationAdapter[];
+  /** The registered providers' adapters by provider ID, given where they write each session's conversation; each serves its provider's sessions. */
+  adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink): ReadonlyMap<string, ConversationAdapter>;
   store: Store;
   /** The server's running operations: each typed message runs under it from when it is stored until its outcome (architecture.md § Server lifecycle). */
   activity: Activity;
@@ -321,7 +321,7 @@ type Send = <N extends string, T>(event: StreamEvent<N, T>, payload: NoInfer<T>)
  * adapter, keeps the conversation in the store, and serves each window the conversation of its own work item's current session only.
  */
 export class ConversationService {
-  readonly #adapters: ConversationAdapter[];
+  readonly #adapters: ReadonlyMap<string, ConversationAdapter>;
   readonly #streams = new Map<string, Set<Send>>();
   /** The artifact folder each shown work item's windows follow, by work item. */
   readonly #artifacts = new Map<number, ArtifactFolder>();
@@ -345,7 +345,7 @@ export class ConversationService {
     const changed: ConversationChanged = (id, change) => this.#changed(id, change);
     const sink = (session: Session): ConversationSink =>
       new ConversationLog(session.id, session.workItemId, { store: this.deps.store.conversations, now: () => this.deps.now(), newId: () => this.deps.newId(), log: (line, level) => this.deps.log(line, level), onChange: (change) => changed(session.id, change) });
-    this.#adapters = deps.adapters?.(changed, sink) ?? [];
+    this.#adapters = deps.adapters?.(changed, sink) ?? new Map();
 
     for (const message of deps.store.conversations.openMessages()) {
       this.#leftOpen.set(message.sessionId, [...(this.#leftOpen.get(message.sessionId) ?? []), message]);
@@ -432,7 +432,7 @@ export class ConversationService {
 
     this.#artifacts.clear();
     this.#external.clear();
-    for (const adapter of this.#adapters) adapter.close();
+    for (const adapter of this.#adapters.values()) adapter.close();
 
     // A send still running records no outcome now, so it ends here rather than hold the server's activity; the next server settles its message.
     for (const done of this.#sending.values()) done();
@@ -458,13 +458,13 @@ export class ConversationService {
   }
 
   async #pollOnce(): Promise<void> {
-    await Promise.all(this.#adapters.map(async (adapter, index) => {
+    await Promise.all([...this.#adapters].map(async ([provider, adapter]) => {
       if (this.#polling.has(adapter)) return;
       this.#polling.add(adapter);
       // Each provider's reads fail and recover on their own.
-      const key = `conversation-read-${index}`;
+      const key = `conversation-read-${provider}`;
       try {
-        await adapter.poll(this.deps.store.sessions.activeSessions());
+        await adapter.poll(this.deps.store.sessions.activeSessions().filter((session) => session.provider === provider));
         this.#repeated.recovered(key, 'sessions: conversations readable again');
       } catch (error) { this.#repeated.warn(key, `sessions: could not read conversations: ${plainError(error)}`); }
       finally { this.#polling.delete(adapter); }
@@ -549,7 +549,8 @@ export class ConversationService {
     return providerChoiceError(this.deps.providers().map((one) => one.label));
   }
 
-  #adapter(session: Session): ConversationAdapter | undefined { return this.#adapters.find(adapter => adapter.supports(session)); }
+  /** The adapter of the session's provider; none for a session its provider takes no messages for, as one it does not hold or one of a provider not registered. */
+  #adapter(session: Session): ConversationAdapter | undefined { return this.deps.providerView(session).noMessages === null ? this.#adapters.get(session.provider) : undefined; }
 
   #view(session: Session, current: boolean): SessionView {
     const adapter = this.#adapter(session);

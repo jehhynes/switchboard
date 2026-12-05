@@ -7,7 +7,7 @@ import type { Issue, SessionRunner } from '@switchboard/core';
 import { GithubCodeHost } from '@switchboard/github';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Paused } from '../activity.js';
-import { claudeUsageOnce, createServerApp, noneInstalled } from '../app.js';
+import { createServerApp, noneInstalled } from '../app.js';
 import { parseAction as parseOperatorAction } from '../work-item-actions/operatorEvents.js';
 import { parseReport } from '../routes/controlRoutes.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
@@ -749,24 +749,4 @@ describe('createServerApp', () => {
     ]);
   });
 
-});
-
-describe('claudeUsageOnce', () => {
-  it('shares a usage read when pressed while reading and starts another after it', async () => {
-    let finish: (value: string) => void = () => {};
-    const read = vi.fn(() => new Promise<string>((done) => (finish = done)));
-    const usage = claudeUsageOnce(read);
-    const first = usage();
-    const second = usage();
-
-    expect(read).toHaveBeenCalledTimes(1);
-    finish('a');
-    expect(await first).toBe('a');
-    expect(await second).toBe('a');
-    const third = usage();
-
-    expect(read).toHaveBeenCalledTimes(2);
-    finish('b');
-    expect(await third).toBe('b');
-  });
 });

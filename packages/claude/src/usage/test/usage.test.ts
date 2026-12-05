@@ -1,9 +1,9 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExecOptions, ExecResult } from '../../exec.js';
-import { parseUsage, readUsage, USAGE_INPUT, usageArgs } from '../usage.js';
+import { claudeUsageOnce, parseUsage, readUsage, USAGE_INPUT, usageArgs } from '../usage.js';
 
 // A get_usage answer as Claude Code 2.1.332 gave it (mechanics M172), with its values changed and no account fields.
 const recorded = readFileSync(new URL('./fixtures/get-usage.jsonl', import.meta.url), 'utf8');
@@ -97,5 +97,25 @@ describe('readUsage', () => {
     writeFileSync(join(dir, 'bad.json'), '{');
     expect(await readUsage('claude', join(dir, 'bad.json'), failing({}))).toEqual({ error: `Claude's settings at ${join(dir, 'bad.json')} are not valid JSON.` });
     expect(cwds).toHaveLength(3);
+  });
+});
+
+describe('claudeUsageOnce', () => {
+  it('shares a usage read when pressed while reading and starts another after it', async () => {
+    let finish: (value: string) => void = () => {};
+    const read = vi.fn(() => new Promise<string>((done) => (finish = done)));
+    const usage = claudeUsageOnce(read);
+    const first = usage();
+    const second = usage();
+
+    expect(read).toHaveBeenCalledTimes(1);
+    finish('a');
+    expect(await first).toBe('a');
+    expect(await second).toBe('a');
+    const third = usage();
+
+    expect(read).toHaveBeenCalledTimes(2);
+    finish('b');
+    expect(await third).toBe('b');
   });
 });

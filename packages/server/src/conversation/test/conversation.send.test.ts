@@ -32,8 +32,8 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
   it("logs one provider's failing reads once and its recovery, whatever another provider's reads do", async () => {
     let failing = true;
-    const adapter = { supports: () => false, poll: async () => { if (failing) throw new Error('The connection to Codex closed.'); }, readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
-    const { service, logs } = setupSend(new FakeHeld(), { adapters: () => [adapter] });
+    const adapter = { poll: async () => { if (failing) throw new Error('The connection to Codex closed.'); }, readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
+    const { service, logs } = setupSend(new FakeHeld(), { adapters: () => new Map([['codex', adapter]]) });
     const read = (): string[] => logs.filter((line) => line.startsWith('sessions: '));
 
     await service.poll();
@@ -109,8 +109,8 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   it('waits for a running conversation read when it stops, and reads nothing after', async () => {
     let reads = 0;
     let release = () => {};
-    const adapter = { supports: () => false, poll: () => (reads++, new Promise<void>((done) => (release = done))), readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
-    const { service } = setupSend(new FakeHeld(), { adapters: () => [adapter] });
+    const adapter = { poll: () => (reads++, new Promise<void>((done) => (release = done))), readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
+    const { service } = setupSend(new FakeHeld(), { adapters: () => new Map([['codex', adapter]]) });
     const read = service.poll();
     let stopped = false;
     const stop = service.stop().then(() => {
@@ -129,8 +129,8 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
   it('runs a conversation read as an operation a server restart waits for, then restarts once it ends', async () => {
     let release = () => {};
-    const adapter = { supports: () => false, poll: () => new Promise<void>((done) => (release = done)), readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
-    const { service, activity } = setupSend(new FakeHeld(), { adapters: () => [adapter] });
+    const adapter = { poll: () => new Promise<void>((done) => (release = done)), readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
+    const { service, activity } = setupSend(new FakeHeld(), { adapters: () => new Map([['codex', adapter]]) });
     const lines: string[] = [];
     const calls: string[] = [];
     const restart = new ServerRestart({
@@ -158,8 +158,8 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
   it('reads no conversation at a poll while the server is paused, and reads again once it resumes', async () => {
     let reads = 0;
-    const adapter = { supports: () => false, poll: async () => void reads++, readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
-    const { service, activity } = setupSend(new FakeHeld(), { adapters: () => [adapter] });
+    const adapter = { poll: async () => void reads++, readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
+    const { service, activity } = setupSend(new FakeHeld(), { adapters: () => new Map([['codex', adapter]]) });
     const paused = activity.pause();
 
     await expect(service.poll()).resolves.toBeUndefined();
@@ -561,7 +561,6 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   it("settles another provider's messages a stopped server left open one by one, whatever their paste time", async () => {
     const resolved: string[][] = [];
     const adapter = {
-      supports: () => true,
       poll: async () => undefined,
       readEnded: () => undefined,
       send: () => undefined,
@@ -573,10 +572,10 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       cannotSend: () => null,
       close: () => undefined,
     } as unknown as ConversationAdapter;
-    const { store, make, scopes, view } = setupSend(new FakeHeld(), { adapters: () => [adapter] });
+    const { store, make, scopes, view } = setupSend(new FakeHeld(), { adapters: () => new Map([['codex', adapter]]) });
     const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null, pastedAt: NOW, launch: 'launch-1' };
 
-    store.sessions.updateSession('s2', { codeMode: false });
+    store.sessions.updateSession('s2', { provider: 'codex', execution: 'app-server' });
     store.conversations.addMessage({ ...typed, id: 'm-first', text: 'first', opId: 'op-a' });
     store.conversations.addMessage({ ...typed, id: 'm-second', text: 'second', opId: 'op-b' });
 

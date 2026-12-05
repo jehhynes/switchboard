@@ -57,7 +57,7 @@ function claude(stored: Session | null, activity: Activity = { clients: 0, lastI
     now: () => NOW,
     log: (line) => logs.push(line),
   };
-  const provider = claudeProvider({ exec: vi.fn(), settingsPath: '', foreign: () => false, held: {} as HeldResumePorts, stops, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts, markers: {} as Omit<MarkerWatchPorts, 'read'>, reports: {} as ClaudeReportPorts, runners: { held } as unknown as ClaudeRunnerPorts });
+  const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn(), settingsPath: '', foreign: () => false, held: {} as HeldResumePorts, stops, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts, markers: {} as Omit<MarkerWatchPorts, 'read'>, reports: {} as ClaudeReportPorts, runners: { held } as unknown as ClaudeRunnerPorts });
   const stop = (action: StopAction) => provider.stop(action, async (failure) => void settled.push(failure));
 
   return { provider, stop, sessions, ends, settled, logs, reserved, typing, markers, held };

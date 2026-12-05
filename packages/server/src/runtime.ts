@@ -2,11 +2,12 @@ import type { LogLevel } from '@switchboard/core';
 import { RepeatedLog } from '@switchboard/core';
 import type { SourceIcon } from '@switchboard/core';
 import { randomUUID } from 'node:crypto';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { CLAUDE, claudeProvider, CODE_MODE_IDLE_MS } from '@switchboard/claude';
+import { CLAUDE, claudePaths, claudeProvider, CODE_MODE_IDLE_MS } from '@switchboard/claude';
 import type { ClaudeReportPorts, ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, ResumeLaunch } from '@switchboard/claude';
-import { CODEX, codexProvider, AppServer, AppServerRunner, CodexConversationAdapter, CodexTerminals, CodexTitles } from '@switchboard/codex';
-import type { CodexConversationDeps, CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
+import { CODEX, codexProvider, AppServer, AppServerRunner, CodexTerminals, CodexTitles } from '@switchboard/codex';
+import type { CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, IdentityChange, ObservedSession, Observations, PermissionMode, Session, SessionRunner, SessionState, Source, SourceSettings, StopAction, StopFailure, Store, Ticket, Triage, Worktree } from '@switchboard/core';
 import { keptFields } from '@switchboard/core';
@@ -18,7 +19,7 @@ import type { Config } from './settings/config.js';
 import { reportedWorktree } from './git/worktrees.js';
 import type { Git } from './git/command.js';
 import { conversationRules } from '@switchboard/conversation';
-import type { ConversationAdapter } from '@switchboard/conversation';
+import type { ConversationAdapter, ConversationPorts, ConversationProvider } from '@switchboard/conversation';
 import { questionIndex } from './conversation/questions.js';
 import { HolderLink } from './sessions/holder.js';
 import { HeldSessions } from './sessions/heldSessions.js';
@@ -110,7 +111,7 @@ export function processAlive(pid: number): boolean {
 export class Runtime {
   readonly appServer: AppServer;
   /** The providers a session can run in, by ID, in display order (PRD R22). */
-  readonly providers: Registry<ProviderKind> = registry();
+  readonly providers: Registry<ProviderKind & ConversationProvider> = registry();
   readonly codexAppServer: AppServerRunner;
   /** The names Codex gives its threads (architecture.md § Web page, Earlier sessions). */
   readonly codexTitles: CodexTitles;
@@ -297,11 +298,11 @@ export class Runtime {
     const reports: ClaudeReportPorts = { ...instructions, readRoster: () => this.readRoster() };
 
     const runners = { claudePath, nodePath, switchboardFolder: this.switchboardFolder, hooks, holder: (start: boolean) => this.holder.find(start), workItemKey: (id: number) => this.workItemKey(id), now: deps.now, sleep: deps.sleep, ...(deps.codeModeIdleMs === undefined ? {} : { idleMs: deps.codeModeIdleMs }), ...(deps.makeArtifactsDir === undefined ? {} : { makeArtifactsDir: deps.makeArtifactsDir }) };
-    const claude = claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops, signals, markers: { switchboardFolder: this.switchboardFolder, nativeSessionIds: () => deps.store.sessions.nativeSessionIds(), ...(deps.markerPruneMs === undefined ? {} : { pruneMs: deps.markerPruneMs }), log: deps.log }, reports, runners: { ...runners, held: deps.runners?.codeMode } });
+    const claude = claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held, stops: claudeStops, signals, markers: { switchboardFolder: this.switchboardFolder, nativeSessionIds: () => deps.store.sessions.nativeSessionIds(), ...(deps.markerPruneMs === undefined ? {} : { pruneMs: deps.markerPruneMs }), log: deps.log }, reports, runners: { ...runners, held: deps.runners?.codeMode }, conversation: claudePaths(dirname(deps.claudeSettings).replaceAll('\\', '/'), homedir(), Boolean(process.env['CLAUDE_CONFIG_DIR'])) });
 
-    const built: Record<string, ProviderKind> = {
+    const built: Record<string, ProviderKind & ConversationProvider> = {
       claude,
-      codex: codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, reads: { repeated: this.repeated }, consoles: this.codexTerminals, instructions, runners: { thread, codexPath, nodePath, switchboardFolder: this.switchboardFolder, ...(codex.trust === undefined ? {} : { trust: codex.trust }) } }),
+      codex: codexProvider({ exec: deps.exec, appServer: this.appServer, codexHome: codex.codexHome, env: codex.env, threads, stops: codexStops, reads: { repeated: this.repeated }, consoles: this.codexTerminals, instructions, runners: { thread, codexPath, nodePath, switchboardFolder: this.switchboardFolder, ...(codex.trust === undefined ? {} : { trust: codex.trust }) }, conversation: { appServer: this.appServer, runner: this.codexAppServer } }),
     };
 
     // The root's declarations are the ones registered, so the main thread shows and checks what the snapshot worker does.
@@ -1190,9 +1191,9 @@ export class Runtime {
     return ticket === null ? null : `${ticket.source} ${ticket.sourceKey}`;
   }
 
-  /** Codex's conversation adapter, which reads its threads through this server's app-server (architecture.md § Codex runner). */
-  codexConversation(deps: Omit<CodexConversationDeps, 'appServer' | 'runner'>): ConversationAdapter {
-    return new CodexConversationAdapter({ ...deps, appServer: this.appServer, runner: this.codexAppServer });
+  /** Each registered provider's conversation adapter, by provider ID; a session of a provider not registered has none. */
+  conversations(ports: ConversationPorts): ReadonlyMap<string, ConversationAdapter> {
+    return new Map(this.providers.all().map(([id, kind]) => [id, kind.conversation(ports)]));
   }
 
   /** The operations the session's provider can run on it now; none for a provider that is not registered. */

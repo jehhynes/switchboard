@@ -514,6 +514,38 @@ describe('ConversationService', () => {
     expect(await commandsVia(service, { pageKey: key, scopeGen: 1, sessionId: 7 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, sessionId}.', code: 'invalid-input' } });
   });
 
+  it("gives a session of a provider that is not registered no composer and says why, and reads and offers nothing of it, even with a Claude session's fields", async () => {
+    const { service, transcript, reply, open, store } = setup();
+
+    // s2 keeps Code Mode and a native ID, which Claude's adapter would read as its own.
+    store.sessions.updateSession('s2', { provider: 'acme' });
+    transcript('D:/w12', 'n2', [reply('a1', 'Hi.')]);
+    await service.poll();
+    service.readNow(['s2']);
+    const { key, frames } = open(2);
+    const body = { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' };
+
+    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none', reason: 'Switchboard has no provider acme, so this session takes no messages here.', context: null }], items: [] });
+    expect(await commandsVia(service, body)).toEqual({ status: 200, body: { commands: [] } });
+    expect(await contextDetailsVia(service, body)).toEqual({ status: 409, body: { error: 'Switchboard reads no details for this session.' } });
+    expect(await sendVia(service, { ...body, launch: null, text: 'Hello' })).toMatchObject({ status: 409 });
+    expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);
+  });
+
+  it("reads and offers nothing of a Claude session Switchboard does not hold, which keeps only what History stored (PRD R93)", async () => {
+    const { service, transcript, reply, open, store } = setup();
+
+    store.sessions.updateSession('s2', { codeMode: false, state: 'ended', endedAt: NOW });
+    transcript('D:/w12', 'n2', [reply('a1', 'Hi.')]);
+    const { key, frames } = open(2);
+    const body = { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' };
+
+    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none' }], items: [] });
+    expect(await commandsVia(service, body)).toEqual({ status: 200, body: { commands: [] } });
+    expect(await contextDetailsVia(service, body)).toEqual({ status: 409, body: { error: 'Switchboard reads no details for this session.' } });
+    expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);
+  });
+
 it("sends a window its session's context size from the transcript, again only when a main-chain request changes it (architecture.md § Context meter)", async () => {
     const { view, service, transcript, open } = setup();
     const usage = (uuid: string, tokens: number, extra: Record<string, unknown> = {}) =>

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, watch, writeFileSync } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
-import { ClaudeConversationAdapter, claudePaths, ClaudeTitles, claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
+import { claudePaths, ClaudeTitles, claudeSettingsPath, spawnExec } from '@switchboard/claude';
 import { builtInSource, reportTools, sessionFolderKey, serverBundlePath, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
 import { providerValues, SESSION_ENDED, sessionViewOf, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import type { LogLevel, CodeHost, FlowEvent, ProviderDeclarations, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
@@ -390,20 +390,18 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const conversation: ConversationService = new ConversationService({
     activity,
     reports: deps.reports,
-    adapters: (changed, sink) => [
-      new ClaudeConversationAdapter({
-        store,
-        ...claude,
-        screen: (session, scrollback) => runtime.held.screen(session, scrollback),
-        input,
-        claudeUsage: claudeUsageOnce(() => readUsage(config.settings.sessions.claudePath, deps.claudeSettings, deps.exec)),
-        now: deps.now,
-        newId: randomUUID,
-        providerTitle,
-        log: deps.log,
-      }, changed),
-      runtime.codexConversation({ store, sink, now: deps.now, log: deps.log, requestsChanged: () => conversation.sessionsChanged(), providerTitle }),
-    ],
+    adapters: (changed, sink) => runtime.conversations({
+      store,
+      changed,
+      sink,
+      screen: (session, scrollback) => runtime.held.screen(session, scrollback),
+      input,
+      now: deps.now,
+      newId: randomUUID,
+      providerTitle,
+      requestsChanged: () => conversation.sessionsChanged(),
+      log: deps.log,
+    }),
     store,
     pageScopes: scopes,
     switchboardFolder: switchboardFolder,
@@ -929,11 +927,4 @@ function openPlaybooks(runtime: Runtime): Record<string, number> {
   }
 
   return counts;
-}
-
-/** One read at a time: a press while a read runs shares its answer, so pages never start two Claude Code processes at once. */
-export function claudeUsageOnce<T>(read: () => Promise<T>): () => Promise<T> {
-  let running: Promise<T> | null = null;
-
-  return () => (running ??= read().finally(() => (running = null)));
 }

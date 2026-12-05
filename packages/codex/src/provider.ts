@@ -12,6 +12,9 @@ import { CODEX_SETTINGS, codexOwnsModel, codexSettings } from './settings.js';
 import { codexView, isThread } from './view.js';
 import { installCodexHooks } from './hooks/install.js';
 import type { CodexHookDeps } from './hooks/install.js';
+import type { ConversationProvider } from '@switchboard/conversation';
+import { CodexConversationAdapter } from './conversation/adapter.js';
+import type { CodexConversationDeps } from './conversation/adapter.js';
 
 /** How long the New session form waits for Codex's model list before it offers the configured model alone. */
 export const CODEX_MODELS_MS = 5_000;
@@ -134,9 +137,10 @@ export interface CodexReadPorts {
  * Codex as a provider. `server` is the server's app-server, `codexHome` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs
  * need, `threads` the ports resuming its sessions' threads uses, `stops` those stopping and releasing its sessions use, `reads` the warning of
  * a read of its sessions that keeps failing, `consoles` its sessions' Console terminals, `instructions` the texts its session-start hook gives again,
- * and `runners` what its runners are built from; each part takes the runners from here. The model list is asked once per server start; a failed or slow answer is asked again next time (PRD R122).
+ * `runners` what its runners are built from, and `conversation` the app-server connection and runner its conversation adapter reads threads
+ * through; each part takes the runners from here. The model list is asked once per server start; a failed or slow answer is asked again next time (PRD R122).
  */
-export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; instructions: CodexInstructionPorts; runners: CodexRunnerPorts }): ProviderKind {
+export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; instructions: CodexInstructionPorts; runners: CodexRunnerPorts; conversation: Pick<CodexConversationDeps, 'appServer' | 'runner'> }): ProviderKind & ConversationProvider {
   const { thread, codexPath, nodePath, switchboardFolder, trust } = deps.runners;
   const threads = new ThreadResume(deps.threads);
   const stops = new CodexStop({ ...deps.stops, consoles: deps.consoles, thread });
@@ -166,6 +170,7 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
     models: async (settings) => ({ configured: codexSettings(settings).model, choices: withConfigured(await listModels(), codexSettings(settings).model) }),
     classify: (input, settings) => classifyCodex({ ...input, codexPath: codexSettings(settings).codexPath, env: deps.env, configPath: join(deps.codexHome, 'config.toml') }, deps.exec),
     prepare: (_settings, newUuid) => codexLaunch(newUuid),
+    conversation: (ports) => new CodexConversationAdapter({ ...ports, ...deps.conversation }),
     start: (action) => thread.start(action),
     reconcile: (sessions) => codexReconcile(sessions, thread),
     // A thread's state comes from the app-server, not from its hooks, so hooks being off refuses nothing.

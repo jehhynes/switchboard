@@ -21,6 +21,10 @@ import type { CodeModeRunnerDeps } from './sessions/codeMode.js';
 import { findTranscript } from './sessions/transcript.js';
 import { readRoster } from './sessions/roster.js';
 import { installHooks } from './hooks/install.js';
+import type { ConversationProvider } from '@switchboard/conversation';
+import { ClaudeConversationAdapter } from './conversation/adapter.js';
+import type { ClaudeConversationDeps } from './conversation/adapter.js';
+import { claudeUsageOnce, readUsage } from './usage/usage.js';
 
 /** Claude Code's stable model aliases, which follow each new model version (PRD R122). */
 export const CLAUDE_ALIASES = ['opus', 'sonnet', 'haiku', 'opus[1m]', 'sonnet[1m]'];
@@ -112,7 +116,7 @@ export async function claudeReconcile(sessions: Session[], runner: Pick<SessionR
 }
 
 /** Claude Code as a provider, which also reads its hook markers when asked, as its own timer and watch do. */
-export interface ClaudeProvider extends ProviderKind {
+export interface ClaudeProvider extends ProviderKind, ConversationProvider {
   readMarkers(): void;
   /** The Code Mode runner, which ends the holder's processes no session holds as it ends a held session's. */
   orphans: Pick<SessionRunner, 'stop'>;
@@ -122,8 +126,8 @@ export interface ClaudeProvider extends ProviderKind {
  * Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get, `foreign` whether another
  * registered provider owns a model, `held` the ports that attaching to and resuming its held sessions use, and `stops` those that stopping and
  * releasing its sessions use, `signals` those reading its sessions, markers, transcript limits and the holder's loss use, `markers` those
- * watching and pruning its markers use, `reports` those its report authorization and session-start hook use, and `runners` what its Code Mode
- * runner is built from; each part takes the runner from here.
+ * watching and pruning its markers use, `reports` those its report authorization and session-start hook use, `runners` what its Code Mode
+ * runner is built from, and `conversation` where its conversation adapter finds Claude's files; each part takes the runner from here.
  */
 export function claudeProvider(deps: {
   exec: Exec;
@@ -135,6 +139,7 @@ export function claudeProvider(deps: {
   markers: Omit<MarkerWatchPorts, 'read'>;
   reports: ClaudeReportPorts;
   runners: ClaudeRunnerPorts;
+  conversation: Pick<ClaudeConversationDeps, 'projectsDir' | 'claudeConfig'>;
 }): ClaudeProvider {
   const { held: heldRunner, nodePath, ...holder } = deps.runners;
   const projects = join(dirname(deps.settingsPath), 'projects');
@@ -155,6 +160,7 @@ export function claudeProvider(deps: {
   const stops = new ClaudeStop({ ...deps.stops, held: runner });
   const signals = new ClaudeSignals({ ...deps.signals, held: runner });
   const markers = new MarkerWatch({ ...deps.markers, read: () => signals.read() });
+  const usage = claudeUsageOnce(() => readUsage(holder.claudePath(), deps.settingsPath, deps.exec));
 
   return {
     ...CLAUDE,
@@ -173,6 +179,7 @@ export function claudeProvider(deps: {
     models: async (settings, named) => ({ configured: claudeSettings(settings).model, choices: claudeModelChoices(settings, named, deps.foreign) }),
     classify: (input, settings) => classify({ ...input, claudePath: claudeSettings(settings).claudePath, settingsPath: deps.settingsPath }, deps.exec),
     prepare: claudeLaunch,
+    conversation: ({ changed, ...ports }) => new ClaudeConversationAdapter({ ...ports, ...deps.conversation, claudeUsage: usage }, changed),
     start: (action) => runner.start(action),
     reconcile: (sessions) => claudeReconcile(sessions, runner, held),
     installHooks: async () => {

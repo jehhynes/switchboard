@@ -459,7 +459,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
       now: () => T0,
       newId: () => 'n',
       log: () => {},
-      adapters: (_changed, sink) => [new CodexConversationAdapter({ appServer, runner: codexAppServer, store: h.store, sink, now: () => T0, log: () => {}, requestsChanged: () => service.sessionsChanged() })],
+      adapters: (_changed, sink) => new Map([['codex', new CodexConversationAdapter({ appServer, runner: codexAppServer, store: h.store, sink, now: () => T0, log: () => {}, requestsChanged: () => service.sessionsChanged() })]]),
     });
     h.runtime.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });

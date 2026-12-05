@@ -57,7 +57,7 @@ describe('ConversationService artifacts', () => {
       activity: new Activity(),
       adapters: (one) => {
         changed = one;
-        return [];
+        return new Map();
       },
       store,
       pageScopes: scopes,

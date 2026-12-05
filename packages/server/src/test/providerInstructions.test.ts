@@ -12,8 +12,8 @@ const fixture = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../.
 
 const exec: Exec = async () => ({ code: 0, stdout: '', stderr: '', missing: false, timedOut: false });
 const INSTRUCTIONS: Record<string, ProviderInstructions> = {
-  claude: claudeProvider({ exec, settingsPath: '', foreign: () => false, held: {} as HeldResumePorts, stops: {} as ClaudeStopPorts, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts, markers: {} as Omit<MarkerWatchPorts, 'read'>, reports: {} as ClaudeReportPorts, runners: { held: {}, background: {} } as unknown as ClaudeRunnerPorts }).instructions,
-  codex: codexProvider({ exec, appServer: { request: async () => ({}) }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops: {} as Omit<CodexStopPorts, 'consoles'>, reads: {} as CodexReadPorts, consoles: { ensure: async () => {}, end: async () => {}, unended: () => [] }, instructions: {} as CodexInstructionPorts, runners: { thread: {}, exec: {} } as unknown as CodexRunnerPorts }).instructions,
+  claude: claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec, settingsPath: '', foreign: () => false, held: {} as HeldResumePorts, stops: {} as ClaudeStopPorts, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts, markers: {} as Omit<MarkerWatchPorts, 'read'>, reports: {} as ClaudeReportPorts, runners: { held: {}, background: {} } as unknown as ClaudeRunnerPorts }).instructions,
+  codex: codexProvider({ conversation: {} as never, exec, appServer: { request: async () => ({}) }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops: {} as Omit<CodexStopPorts, 'consoles'>, reads: {} as CodexReadPorts, consoles: { ensure: async () => {}, end: async () => {}, unended: () => [] }, instructions: {} as CodexInstructionPorts, runners: { thread: {}, exec: {} } as unknown as CodexRunnerPorts }).instructions,
 };
 
 describe("the providers' instructions", () => {

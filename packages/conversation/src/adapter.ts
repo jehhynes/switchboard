@@ -1,4 +1,4 @@
-import type { ConversationMessage, LogLevel, Session } from '@switchboard/core';
+import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
 import type { ConversationChange } from './log.js';
 import type { ContextDetails, ContextView } from './page/contextMeter.js';
 
@@ -121,7 +121,7 @@ export interface TerminalPrompts {
 
 /** Provider mechanics only. The service owns scope checks, storage delivery, streams, unread and artifacts. */
 export interface ConversationAdapter {
-  supports(session: Session): boolean;
+  /** Reads the conversations of the given active sessions, which are all of its provider's. */
   poll(sessions: Session[]): Promise<void>;
   readEnded(session: Session): void;
   /** Reads what the session has written so far at once, between polls, where the provider can read it synchronously. */
@@ -147,4 +147,26 @@ export interface ConversationAdapter {
   joinMessages?(texts: readonly string[]): string;
   /** The prompts its sessions show in their terminal, for a provider whose sessions ask there. */
   prompts?: TerminalPrompts;
+}
+
+/** What the server gives a provider's conversation adapter: where it writes conversations, the terminal holder, and the server's clock, IDs and log. */
+export interface ConversationPorts {
+  store: Store;
+  changed: ConversationChanged;
+  /** Where the session's conversation items go; asked once per session. */
+  sink(session: Session): ConversationSink;
+  screen: ReadHeldScreen;
+  input: HeldInput;
+  now(): number;
+  newId(): string;
+  /** Hears a title the provider's CLI gave the session. */
+  providerTitle(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
+  /** The session's native requests changed, which the page shows. */
+  requestsChanged(): void;
+  log(line: string, level?: LogLevel): void;
+}
+
+/** A provider's conversation part: the adapter the conversation service asks for its sessions (architecture.md § Conversation). */
+export interface ConversationProvider {
+  conversation(ports: ConversationPorts): ConversationAdapter;
 }

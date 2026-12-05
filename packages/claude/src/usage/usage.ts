@@ -136,3 +136,10 @@ export async function readUsage(claudePath: string, settingsPath: string, exec: 
     rmSync(cwd, { recursive: true, force: true });
   }
 }
+
+/** One read at a time: a press while a read runs shares its answer, so pages never start two Claude Code processes at once. */
+export function claudeUsageOnce<T>(read: () => Promise<T>): () => Promise<T> {
+  let running: Promise<T> | null = null;
+
+  return () => (running ??= read().finally(() => (running = null)));
+}
