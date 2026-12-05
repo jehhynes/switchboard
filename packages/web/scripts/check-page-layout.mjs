@@ -1841,6 +1841,7 @@ try {
 
           if (result.pending > 0) missing.push(result.pending + " of the fake server's events after " + after);
           else if (!result.quiet) console.log('     ' + name + ': not quiet ' + result.ms + ' ms after ' + after);
+          return result;
         };
 
         // Then for the fake server's first events and the page's redraws after them.
@@ -1872,7 +1873,7 @@ try {
         // History's filter case is measured once the fake has typed its filter and History counts what matches it.
         if (historyCase === 'filter' && view === 'history' && !(await evaluate(FILTERED, `waiting for History's filter (${name})`))) missing.push('History filtered by "refresh"');
         // The view is measured once quiet for longer, so a redraw its last step started has ended.
-        await settled(VIEW_QUIET, 3000, 'opening the view');
+        const viewQuiet = await settled(VIEW_QUIET, 3000, 'opening the view');
         // A list's line 2 is measured once the list was sent again between its samples.
         if ((await evaluate('window.__resent !== undefined')) && !(await evaluate(RESENT, `waiting for the list sent again (${name})`))) missing.push("list sent again between line 2's samples");
         // The diff viewer loads its modules and draws each file's header after the tab opens.
@@ -2315,7 +2316,10 @@ try {
               widths.push(edge.width);
               const past = [...strip.children].filter((one) => { const box = one.getBoundingClientRect(); return box.width > 0 && (box.right > edge.right + 0.5 || box.right > innerWidth + 0.5); });
 
-              if (past.length > 0) out.push(Math.round(edge.width) + ' px: ' + past.map((one) => one.dataset.id ?? one.className).join(', '));
+              if (past.length > 0) {
+                const bounds = (box) => [box.left, box.right, box.top, box.bottom].join(',');
+                out.push(Math.round(edge.width) + ' px (strip ' + bounds(edge) + ', past it ' + past.map((one) => (one.dataset.id ?? one.className) + ' ' + bounds(one.getBoundingClientRect())).join('; ') + ')');
+              }
             }
             root.style.removeProperty('--chat-width');
             await new Promise((done) => setTimeout(done, 250));
@@ -2367,8 +2371,8 @@ try {
         found.forEach((one) => console.log('     ' + one));
         if (fileScroll.length > 0) console.log('     file view scroll (top/height/view px): ' + fileScroll.join(', '));
         // A tab past its strip once failed in 1 of 13 runs while the shot after it matched: how the view settled before it was measured.
-        if (found.some((one) => one.includes('a tab passes its strip'))) {
-          console.log('     settle before the measure ' + (viewSettled === undefined ? 'not run (no --shots)' : JSON.stringify(viewSettled)));
+        if (found.some((one) => one.includes('passes its strip'))) {
+          console.log('     settle before the measure ' + JSON.stringify(viewSettled ?? viewQuiet));
         }
         failed += found.length === 0 ? 0 : 1;
       }
