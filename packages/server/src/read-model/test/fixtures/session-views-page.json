@@ -36,7 +36,6 @@
           {
             "id": "stop",
             "label": "Stop session",
-            "action": "stop",
             "icon": "debug-stop",
             "group": "work",
             "form": {
@@ -51,7 +50,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -59,7 +57,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -68,7 +65,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -87,7 +84,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -110,7 +106,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -204,7 +199,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -212,7 +206,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -221,7 +214,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -240,7 +233,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -263,7 +255,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -357,7 +348,6 @@
           {
             "id": "stop",
             "label": "Stop session",
-            "action": "stop",
             "icon": "debug-stop",
             "group": "work",
             "form": {
@@ -372,7 +362,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -380,7 +369,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -389,7 +377,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -408,7 +396,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -431,7 +418,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -525,7 +511,6 @@
           {
             "id": "stop",
             "label": "Stop session",
-            "action": "stop",
             "icon": "debug-stop",
             "group": "work",
             "form": {
@@ -540,7 +525,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -548,7 +532,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -557,7 +540,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -576,7 +559,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -599,7 +581,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -693,7 +674,6 @@
           {
             "id": "stop",
             "label": "Stop session",
-            "action": "stop",
             "icon": "debug-stop",
             "group": "work",
             "form": {
@@ -708,7 +688,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -716,7 +695,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -725,7 +703,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -744,7 +722,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -767,7 +744,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -861,7 +837,6 @@
           {
             "id": "stop",
             "label": "Stop session",
-            "action": "stop",
             "icon": "debug-stop",
             "group": "work",
             "form": {
@@ -876,7 +851,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -884,7 +858,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -893,7 +866,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -912,7 +885,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -935,7 +907,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -1029,7 +1000,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -1037,7 +1007,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -1046,7 +1015,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -1065,7 +1034,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -1088,7 +1056,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -1182,7 +1149,6 @@
           {
             "id": "stop",
             "label": "Stop session",
-            "action": "stop",
             "icon": "debug-stop",
             "group": "work",
             "form": {
@@ -1197,7 +1163,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -1205,7 +1170,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -1214,7 +1178,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -1233,7 +1197,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -1256,7 +1219,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -1350,7 +1312,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -1358,7 +1319,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -1367,7 +1327,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -1386,7 +1346,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -1409,7 +1368,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -1503,7 +1461,6 @@
           {
             "id": "stop",
             "label": "Stop session",
-            "action": "stop",
             "icon": "debug-stop",
             "group": "work",
             "form": {
@@ -1518,7 +1475,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -1526,7 +1482,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -1535,7 +1490,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -1554,7 +1509,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -1577,7 +1531,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -1659,7 +1612,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -1667,7 +1619,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -1676,7 +1627,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -1695,7 +1646,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -1718,7 +1668,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -1800,7 +1749,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -1808,7 +1756,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -1817,7 +1764,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -1836,7 +1783,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -1859,7 +1805,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -1941,7 +1886,6 @@
           {
             "id": "stop",
             "label": "Stop session",
-            "action": "stop",
             "icon": "debug-stop",
             "group": "work",
             "form": {
@@ -1956,7 +1900,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -1964,7 +1907,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -1973,7 +1915,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -1992,7 +1934,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -2015,7 +1956,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -2097,7 +2037,6 @@
           {
             "id": "stop",
             "label": "Stop session",
-            "action": "stop",
             "icon": "debug-stop",
             "group": "work",
             "form": {
@@ -2112,7 +2051,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -2120,7 +2058,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -2129,7 +2066,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -2148,7 +2085,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -2171,7 +2107,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -2253,7 +2188,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -2261,7 +2195,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -2270,7 +2203,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -2289,7 +2222,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -2312,7 +2244,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -2394,7 +2325,6 @@
           {
             "id": "stop",
             "label": "Stop session",
-            "action": "stop",
             "icon": "debug-stop",
             "group": "work",
             "form": {
@@ -2409,7 +2339,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -2417,7 +2346,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -2426,7 +2354,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -2445,7 +2373,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -2468,7 +2395,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -2550,7 +2476,6 @@
           {
             "id": "stop",
             "label": "Stop session",
-            "action": "stop",
             "icon": "debug-stop",
             "group": "work",
             "form": {
@@ -2565,7 +2490,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -2573,7 +2497,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -2582,7 +2505,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -2601,7 +2524,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -2624,7 +2546,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -2706,7 +2627,6 @@
           {
             "id": "stop",
             "label": "Stop session",
-            "action": "stop",
             "icon": "debug-stop",
             "group": "work",
             "form": {
@@ -2721,7 +2641,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -2729,7 +2648,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -2738,7 +2656,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -2757,7 +2675,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -2780,7 +2697,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -2862,7 +2778,6 @@
           {
             "id": "stop",
             "label": "Stop session",
-            "action": "stop",
             "icon": "debug-stop",
             "group": "work",
             "form": {
@@ -2877,7 +2792,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -2885,7 +2799,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -2894,7 +2807,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -2913,7 +2826,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -2936,7 +2848,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -3018,7 +2929,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -3026,7 +2936,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -3035,7 +2944,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -3054,7 +2963,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -3077,7 +2985,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -3159,7 +3066,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -3167,7 +3073,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -3176,7 +3081,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -3195,7 +3100,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -3218,7 +3122,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -3300,7 +3203,6 @@
           {
             "id": "stop",
             "label": "Stop session",
-            "action": "stop",
             "icon": "debug-stop",
             "group": "work",
             "form": {
@@ -3315,7 +3217,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -3323,7 +3224,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -3332,7 +3232,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -3351,7 +3251,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -3374,7 +3273,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {
@@ -3456,7 +3354,6 @@
           {
             "id": "mark-done",
             "label": "Mark done",
-            "action": "mark-done",
             "icon": "pass",
             "group": "state",
             "form": null
@@ -3464,7 +3361,6 @@
           {
             "id": "snooze",
             "label": "Snooze…",
-            "action": "snooze",
             "icon": "clockface",
             "group": "state",
             "form": {
@@ -3473,7 +3369,7 @@
               "danger": false,
               "fields": [
                 {
-                  "kind": "date",
+                  "kind": "wake",
                   "key": "until",
                   "label": "Wake on"
                 },
@@ -3492,7 +3388,6 @@
           {
             "id": "comment",
             "label": "Add comment…",
-            "action": "comment",
             "icon": "comment",
             "group": "notes",
             "form": {
@@ -3515,7 +3410,6 @@
           {
             "id": "delete",
             "label": "Delete",
-            "action": "delete",
             "icon": "trash",
             "group": "asking",
             "form": {

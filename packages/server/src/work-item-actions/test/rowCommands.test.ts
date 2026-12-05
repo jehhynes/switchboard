@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Store } from '@switchboard/core';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
-import type { ControlName } from '@switchboard/core/rowRoutes';
+import type { ControlName, RowControl } from '@switchboard/core/rowRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
 import { declaredMethods } from '../../routes/test/declared.js';
 import { WINDOWS, stored, world } from '../../conversation/test/conversationFixtures.js';
@@ -44,7 +44,7 @@ describe("the web page's row commands in the window scope rule (architecture.md 
         return url === 'https://gone.test/' ? 'The work item no longer links to this.' : null;
       },
     }), { rowAction: ROW_ACTION, poolAction: POOL_ACTION, rowMove: ROW_MOVE, rowCommand: ROW_COMMAND, rowOpen: ROW_OPEN });
-    const actions: Array<[number, ControlName, { until: number | null; comment: string | null; text?: string | null; choice?: string | null }]> = [];
+    const actions: Array<[number, ControlName, RowControl]> = [];
     const opens: Array<[RowTarget, string]> = [];
     const pools: Array<[number, ControlName, unknown]> = [];
     const moves: Array<[number, number | null]> = [];
@@ -77,9 +77,9 @@ describe("the web page's row commands in the window scope rule (architecture.md 
     expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, id: 'approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
     expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'c', workItemId: 3, id: 'comment', text: 'Asked Ana', choice: null }).status).toBe(200);
     expect(actions).toEqual([
-      [3, { id: 'snooze' }, { until: 5, comment: 'later', text: null, choice: null }],
-      [3, { id: 'approve' }, { until: null, comment: null, text: null, choice: null }],
-      [3, { id: 'comment' }, { until: null, comment: null, text: 'Asked Ana', choice: null }],
+      [3, { id: 'snooze' }, { until: 5, comment: '  later ' }],
+      [3, { id: 'approve' }, {}],
+      [3, { id: 'comment' }, { text: 'Asked Ana', choice: null }],
     ]);
   });
 
@@ -127,8 +127,8 @@ describe("the web page's row commands in the window scope rule (architecture.md 
     expect(rows.poolAction(page.key, { opId: 'a', ticketId: 9, id: 'start' })).toEqual({ status: 200, body: { done: true } });
     expect(rows.poolAction(page.key, { opId: 'b', ticketId: 9, id: 'start-with-guidance', text: 'Use staging', choice: 'dev:fix' })).toEqual({ status: 409, body: { error: 'The ticket no longer offers this.' } });
     expect(pools).toEqual([
-      [9, { id: 'start' }, { until: null, comment: null, text: null, choice: null }],
-      [9, { id: 'start-with-guidance' }, { until: null, comment: null, text: 'Use staging', choice: 'dev:fix' }],
+      [9, { id: 'start' }, {}],
+      [9, { id: 'start-with-guidance' }, { text: 'Use staging', choice: 'dev:fix' }],
     ]);
   });
 

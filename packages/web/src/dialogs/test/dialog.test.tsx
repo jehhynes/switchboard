@@ -60,7 +60,7 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
   it("offers Snooze's wake times, then On with its date, then Never, each a label with its detail under the legend Wake on", () => {
     // Monday 5 October 2026, 9:54.
     const form = snoozeForm('Fix it');
-    const dialog = formDialog('item:1', { id: 'snooze', label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state', form }, form, new Date(2026, 9, 5, 9, 54).getTime());
+    const dialog = formDialog('item:1', { id: 'snooze', label: 'Snooze…', icon: 'clockface', group: 'state', form }, form, new Date(2026, 9, 5, 9, 54).getTime());
 
     draw(renderDialog(dialog, false));
     expect(host.querySelector('.dialog-title')?.textContent).toBe('Snooze');
@@ -83,7 +83,7 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
   });
 
   it('draws a confirmation as its question and detail, its button in the danger colour only when its form says so, starting none with an X', () => {
-    const action = (form: PageForm): PageAction => ({ id: 'acme-purge', label: 'Purge', action: 'acme-purge', icon: 'trash', group: 'state', form });
+    const action = (form: PageForm): PageAction => ({ id: 'acme-purge', label: 'Purge', icon: 'trash', group: 'state', form });
 
     for (const danger of [true, false]) {
       const form = pageForm('Purge Fix it?', 'Purge', { detail: 'It goes for good.', danger });
@@ -97,7 +97,7 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
   it("gives the comment form a three-row text box named by its question, its Ctrl+Enter note and no X", () => {
     const form = pageForm('Add a comment', 'Add comment', { detail: 'Shown in History.', fields: [mainText()] });
 
-    draw(renderDialog(formDialog('item:1', { id: 'comment', label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes', form }, form, 0), false));
+    draw(renderDialog(formDialog('item:1', { id: 'comment', label: 'Add comment…', icon: 'comment', group: 'notes', form }, form, 0), false));
     expect(host.querySelector('textarea.dialog-input')?.getAttribute('rows')).toBe('3');
     expect(host.querySelector('textarea.dialog-input')?.getAttribute('aria-label')).toBe('Add a comment');
     expect(texts('.dialog-note')).toEqual(['Ctrl+Enter to add comment.']);

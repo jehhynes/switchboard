@@ -7,7 +7,7 @@ describe("a control's form (architecture.md § Web page, Dialogs)", () => {
   // Monday 5 October 2026, 9:54: Tomorrow wakes on Tuesday at 6am (PRD R49).
   const now = new Date(2026, 9, 5, 9, 54).getTime();
   const open = (form: PageForm) => {
-    const action: PageAction = { id: 'acme-hold', label: 'Hold…', action: 'acme-hold', icon: 'clock', group: 'state', form };
+    const action: PageAction = { id: 'acme-hold', label: 'Hold…', icon: 'clock', group: 'state', form };
 
     return formDialog('item:1', action, form, now);
   };

@@ -6,7 +6,8 @@ import { actionRowOf, listedRow } from '../../read-model/readModel.js';
 import type { RowOperatorEvent } from '../../read-model/rows.js';
 import { BUILT_IN_ACTIONS } from '../builtInActions.js';
 import { runAction, workAction, workActionRegistry } from '../workActions.js';
-import type { PageActionExtra, WorkActions } from '../workActions.js';
+import type { RowControl } from '@switchboard/core/rowRoutes';
+import type { WorkActions } from '../workActions.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { heldRecord } from '@switchboard/claude';
@@ -15,14 +16,14 @@ describe('pageActions', () => {
   const WINDOWS = 'C:/sb/windows';
   const rowOf = (one: ReturnType<typeof item>) => listedRow(readModel(snapshot([one]), NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), { workItemId: one.id })!;
   /** What the action `id` sends to the flow on work item `workItemId`'s row in `list`: `{ event }`, or why not. */
-  const sends = (view: ReturnType<typeof snapshot>, list: ReadModel, workItemId: number, id: string, extra: PageActionExtra, actions: WorkActions = WORK_ACTIONS) => {
+  const sends = (view: ReturnType<typeof snapshot>, list: ReadModel, workItemId: number, id: string, extra: RowControl, actions: WorkActions = WORK_ACTIONS) => {
     let sent: RowOperatorEvent | null = null;
     const why = runAction(actions, actionRowOf(list, view, { workItemId })!, id, extra, { send: (event) => ((sent = event), null) });
 
     return why === null ? { event: sent } : typeof why === 'string' ? { refused: why } : { refused: why.error, code: why.code };
   };
   /** What the action `id` sends on the row of the one work item `one`. */
-  const sendsOn = (one: ReturnType<typeof item>, id: string, extra: PageActionExtra) => {
+  const sendsOn = (one: ReturnType<typeof item>, id: string, extra: RowControl) => {
     const view = snapshot([one]);
 
     return sends(view, readModel(view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), one.id, id, extra);
@@ -32,16 +33,16 @@ describe('pageActions', () => {
     const unstarted = rowOf(item(1, { status: 'unstarted' }));
 
     expect(unstarted.actions.map((one) => one.label)).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(unstarted.actions.find((one) => one.action === 'delete')?.form).toEqual({ question: 'Delete gh 101?', subtitle: null, detail: expect.stringContaining('Switchboard deletes the work item') as string, action: 'Delete', danger: true, fields: [] });
+    expect(unstarted.actions.find((one) => one.id === 'delete')?.form).toEqual({ question: 'Delete gh 101?', subtitle: null, detail: expect.stringContaining('Switchboard deletes the work item') as string, action: 'Delete', danger: true, fields: [] });
     expect(unstarted.actions.map((one) => one.group)).toEqual(['main', 'work', 'state', 'state', 'notes', 'asking']);
-    expect((rowOf(item(2, { status: 'awaiting-approval' }))).actions[0]).toEqual({ id: 'approve', label: 'Approve', action: 'approve', icon: 'check', group: 'main', form: null });
-    expect((rowOf(item(3, { status: 'failed' }))).actions.map((one) => one.action)).toContain('retry');
+    expect((rowOf(item(2, { status: 'awaiting-approval' }))).actions[0]).toEqual({ id: 'approve', label: 'Approve', icon: 'check', group: 'main', form: null });
+    expect((rowOf(item(3, { status: 'failed' }))).actions.map((one) => one.id)).toContain('retry');
 
     const running = rowOf(item(4, { status: 'running', sessions: [session({ id: 's4', workItemId: 4, providerRecord: heldRecord(true), state: 'running' })] }));
-    const stop = running.actions.find((one) => one.action === 'stop');
+    const stop = running.actions.find((one) => one.id === 'stop');
 
     expect(stop?.form).toMatchObject({ action: 'Stop session', question: `Stop the session for ${running.ticket}?`, danger: true, fields: [] });
-    expect(running.actions.map((one) => one.action).at(-1)).toBe('delete');
+    expect(running.actions.map((one) => one.id).at(-1)).toBe('delete');
   });
 
   it("builds the action from the row's own offer, adds only Snooze's wake time and comment, and refuses one the row does not offer", () => {
@@ -61,7 +62,7 @@ describe('pageActions', () => {
     const workItem = item(1, { status: 'unstarted' });
     const snooze = rowOf(workItem).actions.find((one) => one.id === 'snooze')!;
 
-    expect(snooze.form).toEqual({ question: 'Snooze', subtitle: workItem.ticket.title, detail: null, action: 'Snooze', danger: false, fields: [{ kind: 'date', key: 'until', label: 'Wake on' }, { kind: 'text', key: 'comment', label: 'Comment', text: null, placeholder: 'Optional, such as what it waits for' }] });
+    expect(snooze.form).toEqual({ question: 'Snooze', subtitle: workItem.ticket.title, detail: null, action: 'Snooze', danger: false, fields: [{ kind: 'wake', key: 'until', label: 'Wake on' }, { kind: 'text', key: 'comment', label: 'Comment', text: null, placeholder: 'Optional, such as what it waits for' }] });
     expect(sendsOn(workItem, 'snooze', { until: null, comment: null, text: 'not a field' })).toEqual({ event: { type: 'snooze', ticketId: workItem.ticket.id, until: null } });
   });
 

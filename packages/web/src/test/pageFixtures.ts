@@ -20,7 +20,7 @@ export const pageForm = (question: string, action: string, patch: Partial<PageFo
 /** A form's main text box, holding `text` at first. */
 export const mainText = (text: string | null = null): FormField => ({ kind: 'text', key: 'text', label: null, text, placeholder: null });
 /** Snooze…'s form over the row titled `title`, as the server sends it (builtInActions.ts). */
-export const snoozeForm = (title: string): PageForm => pageForm('Snooze', 'Snooze', { subtitle: title, fields: [{ kind: 'date', key: 'until', label: 'Wake on' }, { kind: 'text', key: 'comment', label: 'Comment', text: null, placeholder: 'Optional, such as what it waits for' }] });
+export const snoozeForm = (title: string): PageForm => pageForm('Snooze', 'Snooze', { subtitle: title, fields: [{ kind: 'wake', key: 'until', label: 'Wake on' }, { kind: 'text', key: 'comment', label: 'Comment', text: null, placeholder: 'Optional, such as what it waits for' }] });
 export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });
 export const artifact = (path: string, type: ArtifactView['type'], ext: string): ArtifactView => ({ path, owner: 'chat', kind: 'page', title: path, ext, type, updatedAt: 1_500 });
 /** History's filter chips, as the server lists them (packages/server/src/read-model/history.ts CATEGORIES). */

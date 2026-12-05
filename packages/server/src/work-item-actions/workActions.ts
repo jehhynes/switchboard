@@ -1,6 +1,8 @@
 // The work item actions (architecture.md § Web page): one descriptor per action, which offers it on a row, parses what the page sends with it
 // and runs it. The composition root registers them in menu order.
 import { registry } from '@switchboard/core/registry';
+import type { RowControl } from '@switchboard/core/rowRoutes';
+import type { FormField as PageField, PageAction, PageForm } from '@switchboard/protocol';
 import type { Registry } from '@switchboard/core/registry';
 import { REFUSAL } from '@switchboard/core/route';
 import type { RowOperatorEvent } from '../read-model/rows.js';
@@ -14,51 +16,23 @@ import type { PoolView, WorkItemView } from '../read-model/snapshot.js';
 export type ActionRow = { item: WorkItemView; order: number[] | null; ticket: string } | { pool: PoolView; ticket: string };
 
 /** The groups of the row menu an offer goes in; the row's main action goes first, in its own group. */
-export type ActionGroup = 'work' | 'state' | 'notes' | 'order' | 'asking';
+export type ActionGroup = Exclude<PageAction['group'], 'main'>;
 
-/**
- * A field of an action's form, which the page sends as `key` and the action sets as its event's `sets`:
- * - `text`: a text box with `text` at first; without a label it is the form's main box, which the question names and Ctrl+Enter sends.
- * - `choice`: one of `values`, `value` chosen at first.
- * - `date`: a wake time: a day from now, a picked date, or null for none (PRD R49).
- */
-export type FormField =
-  | { kind: 'text'; key: 'text' | 'comment'; sets: string; label: string | null; text: string | null; placeholder: string | null }
-  | { kind: 'choice'; key: 'choice'; sets: string; label: string; value: string; values: string[] }
-  | { kind: 'date'; key: 'until'; sets: string; label: string };
+/** A field of an action's form as the page draws it (`FormField`), with the field of the action's event it sets. */
+export type FormField = PageField & { sets: string };
 
-/**
- * What the page asks before it runs an action: `question` over the row's title or a detail, its fields, and the button that goes ahead, drawn
- * in the danger colour when the action cannot be undone. A form without fields is a confirmation.
- */
-export interface ActionForm {
-  question: string;
-  subtitle: string | null;
-  detail: string | null;
-  action: string;
-  danger: boolean;
-  fields: FormField[];
-}
+/** What the page asks before it runs an action (`PageForm`), with the event field each of its fields sets. */
+export type ActionForm = Omit<PageForm, 'fields'> & { fields: FormField[] };
 
 /** An action as one row offers it. */
 export interface ActionOffer {
   label: string;
   /** Its codicon's name. */
   icon: string;
-  /** Its event's type. */
-  action: string;
   group: ActionGroup;
   /** The row's main action, shown as its button, unless it asks first. */
   main: boolean;
   form?: ActionForm;
-}
-
-/** What the page sends with an action: its form's fields by their keys. */
-export interface PageActionExtra {
-  until: number | null;
-  comment: string | null;
-  text?: string | null;
-  choice?: string | null;
 }
 
 /** What an action runs with: the flow, which takes an operator event and answers why not, or null. */
@@ -70,7 +44,7 @@ export interface ActionPorts {
 export interface WorkAction<I> {
   offer(row: ActionRow): ActionOffer | null;
   /** The input from what the page sent with the action, read against the offer it answers, or why not. */
-  input(sent: PageActionExtra, offer: ActionOffer): { value: I } | { refused: string };
+  input(sent: RowControl, offer: ActionOffer): { value: I } | { refused: string };
   run(input: I, row: ActionRow, ports: ActionPorts): Why;
 }
 
@@ -115,7 +89,7 @@ const NOT_OFFERED = 'This work item can no longer do that.';
  * Runs the action `id` on `row` as it is now with what the page sent: 409 `not-offered` when the row does not offer it now, why not when the
  * input does not do, else the action's answer.
  */
-export function runAction(actions: WorkActions, row: ActionRow, id: string, sent: PageActionExtra, ports: ActionPorts): Why {
+export function runAction(actions: WorkActions, row: ActionRow, id: string, sent: RowControl, ports: ActionPorts): Why {
   const action = actions.get(id);
   const offer = action?.offer(row) ?? null;
 

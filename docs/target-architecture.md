@@ -471,7 +471,7 @@ interface WorkAction<I> {
 }
 ```
 
-The page invokes an action by ID. Labels and icons are presentation. A form is data built from four primitives the dialogs already have — text, choice, date, confirmation — so an action with input needs no page code. Start, Start with guidance… and Start with prompt… are three actions over one transition. Opens (Copy, Open in VS Code, Open report, History, Open ticket, links) are offers the page performs or asks the server to perform.
+The page invokes an action by ID. Labels and icons are presentation. A form is data built from four primitives the dialogs already have — text, choice, wake time, confirmation — so an action whose input fits them needs no page code. Each kind has fixed keys that `row-action` takes (`text` and `comment`, `choice`, `until`), so a form holds at most one field of each key; an input that needs another field of a kind, or another kind, adds a key and its widget. Start, Start with guidance… and Start with prompt… are three actions over one transition. Opens (Copy, Open in VS Code, Open report, History, Open ticket, links) are offers the page performs or asks the server to perform.
 
 ### 10.5 Files
 

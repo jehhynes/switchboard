@@ -52,7 +52,7 @@ describe('the page in use', () => {
 
   it("keeps a row's sheet modal: Snooze starts on its first choice, the page under it is inert, and closing it from Cancel or an Escape on the page's body gives the focus back to Actions", async () => {
     const { page, source } = start();
-    const actions = [{ id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, form: snoozeForm('Fix it') }];
+    const actions = [{ id: 'snooze' as const, label: 'Snooze…', icon: 'clockface', group: 'state' as const, form: snoozeForm('Fix it') }];
     // A press, as a pointer gives one, and the click after it; Safari's press does not focus a button.
     const press = (selector: string) => {
       root.querySelector(selector)!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
@@ -88,7 +88,7 @@ describe('the page in use', () => {
   it('chooses On when a date is picked in Snooze, keeps the dialog on its date box for a date before tomorrow, and sends a later date at 6am (PRD R49)', async () => {
     // Monday 5 October 2026, 9:54.
     const { page, source } = start(undefined, { now: () => new Date(2026, 9, 5, 9, 54).getTime() });
-    const actions = [{ id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, form: snoozeForm('Fix it') }];
+    const actions = [{ id: 'snooze' as const, label: 'Snooze…', icon: 'clockface', group: 'state' as const, form: snoozeForm('Fix it') }];
     const pick = (day: string) => {
       const box = root.querySelector<HTMLInputElement>('.dialog .dialog-date')!;
 
@@ -118,9 +118,9 @@ describe('the page in use', () => {
 
   it("asks for a control's text in an input sheet, with its choice, and sends the text and a changed choice by the control's ID", async () => {
     const { page, source } = start();
-    const guided = { id: 'start-with-guidance' as const, label: 'Start with guidance…', action: 'start', icon: 'comment', group: 'work' as const, form: pageForm('Start with guidance', 'Start', { detail: 'It ends the prompt.', fields: [{ kind: 'choice' as const, key: 'choice' as const, label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] }, mainText()] }) };
-    const prompted = { id: 'start-with-prompt' as const, label: 'Start with prompt…', action: 'start', icon: 'edit', group: 'main' as const, form: pageForm('Start with prompt', 'Start', { detail: 'The session runs it.', fields: [mainText('Fix the build')] }) };
-    const comment = { id: 'comment' as const, label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, form: pageForm('Add comment', 'Add', { detail: 'Kept here.', fields: [mainText()] }) };
+    const guided = { id: 'start-with-guidance' as const, label: 'Start with guidance…', icon: 'comment', group: 'work' as const, form: pageForm('Start with guidance', 'Start', { detail: 'It ends the prompt.', fields: [{ kind: 'choice' as const, key: 'choice' as const, label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] }, mainText()] }) };
+    const prompted = { id: 'start-with-prompt' as const, label: 'Start with prompt…', icon: 'edit', group: 'main' as const, form: pageForm('Start with prompt', 'Start', { detail: 'The session runs it.', fields: [mainText('Fix the build')] }) };
+    const comment = { id: 'comment' as const, label: 'Add comment…', icon: 'comment', group: 'notes' as const, form: pageForm('Add comment', 'Add', { detail: 'Kept here.', fields: [mainText()] }) };
     const type = (selector: string, value: string) => {
       const field = root.querySelector<HTMLTextAreaElement | HTMLSelectElement>(selector)!;
 
@@ -181,9 +181,9 @@ describe('the page in use', () => {
 
   it('draws an action the page does not know in its menu group and sends it by its ID, as it does a built-in one', async () => {
     const { page, source } = start();
-    const done = { id: 'mark-done', label: 'Mark done', action: 'mark-done', icon: 'pass', group: 'state' as const, form: null };
-    const archive = { id: 'acme-archive', label: 'Archive…', action: 'acme-archive', icon: 'archive', group: 'state' as const, form: pageForm('Archive', 'Archive', { detail: 'Why it waits.', fields: [mainText()] }) };
-    const comment = { id: 'comment', label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, form: pageForm('Add comment', 'Add', { detail: 'Kept here.', fields: [mainText()] }) };
+    const done = { id: 'mark-done', label: 'Mark done', icon: 'pass', group: 'state' as const, form: null };
+    const archive = { id: 'acme-archive', label: 'Archive…', icon: 'archive', group: 'state' as const, form: pageForm('Archive', 'Archive', { detail: 'Why it waits.', fields: [mainText()] }) };
+    const comment = { id: 'comment', label: 'Add comment…', icon: 'comment', group: 'notes' as const, form: pageForm('Add comment', 'Add', { detail: 'Kept here.', fields: [mainText()] }) };
 
     answers['/row-action'] = { status: 200, body: { done: true } };
     hello(source, { groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [done, archive, comment] })])] });

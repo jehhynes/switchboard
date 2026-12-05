@@ -8,7 +8,7 @@ import { heldTexts } from '../sessions/held.js';
 import { offersOn } from '../work-item-actions/workActions.js';
 import type { ActionRow, WorkActions } from '../work-item-actions/workActions.js';
 import { pageActions } from '../work-item-actions/pageActions.js';
-import type { PageAction } from '../work-item-actions/pageActions.js';
+import type { PageAction } from '@switchboard/protocol';
 import { pageOpens } from '../work-item-actions/pageOpens.js';
 import type { PageOpen } from '../work-item-actions/pageOpens.js';
 import type { HeldSession } from '../sessions/held.js';

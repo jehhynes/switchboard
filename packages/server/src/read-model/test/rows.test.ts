@@ -102,7 +102,7 @@ describe('the built-in work item actions', () => {
     expect(labels(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
     // A failed work item whose setup session the operator reopened resumes in that session.
     expect(labels(item(1, { status: 'failed', sessions: [session({ state: 'idle' })] })).includes('Retry')).toBe(false);
-    expect(offers(item(7, { status: 'failed' }))[0]).toMatchObject({ id: 'retry', icon: 'refresh', action: 'retry' });
+    expect(offers(item(7, { status: 'failed' }))[0]).toMatchObject({ id: 'retry', icon: 'refresh' });
     expect(sends(rowOf(item(7, { status: 'failed' })), 'retry')).toEqual({ type: 'retry', workItemId: 7 });
     expect(labels(item(1, { status: 'triaging' }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'done', sessions: [session({ state: 'ended' })] }))).toEqual(['Reopen', 'Add comment…', 'Delete']);
@@ -130,7 +130,6 @@ describe('the built-in work item actions', () => {
       id: 'start-with-guidance',
       label: 'Start with guidance…',
       icon: 'comment',
-      action: 'start',
       group: 'work',
       main: false,
       form: { question: 'Start with guidance', subtitle: null, detail: "Switchboard adds your guidance to the end of the session's prompt.", action: 'Start', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'guidance', label: null, text: null, placeholder: null }] },
@@ -160,7 +159,6 @@ describe('the built-in work item actions', () => {
       id: 'start-with-prompt',
       label: 'Start with prompt…',
       icon: 'edit',
-      action: 'start',
       group: 'work',
       main: true,
       form: { question: 'Start with prompt', subtitle: null, detail: 'The session runs this prompt. Switchboard keeps your changes for later starts.', action: 'Start', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'prompt', label: null, text: 'Write hello.txt', placeholder: null }] },
@@ -179,7 +177,6 @@ describe('the built-in work item actions', () => {
       id: 'comment',
       label: 'Add comment…',
       icon: 'comment',
-      action: 'comment',
       group: 'notes',
       main: false,
       form: { question: 'Add comment', subtitle: null, detail: 'Shown on the work item only; it is not sent to the ticket.', action: 'Add', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'text', label: null, text: null, placeholder: null }] },
@@ -400,7 +397,7 @@ describe('the pool actions', () => {
     expect(shown(pool(3, { ticket: { ...pool(3).ticket, snoozed: true } }))).toEqual(['Start', ['Start', 'Start with guidance…', 'Snooze…', 'Unsnooze']]);
     expect(sends(rowOf(pool(3, { ticket: { ...pool(3).ticket, snoozed: true } })), 'unsnooze')).toEqual({ type: 'restore', ticketId: 3 });
     expect(sends(rowOf(pool(3)), 'start')).toEqual({ type: 'pick', ticketId: 3 });
-    expect(offers(pool(3))[1]).toMatchObject({ id: 'start-with-guidance', action: 'pick', form: { action: 'Start', fields: [{ sets: 'guidance' }] } });
+    expect(offers(pool(3))[1]).toMatchObject({ id: 'start-with-guidance', form: { action: 'Start', fields: [{ sets: 'guidance' }] } });
   });
 });
 

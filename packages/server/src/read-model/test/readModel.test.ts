@@ -114,12 +114,12 @@ describe('readModel', () => {
     ]);
 
     const second = view.groups.find((group) => group.key === 'review')!.rows[1]!;
-    expect(second.actions.filter((action) => action.action === 'move')).toEqual([
-      { id: 'move-to-top', label: 'Move to top', icon: 'arrow-circle-up', action: 'move', group: 'order', form: null },
-      { id: 'move-up', label: 'Move up', icon: 'arrow-up', action: 'move', group: 'order', form: null },
-      { id: 'move-down', label: 'Move down', icon: 'arrow-down', action: 'move', group: 'order', form: null },
+    expect(second.actions.filter((action) => action.group === 'order')).toEqual([
+      { id: 'move-to-top', label: 'Move to top', icon: 'arrow-circle-up', group: 'order', form: null },
+      { id: 'move-up', label: 'Move up', icon: 'arrow-up', group: 'order', form: null },
+      { id: 'move-down', label: 'Move down', icon: 'arrow-down', group: 'order', form: null },
     ]);
-    expect(view.groups.find((group) => group.key === 'progress')!.rows[0]!.actions.some((action) => action.action === 'move')).toBe(false);
+    expect(view.groups.find((group) => group.key === 'progress')!.rows[0]!.actions.some((action) => action.group === 'order')).toBe(false);
   });
 
   it('lists configuration errors, then what an unconfigured Switchboard folder lacks, as notices that cannot be dismissed', () => {
@@ -248,14 +248,13 @@ describe('readModel', () => {
 
   it('gives a row only the actions the server runs, its main action first', () => {
     expect(row(item(7, { status: 'awaiting-approval', worktree })).actions).toEqual([
-      { id: 'approve', label: 'Approve', icon: 'check', action: 'approve', group: 'main', form: null },
-      { id: 'mark-done', label: 'Mark done', icon: 'pass', action: 'mark-done', group: 'state', form: null },
-      { id: 'snooze', label: 'Snooze…', icon: 'clockface', action: 'snooze', group: 'state', form: expect.objectContaining({ question: 'Snooze', fields: [expect.objectContaining({ kind: 'date' }), expect.objectContaining({ kind: 'text', key: 'comment' })] }) as unknown },
+      { id: 'approve', label: 'Approve', icon: 'check', group: 'main', form: null },
+      { id: 'mark-done', label: 'Mark done', icon: 'pass', group: 'state', form: null },
+      { id: 'snooze', label: 'Snooze…', icon: 'clockface', group: 'state', form: expect.objectContaining({ question: 'Snooze', fields: [expect.objectContaining({ kind: 'wake' }), expect.objectContaining({ kind: 'text', key: 'comment' })] }) as unknown },
       {
         id: 'comment',
         label: 'Add comment…',
         icon: 'comment',
-        action: 'comment',
         group: 'notes',
         form: { question: 'Add comment', subtitle: null, detail: expect.stringContaining('it is not sent to the ticket.') as string, action: 'Add', danger: false, fields: [{ kind: 'text', key: 'text', label: null, text: null, placeholder: null }] },
       },
@@ -263,7 +262,6 @@ describe('readModel', () => {
         id: 'delete',
         label: 'Delete',
         icon: 'trash',
-        action: 'delete',
         group: 'asking',
         form: { question: 'Delete gh 107?', subtitle: null, detail: expect.stringContaining('Switchboard deletes the work item') as string, action: 'Delete', danger: true, fields: [] },
       },
@@ -307,7 +305,7 @@ describe('readModel', () => {
     expect(readModel(snapshot([failed]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['unstarted']);
     expect(row(failed)).toMatchObject({ mark: { kind: 'failed', glyph: '\u{ea87}' }, stripe: null });
     expect(row(failed).details).toEqual([{ text: 'Timed out.', title: null, tone: 'warning' }]);
-    expect(row(failed).actions[0]).toEqual({ id: 'retry', label: 'Retry', icon: 'refresh', action: 'retry', group: 'main', form: null });
+    expect(row(failed).actions[0]).toEqual({ id: 'retry', label: 'Retry', icon: 'refresh', group: 'main', form: null });
 
     const started = item(7, { status: 'failed', error: 'Workspace not trusted', triage: triage() });
     expect(readModel(snapshot([started]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['blocked']);
@@ -414,7 +412,7 @@ describe('readModel', () => {
     expect(triaging!.history).toEqual({ ticketId: 4, key: 'gh 104' });
     expect(failed!.actions.filter((action) => action.group === 'main').map((action) => action.id)).toEqual(['triage-again']);
     expect(failed!.details).toEqual([{ text: 'timed out', title: null, tone: 'warning' }]);
-    expect(failed!.actions.map((action) => action.action)).toEqual(['retriage-pool', 'snooze']);
+    expect(failed!.actions.map((action) => action.id)).toEqual(['triage-again', 'snooze']);
   });
 
   it('names each link once by its pull request or issue number, else its label, leaving out the ticket itself, mentioned links last, and carries Returned', () => {

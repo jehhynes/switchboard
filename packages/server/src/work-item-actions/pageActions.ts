@@ -1,27 +1,12 @@
-import type { ActionForm, ActionGroup, ActionOffer, FormField } from './workActions.js';
+import type { FormField as PageField, PageAction } from '@switchboard/protocol';
+import type { ActionOffer, FormField } from './workActions.js';
 
-/** The groups of the row menu (`MenuOf`), in its order, with a separator between them; what the row opens comes before `asking`. */
-export type PageActionGroup = 'main' | ActionGroup;
+const ORDER: PageAction['group'][] = ['main', 'work', 'state', 'notes', 'order', 'asking'];
 
-/** An action's form as the page draws it, without the event fields it sets, which stay in the server. */
-export type PageForm = Omit<ActionForm, 'fields'> & { fields: Array<DistributiveOmit<FormField, 'sets'>> };
-
-type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
-
-/**
- * One control the page offers: its ID, which names it in `row-action`, its label, its event's type, its codicon, its group in the row menu, and
- * the form it asks first.
- */
-export interface PageAction {
-  id: string;
-  label: string;
-  action: string;
-  icon: string;
-  group: PageActionGroup;
-  form: PageForm | null;
+/** A form's field as the page draws it: without the event field it sets, which stays in the server. */
+function pageField({ sets: _sets, ...field }: FormField): PageField {
+  return field;
 }
-
-const ORDER: PageActionGroup[] = ['main', 'work', 'state', 'notes', 'order', 'asking'];
 
 /**
  * The page's controls for a list row from the actions it offers, `controls`, in registration order: grouped and ordered as the row menu: the row's main action, unless it asks first,
@@ -33,10 +18,9 @@ export function pageActions(controls: readonly (ActionOffer & { id: string })[])
 
   return controls
     .map((offer): PageAction => {
-      const form = offer.form === undefined ? null : { ...offer.form, fields: offer.form.fields.map(({ sets: _sets, ...field }) => field) };
+      const form = offer.form === undefined ? null : { ...offer.form, fields: offer.form.fields.map(pageField) };
 
-      return { id: offer.id, label: offer.label, action: offer.action, icon: offer.icon, group: offer === main ? 'main' : offer.group, form };
+      return { id: offer.id, label: offer.label, icon: offer.icon, group: offer === main ? 'main' : offer.group, form };
     })
     .sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group));
 }
-

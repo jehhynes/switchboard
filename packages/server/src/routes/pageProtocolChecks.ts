@@ -8,7 +8,6 @@ import type * as Page from '@switchboard/protocol';
 import type { ArtifactView, MessageView, ReplyView, ScopeView, SessionView, StateView, WorkItemEntry } from '../conversation/conversation.js';
 import type { PageHeader, PageListGroup, PageRow, SourceGroup } from '../read-model/readModel.js';
 import type { CATEGORIES, Entry, HistoryView, Section } from '../read-model/history.js';
-import type { PageAction } from '../work-item-actions/pageActions.js';
 import type { InfoNotice, PageNotice } from '../read-model/notices.js';
 import type { ChangeRow, ChangesView, DiffView, FileView } from '../changes/changes.js';
 
@@ -25,7 +24,6 @@ export type PageProtocolChecks = [
   Carries<StateView, Page.StateView>,
   Carries<ArtifactView, Page.ArtifactView>,
   Carries<PageRow, Page.PageRow>,
-  Carries<PageAction, Page.PageAction>,
   Carries<PageListGroup, Page.PageGroup>,
   Carries<PageHeader, Page.PageHeader>,
   Carries<PageNotice, Page.PageNotice>,

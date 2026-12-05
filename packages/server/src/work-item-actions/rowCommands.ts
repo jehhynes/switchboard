@@ -4,7 +4,6 @@ import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowMov
 import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { outOfScope, refusal } from '../access/pageScopes.js';
 import type { PageScopes } from '../access/pageScopes.js';
-import type { PageActionExtra } from './workActions.js';
 import type { RowTarget } from '../read-model/rowTarget.js';
 import type { Why } from '../routes/commandResult.js';
 import { doneOr } from '../routes/http.js';
@@ -16,13 +15,13 @@ export interface RowCommandsDeps {
    * Runs one of the work item actions on a work item, named by its ID, after checking that its list row still offers it: why not, with
    * `not-offered` when it does not, or null (architecture.md § Web page).
    */
-  rowAction(workItemId: number, name: ControlName, extra: PageActionExtra): Why;
+  rowAction(workItemId: number, name: ControlName, sent: RowControl): Why;
   /** Runs the page's Open in VS Code for a work item's row, after checking its row offers it now: why not, or null. */
   rowCommand(workItemId: number): Promise<string | null>;
   /** Opens a row's ticket URL or link in the default browser, the row named by its work item or pool ticket, after checking that it holds the URL now: why not, or null. */
   rowOpen(target: RowTarget, url: string): string | null;
   /** Runs one of a pool ticket's row controls, named as `rowAction`'s are, after checking that its list row still offers it: why not, or null. */
-  poolAction(ticketId: number, name: ControlName, extra: PageActionExtra): Why;
+  poolAction(ticketId: number, name: ControlName, sent: RowControl): Why;
   /** Places a Ready for review work item after `after`, or first when null, as a drag in the list does (PRD R73): why not, or null. */
   rowMove(workItemId: number, after: number | null): string | null;
 }
@@ -50,7 +49,7 @@ export class RowCommands {
    * rechecked against its row when it runs. 403 for a key that is not a page's or another work item, 409 for a stale `scopeGen` and with the
    * refusal, such as a control the row no longer offers.
    */
-  rowAction(pageKey: string, { scopeGen, opId, workItemId, ...control }: RowAction): ReplyTo<typeof ROW_ACTION> {
+  rowAction(pageKey: string, { scopeGen, opId, workItemId, id, ...sent }: RowAction): ReplyTo<typeof ROW_ACTION> {
     const scope = this.deps.pageScopes.isPage(pageKey) ? this.deps.pageScopes.scope(pageKey) : null;
 
     if (scope === null || scope.workItemId !== workItemId) {
@@ -69,7 +68,7 @@ export class RowCommands {
       return done;
     }
 
-    const why = this.deps.rowAction(workItemId, nameOf(control), controlExtra(control));
+    const why = this.deps.rowAction(workItemId, { id }, sent);
     const answer = doneOr(why);
 
     keepLast(this.#rowActions, `${pageKey} ${opId}`, answer);
@@ -81,7 +80,7 @@ export class RowCommands {
    * Snooze…, Unsnooze), for any pool ticket the page lists, since a pool ticket has no conversation to select; rechecked against its row when it
    * runs. 403 for a key that is not a page's, 409 with why not. A repeated `opId` answers the first result.
    */
-  poolAction(pageKey: string, { opId, ticketId, ...control }: PoolAction): ReplyTo<typeof POOL_ACTION> {
+  poolAction(pageKey: string, { opId, ticketId, id, ...sent }: PoolAction): ReplyTo<typeof POOL_ACTION> {
     if (!this.deps.pageScopes.isPage(pageKey)) {
       return this.#outside(pageKey);
     }
@@ -92,7 +91,7 @@ export class RowCommands {
       return done;
     }
 
-    const why = this.deps.poolAction(ticketId, nameOf(control), controlExtra(control));
+    const why = this.deps.poolAction(ticketId, { id }, sent);
     const answer = doneOr(why);
 
     keepLast(this.#rowActions, `${pageKey} ${opId}`, answer);
@@ -188,16 +187,6 @@ export class RowCommands {
     keepLast(this.#rowOpens, `${pageKey} ${open.opId}`, answer);
     return answer;
   }
-}
-
-/** The control a `row-action` or `pool-action` body names: by its ID. */
-function nameOf(control: ControlName): ControlName {
-  return { id: control.id };
-}
-
-/** What a row control sends on: left-out fields as null, and a Snooze comment trimmed, or null when blank. */
-function controlExtra({ until, comment, text, choice }: RowControl): PageActionExtra {
-  return { until: until ?? null, comment: typeof comment === 'string' && comment.trim() !== '' ? comment.trim() : null, text: text ?? null, choice: choice ?? null };
 }
 
 /** Keeps a row command's answer by its page key and `opId`, the last 100. */

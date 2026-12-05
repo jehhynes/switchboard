@@ -468,11 +468,10 @@ export interface ScreenPrompt {
   next: boolean;
 }
 
-/** One of a row's work item actions on the page (`PageAction` in the server's `pageActions.ts`), run with `row-action` by its ID; its label is presentation. */
+/** One of a row's work item actions on the page (the server's `pageActions.ts` builds it), run with `row-action` by its ID; its label is presentation. */
 export interface PageAction {
   id: string;
   label: string;
-  action: string;
   /** Its codicon's name. */
   icon: string;
   /** Its group in the row menu, which draws a separator between groups. */
@@ -483,12 +482,13 @@ export interface PageAction {
 
 /**
  * A field of an action's form, sent as `key` with the action: a text box, without a label the form's main box, which its question names and
- * Ctrl+Enter sends; a choice; or a wake time, a day from now, a picked date or none (PRD R49).
+ * Ctrl+Enter sends; a choice; or a wake time, a day from now, a picked date or none (PRD R49). Each kind has its own keys, which `row-action`
+ * takes (`RowControl`), so a form holds at most one choice, one wake time and one text of each key.
  */
 export type FormField =
   | { kind: 'text'; key: 'text' | 'comment'; label: string | null; text: string | null; placeholder: string | null }
   | { kind: 'choice'; key: 'choice'; label: string; value: string; values: string[] }
-  | { kind: 'date'; key: 'until'; label: string };
+  | { kind: 'wake'; key: 'until'; label: string };
 
 /** An action's form: its question over a subtitle or a detail, its fields, and the button that goes ahead; without fields, a confirmation. */
 export interface PageForm {

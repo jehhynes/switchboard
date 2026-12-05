@@ -3,13 +3,14 @@ import { activeSession, groupOf, ownPrompt, retries } from '@switchboard/core/gr
 import { deleteConfirm, isStoppableSession, waitsInTerminal } from '../read-model/rows.js';
 import type { ControlIcon, RowOperatorEvent } from '../read-model/rows.js';
 import { workAction } from './workActions.js';
-import type { ActionForm, ActionOffer, ActionRow, FormField, PageActionExtra, WorkActionEntry } from './workActions.js';
+import type { RowControl } from '@switchboard/core/rowRoutes';
+import type { ActionForm, ActionOffer, ActionRow, FormField, WorkActionEntry } from './workActions.js';
 
 /** The fields an action's input sets on its event. */
 type Fields = Record<string, string | number | null>;
 
-/** An offer before the action's event names what the page takes it for and the row's main action is marked; its icon is one the font has. */
-type Offered = Omit<ActionOffer, 'action' | 'main' | 'icon'> & { icon: ControlIcon };
+/** An offer before the row's main action is marked; its icon is one the font has. */
+type Offered = Omit<ActionOffer, 'main' | 'icon'> & { icon: ControlIcon };
 
 /**
  * The row's main action, which it shows as its button, on a Blocked on you, Ready for review or Unstarted row: Start, or Start with prompt… for
@@ -32,21 +33,21 @@ function mainOf(row: ActionRow): string | null {
 }
 
 /**
- * The fields the page sent for the offer's form, each set as its event's field: a trimmed text, a labelled one only when not blank, a choice
- * changed from the first, and a wake time. Why not when the choice is not one offered, or when no field is given: every text blank and every
- * choice unchanged. An action without a form takes nothing.
+ * The fields the page sent for the offer's form, each read by its key and set as its event's field: a trimmed text, a labelled one only when
+ * not blank, a choice changed from the first, and a wake time. Why not when the choice is not one offered, or when no field is given: every
+ * text blank and every choice unchanged. An action without a form takes nothing.
  */
-function formInput(sent: PageActionExtra, offer: ActionOffer): { value: Fields } | { refused: string } {
+function formInput(sent: RowControl, offer: ActionOffer): { value: Fields } | { refused: string } {
   const fields = offer.form?.fields ?? [];
   const value: Fields = {};
   let given = fields.length === 0;
 
   for (const field of fields) {
-    if (field.kind === 'date') {
-      value[field.sets] = sent.until;
+    if (field.kind === 'wake') {
+      value[field.sets] = sent[field.key] ?? null;
       given = true;
     } else if (field.kind === 'choice') {
-      const choice = sent.choice ?? null;
+      const choice = sent[field.key] ?? null;
 
       if (choice !== null && choice !== field.value) {
         if (!field.values.includes(choice)) {
@@ -82,16 +83,13 @@ const form = (asks: Pick<ActionForm, 'question' | 'action'> & Partial<ActionForm
 /** A form's main text box, sent as `text`, set as `sets` and holding `text` at first. */
 const mainText = (sets: string, text: string | null = null): FormField => ({ kind: 'text', key: 'text', sets, label: null, text, placeholder: null });
 
-/**
- * An action that sends the flow `event` of the row it is offered on, with the fields its input sets; `offer` gives what the row shows, and the
- * event's type is what the page takes it for.
- */
+/** An action that sends the flow `event` of the row it is offered on, with the fields its input sets; `offer` gives what the row shows. */
 function flowAction(id: string, offer: (row: ActionRow) => Offered | null, event: (row: ActionRow) => RowOperatorEvent): WorkActionEntry {
   return workAction<Fields>(id, {
     offer: (row) => {
       const offered = offer(row);
 
-      return offered === null ? null : { ...offered, action: event(row).type, main: mainOf(row) === id };
+      return offered === null ? null : { ...offered, main: mainOf(row) === id };
     },
     input: formInput,
     run: (fields, row, ports) => ports.send({ ...event(row), ...fields } as RowOperatorEvent),
@@ -122,7 +120,7 @@ function guidance(playbook: string | null, playbooks: string[]): ActionForm {
 
 /** Snooze…'s form over the ticket's title: the wake time and a comment, which the snoozed row shows (PRD R49). */
 const snoozeForm = (title: string): ActionForm =>
-  form({ question: 'Snooze', subtitle: title, action: 'Snooze', fields: [{ kind: 'date', key: 'until', sets: 'until', label: 'Wake on' }, { kind: 'text', key: 'comment', sets: 'comment', label: 'Comment', text: null, placeholder: 'Optional, such as what it waits for' }] });
+  form({ question: 'Snooze', subtitle: title, action: 'Snooze', fields: [{ kind: 'wake', key: 'until', sets: 'until', label: 'Wake on' }, { kind: 'text', key: 'comment', sets: 'comment', label: 'Comment', text: null, placeholder: 'Optional, such as what it waits for' }] });
 
 /** Whether a pool ticket's row offers Start: once triage chose a playbook, unless triage failed. */
 const picks = (row: ActionRow): boolean => mainOf(row) === 'start' && 'pool' in row;

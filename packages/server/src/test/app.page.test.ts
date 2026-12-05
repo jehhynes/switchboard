@@ -505,7 +505,7 @@ describe('createServerApp', () => {
     const ran: Array<{ ticket: string; text: string }> = [];
     // A plugin's action: offered on an unstarted work item only, it asks for a reason, and adds it as a comment through the flow.
     const archive = workAction<string>('acme-archive', {
-      offer: (row) => ('item' in row && row.item.status === 'unstarted' ? { label: 'Archive…', icon: 'archive', action: 'acme-archive', group: 'state', main: false, form: { question: 'Archive', subtitle: null, detail: 'Why it waits.', action: 'Archive', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'reason', label: null, text: null, placeholder: null }] } } : null),
+      offer: (row) => ('item' in row && row.item.status === 'unstarted' ? { label: 'Archive…', icon: 'archive', group: 'state', main: false, form: { question: 'Archive', subtitle: null, detail: 'Why it waits.', action: 'Archive', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'reason', label: null, text: null, placeholder: null }] } } : null),
       input: (sent) => ((sent.text ?? '').trim() === '' ? { refused: 'Give a reason.' } : { value: sent.text!.trim() }),
       run: (text, row: ActionRow, ports) => {
         ran.push({ ticket: row.ticket, text });
@@ -526,7 +526,6 @@ describe('createServerApp', () => {
     expect((await listed()).actions.find((action) => action.id === 'acme-archive')).toEqual({
       id: 'acme-archive',
       label: 'Archive…',
-      action: 'acme-archive',
       icon: 'archive',
       group: 'state',
       form: { question: 'Archive', subtitle: null, detail: 'Why it waits.', action: 'Archive', danger: false, fields: [{ kind: 'text', key: 'text', label: null, text: null, placeholder: null }] },

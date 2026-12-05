@@ -11,7 +11,8 @@ import { OPEN_IN_VSCODE, rowOpenUrl } from './pageOpens.js';
 import { RowCommands } from './rowCommands.js';
 import type { RowCommandsDeps } from './rowCommands.js';
 import { runAction } from './workActions.js';
-import type { PageActionExtra, WorkActions } from './workActions.js';
+import type { WorkActions } from './workActions.js';
+import type { RowControl } from '@switchboard/core/rowRoutes';
 
 interface ListedRowCommandsDeps {
   pageScopes: RowCommandsDeps['pageScopes'];
@@ -26,11 +27,11 @@ interface ListedRowCommandsDeps {
 /** The page's row commands, checked against the current list. */
 export function listedRowCommands({ pageScopes, views, workActions, send, launch, windows, log }: ListedRowCommandsDeps): RowCommands {
   /** Runs the action on the current row. Uses `gone` if the row is missing and `cannot` if parsing rejects the event before dispatch. */
-  const runListed = (target: RowTarget, id: string, extra: PageActionExtra, gone: string, cannot: string) => {
+  const runListed = (target: RowTarget, id: string, sent: RowControl, gone: string, cannot: string) => {
     const { model, snapshot } = views();
     const row = actionRowOf(model, snapshot, target);
 
-    return row === null ? { error: gone, code: REFUSAL.notOffered } : runAction(workActions, row, id, extra, { send: (event) => {
+    return row === null ? { error: gone, code: REFUSAL.notOffered } : runAction(workActions, row, id, sent, { send: (event) => {
       const parsed = parseAction(event);
 
       return parsed === null ? cannot : send(parsed);

@@ -18,7 +18,7 @@ export const pageRowSchema = viewOf<PageRow>({
   sourceKind: stringSchema,
   url: stringSchema,
   links: arrayOf(viewOf<PageRow['links'][number]>({ label: stringSchema, url: stringSchema })),
-  actions: arrayOf(viewOf<PageAction>({ id: actionIdSchema, label: stringSchema, action: stringSchema })),
+  actions: arrayOf(viewOf<PageAction>({ id: actionIdSchema, label: stringSchema })),
   opens: arrayOf(viewOf<PageRow['opens'][number]>({ label: stringSchema })),
   details: arrayOf(viewOf<PageRow['details'][number]>({ text: stringSchema })),
   search: stringSchema,

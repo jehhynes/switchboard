@@ -4,16 +4,16 @@ import { snoozeChoices } from '@switchboard/core/snooze';
 import type { SnoozeChoice } from '@switchboard/core/snooze';
 
 /**
- * A dialog: a control's form, with what is entered in each field (a text, the chosen value, or a date field's choice: a day's index or `date`
- * for the picked `day`) and the days a date field offers.
+ * A dialog: a control's form, with what is entered in each field (a text, the chosen value, or a wake field's choice: a day's index or `date`
+ * for the picked `day`) and the days a wake field offers.
  */
 export type FormDialog = { row: string; action: PageAction; form: PageForm; values: string[]; day: string; days: SnoozeChoice[] };
 
-/** The dialog for `action`'s form on the row `row` at `now`: each text as the form gives it, each choice as chosen, each date on its first day. */
+/** The dialog for `action`'s form on the row `row` at `now`: each text as the form gives it, each choice as chosen, each wake time on its first day. */
 export function formDialog(row: string, action: PageAction, form: PageForm, now: number): FormDialog {
   const values = form.fields.map((field) => (field.kind === 'text' ? (field.text ?? '') : field.kind === 'choice' ? field.value : '0'));
 
-  return { row, action, form, values, day: '', days: form.fields.some((field) => field.kind === 'date') ? snoozeChoices(new Date(now)) : [] };
+  return { row, action, form, values, day: '', days: form.fields.some((field) => field.kind === 'wake') ? snoozeChoices(new Date(now)) : [] };
 }
 
 /** Whether the form has a main text box, which its question names and Ctrl+Enter sends. */
@@ -65,7 +65,7 @@ export function formSent(dialog: FormDialog): RowControl | null {
   for (const [index, field] of dialog.form.fields.entries()) {
     const value = dialog.values[index]!;
 
-    if (field.kind === 'date') {
+    if (field.kind === 'wake') {
       const until = value === 'date' ? snoozeDateUntil(dialog.day, dialog.days) : (dialog.days[Number(value)]?.until ?? null);
       const first = firstSnoozeDay(dialog.days);
 
