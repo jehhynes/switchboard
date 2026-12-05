@@ -45,6 +45,7 @@ const REPLY_ROW = {
   blocks: '[{"uuid":"u1","text":"Done."}]',
   seenAt: null,
   primaryResponse: 'Done.',
+  plainQuestions: 0,
 };
 
 const STATE_ROW = { seq: 3, id: 'st1', sessionId: 's1', workItemId: 1, replyId: 'r1', at: 12, headline: 'Fixing', body: null, turnEnded: 1, seenAt: 12 };

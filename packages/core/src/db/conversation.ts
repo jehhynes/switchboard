@@ -104,11 +104,14 @@ const REPLY: Columns<ConversationReply> = {
   transcriptUuid: optionalText,
   seenAt: optionalNumber,
   primaryResponse: optionalText,
+  plainQuestions: flag,
 };
 
 /** Reads a `replies` row; throws naming the column when the row does not hold a reply. */
 export function decodeReply(row: StoredRow): ConversationReply {
-  return readRow('replies', REPLY, row);
+  const { plainQuestions, ...reply } = readRow('replies', REPLY, row);
+
+  return plainQuestions === true ? { ...reply, plainQuestions } : reply;
 }
 
 const BLOCKS = json(isBlocks, 'a JSON list of reply lines');
@@ -402,14 +405,16 @@ export class ConversationQueries {
   /** Adds a reply to a session's conversation, keeping the newest `CONVERSATION_RETENTION` items; false, storing nothing, for a session no longer stored. */
   addReply(reply: Omit<ConversationReply, 'ord' | 'seenAt'>): boolean {
     const { id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid } = reply;
+    const session = this.#get('SELECT COALESCE(:at < plainQuestionsBefore, 0) AS plainQuestions FROM sessions WHERE id = :sessionId', { at, sessionId });
 
-    if (!this.#sessionStored(sessionId)) {
+    if (session === undefined) {
       return false;
     }
 
+    const plainQuestions = reply.plainQuestions ?? flag.read(session['plainQuestions'], 'sessions', 'plainQuestions');
     this.#statements.insert(
       'replies',
-      writeRow('replies', REPLY, { ord: this.#nextOrd(), id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid, primaryResponse: reply.primaryResponse ?? null }),
+      writeRow('replies', REPLY, { ord: this.#nextOrd(), id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid, primaryResponse: reply.primaryResponse ?? null, plainQuestions }),
     );
     this.#changed(sessionId);
     this.#prune(sessionId);
@@ -417,6 +422,12 @@ export class ConversationQueries {
   }
 
   updateReply(id: string, patch: Partial<Omit<ConversationReply, 'id' | 'sessionId' | 'workItemId' | 'ord'>>): void {
+    // A transcript can replace the provisional time of a reply first seen on screen.
+    if (patch.at !== undefined && patch.plainQuestions === undefined) {
+      const older = this.#get('SELECT 1 FROM sessions JOIN replies ON replies.sessionId = sessions.id WHERE replies.id = :id AND :at < sessions.plainQuestionsBefore', { id, at: patch.at });
+      patch = { ...patch, plainQuestions: older !== undefined };
+    }
+
     const params = writeRow('replies', REPLY, given(patch));
 
     if (Object.keys(params).length > 0) {

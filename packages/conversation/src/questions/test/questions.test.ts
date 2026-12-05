@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answerBrief, answerMessage, answersIn, BATCH, cardLinks, carriedQuestions, cardSteps, currentStep, deriveSlug, draftAnswers, moveStep, parseQuestions, pickLetter, questionBrief, questionLedger, questionLines, questionSegments, resolveAnswers, sendLabel, setComment, stripQuestionMarkup, withdrawals, withoutEndingQuestions, withoutMultiAsk } from '../questions.js';
-import type { CardLinks, LedgerItem, LinkItem, QuestionLedger, StoredAnswer } from '../questions.js';
+import { answerBrief, answerMessage, BATCH, carriedQuestions, cardSteps, currentStep, deriveSlug, draftAnswers, moveStep, parseQuestions, pickLetter, questionBrief, questionLedger, questionLines, questionSegments, resolveAnswers, sendLabel, setComment, stripQuestionMarkup, withdrawals, withoutEndingQuestions, withoutMultiAsk } from '../questions.js';
+import type { LedgerItem, QuestionLedger, StoredAnswer } from '../questions.js';
 
 /** A reply's questions as a session wrote them, from src/questions/test/fixtures/questions. */
 const fixture = (name: string): string => readFileSync(join(__dirname, 'fixtures', 'questions', name), 'utf8');
@@ -40,8 +40,8 @@ describe('parsing questions (PRD R103)', () => {
       context: 'Today Save registers it at once. I keep building the phone layout whichever you pick.',
       multi: false,
       options: [
-        { letter: 'A', label: 'Register on save', description: "keeps today's behaviour; a broken voice shows an error the first time it speaks.", recommended: true, text: 'Register on save' },
-        { letter: 'B', label: 'Register after the connection check', description: 'Save takes about 2 s longer.\nA new source cannot be picked until its check plays.', recommended: false, text: 'Register after the connection check' },
+        { letter: 'A', label: 'Register on save', description: "keeps today's behaviour; a broken voice shows an error the first time it speaks.", recommended: true },
+        { letter: 'B', label: 'Register after the connection check', description: 'Save takes about 2 s longer.\nA new source cannot be picked until its check plays.', recommended: false },
       ],
     });
     // A topic ending in ":" or "?", and an option split on " -- ".
@@ -60,8 +60,8 @@ describe('parsing questions (PRD R103)', () => {
     ]);
     // "(recommended)" is lifted off an old option's label too.
     expect(questions[0]!.options).toEqual([
-      { letter: 'A', label: '8765', description: '', recommended: true, text: '8765' },
-      { letter: 'B', label: '8799', description: '', recommended: false, text: '8799' },
+      { letter: 'A', label: '8765', description: '', recommended: true },
+      { letter: 'B', label: '8799', description: '', recommended: false },
     ]);
   });
 
@@ -249,8 +249,8 @@ describe('resolving a message against the open questions (design § 4)', () => {
   const questions = parseQuestions(NEW);
   const open = questions.map((question) => ({ replyId: 'r1', question }));
 
-  it('reads [answers] lines by slug, an arrow in the Other text included, and a dismissal', () => {
-    const text = '[voice] [answers]\n- source-registered: Register a source as soon as you save it, or only after its connection check passes? → B) Register after the connection check\n- design-first: Mock up the phone layout before I build it? → Other: only → the list; not the sheet\n- phone-layout: How should the source list look on a phone? → No answer (dismissed)\n- unknown-slug: Gone? → A) x';
+  it('reads [answers] lines by slug, an arrow in the comment included, and a dismissal', () => {
+    const text = '[voice] [answers]\n- source-registered: Register a source as soon as you save it, or only after its connection check passes? → B) Register after the connection check\n- design-first: Mock up the phone layout before I build it? → Comment: only → the list; not the sheet\n- phone-layout: How should the source list look on a phone? → No answer (dismissed)\n- unknown-slug: Gone? → A) x';
 
     expect(resolveAnswers(text, open)).toEqual([
       { replyId: 'r1', slug: 'source-registered', letters: ['B'], other: '' },
@@ -259,13 +259,13 @@ describe('resolving a message against the open questions (design § 4)', () => {
     ]);
   });
 
-  it('reads a pick with a comment, a comment alone, and an older Other line in [answers]', () => {
-    const text = '[answers]\n- source-registered: Register a source as soon as you save it, or only after its connection check passes? → B) Register after the connection check; Comment: only for new ones\n- design-first: Mock up the phone layout before I build it? → Comment: list only\n- phone-layout: How should the source list look on a phone? → A) x; Other: older form';
+  it('reads a pick with a comment, and a comment alone in [answers]', () => {
+    const text = '[answers]\n- source-registered: Register a source as soon as you save it, or only after its connection check passes? → B) Register after the connection check; Comment: only for new ones\n- design-first: Mock up the phone layout before I build it? → Comment: list only\n- phone-layout: How should the source list look on a phone? → A) x';
 
     expect(resolveAnswers(text, open)).toEqual([
       { replyId: 'r1', slug: 'source-registered', letters: ['B'], other: 'only for new ones' },
       { replyId: 'r1', slug: 'design-first', letters: [], other: 'list only' },
-      { replyId: 'r1', slug: 'phone-layout', letters: ['A'], other: 'older form' },
+      { replyId: 'r1', slug: 'phone-layout', letters: ['A'], other: '' },
     ]);
     expect(resolveAnswers('comment: list only', open, { replyId: 'r1', slug: 'design-first' })).toEqual([{ replyId: 'r1', slug: 'design-first', letters: [], other: 'list only' }]);
   });
@@ -275,16 +275,15 @@ describe('resolving a message against the open questions (design § 4)', () => {
       { replyId: 'r1', slug: 'source-registered', letters: ['B'], other: '' },
       { replyId: 'r1', slug: 'phone-layout', letters: ['A'], other: '' },
     ]);
-    expect(resolveAnswers('design-first other: only the list', open)).toEqual([{ replyId: 'r1', slug: 'design-first', letters: [], other: 'only the list' }]);
     expect(resolveAnswers('design-first comment: only the list', open)).toEqual([{ replyId: 'r1', slug: 'design-first', letters: [], other: 'only the list' }]);
     // A lower-case letter in running text is not a pick.
     expect(resolveAnswers('phone-layout a lot better now', open)).toEqual([]);
   });
 
-  it('answers the current question with a lone letter or "other: …", and the only open question without one', () => {
+  it('answers the current question with a lone letter or "comment: …", and the only open question without one', () => {
     expect(resolveAnswers('b.', open, { replyId: 'r1', slug: 'phone-layout' })).toEqual([{ replyId: 'r1', slug: 'phone-layout', letters: ['B'], other: '' }]);
     expect(resolveAnswers('[voice] Bee', open, { replyId: 'r1', slug: 'design-first' })).toEqual([{ replyId: 'r1', slug: 'design-first', letters: ['B'], other: '' }]);
-    expect(resolveAnswers('Other: mock the list only', open, { replyId: 'r1', slug: 'design-first' })).toEqual([{ replyId: 'r1', slug: 'design-first', letters: [], other: 'mock the list only' }]);
+    expect(resolveAnswers('Comment: mock the list only', open, { replyId: 'r1', slug: 'design-first' })).toEqual([{ replyId: 'r1', slug: 'design-first', letters: [], other: 'mock the list only' }]);
     expect(resolveAnswers('B', open.slice(1, 2))).toEqual([{ replyId: 'r1', slug: 'phone-layout', letters: ['B'], other: '' }]);
     // With several open and no current question, a lone letter answers nothing.
     expect(resolveAnswers('B', open)).toEqual([]);
@@ -292,12 +291,20 @@ describe('resolving a message against the open questions (design § 4)', () => {
     expect(resolveAnswers('C', open, { replyId: 'r1', slug: 'phone-layout' })).toEqual([]);
   });
 
-  it('reads legacy "1A" against the newest card only, and an unrelated message as nothing', () => {
+  it('takes several letters for one unnumbered question on the newest card', () => {
+    const asked = parseQuestions('Which checks? Select all that apply.\n- A) Build\n- B) Unit tests\n- C) Browser checks')[0]!;
+
+    expect(resolveAnswers('A and C', [...open, { replyId: 'r2', question: asked }])).toEqual([
+      { replyId: 'r2', slug: asked.slug, letters: ['A', 'C'], other: '' },
+    ]);
+  });
+
+  it('reads numbered picks against the newest card only and leaves unrelated text alone', () => {
     const older = parseQuestions(ASKED).map((question) => ({ replyId: 'r0', question }));
 
-    expect(resolveAnswers('1A, 3 Other: maybe', [...older, ...open])).toEqual([
-      { replyId: 'r1', slug: 'design-first', letters: [], other: 'maybe' },
+    expect(resolveAnswers('1A, 3B', [...older, ...open])).toEqual([
       { replyId: 'r1', slug: 'source-registered', letters: ['A'], other: '' },
+      { replyId: 'r1', slug: 'design-first', letters: ['B'], other: '' },
     ]);
     expect(resolveAnswers('Hold off on the voice check idea, it is flaky.', open)).toEqual([]);
     expect(resolveAnswers('anything', [])).toEqual([]);
@@ -386,27 +393,7 @@ describe('the question ledger (design § 5.2)', () => {
     expect(told.questions.get('reply:r1#phone-layout')!.answer?.messageId).toBe('m1');
   });
 
-  it('keeps the old rules for a card asked before the cutover: answered, skipped or superseded, and only the newest open', () => {
-    const before = questionLedger([reply('r0', ASKED, { at: 1 }), message('m1', '1A, 2B', { at: 2 }), reply('r1', ASKED, { at: 3 }), message('m2', 'thanks', { at: 4 }), reply('r2', ASKED, { at: 5 }), reply('r3', 'Ok.', { at: 6 })], { since: 100 });
-
-    expect(states(before)).toEqual({ 'reply:r0#port': 'answered', 'reply:r0#keep-old-route': 'answered', 'reply:r1#port': 'skipped', 'reply:r1#keep-old-route': 'skipped', 'reply:r2#port': 'superseded', 'reply:r2#keep-old-route': 'superseded' });
-    expect(before.questions.get('reply:r0#keep-old-route')!.answer).toMatchObject({ letters: ['B'], via: 'legacy' });
-    expect(before.open).toEqual([]);
-
-    const waiting = questionLedger([reply('r0', ASKED, { at: 1 })], { since: 100 });
-
-    expect(waiting.open).toEqual(['reply:r0#port', 'reply:r0#keep-old-route']);
-    expect(waiting.cards.get('reply:r0')!.legacy).toBe(true);
-    // A card after the cutover follows the new rules beside an old one.
-    expect(questionLedger([reply('r0', ASKED, { at: 1 }), message('m1', 'unrelated', { at: 2 }), reply('r1', NEW, { at: 200 }), message('m2', 'unrelated', { at: 201 })], { since: 100 }).open).toHaveLength(3);
-  });
-
-  it('lets a reply after the cutover supersede an old card, and keeps a dismissal made before a later reply asks the slug again', () => {
-    const old = questionLedger([reply('r0', ASKED, { at: 1 }), reply('r1', 'Working on it.', { at: 200 })], { since: 100 });
-
-    expect(states(old)['reply:r0#port']).toBe('superseded');
-    expect(old.open).toEqual([]);
-
+  it('keeps a dismissal made before a later reply asks the slug again', () => {
     const again = '1. **Design first?** Only the list? {#design-first}\n   - A) Yes\n   - B) No';
     const ledger = questionLedger([reply('r1', NEW, { at: 10 }), reply('r2', again, { at: 30 })], { dismissed: [{ key: 'reply:r1#design-first', at: 20 }] });
 
@@ -572,65 +559,6 @@ describe('a card\'s draft and stepper (design § 6)', () => {
   });
 });
 
-describe('the legacy rules before the cutover: how each card was left, and the links between cards and answers (PRD R103)', () => {
-  const message = (id: string, text: string, patch: Partial<Extract<LinkItem, { type: 'message' }>> = {}): LinkItem => ({ type: 'message', id, text, withdrawn: false, delivery: 'sent', at: 0, ...patch });
-  const reply = (id: string, opening: string, patch: Partial<Extract<LinkItem, { type: 'reply' }>> = {}): LinkItem => ({ type: 'reply', id, kind: 'reply', opening, rewrittenBy: null, withdrawn: false, at: 0, ...patch });
-  const outcomes = (links: CardLinks): Array<[string, string | null, string | null]> => [...links.cards].map(([key, card]) => [key, card.outcome, card.message?.id ?? null]);
-
-  it('links a typed or sent answer and its card both ways, with the options and Other text chosen', () => {
-    const links = cardLinks([reply('r1', ASKED), message('m1', '1B, 2 Other: keep it for a week')]);
-
-    expect(outcomes(links)).toEqual([['reply:r1', 'answered', 'm1']]);
-    expect(links.answers.get('m1')).toEqual([{ key: 'reply:r1', lines: [{ question: '1. Which port?', answer: 'B) 8799' }, { question: '2. Keep the old route?', answer: 'Other: keep it for a week' }] }]);
-    expect(links.open).toBeNull();
-    // Several options of one question, and only the questions answered.
-    expect(cardLinks([reply('r1', ASKED), message('m1', '2A and 2C')]).answers.get('m1')![0]!.lines).toEqual([{ question: '2. Keep the old route?', answer: 'A) Yes, C) Keep it behind a flag' }]);
-    // Marks in a question or an option are dropped from its line.
-    expect(cardLinks([reply('r1', '1. Use **[the docs](d.md)**?\n   - A) `yes` *now*\n   - B) No')]).cards.get('reply:r1')!.questions[0]!.text).toBe('Use **[the docs](d.md)**?');
-    expect(cardLinks([reply('r1', '1. Use **[the docs](d.md)**?\n   - A) `yes` *now*\n   - B) No'), message('m1', '1A')]).answers.get('m1')![0]!.lines).toEqual([{ question: '1. Use the docs?', answer: 'A) yes now' }]);
-  });
-
-  it('skips a card the next message ignores, with no link from that message, and leaves a card open under a message not yet sent', () => {
-    const skipped = cardLinks([reply('r1', ASKED), message('m1', 'Do the docs first.')]);
-
-    expect(outcomes(skipped)).toEqual([['reply:r1', 'skipped', 'm1']]);
-    expect(skipped.answers.size).toBe(0);
-    expect(cardLinks([reply('r1', ASKED), message('m1', '1A', { delivery: 'open' })])).toMatchObject({ open: 'reply:r1', answers: new Map() });
-    expect(cardLinks([reply('r1', ASKED, { at: 500 }), message('m1', '1A', { provisional: true, at: 100 })]).open).toBe('reply:r1');
-  });
-
-  it('supersedes an unanswered card with a later reply, so only the newest reply\'s card is answerable, but not with an aside, a note or a status alone', () => {
-    const links = cardLinks([reply('r1', ASKED), reply('r2', 'Ignore the question I asked; I found the port.'), message('m1', 'Good.')]);
-
-    expect(outcomes(links)).toEqual([['reply:r1', 'superseded', null]]);
-    expect(links.answers.size).toBe(0);
-    expect(links.open).toBeNull();
-    expect(outcomes(cardLinks([reply('r1', ASKED), reply('r2', 'Asking again.\n\n1. Port?\n   - A) 1\n   - B) 2'), message('m1', '1A')]))).toEqual([['reply:r1', 'superseded', null], ['reply:r2', 'answered', 'm1']]);
-    expect(cardLinks([reply('r1', ASKED), reply('r2', 'Checking.', { kind: 'aside' }), reply('r3', 'Note.', { kind: 'note' }), reply('r4', ''), reply('r5', 'Gone.', { withdrawn: true })]).open).toBe('reply:r1');
-    // An answer queued before the later reply, shown after it until the session reads it, still answers the card it saw, and no newer one; read
-    // after the reply, it answers the newer card, as the session takes it.
-    const queued = cardLinks([reply('r1', ASKED, { at: 10 }), reply('r2', 'Still working.\n\n1. Port?\n   - A) 1\n   - B) 2', { at: 30 }), message('m1', '1A', { provisional: true, delivery: null, at: 20 })]);
-
-    expect(outcomes(queued)).toEqual([['reply:r1', 'answered', 'm1'], ['reply:r2', null, null]]);
-    expect(queued.answers.get('m1')!.map((one) => one.key)).toEqual(['reply:r1']);
-    expect(outcomes(cardLinks([reply('r1', ASKED, { at: 10 }), reply('r2', 'Still working.\n\n1. Port?\n   - A) 1\n   - B) 2', { at: 30 }), message('m1', '1A', { at: 40 })]))).toEqual([['reply:r1', 'superseded', null], ['reply:r2', 'answered', 'm1']]);
-    // With no newer card, the next message that answers a superseded card is linked to it, sent before the reply or after; one that does not
-    // leaves it superseded.
-    expect(outcomes(cardLinks([reply('r1', ASKED, { at: 10 }), reply('r2', 'Done.', { at: 30 }), message('m1', '2B', { at: 40 })]))).toEqual([['reply:r1', 'answered', 'm1']]);
-    expect(outcomes(cardLinks([reply('r1', ASKED, { at: 10 }), reply('r2', 'Done.', { at: 30 }), message('m1', 'Thanks.', { at: 40 }), message('m2', '1A', { at: 50 })]))).toEqual([['reply:r1', 'superseded', null]]);
-    // A message queued before the card neither answers it nor ends the chance of the answer queued after it.
-    const notice = { provisional: true, delivery: null };
-
-    expect(outcomes(cardLinks([reply('r1', ASKED, { at: 10 }), reply('r2', 'Done.', { at: 20 }), message('m0', '1A', { ...notice, at: 5 })]))).toEqual([['reply:r1', 'superseded', null]]);
-    expect(outcomes(cardLinks([reply('r1', ASKED, { at: 10 }), reply('r2', 'Done.', { at: 20 }), message('m0', 'Agents stopped.', { ...notice, at: 5 }), message('m1', '1A', { ...notice, at: 15 })]))).toEqual([['reply:r1', 'answered', 'm1']]);
-    // A settled card stays as its message left it.
-    expect(outcomes(cardLinks([reply('r1', ASKED), message('m1', '1A'), reply('r2', 'Done.')]))).toEqual([['reply:r1', 'answered', 'm1']]);
-    // A rewrite draws the card in place of the reply it replaced, which has none.
-    expect(outcomes(cardLinks([reply('r1', ASKED, { rewrittenBy: 'r2' }), reply('r2', ASKED)]))).toEqual([['reply:r2', null, null]]);
-  });
-});
-
-
 describe('where the questions are', () => {
   const asked = 'Two things before I go on.\n\n1. Which port?\n   - A) 8765\n   - B) 8799\n2. Which checks?\n   - A) Unit\n   - B) Live\n     and the smoke run';
 
@@ -655,16 +583,6 @@ describe('where the questions are', () => {
 
 });
 
-describe('the legacy answer reading', () => {
-  it('reads "1A", "1 A", "2A, 2C", "1A and 2B" and an Other answer from a message', () => {
-    const questions = parseQuestions(ASKED);
-
-    expect(answersIn('1A, 2 Other: use port 8800', questions)).toEqual(new Map([[0, { letters: ['A'], other: '' }], [1, { letters: [], other: 'use port 8800' }]]));
-    expect([...answersIn('1B and 2 C please', questions)]).toEqual([[0, { letters: ['B'], other: '' }], [1, { letters: ['C'], other: '' }]]);
-    expect(answersIn('1C, 3A, port 8765A', questions)).toEqual(new Map());
-  });
-});
-
 describe('slugs and labels written loosely', () => {
   it('leaves a backticked slug before a dash or colon out of the question, deriving the id from the whole line as before', () => {
     const dash = parseQuestions("Should it count?\n\n`row-actions-terminal` — The dock's row menu has two items. Its Console tab covers them.\n- A) Count it\n- B) Add both")[0]!;
@@ -676,7 +594,7 @@ describe('slugs and labels written loosely', () => {
     expect(colon).toMatchObject({ slug: 'port-choice', text: 'Which port?' });
     // The id stays the one derived before the lead was recognized, so an answer stored for it still settles the question.
     expect(longer).toMatchObject({ slug: 'use-new-api', text: 'Switch to it now?' });
-    const ledger = questionLedger([{ type: 'reply', id: 'r1', kind: 'reply', opening: '1. `use-the-new-api` — Switch to it now?\n   - A) Yes\n   - B) No', rewrittenBy: null, withdrawn: false, at: 1 }, { type: 'message', id: 'm1', text: 'x', withdrawn: false, delivery: 'sent', at: 2, answers: [{ replyId: 'r1', slug: 'use-new-api', letters: ['A'], other: '', via: 'card' }] }], { since: 0 });
+    const ledger = questionLedger([{ type: 'reply', id: 'r1', kind: 'reply', opening: '1. `use-the-new-api` — Switch to it now?\n   - A) Yes\n   - B) No', rewrittenBy: null, withdrawn: false, at: 1 }, { type: 'message', id: 'm1', text: 'x', withdrawn: false, delivery: 'sent', at: 2, answers: [{ replyId: 'r1', slug: 'use-new-api', letters: ['A'], other: '', via: 'card' }] }]);
     expect(ledger.cards.get('reply:r1')!.questions[0]!.state).toBe('answered');
   });
 

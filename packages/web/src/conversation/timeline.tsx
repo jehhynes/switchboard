@@ -83,9 +83,10 @@ function Reply({ item, earlier, open: opened, stamped: shown, card: cardHtml, fo
   // click or a tap on it, or Enter or Space on the fade, opens it. The newest reply shows whole until a newer one comes. The primary response
   // keeps its place when the whole reply shows.
   // A reply with no [details] line is all primary response, question markup included, which shows no more than the text does.
-  const passage = item.kind === 'reply' && item.primaryResponse !== null && item.primaryResponse.trim() !== '' ? stripQuestionMarkup(item.primaryResponse) : null;
+  const questionText = item.plainQuestions === true ? (text: string) => text : stripQuestionMarkup;
+  const passage = item.kind === 'reply' && item.primaryResponse !== null && item.primaryResponse.trim() !== '' ? questionText(item.primaryResponse) : null;
   // Question ids and withdraw lines are for the view and the session, not the operator.
-  const opening = stripQuestionMarkup(item.opening);
+  const opening = questionText(item.opening);
   // The questions that end a reply show in its card, so they alone leave nothing to fold.
   const unasked = (text: string): string => (card === null ? text : withoutEndingQuestions(text));
   // A reply that does not start with its primary response, as an older reply's [speak] passage can, shows whole and never folds, so no text
@@ -189,22 +190,20 @@ function Mark({ multi, checked }: { multi: boolean; checked: boolean }) {
   );
 }
 
-let ledgerOf: { items: PageState['items']; since: number | null; dismissed: string; carried: QuestionsView['carried']; ledger: QuestionLedger } | null = null;
+let ledgerOf: { items: PageState['items']; dismissed: string; carried: QuestionsView['carried']; ledger: QuestionLedger } | null = null;
 
 /**
  * The question ledger of the page's conversation (PRD R103), worked out again only when its items or the server's questions change, with the
  * questions the server carried past retention (`carriedInto`).
  */
 export function pageLedger(state: PageState): QuestionLedger {
-  const since = state.questions?.since ?? null;
   const dismissed = (state.questions?.dismissed ?? []).map((one) => `${one.key}@${one.at}`).join(' ');
   const carried = state.questions?.carried;
 
-  if (ledgerOf === null || ledgerOf.items !== state.items || ledgerOf.since !== since || ledgerOf.dismissed !== dismissed || ledgerOf.carried !== carried) {
-    // Until the server says where the cutover is, every card follows the rules from before it, so no old card shows open.
-    const ledger = questionLedger(state.items as unknown as LedgerItem[], { since: since ?? Number.POSITIVE_INFINITY, dismissed: state.questions?.dismissed ?? [] });
+  if (ledgerOf === null || ledgerOf.items !== state.items || ledgerOf.dismissed !== dismissed || ledgerOf.carried !== carried) {
+    const ledger = questionLedger(state.items as unknown as LedgerItem[], { dismissed: state.questions?.dismissed ?? [] });
 
-    ledgerOf = { items: state.items, since, dismissed, carried, ledger: carriedInto(ledger, carried ?? [], state.items) };
+    ledgerOf = { items: state.items, dismissed, carried, ledger: carriedInto(ledger, carried ?? [], state.items) };
   }
 
   return ledgerOf.ledger;
@@ -230,7 +229,7 @@ function carriedInto(ledger: QuestionLedger, carried: readonly LedgerQuestion[],
 
   for (const was of added) {
     const one: LedgerQuestion = { ...was, answer: was.answer === null ? null : { ...was.answer } };
-    const card = cards.get(one.card) ?? { key: one.card, replyId: one.replyId, questions: [], legacy: false };
+    const card = cards.get(one.card) ?? { key: one.card, replyId: one.replyId, questions: [] };
 
     cards.set(card.key, { ...card, questions: [...card.questions, one] });
     questions.set(one.key, one);

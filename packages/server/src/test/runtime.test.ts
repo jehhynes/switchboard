@@ -19,7 +19,7 @@ import { PageScopes } from '../access/pageScopes.js';
 import { questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { doneSince } from '../read-model/rows.js';
-import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
+import { questionIndex } from '../conversation/questions.js';
 import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, fakeRunner, FakeCodex, writeMarker, readMarkersOf } from './runtimeFixtures.js';
 import { appServerRunner, busyWith, until } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';

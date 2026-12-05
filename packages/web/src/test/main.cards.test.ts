@@ -59,7 +59,7 @@ describe('the page in use', () => {
   const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
 
-  it('links an answer and its card both ways, each going to the other and highlighting it, and supersedes an old card with a later reply', () => {
+  it('links an answer and its card both ways, each going to the other and highlighting it', () => {
     const { page, source } = start();
     const scrolled: string[] = [];
     const asked = '1. Move this work to a Code Mode session?\n   - A) Not now, keep it here\n   - B) Yes';
@@ -80,14 +80,7 @@ describe('the page in use', () => {
     expect(scrolled).toEqual(['reply:r1', 'm1']);
     expect(root.querySelector('li[data-id="m1"]')!.classList.contains('linked')).toBe(true);
 
-    // Before the cutover, a later reply supersedes the card, which takes no answer.
-    hello(source, { items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Ignore the question I asked.' })] });
-    expect(root.querySelector('.question-card .qc-state')!.getAttribute('title')).toBe('Unanswered');
-    expect(root.querySelector('.question-card .qc-row-detail')!.textContent).toBe('Unanswered: a later reply came before you answered.');
-    expect(root.querySelector('.qc-option, [data-action="card-send"]')).toBeNull();
-
-    // After it, a reply with text leaves the question open, and an Answers message shows as its bubble.
-    const questions = { sessionId: 's', since: 0, open: 0, oldest: null, drafts: {}, dismissed: [] };
+    const questions = { sessionId: 's', open: 0, oldest: null, drafts: {}, dismissed: [] };
 
     hello(source, { questions, items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Working on it.' }), message('m1', 4, { text: '[answers]\n- code-mode-session: Move this work to a Code Mode session? → B) Yes', answers: [{ replyId: 'r1', slug: 'move-work-code', letters: ['B'], other: '', via: 'card' }] })] });
     expect(root.querySelector('li[data-id="m1"] .answers-title')!.textContent).toBe('Answers');
@@ -114,7 +107,7 @@ describe('the page in use', () => {
     };
 
     try {
-      const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
+      const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
 
       hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1 }), listRow(2, { questions: 3 })])], questions, items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Checking.', kind: 'aside' })] });
       click('[data-work-item="1"] .questions');
@@ -150,7 +143,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     const scrolled: string[] = [];
     const asked = '1. Port?\n   - A) 1\n   - B) 2';
-    const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
+    const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
 
     HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
       scrolled.push(this.dataset['cardKey'] ?? '');
@@ -250,18 +243,18 @@ describe('the page in use', () => {
       expect(chip()!.hidden).toBe(true);
       // The server's count is every open question of the conversation, across cards, and the chip goes to the oldest.
       cardTop = -500;
-      hello(source, { items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Checking.', kind: 'aside' })], questions: { sessionId: 's', since: 0, open: 3, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
+      hello(source, { items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Checking.', kind: 'aside' })], questions: { sessionId: 's', open: 3, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
       expect(chip()!.textContent).toBe('3 questions waiting');
-      source.emit('questions', { questions: { sessionId: 's', since: 0, open: 2, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
+      source.emit('questions', { questions: { sessionId: 's', open: 2, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
       expect(chip()!.textContent).toBe('2 questions waiting');
       // Another session's questions change nothing.
-      source.emit('questions', { questions: { sessionId: 'other', since: 0, open: 9, oldest: 'reply:x', drafts: {}, dismissed: [] } });
+      source.emit('questions', { questions: { sessionId: 'other', open: 9, oldest: 'reply:x', drafts: {}, dismissed: [] } });
       expect(chip()!.textContent).toBe('2 questions waiting');
-      // Answered or superseded, or while the page cannot answer, there is none.
+      // An answered card does not count. A later reply leaves an unanswered card open.
       hello(source, { items: [reply('r1', 2, { opening: asked }), message('m1', 3, { text: '1B' })] });
       expect(chip()!.hidden).toBe(true);
-      hello(source, { items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Never mind.' })] });
-      expect(chip()!.hidden).toBe(true);
+      hello(source, { items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Checking.' })] });
+      expect(chip()!.hidden).toBe(false);
       hello(source, { items: [reply('r1', 2, { opening: asked })], sessions: [session({ conversation: 'read-only' })] });
       expect(chip()!.hidden).toBe(true);
     } finally {
@@ -290,7 +283,7 @@ describe('the page in use', () => {
       const { page, source } = start();
       const asked = '1. **Port.** Which port? {#port-choice}\n   - A) 1\n   - B) 2\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove';
       const gone = parseQuestions(asked).map((question) => ({ key: `reply:gone#${question.slug}`, card: 'reply:gone', replyId: 'gone', question, state: 'open' as const, answer: null, reason: null, replacedBy: null }));
-      const questions = { sessionId: 's', since: 0, open: 2, oldest: 'reply:gone', drafts: {}, dismissed: [], carried: gone };
+      const questions = { sessionId: 's', open: 2, oldest: 'reply:gone', drafts: {}, dismissed: [], carried: gone };
       const section = () => root.querySelector('#panel .still-open');
       const items = [reply('r9', 9, { opening: 'Step.', kind: 'aside' })];
       const step = () => section()!.querySelector('.question-card')!.getAttribute('data-step');
@@ -375,7 +368,7 @@ describe('the page in use', () => {
     try {
       const { page, source } = start();
       const asked = '1. **Port.** Which port? {#port-choice}\n   - A) 1\n   - B) 2\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove';
-      const questions = { sessionId: 's', since: 0, open: 2, oldest: 'reply:r1', drafts: {}, dismissed: [] };
+      const questions = { sessionId: 's', open: 2, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       const drafts = () => posts.filter((post) => post.url.endsWith('/card-draft')).map((post) => post.body['draft']);
       const step = () => root.querySelector('.question-card')!.getAttribute('data-step');
 
@@ -448,7 +441,7 @@ describe('the page in use', () => {
         field.dispatchEvent(new Event('input', { bubbles: true }));
       };
 
-      hello(source, { items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', since: 0, open: 2, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
+      hello(source, { items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 2, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
       // A comment typed, then at once a pick: the pick's draft carries the comment.
       type('unless 2 is taken');
       click('[data-action="card-pick"][data-letter="A"]');
@@ -494,7 +487,7 @@ describe('the page in use', () => {
     const asked = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2';
     const menuOpen = () => root.querySelector('.qc-menu') !== null;
 
-    hello(source, { items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
+    hello(source, { items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
     click('#detail .panel-max');
     click('[data-action="card-menu"]');
     expect(menuOpen()).toBe(true);
@@ -547,7 +540,7 @@ describe('the page in use', () => {
     const actions = [{ id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null }];
     const blur = () => window.dispatchEvent(new Event('blur'));
 
-    hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions })])], items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
+    hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions })])], items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
     for (const [opener, menu] of [['button.actions', '.actions-menu'], ['button.picker', '.conversation-menu'], ['[data-action="card-menu"]', '.qc-menu'], ['.more-actions', '.more-menu']]) {
       click(opener!);
       expect(root.querySelector(menu!)).not.toBeNull();
@@ -629,7 +622,7 @@ describe('the page in use', () => {
     const key = (name: string, target: Element = root.querySelector('.question-card')!) => target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
     const step = () => root.querySelector('.question-card')!.getAttribute('data-step');
 
-    hello(source, { items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', since: 0, open: 2, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
+    hello(source, { items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 2, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
     // Letters no longer pick; the second option is 2.
     key('b');
     expect(root.querySelector('[data-letter="B"]')!.getAttribute('aria-checked')).toBe('false');
@@ -667,7 +660,7 @@ describe('the page in use', () => {
 
     try {
       const { page, source } = start();
-      const questions = { sessionId: 's', since: 0, open: 2, oldest: 'reply:r1', drafts: {}, dismissed: [] };
+      const questions = { sessionId: 's', open: 2, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       const drafts = () => posts.filter((post) => post.url.endsWith('/card-draft')).map((post) => post.body);
       const field = (card: string) => root.querySelector<HTMLTextAreaElement>(`textarea.qc-comment[data-card="${card}"]`)!;
       const type = (card: string, text: string) => {
@@ -716,7 +709,7 @@ describe('the page in use', () => {
     try {
       history.replaceState(null, '', '#w=1');
       const { page, source } = start();
-      const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
+      const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       let release = (): void => {};
 
       hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 1, key: 'gh 1' }, opens: [{ label: 'Open report', icon: 'file', file: 'D:/w/report.md' }] })])], items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
@@ -759,7 +752,7 @@ describe('the page in use', () => {
 
     try {
       const { page, source } = start();
-      const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
+      const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       const field = () => root.querySelector<HTMLTextAreaElement>('textarea.qc-comment[data-card="reply:r1"]')!;
       const older = { step: 'port-choice', picks: { 'port-choice': { letters: [], other: 'older' } } };
 
@@ -788,7 +781,7 @@ describe('the page in use', () => {
 
     try {
       const { page, source } = start();
-      const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
+      const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       const field = () => root.querySelector<HTMLTextAreaElement>('textarea.qc-comment[data-card="reply:r1"]')!;
       const draft = (other: string) => ({ step: 'port-choice', picks: { 'port-choice': { letters: [], other } } });
       // Another device picks B.
@@ -861,7 +854,7 @@ describe('the page in use', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { page, source } = start();
     try {
-      const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
+      const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       hello(source, { items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
       await vi.advanceTimersByTimeAsync(0);
       let release = () => {};
@@ -887,7 +880,7 @@ describe('the page in use', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { page, source } = start();
     try {
-      const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
+      const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       const items = [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })];
       hello(source, { items, questions });
       await vi.advanceTimersByTimeAsync(0);
@@ -909,7 +902,7 @@ describe('the page in use', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { page, source } = start();
     try {
-      const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
+      const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       hello(source, { items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
       await vi.advanceTimersByTimeAsync(0);
       const type = (text: string) => {
@@ -944,7 +937,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     let release = () => {};
     try {
-      const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
+      const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 1_000, provider: 'claude' }];
       const listed = { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Task session s', sessionStartedAt: 2_000, sessions: earlier } };
       hello(source, { scope: listed, items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
@@ -978,7 +971,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     let release = () => {};
     try {
-      const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
+      const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 1_000, provider: 'claude' }];
       const listed = { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Task session s', sessionStartedAt: 2_000, sessions: earlier } };
       hello(source, { scope: listed, items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
@@ -1011,7 +1004,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     let release = () => {};
     try {
-      const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
+      const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 1_000, provider: 'claude' }];
       const listed = { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Task session s', sessionStartedAt: 2_000, sessions: earlier } };
       hello(source, { scope: listed, items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
@@ -1052,7 +1045,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     let release = () => {};
     try {
-      const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
+      const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       hello(source, { items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
       await vi.advanceTimersByTimeAsync(0);
       answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>(done => release = done) };

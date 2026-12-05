@@ -9,6 +9,8 @@ import { ConversationService, sessionView, typedText } from '../conversation.js'
 import type { ConversationServiceDeps } from '../conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '@switchboard/conversation';
 import type { InputOutcome } from '@switchboard/conversation';
+import { HELLO } from '@switchboard/protocol/events';
+import { CONVERSATION_HISTORY } from '@switchboard/protocol/viewRoutes';
 import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
@@ -33,12 +35,31 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const setupCards = () => {
       const context = setupSend();
 
-      // Every reply here follows the rules after the cutover.
-      context.store.pageState.setPagePref('questionsLedgerSince', '1');
       ask(context.store);
       return context;
     };
     const messageOf = (answer: { body: unknown }) => (answer.body as { message: { id: string; text: string } }).message;
+
+    it('sends a stored older question as plain text in hello and conversation history', () => {
+      const { store, service, open } = setupSend();
+      const opening = '1. Which region? {#region}\n   - A) East\n   - B) West';
+
+      ask(store, 'older', opening);
+      store.conversations.updateReply('older', { at: NOW - 1, plainQuestions: true });
+      ask(store);
+
+      const older = { type: 'reply', id: 'older', opening, plainQuestions: true };
+      const { key, frames } = open(2);
+
+      expect(HELLO.payload.parse(frames.find((frame) => frame.type === 'hello'))).toMatchObject({
+        value: { items: [older, { id: 'q1', opening: ASK }], questions: { open: 2 } },
+      });
+
+      const history = service.history(key, { scopeGen: 1, sessionId: 's2', before: 'q1' });
+
+      expect(history.status).toBe(200);
+      expect(CONVERSATION_HISTORY.response.parse(history.body)).toMatchObject({ value: { items: [older] } });
+    });
 
     it("counts a work item's waiting questions for its list row, as the chip does, and sends the pages their list again when the count changes (PRD R103)", async () => {
       let counter: ConversationService | null = null;
@@ -49,7 +70,6 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const { service, store, open, body } = context;
 
       counter = service;
-      store.pageState.setPagePref('questionsLedgerSince', '1');
       ask(store);
 
       // A page that connects while a card waits is listed with its count; the dismissal of a question then lists the new count.
@@ -156,7 +176,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect((await cardDraftVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft })).status).toBe(200);
       expect(reads.mock.calls.filter(([id]) => id === 's2')).toHaveLength(1);
       expect(service.ledger('s2')).toBe(questionIndex(store).ledger('s2'));
-      expect(questionCardOpen(store, 's2', 1)).toBe(true);
+      expect(questionCardOpen(store, 's2')).toBe(true);
       expect(reads.mock.calls.filter(([id]) => id === 's2')).toHaveLength(1);
 
       // A change to the conversation, or a dismissal, reads it again.
@@ -345,7 +365,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const mine = open(2);
       const draft = { step: 'keep-route', picks: { 'port-choice': { letters: ['A'], other: null }, 'keep-route': { letters: [], other: 'later' } } };
 
-      expect((mine.frames[0] as { questions?: { open: number; oldest: string } }).questions).toMatchObject({ sessionId: 's2', since: 1, open: 2, oldest: 'reply:q1', drafts: {}, dismissed: [] });
+      expect((mine.frames[0] as { questions?: { open: number; oldest: string } }).questions).toMatchObject({ sessionId: 's2', open: 2, oldest: 'reply:q1', drafts: {}, dismissed: [] });
       expect(await cardDraftVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft })).toEqual({ status: 200, body: { done: true } });
       expect(mine.frames.filter((frame) => frame.type === 'questions').at(-1)).toMatchObject({ questions: { drafts: { 'reply:q1': draft } } });
       expect(service.hello(mine.key)['questions']).toMatchObject({ drafts: { 'reply:q1': draft } });
@@ -370,7 +390,6 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const context = setupSend(new FakeHeld(), { questionsSettled: (id) => settledFor.push(id) });
       const { service, store, open, body, view } = context;
 
-      store.pageState.setPagePref('questionsLedgerSince', '1');
       ask(store);
       const mine = open(2);
       const dismiss = (slug: string) => cardDismissVia(service, { pageKey: mine.key, scopeGen: 1, opId: `x-${slug}`, sessionId: 's2', card: 'reply:q1', slug });

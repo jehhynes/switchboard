@@ -83,6 +83,8 @@ export interface ConversationReply {
   seenAt: number | null;
   /** Its primary response, the part before its `[details]` line, shown first (an older reply's `[speak]` passage); null without one. */
   primaryResponse?: string | null;
+  /** The reply presents questions in its Markdown. */
+  plainQuestions?: boolean;
 }
 
 /**

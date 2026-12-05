@@ -18,7 +18,7 @@ import type { Config } from './settings/config.js';
 import { reportedWorktree } from './git/worktrees.js';
 import type { Git } from './git/command.js';
 import { conversationRules } from '@switchboard/conversation';
-import { questionIndex, questionsSince } from './conversation/questions.js';
+import { questionIndex } from './conversation/questions.js';
 import { HolderLink } from './sessions/holder.js';
 import { HeldSessions } from './sessions/heldSessions.js';
 import { LimitContinue } from './sessions/limitContinue.js';
@@ -166,7 +166,7 @@ export class Runtime {
   ) {
     this.config = config;
     // Made now, so retention carries unresolved questions from the first item it deletes (`QuestionIndex`).
-    questionIndex(deps.store, deps.now);
+    questionIndex(deps.store);
     this.holder = new HolderLink({ switchboardFolder: this.switchboardFolder, nodePath: () => this.config.settings.sessions.nodePath, log: (line, level) => deps.log(line, level), now: deps.now, sleep: deps.sleep, gone: () => this.holderGone.forEach((listener) => listener()), ...deps.holder });
 
     const hooks = () => this.config.settings.sessions.installHooks;
@@ -365,7 +365,7 @@ export class Runtime {
   questionsSettled(sessionId: string): void {
     const session = this.deps.store.sessions.session(sessionId);
 
-    if (session !== null && session.state === 'idle' && session.stateDetail === QUESTION_CARD && !questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now()))) {
+    if (session !== null && session.state === 'idle' && session.stateDetail === QUESTION_CARD && !questionCardOpen(this.deps.store, sessionId)) {
       this.send({ type: 'state-observed', sessionId, state: 'idle', detail: null });
     }
   }
@@ -448,7 +448,7 @@ export class Runtime {
     }
 
     const result = this.deps.store.transaction(() => {
-      const handled = handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, providerRefusal: (provider) => this.providerRefusal(provider), interactiveRefusal: (provider) => this.providers.get(provider)?.interactiveRefusal?.(settings.sessions.installHooks) ?? null, stopTarget: (session) => this.providers.get(session.provider)?.stopTarget(session) ?? null, view: (session) => sessionViewOf(this.providers.all(), session), providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) });
+      const handled = handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, providerRefusal: (provider) => this.providerRefusal(provider), interactiveRefusal: (provider) => this.providers.get(provider)?.interactiveRefusal?.(settings.sessions.installHooks) ?? null, stopTarget: (session) => this.providers.get(session.provider)?.stopTarget(session) ?? null, view: (session) => sessionViewOf(this.providers.all(), session), providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId) });
 
       if (handled.refused === null) {
         done?.(handled);
@@ -1378,6 +1378,6 @@ function turnEnds(store: Store, event: FlowEvent): string[] {
  * Whether a session's conversation holds an open question (PRD R103): one a reply asked that no message answered and that was not withdrawn,
  * replaced or dismissed, read from the store as the views read it (`questionIndex`). A status's questions get no card and never count.
  */
-export function questionCardOpen(store: Store, sessionId: string, since: number): boolean {
-  return questionIndex(store).ledger(sessionId, since).open.length > 0;
+export function questionCardOpen(store: Store, sessionId: string): boolean {
+  return questionIndex(store).ledger(sessionId).open.length > 0;
 }

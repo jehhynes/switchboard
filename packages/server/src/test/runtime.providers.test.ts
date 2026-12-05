@@ -22,7 +22,7 @@ import { BUILT_IN_PROVIDERS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repo
 import type { RuntimeDeps } from '../runtime.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
-import { questionIndex, questionsSince, QUESTIONS_SINCE } from '../conversation/questions.js';
+import { questionIndex } from '../conversation/questions.js';
 import { T0, home, playbook, claudeCopy, writeMarker, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner, readMarkersOf } from './runtimeFixtures.js';
 import { PROVIDERS } from './helpers.js';
 import { CodexConversationAdapter } from '../conversation/codexConversation.js';
@@ -525,7 +525,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
       expect(h.store.work.workItem(h.item)?.status).toBe('running');
       const blocked = readModel(h.runtime.snapshot(), T0, 'W', LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.key === 'blocked');
       expect(blocked?.rows.find((row) => row.workItemId === h.item)).toMatchObject({ mark: { kind: 'question', title: 'Answer a question' }, stripe: 'warning' });
-      expect(questionCardOpen(h.store, 's1', questionsSince(h.store.pageState, T0))).toBe(true);
+      expect(questionCardOpen(h.store, 's1')).toBe(true);
     };
     waiting();
 

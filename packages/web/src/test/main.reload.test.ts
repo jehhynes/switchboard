@@ -111,7 +111,7 @@ describe('the page in use', () => {
     expect(root.querySelector('li[data-id="m7"] .delivery')!.getAttribute('title')).toBe("The session's record does not show this message.");
     click('li[data-id="m7"] [data-action="resend-message"]');
     await flush();
-    expect(root.querySelector('textarea')!.value).toBe('lost words');
+    expect(root.querySelector<HTMLTextAreaElement>('.composer textarea')!.value).toBe('lost words');
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('Check the terminal first: the session may already have this message.');
     expect(posts.some((post) => post.url.endsWith('/send'))).toBe(false);
     page.close();

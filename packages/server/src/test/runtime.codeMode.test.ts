@@ -20,7 +20,7 @@ import { BUILT_IN_PROVIDERS, questionCardOpen, REPORT_CHECK_MS, RECHECK_MS, repo
 import type { RuntimeDeps } from '../runtime.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
-import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
+import { questionIndex } from '../conversation/questions.js';
 import { T0, home, claudeCopy, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession, sessionOwner, readMarkersOf } from './runtimeFixtures.js';
 import { busyWith } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
@@ -210,29 +210,28 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const reply = (id: string, opening: string, at: number, kind: 'reply' | 'aside' = 'reply') => store.conversations.addReply({ id, sessionId: 's1', workItemId: 1, at, kind, answers: null, opening, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: id });
     const message = (id: string, text: string, at: number, answers: Array<{ replyId: string; slug: string; letters: string[]; other: string; via: 'card' | 'typed' | 'voice' }> | null = []) =>
       store.conversations.addMessage({ id, sessionId: 's1', workItemId: 1, at, origin: 'typed', text, transcriptUuid: id, provisional: false, withdrawn: false, delivery: 'sent', error: null, opId: null, pastedAt: null, answers });
-    const since = T0;
 
     message('m1', 'Go', T0);
     reply('card', '1. Which port? {#port-choice}\n   - A) One\n   - B) Two\n2. Keep the route? {#keep-route}\n   - A) Yes\n   - B) No', T0 + 1);
     for (let index = 0; index < 150; index++) reply(`r${index}`, `Step ${index}.`, T0 + 2 + index, 'aside');
-    expect(questionCardOpen(store, 's1', since)).toBe(true);
+    expect(questionCardOpen(store, 's1')).toBe(true);
 
     // A message that answers nothing, and a reply with text, leave both open; a status never asks.
     message('m2', 'Hold off on the route for now.', T0 + 200);
     reply('later', 'Working on the rest.', T0 + 201);
-    expect(questionCardOpen(store, 's1', since)).toBe(true);
+    expect(questionCardOpen(store, 's1')).toBe(true);
 
     // A stored answer settles one; a withdraw line the other.
     message('m3', '[answers]\n- port-choice: Which port? → A) One', T0 + 300, [{ replyId: 'card', slug: 'port-choice', letters: ['A'], other: '', via: 'card' }]);
-    expect(questionCardOpen(store, 's1', since)).toBe(true);
+    expect(questionCardOpen(store, 's1')).toBe(true);
     reply('done', 'Dropping that.\n[withdraw: keep-route]', T0 + 301);
-    expect(questionCardOpen(store, 's1', since)).toBe(false);
+    expect(questionCardOpen(store, 's1')).toBe(false);
 
     // A question the operator dismissed no longer counts.
     reply('again', '1. Which colour? {#colour-choice}\n   - A) Red\n   - B) Blue', T0 + 400);
-    expect(questionCardOpen(store, 's1', since)).toBe(true);
+    expect(questionCardOpen(store, 's1')).toBe(true);
     store.conversations.addDismissal('s1', 'again', 'colour-choice', T0 + 401);
-    expect(questionCardOpen(store, 's1', since)).toBe(false);
+    expect(questionCardOpen(store, 's1')).toBe(false);
     store.close();
   });
 
@@ -254,50 +253,36 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         for (let index = 0; index < count; index++) reply(`a${at}`, 'Step.', 'aside');
       });
 
-    store.pageState.setPagePref(QUESTIONS_SINCE, String(T0));
-    questionIndex(store, () => at);
+    questionIndex(store);
     reply('card', '1. Which port? {#port-choice}\n   - A) One\n   - B) Two\n2. Keep the route? {#keep-route}\n   - A) Yes\n   - B) No');
     store.conversations.addDismissal('s1', 'card', 'keep-route', ++at, 'card');
     asides(CONVERSATION_RETENTION + 20);
     expect(store.conversations.reply('card')).toBeNull();
-    expect(questionCardOpen(store, 's1', T0)).toBe(true);
+    expect(questionCardOpen(store, 's1')).toBe(true);
     // The dismissal is kept too, so the next answer message still tells the session.
-    expect([...questionIndex(store).ledger('s1', T0).questions.values()].map((one) => [one.key, one.state])).toEqual([
+    expect([...questionIndex(store).ledger('s1').questions.values()].map((one) => [one.key, one.state])).toEqual([
       ['reply:card#port-choice', 'open'],
       ['reply:card#keep-route', 'dismissed'],
     ]);
 
     store.close();
     store = Store.open(file);
-    expect(questionCardOpen(store, 's1', T0)).toBe(true);
+    expect(questionCardOpen(store, 's1')).toBe(true);
     // An answer that was not sent leaves it open; one on its way settles it while later items arrive, and once its transcript line is read and
     // retention deletes it too, it stays settled.
     answer('failed', 'not-sent');
-    expect(questionCardOpen(store, 's1', T0)).toBe(true);
+    expect(questionCardOpen(store, 's1')).toBe(true);
     answer('sent', 'open');
-    expect(questionCardOpen(store, 's1', T0)).toBe(false);
+    expect(questionCardOpen(store, 's1')).toBe(false);
     asides(20);
-    expect(questionCardOpen(store, 's1', T0)).toBe(false);
+    expect(questionCardOpen(store, 's1')).toBe(false);
     store.conversations.updateMessage('sent', { provisional: false, delivery: 'sent', transcriptUuid: 'sent' });
     store.conversations.placeLast('sent');
-    expect(questionCardOpen(store, 's1', T0)).toBe(false);
+    expect(questionCardOpen(store, 's1')).toBe(false);
     asides(CONVERSATION_RETENTION);
     expect(store.conversations.message('sent')).toBeNull();
-    expect(questionCardOpen(store, 's1', T0)).toBe(false);
+    expect(questionCardOpen(store, 's1')).toBe(false);
     expect((store.conversations.questionCarry('s1') as Array<{ key: string }>).map((one) => one.key)).toEqual(['reply:card#keep-route']);
-    store.close();
-  });
-
-  it('keeps the old rules for a card asked before the cutover: the next message settles it (PRD R103)', () => {
-    const store = migrated.open();
-    sessionOwner(store);
-
-    store.conversations.addReply({ id: 'old', sessionId: 's1', workItemId: 1, at: T0, kind: 'reply', answers: null, opening: '1. Which?\n   - A) One\n   - B) Two', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: 'old' });
-    expect(questionCardOpen(store, 's1', T0 + 1000)).toBe(true);
-    store.conversations.addMessage({ id: 'm1', sessionId: 's1', workItemId: 1, at: T0 + 1, origin: 'terminal', text: 'something else', transcriptUuid: 'm1', provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null });
-    expect(questionCardOpen(store, 's1', T0 + 1000)).toBe(false);
-    // The same card after the cutover stays open.
-    expect(questionCardOpen(store, 's1', T0 - 1)).toBe(true);
     store.close();
   });
 

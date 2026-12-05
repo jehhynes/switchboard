@@ -418,7 +418,6 @@ The native terminal workarounds ([close.ts](../packages/holder/src/close.ts), [n
 | Viewed ticks, shared artifact closes, shared tab choice, notice dismissals | Their features' tables |
 | Recent folders, shared by every page (R122) | New session |
 | Ignored folders learned from artifact tags, by worktree root, outliving their work item (R129) | Files |
-| The time from which questions are read under the current rules | Conversation service; the importer settles older questions |
 | Settings and playbooks | `settings.json` (R42) |
 | Drafts, tab sets, scroll places, layout, artifact seen versions | The device, per feature |
 

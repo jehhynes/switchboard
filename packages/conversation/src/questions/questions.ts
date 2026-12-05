@@ -14,8 +14,6 @@ export interface QuestionOption {
   /** Markdown: the text after the label, then the lines indented under the option, kept as the context's are. */
   description: string;
   recommended: boolean;
-  /** The label, for callers written before options had descriptions. */
-  text: string;
 }
 
 /**
@@ -134,7 +132,7 @@ function optionParts(letter: string, raw: string): QuestionOption {
   if (marked !== null && (dashed === null || marked.index < dashed.index)) {
     const label = unbold(raw.slice(0, marked.index).trim());
 
-    return { letter, label, description: raw.slice(marked.index + marked[0].length).trim(), recommended: true, text: label };
+    return { letter, label, description: raw.slice(marked.index + marked[0].length).trim(), recommended: true };
   }
 
   const dash = dashed;
@@ -148,7 +146,7 @@ function optionParts(letter: string, raw: string): QuestionOption {
 
   label = unbold(label);
 
-  return { letter, label, description, recommended: mark !== null, text: label };
+  return { letter, label, description, recommended: mark !== null };
 }
 
 /** Words a derived slug leaves out. */
@@ -507,217 +505,6 @@ export function withoutEndingQuestions(markdown: string): string {
   return segments.slice(last + 1).every((segment) => segment.text.trim() === '') ? segments.slice(0, last).map((segment) => segment.text).join('\n') : markdown;
 }
 
-/** What the operator chose for one question: the letters picked, and the text of its Other field. */
-export interface QuestionChoice {
-  letters: string[];
-  other: string;
-}
-
-/**
- * The choices a message gave a card's questions, read loosely from its text: "1A", "1 A", "2A, 2C", "1A and 2B", an Other answer as
- * the legacy card wrote it, and a lone letter for a lone unnumbered question, so a card answered by typing shows what was picked as one answered
- * with Submit does.
- */
-export function answersIn(message: string, questions: readonly Question[]): Map<number, QuestionChoice> {
-  let text = message;
-  const found = new Map<number, QuestionChoice>();
-  const pick = (index: number, letter: string): void => {
-    const question = questions[index];
-
-    if (question === undefined || !question.options.some((option) => option.letter === letter)) {
-      return;
-    }
-
-    const choice = found.get(index) ?? { letters: [], other: '' };
-
-    if (!choice.letters.includes(letter)) {
-      choice.letters.push(letter);
-    }
-
-    found.set(index, choice);
-  };
-
-  // An Other answer runs to the end of its line, or to the next answer when the answers share one line; its text is never read for picks.
-  const others = /(?:^|\n|, )\s*(?:(\d{1,2})\s+)?Other:\s*(.*?)\s*(?=\n|, (?:\d{1,2}\s?[A-H]\b|(?:\d{1,2}\s+)?Other:|[A-H](?:,|$))|$)/g;
-
-  for (const other of text.matchAll(others)) {
-    const index = other[1] === undefined ? (questions.length === 1 ? 0 : -1) : questions.findIndex((question) => question.number === Number(other[1]));
-
-    if (index !== -1 && other[2] !== '') {
-      found.set(index, { letters: found.get(index)?.letters ?? [], other: other[2]! });
-    }
-  }
-
-  text = text.replace(others, '\n');
-
-  if (questions.length === 1 && questions[0]!.number === null) {
-    // Each answer of a lone question is its letter alone, as "B" or "A, B".
-    for (const part of text.split(/,|\n|\band\b/)) {
-      const lone = /^\s*\(?([A-Ha-h])\)?\s*[.!]?\s*$/.exec(part);
-
-      if (lone !== null) {
-        pick(0, lone[1]!.toUpperCase());
-      }
-    }
-
-    return found;
-  }
-
-  for (const match of text.matchAll(/\b(\d{1,2})\s?([A-H])\b/g)) {
-    pick(questions.findIndex((question) => question.number === Number(match[1])), match[2]!);
-  }
-
-  return found;
-}
-
-/** A conversation item as the legacy rules read it. */
-export type CardItem =
-  | { type: 'message'; withdrawn: boolean; delivery?: string | null; provisional?: boolean; at?: number }
-  | { type: 'reply'; id: string; kind: 'reply' | 'aside' | 'note'; opening: string; rewrittenBy: string | null; withdrawn: boolean; at?: number };
-
-/**
- * Whether a reply takes the place of the cards before it that no message has settled, so only the newest reply's card can be answered: a reply,
- * not an aside or a note, that a rewrite has not replaced, was not withdrawn and has text besides a status, as when a session says to ignore a
- * question it asked.
- */
-export function supersedes(item: CardItem): boolean {
-  return item.type === 'reply' && item.kind === 'reply' && !item.withdrawn && item.rewrittenBy === null && item.opening.trim() !== '';
-}
-
-/** Whether a conversation item answers the cards before it, for `cardLinks`: a message that is not withdrawn and has left the composer's queue. */
-export function answers(item: CardItem): boolean {
-  return item.type === 'message' && !item.withdrawn && item.delivery !== 'open';
-}
-
-/**
- * Whether a message after a card written at `askedAt` answers it (`answers`). A provisional message shows after everything in the transcript
- * however long ago it was queued, so one queued before the card, such as a notice an earlier run left queued, was not written as its answer.
- */
-export function answersCard(item: CardItem, askedAt: number): boolean {
-  return answers(item) && !(item.type === 'message' && item.provisional === true && item.at !== undefined && item.at < askedAt);
-}
-
-/** A conversation item as `cardLinks` reads it: a message with its text, or a reply with the text a card is drawn from. */
-export type LinkItem =
-  | { type: 'message'; id: string; text: string; withdrawn: boolean; delivery?: string | null; provisional?: boolean; at: number }
-  | { type: 'reply'; id: string; kind: 'reply' | 'aside' | 'note'; opening: string; rewrittenBy: string | null; withdrawn: boolean; at: number };
-
-/** How a card was left: answered or skipped by the message after it (`cardOutcome`), or superseded by a later reply (`supersedes`). */
-export type CardState = 'answered' | 'skipped' | 'superseded';
-
-/** One card: its questions, how it was left, null while it can be answered, and the message that answered or skipped it. */
-export interface CardSettled {
-  questions: Question[];
-  outcome: CardState | null;
-  message: { id: string; text: string } | null;
-}
-
-/** One question a message answered, as its reference line shows it: the question with its number, and the options or Other text chosen. */
-export interface AnswerLine {
-  question: string;
-  answer: string;
-}
-
-/** The cards of a conversation (`cardLinks`). */
-export interface CardLinks {
-  /** Each card by key: `reply:<reply ID>`. */
-  cards: Map<string, CardSettled>;
-  /** For each message that answered cards, by message ID: each card's key with what the message chose for its questions, in card order. */
-  answers: Map<string, Array<{ key: string; lines: AnswerLine[] }>>;
-  /** The newest card that can still be answered, by key; null for none. */
-  open: string | null;
-}
-
-/** What a message chose for each question of a card, as reference lines. */
-export function answerLines(questions: readonly Question[], choices: ReadonlyMap<number, QuestionChoice>): AnswerLine[] {
-  return questions.flatMap((question, index) => {
-    const choice = choices.get(index);
-    const picked = question.options.filter((option) => choice?.letters.includes(option.letter)).map((option) => `${option.letter}) ${plain(option.text)}`);
-    const answer = [...picked, ...(choice === undefined || choice.other === '' ? [] : [`Other: ${choice.other}`])].join(', ');
-
-    return answer === '' ? [] : [{ question: `${question.number === null ? '' : `${question.number}. `}${plain(question.text)}`, answer }];
-  });
-}
-
-/**
- * The legacy rules, for cards asked before the cutover (design § 9): the question cards of a conversation in conversation order, and how each was left (PRD R103): each reply's, not an aside's or a note's nor
- * one a rewrite replaced or withdrawn; a status's questions get no card. The first message after a card that answers it (`answersCard`) settles
- * it, answered or skipped (`cardOutcome`); a later reply first (`supersedes`) leaves it superseded, so only the newest reply's card can be answered; the next message still answers it when it answers no
- * newer card but its questions, as one sent before that reply but read after it. Each message that answered cards links back to them.
- */
-export function cardLinks(items: readonly LinkItem[]): CardLinks {
-  const cards = new Map<string, CardSettled>();
-  const answered = new Map<string, Array<{ key: string; lines: AnswerLine[] }>>();
-  let waiting: Array<{ key: string; at: number }> = [];
-  const ask = (key: string, markdown: string, at: number): void => {
-    const questions = parseQuestions(markdown);
-
-    if (questions.length > 0) {
-      cards.set(key, { questions, outcome: null, message: null });
-      waiting.push({ key, at });
-    }
-  };
-
-  const settle = (message: Extract<LinkItem, { type: 'message' }>): void => {
-    waiting = waiting.filter(({ key, at }) => {
-      if (!answersCard(message, at)) {
-        return true;
-      }
-
-      const card = cards.get(key)!;
-      const choices = answersIn(message.text, card.questions);
-
-      card.outcome = choices.size > 0 ? 'answered' : 'skipped';
-      card.message = { id: message.id, text: message.text };
-
-      if (choices.size > 0) {
-        answered.set(message.id, [...(answered.get(message.id) ?? []), { key, lines: answerLines(card.questions, choices) }]);
-      }
-
-      return false;
-    });
-  };
-  // The cards superseded since the last message: a message that still answers one, as one sent before the reply that superseded it but read
-  // after it, is linked to it.
-  let superseded: Array<{ key: string; at: number }> = [];
-
-  for (const item of items) {
-    if (item.type === 'reply') {
-      if (supersedes(item)) {
-        for (const one of waiting) {
-          cards.get(one.key)!.outcome = 'superseded';
-        }
-
-        superseded = [...superseded, ...waiting];
-        waiting = [];
-      }
-
-      if (item.kind === 'reply' && !item.withdrawn && item.rewrittenBy === null) {
-        ask(`reply:${item.id}`, item.opening, item.at);
-      }
-    } else if (answers(item)) {
-      settle(item);
-
-      // Only cards this message could have answered (`answersCard`): a notice queued before a card neither answers it nor ends its chance.
-      const eligible = superseded.filter(({ at }) => answersCard(item, at));
-      const late = answered.has(item.id) ? undefined : [...eligible].reverse().find(({ key }) => answersIn(item.text, cards.get(key)!.questions).size > 0)?.key;
-
-      if (late !== undefined) {
-        const card = cards.get(late)!;
-        const choices = answersIn(item.text, card.questions);
-
-        card.outcome = 'answered';
-        card.message = { id: item.id, text: item.text };
-        answered.set(item.id, [{ key: late, lines: answerLines(card.questions, choices) }]);
-      }
-
-      superseded = superseded.filter((one) => !eligible.includes(one));
-    }
-  }
-
-  return { cards, answers: answered, open: waiting.at(-1)?.key ?? null };
-}
-
 // ---- Answers (the [answers] message) ----
 
 /** The tag that starts the answer message the server writes; a Switchboard tag like `[voice]`. */
@@ -836,8 +623,8 @@ function loneLetter(text: string): string | null {
 
 /**
  * The questions a message answers (design § 4), read once when the server stores it, against the questions open then (`open`, in ask order):
- * `[answers]` lines by slug, their comment after `Comment:` or the older `Other:`; `slug B`, `slug: B, C`, `slug comment: …` or `slug other: …`; a lone letter, "comment: …" or "other: …" for `current`, the open card's
- * current question, or the only open question; and legacy "1A", "2 Other: …" against the newest card's open questions only. Letters a question
+ * `[answers]` lines by slug, their comment after `Comment:`; `slug B`, `slug: B, C`, `slug comment: …`; a lone letter, "comment: …" for `current`, the open card's
+ * current question, or the only open question; and "1A" against the newest card's open questions only. Letters a question
  * does not offer are dropped; empty when it answers none.
  */
 export function resolveAnswers(message: string, open: readonly OpenQuestion[], current: { replyId: string; slug: string } | null = null): ResolvedAnswer[] {
@@ -878,7 +665,7 @@ export function resolveAnswers(message: string, open: readonly OpenQuestion[], c
         continue;
       }
 
-      const otherAt = /(?:^|;\s*)(?:Comment|Other):\s*/i.exec(answer);
+      const otherAt = /(?:^|;\s*)Comment:\s*/i.exec(answer);
       const picks = otherAt === null ? answer : answer.slice(0, otherAt.index);
       const letters = [...picks.matchAll(/(?:^|;\s*)([A-H])\)/g)].map((pick) => pick[1]!);
 
@@ -888,10 +675,10 @@ export function resolveAnswers(message: string, open: readonly OpenQuestion[], c
     return [...found.values()];
   }
 
-  // "slug B", "slug: B, C", "slug comment: text" or "slug other: text", one per line or comma-separated on one line.
+  // "slug B", "slug: B, C", "slug comment: text", one per line or comma-separated on one line.
   const slugs = open.map((one) => one.question.slug).sort((a, b) => b.length - a.length);
   const escaped = slugs.map((slug) => slug.replace(/[-]/g, '\\-')).join('|');
-  const named = new RegExp(`(?:^|[\\s,;(])(${escaped}):?\\s+(?:([Oo]ther|[Cc]omment):?\\s*([^\\n]*)|((?:[A-H]|[a-h](?=\\s*(?:$|[,.;!\\n])))(?:\\s*(?:,|and|&|\\+)\\s*(?:[A-H]|[a-h](?=\\s*(?:$|[,.;!\\n]))))*)(?![\\w-]))`, 'gm');
+  const named = new RegExp(`(?:^|[\\s,;(])(${escaped}):?\\s+(?:([Cc]omment):?\\s*([^\\n]*)|((?:[A-H]|[a-h](?=\\s*(?:$|[,.;!\\n])))(?:\\s*(?:,|and|&|\\+)\\s*(?:[A-H]|[a-h](?=\\s*(?:$|[,.;!\\n]))))*)(?![\\w-]))`, 'gm');
 
   for (const match of text.matchAll(named)) {
     const one = bySlug(match[1]!);
@@ -905,23 +692,45 @@ export function resolveAnswers(message: string, open: readonly OpenQuestion[], c
     return [...found.values()];
   }
 
-  // A lone letter, "comment: …" or "other: …" answers the open card's current question, or the only open question.
+  // A lone letter, "comment: …" answers the open card's current question, or the only open question.
   const target = (current === null ? undefined : open.find((one) => one.replyId === current.replyId && one.question.slug === current.slug)) ?? (open.length === 1 ? open[0] : undefined);
   const lone = loneLetter(text) ?? (/^[a-z]+$/i.test(text) ? (LETTER_WORDS[text.toLowerCase()] ?? null) : null);
-  const otherOnly = /^(?:comment|other)\s*[:,-]\s*([\s\S]+)$/i.exec(text);
+  const otherOnly = /^comment\s*[:,-]\s*([\s\S]+)$/i.exec(text);
 
   if (target !== undefined && (lone !== null || otherOnly !== null)) {
     put(target, lone === null ? [] : [lone], otherOnly?.[1] ?? '');
     return [...found.values()];
   }
 
-  // Legacy "1A, 2B" against the newest card's open questions only.
   const newest = open.at(-1)!.replyId;
   const card = open.filter((one) => one.replyId === newest);
-  const legacy = answersIn(text, card.map((one) => one.question));
+  const first = card[0]!;
 
-  for (const [index, choice] of legacy) {
-    put(card[index]!, choice.letters, choice.other);
+  if (card.length === 1 && first.question.number === null) {
+    const letters = text.split(/,|\n|\band\b/).flatMap((part) => {
+      const letter = /^\s*\(?([A-Ha-h])\)?\s*[.!]?\s*$/.exec(part)?.[1];
+
+      return letter === undefined ? [] : [letter.toUpperCase()];
+    });
+
+    put(first, letters, '');
+    return [...found.values()];
+  }
+
+  // Numbered picks name the newest open card's questions.
+  const picks = new Map<OpenQuestion, string[]>();
+
+  for (const match of text.matchAll(/\b(\d{1,2})\s?([A-H])\b/g)) {
+    const letter = match[2]!;
+    const one = card.find((entry) => entry.question.number === Number(match[1]));
+
+    if (one?.question.options.some((option) => option.letter === letter) === true) {
+      picks.set(one, [...(picks.get(one) ?? []), letter]);
+    }
+  }
+
+  for (const [one, letters] of picks) {
+    put(one, letters, '');
   }
 
   return [...found.values()];
@@ -929,13 +738,13 @@ export function resolveAnswers(message: string, open: readonly OpenQuestion[], c
 
 // ---- The ledger: each question's state ----
 
-/** How a question was left (design § 5.2); `skipped` and `superseded` only for cards asked before the cutover. */
-export type QuestionState = 'open' | 'answered' | 'withdrawn' | 'replaced' | 'dismissed' | 'skipped' | 'superseded';
+/** How a question was left (design § 5.2). */
+export type QuestionState = 'open' | 'answered' | 'withdrawn' | 'replaced' | 'dismissed';
 
 /** A conversation item as `questionLedger` reads it: a message with its text and stored answers, or a reply with the text a card is drawn from. */
 export type LedgerItem =
   | { type: 'message'; id: string; text: string; withdrawn: boolean; delivery?: string | null; provisional?: boolean; at: number; answers?: StoredAnswer[] | null }
-  | { type: 'reply'; id: string; kind: 'reply' | 'aside' | 'note'; opening: string; rewrittenBy: string | null; withdrawn: boolean; at: number };
+  | { type: 'reply'; id: string; kind: 'reply' | 'aside' | 'note'; opening: string; rewrittenBy: string | null; withdrawn: boolean; at: number; plainQuestions?: boolean };
 
 /** One question of a card and how it stands. */
 export interface LedgerQuestion {
@@ -947,19 +756,18 @@ export interface LedgerQuestion {
   question: Question;
   state: QuestionState;
   /** The message that answered or dismissed it, its picks, and whether that message is still being sent. */
-  answer: { messageId: string; letters: string[]; other: string; via: StoredAnswer['via'] | 'legacy'; sending: boolean } | null;
+  answer: { messageId: string; letters: string[]; other: string; via: StoredAnswer['via']; sending: boolean } | null;
   /** Why it was withdrawn, as the session wrote it, or what withdrew it. */
   reason: string | null;
   /** The question that replaced it, by key. */
   replacedBy: string | null;
 }
 
-/** A card: the reply that asks it, its questions in order, and whether it follows the rules from before the cutover. */
+/** A card: the reply that asks it, its questions in order. */
 export interface LedgerCard {
   key: string;
   replyId: string;
   questions: LedgerQuestion[];
-  legacy: boolean;
 }
 
 /**
@@ -982,12 +790,11 @@ export interface QuestionLedger {
  * dismissed with no answer message telling the session yet (`untold`), or waiting for the rewrite of its reply, as `questionLedger` leaves it
  * over `carried` and these items. A dismissal made after one of these items applies after it, and one placed by its time, with no item or one
  * already deleted, applies before the first of them made after it, as over the whole conversation; one made after an item still kept
- * (`later`), or after all of these, is left for the items after. Cards asked before the cutover are not carried.
+ * (`later`), or after all of these, is left for the items after.
  */
 export function carriedQuestions(
   items: readonly LedgerItem[],
   options: {
-    since?: number;
     dismissed?: ReadonlyArray<{ key: string; at: number; after: string | null }>;
     carried?: readonly CarriedQuestion[];
     untold?: ReadonlySet<string>;
@@ -996,7 +803,7 @@ export function carriedQuestions(
 ): CarriedQuestion[] {
   const ids = new Set(items.map((item) => item.id));
   const dismissed = (options.dismissed ?? []).filter((one) => (one.after !== null && ids.has(one.after)) || one.after === null || options.later?.(one.after) !== true);
-  const ledger = questionLedger(items, { ...(options.since === undefined ? {} : { since: options.since }), dismissed, carried: options.carried ?? [], continues: true });
+  const ledger = questionLedger(items, { dismissed, carried: options.carried ?? [], continues: true });
   // A rewrite still to come, by the reply it rewrites.
   const rewrites = new Map<string, string>();
 
@@ -1013,7 +820,6 @@ export function carriedQuestions(
   }
 
   return [...ledger.cards.values()]
-    .filter((card) => !card.legacy)
     .flatMap((card) => card.questions)
     .map((one) => ({ ...one, rewrittenBy: rewrites.get(one.replyId) ?? null }))
     .filter((one) => one.state === 'open' || (one.state === 'dismissed' && options.untold?.has(one.key) === true) || one.rewrittenBy !== null);
@@ -1032,14 +838,12 @@ function counts(item: Extract<LedgerItem, { type: 'message' }>): boolean {
  * reply's `[withdraw: …]` withdraws them, its question with the same slug replaces an open one, and a `[rewrite]` reply carries over the
  * questions of the reply it rewrites that it asks again, as they stood, and withdraws the rest. A message answers questions by the links stored
  * on it, or, for one stored without them, by its text against the questions open at that point (`resolveAnswers`). A message that answers
- * nothing changes nothing. `dismissed` holds the keys the operator dismissed. Replies before `since`, the cutover, keep the rules from before
- * it: the first message after a card answers or skips it, and a later reply supersedes it (`cardLinks`).
+ * nothing changes nothing. `dismissed` holds the keys the operator dismissed.
  */
 export function questionLedger(
   items: readonly LedgerItem[],
-  options: { since?: number; dismissed?: Iterable<string | { key: string; at: number; after?: string | null }>; carried?: readonly CarriedQuestion[]; continues?: boolean } = {},
+  options: { dismissed?: Iterable<string | { key: string; at: number; after?: string | null }>; carried?: readonly CarriedQuestion[]; continues?: boolean } = {},
 ): QuestionLedger {
-  const since = options.since ?? Number.NEGATIVE_INFINITY;
   const cards = new Map<string, LedgerCard>();
   const questions = new Map<string, LedgerQuestion>();
   const answers = new Map<string, LedgerQuestion[]>();
@@ -1051,7 +855,7 @@ export function questionLedger(
       open.splice(at, 1);
     }
   };
-  const answer = (one: LedgerQuestion, message: Extract<LedgerItem, { type: 'message' }>, given: ResolvedAnswer, via: StoredAnswer['via'] | 'legacy'): void => {
+  const answer = (one: LedgerQuestion, message: Extract<LedgerItem, { type: 'message' }>, given: ResolvedAnswer, via: StoredAnswer['via']): void => {
     one.state = given.dismissed === true ? 'dismissed' : 'answered';
     one.answer = { messageId: message.id, letters: given.letters, other: given.other, via, sending: message.delivery === 'open' };
     close(one);
@@ -1073,7 +877,6 @@ export function questionLedger(
       }
     }
   };
-  const dismissedKeys = new Set(dismissals.map((one) => one.key));
   const dismissUpTo = (at: number): void => {
     for (const dismissal of dismissals.filter((one) => ((one.after === null || !placed.has(one.after)) && one.at < at) || at === Number.POSITIVE_INFINITY)) {
       const one = questions.get(dismissal.key);
@@ -1093,12 +896,11 @@ export function questionLedger(
   };
   // The questions of a reply a later rewrite replaced, by the rewrite's ID.
   const rewritten = new Map<string, LedgerQuestion[]>();
-  const legacyItems: LinkItem[] = [];
 
   // Carried questions come before every item, as they stood when their replies were deleted.
   for (const { rewrittenBy, ...was } of options.carried ?? []) {
     const one: LedgerQuestion = { ...was, answer: was.answer === null ? null : { ...was.answer } };
-    const card = cards.get(one.card) ?? { key: one.card, replyId: one.replyId, questions: [], legacy: false };
+    const card = cards.get(one.card) ?? { key: one.card, replyId: one.replyId, questions: [] };
 
     card.questions.push(one);
     cards.set(card.key, card);
@@ -1124,7 +926,6 @@ export function questionLedger(
     dismissUpTo(item.at);
 
     if (item.type === 'message') {
-      legacyItems.push(item);
 
       if (!counts(item) || open.length === 0) {
         continue;
@@ -1150,9 +951,8 @@ export function questionLedger(
       continue;
     }
 
-    legacyItems.push(item);
 
-    if (item.kind !== 'reply' || item.withdrawn || item.at < since) {
+    if (item.kind !== 'reply' || item.withdrawn || item.plainQuestions === true) {
       continue;
     }
 
@@ -1167,7 +967,7 @@ export function questionLedger(
     }
 
     const asked = parseQuestions(item.opening);
-    const card: LedgerCard = { key: `reply:${item.id}`, replyId: item.id, questions: [], legacy: false };
+    const card: LedgerCard = { key: `reply:${item.id}`, replyId: item.id, questions: [] };
     const carried = rewritten.get(item.id) ?? [];
 
     rewritten.delete(item.id);
@@ -1221,59 +1021,6 @@ export function questionLedger(
   // More items follow these (`continues`): a dismissal still waiting is theirs to place.
   if (options.continues !== true) {
     dismissUpTo(Number.POSITIVE_INFINITY);
-  }
-
-  // Replies before the cutover: their cards as `cardLinks` leaves them, each question taking its card's state.
-  if (since !== Number.NEGATIVE_INFINITY) {
-    // Every item takes part, since a later reply supersedes an old card; only the cards asked before the cutover are taken from it.
-    const legacy = cardLinks(legacyItems);
-    const askedAt = new Map(items.map((item) => [item.id, item.at]));
-
-    for (const [key, settled] of legacy.cards) {
-      const replyId = key.slice('reply:'.length);
-
-      if ((askedAt.get(replyId) ?? since) >= since) {
-        continue;
-      }
-      const choices = settled.outcome === 'answered' ? answersIn(settled.message!.text, settled.questions) : new Map<number, QuestionChoice>();
-      const card: LedgerCard = {
-        key,
-        replyId,
-        legacy: true,
-        questions: settled.questions.map((question, index) => {
-          const choice = choices.get(index);
-
-          return {
-            key: questionKey(replyId, question.slug),
-            card: key,
-            replyId,
-            question,
-            state: settled.outcome ?? 'open',
-            answer: settled.outcome === 'answered' ? { messageId: settled.message!.id, letters: choice?.letters ?? [], other: choice?.other ?? '', via: 'legacy' as const, sending: false } : null,
-            reason: null,
-            replacedBy: null,
-          };
-        }),
-      };
-
-      cards.set(key, card);
-
-      for (const one of card.questions) {
-        questions.set(one.key, one);
-
-        if (one.state === 'answered' && choices.size > 0 && one.answer !== null && (one.answer.letters.length > 0 || one.answer.other !== '')) {
-          answers.set(one.answer.messageId, [...(answers.get(one.answer.messageId) ?? []), one]);
-        }
-      }
-
-      if (key === legacy.open && !card.questions.some((one) => dismissedKeys.has(one.key))) {
-        open.unshift(...card.questions);
-      } else if (key === legacy.open) {
-        for (const one of card.questions) {
-          one.state = 'dismissed';
-        }
-      }
-    }
   }
 
   // Cards in conversation order.

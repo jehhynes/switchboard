@@ -218,8 +218,8 @@ describe('the Answers bubble (design § 4)', () => {
     ]);
     // An unknown question's comment keeps what looks like a letter, and an older Other line reads as a comment.
     expect(host(renderAnswersBubble('[answers]\n- gone-one: Which? → B) Two; Comment: Step A; B) keep it', [])).querySelector('.answers-answer')?.textContent).toBe('Two; Comment: Step A; B) keep it');
-    expect(host(renderAnswersBubble('[answers]\n- gone-one: Which? → B) Two; Other: Step A', [])).querySelector('.answers-answer')?.textContent).toBe('Two; Comment: Step A');
-    expect(host(renderAnswersBubble('[answers]\n- gone-one: Which? → Other: mine', [])).querySelector('.answers-answer')?.textContent).toBe('Comment: mine');
+    expect(host(renderAnswersBubble('[answers]\n- gone-one: Which? → B) Two; Comment: Step A', [])).querySelector('.answers-answer')?.textContent).toBe('Two; Comment: Step A');
+    expect(host(renderAnswersBubble('[answers]\n- gone-one: Which? → Comment: mine', [])).querySelector('.answers-answer')?.textContent).toBe('Comment: mine');
     expect(view.querySelector('.answers-line')?.getAttribute('title')).toBe('Register on save, or after its connection check?');
     expect(view.querySelector('.answers-head [data-action="goto-card"]')?.getAttribute('data-target-card')).toBe('reply:r1');
     expect(view.textContent).not.toMatch(/source-registered|design-first|phone-layout|old-one/);

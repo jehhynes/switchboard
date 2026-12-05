@@ -8,7 +8,7 @@ import { ArtifactFolder, ConversationLog, EXTERNAL_NAME, ExternalArtifacts, exte
 import type { UsageWindow } from '@switchboard/conversation';
 import type { CardDraft, CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
 import type { MessageAnswer } from '@switchboard/core';
-import { carriedCards, dismissedAt, questionIndex, questionsSince } from './questions.js';
+import { carriedCards, dismissedAt, questionIndex } from './questions.js';
 import { promptInput, readPrompt, samePrompt, screenRows, TYPING_PAUSE_MS } from '@switchboard/conversation';
 import type { QuestionsView } from '@switchboard/protocol';
 import { ARTIFACT, HELLO, LIST, MESSAGE, NEEDS, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
@@ -351,7 +351,7 @@ export class ConversationService {
 
   constructor(private readonly deps: ConversationServiceDeps) {
     // Shared with the runtime; made now, so retention carries unresolved questions from the first item it deletes.
-    questionIndex(deps.store, deps.now);
+    questionIndex(deps.store);
     this.#titles = new SessionTitles({ projectsDir: deps.projectsDir, ...(deps.codexHome === undefined ? {} : { codexHome: deps.codexHome }), now: deps.now });
     const changed: ConversationChanged = (id, change) => this.#changed(id, change);
     const sink = (session: Session): ConversationSink =>
@@ -636,12 +636,12 @@ export class ConversationService {
   readonly #questionTimers = new Map<string, NodeJS.Timeout>();
   /** The questions each window was last sent, by window key. */
   readonly #questionsShown = new Map<string, string>();
-  /** Each session's open question count, with the conversation revision and cutover it was counted at. */
-  readonly #openCounts = new Map<string, { revision: string; since: number; count: number }>();
+  /** Each session's open question count, with the conversation revision it was counted at. */
+  readonly #openCounts = new Map<string, { revision: string; count: number }>();
 
   /** A session's question ledger, from the store, shared with the runtime until the conversation changes. */
   ledger(sessionId: string): QuestionLedger {
-    return questionIndex(this.deps.store, this.deps.now).ledger(sessionId, questionsSince(this.deps.store.pageState, this.deps.now()));
+    return questionIndex(this.deps.store).ledger(sessionId);
   }
 
   /**
@@ -660,21 +660,20 @@ export class ConversationService {
   }
 
   /**
-   * A session's open question count, kept per conversation revision and cutover, so a list build reads no ledger again for a conversation that
+   * A session's open question count, kept per conversation revision, so a list build reads no ledger again for a conversation that
    * has not changed, even one the question index no longer keeps.
    */
   #openCount(sessionId: string): number {
     const revision = this.deps.store.conversations.conversationRevision(sessionId);
-    const since = questionsSince(this.deps.store.pageState, this.deps.now());
     const kept = this.#openCounts.get(sessionId);
 
-    if (kept !== undefined && kept.revision === revision && kept.since === since) {
+    if (kept !== undefined && kept.revision === revision) {
       return kept.count;
     }
 
     const count = this.ledger(sessionId).open.length;
 
-    this.#openCounts.set(sessionId, { revision, since, count });
+    this.#openCounts.set(sessionId, { revision, count });
     return count;
   }
 
@@ -699,7 +698,7 @@ export class ConversationService {
   }
 
   /**
-   * A session's questions as its windows get them: the cutover, the open count, the oldest open card, the drafts, the dismissed keys and the
+   * A session's questions as its windows get them: the open count, the oldest open card, the drafts, the dismissed keys and the
    * cards carried past retention.
    */
   questionsView(sessionId: string, ledger: QuestionLedger = this.ledger(sessionId)): QuestionsView {
@@ -731,7 +730,6 @@ export class ConversationService {
 
     return {
       sessionId,
-      since: questionsSince(this.deps.store.pageState, this.deps.now()),
       open: ledger.open.length,
       oldest: ledger.open.length === 0 ? null : ledger.questions.get(ledger.open[0]!)!.card,
       drafts: Object.fromEntries(drafts),

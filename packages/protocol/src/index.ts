@@ -112,8 +112,6 @@ export interface CardDraftView {
 /** A session's questions as the server sends them (`questions` event, `hello.questions`). */
 export interface QuestionsView {
   sessionId: string;
-  /** The cutover: replies before it keep the rules from before question ids. */
-  since: number;
   /** How many questions are open across the conversation. */
   open: number;
   /** The card of the oldest open question, which the chip goes to; null with none. */
@@ -143,6 +141,8 @@ export interface ReplyView {
   withdrawn: boolean;
   unread: boolean;
   primaryResponse: string | null;
+  /** The reply presents questions in its Markdown. */
+  plainQuestions?: boolean;
 }
 
 export type ItemView = MessageView | ReplyView;

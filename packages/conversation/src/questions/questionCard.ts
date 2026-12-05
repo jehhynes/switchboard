@@ -42,10 +42,7 @@ const STATE: Record<LedgerQuestion['state'], [name: string, icon: string]> = {
   answered: ['Answered', 'check'],
   withdrawn: ['Withdrawn', 'close'],
   replaced: ['Replaced', 'arrow-swap'],
-  // Unanswered covers both a message that did not answer it and a later reply that came first: the operator acts the same on either.
   dismissed: ['Skipped', 'dash'],
-  skipped: ['Unanswered', 'debug-step-over'],
-  superseded: ['Unanswered', 'debug-step-over'],
 };
 
 /** A question's short form as an answer line starts it: "Port:", "The page has no menu:", or "Design first?" as it is. */
@@ -64,10 +61,6 @@ function rowDetail(one: LedgerQuestion): string {
       return `Replaced by a newer version of this question. ${one.replacedBy === null ? '' : `<button type="button" class="qc-link" data-action="goto-card" data-target-card="${escape(one.replacedBy.split('#')[0]!)}">Go to it</button>`}`;
     case 'dismissed':
       return one.answer === null ? 'You skipped it; the session is told with your next answers.' : 'You skipped it; the session was told.';
-    case 'skipped':
-      return 'Unanswered: your next message did not answer it.';
-    case 'superseded':
-      return 'Unanswered: a later reply came before you answered.';
     default:
       return '';
   }
@@ -246,9 +239,9 @@ export function renderAnswersBubble(text: string, answered: readonly LedgerQuest
       const said = split === -1 ? '' : rest.slice(split + 3);
       const dismissed = said === 'No answer (dismissed)';
       const question = one === undefined ? (split === -1 ? rest : rest.slice(0, split)) : plain(questionBrief(one.question));
-      const other = said.search(/(?:^|; )(?:Comment|Other): /);
+      const other = said.search(/(?:^|; )Comment: /);
       const picks = other === -1 ? said : said.slice(0, other);
-      const answer = dismissed ? 'Skipped' : one?.answer == null ? picks.replace(/(^|; )[A-H]\) /g, '$1') + (other === -1 ? '' : said.slice(other).replace(/^(; )?Other: /, '$1Comment: ')) : answerBrief(one.question, one.answer.letters, one.answer.other);
+      const answer = dismissed ? 'Skipped' : one?.answer == null ? picks.replace(/(^|; )[A-H]\) /g, '$1') + (other === -1 ? '' : said.slice(other)) : answerBrief(one.question, one.answer.letters, one.answer.other);
       const shown = answer === '' ? '' : ` <span class="${dismissed ? 'answers-dismissed' : 'answers-answer'}">${escape(answer)}</span>`;
 
       return `<div class="answers-line"${asked === null ? '' : ` title="${escape(asked)}"`}><span class="answers-question">${escape(answer === '' ? question : briefLead(question))}</span>${shown}</div>`;

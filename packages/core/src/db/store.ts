@@ -1028,6 +1028,14 @@ export const MIGRATIONS = [
   CREATE INDEX eventChangesByEvent ON eventChanges (eventId);
   CREATE INDEX eventChangesByTicket ON eventChanges (ticketId);
   CREATE INDEX eventChangesByWorkItem ON eventChanges (workItemId);`,
+  // Keep older questions in their original Markdown, including replies still to be imported for those sessions.
+  `ALTER TABLE sessions ADD COLUMN plainQuestionsBefore REAL;
+  ALTER TABLE replies ADD COLUMN plainQuestions INTEGER NOT NULL DEFAULT 0;
+  UPDATE sessions SET plainQuestionsBefore = COALESCE(
+    (SELECT CASE WHEN CAST(value AS REAL) > 0 THEN CAST(value AS REAL) END FROM pagePrefs WHERE name = 'questionsLedgerSince'),
+    unixepoch('subsec') * 1000);
+  UPDATE replies SET plainQuestions = 1 WHERE at < (SELECT plainQuestionsBefore FROM sessions WHERE sessions.id = replies.sessionId);
+  DELETE FROM pagePrefs WHERE name = 'questionsLedgerSince';`,
 ];
 
 /** Clips the long texts of an event's detail, fact or change. */

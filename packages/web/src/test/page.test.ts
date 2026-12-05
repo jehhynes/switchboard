@@ -50,7 +50,7 @@ describe('question cards in replies', () => {
 
   it('leaves questions that end a reply out of its text, folds ones written mid-message, and keeps a card open under a message that answers nothing', () => {
     const host = document.createElement('div');
-    const fresh = (items: Array<MessageView | ReplyView>) => ({ ...pageState(items), questions: { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
+    const fresh = (items: Array<MessageView | ReplyView>) => ({ ...pageState(items), questions: { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
 
     host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: ending })]), newView()));
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent?.trim()).toBe('Before I go on:');
@@ -63,16 +63,15 @@ describe('question cards in replies', () => {
     // A question id and a withdraw line never show.
     host.innerHTML = html(renderTimeline(fresh([reply('r1', 1, { opening: 'Before I go on:\n[withdraw: old-one]\n\n1. Port? {#port-choice}\n   - A) 1\n   - B) 2\n\nThen I start.' })]), newView()));
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).not.toMatch(/withdraw|\{#/);
-    // After the cutover, a message that answers nothing leaves the card open; one that answers settles it.
+    // A message that answers nothing leaves the card open.
     host.innerHTML = html(renderTimeline(fresh([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'Later.' })]), newView()));
     expect(host.querySelector('.question-card .qc-option')).not.toBeNull();
     host.innerHTML = html(renderTimeline(fresh([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'port B' })]), newView()));
     expect(host.querySelector('.question-card.qc-collapsed .qc-progress')?.textContent).toBe('Question answered');
-    // Before the cutover, the old rules: the next message skips it.
-    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'Later.' })]), newView()));
-    expect(host.querySelector('.question-card .qc-state')?.getAttribute('title')).toBe('Unanswered');
-    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: ending }), message('m1', 2, { text: '1B', delivery: 'open' })]), newView()));
-    expect(host.querySelector('.question-card .qc-option')).not.toBeNull();
+    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: ending, plainQuestions: true })]), newView()));
+    expect(host.querySelector('.question-card')).toBeNull();
+    expect(host.querySelector('.questions-fold')).toBeNull();
+    expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).toContain('Port?');
   });
 
   it("shows a status's questions on the Status tab as plain Markdown, with no card or fold", () => {
