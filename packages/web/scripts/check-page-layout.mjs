@@ -153,8 +153,10 @@ const PROVIDER_SETTINGS = Object.fromEntries(
 const fake = `<script>
 const view = new URLSearchParams(location.search).get('view');
 const hcase = new URLSearchParams(location.search).get('hcase');
-// The filter case types into History's filter once it shows.
-if (hcase === 'filter') setTimeout(() => { const field = document.querySelector('.hist-filter'); if (field) { field.value = 'refresh'; field.dispatchEvent(new Event('input', { bubbles: true })); } }, 700);
+// The filter case types into History's filter as soon as it shows.
+if (hcase === 'filter') {
+  const typing = setInterval(() => { const field = document.querySelector('.hist-filter'); if (field) { clearInterval(typing); field.value = 'refresh'; field.dispatchEvent(new Event('input', { bubbles: true })); } }, 20);
+}
 // The drawer view unpins the list, which is otherwise pinned as a column outside the phone's layout.
 if (view === 'drawer') localStorage.setItem('switchboard.listUnpinned', '1'); else localStorage.removeItem('switchboard.listUnpinned');
 // Every view starts as a first start: all views share one browser profile, and a start with no work item in its hash (the list's, Settings')
@@ -1640,6 +1642,15 @@ const dir = mkdtempSync(join(tmpdir(), 'sb-shell-check-'));
 // still runs hears the next view's clear of the artifacts seen (the fake) and writes its own record back over it.
 const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', '--disable-features=BackForwardCache', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank']);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+/** A script that waits up to 5 s for History's filter to hold the fake's text and a group to count the entries that match it, answering whether they show. */
+const FILTERED = `new Promise((done) => {
+  const end = Date.now() + 5000;
+  const look = () => {
+    const filtered = document.querySelector('.hist-filter')?.value === 'refresh' && [...document.querySelectorAll('.hist-group-facts')].some((facts) => / of \\d+ match$/.test(facts.textContent));
+    if (filtered) done(true); else if (Date.now() > end) done(false); else requestAnimationFrame(look);
+  };
+  look();
+})`;
 /** A script that scrolls each shown file view that scrolls to its end, answering whether there was one, or with `end` false back to where it was. */
 const scrollFileViews = (end) => `(() => {
   if (!${end}) { for (const [view, top] of window.shotScrolls ?? []) view.scrollTop = top; window.shotScrolls = []; return true; }
@@ -1775,6 +1786,8 @@ try {
         }
 
         await wait(200);
+        // History's filter case is measured once the fake has typed its filter and History counts what matches it.
+        if (historyCase === 'filter' && view === 'history' && !(await evaluate(FILTERED))) missing.push('History filtered by "refresh"');
         // The diff viewer loads its modules and draws each file's header after the tab opens.
         if (view === 'diffs') await evaluate('new Promise((done) => { const end = Date.now() + 10000; const wait = () => (document.querySelector(".diff-chevron") || Date.now() > end ? setTimeout(done, 300) : setTimeout(wait, 100)); wait(); })');
         // A shot's view is measured once it has settled (screenshot-environment.mjs), as a loaded machine can still be fitting a strip or loading the diff viewer.
