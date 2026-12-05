@@ -8,11 +8,10 @@ import { collapsedGroups, GROUPS_KEY } from './list/listState.js';
 import { hasMainText } from './dialogs/dialogModel.js';
 import { renderMicButton } from './conversation/voiceControls.js';
 import { newView } from './shell/pageUiState.js';
-import type { CardDraft } from './conversation/cardDraft.js';
 import type { NewDraft } from './conversation/newDraft.js';
 import type { PageUiState } from './shell/pageUiState.js';
 import { LIGHT_SCHEME } from './console/console.js';
-import type { ArtifactView, CardDraft as SharedDraft, ContextDetails, ItemView, ReplyView, ScreenPrompt } from '@switchboard/protocol';
+import type { ArtifactView, ContextDetails, ItemView, ReplyView } from '@switchboard/protocol';
 import { decodePageEvent, PAGE_EVENTS, TICK } from '@switchboard/protocol/events';
 import { mount, unmount } from './shell/island.js';
 import { device, tabStorage } from './shell/deviceStorage.js';
@@ -22,11 +21,9 @@ import { renderHeader } from './conversation/header.js';
 import { renderMaximize, renderSideSwitch, renderTabs } from './tabs/strip.js';
 import { CHAT_MIN, chatNeed, fitLayout, isPhone, sideLimit, sideWidth, type Layout } from './shell/layout.js';
 import { pageLedger, renderTimeline, timelineInputs } from './conversation/timeline.js';
+import { interactions } from './conversation/interactions.js';
 import { fitFade } from './conversation/replyFade.js';
-import { cardSteps, currentStep, picked } from '@switchboard/conversation/questions';
-import { draftAnswers, moveStep, pickLetter, sendLabel, setComment } from './conversation/questionDisplay.js';
-import type { LedgerCard } from '@switchboard/conversation/questions';
-import { cardKeyAction, isAnswerMessage, questionsWaiting } from './conversation/questionCard.js';
+import { isAnswerMessage, questionsWaiting } from './conversation/questionCard.js';
 import { renderEmpty, renderNoWorkItem } from './shell/emptyState.js';
 import { toast } from './shell/toast.js';
 import { composerOptionId, renderComposer, renderComposerMenu, renderDraftNote, renderEndedNote, renderShared } from './conversation/composer.js';
@@ -41,9 +38,8 @@ import type { Route as Declared } from '@switchboard/core/route';
 import { PAGE_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, PAGE_TRACE, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
-import { ANSWER, PICKER_FILES, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
-import type { PromptKeyName } from '@switchboard/core/sessionInputRoutes';
-import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import { PICKER_FILES, RESUME } from '@switchboard/core/sessionInputRoutes';
+import { COMMANDS, CONTEXT_DETAILS, SEND } from '@switchboard/protocol/sessionRoutes';
 import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
 import { REFUSAL } from '@switchboard/core/route';
 import { traceTouches } from './shell/touchTrace.js';
@@ -90,10 +86,6 @@ import { rowControl as rowControlSlice } from './list/rowControl.js';
 import type { Answered, Target } from './shell/selection.js';
 
 
-/** The stream's event types the page reads. */
-/** How long typing in a card's Comment field pauses before the server hears it. */
-export const COMMENT_SETTLE_MS = 400;
-
 /** The events of the page's stream the page reads; the connection hears `tick` itself. */
 export const EVENTS = PAGE_EVENTS.map((event) => event.name).filter((name) => name !== TICK.name);
 /** How long an unread reply or state must be visible on a focused page before it counts as seen (architecture.md § Unread). */
@@ -109,8 +101,6 @@ export function composerMax(view: { innerHeight: number; visualViewport?: { heig
 }
 /** How long the composer says a message sent from the History or Artifacts tab went. */
 export const SENT_NOTE_MS = 4_000;
-/** How often the page reads the prompt a session waits on in its terminal while it waits. */
-export const PROMPT_POLL_MS = 1_000;
 /** The widths the sashes allow for the work items and the conversation, in pixels, their arrow-key step, and where the page keeps them. */
 export const SIDE_MIN = 200;
 export const SIDE_MAX = 600;
@@ -2399,10 +2389,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     // A card is drawn anew from HTML, so the control that had the focus in it gets it back, with a Comment field's caret.
-    const focus = cardFocus();
+    const focus = asked.focus();
 
     drawRegions();
-    restoreCardFocus(focus);
+    asked.restoreFocus(focus);
 
     // Measured again after a draw that changed the tabs, since More and the tabs drawn may have changed; twice at most.
     for (let again = 0; again < 3 && fitStripTabs(); again++) {
@@ -2637,38 +2627,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   // ---- Selecting ----
   /** The comment the newest `select` or `selectSession` waits to send first. */
-  let flushing: Promise<unknown> | null = null;
   /**
    * Sends each comment still waiting to its conversation before the page moves on, while the server still takes it from this page. True when no later
    * choice came meanwhile, which wins over this one.
    */
   const leaveComments = (): boolean | Promise<boolean> => {
     const mine = selection.next();
+    const flushing = asked.leave();
 
     cardWanted = null;
-
-    // Until no comment waits and no draft is on its way, also one sent before this choice or typed while it waits.
-    if (flushing === null && (commentTimers.size > 0 || draftsSent.size > 0)) {
-      const all = (async () => {
-        for (;;) {
-          // setDraft counts each draft it sends at once, so what is left is what is on its way.
-          void flushComments();
-
-          if (draftsSent.size === 0) {
-            break;
-          }
-
-          await Promise.all([...draftsSent]);
-        }
-      })();
-
-      flushing = all;
-      void all.finally(() => {
-        if (flushing === all) {
-          flushing = null;
-        }
-      });
-    }
 
     // Nothing waiting: the choice goes on at once, in the same task.
     return flushing === null || flushing.then(() => selection.latest(mine));
@@ -2959,195 +2926,24 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   listening.signal.addEventListener('abort', holdViewport(window));
   listening.signal.addEventListener('abort', () => document.documentElement.classList.remove('phone'));
 
-  // ---- Cards (PRD R103) ----
-  // The server keeps each card's draft for every page and window; a page shows its own change at once, until the server's `questions` follows.
-  const cardUi = (key: string): CardDraft => {
-    let ui = view.cards.get(key);
+  // ---- Interactions (interactions.ts): question cards (PRD R103), a provider's requests and prompts in the terminal ----
+  const asked = interactions({
+    root,
+    view,
+    page: () => state,
+    callRoute,
+    sendAnswers: (build) => callRetrying(SEND, build, SEND_RETRY_MS),
+    takeUnsent: (messageId) => {
+      const late = unsent.get(messageId);
 
-    if (ui === undefined) {
-      ui = { local: null, pending: 0, sending: false, error: null, menuOpen: false };
-      view.cards.set(key, ui);
-    }
-
-    return ui;
-  };
-  const cardNow = (key: string): LedgerCard | null => pageLedger(state).cards.get(key) ?? null;
-  const cardDraftOf = (key: string): SharedDraft | undefined => view.cards.get(key)?.local ?? state.questions?.drafts[key];
-  /** Drops a card's own draft once the server holds it: nothing on its way, no comment waiting, and the last draft sent carried back. */
-  const settleCard = (ui: CardDraft): boolean => {
-    if (ui.local === null || ui.pending > 0 || ui.unsent === true || ui.awaiting !== undefined) {
-      return false;
-    }
-
-    ui.local = null;
-    return true;
-  };
-  /** Marks each card's last draft carried back once the server's drafts hold it; an event from before the server took it leaves this page's. */
-  const takeDrafts = (questions: unknown): void => {
-    const server = (questions as { drafts?: Record<string, unknown> } | null | undefined)?.drafts ?? {};
-
-    for (const [key, ui] of view.cards) {
-      if (ui.awaiting !== undefined && server[key] !== undefined && sameDraft(server[key]) === ui.awaiting) {
-        ui.awaiting = undefined;
-      }
-
-      settleCard(ui);
-    }
-  };
-  /** A draft as text whatever its keys' order, to tell whether the server's draft is the one this page sent. */
-  const sameDraft = (draft: unknown): string => JSON.stringify(draft, (_key, value: unknown) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : value));
-  /** The conversation a card command goes to: the session shown, at the scope generation it is shown at. */
-  type CardTarget = { sessionId: string; scopeGen: number };
-  const cardTarget = (): CardTarget | null => (state.session === null ? null : { sessionId: state.session.id, scopeGen: state.scope?.scopeGen ?? -1 });
-  /** Each card's comment waiting for the typing to pause, by `<session ID> <card key>`, with the conversation it was typed in. */
-  const commentTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; target: CardTarget; key: string }>();
-  /**
-   * Shows a card's new draft and tells the server, for the conversation shown or the one given; `quiet` leaves the page undrawn, as while a Comment
-   * field is typed in. The draft carries any comment still waiting, so its timer goes.
-   */
-  const setDraft = (key: string, draft: SharedDraft, quiet = false, target: CardTarget | null = cardTarget()): Promise<void> => {
-    const ui = cardUi(key);
-    const waiting = target === null ? undefined : commentTimers.get(`${target.sessionId} ${key}`);
-
-    if (waiting !== undefined) {
-      clearTimeout(waiting.timer);
-      commentTimers.delete(`${target!.sessionId} ${key}`);
-    }
-
-    ui.local = draft;
-    ui.unsent = false;
-    ui.error = null;
-
-    if (!quiet) {
-      draw();
-    }
-
-    if (target === null) {
-      return Promise.resolve();
-    }
-
-    const gen = (ui.gen ?? 0) + 1;
-
-    ui.gen = gen;
-    ui.pending++;
-    ui.awaiting = sameDraft(draft);
-    // A conversation still shown goes at the generation it is shown at now, as after a reconnect.
-    const scopeGen = target.sessionId === state.session?.id ? (state.scope?.scopeGen ?? target.scopeGen) : target.scopeGen;
-
-    const sent = callRoute(CARD_DRAFT, { scopeGen, opId: newOp(), sessionId: target.sessionId, card: key, draft }).then((answer) => {
-      ui.pending--;
-
-      // Only the newest draft's answer counts; an older one's is overtaken by it.
-      if (gen === ui.gen) {
-        if ('failed' in answer && answer.failed.status === 0) {
-          // No answer came: unless an event already carried it back, it stays this page's, to go with the next change; newer typing stays too.
-          ui.unsent = ui.unsent === true || ui.awaiting !== undefined;
-        } else if ('failed' in answer) {
-          // The server refused it: the server's draft shows.
-          ui.awaiting = undefined;
-        } else if (ui.awaiting !== undefined && sameDraft(state.questions?.drafts[key]) === ui.awaiting) {
-          // The server already showed this page the same draft, so no event will carry it.
-          ui.awaiting = undefined;
-        }
-      }
-
-      if (settleCard(ui)) {
-        draw();
-      }
-    });
-
-    draftsSent.add(sent);
-    void sent.finally(() => draftsSent.delete(sent));
-    return sent;
-  };
-  /** Each `card-draft` the server has not answered yet. */
-  const draftsSent = new Set<Promise<void>>();
-  /** Sends each card's comment still waiting for a pause now, to the session it was typed in, as before the page shows another conversation. */
-  const flushComments = (): Promise<unknown> =>
-    Promise.all(
-      [...commentTimers.values()].map(({ target, key }) => {
-        const local = cardUi(key).local;
-
-        return local === null ? undefined : setDraft(key, local, true, target);
-      }),
-    );
-  const sendCard = async (key: string): Promise<void> => {
-    const card = cardNow(key);
-    const ui = cardUi(key);
-    const session = state.session;
-    const given = card === null ? [] : draftAnswers(card, cardDraftOf(key));
-
-    if (card === null || given.length === 0 || ui.sending || session === null || session.conversation !== 'full' || !state.connected) {
-      return;
-    }
-
-    ui.sending = true;
-    ui.error = null;
-    draw();
-    toEnd();
-
-    const op = newOp();
-    const answers = given.map(({ one, pick }) => ({ card: key, slug: one.question.slug, letters: pick.letters, other: pick.other ?? '' }));
-    const answer = await callRetrying(SEND, () => ({ scopeGen: state.scope?.scopeGen ?? -1, opId: op, sessionId: session.id, launch: session.launch, answers }), SEND_RETRY_MS);
-    const id = 'value' in answer ? answer.value.message.id : null;
-    const late = id === null ? undefined : unsent.get(id);
-
-    ui.sending = false;
-
-    if ('failed' in answer || late !== undefined) {
-      ui.error = late?.error ?? ('failed' in answer ? String(answer.failed.body['error'] ?? 'Your message was not sent. Try again.') : 'Your message was not sent. Try again.');
-      unsent.delete(id ?? '');
-    } else {
-      ui.sentId = id;
-    }
-
-    draw();
-  };
-  /** Moves a card to the step before or after, or by slug. */
-  const stepCard = (key: string, to: 'back' | 'next' | string): void => {
-    const card = cardNow(key);
-
-    if (card !== null) {
-      setDraft(key, moveStep(card, cardDraftOf(key), to));
-    }
-  };
-  /** Picks or drops a letter; the card stays on the question, so its comment can follow, until Next. */
-  const pickCard = (key: string, slug: string, letter: string): void => {
-    const card = cardNow(key);
-
-    if (card !== null) {
-      setDraft(key, pickLetter(card, cardDraftOf(key), slug, letter));
-    }
-  };
-  /** The control in a card that has the focus, to give it back after a draw. */
-  const cardFocus = (): { card: string; selector: string; start: number | null; end: number | null } | null => {
-    const active = document.activeElement as HTMLElement | null;
-    const card = active?.closest<HTMLElement>('.question-card.qc');
-
-    if (active === null || card == null) {
-      return null;
-    }
-
-    const key = card.dataset['card'] ?? '';
-    const data = ['action', 'slug', 'letter'].map((name) => (active.dataset[name] === undefined ? '' : `[data-${name}="${active.dataset[name]!.replace(/["\\]/g, (char) => `\\${char}`)}"]`)).join('');
-    const field = active instanceof HTMLTextAreaElement;
-
-    return { card: key, selector: field ? '.qc-comment' : data === '' ? '' : data, start: field ? active.selectionStart : null, end: field ? active.selectionEnd : null };
-  };
-  const restoreCardFocus = (focus: ReturnType<typeof cardFocus>): void => {
-    if (focus === null || document.activeElement?.closest('.question-card.qc') != null) {
-      return;
-    }
-
-    const card = [...root.querySelectorAll<HTMLElement>('.question-card.qc')].find((one) => one.dataset['card'] === focus.card);
-    const target = (focus.selector === '' ? null : card?.querySelector<HTMLElement>(focus.selector)) ?? card;
-
-    target?.focus({ preventScroll: true });
-
-    if (target instanceof HTMLTextAreaElement && focus.start !== null) {
-      target.setSelectionRange(focus.start, focus.end ?? focus.start);
-    }
-  };
+      unsent.delete(messageId);
+      return late?.error;
+    },
+    newOp: () => newOp(),
+    showError: (text) => showError(text),
+    draw: () => draw(),
+    toEnd: () => toEnd(),
+  });
 
   // ---- Clicks ----
   /** The strip's tabs as drawn (tabs.ts), in its order at the page's width. */
@@ -3287,9 +3083,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       case 'resume':
         void resume();
         break;
-      case 'prompt-key':
-        void pressPromptKey(button!.dataset['promptKey'] ?? '');
-        break;
       case 'earlier':
         void earlier();
         break;
@@ -3308,46 +3101,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       case 'artifact-window':
         artifactWindow(button!);
         break;
-      case 'card-pick':
-        pickCard(button!.dataset['card']!, button!.dataset['slug']!, button!.dataset['letter']!);
-        break;
-      case 'card-step':
-        stepCard(button!.dataset['card']!, button!.dataset['slug']!);
-        break;
-      case 'card-back':
-        stepCard(button!.dataset['card']!, 'back');
-        break;
-      case 'card-next':
-        stepCard(button!.dataset['card']!, 'next');
-        break;
-      case 'card-send':
-        void sendCard(button!.dataset['card']!);
-        break;
-      case 'card-menu': {
-        const ui = cardUi(button!.dataset['card']!);
-
-        ui.menuOpen = !ui.menuOpen;
-        draw();
-        break;
-      }
-      case 'card-dismiss': {
-        const key = button!.dataset['card']!;
-        const ui = cardUi(key);
-
-        ui.menuOpen = false;
-        draw();
-
-        if (state.session !== null) {
-          void callRoute(CARD_DISMISS, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), sessionId: state.session.id, card: key, slug: button!.dataset['slug']! }).then((answer) => {
-            if ('failed' in answer) {
-              ui.error = String(answer.failed.body['error'] ?? 'The question was not skipped.');
-              draw();
-            }
-          });
-        }
-
-        break;
-      }
       case 'goto-questions': {
         // A row's waiting questions open its work item at its oldest open card (PRD R103), within a few seconds of its conversation coming.
         const workItemId = Number(button!.dataset['workItem']);
@@ -3373,14 +3126,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
       case 'goto-message':
         showLinked(conversationKind, () => [...document.querySelectorAll<HTMLElement>('.timeline li.message')].find((one) => one.dataset['id'] === button!.dataset['target']) ?? null);
-        break;
-      case 'request-option':
-        view.requestValues.set(button!.dataset['field']!, button!.dataset['value']!);
-        draw();
-        break;
-      case 'request-decision':
-      case 'request-answer':
-        void answerRequest(button!.dataset['request']!, action === 'request-decision' ? button!.dataset['decision']! : null);
         break;
       case 'anchor': {
         // A link to a place in the same Markdown (markdown.ts): the heading or footnote of that name in the same document.
@@ -3418,8 +3163,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         break;
       }
       default:
-        // The features' controls (`PageFeature.click`), after the page's own links, tabs and replies, as History's States dialog shows web links.
-        if (features.click(target, event)) {
+        // The cards' and requests' controls, then the features' (`PageFeature.click`), after the page's own links, tabs and replies, as History's
+        // States dialog shows web links.
+        if ((button !== null && asked.click(button, action ?? '')) || features.click(target, event)) {
           break;
         }
 
@@ -3448,58 +3194,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    if (field.classList?.contains('request-field')) {
-      view.requestValues.set(field.dataset['field']!, field.value);
-      return;
-    }
-
-    if (!field.classList?.contains('qc-comment')) {
-      return;
-    }
-
-    // Typing a comment keeps the page undrawn, so the field keeps its caret; the server hears it once the typing pauses, and the buttons follow then.
-    const key = field.dataset['card']!;
-    const slug = field.dataset['slug']!;
-    const card = cardNow(key);
-
-    if (card === null) {
-      return;
-    }
-
-    const draft = setComment(card, cardDraftOf(key), slug, field.value);
-    const ui = cardUi(key);
-    const target = cardTarget();
-
-    // Held as this page's until a card-draft carries it, whatever `questions` events come meanwhile.
-    ui.local = draft;
-    ui.unsent = true;
-
-    // The page stays undrawn, so Next and Send follow the comment here: a comment alone answers the question.
-    const cardEl = field.closest<HTMLElement>('.question-card.qc');
-    const next = cardEl?.querySelector<HTMLButtonElement>('[data-action="card-next"]');
-    const send = cardEl?.querySelector<HTMLButtonElement>('[data-action="card-send"]');
-    const locked = ui.sending || !(state.connected && state.session?.conversation === 'full');
-
-    if (next != null) {
-      next.disabled = locked || !picked(draft.picks[slug]);
-    }
-
-    if (send != null && !ui.sending) {
-      const count = draftAnswers(card, draft).length;
-
-      send.disabled = locked || count === 0;
-      send.textContent = sendLabel(count, cardSteps(card).length);
-    }
-
-    if (target === null) {
-      return;
-    }
-
-    // Each card waits for its own pause and sends its newest text to the conversation it was typed in.
-    const id = `${target.sessionId} ${key}`;
-
-    clearTimeout(commentTimers.get(id)?.timer);
-    commentTimers.set(id, { target, key, timer: setTimeout(() => setDraft(key, cardUi(key).local ?? draft, true, target), COMMENT_SETTLE_MS) });
+    asked.input(field);
   }, { signal: listening.signal });
   // The dropdown closes on a press outside the header and on Escape, which gives the focus back to its button.
   document.addEventListener('pointerdown', (event) => {
@@ -3513,7 +3208,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     // A question card's menu closes on a press outside it and its button; the button's own click toggles it.
-    if (closeCardMenus(event.target instanceof Element ? event.target.closest('.qc-menu-anchor') : null)) {
+    if (asked.closeMenus(event.target instanceof Element ? event.target.closest('.qc-menu-anchor') : null)) {
       draw();
     }
 
@@ -3527,7 +3222,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // menus close when its window loses the focus, as a desktop app's menus do. Dialogs stay.
   window.addEventListener('blur', () => {
     const open = view.picker || view.actions || view.rowMenu !== null || view.tabMenu;
-    const closed = [repository.pointerDown(null), closeCardMenus(null)].includes(true);
+    const closed = [repository.pointerDown(null), asked.closeMenus(null)].includes(true);
 
     // Drop a list still on its way, and close one already drawn.
     box.cancel();
@@ -3552,49 +3247,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // A question card's keys while it has the focus (design § 6): 1–8 pick by place, Down and Up move between options, Enter goes on or sends
     // (Shift+Enter adds a line to the comment), Backspace goes back.
     // Not in the card's menu or on its button, whose keys are the menu's.
-    const cardEl = event.target instanceof HTMLElement && event.target.closest('.qc-menu-anchor') === null ? event.target.closest<HTMLElement>('.question-card.qc') : null;
-
-    if (cardEl !== null && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing) {
-      const key = cardEl.dataset['card']!;
-      const card = cardNow(key);
-      const inField = event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement;
-      const action = card === null || !(state.connected && state.session?.conversation === 'full') ? null : cardKeyAction(event.key, inField && event.key !== 'Enter');
-      const step = card === null ? null : currentStep(card, cardDraftOf(key));
-
-      if (action !== null && step !== null && !(inField && event.key === 'Enter' && event.shiftKey)) {
-        // A button's own Enter clicks it.
-        if (action.type === 'forward' && event.target instanceof HTMLButtonElement && !event.target.matches('.qc-comment')) {
-          return;
-        }
-
-        event.preventDefault();
-
-        if (action.type === 'move') {
-          const options = [...cardEl.querySelectorAll<HTMLButtonElement>('.qc-option')];
-          const at = options.indexOf(event.target as HTMLButtonElement);
-
-          options[at === -1 ? (action.by === 1 ? 0 : options.length - 1) : Math.min(options.length - 1, Math.max(0, at + action.by))]?.focus();
-        } else if (action.type === 'pick') {
-          const option = step.question.options[action.index];
-
-          if (option !== undefined) {
-            pickCard(key, step.question.slug, option.letter);
-          }
-        } else if (action.type === 'back') {
-          stepCard(key, 'back');
-        } else {
-          const steps = cardSteps(card!);
-
-          if (steps.indexOf(step) === steps.length - 1) {
-            setDraft(key, cardDraftOf(key) ?? { step: step.question.slug, picks: {} }, true);
-            void sendCard(key);
-          } else if ((cardDraftOf(key)?.picks[step.question.slug]?.letters.length ?? 0) > 0 || (cardDraftOf(key)?.picks[step.question.slug]?.other ?? '').trim() !== '') {
-            stepCard(key, 'next');
-          }
-        }
-
-        return;
-      }
+    if (asked.key(event)) {
+      return;
     }
 
     // Enter on a focused link to a place in the same Markdown goes there, as a click does.
@@ -3661,7 +3315,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     } else if (event.key === 'Escape' && (cardMenu = root.querySelector<HTMLElement>('.qc-menu-button[aria-expanded="true"]')) !== null) {
       const card = cardMenu.dataset['card']!;
 
-      closeCardMenus(null);
+      asked.closeMenus(null);
       draw();
       [...root.querySelectorAll<HTMLElement>('.qc-menu-button')].find((button) => button.dataset['card'] === card)?.focus();
       event.stopImmediatePropagation();
@@ -3702,40 +3356,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       openReply(fade.dataset['reply']!);
     }
   }, { signal: listening.signal });
-
-  /** Answers a request: a permission with its decision, questions with every answer given; the server checks it is still pending. */
-  const answerRequest = async (requestId: string, decision: string | null): Promise<void> => {
-    const request = state.session?.interactions.find((one) => one.shape === 'request' && one.id === requestId);
-
-    if (request?.shape !== 'request' || state.session === null) {
-      return;
-    }
-
-    let answer: string | Record<string, string> | null = decision;
-
-    if (decision === null) {
-      const answers: Record<string, string> = {};
-
-      for (const question of request.questions) {
-        const value = view.requestValues.get(`${request.id}:${question.id}`)?.trim() ?? '';
-
-        if (value === '') {
-          showError(`Answer "${question.question}" first.`);
-          return;
-        }
-
-        answers[question.id] = value;
-      }
-
-      answer = answers;
-    }
-
-    const reply = await callRoute(ANSWER, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: state.session.id, requestId, answer: answer ?? {} });
-
-    if ('failed' in reply) {
-      showError(String(reply.failed.body['error'] ?? 'The session did not confirm the answer. Check its terminal.'));
-    }
-  };
 
   // ---- New session in this work item… (architecture.md § Web page) ----
   /**
@@ -3844,60 +3464,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     draw();
   };
 
-  // ---- Prompts in the terminal (architecture.md § Web page) ----
-  /** Whether the session shown waits on a prompt in its terminal, which the page reads from its screen while it shows. */
-  const promptWanted = (): boolean => state.session?.interactions.some((one) => one.shape === 'terminal-prompt') === true && document.visibilityState !== 'hidden';
-  let promptAsking = false;
-  const readPrompt = async (): Promise<void> => {
-    if (!promptWanted() || promptAsking || state.session === null) {
-      if (!promptWanted() && view.prompt !== null && !view.prompt.sending) {
-        view.prompt = null;
-        draw();
-      }
-
-      return;
-    }
-
-    const sessionId = state.session.id;
-
-    promptAsking = true;
-
-    const answer = await callRoute(PROMPT, { scopeGen: state.scope?.scopeGen ?? -1, sessionId });
-
-    promptAsking = false;
-
-    if (state.session?.id !== sessionId) {
-      return;
-    }
-
-    const prompt = 'value' in answer ? answer.value.prompt : null;
-
-    if (JSON.stringify(prompt) !== JSON.stringify(view.prompt?.prompt ?? null) || view.prompt?.sessionId !== sessionId) {
-      view.prompt = { sessionId, prompt, sending: view.prompt?.sending === true && view.prompt.sessionId === sessionId };
-      draw();
-    }
-  };
-  const promptTimer = setInterval(() => void readPrompt(), PROMPT_POLL_MS);
-  /** Presses one key of the prompt shown; the server checks again that the screen shows that prompt. */
-  const pressPromptKey = async (key: string): Promise<void> => {
-    const shown = view.prompt;
-
-    if (shown?.prompt == null || shown.sending || state.session === null) {
-      return;
-    }
-
-    shown.sending = true;
-    draw();
-
-    // One of the prompt's own keys, as drawn on its buttons; the server refuses any other.
-    const answer = await callRoute(PROMPT_KEY, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), sessionId: state.session.id, launch: state.session.launch, prompt: shown.prompt.id, key: key as PromptKeyName });
-
-    shown.sending = false;
-    showError('value' in answer ? null : String(answer.failed.body['error'] ?? `The key was not sent to the session (status ${answer.failed.status}).`));
-    draw();
-    void readPrompt();
-  };
-
   // ---- Resume (architecture.md § Web page) ----
   let resuming = false;
   const resume = async (): Promise<void> => {
@@ -3913,20 +3479,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     resuming = false;
     showError('value' in answer ? null : String(answer.failed.body['error'] ?? `The session did not resume (status ${answer.failed.status}).`));
     draw();
-  };
-
-  /** Closes each question card's open menu but the one whose anchor is `keep`; true when one closed. */
-  const closeCardMenus = (keep: Element | null): boolean => {
-    let closed = false;
-
-    for (const button of root.querySelectorAll<HTMLElement>('.qc-menu-button[aria-expanded="true"]')) {
-      if (keep === null || !keep.contains(button)) {
-        cardUi(button.dataset['card']!).menuOpen = false;
-        closed = true;
-      }
-    }
-
-    return closed;
   };
 
   /** Reads the page of items before the oldest the page holds; whether it added any. */
@@ -4096,18 +3648,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       // The server's drafts hold what this page changed once they carry the draft it sent last.
       if (data.type === 'questions' || (data.type === 'hello' && data.questions != null)) {
-        takeDrafts(data.questions);
+        asked.takeDrafts(data.questions);
       }
 
       // A message this page sent that was not sent: a card's answer goes back to its card, any other text to its own work item's draft.
       if (data.type === 'message' && data.message.delivery === 'not-sent') {
         const message = data.message;
         const error = message.error ?? 'Your message was not sent. Try again.';
-        const card = [...view.cards.values()].find((one) => one.sentId === message.id);
 
-        if (card !== undefined) {
-          card.sentId = null;
-          card.error = error;
+        if (asked.notSent(message.id, error)) {
+          // Its card shows why.
         } else if (isAnswerMessage(message.text)) {
           // An answer message's questions reopen with their picks; its text never goes into the composer.
           mine.delete(message.id);
@@ -4168,7 +3718,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
       if (type === 'session' || type === 'hello') {
-        void readPrompt();
+        void asked.readPrompt();
       }
 
       return true;
@@ -4213,11 +3763,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       clearInterval(filePoll);
       strips?.disconnect();
       layers.close();
-      clearInterval(promptTimer);
-
-      for (const { timer } of commentTimers.values()) {
-        clearTimeout(timer);
-      }
+      asked.close();
 
       dictation.abort();
       listening.abort();
