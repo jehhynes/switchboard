@@ -384,7 +384,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 :where(html:not(.phone)) #root.listing > .main, :where(html:not(.phone)) #root:not(.listing) > .side { display: flex; }
 /*
  * The drawer, the unpinned list, as an auto-hide (architecture.md § Web page): hidden, the list keeps its layout off the page's left
- * edge, and a 1 px sliver there shows each row's stripe at its height (fitSliver in main.ts). Shown, it lies over the conversation and its
+ * edge, and a 1 px sliver there shows each row's stripe at its height (fitSliver in list/drawer.ts). Shown, it lies over the conversation and its
  * header at the list's width and slides in; it hides at once. Opened by its button, a key or a swipe (#root.drawer-held),
  * a backdrop dims the page under it and takes the press that closes it.
  */
@@ -394,7 +394,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .sliver > .stripe-warning { background: var(--sb-status-warning); }
 .sliver > .stripe-error { background: var(--sb-status-error); }
 .sliver > .stripe-turn { background: var(--sb-status-turn); }
-/* On a touch screen the sliver takes touches 16 px in from the edge, so a swipe right from the edge shows the drawer (main.ts). It is the one
+/* On a touch screen the sliver takes touches 16 px in from the edge, so a swipe right from the edge shows the drawer (list/drawer.ts). It is the one
    area that takes presses beyond what it shows, kept as a deliberate exception (operator decision 2026-11-27; architecture.md § Web page). */
 .sliver { touch-action: pan-y; }
 @media (pointer: coarse) { .sliver::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 16px; } }
@@ -486,12 +486,12 @@ button.picker > .codicon-chevron-down { order: 2; }
 .menu-row.submenu-row { padding-left: 16px; }
 /* A conversation's earlier sessions sit under its row, with their state codicon and provider mark in the same columns and their titles at the same edge. */
 .list-row { position: relative; }
-/* A row's menu is fixed to the viewport, placed at its row (`placeRowMenus`, main.ts), so the list's scroll box does not clip it; the list rises
+/* A row's menu is fixed to the viewport, placed at its row (`placeRowMenus`, list/listFeature.ts), so the list's scroll box does not clip it; the list rises
    above the conversation and its column while one is open, as a header with an open menu does. */
 .row-menu-anchor { position: fixed; z-index: 3; top: 0; left: 0; }
 #list:has(.row-menu) { position: relative; z-index: var(--sb-z-bar-menu); }
 .row-menu-anchor > .row-menu { top: 0; left: 0; }
-/* A row's menu opens with the focus on the menu itself, no row chosen (main.ts), so it draws no focus ring of its own. */
+/* A row's menu opens with the focus on the menu itself, no row chosen (list/listFeature.ts), so it draws no focus ring of its own. */
 .row-menu:focus { outline: none; }
 .row-menu-anchor > .row-menu.flip-x { left: auto; right: 0; }
 .row-menu-anchor > .row-menu.flip-y { top: auto; bottom: 0; }

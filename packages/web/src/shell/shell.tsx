@@ -1,7 +1,12 @@
 // The page's root component (architecture.md § Web page, Drawing): it draws the frame, the hosts each region and island of the page is drawn
 // into, which main.ts fills as before, so features can move into the shell one at a time.
-import type { VNode } from 'preact';
+import type { ComponentChild, VNode } from 'preact';
 import { mount, unmount } from './island.js';
+
+/** A view's top bar alone in its box, so its sticky position has no room to move (page.css, mechanics.md M176). */
+export function barFrame(bar: VNode): ComponentChild {
+  return <div class="bar-frame">{bar}</div>;
+}
 
 /** A sash's least and most width, in pixels. */
 export interface Span {

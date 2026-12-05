@@ -1,4 +1,4 @@
-// The row control slice: a control of a list row's menu that acts on its work item once that work item shows (`forRow` in main.ts), until it
+// The row control slice: a control of a list row's menu that acts on its work item once that work item shows (`forRow` in listFeature.ts), until it
 // runs, another row is chosen, its select is refused, Escape drops it or the stream changes. Only this module writes it.
 import type { Store } from '../shell/store.js';
 
@@ -25,3 +25,5 @@ export function rowControl(store: Store) {
     },
   };
 }
+
+export type RowControlSlice = ReturnType<typeof rowControl>;

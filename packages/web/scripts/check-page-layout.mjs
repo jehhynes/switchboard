@@ -339,7 +339,7 @@ class FakeSource {
 window.EventSource = FakeSource;
 // On the list, the same list again every 120 ms, as a busy server sends it, and line 2 as each frame starts, that is as the last frame painted it.
 // Frames while a web font loads are skipped: a frame can lay out the loaded font before the set's loadingdone, which refits the pills' tab
-// stops (main.ts, fitListLinks), and a font load is not a list sent again.
+// stops (listFeature.ts, fitListLinks), and a font load is not a list sent again.
 if (listing) {
   window.__line2 = [];
   window.__resent = 0;
@@ -588,7 +588,7 @@ const measure = `(() => {
     // Each key's and issue link's logo, and whether its source label shows, which its logo stands for.
     keys: [...document.querySelectorAll('#list .row-line .pill.ticket, #list .row-line .pill.link.issue')].filter(shown).map((pill) => { const label = pill.querySelector('.key-label'); return { text: pill.querySelector('.pill-text').textContent, issue: pill.classList.contains('issue'), logo: pill.querySelector(':scope > svg.source-logo path')?.getAttribute('d') ?? null, label: label === null ? null : label.getBoundingClientRect().width > 1.5 }; }),
     pills: [...document.querySelectorAll('#list .row-line:not(.row-details)')].filter(shown).flatMap((line, at) => {
-      // The list has one Tab stop (main.ts, setListTabStop): focused, this row is it, and only its pills that show are keyboard stops.
+      // The list has one Tab stop (listFeature.ts, setListTabStop): focused, this row is it, and only its pills that show are keyboard stops.
       line.closest('.row').focus({ preventScroll: true });
       // A dialog over the list, as Settings, keeps the focus, so its rows' stops are not measured.
       const focused = document.activeElement === line.closest('.row');
@@ -1824,7 +1824,7 @@ try {
         if (view.startsWith('narrow-') && Number(view.slice(7)) > size.width) continue;
         await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, screenWidth: size.screen[0], screenHeight: size.screen[1], deviceScaleFactor: size.phone ? 3 : 2, mobile: size.mouse !== true });
         await send('Emulation.setTouchEmulationEnabled', { enabled: size.mouse !== true, maxTouchPoints: 5 });
-        // A headless page has no focus of its own, so focus() would fire no focus events, which move the list's Tab stop (main.ts).
+        // A headless page has no focus of its own, so focus() would fire no focus events, which move the list's Tab stop (listFeature.ts).
         await send('Emulation.setFocusEmulationEnabled', { enabled: true });
         await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }, { name: 'hover', value: size.mouse ? 'hover' : 'none' }, { name: 'pointer', value: size.mouse ? 'fine' : 'coarse' }] });
         await send('Emulation.setSafeAreaInsetsOverride', { insets: size.insets });

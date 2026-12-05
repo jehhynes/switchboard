@@ -1,28 +1,25 @@
-import { applyEvent, EMPTY, pageTitle, rowLink, selectedRow, tabUrl, withEarlier } from './shell/pageState.js';
+import { applyEvent, EMPTY, pageTitle, selectedRow, withEarlier } from './shell/pageState.js';
 import { commandQuery, mentionOf, mentionQuery, sentTexts } from './conversation/composerInput.js';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { PageState } from './shell/pageState.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from './shell/menuPlace.js';
 import { webLink } from './markdown/markdown.js';
-import { bandOpen, collapsedGroups, GROUPS_KEY, rowKey } from './list/listState.js';
-import { formDialog, formReady, formSent, hasMainText } from './dialogs/dialogModel.js';
+import { collapsedGroups, GROUPS_KEY } from './list/listState.js';
+import { hasMainText } from './dialogs/dialogModel.js';
 import { renderMicButton } from './conversation/voiceControls.js';
 import { newView } from './shell/pageUiState.js';
 import type { CardDraft } from './conversation/cardDraft.js';
 import type { NewDraft } from './conversation/newDraft.js';
 import type { PageUiState } from './shell/pageUiState.js';
 import { LIGHT_SCHEME } from './console/console.js';
-import type { ArtifactView, CardDraft as SharedDraft, ContextDetails, ItemView, PageAction, PageRow, ReplyView, ScreenPrompt } from '@switchboard/protocol';
+import type { ArtifactView, CardDraft as SharedDraft, ContextDetails, ItemView, ReplyView, ScreenPrompt } from '@switchboard/protocol';
 import { decodePageEvent, PAGE_EVENTS, TICK } from '@switchboard/protocol/events';
 import { mount, unmount } from './shell/island.js';
 import { device, tabStorage } from './shell/deviceStorage.js';
-import { h } from 'preact';
-import type { ComponentChild, VNode } from 'preact';
-import { renderList, renderListPane, sourceIcons } from './list/list.js';
-import { rowDrag } from './list/reorder.js';
-import type { DragView } from './list/reorder.js';
-import { menuRows, renderHeader, renderPoolHead } from './conversation/header.js';
-import { renderMaximize, renderPoolTabs, renderSideSwitch, renderTabs } from './tabs/strip.js';
+import type { ComponentChild } from 'preact';
+import { sourceIcons } from './list/list.js';
+import { renderHeader } from './conversation/header.js';
+import { renderMaximize, renderSideSwitch, renderTabs } from './tabs/strip.js';
 import { CHAT_MIN, chatNeed, fitLayout, isPhone, sideLimit, sideWidth, type Layout } from './shell/layout.js';
 import { pageLedger, renderTimeline, timelineInputs } from './conversation/timeline.js';
 import { fitFade } from './conversation/replyFade.js';
@@ -31,20 +28,19 @@ import { draftAnswers, moveStep, pickLetter, sendLabel, setComment } from './con
 import type { LedgerCard } from '@switchboard/conversation/questions';
 import { cardKeyAction, isAnswerMessage, questionsWaiting } from './conversation/questionCard.js';
 import { renderEmpty, renderNoWorkItem } from './shell/emptyState.js';
-import { renderDialog } from './dialogs/dialog.js';
 import { toast } from './shell/toast.js';
 import { composerOptionId, renderComposer, renderComposerMenu, renderDraftNote, renderEndedNote, renderShared } from './conversation/composer.js';
-import { drawShell } from './shell/shell.js';
+import { barFrame, drawShell } from './shell/shell.js';
 import { composerInput } from './conversation/composerInput.js';
 import { listHeader, NO_PROVIDER } from './list/listHeader.js';
+import { listFeature } from './list/listFeature.js';
+import type { List } from './list/listFeature.js';
 import { call, read } from './connection/call.js';
 import type { Called } from './connection/call.js';
 import type { Route as Declared } from '@switchboard/core/route';
 import { PAGE_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, PAGE_TRACE, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
-import type { RowControl } from '@switchboard/core/rowRoutes';
 import { ANSWER, PICKER_FILES, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import type { PromptKeyName } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
@@ -122,19 +118,10 @@ export const SIDE_MAX = 600;
 export { CHAT_MIN };
 export const CHAT_MAX = 1600;
 const SASH_STEP = 16;
-/** How far right a touch from the page's left edge must move, more across than down, to show the drawer. */
-export const SWIPE_OPEN = 40;
 const SIDE_WIDTH = 'switchboard.sideWidth';
 /** Where this device keeps the list unpinned, in the drawer: '1'. */
 const LIST_UNPINNED = 'switchboard.listUnpinned';
 const CHAT_WIDTH = 'switchboard.chatWidth';
-/**
- * The drawer's timing's auto-hide: a pointer resting on the sliver this long shows it, and a drawer shown that way hides once
- * nothing has kept it open for `DRAWER_HIDE_MS`, checked every `DRAWER_TICK_MS`.
- */
-export const DRAWER_REVEAL_MS = 500;
-export const DRAWER_HIDE_MS = 400;
-const DRAWER_TICK_MS = 100;
 /** How often an open file tab in view is read again; an unchanged file answers 304. */
 export const FILE_POLL_MS = 2_000;
 export { LINK_ANSWER_MS } from './tabs/linksFeature.js';
@@ -232,7 +219,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     relayout();
     draw();
 
-    if (drawerMode() && view.drawer === null) {
+    if (listView.drawer.mode() && view.drawer === null) {
       head.querySelector<HTMLElement>('.list-toggle')?.focus();
     } else {
       root.querySelector<HTMLElement>('.side-head .list-pin')?.focus();
@@ -369,7 +356,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // Where the tab left was is kept, for when it shows again.
     keepScroll();
     // A tab chosen is the work item's, which shows again in a pool ticket's place.
-    links.pool.end();
+    listView.poolView.end();
     tabChosen = true;
     // More closes for a tab chosen any way, a press, a key or its menu's row.
     view.tabMenu = false;
@@ -448,8 +435,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // The groups the operator opened or closed on an earlier load.
   view.collapsed = collapsedGroups(device.read(GROUPS_KEY));
 
-  /** A drag of a Ready for review row under way (reorder.ts), which the list draws. */
-  let dragView: DragView | null = null;
   // The route the page starts on (route.ts): the address's, or the one this device kept for an installed app started again with no hash.
   const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
   // The page's listeners on its root, the document and the window end with the page.
@@ -545,12 +530,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       draw();
       (wide() ? detailHead : head).querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`)?.focus();
     },
-    forRow: (key, run, opens) => forRow(key, run, opens),
-    closeMenus: () => closeMenus(),
+    forRow: (key, run, opens) => listView.forRow(key, run, opens),
+    closeMenus: () => listView.closeMenus(),
     closeTab: (id, focused) => closeDoc(id, focused),
     openLink: (url, label) => links.openLink(url, label),
     openFile: (path) => documents.openFile(path),
-    openFolder: () => void runCommand(),
+    openFolder: () => void listView.runCommand(),
     openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
   })).kind;
   // The link tabs (linksFeature.ts): the work item's and a pool ticket's, the extension's bridge, and the website frame under the page's layers.
@@ -569,7 +554,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     row: () => selectedRow(state),
     icons: () => sourceIcons(state.header),
     review: () => state.groups.some((group) => group.key === 'review' && group.rows.includes(selectedRow(state)!)),
-    rowByKey: (key) => rowByKey(key),
+    rowByKey: (key) => listView.rowByKey(key),
     scope: () => state.scope,
     wanted: () => wanted(),
     opening: () => openingShown() !== null,
@@ -587,7 +572,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     },
     saveTab: () => saveTab(),
     select: (workItemId) => void select(workItemId),
-    forRow: (key, run, opens) => forRow(key, run, opens),
+    forRow: (key, run, opens) => listView.forRow(key, run, opens),
     closeTab: (id) => closeDoc(id),
     takePane: (pane) => takePane(pane),
     draw: () => draw(),
@@ -615,10 +600,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         }
       }
 
-      listFocus = key;
-      closeMenus();
+      listView.focusRow(key);
+      listView.closeMenus();
       view.picker = false;
-      closeDrawer();
+      listView.drawer.close();
     },
   }));
   const linksKind = links.kind;
@@ -839,7 +824,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     refused: (text) => (text === null ? toastBox.clear('warning') : toastBox.show(text, 'warning')),
     connection: () => dotView(connectionView(), deps.now()),
     // The pin shows only where it changes the list: with no work item open the list is a column either way.
-    pinned: () => (pinWorks() ? listPinned : undefined),
+    pinned: () => (listView.drawer.pinWorks() ? listPinned : undefined),
   });
   /** Calls a declared route (call.ts) with the page key. */
   const callRoute = <I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>> => call<I, O, Answer>((name, body, options) => post(name, body, false, options), route, input);
@@ -851,6 +836,40 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     call<I, O, Answer>((name, _first, { timeout }) => post(name, build, false, { timeout, retryFor }), route, build());
 
   traceTouches((body) => void callRoute(PAGE_TRACE, body));
+  // The list (listFeature.ts): its header's rows, row menus and controls, the drawer and a pool ticket's view in the work item's place.
+  const listView: List = features.add(listFeature({
+    root,
+    list,
+    side: shell.side,
+    sliver: shell.sliver,
+    backdrop: shell.backdrop,
+    head,
+    panel,
+    dialogHost,
+    listDialog,
+    header,
+    pool: links.pool,
+    view,
+    page: () => state,
+    selection,
+    rowControl,
+    signal: listening.signal,
+    now: () => deps.now(),
+    wanted: () => wanted(),
+    local: () => localPage(),
+    standalone: () => standalone(),
+    settingsOpen: () => settingsPane.isOpen(),
+    callRoute,
+    newOp: () => newOp(),
+    showError: (text) => showError(text),
+    select: (workItemId, sessionId, behind) => select(workItemId, sessionId, behind),
+    openRowLink: (key, row, url, otherwise) => links.openRowLink(key, row, url, otherwise),
+    openNewTab: (url) => openNewTab(url),
+    openFile: (path) => documents.openFile(path),
+    layered: () => layers.sync(),
+    draw: () => draw(),
+    drawSoon: () => drawSoon(),
+  }));
 
   // ---- The composer ----
   mount(composerHost, renderComposer());
@@ -911,15 +930,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     },
     changed: () => draw(),
     failed: (error) => showError(error),
-  });
-  // A drag of a Ready for review row moves it (PRD R73); its drop line redraws before the next repaint.
-  const reorder = rowDrag(list, {
-    changed: (drag) => {
-      dragView = drag;
-      drawSoon();
-    },
-    drop: (workItemId, after) => void moveRow(workItemId, after),
-    signal: listening.signal,
   });
 
   let sending = false;
@@ -2019,7 +2029,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   panel.addEventListener('scroll', showWaiting);
   window.addEventListener('resize', showWaiting, { signal: listening.signal });
   panel.addEventListener('scroll', () => {
-    if (mainTab() !== conversationKind || links.pool.shown() !== null) {
+    if (mainTab() !== conversationKind || listView.poolView.shown() !== null) {
       return;
     }
 
@@ -2046,51 +2056,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   composerSized?.observe(composerHost);
   listening.signal.addEventListener('abort', () => composerSized?.disconnect());
 
-  let listFocus: string | null = null;
-  let rowMenuPoint: { x: number; y: number } | undefined;
-  const listRowElement = (key: string): HTMLElement | undefined => [...list.querySelectorAll<HTMLElement>('.row')].find((one) => one.dataset['row'] === key);
-  /** Pills clipped onto line 2's hidden wrap are not keyboard stops, nor are pills outside the list's Tab stop row (setListTabStop). */
-  const fitListLinks = (): void => {
-    for (const links of list.querySelectorAll<HTMLElement>('.row-links')) {
-      const box = links.getBoundingClientRect();
-      if (box.height === 0) continue;
-      const stop = links.closest<HTMLElement>('.row')?.tabIndex === 0;
-      for (const pill of links.querySelectorAll<HTMLElement>('.pill[data-action="open-link"]')) {
-        const rect = pill.getBoundingClientRect();
-        const index = stop && rect.top >= box.top - 0.5 && rect.bottom <= box.bottom + 0.5 && rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5 ? 0 : -1;
-        if (pill.tabIndex !== index) pill.tabIndex = index;
-        if (pill.tabIndex === -1 && document.activeElement === pill) pill.closest<HTMLElement>('.row')?.focus({ preventScroll: true });
-      }
-    }
-  };
-  /** The list's one Tab stop, by `row:<key>`, `group:<key>` or `band:<key>`: the row or heading the focus was last on in the list. */
-  let listStop: string | null = null;
-  const stopId = (one: Element): string => (one.matches('.row') ? `row:${(one as HTMLElement).dataset['row']}` : one.matches('.group-head') ? `group:${(one as HTMLElement).dataset['group']}` : `band:${(one as HTMLElement).dataset['band']}`);
-  /**
-   * Makes one row or heading the list's Tab stop, so Tab passes the list in one press plus that row's pills (architecture.md § Web page,
-   * Keyboard): the one the focus was last on, else the selected row, else the first. Moves no focus.
-   */
-  const setListTabStop = (): void => {
-    const stops = [...list.querySelectorAll<HTMLElement>('.row, .group-head, .band-head')];
-    const stop = stops.find((one) => stopId(one) === listStop) ?? stops.find((one) => one.matches('.row.selected')) ?? stops[0];
-    // Set only where it changes, so a redraw that changes nothing writes nothing.
-    const set = (one: HTMLElement, index: number): void => { if (one.tabIndex !== index) one.tabIndex = index; };
-    for (const one of stops) set(one, one === stop ? 0 : -1);
-    for (const pill of list.querySelectorAll<HTMLElement>('.pill[data-action="open-link"], .row-head .questions')) set(pill, pill.closest('.row') === stop ? 0 : -1);
-    fitListLinks();
-  };
-  window.addEventListener('resize', fitListLinks, { signal: listening.signal });
-  // A web font that loads after a draw changes which pills fit, as icons or whole.
-  document.fonts?.addEventListener('loadingdone', fitListLinks, { signal: listening.signal });
-  const listResized = typeof ResizeObserver === 'function' ? new ResizeObserver(fitListLinks) : null;
-  listResized?.observe(list);
-  listening.signal.addEventListener('abort', () => listResized?.disconnect());
-  /** The row whose menu is open, while the list still has that row. */
-  const rowMenu = (): { row: string; rows: VNode[]; point?: { x: number; y: number } } | null => {
-    const row = view.rowMenu === null ? undefined : state.groups.flatMap((group) => group.rows).find((one) => rowKey(one) === view.rowMenu);
-
-    return row === undefined ? null : { row: rowKey(row), rows: menuRows(row, view), ...(rowMenuPoint === undefined ? {} : { point: rowMenuPoint }) };
-  };
   // A pane holds Preact's tree, or what the page draws into it itself: an open artifact or a console, whose frame, media and terminal must not be
   // redrawn. Each hand-over empties it first.
   const preactPanes = new WeakSet<HTMLElement>();
@@ -2134,198 +2099,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       unmount(pane);
     }
   };
-  // ---- The work items' drawer (architecture.md § Web page), shown and hidden as an auto-hide ----
-  const drawer = shell.side;
-  const sliver = shell.sliver;
-  // Under a drawer opened by its button or a key, a backdrop takes the press outside it, so the press closes the drawer and does nothing else.
-  const backdrop = shell.backdrop;
-  /** Whether the list's pin changes it: only while a work item's conversation shows; with none open it is a column either way. */
-  const pinWorks = (): boolean => !(view.list || wanted() === null);
-  /** Whether the list is a drawer: outside the phone's layout, unpinned, while a work item's conversation is open. */
-  const drawerMode = (): boolean => root.classList.contains('drawers') && pinWorks();
-  let revealTimer: ReturnType<typeof setTimeout> | null = null;
-  let drawerTick: ReturnType<typeof setInterval> | null = null;
-  let overDrawer = false;
-  let idleMs = 0;
-  const cancelReveal = (): void => {
-    if (revealTimer !== null) {
-      clearTimeout(revealTimer);
-      revealTimer = null;
-    }
-  };
-  /** Forgets the drawer without drawing. */
-  const dropDrawer = (): void => {
-    view.drawer = null;
-    cancelReveal();
-
-    if (drawerTick !== null) {
-      clearInterval(drawerTick);
-      drawerTick = null;
-    }
-  };
-  const closeDrawer = (): void => {
-    if (view.drawer === null) {
-      return;
-    }
-
-    const inside = drawer.contains(document.activeElement);
-
-    dropDrawer();
-    draw();
-
-    // The focus leaves the hidden list for the button that opens it.
-    if (inside) {
-      head.querySelector<HTMLElement>('.list-toggle')?.focus();
-    }
-  };
-  /** What keeps a drawer shown by the pointer open: the pointer over it, a menu or dialog of the list, or typing in its search box. */
-  const drawerKept = (): boolean => {
-    const focused = document.activeElement;
-
-    return overDrawer || root.classList.contains('resizing') || view.rowMenu !== null || view.dialog !== null || drawer.querySelector('.menu') !== null || listDialog.querySelector('.dialog-backdrop') !== null || ((focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) && drawer.contains(focused));
-  };
-  const openDrawer = (how: 'open' | 'hover'): void => {
-    if (!drawerMode()) {
-      return;
-    }
-
-    dropDrawer();
-    view.drawer = how;
-    overDrawer = how === 'hover';
-    idleMs = 0;
-
-    if (how === 'hover') {
-      drawerTick = setInterval(() => {
-        idleMs = drawerKept() ? 0 : idleMs + DRAWER_TICK_MS;
-
-        if (idleMs >= DRAWER_HIDE_MS) {
-          closeDrawer();
-        }
-      }, DRAWER_TICK_MS);
-    }
-
-    draw();
-
-    // Opened by its button, the drawer takes the focus, on the open work item's row.
-    if (how === 'open') {
-      (list.querySelector<HTMLElement>('.row.selected') ?? list.querySelector<HTMLElement>('.row'))?.focus();
-    }
-  };
-
-  // A pointer resting on the sliver shows the drawer; touch has no hover, and uses the header's button.
-  sliver.addEventListener('pointerenter', (event) => {
-    if ((event as PointerEvent).pointerType === 'touch') {
-      return;
-    }
-
-    cancelReveal();
-    revealTimer = setTimeout(() => {
-      revealTimer = null;
-      openDrawer('hover');
-    }, DRAWER_REVEAL_MS);
-  });
-  sliver.addEventListener('pointerleave', cancelReveal);
-  // A touch swiping right from the page's left edge, on the sliver's wider touch area (page.css), shows the drawer as its button does.
-  let swipe: { id: number; x: number; y: number } | null = null;
-
-  sliver.addEventListener('pointerdown', (event) => {
-    swipe = event.pointerType === 'touch' && drawerMode() && view.drawer === null ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
-    if (swipe !== null) {
-      sliver.setPointerCapture?.(event.pointerId);
-    }
-  });
-  sliver.addEventListener('pointermove', (event) => {
-    if (swipe === null || swipe.id !== event.pointerId) {
-      return;
-    }
-
-    const across = event.clientX - swipe.x;
-    const down = Math.abs(event.clientY - swipe.y);
-
-    if (across >= SWIPE_OPEN && across > down) {
-      swipe = null;
-      openDrawer('open');
-    } else if (down >= SWIPE_OPEN) {
-      swipe = null;
-    }
-  });
-  for (const type of ['pointerup', 'pointercancel']) {
-    sliver.addEventListener(type, () => {
-      swipe = null;
-    });
-  }
-  drawer.addEventListener('pointerenter', () => {
-    overDrawer = true;
-  });
-  drawer.addEventListener('pointerleave', () => {
-    overDrawer = false;
-  });
-  // A press outside the drawer and its dialogs hides it; the button toggles it itself.
-  document.addEventListener(
-    'pointerdown',
-    (event) => {
-      if (view.drawer !== null && event.target instanceof Node && event.target !== backdrop && !drawer.contains(event.target) && !dialogHost.contains(event.target) && !listDialog.contains(event.target) && head.querySelector('.list-toggle')?.contains(event.target) !== true) {
-        closeDrawer();
-      }
-    },
-    { signal: listening.signal },
-  );
-
-  backdrop.addEventListener('click', () => closeDrawer());
-
-  /**
-   * Draws the hidden list's sliver: each row's coloured stripe at its height, cut to the list's view and left out
-   * under a pinned group heading; once a frame at most.
-   */
-  let sliverQueued = false;
-  const fitSliver = (): void => {
-    if (sliverQueued) {
-      return;
-    }
-
-    sliverQueued = true;
-    (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (run: () => void) => setTimeout(run, 0))(() => {
-      sliverQueued = false;
-
-      if (!drawerMode() || view.drawer !== null) {
-        sliver.replaceChildren();
-        return;
-      }
-
-      const box = list.getBoundingClientRect();
-      const heads = [...list.querySelectorAll('.group-head')].map((one) => one.getBoundingClientRect());
-      const bars: HTMLElement[] = [];
-
-      for (const row of list.querySelectorAll<HTMLElement>('.row[class*="stripe-"]')) {
-        const stripe = [...row.classList].find((name) => name.startsWith('stripe-'))!;
-        const at = row.getBoundingClientRect();
-        // The stripe's own ends (page.css .row::before): 8 px in, the selected row's the full height.
-        const inset = row.classList.contains('selected') ? 0 : 8;
-        let top = Math.max(at.top + inset, box.top);
-        const bottom = Math.min(at.bottom - inset, box.bottom);
-
-        for (const heading of heads) {
-          if (heading.top <= top && heading.bottom > top) {
-            top = heading.bottom;
-          }
-        }
-
-        if (bottom > top) {
-          const bar = document.createElement('i');
-
-          bar.className = stripe;
-          bar.style.top = `${top}px`;
-          bar.style.height = `${bottom - top}px`;
-          bars.push(bar);
-        }
-      }
-
-      sliver.replaceChildren(...bars);
-    });
-  };
-
-  list.addEventListener('scroll', fitSliver, { passive: true, signal: listening.signal });
-  window.addEventListener('resize', fitSliver, { signal: listening.signal });
   window.addEventListener('resize', fitUpdateSpace, { signal: listening.signal });
   // The columns follow the width as it changes; a draw moves each pane to its place only when they change.
   window.addEventListener('resize', () => relayout() && draw(), { signal: listening.signal });
@@ -2353,46 +2126,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     root.classList.toggle('listing', listing);
 
-    // The drawer is only outside the phone's layout while the list does not fit, with a work item open; the focus leaves a list that the phone's layout now
-    // hides for Back.
-    const dropped = view.drawer !== null && !drawerMode();
-
-    if (dropped) {
-      dropDrawer();
-    }
-
-    root.classList.toggle('drawer-open', view.drawer !== null);
-    root.classList.toggle('drawer-held', view.drawer === 'open');
-    fitSliver();
-
-    if (dropped && drawer.contains(document.activeElement) && getComputedStyle(drawer).display === 'none') {
-      head.querySelector<HTMLElement>('.back-toggle')?.focus();
-    }
     document.title = pageTitle(state.groups);
-    header.draw(state.header, state.groups);
-    // A search shows only the rows that match, in every group, open (PRD R63).
-    const listed = header.list(state.groups);
-    mount(dialogHost, renderDialog(view.dialog, view.acting));
-
-    layers.sync();
-    const focused = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement : null;
-    const focusedRow = focused?.closest<HTMLElement>('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'];
-    const focusLink = focused?.matches('.pill') ? focused.dataset['link'] : undefined;
-    if (listFocus !== null && !state.groups.some((group) => group.rows.some((row) => rowKey(row) === listFocus))) listFocus = null;
-    mount(list, renderListPane(renderList(listed.groups, listSelected(), view.collapsed, listed.filtering, rowMenu(), view.bands, true, dragView, sourceIcons(state.header)), header.end(listed.groups)));
-    // The rows may have moved under a still pointer.
-    reorder.refresh();
-    if (focusedRow !== undefined && document.activeElement !== focused) {
-      const group = state.groups.find((one) => one.rows.some((row) => rowKey(row) === focusedRow));
-      const row = listRowElement(focusedRow);
-      const heading = group === undefined ? null : [...list.querySelectorAll<HTMLElement>('.group-head')].find((one) => one.dataset['group'] === group.key);
-      let target = row ?? heading;
-      if (group !== undefined && view.collapsed.has(group.key) && !listed.filtering) target = heading;
-      else if (focusLink !== undefined) target = row?.querySelector<HTMLElement>(`[data-link="${focusLink}"]`) ?? row;
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView?.({ block: 'nearest' });
-    }
-    setListTabStop();
+    listView.draw();
 
     // An ended session's note sits just above the composer, with Resume, so it shows only where the composer does;
     // the page resumes it in the terminal holder, or a Codex thread in its daemon, without a terminal.
@@ -2402,7 +2137,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // While another work item opens, the columns keep their widths and the conversation's composer its place (page.css), so nothing moves when it comes.
     const pending = openingShown();
     // A pool ticket shown has its Browser pane alone, with no column beside it.
-    const pool = links.pool.row();
+    const pool = listView.poolView.row();
     const side = wide() && pool === null && (state.scope !== null || pending !== null);
 
     // The maximized column restores for another work item's open, so its placeholder or why it failed shows, and for a pool ticket's pane.
@@ -2444,9 +2179,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     if (pool !== null) {
       features.follow(null, turnEnded);
       layers.sync();
-      mount(head, [barFrame(renderPoolHead(pool, view)), renderPoolTabs({ fit: tabFit.fit, menu: view.tabMenu, kinds: [links.pool.strip] })]);
       paneClasses(panel, ['browser-pane']);
-      links.pool.draw(panel, pool);
+      listView.poolView.draw(pool, tabFit.fit);
       // The work item's panes are drawn anew, at their kept places, when it shows again.
       shown = null;
       updateComposer();
@@ -2550,23 +2284,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     features.drawn();
   };
   /**
-   * Places a row's open menu at its row in the viewport: where the right click was, kept as its offset from the row, or under the row's start;
-   * its row's place is read again on each draw and scroll, so the menu stays with it. Kept inside the viewport.
-   */
-  const placeRowMenus = (): void => {
-    const width = document.documentElement.clientWidth;
-    const height = document.documentElement.clientHeight;
-
-    for (const anchor of list.querySelectorAll<HTMLElement>('.row-menu-anchor')) {
-      const box = anchor.parentElement!.getBoundingClientRect();
-      const x = box.left + (anchor.dataset['x'] === undefined ? 8 : Number(anchor.dataset['x']));
-      const y = box.top + (anchor.dataset['y'] === undefined ? box.height - 4 : Number(anchor.dataset['y']));
-
-      anchor.style.left = `${Math.round(width === 0 ? x : Math.min(Math.max(0, x), width))}px`;
-      anchor.style.top = `${Math.round(height === 0 ? y : Math.min(Math.max(0, y), height))}px`;
-    }
-  };
-  /**
    * Opens a question card's menu above its button where the conversation's visible room below it is short and the room above is longer
    * (`menuPlace`, measured in the conversation's box as far as the viewport shows it, since that box clips the card). The card never scrolls, so
    * its menu, a row or two, keeps its height.
@@ -2592,13 +2309,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** Opens each open menu down and to the right of its button, or the other way where the page has no room (`placeMenus`, architecture.md § Conversation view, Menus). */
   // A menu may set a wider max-width of its own, as the More menu does for its kind column.
   const fitMenus = (): void => {
-    placeRowMenus();
+    listView.placeRowMenus();
     placeCardMenus();
     placeMenus(root, { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }, (menu) => parseFloat(getComputedStyle(menu as unknown as Element).maxWidth) || MENU_MAX_WIDTH);
     placeTreeMenus(root);
   };
   /** The shown strip's room for its tabs (tabs.ts), measured after a draw; true when it changed, so the page draws again. A pool ticket's strip is in the head at every width. */
-  const fitStripTabs = (): boolean => tabFit.measure((wide() && links.pool.shown() === null ? detailHead : head).querySelector<HTMLElement>('.tabs'));
+  const fitStripTabs = (): boolean => tabFit.measure((wide() && listView.poolView.shown() === null ? detailHead : head).querySelector<HTMLElement>('.tabs'));
   /** The connection as the page draws it. */
   const connectionView = (): ConnectionView => ({ state: connection.state, since: connection.since, lastLiveAt: connection.lastLiveAt, nextAt: connection.nextAt, update: connection.update });
   const bannerHosts = shell.banners;
@@ -2698,7 +2415,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     fitMenus();
-    fitListLinks();
     watchFades();
     features.pageDrawn();
     drawConnection();
@@ -2714,7 +2430,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const keepRoute = (): void => {
     // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket shown has no route, so
     // the address stays its work item's.
-    if (backPending || links.pool.shown() !== null) {
+    if (backPending || listView.poolView.shown() !== null) {
       return;
     }
 
@@ -2756,7 +2472,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const w = state.scope?.workItemId;
 
     // A pool ticket shown covers the work item's panes, whose places were kept as it came (`pool.show`).
-    if (w == null || openingShown() !== null || restoringTabs || links.pool.shown() !== null) {
+    if (w == null || openingShown() !== null || restoringTabs || listView.poolView.shown() !== null) {
       return;
     }
 
@@ -2776,7 +2492,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const w = state.scope?.workItemId;
 
     // Between a select and its work item's `hello`, the tabs drawn are still the work item's before, or already cleared for the next one.
-    if (w == null || restoringTabs || openingShown() !== null || opened.item() !== w || wanted() !== w || links.pool.shown() !== null) {
+    if (w == null || restoringTabs || openingShown() !== null || opened.item() !== w || wanted() !== w || listView.poolView.shown() !== null) {
       return;
     }
 
@@ -2918,14 +2634,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   window.addEventListener('blur', () => reportFocus(), { signal: listening.signal });
   document.addEventListener('visibilitychange', () => reportFocus(), { signal: listening.signal });
 
-  /** Keeps a group's open or closed choice for the next load; a page whose storage refuses keeps it until it reloads. */
-  const keepGroup = (group: string, open: boolean): void => {
-    const read = device.readJson(GROUPS_KEY);
-    const kept = read !== null && typeof read === 'object' && !Array.isArray(read) ? (read as Record<string, boolean>) : {};
-
-    // Storage full or refused: the choice lasts this load.
-    device.writeJson(GROUPS_KEY, { ...kept, [group]: open });
-  };
 
   // ---- Selecting ----
   /** The comment the newest `select` or `selectSession` waits to send first. */
@@ -2981,18 +2689,18 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // The phone's list stays in the conversation's place.
     const stay = behind && listing && isPhone();
 
-    listFocus = `item:${workItemId}`;
-    if (!rowControl.waitsFor(listFocus)) rowControl.take();
-    closeMenus();
+    listView.focusRow(`item:${workItemId}`);
+    if (!listView.waitsForFocus()) rowControl.take();
+    listView.closeMenus();
 
     // Where the work item left is kept, and its tabs, for when it is opened again.
     keepScroll();
     rememberTabs();
     // A work item chosen shows in a pool ticket's place.
-    links.pool.end();
+    listView.poolView.end();
 
     // Choosing a work item hides the drawer, unless the control acts in place.
-    if (!behind) closeDrawer();
+    if (!behind) listView.drawer.close();
     // Another work item shows its own head and a placeholder at once, not the one shown before (opening.tsx).
     // A session of the shown work item opens under the same head.
     // Behind a phone's list or a drawer it opens as under the shown head, so a refusal shows in the toast rather than in the conversation the
@@ -3037,8 +2745,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    closeMenus();
-    links.pool.end();
+    listView.closeMenus();
+    listView.poolView.end();
     leaveDraft();
     closeMenu();
     view.picker = false;
@@ -3058,7 +2766,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    * The work item the list draws selected: the one opening, else the page's latest choice under the shown head while it is pending (`selection.pending`),
    * else the one shown, also when the server itself shows another, as New session does.
    */
-  const listSelected = (): number | string | null => (links.pool.row() !== null ? links.pool.shown() : (selection.pending() ?? state.scope?.workItemId ?? null));
   /** Room at the panes' ends for the Update ready card (--sb-update-space): how far it reaches above the conversation pane's bottom, plus a gap. */
   function fitUpdateSpace(): void {
     const card = connectionHost.querySelector<HTMLElement>('.conn-update');
@@ -3091,7 +2798,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const shown = selection.leave();
 
     // The list's keyboard place follows back to the work item shown, as after a refused select of the shown one's dropdown.
-    listFocus = shown === null ? null : `item:${shown}`;
+    listView.focusRow(shown === null ? null : `item:${shown}`);
     rowControl.take();
     history.replaceState(history.state, '', shown === null ? '#' : `#w=${shown}`);
 
@@ -3112,9 +2819,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       // Another conversation or session of the shown work item's dropdown: the shown one stays, with why above its box.
       const shown = wanted();
 
-      listFocus = shown === null ? null : `item:${shown}`;
+      listView.focusRow(shown === null ? null : `item:${shown}`);
       rowControl.take();
-      if (view.rowMenu === `item:${asked}`) closeMenus();
+      if (view.rowMenu === `item:${asked}`) listView.closeMenus();
       // A phone's list keeps its own address.
       history.replaceState(history.state, '', isPhone() && view.list ? LIST_HASH : shown === null ? '#' : `#w=${shown}`);
       showError(error);
@@ -3241,7 +2948,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const stopSwipe = swipeBack({
     root,
     host: shell.main,
-    under: drawer,
+    under: shell.side,
     enabled: () => isPhone() && !root.classList.contains('listing') && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
     back,
     reducedMotion: () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -3443,34 +3150,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 
   // ---- Clicks ----
-  /** Scope-bound menu controls select their row only when chosen, and wait for the server's matching scope before running. */
-  /**
-   * Scope-bound menu controls select their row only when chosen, and wait for the server's matching scope before running, since the server runs a work
-   * item's controls only on the page's selected one. `opens` for a control that shows the work item (History, Open report, a link in its Browser
-   * tab); any other acts in place, selecting the row behind a phone's list or a drawer, which stay shown.
-   */
-  const forRow = (key: string, run: () => void, opens = false): void => {
-    const row = rowByKey(key);
-    if (row === null) return;
-    if (row.workItemId === null || (row.workItemId === state.scope?.workItemId && (wanted() === null || wanted() === row.workItemId))) {
-      // The shown work item behind a phone's list comes forward for a control that shows it, which runs once select has drawn it, after any
-      // card comment it sends first, unless another choice came meanwhile.
-      if (opens && row.workItemId !== null && isPhone() && view.list) {
-        const id = row.workItemId;
-        // select() takes the next token at once; a later select takes another.
-        const token = selection.choice() + 1;
-
-        void select(id).then(() => {
-          if (selection.latest(token) && wanted() === id && state.scope?.workItemId === id) run();
-        });
-        return;
-      }
-      run();
-      return;
-    }
-    rowControl.wait(key, run);
-    void select(row.workItemId, null, !opens);
-  };
   /** The strip's tabs as drawn (tabs.ts), in its order at the page's width. */
   const docTabs = (): Array<TabView & { readonly kind: TabKind }> =>
     stripTabs({ shown: (wide() ? sideTab() : mainTab()).id, layout: wide() ? 'wide' : 'narrow' }, tabKinds);
@@ -3504,98 +3183,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       (wide() ? detailHead : head).querySelector<HTMLElement>('.tabs [role="tab"][aria-selected="true"]')?.focus();
     }
   };
-  const openRowMenu = (key: string, point?: { x: number; y: number }): void => {
-    const row = rowByKey(key);
-    if (row === null || menuRows(row, view).length === 0) return;
-    listFocus = key;
-    closeMenus();
-    view.picker = false;
-    view.rowMenu = key;
-    rowMenuPoint = point;
-    draw();
-    // The menu itself takes the focus, with no row chosen, so Enter alone runs nothing; Down or Up chooses the first or last row.
-    list.querySelector<HTMLElement>('.row-menu')?.focus();
-  };
-  list.addEventListener('contextmenu', (event) => {
-    const target = event.target as HTMLElement;
-    const entry = target.closest<HTMLElement>('.list-row');
-    if (entry === null) return;
-    event.preventDefault();
-    if (target.closest('.row-menu') !== null) return;
-    const row = entry.querySelector<HTMLElement>('.row')!;
-    // Windows can follow the Menu key's keydown with contextmenu after focus has moved into the menu.
-    if (view.rowMenu === row.dataset['row'] && event.button !== 2) return;
-    const box = row.parentElement!.getBoundingClientRect();
-    openRowMenu(row.dataset['row']!, { x: event.clientX - box.left, y: event.clientY - box.top });
-  }, { signal: listening.signal });
-  list.addEventListener('focusin', (event) => {
-    const target = event.target as HTMLElement;
-    const stop = target.closest('.row, .group-head, .band-head');
-    if (stop !== null && stopId(stop) !== listStop) {
-      listStop = stopId(stop);
-      setListTabStop();
-    }
-    if (!target.matches('.row') || listFocus === target.dataset['row']) return;
-    // The focus is not the selection: only the open work item's row is drawn selected (list.tsx), so a focus needs no redraw.
-    listFocus = target.dataset['row']!;
-    target.scrollIntoView?.({ block: 'nearest' });
-  }, { signal: listening.signal });
-  list.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented || view.rowMenu !== null) return;
-    const target = event.target as HTMLElement;
-    if (target.matches('.pill[data-action="open-link"], .row-head .questions') && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
-      target.click();
-      return;
-    }
-    if (!target.matches('.row, .group-head, .band-head')) return;
-    const plain = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
-    if (target.matches('.row') && ((plain && event.key === 'ContextMenu') || (event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && event.key === 'F10'))) {
-      event.preventDefault();
-      openRowMenu(target.dataset['row']!);
-    } else if (plain && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-      event.preventDefault();
-      const stops = [...list.querySelectorAll<HTMLElement>('.row, .group-head, .band-head')];
-      const next = stops[stops.indexOf(target) + (event.key === 'ArrowDown' ? 1 : -1)];
-      if (next === undefined) return;
-      if (next.matches('.row')) listFocus = next.dataset['row']!;
-      next.focus({ preventScroll: true });
-      next.scrollIntoView?.({ block: 'nearest' });
-    } else if (plain && target.matches('.row') && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
-      target.click();
-    }
-  }, { signal: listening.signal });
-  root.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && rowControl.take() !== null) {
-      event.preventDefault();
-      return;
-    }
-    if (event.key !== 'F8' || event.ctrlKey || event.metaKey || event.altKey || !state.connected || view.dialog !== null || settingsPane.isOpen() || root.querySelector('.dialog-backdrop') !== null) return;
-    event.preventDefault();
-    const rows = state.groups.flatMap((group) => group.rows.map((row) => ({ group, row })));
-    const selected = listFocus ?? (state.scope?.workItemId == null ? null : `item:${state.scope.workItemId}`);
-    const at = rows.findIndex(({ row }) => rowKey(row) === selected);
-    const start = at < 0 ? (event.shiftKey ? rows.length : -1) : at;
-    for (let step = 1; step <= rows.length; step++) {
-      const entry = rows[((start + (event.shiftKey ? -step : step)) % rows.length + rows.length) % rows.length]!;
-      // A stripe is the server's operator-turn signal.
-      if (!['blocked', 'review'].includes(entry.group.key) || entry.row.stripe === null || entry.row.workItemId === null) continue;
-      closeMenus();
-      listFocus = rowKey(entry.row);
-      const hidden = !header.list(state.groups).groups.some((group) => group.rows.some((row) => rowKey(row) === listFocus));
-      if (hidden) header.clearSearch();
-      view.collapsed.delete(entry.group.key);
-      keepGroup(entry.group.key, true);
-      if (entry.row.band !== null) view.bands.set(`${entry.group.key}:${entry.row.band}`, true);
-      void select(entry.row.workItemId);
-      draw();
-      const target = listRowElement(listFocus);
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView?.({ block: 'nearest' });
-      break;
-    }
-  }, { signal: listening.signal });
   root.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
 
@@ -3646,7 +3233,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       case 'select': {
         const workItemId = Number(button!.dataset['workItem']);
 
-        listFocus = button!.dataset['row'] ?? null;
+        listView.focusRow(button!.dataset['row'] ?? null);
         // The dropdown's row or the note's button of the shown work item shows its current session in place; a list row opens the work item.
         if (button!.dataset['row'] === undefined && state.scope?.workItemId === workItemId && state.scope.earlier === true) {
           void selectSession(workItemId, null);
@@ -3666,35 +3253,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       case 'panel-max':
         maximizePanel(!panelMaximized);
         break;
-      case 'drawer':
-        if (view.drawer === null) {
-          openDrawer('open');
-        } else {
-          closeDrawer();
-        }
-
-        break;
       case 'back':
         back();
         break;
-      case 'group': {
-        const group = button!.dataset['group']!;
-
-        if (!view.collapsed.delete(group)) {
-          view.collapsed.add(group);
-        }
-
-        keepGroup(group, !view.collapsed.has(group));
-        draw();
-        break;
-      }
-      case 'band': {
-        const band = button!.dataset['band']!;
-
-        view.bands.set(band, !bandOpen(band, view.bands));
-        draw();
-        break;
-      }
       case 'new-conversation':
         void newItemSession();
         break;
@@ -3722,53 +3283,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         view.rowMenu = null;
         view.picker = false;
         draw();
-        break;
-      case 'row-action':
-        forRow(button!.dataset['row'] ?? '', () => chooseAction(button!.dataset['row'] ?? '', button!.dataset['id'] ?? ''));
-        break;
-      case 'row-command':
-        forRow(button!.dataset['row'] ?? '', () => void runCommand());
-        break;
-      case 'open-link':
-        event.preventDefault();
-        openLink(button!.dataset['row'] ?? '', button!.dataset['link'] ?? '', event.ctrlKey || event.metaKey);
-        break;
-      case 'row-report':
-        forRow(button!.dataset['row'] ?? '', () => {
-          closeMenus();
-          documents.openFile(button!.dataset['file'] ?? '');
-        }, true);
-        break;
-      case 'row-menu':
-      case 'pool-menu': {
-        const key = button!.dataset['row'] ?? '';
-        const open = view.rowMenu === key;
-
-        const row = rowByKey(key);
-
-        // Where the page embeds links, the click shows the ticket (`pool.show`), and the row's menu opens with a right-click or the keyboard.
-        if (row !== null && links.pool.show(key)) {
-          break;
-        }
-
-        // The menu is fixed to the viewport and flips up where the row has no room under it (`fitMenus`), so the list does not scroll for it.
-        if (open) { closeMenus(); draw(); } else { openRowMenu(key); }
-        break;
-      }
-      case 'link-menu':
-        view.linkMenu = !view.linkMenu;
-        draw();
-        break;
-      case 'dialog-cancel':
-        // A press on the dialog itself is not one on its backdrop.
-        if (!button!.classList.contains('dialog-backdrop') || target === button) {
-          view.dialog = null;
-          draw();
-        }
-
-        break;
-      case 'dialog-go':
-        void dialogGo();
         break;
       case 'resume':
         void resume();
@@ -3838,7 +3352,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         // A row's waiting questions open its work item at its oldest open card (PRD R103), within a few seconds of its conversation coming.
         const workItemId = Number(button!.dataset['workItem']);
 
-        listFocus = `item:${workItemId}`;
+        listView.focusRow(`item:${workItemId}`);
         const selection = select(workItemId);
         const wanting = { workItemId, until: Date.now() + CARD_WAIT_MS, pages: 0, reading: false, selected: false };
 
@@ -3993,13 +3507,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       draw();
     }
 
-    // A row's menu closes on a press outside it and its row; the row's own click closes or toggles it.
-    if (view.rowMenu !== null && !(event.target instanceof Element && event.target.closest('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'] === view.rowMenu)) {
-      view.rowMenu = null;
-      view.linkMenu = false;
-      draw();
-    }
-
     if (view.tabMenu && !(event.target instanceof Element && event.target.closest('.tab-more') !== null)) {
       view.tabMenu = false;
       draw();
@@ -4034,7 +3541,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     if (open) {
       view.picker = false;
-      closeMenus();
+      listView.closeMenus();
     }
 
     if (open || closed) {
@@ -4118,7 +3625,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // Ctrl+Enter goes ahead in a form with a main text box, which takes several lines.
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && view.dialog !== null && hasMainText(view.dialog.form)) {
       event.preventDefault();
-      void dialogGo();
+      void listView.dialogGo();
       return;
     }
 
@@ -4141,13 +3648,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       draw();
       root.querySelector<HTMLElement>('.tab-more-button')?.focus();
       event.stopImmediatePropagation();
-    } else if (event.key === 'Escape' && view.rowMenu !== null) {
-      const opener = view.rowMenu;
-
-      view.rowMenu = null;
-      view.linkMenu = false;
-      draw();
-      listRowElement(opener)?.focus();
+    } else if (event.key === 'Escape' && listView.closeRowMenu()) {
       event.stopImmediatePropagation();
     } else if (event.key === 'Escape' && (view.picker || view.actions)) {
       const opener = view.picker ? 'button.picker' : 'button.actions';
@@ -4169,7 +3670,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       root.querySelector<HTMLElement>(changesClosed === 'options' ? '.tree-options-button' : changesClosed === 'more' ? '.changes-more' : '.changes-goto')?.focus();
       event.stopImmediatePropagation();
     } else if (event.key === 'Escape' && view.drawer !== null) {
-      closeDrawer();
+      listView.drawer.close();
       event.stopImmediatePropagation();
     } else if (event.key === 'Escape' && panelMaximized) {
       // A console typing into its session stops its keys first (console.ts), so its Escape stays the session's.
@@ -4414,44 +3915,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     draw();
   };
 
-  // ---- Row actions (architecture.md § Web page) ----
-  /** The list's row with this key, `item:<id>` or a pool ticket's `ticket:<id>`, or null. */
-  const rowByKey = (key: string): PageRow | null => state.groups.flatMap((group) => group.rows).find((one) => rowKey(one) === key) ?? null;
-  /** The server's request fields that name a row: a work item's ID, or a pool ticket's. */
-  const rowTarget = (row: PageRow): { workItemId: number } | { ticketId: number } => (row.workItemId !== null ? { workItemId: row.workItemId } : { ticketId: row.ticketId ?? -1 });
-  /** Opens a row's link in this computer's default browser, or shows why not. */
-  const openOnComputer = (row: PageRow, url: string): void =>
-    void callRoute(ROW_OPEN, { opId: newOp(), url, ...rowTarget(row) }).then((answer) => 'value' in answer || showError(String(answer.failed.body['error'] ?? `The link did not open (status ${answer.failed.status}).`)));
-  /** Places a dragged Ready for review row after `after`, or first (PRD R73); the server's list then shows the new order, or the list why not. */
-  const moveRow = async (workItemId: number, after: number | null): Promise<void> => {
-    const answer = await callRoute(ROW_MOVE, { opId: newOp(), workItemId, after });
-
-    if ('failed' in answer) {
-      showError(String(answer.failed.body['error'] ?? `The work item was not moved (status ${answer.failed.status}).`));
-    }
-  };
-  // Alt+Up and Alt+Down move the selected Ready for review row (PRD R73), with its Move up and Move down; not while typing.
-  document.addEventListener(
-    'keydown',
-    (event) => {
-      const up = event.key === 'ArrowUp';
-      const typing = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), .console') !== null;
-
-      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(up || event.key === 'ArrowDown') || typing || view.acting) {
-        return;
-      }
-
-      const selected = state.scope?.workItemId ?? null;
-      const row = state.groups.find((group) => group.key === 'review')?.rows.find((one) => one.workItemId !== null && one.workItemId === selected);
-      const action = row?.actions.find((one) => one.id === (up ? 'move-up' : 'move-down'));
-
-      if (row !== undefined && action !== undefined) {
-        event.preventDefault();
-        void runAction(rowKey(row), action, {});
-      }
-    },
-    { signal: listening.signal },
-  );
   /** Closes each question card's open menu but the one whose anchor is `keep`; true when one closed. */
   const closeCardMenus = (keep: Element | null): boolean => {
     let closed = false;
@@ -4465,167 +3928,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     return closed;
   };
-  /** Closes the header's actions menu and the list's row menu. */
-  const closeMenus = (): void => {
-    view.actions = false;
-    view.tabMenu = false;
-    view.rowMenu = null;
-    view.linkMenu = false;
-  };
-  /**
-   * Opens a web link in its work item's embedded tab when enabled. Modified clicks use the default browser locally or an outside tab remotely.
-   * Without embedding, ordinary clicks use the extension's tab group, then the installed app's default browser or a new tab.
-   */
-  const openLink = (key: string, which: string, external = false): void => {
-    const row = rowByKey(key);
-    const url = row === null ? null : rowLink(row, which);
-    const target = url === null ? null : tabUrl(url);
-
-    if (view.actions || view.rowMenu !== null) {
-      closeMenus();
-      draw();
-    }
-
-    if (row === null || url === null || target === null) {
-      return;
-    }
-
-    if (external) {
-      if (localPage()) {
-        openOnComputer(row, url);
-      } else openNewTab(target);
-      return;
-    }
-    links.openRowLink(key, row, target, () => {
-      if (standalone() && localPage()) {
-        openOnComputer(row, url);
-        return;
-      }
-
-      openNewTab(target);
-    });
-  };
-  /**
-   * A control of a row's menu, the header's for the open work item or a pool ticket's in the list: one with a form opens it, any other runs at
-   * once.
-   */
-  const chooseAction = (key: string, id: string): void => {
-    const row = rowByKey(key);
-    const action = row?.actions.find((one) => one.id === id);
-
-    closeMenus();
-
-    // A work item's controls run only on the open one, as the server checks.
-    if (row === null || action === undefined || view.acting || (row.workItemId !== null && row.workItemId !== selectedRow(state)?.workItemId)) {
-      draw();
-      return;
-    }
-
-    if (action.form === null) {
-      void runAction(key, action, {});
-      draw();
-      return;
-    }
-
-    view.dialog = formDialog(key, action, action.form, deps.now());
-    draw();
-
-    // A form starts in its main text box; a confirmation starts on Cancel, so Enter cancels it.
-    if (hasMainText(action.form)) {
-      dialogHost.querySelector<HTMLTextAreaElement>('.dialog-input')?.focus();
-    } else if (action.form.fields.length === 0) {
-      dialogHost.querySelector<HTMLElement>('.dialog-foot [data-action="dialog-cancel"]')?.focus();
-    }
-  };
-  /** A row's VS Code control on the selected work item: the server opens its window in VS Code, or says why not. */
-  const runCommand = async (): Promise<void> => {
-    const row = selectedRow(state);
-
-    closeMenus();
-
-    // The selected row is always a work item's.
-    if (row === null || row.workItemId === null || view.acting) {
-      draw();
-      return;
-    }
-
-    view.acting = true;
-    draw();
-
-    const answer = await callRoute(ROW_COMMAND, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), workItemId: row.workItemId });
-
-    view.acting = false;
-    showError('value' in answer ? null : String(answer.failed.body['error'] ?? `Open in VS Code did not work (status ${answer.failed.status}).`));
-    draw();
-  };
-  /**
-   * Runs a row's control, named by its ID: `row-action` on the selected work item, or `pool-action` on a pool ticket; the server checks again that
-   * its row still offers it.
-   */
-  const runAction = async (key: string, { id, label }: PageAction, extra: RowControl): Promise<void> => {
-    const row = rowByKey(key);
-
-    view.acting = true;
-    draw();
-
-    const answer =
-      row === null
-        ? { failed: { status: 409, body: { error: 'This work item is no longer in the list.' } } }
-        : row.workItemId !== null
-          ? await callRoute(ROW_ACTION, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), workItemId: row.workItemId, id, ...extra })
-          : await callRoute(POOL_ACTION, { opId: newOp(), ticketId: row.ticketId ?? -1, id, ...extra });
-
-    view.acting = false;
-    view.dialog = null;
-    showError('failed' in answer ? String(answer.failed.body['error'] ?? `${label.replace(/…$/, '')} did not work (status ${answer.failed.status}).`) : null);
-    draw();
-  };
-  const dialogGo = async (): Promise<void> => {
-    const dialog = view.dialog;
-
-    if (dialog === null || view.acting) {
-      return;
-    }
-
-    const sent = formReady(dialog) ? formSent(dialog) : null;
-
-    // A form not given yet goes back to its text; a missing or early date, to its box.
-    if (sent === null) {
-      dialogHost.querySelector<HTMLElement>(formReady(dialog) ? '.dialog-date' : '.dialog-input')?.focus();
-      return;
-    }
-
-    await runAction(dialog.row, dialog.action, sent);
-  };
-  // A form keeps what the operator entered in the view, so a redraw while it is open changes nothing of it, and enables its button without a
-  // redraw under the caret.
-  const keepDialog = (event: Event): void => {
-    const field = event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
-    const dialog = view.dialog;
-    const index = Number(field.dataset['field'] ?? NaN);
-
-    if (dialog === null || !(index in dialog.values)) {
-      return;
-    }
-
-    if (field.type === 'date') {
-      dialog.day = field.value;
-      // Picking a date chooses On.
-      dialog.values[index] = field.value === '' ? dialog.values[index]! : 'date';
-      draw();
-    } else {
-      dialog.values[index] = field.value;
-    }
-
-    const go = dialogHost.querySelector<HTMLButtonElement>('[data-action="dialog-go"]');
-
-    if (go !== null) {
-      go.disabled = view.acting || !formReady(dialog);
-    }
-  };
-
-  dialogHost.addEventListener('input', keepDialog);
-  dialogHost.addEventListener('change', keepDialog);
 
   /** Reads the page of items before the oldest the page holds; whether it added any. */
   const earlier = async (): Promise<boolean> => {
@@ -4919,7 +4221,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       dictation.abort();
       listening.abort();
-      dropDrawer();
+      listView.drawer.drop();
       dropFileIcons();
       header.close();
       toastBox.close();
@@ -4929,11 +4231,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 }
 
-/** Whether a history entry's state marks a phone's conversation (`CONVERSATION_ENTRY`). */
-/** A view's top bar alone in its box, so its sticky position has no room to move (page.css, mechanics.md M176). */
-function barFrame(bar: VNode): ComponentChild {
-  return h('div', { class: 'bar-frame' }, bar);
-}
 
 /** Whether enough of an element shows in its scrolling area to be seen: all of it, or 40 px of a taller one. */
 function inView(element: HTMLElement, area: HTMLElement): boolean {

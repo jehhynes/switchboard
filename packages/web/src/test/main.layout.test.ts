@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { timeline } from '../conversation/timelineModel.js';
 import { html } from './html.js';
-import { CHAT_MIN, DRAWER_HIDE_MS, DRAWER_REVEAL_MS, loadMermaid, SIDE_MAX, startPage, SWIPE_OPEN } from '../main.js';
+import { CHAT_MIN, loadMermaid, SIDE_MAX, startPage } from '../main.js';
+import { DRAWER_HIDE_MS, DRAWER_REVEAL_MS, SWIPE_OPEN } from '../list/drawer.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';

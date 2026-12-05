@@ -80,7 +80,7 @@ function Row({ row, selected, menu, menuPoint, pillsOpen, movable, drag, index, 
     index > 0 ? <span class="row-detail-separator" aria-hidden="true">·</span> : null,
     <span class={`row-detail${detail.tone === null ? '' : ` ${detail.tone}`}`} title={detail.title ?? undefined}>{detail.text}</span>,
   ]);
-  // A pool ticket has no conversation to open, so its click shows its ticket in the Browser pane, or without one opens its menu under it (main.ts).
+  // A pool ticket has no conversation to open, so its click shows its ticket in the Browser pane, or without one opens its menu under it (listFeature.ts).
   const click: Record<string, string> =
     row.workItemId === null
       ? { 'data-action': 'pool-menu', 'data-row': key, ...(selected ? { 'aria-current': 'true' } : {}) }
