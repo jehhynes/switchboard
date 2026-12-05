@@ -81,8 +81,7 @@ export interface SlashCommand {
 }
 
 /**
- * A prompt a session shows in its terminal and waits on, as the web page shows it (architecture.md § Web page): a permission prompt, an
- * AskUserQuestion form or a start prompt such as folder trust, read from the visible screen (mechanics M70, M102).
+ * A terminal prompt the provider's `TerminalPrompts` reads from its own screen for the page to display (architecture.md § Web page).
  */
 export interface ScreenPrompt {
   /** A hash of the prompt's lines, which a key names, so a key goes only to the prompt the operator saw. */
@@ -90,11 +89,11 @@ export interface ScreenPrompt {
   /** The prompt as the terminal draws it, from below the rule above it to the screen's last line, trailing blank lines left out. */
   lines: string[];
   /**
-   * Its options, each answered by its digit; "Type something", which needs typing, is left out. A start prompt's options are unnumbered, so
-   * their keys are their positions, answered by moving the cursor and Enter (`TerminalPrompts.keys`).
+   * Options and digit keys the provider reads from its screen. It can supply positional keys for unnumbered choices
+   * and omits options that require text entry.
    */
   options: Array<{ key: string; label: string; selected: boolean }>;
-  /** A question form's tab strip ("← ☐ Color ✔ Submit →") is shown, so → moves to the next question or to Submit. */
+  /** The provider read a tab strip on its screen where → moves to the next question or to Submit. */
   next: boolean;
 }
 
@@ -110,7 +109,7 @@ export interface PromptScreen {
   keyAt: number | null;
 }
 
-/** Reading and answering the prompts a provider's sessions show in their terminal; the server checks the page, holds the input and writes the keys. */
+/** The provider interprets its screen and maps prompt choices to terminal keys. The server checks the page, holds the input and writes the keys. */
 export interface TerminalPrompts {
   /** The session's screen as a prompt; null when the holder did not show it. */
   read(session: Session): Promise<PromptScreen | null>;

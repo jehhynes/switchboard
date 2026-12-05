@@ -659,6 +659,18 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(held.writes).toHaveLength(2);
   });
 
+  it('refuses to show or press a prompt when the session has no terminal prompt adapter', async () => {
+    const { service, openPage, scopes } = setup();
+    const page = openPage();
+
+    expect(service.select(page.key, { workItemId: 1 }).status).toBe(200);
+    const input = { pageKey: page.key, scopeGen: scopes.scope(page.key)!.scopeGen, sessionId: 's1' };
+    const refused = { status: 409, body: { error: "This session's prompts are not shown on the page." } };
+
+    expect(await promptVia(service, { ...input, opId: 'read' })).toEqual(refused);
+    expect(await promptKeyVia(service, { ...input, opId: 'press', launch: null, prompt: 'shown', key: '1' })).toEqual(refused);
+  });
+
   it('presses a prompt key through the holder only while its screen is the one checked, so output after the check refuses it', async () => {
     const { store, service, openPage, held } = setup();
     const page = openPage();

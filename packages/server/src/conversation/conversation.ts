@@ -1082,8 +1082,7 @@ export class ConversationService {
   }
 
   /**
-   * The prompt the page's session waits on in its terminal (architecture.md § Web page): the session, if it is the page's current Code Mode
-   * session waiting on a question, a permission prompt or a start prompt, and the prompt its screen shows with the screen's rows, or why not.
+   * Reads the current session's terminal prompt and screen rows through its adapter, or returns a refusal.
    */
   async #promptOf(pageKey: string, scopeGen: number, sessionId: string): Promise<{ refused: { status: 403 | 409; body: { error: string } } } | ({ session: Session; prompts: TerminalPrompts } & PromptScreen)> {
     const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
@@ -1096,7 +1095,7 @@ export class ConversationService {
     const prompts = session === null ? undefined : this.#adapter(session)?.prompts;
 
     if (session === null || prompts === undefined) {
-      return { refused: { status: 409, body: { error: 'Only a Code Mode session shows its prompts on the page.' } } };
+      return { refused: { status: 409, body: { error: "This session's prompts are not shown on the page." } } };
     }
 
     const view = sessionView(session, this.deps.providerView(session), true, this.deps.tracked(session));
@@ -1115,8 +1114,8 @@ export class ConversationService {
   }
 
   /**
-   * `prompt` (`PROMPT`): `{prompt}`, the permission prompt, question form or start prompt the page's current Code Mode
-   * session waits on as its screen shows it, or null when the screen shows none; refused as `history` is, and with 409 for a session not waiting on one.
+   * `prompt` (`PROMPT`): `{prompt}`, the current session's terminal prompt, or null when its screen shows none.
+   * Refuses as `history` does and returns 409 when the session cannot show a prompt on the page or is not waiting on one.
    */
   async prompt(pageKey: string, { scopeGen, sessionId }: SessionRead): Promise<ReplyTo<typeof PROMPT>> {
     const found = await this.#promptOf(pageKey, scopeGen, sessionId);
