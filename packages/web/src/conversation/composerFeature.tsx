@@ -1,13 +1,11 @@
 // The composer of the shown work item (architecture.md § Web page): what its box holds and what each of its controls does. Its parts keep their
-// own work: the kept drafts (drafts.ts), the sends (messageSends.ts), the attached files (attachments.tsx), dictation (dictation.ts), the context
-// meter's menu (contextMenu.ts) and New session in this work item…'s draft (newSessionDraft.ts).
+// own work: the kept drafts (drafts.ts), the sends (messageSends.ts), the attached files (attachments.tsx) and files dropped on the page
+// (fileDrop.ts), dictation (dictation.ts), the `@` and `/` list (composerList.ts), the context meter's menu (contextMenu.ts) and New session in this
+// work item…'s draft (newSessionDraft.ts).
 import { createRef } from 'preact';
 import type { ComponentProps } from 'preact';
 import type { MessageView } from '@switchboard/protocol';
-import { COMMANDS } from '@switchboard/protocol/sessionRoutes';
-import { PICKER_FILES } from '@switchboard/core/sessionInputRoutes';
 import type { Route as Declared } from '@switchboard/core/route';
-import { read } from '../connection/call.js';
 import type { Called } from '../connection/call.js';
 import type { Answer, RequestDeps } from '../connection/request.js';
 import { mount } from '../shell/island.js';
@@ -18,11 +16,13 @@ import { attachments } from './attachments.js';
 import type { Attached } from './attachments.js';
 import type { QuestionsChip } from './cardLinks.js';
 import { Composer, DraftNote, renderEndedNote } from './composer.js';
-import type { ComposerActions, ComposerMenu } from './composer.js';
-import { commandQuery, composerInput, mentionOf, mentionQuery, sentTexts } from './composerInput.js';
+import type { ComposerActions } from './composer.js';
+import { composerInput, mentionOf, sentTexts } from './composerInput.js';
+import { composerList } from './composerList.js';
 import { contextMenu } from './contextMenu.js';
 import { Dictation, speechRecognition } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
+import { fileDrop } from './fileDrop.js';
 import { messageSends } from './messageSends.js';
 import { newSessionDraft } from './newSessionDraft.js';
 
@@ -85,8 +85,6 @@ export function composerFeature(inputs: ComposerInputs) {
   let live = '';
   /** Whether a message is on its way: the box is read-only until the server answers, and taken, it empties. */
   let sending = false;
-  let menu: (ComposerMenu & { start?: number }) | null = null;
-  let active = 0;
   let sent = false;
   let sentTimer: ReturnType<typeof setTimeout> | undefined;
   const editing = composerInput();
@@ -125,6 +123,25 @@ export function composerFeature(inputs: ComposerInputs) {
   });
   /** Whether the session shown takes a message from the box; New session in this work item…'s draft has no session yet. */
   const talks = (): boolean => page().connected && page().session?.conversation === 'full' && !newSession.shown();
+  const list = composerList({
+    page,
+    selection: inputs.selection,
+    requests: inputs.requests,
+    callRoute: inputs.callRoute,
+    editing,
+    box,
+    text: () => text,
+    put: (chosen) => {
+      text = chosen;
+      draw();
+    },
+    chosen: () => {
+      draw();
+      keep();
+    },
+    drafting: () => newSession.shown(),
+    draw: () => draw(),
+  });
   const meter = contextMenu({ page, compactable: talks, callRoute: inputs.callRoute, newOp: inputs.newOp, shown: () => shown, refused: refuse, host: () => meterHost.current, draw: () => draw(), signal });
   // Dictation into the box with the browser's speech recognition; while it is on, the composer shows on every tab, so you see that it is on.
   const dictation = new Dictation(speechRecognition(window), {
@@ -152,7 +169,7 @@ export function composerFeature(inputs: ComposerInputs) {
       keepDictated(shown, true);
       // An open list was for the text before the words.
       editing.changed(text);
-      closeMenu();
+      list.close();
       keep();
       draw();
     },
@@ -167,11 +184,6 @@ export function composerFeature(inputs: ComposerInputs) {
     } else if (shown !== null && !sending) {
       keepDraft(shown, text);
     }
-  };
-  // Closing the list drops its request still on the way, so its answer does not open it again.
-  const closeMenu = (): void => {
-    editing.cancel();
-    menu = null;
   };
   /** Whether the composer takes files now: a conversation shown whose session can take a message. */
   const canAttach = (): boolean => {
@@ -209,7 +221,7 @@ export function composerFeature(inputs: ComposerInputs) {
         view={{
           chip: inputs.chip(),
           sent,
-          menu: menu === null ? null : { list: menu, active },
+          menu: list.shown(),
           files: shownFiles(),
           text,
           live,
@@ -247,68 +259,6 @@ export function composerFeature(inputs: ComposerInputs) {
         renderEndedNote(state.session, inputs.resuming(), state.scope?.earlier === true ? (state.scope.workItemId ?? null) : null)
       ),
     );
-  };
-  /** The `@` picker and the `/` list follow the text before the caret. */
-  const follow = async (): Promise<void> => {
-    const state = page();
-    const before = text.slice(0, box.current?.selectionStart ?? text.length);
-    const mention = mentionQuery(before);
-    const slash = commandQuery(before);
-    const ask = editing.ask();
-    const scopeGen = state.scope?.scopeGen;
-    // A later choice of a work item or session leaves the answer for the earlier one.
-    const picked = inputs.selection.choice();
-    const current = (): boolean => editing.current(ask) && scopeGen === page().scope?.scopeGen && inputs.selection.latest(picked);
-
-    if (mention !== null && state.key !== null) {
-      const answer = await read(inputs.requests, PICKER_FILES, state.key, { q: mention.query });
-
-      if (current()) {
-        menu = { kind: 'files', start: mention.start, items: 'value' in answer ? answer.value.files : [] };
-        active = 0;
-        draw();
-      }
-    } else if (slash !== null && state.session !== null && !newSession.shown()) {
-      const answer = await inputs.callRoute(COMMANDS, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: state.session.id });
-      const commands = ('value' in answer ? answer.value.commands : []).filter((one) => one.name.toLowerCase().includes(slash.toLowerCase()));
-
-      if (current()) {
-        menu = { kind: 'commands', items: commands.sort((a, b) => Number(!a.name.toLowerCase().startsWith(slash.toLowerCase())) - Number(!b.name.toLowerCase().startsWith(slash.toLowerCase()))) };
-        active = 0;
-        draw();
-      }
-    } else {
-      closeMenu();
-      draw();
-    }
-  };
-  /** Puts the list's option in the box: a file's mention in place of the `@` query, or a slash command chosen as the box's text. */
-  const choose = (index: number): void => {
-    const open = menu;
-    const element = box.current!;
-
-    if (open === null || open.items[index] === undefined) {
-      return;
-    }
-
-    if (open.kind === 'files') {
-      const mention = mentionOf(open.items[index].path);
-
-      if (mention !== null) {
-        element.setRangeText(`${mention} `, open.start!, element.selectionEnd, 'end');
-        text = element.value;
-        editing.changed(text);
-      }
-    } else {
-      text = editing.choose(open.items[index].name);
-      draw();
-      element.setSelectionRange(text.length, text.length);
-    }
-
-    closeMenu();
-    element.focus();
-    draw();
-    keep();
   };
   /** Attaches files picked, pasted or dropped to the shown work item. */
   const attach = (picked: readonly File[]): void => {
@@ -363,7 +313,7 @@ export function composerFeature(inputs: ComposerInputs) {
 
       text = below(text);
       editing.changed(text);
-      closeMenu();
+      list.close();
       showError(error);
       keep();
       draw();
@@ -407,7 +357,7 @@ export function composerFeature(inputs: ComposerInputs) {
     dictation.abort();
     sending = true;
     // A list open or asked for belongs to the text being sent.
-    closeMenu();
+    list.close();
     draw();
 
     // A draft with dictated words goes as dictated (architecture.md § Dictation).
@@ -474,7 +424,7 @@ export function composerFeature(inputs: ComposerInputs) {
       editing.changed(text);
       draw();
       keep();
-      void follow();
+      void list.follow();
 
       // A box emptied holds no dictated words any more.
       if (text === '' && shown !== null) {
@@ -487,35 +437,7 @@ export function composerFeature(inputs: ComposerInputs) {
         return;
       }
 
-      if (menu !== null && menu.items.length > 0 && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-        active = (active + (event.key === 'ArrowDown' ? 1 : menu.items.length - 1)) % menu.items.length;
-        draw();
-        event.preventDefault();
-        return;
-      }
-
-      // Only a bare Enter or Tab picks: Shift+Enter adds a line and Shift+Tab moves the focus, and with Ctrl, Alt or Meta the key does nothing,
-      // so a half-typed query is never sent.
-      if (menu !== null && (event.key === 'Enter' || event.key === 'Tab') && menu.items.length > 0 && !event.shiftKey) {
-        if (!event.ctrlKey && !event.altKey && !event.metaKey) {
-          choose(active);
-        }
-
-        event.preventDefault();
-        return;
-      }
-
-      // An Escape the box uses is marked used, so the page's own Escape does not also close the drawer or the maximized column.
-      if (event.key === 'Escape') {
-        // Escape also drops a list asked for but not shown yet.
-        editing.cancel();
-
-        if (menu !== null) {
-          closeMenu();
-          draw();
-          event.preventDefault();
-        }
-
+      if (list.key(event)) {
         return;
       }
 
@@ -551,7 +473,7 @@ export function composerFeature(inputs: ComposerInputs) {
       event.preventDefault();
       attach(pasted);
     },
-    choose,
+    choose: (index) => list.choose(index),
     send: () => void submit(),
     pick: (picker) => {
       if (canAttach()) {
@@ -575,51 +497,24 @@ export function composerFeature(inputs: ComposerInputs) {
         draw();
         box.current.focus();
         box.current.setSelectionRange(1, 1);
-        void follow();
+        void list.follow();
       }
     },
   };
 
-  // Files dragged onto the page from the computer are attached; a drop the composer cannot take is still kept from opening the file in the tab.
-  const carriesFiles = (event: DragEvent): boolean => [...(event.dataTransfer?.types ?? [])].includes('Files');
-
-  document.addEventListener(
-    'dragover',
-    (event) => {
-      if (!carriesFiles(event)) {
-        return;
-      }
-
-      event.preventDefault();
-      host.classList.toggle('drop-target', canAttach());
-
-      if (event.dataTransfer !== null) {
-        event.dataTransfer.dropEffect = canAttach() ? 'copy' : 'none';
-      }
-    },
-    { signal },
-  );
-  document.addEventListener('dragleave', (event) => event.relatedTarget === null && host.classList.remove('drop-target'), { signal });
-  document.addEventListener(
-    'drop',
-    (event) => {
-      host.classList.remove('drop-target');
-
-      if (!carriesFiles(event)) {
-        return;
-      }
-
-      event.preventDefault();
-
-      // Files dropped on another tab, where the tabs fold and the composer hides, show the Chat tab, so their chips show.
+  fileDrop({
+    host,
+    canAttach,
+    // Files dropped on another tab, where the tabs fold and the composer hides, show the Chat tab, so their chips show.
+    dropped: (picked) => {
       if (inputs.offConversation() && canAttach()) {
         inputs.showHome();
       }
 
-      attach([...(event.dataTransfer?.files ?? [])]);
+      attach(picked);
     },
-    { signal },
-  );
+    signal,
+  });
   // The keyboard opening or the phone turning changes the box's tallest.
   (typeof visualViewport === 'object' && visualViewport !== null ? visualViewport : window).addEventListener('resize', () => draw(), { signal });
   // Dictation stops when the page is hidden, as when you switch apps.
@@ -629,13 +524,7 @@ export function composerFeature(inputs: ComposerInputs) {
   window.addEventListener(
     'blur',
     () => {
-      editing.cancel();
-
-      if (menu !== null) {
-        closeMenu();
-        draw();
-      }
-
+      list.dismiss();
       meter.close();
     },
     { signal },
@@ -658,7 +547,7 @@ export function composerFeature(inputs: ComposerInputs) {
         text = restored ?? (id === null ? '' : draftOf(id));
         editing.reset();
         showError(id === null ? null : (errors.get(id) ?? null));
-        closeMenu();
+        list.close();
         meter.reset();
 
         if (id !== null) {
@@ -712,7 +601,7 @@ export function composerFeature(inputs: ComposerInputs) {
       newSession.start(workItemId);
       inputs.chooseHome();
       editing.reset();
-      closeMenu();
+      list.close();
       showError(null);
       inputs.draw();
       box.current?.focus();
@@ -720,7 +609,7 @@ export function composerFeature(inputs: ComposerInputs) {
     /** The page chose another work item or session: New session in this work item…'s draft goes unsent, and the list closes. */
     leave(): void {
       newSession.leave();
-      closeMenu();
+      list.close();
       draw();
     },
     close(): void {
