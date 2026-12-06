@@ -1074,6 +1074,20 @@
         "dim": false,
         "actions": [
           {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 133?",
+              "action": "Stop session"
+            }
+          },
+          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
