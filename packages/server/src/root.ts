@@ -141,6 +141,8 @@ export interface Services {
   holder: HolderLink;
   /** Each session's lane of starts, resumes, stops and releases. */
   lanes: SessionLanes;
+  /** Resumes stored sessions through their providers, for a message or the page's Resume. */
+  resumes: ReturnType<typeof sessionResumes>;
   /** Startup reconciliation (PRD R43). */
   startup(): Promise<void>;
   /** Starts the timers and the sources' polls, once the startup's recovery is done. */
@@ -202,6 +204,7 @@ export function composeServices(parts: ServiceParts): Services {
       declaration,
     ),
   );
+  const checkFolder = parts.checkFolder ?? folderRefusal;
   const held = new HeldSessions({
     holder,
     switchboardFolder,
@@ -209,6 +212,7 @@ export function composeServices(parts: ServiceParts): Services {
     store,
     lanes,
     ops: (session) => sessionOpsOf(providers, session),
+    checkFolder,
     holds: (session) => sessionViewOf(providers.all(), session).held,
     stop: (session) => flow.send({ type: 'stop', workItemId: session.workItemId, sessionId: session.id }).refused,
     readRoster: (): Promise<void> => roster.read(),
@@ -220,7 +224,7 @@ export function composeServices(parts: ServiceParts): Services {
   });
   const minute = new MinuteTimer({ send, providers, limits: { run: () => limits.run() }, track });
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, log });
-  const starts = new SessionStarts({ providers, sessions: store.sessions, work: store.work, lanes, send, stopped, changed, log, checkFolder: parts.checkFolder ?? ((path) => folderRefusal(path)) });
+  const starts = new SessionStarts({ providers, sessions: store.sessions, work: store.work, lanes, send, stopped, changed, log, checkFolder });
   const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, providers, sources, starts, git: parts.git, nodePath, switchboardFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, sleep: parts.sleep, log });
   const roster = new Roster({ sessions: store.sessions, work: store.work, providers, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
   const flow: FlowRunner = new FlowRunner({
@@ -274,6 +278,7 @@ export function composeServices(parts: ServiceParts): Services {
     minute,
     holder,
     lanes,
+    resumes: sessionResumes(providers, store.sessions, checkFolder),
     startup: () => recoverOnStartup({ hooks, work: store.work, starts, send, roster, reports }),
     start: () => {
       run.start();
@@ -436,7 +441,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     log,
   });
   const titles = conversationTitles(store.work, (event) => flow.send(event));
-  const resumes = sessionResumes(registered, store.sessions);
   const input = { reserve: (sessionId: string, start: string | null, kind: 'send' | 'answer') => held.reserve(sessionId, start, kind), write: (session: string, data: string, ifRev?: number) => held.write(session, data, false, ifRev), cannotType: () => held.cannotType() };
   const views = () => builder.views();
   const viewSettings = () => ({ foldReplyDetails: settings().web.foldReplyDetails, messageTimes: settings().web.messageTimes, iframeBrowser: settings().web.iframeBrowser });
@@ -466,14 +470,14 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     tracked: (session) => followsTurns(registered, session),
     now,
     newId: randomUUID,
-    resume: resumes.message,
+    resume: services.resumes.message,
     newItemSession: (workItemId, prompt, provider, made) => flow.startItemSession(workItemId, prompt, provider, made),
     actor: (key) => scopes.signInOf(key),
     providers: () => registered.all().map(([id, { label, limitContinues }]) => ({ id, label, limitContinues })),
     providerView: (session) => sessionViewOf(registered.all(), session),
     pageList: () => pageList(views().model, views().snapshot, (item) => conversation.waitingQuestions(item)),
     pageHeader: () => pageHeader(views().model, notices.header(views().model.notices)),
-    resumeSession: resumes.page,
+    resumeSession: services.resumes.page,
     // A dismissal can leave a session waiting on questions with none open (PRD R103).
     questionsSettled: (sessionId) => flow.questionsSettled(sessionId),
     pageFocused: (key, focused, notify) => pageTargets.pageFocus(key, focused, notify),

@@ -8,6 +8,7 @@ import type { Reservation } from '@switchboard/conversation';
 import { findHeld, heldFromHolder, isClientTerminal, ownerOf } from './held.js';
 import type { HeldSession, HolderRestartState, HolderState } from './held.js';
 import { olderHolder } from './holderCli.js';
+import { resumeOf } from './sessionOps.js';
 import type { HolderLink } from './holder.js';
 import type { Track } from '../activity.js';
 import { ENDING, ENDS } from './lanes.js';
@@ -45,6 +46,8 @@ export interface HeldSessionsDeps {
   lanes: Pick<SessionLanes, 'run' | 'pending' | 'settled' | 'resuming' | 'enter'>;
   /** The operations the session's provider can run on it now. */
   ops(session: Session): SessionOps;
+  /** Why a session cannot resume in its folder (`folderRefusal`); null when it can. */
+  checkFolder(path: string): string | null;
   /** Whether Switchboard holds the session, so it types into it (`ProviderSessionView.held`). */
   holds(session: Session): boolean;
   /** Stops an active session through the flow, as Stop does; why not, or null. */
@@ -203,8 +206,8 @@ export class HeldSessions {
     // Each stopped session is resumed even when the restart failed, into whichever holder runs.
     for (const [session, key] of keys) {
       const stored = store.sessions.session(session);
-      const ops = stored === null ? null : this.deps.ops(stored);
-      const refused = ops?.resume === undefined ? `No held session ${session}.` : await ops.resume().catch((failure: Error) => failure.message);
+      const resumed = stored === null ? undefined : resumeOf(this.deps.ops(stored), stored, this.deps.checkFolder);
+      const refused = resumed === undefined ? `No held session ${session}.` : await resumed.catch((failure: Error) => failure.message);
 
       if (refused !== null) {
         this.deps.log(`holder restart: session ${session} did not resume: ${refused}`, 'warn');

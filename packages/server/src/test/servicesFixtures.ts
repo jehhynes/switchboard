@@ -561,7 +561,7 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
 
 /** The page's Resume of the session, through its provider (PRD R95, R107); null for one its provider cannot resume. */
 export function resume(context: { services: Services; store: Store }, sessionId: string): Promise<string | null> | null {
-  return sessionOpsOf(context.services.providers, context.store.sessions.session(sessionId)!).resume?.() ?? null;
+  return sessionOpsOf(context.services.providers, context.store.sessions.session(sessionId)!).resume === undefined ? null : context.services.resumes.page(sessionId);
 }
 
 /** A client outside Switchboard resumed the session with this native ID, as a Codex resume hook reports (PRD R107). */

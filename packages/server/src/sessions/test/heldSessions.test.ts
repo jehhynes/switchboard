@@ -117,6 +117,7 @@ function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
     lanes,
     // A session's Console shows its own process unless the test gives its provider's operations.
     ops: (one) => ops.get(one.id) ?? { terminal: () => ({ kind: 'session', id: one.id }) },
+    checkFolder: () => null,
     holds: () => true,
     stop: (one) => {
       flowStops.push(one.id);
@@ -303,6 +304,21 @@ describe('held sessions (PRD R94)', () => {
       expect(h.resumed).toEqual(['s1', 's2']);
       expect(h.held.state()?.restart).toEqual({ state: 'done', at: T0, resumed: 1, failed: [{ session: 's2', key: 'adhoc 2', error: 'Claude Code did not start.' }], error: null });
       expect(h.logs).toContain('holder restart: session s2 did not resume: Claude Code did not start.');
+    });
+
+    it('reports a session whose folder is gone as not resumed, without asking its provider to resume it', async () => {
+      const h = older();
+
+      h.entries.push(entry('s1'), entry('s2'));
+      h.deps.checkFolder = (path) => (path === 'D:/gone' ? `The folder ${path} does not exist.` : null);
+      h.stored.set('s2', { ...h.stored.get('s2')!, cwd: 'D:/gone' });
+      h.link.restart = async () => ({ holder: h.link.connected! });
+
+      expect(h.held.restart()).toBeNull();
+      await Promise.all(h.tracked.map((one) => one.done));
+
+      expect(h.resumed).toEqual(['s1']);
+      expect(h.held.state()?.restart).toMatchObject({ state: 'done', resumed: 1, failed: [{ session: 's2', key: 'adhoc 2', error: 'The folder D:/gone does not exist.' }] });
     });
 
     it('ends with a roster read a session whose process exited before its stop, before it resumes the sessions', async () => {
