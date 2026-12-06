@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FRAME_HOLES_MAX, framePlacement, frameUrl, hostMessage } from '../embedding.js';
 
-const placement = { type: 'switchboard-iframe', url: 'https://github.com/o/r', left: 100, top: 50, width: 600, height: 400 };
+const placement = { type: 'switchboard-iframe', url: 'https://github.com/o/r', left: 100, top: 50, width: 600, height: 400, holes: [], dim: 0, modal: false };
 
 describe('embedding frame URLs', () => {
   it('takes bounded web URLs without credentials, and refuses the extension port and the Switchboard page under either loopback name', () => {
@@ -39,11 +39,14 @@ describe('embedding frame placement', () => {
       expect(framePlacement(data, 900, 700)).toBeNull();
     expect(framePlacement({ ...placement, url: 'http://localhost:4000/x' }, 900, 700, 'http://127.0.0.1:4000')).toBeNull();
   });
-  it("accepts the page's bounded holes, darkening and modal flag, and refuses a malformed one", () => {
+  it("accepts the page's bounded holes, darkening and modal flag, and refuses a missing or malformed one", () => {
     const holes = [{ left: 400, top: 40, width: 200, height: 100, radius: 6 }];
     expect(framePlacement({ ...placement, holes, dim: 0.45, modal: true }, 900, 700)).toMatchObject({ holes, dim: 0.45, modal: true });
     expect(framePlacement({ ...placement, holes: Array.from({ length: FRAME_HOLES_MAX }, () => holes[0]) }, 900, 700)?.holes).toHaveLength(FRAME_HOLES_MAX);
     for (const extra of [
+      { holes: undefined },
+      { dim: undefined },
+      { modal: undefined },
       { holes: Array.from({ length: FRAME_HOLES_MAX + 1 }, () => holes[0]) },
       { holes: 'all' },
       { holes: [null] },
@@ -65,7 +68,6 @@ describe('embedding frame placement', () => {
 describe('embedding host messages', () => {
   const server = 'http://localhost:4000/page/';
   it('reads each message the host sends', () => {
-    expect(hostMessage({ type: 'switchboard-iframe-holes' }, server)).toEqual({ type: 'switchboard-iframe-holes' });
     expect(hostMessage({ type: 'switchboard-iframe-resume' }, server)).toEqual({ type: 'switchboard-iframe-resume' });
     expect(hostMessage({ type: 'switchboard-iframe-focus', focused: false }, server)).toEqual({ type: 'switchboard-iframe-focus', focused: false });
     expect(hostMessage({ type: 'switchboard-iframe-select', workItemId: 3, url: null }, server)).toEqual({ type: 'switchboard-iframe-select', workItemId: 3, url: null });
@@ -74,7 +76,7 @@ describe('embedding host messages', () => {
   it('refuses a malformed message, and a selected link a frame may not load', () => {
     for (const data of [
       null,
-      'switchboard-iframe-holes',
+      { type: 'switchboard-iframe-holes' },
       { type: 'switchboard-iframe' },
       { type: 'switchboard-iframe-focus' },
       { type: 'switchboard-iframe-focus', focused: 'yes' },

@@ -51,7 +51,7 @@ async function check(context) {
   assert.deepEqual(await message(child, { type: 'iframe-enable', urls: [website] }), { ok: true });
   const report = (seq, visible) => child.evaluate((data) => parent.postMessage(data, '*'), {
     type: 'switchboard-iframe', item: 1, tabs: [website], epoch: 'check', seq,
-    ...(visible ? { url: website, left: 0, top: 0, width: 250, height: 100 } : {}),
+    ...(visible ? { url: website, left: 0, top: 0, width: 250, height: 100, holes: [], dim: 0, modal: false } : {}),
   });
   await report(1, true);
   const draft = host.frameLocator('.browser').getByLabel('Draft');

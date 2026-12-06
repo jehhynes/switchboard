@@ -213,28 +213,18 @@ export class IframeBrowser {
   #reloadPage = false;
   #launchError: string | null = null;
   readonly #hosted = window.parent !== window;
-  #holes = false;
   constructor(private readonly deps: IframeBrowserDeps) {}
   get ready(): boolean {
     return this.#ready;
   }
-  /** Whether a link opens in its tab: the extension answered and, in its host, the host cuts holes, so the website can show. */
-  get available(): boolean { return this.#available && (!this.#hosted || this.#holes); }
+  /** Whether a link opens in its tab: the extension answered. */
+  get available(): boolean { return this.#available; }
   /** Whether the extension's host shows this page, so a link tab shows its website; the ordinary page only launches that host (`open`). */
   get hosted(): boolean { return this.#hosted; }
   /** The work item the host is told the tabs are of; null for a pool ticket's, which the host takes as tabs of no work item. */
   #hostItem(): number | null { return this.#item !== null && this.#item > 0 ? this.#item : null; }
   get tabs(): FrameLink[] { return this.#links.filter((link) => !this.#closed.has(link.url)); }
   get selected(): string { return this.#url; }
-  /**
-   * The host said it cuts the page's layers out of the website frame, as it answers each placement; true the first time. Until then the pane
-   * shows no website, because an older host draws it over the page's menus and dialogs.
-   */
-  holesAnswered(): boolean {
-    if (this.#holes) return false;
-    this.#holes = true;
-    return true;
-  }
   follow(row: PageRow | null, review = false): void {
     const item = frameItem(row);
     if (item !== this.#item) {
@@ -297,7 +287,7 @@ export class IframeBrowser {
     this.#closed.add(url);
     if (url === this.#url) this.#url = this.tabs[0]?.url ?? '';
     this.#sync();
-    this.place(false);
+    this.place(null);
     this.deps.changed();
   }
   configure(enabled: boolean): void {
@@ -373,12 +363,12 @@ export class IframeBrowser {
     return true;
   }
   draw(host: HTMLElement, row: PageRow | null, review: boolean): void {
-    // Without the extension, or under an older host, the tab still selects, and its pane offers its link in a browser tab and the extension's download.
-    if (!this.#ready || (this.#hosted && !this.#holes)) {
+    // Without the extension the tab still selects, and its pane offers its link in a browser tab and the extension's download.
+    if (!this.#ready) {
       host.replaceChildren();
       const note = document.createElement('p');
       note.className = 'empty';
-      note.textContent = this.#ready ? 'Update the Switchboard browser extension to show websites here.' : this.#note;
+      note.textContent = this.#note;
       const button = (label: string, action: () => void): HTMLButtonElement => {
         const one = document.createElement('button');
         one.type = 'button';
@@ -434,13 +424,15 @@ export class IframeBrowser {
   slotRect(): DOMRect | null {
     return this.#slot?.isConnected === true ? this.#slot.getBoundingClientRect() : null;
   }
-  /** The extension owns a sibling frame so websites have an extension top-level page for its cookie exemptions. */
-  place(visible: boolean, cover?: FrameCover): void {
+  /**
+   * Reports the tabs to the extension's host, which owns a sibling frame so websites have an extension top-level page for its cookie exemptions.
+   * With `cover`, the layers over the slot, the selected tab shows there; null shows none.
+   */
+  place(cover: FrameCover | null): void {
     if (!this.#hosted) return;
-    const rect = visible && this.#ready && this.#slot?.isConnected === true && cover?.hide !== true ? this.#slot.getBoundingClientRect() : null;
-    const layers = cover === undefined ? {} : { holes: cover.holes, dim: cover.dim, modal: cover.modal };
+    const rect = cover !== null && !cover.hide && this.#ready && this.#slot?.isConnected === true ? this.#slot.getBoundingClientRect() : null;
     const tabs: FrameReport = { type: 'switchboard-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#hostItem(), tabs: this.tabs.map((link) => link.url) };
-    postToHost(rect === null ? tabs : { ...tabs, url: this.#url, left: rect.left, top: rect.top, width: rect.width, height: rect.height, ...layers });
+    postToHost(rect === null || cover === null ? tabs : { ...tabs, url: this.#url, left: rect.left, top: rect.top, width: rect.width, height: rect.height, holes: cover.holes, dim: cover.dim, modal: cover.modal });
   }
   dispose(): void {
     this.configure(false);

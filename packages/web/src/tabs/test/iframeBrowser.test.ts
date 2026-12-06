@@ -3,6 +3,9 @@ import { IframeBrowser, canInstallExtension, colorAlpha, frameCover, frameLink, 
 import { FRAME_HOLES_MAX } from '@switchboard/core/embedding';
 import type { PageRow } from '@switchboard/protocol';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+
+/** Nothing of the page over the frame's slot. */
+const NO_COVER = { holes: [], dim: 0, modal: false, hide: false };
 const row = (id = 1): PageRow => ({ workItemId: id, ticket: `gh ${id}`, sourceKind: 'github', url: `https://github.com/o/r/issues/${id}`, links: [{ label: 'PR', url: 'https://github.com/o/r/pull/3', kind: 'pr' }, { label: 'Duplicate', url: `https://github.com/o/r/issues/${id}` }, { label: 'Other', url: 'https://example.com/' }] }) as PageRow;
 async function rig(answer: unknown = { ok: true }) {
   const send = vi.fn(async (_message: Record<string, unknown>) => answer);
@@ -101,7 +104,7 @@ describe('embedded browser tabs', () => {
     const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
     try {
       const r = await rig();
-      r.browser.follow(row()); await Promise.resolve(); await Promise.resolve(); r.browser.holesAnswered();
+      r.browser.follow(row()); await Promise.resolve(); await Promise.resolve();
       expect(r.browser.ready).toBe(true);
       let resolve!: (value: unknown) => void;
       r.send.mockImplementation(async () => new Promise((done) => { resolve = done; }));
@@ -110,7 +113,7 @@ describe('embedded browser tabs', () => {
       expect(r.browser.ready).toBe(false);
       expect(r.browser.available).toBe(true);
       expect(r.browser.open(next.links[0]!.url, 2)).toBe(true);
-      r.browser.place(true);
+      r.browser.place(NO_COVER);
       expect(postMessage.mock.lastCall?.[0]).not.toHaveProperty('url');
       expect(r.send.mock.lastCall?.[0]).toEqual({ type: 'iframe-enable', urls: [next.url, next.links[0]!.url] });
       resolve({ ok: true }); await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
@@ -126,15 +129,15 @@ describe('embedded browser tabs', () => {
     const postMessage = vi.fn();
     const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
     try {
-      const r = await rig(); r.browser.follow(row()); await r.browser.renew(); await Promise.resolve(); await Promise.resolve(); r.browser.holesAnswered(); r.browser.draw(r.host, row(), false);
+      const r = await rig(); r.browser.follow(row()); await r.browser.renew(); await Promise.resolve(); await Promise.resolve(); r.browser.draw(r.host, row(), false);
       expect(r.host.querySelector('.iframe-toolbar')).toBeNull();
       expect(r.host.querySelector('.iframe-warning')).toBeNull();
       expect(r.host.querySelector('.iframe-browser.hosted')?.children).toHaveLength(1);
       const slot = r.host.querySelector<HTMLElement>('.iframe-slot')!;
       vi.spyOn(slot, 'getBoundingClientRect').mockReturnValue({ left: 100, top: 80, width: 600, height: 400 } as DOMRect);
-      r.browser.place(true);
+      r.browser.place(NO_COVER);
       expect(postMessage.mock.lastCall?.[0]).toMatchObject({ item: 1, url: row().url, tabs: [row().url, row().links[0]!.url, row().links[2]!.url], width: 600 });
-      r.send.mockResolvedValue(null); await r.browser.renew(); r.browser.place(true);
+      r.send.mockResolvedValue(null); await r.browser.renew(); r.browser.place(NO_COVER);
       expect(postMessage.mock.lastCall?.[0]).toMatchObject({ item: 1, tabs: [row().url, row().links[0]!.url, row().links[2]!.url] });
       expect(postMessage.mock.lastCall?.[0]).not.toHaveProperty('url');
       r.browser.configure(false);
@@ -206,33 +209,25 @@ describe('frame cover', () => {
     expect(frameCover(slot, many, [])).toMatchObject({ hide: true });
     document.body.replaceChildren();
   });
-  it("sends the cover with the frame's place, and no place when the cover hides it", async () => {
+  it("sends the cover with the frame's place, and no place without a cover or when the cover hides it", async () => {
     const postMessage = vi.fn();
     const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
     try {
       const r = await rig(); r.browser.follow(row()); await r.browser.renew(); await Promise.resolve(); await Promise.resolve(); r.browser.draw(r.host, row(), false);
-      // Until the host says it cuts holes, as an older host never does, links do not open in their tabs, and the pane shows no website and asks
-      // for the extension's update.
-      expect(r.browser.ready).toBe(true);
-      expect(r.browser.available).toBe(false);
-      expect(r.browser.open(row().url)).toBe(false);
-      expect(r.host.querySelector('.iframe-slot')).toBeNull();
-      expect(r.host.querySelector('.empty')?.textContent).toMatch(/update/i);
-      expect([...r.host.querySelectorAll('button')].map((button) => button.textContent)).toContain('Get the browser extension');
-      r.browser.place(true);
-      expect(postMessage.mock.lastCall?.[0]).not.toHaveProperty('url');
-      expect(r.browser.holesAnswered()).toBe(true);
-      expect(r.browser.holesAnswered()).toBe(false);
+      // Once the extension answers, links open in their tabs and the pane holds the website's slot.
       expect(r.browser.available).toBe(true);
+      expect(r.browser.open(row().url)).toBe(true);
       r.browser.draw(r.host, row(), false);
+      expect(r.host.querySelector('.iframe-slot')).not.toBeNull();
       vi.spyOn(r.host.querySelector<HTMLElement>('.iframe-slot')!, 'getBoundingClientRect').mockReturnValue(slot);
       const holes = [{ left: 1400, top: 100, width: 480, height: 400, radius: 6 }];
-      r.browser.place(true, { holes, dim: 0.4, modal: true, hide: false });
+      r.browser.place({ holes, dim: 0.4, modal: true, hide: false });
       expect(postMessage.mock.lastCall?.[0]).toMatchObject({ url: row().url, left: 1000, holes, dim: 0.4, modal: true });
-      r.browser.place(true, { holes, dim: 1, modal: true, hide: true });
+      r.browser.place({ holes, dim: 1, modal: true, hide: true });
       expect(postMessage.mock.lastCall?.[0]).not.toHaveProperty('url');
       expect(postMessage.mock.lastCall?.[0]).not.toHaveProperty('holes');
-      r.browser.place(true);
+      r.browser.place(null);
+      expect(postMessage.mock.lastCall?.[0]).not.toHaveProperty('url');
       expect(postMessage.mock.lastCall?.[0]).not.toHaveProperty('holes');
       r.browser.dispose(); r.host.remove();
     } finally { parent.mockRestore(); }

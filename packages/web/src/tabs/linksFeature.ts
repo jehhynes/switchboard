@@ -353,9 +353,9 @@ export function linksFeature(inputs: LinksInputs): Links {
 
   // The sibling frame draws over the page, so the host cuts each of the page's floating layers (layers.ts) that overlaps the frame out of it:
   // the layer shows and takes the pointer, and a modal backdrop darkens the frame and takes the pointer.
-  const frameLayers = (): FrameCover | undefined => {
+  const frameLayers = (): FrameCover | null => {
     const slot = iframe.slotRect();
-    if (slot === null) return undefined;
+    if (slot === null) return null;
     return frameCover(slot, layers.floating(), layers.backdrops(), layers.modal());
   };
   /** Tells the extension's host where the website frame shows, if it shows, and what of the page covers it. */
@@ -364,7 +364,7 @@ export function linksFeature(inputs: LinksInputs): Links {
     inputs.flush();
     // With no Browser tab no frame shows, so the layers over one are not looked for: reportFrames runs at every draw.
     const shown = browserTab();
-    iframe.place(shown && inputs.connected() && !inputs.opening() && (poolRow() !== null || (showBrowser() && inputs.shown() === kind)) && !inputs.listing(), shown ? frameLayers() : undefined);
+    iframe.place(shown && inputs.connected() && !inputs.opening() && (poolRow() !== null || (showBrowser() && inputs.shown() === kind)) && !inputs.listing() ? frameLayers() : null);
   };
 
   const iframeRenew = setInterval(() => void iframe.renew(), IFRAME_RENEW_MS);
@@ -377,7 +377,6 @@ export function linksFeature(inputs: LinksInputs): Links {
     if (window.parent === window || event.source !== window.parent || event.origin !== `chrome-extension://${IFRAME_EXTENSION_ID}`) return;
     const message = hostMessage(event.data, location.href);
     if (message?.type === 'switchboard-iframe-resume') resumeIframe();
-    if (message?.type === 'switchboard-iframe-holes' && iframe.holesAnswered()) inputs.draw();
     if (message?.type === 'switchboard-iframe-focus') inputs.hostFocus(message.focused);
     if (message?.type === 'switchboard-iframe-select') {
       host.wait(message.workItemId, message.url);

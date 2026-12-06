@@ -23,7 +23,6 @@ const controller = new IframeHostController({
   leave: () => void hostAccess?.leave(),
   show: (view) => frames.show(view),
   reconcile: (workItemId, urls) => frames.reconcile(workItemId, urls),
-  ack: () => post({ type: 'switchboard-iframe-holes' }),
 });
 let appLoaded = false;
 function selectFromHash(): void {

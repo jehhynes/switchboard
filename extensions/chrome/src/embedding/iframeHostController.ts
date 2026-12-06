@@ -10,8 +10,6 @@ export interface HostControllerDeps {
   reconcile(workItemId: number | null, urls: string[]): void;
   leave(): void;
   viewport(): { width: number; height: number };
-  /** Tells the page this host cuts holes for its layers, which the page waits for before it shows a website. */
-  ack(): void;
 }
 /** Only the authenticated Switchboard child can control the sibling frame. */
 export class IframeHostController {
@@ -64,7 +62,6 @@ export class IframeHostController {
     this.#reported = this.deps.now();
     if (typeof data['title'] === 'string' && data['title'].length <= FRAME_TITLE_MAX) this.deps.title(data['title']);
     this.deps.show(placement);
-    this.deps.ack();
     return true;
   }
   tick(): void {

@@ -967,26 +967,6 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("opens a pool ticket's menu when its row is clicked in a host that has not said it cuts holes", async () => {
-    const postMessage = vi.fn();
-    vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
-    onTestFinished(() => { vi.restoreAllMocks(); });
-    window.innerWidth = 1920;
-    const page = startPage(root, {
-      linkKinds: LINK_KINDS,
-      fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
-      EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, toExtension: async () => ({ ok: true }),
-    });
-    const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', url: 'https://desk.zoho.com/agent/ticket/9', actions: [{ id: 'start' as const, label: 'Start', icon: 'play', group: 'main' as const, form: null }], main: 'Start' });
-
-    // An older host would draw the website over the page's layers, so it shows none and the row keeps its menu.
-    hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })]), listGroup('unstarted', [pool])] }); await flush();
-    click('#list .row[data-row="ticket:9"]'); await flush();
-    expect(root.querySelector('#list .row-menu')).not.toBeNull();
-    expect(root.querySelector('.pool-head')).toBeNull();
-    page.close();
-  });
-
   it('shows the experimental GitHub frame on a remote page only after extension confirmation and removes it when disabled', async () => {
     window.innerWidth = 1920;
     const sent: unknown[] = [];
@@ -1055,7 +1035,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('takes each message as the previous extension host posted it', async () => {
+  it('takes each message the extension host posts', async () => {
     const postMessage = vi.fn();
     const parentWindow = { postMessage } as unknown as Window;
     vi.spyOn(window, 'parent', 'get').mockReturnValue(parentWindow);
@@ -1070,14 +1050,11 @@ describe('the page in use', () => {
     });
     hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])] });
     await flush();
-    // Recorded from the host page of build f9a2633c, which an installed extension keeps sending until it updates.
+    // Recorded from the host page of build f9a2633c.
     const fromHost = (data: unknown): void => { window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data })); };
     const reports = (): Array<Record<string, unknown>> => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'switchboard-iframe');
 
-    // The host answers the page's first placement, which carries no website, that it cuts holes.
     expect(reports().length).toBeGreaterThan(0);
-    expect(reports().some((report) => 'url' in report)).toBe(false);
-    fromHost({ type: 'switchboard-iframe-holes' });
     fromHost({ type: 'switchboard-iframe-select', workItemId: 1, url: 'https://github.com/o/r/pull/99' });
     expect(root.querySelector('[data-action="iframe-open"][data-url="https://github.com/o/r/pull/99"]')?.getAttribute('aria-selected')).toBe('true');
     await vi.waitFor(() => expect(reports().at(-1)).toMatchObject({ url: 'https://github.com/o/r/pull/99', holes: [], dim: 0, modal: false }), { timeout: 4_000 });

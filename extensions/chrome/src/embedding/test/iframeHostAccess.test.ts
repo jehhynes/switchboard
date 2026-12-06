@@ -41,7 +41,7 @@ describe('host offline shell', () => {
     const source = {};
     let exiting = Promise.resolve();
     const controller = new IframeHostController({ origin: 'https://pc.tail.ts.net', appWindow: () => source,
-      now: () => 0, show: vi.fn(), title: vi.fn(), reconcile: vi.fn(), viewport: () => ({ width: 900, height: 700 }), ack: vi.fn(),
+      now: () => 0, show: vi.fn(), title: vi.fn(), reconcile: vi.fn(), viewport: () => ({ width: 900, height: 700 }),
       leave: () => { exiting = hostAccess.leave(); } });
     const hostAccess = new IframeHostAccess({ probe: async () => 'enabled', remembered: async () => saved,
       remember: async (value) => {

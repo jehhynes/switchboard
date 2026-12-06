@@ -61,8 +61,7 @@ export interface FramePlacement extends FrameLayers {
 
 /**
  * The page's link tabs, sent to the host on every change and as a heartbeat. `epoch` names the page instance and `seq` orders its reports;
- * `item` is the work item the tabs are of, null for none. With `url` the selected tab shows at the rectangle; the layers are left out by a
- * page whose host has not said it cuts holes.
+ * `item` is the work item the tabs are of, null for none. With `url` the selected tab shows at the rectangle, under the page's layers.
  */
 export type FrameReport = {
   type: 'switchboard-iframe';
@@ -71,23 +70,18 @@ export type FrameReport = {
   title: string;
   item: number | null;
   tabs: string[];
-} & ({ url?: undefined } | (Omit<FramePlacement, keyof FrameLayers> & Partial<FrameLayers>));
+} & ({ url?: undefined } | FramePlacement);
 
 /** What the page posts to its host: its tabs, or that embedded link tabs are off, so the host leaves. */
 export type PageMessage = FrameReport | { type: 'switchboard-iframe-disabled' };
 
-/**
- * What the host posts to the page: it cuts holes (after each report it accepted), it came back to the foreground, its focus, or a work item
- * and link the operator opened through it.
- */
+/** What the host posts to the page: it came back to the foreground, its focus, or a work item and link the operator opened through it. */
 export type HostMessage =
-  | { type: 'switchboard-iframe-holes' }
   | { type: 'switchboard-iframe-resume' }
   | { type: 'switchboard-iframe-focus'; focused: boolean }
   | { type: 'switchboard-iframe-select'; workItemId: number; url: string | null };
 
 function frameHoles(value: unknown, width: number, height: number): FrameHole[] | null {
-  if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > FRAME_HOLES_MAX) return null;
   const holes: FrameHole[] = [];
   for (const hole of value) {
@@ -117,8 +111,7 @@ export function framePlacement(value: unknown, width: number, height: number, se
   )
     return null;
   const holes = frameHoles(data['holes'], width, height);
-  const dim = data['dim'] ?? 0;
-  const modal = data['modal'] ?? false;
+  const { dim, modal } = data;
   if (holes === null || typeof dim !== 'number' || !(dim >= 0 && dim <= 1) || typeof modal !== 'boolean') return null;
   return { url: data['url'], left: left as number, top: top as number, width: w as number, height: h as number, holes, dim, modal };
 }
@@ -128,7 +121,6 @@ export function hostMessage(value: unknown, server: string): HostMessage | null 
   if (typeof value !== 'object' || value === null) return null;
   const data = value as Record<string, unknown>;
   switch (data['type']) {
-    case 'switchboard-iframe-holes':
     case 'switchboard-iframe-resume':
       return { type: data['type'] };
     case 'switchboard-iframe-focus':

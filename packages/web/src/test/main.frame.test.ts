@@ -57,7 +57,7 @@ describe('the page in use', () => {
   const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
 
-  it('shows the embedded browser once its host says it cuts holes, and keeps it showing under a menu, toast or modal, sending the layers over it and the backdrop darkening', async () => {
+  it('shows the embedded browser in its host, and keeps it showing under a menu, toast or modal, sending the layers over it and the backdrop darkening', async () => {
     const postMessage = vi.fn();
     const parentWindow = { postMessage } as unknown as Window;
     vi.spyOn(window, 'parent', 'get').mockReturnValue(parentWindow);
@@ -102,16 +102,6 @@ describe('the page in use', () => {
     click('#detail .link-tab.selected [data-action="iframe-open"]');
     await flush();
     const last = (): Record<string, unknown> | undefined => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'switchboard-iframe').at(-1);
-    const answer = (origin: string): void => { window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin, data: { type: 'switchboard-iframe-holes' } })); };
-    // Until the extension's host says it cuts holes, the website does not show, as an older host would draw it over the page's layers.
-    expect(last()).not.toHaveProperty('left');
-    expect(root.querySelector('#detail .iframe-slot')).toBeNull();
-    // Only the extension host's answer counts.
-    answer('https://github.com');
-    await flush();
-    expect(last()).not.toHaveProperty('left');
-    answer('chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije');
-    await flush();
     expect(last()).toMatchObject({ left: 1000, holes: [], dim: 0, modal: false });
 
     // The More menu over the Browser tab is cut out of the frame, which stays.

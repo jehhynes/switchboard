@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import type { SourceIcon } from '@switchboard/core';
 import { vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { IFRAME_EXTENSION_ID } from '../tabs/iframeBrowser.js';
 import { PROVIDER_SETTINGS } from '../settings/test/providerSettings.js';
 import { questionLedger, questionsProjection } from '@switchboard/conversation/questions';
 import type { CarriedQuestion, LedgerItem } from '@switchboard/conversation/questions';
@@ -173,17 +172,5 @@ export class FakeSource {
   }
 }
 
-/**
- * The extension's host page as the page's parent window: it records each message the page posts and answers each placement, as the host does,
- * that it cuts the page's layers out of the website frame.
- */
-export const extensionHost = (): Window & { postMessage: Mock } => {
-  const host = { postMessage: vi.fn() } as unknown as Window & { postMessage: Mock };
-
-  host.postMessage.mockImplementation((message: { type?: unknown }) => {
-    if (message.type === 'switchboard-iframe') {
-      queueMicrotask(() => window.dispatchEvent(new MessageEvent('message', { source: host, origin: `chrome-extension://${IFRAME_EXTENSION_ID}`, data: { type: 'switchboard-iframe-holes' } })));
-    }
-  });
-  return host;
-};
+/** The extension's host page as the page's parent window: it records each message the page posts. */
+export const extensionHost = (): Window & { postMessage: Mock } => ({ postMessage: vi.fn() }) as unknown as Window & { postMessage: Mock };
