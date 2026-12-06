@@ -37,6 +37,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAGE_ASSETS } from '../dist/index.js';
+import { questionLedger, questionsProjection } from '@switchboard/conversation/questions';
 import { launchBrowser, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
 import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
 import { checkWait } from './check-wait.mjs';
@@ -171,6 +172,10 @@ const PROVIDER_SETTINGS = Object.fromEntries(
   ]),
 );
 
+// The questions views' first reply, r0, asks two questions; the server sends them as its ledger has them.
+const ASKED = 'I need two decisions.\n\n1. **Renewal lead.** How early should the registration renew? {#renew}\n   - A) 30 s before expiry\n   - B) At half the lifetime\n2. Keep the old route? {#keep-route}\n   - A) Keep\n   - B) Remove';
+const ASKED_QUESTIONS = { sessionId: 's', ...questionsProjection(questionLedger([{ type: 'reply', id: 'r0', kind: 'reply', opening: ASKED, rewrittenBy: null, withdrawn: false, at: 0 }]), []), drafts: {} };
+
 // The page with a fake stream and fetch in place of the server's: a work item with a long conversation, one with none, and the list.
 const fake = `<script>
 const view = new URLSearchParams(location.search).get('view');
@@ -295,7 +300,7 @@ for (let i = 0; view !== 'empty' && open && !loading && i < 30; i++) {
 // terminal (questions) or has ended and takes a message, which resumes it (questions-ended, a Codex app-server session).
 // Asides follow it and no message, which would answer it.
 if (open && view?.startsWith('questions')) items.splice(0, items.length, ...items.filter((item, index) => index < 2 || item.type === 'reply').map((item, index) => (index < 2 ? item : { ...item, kind: 'aside' })));
-if (open && view?.startsWith('questions')) items[1].opening = 'I need two decisions.\\n\\n1. **Renewal lead.** How early should the registration renew? {#renew}\\n   - A) 30 s before expiry\\n   - B) At half the lifetime\\n2. Keep the old route? {#keep-route}\\n   - A) Keep\\n   - B) Remove';
+if (open && view?.startsWith('questions')) items[1].opening = ${JSON.stringify(ASKED)};
 if (view === 'questions') Object.assign(session, { state: 'waiting', waitingFor: 'permission', provider: 'claude', interactions: [{ shape: 'terminal-prompt', title: 'Claude asks for permission', asks: 'Claude asks to approve a tool call in the Code Mode session.' }] });
 if (view === 'questions-ended') Object.assign(session, { state: 'ended', provider: 'codex' });
 // The conversation ends with a message the transcript did not show, so its Send again is measured as a touch target.
@@ -323,7 +328,7 @@ class FakeSource {
     window.__source = this;
     // The one-time notice the server sends after a holder restart that went well, shown as a toast.
     if (view === 'notice-toast') later(120, () => this.emit('notice', { notice: { id: 'holder-restarted:1', text: 'Held sessions restarted and 2 sessions resumed.', at: now } }));
-    later(20, () => this.emit('hello', { key: 'pk', groups, header, scope, sessions: open && !loading ? [session] : [], items, more: false, state: view === 'history' || view?.startsWith('history-state') ? { id: 'st', sessionId: 's', shortId: 'a3f9', endedAt: hcase === 'ended' ? now - 60000 : null, at: now - 240000, headline: 'Fix built; two tests still failing', body: 'Rebuilt the dialer registration refresh so a lapsed SIP registration renews itself.\\n\\n- **Done:** \`RegistrationMonitor\` renews 30 s before expiry; 14 of 16 tests pass.\\n- **Next:** fix \`Reconnect_AfterLapse_RestoresInbound\` and \`Renew_DuringCall_KeepsCall\`.\\n- **Needs you:** nothing yet.', stale: hcase === 'ended' ? 'session' : hcase === 'turn' ? 'turn' : null, unread: hcase !== 'ended' && hcase !== 'turn' } : view === 'tabs' ? { id: 'st', sessionId: 's', at: now, headline: 'Built', body: 'Built.', stale: null, unread: true } : null, artifacts, unread: 0, ...(view === 'links' ? { settings: { iframeBrowser: true } } : {}) }));
+    later(20, () => this.emit('hello', { key: 'pk', groups, header, scope, sessions: open && !loading ? [session] : [], items, questions: open && view?.startsWith('questions') ? ${JSON.stringify(ASKED_QUESTIONS)} : null, more: false, state: view === 'history' || view?.startsWith('history-state') ? { id: 'st', sessionId: 's', shortId: 'a3f9', endedAt: hcase === 'ended' ? now - 60000 : null, at: now - 240000, headline: 'Fix built; two tests still failing', body: 'Rebuilt the dialer registration refresh so a lapsed SIP registration renews itself.\\n\\n- **Done:** \`RegistrationMonitor\` renews 30 s before expiry; 14 of 16 tests pass.\\n- **Next:** fix \`Reconnect_AfterLapse_RestoresInbound\` and \`Renew_DuringCall_KeepsCall\`.\\n- **Needs you:** nothing yet.', stale: hcase === 'ended' ? 'session' : hcase === 'turn' ? 'turn' : null, unread: hcase !== 'ended' && hcase !== 'turn' } : view === 'tabs' ? { id: 'st', sessionId: 's', at: now, headline: 'Built', body: 'Built.', stale: null, unread: true } : null, artifacts, unread: 0, ...(view === 'links' ? { settings: { iframeBrowser: true } } : {}) }));
     // The tabs view's artifacts change after the page first shows them, so each is unread until its tab shows it.
     if (view === 'tabs') later(120, () => artifacts.forEach((artifact) => this.emit('artifact', { artifact: { ...artifact, updatedAt: artifact.updatedAt + 60000 } })));
     // check-resize pauses the stream (window.__paused), so a resize is shown without a redraw.

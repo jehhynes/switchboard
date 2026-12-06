@@ -112,6 +112,13 @@ export interface LedgerQuestion {
   replacedBy: string | null;
 }
 
+/** A card: the reply that asks it, by key `reply:<reply ID>`, and its questions in order. */
+export interface LedgerCard {
+  key: string;
+  replyId: string;
+  questions: LedgerQuestion[];
+}
+
 export type SessionState = 'starting' | 'running' | 'waiting' | 'idle' | 'ended';
 
 export interface SessionView {
@@ -240,13 +247,12 @@ export interface QuestionsView {
   oldest: string | null;
   /** Each card's draft by card key. */
   drafts: Record<string, CardDraft>;
-  /** The questions the operator dismissed, by key, with when and the newest conversation item then. */
-  dismissed: Array<{ key: string; at: number; after: string | null }>;
-  /**
-   * The questions of each card whose reply retention deleted, while one of them is open or its answer is still being sent, as the server's ledger
-   * has them, in ask order; the web page draws their cards in its Still open section. Absent from a server before it.
-   */
-  carried?: LedgerQuestion[];
+  /** Every card of the conversation, carried past retention ones first, then in conversation order, each question as it stands now. */
+  cards: LedgerCard[];
+  /** The keys of the cards whose reply retention deleted, while one of their questions is open or an answer is still being sent; the page draws them in its Still open section. */
+  carried: string[];
+  /** The questions each message answered or dismissed, by message ID, as question keys in the order the message gave them. */
+  answers: Record<string, string[]>;
 }
 
 export interface ReplyView {

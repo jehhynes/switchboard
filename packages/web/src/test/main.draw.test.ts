@@ -5,7 +5,7 @@ import { startPage } from '../main.js';
 import { ARTIFACT_DOCS_KEPT } from '../files/artifactReader.js';
 import type { MessageView, ReplyView } from '@switchboard/protocol';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, serverAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, questionsOf, serverAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
 import { LINK_KINDS } from './linkKinds.js';
 
@@ -56,7 +56,7 @@ describe('drawing the page', () => {
 
   it('draws the same timeline after successive item changes as a fresh draw', () => {
     const final = [message('m1', 1, { delivery: 'uncertain', error: 'Check.' }), reply('r1', 2, { opening: 'Fixed it. More after.', primaryResponse: 'Fixed it.', unread: true }), message('m2', 3, { text: 'port B' }), reply('r2', 4, { opening: 'Before I go on:\n\n1. Port? {#port}\n   - A) 1\n   - B) 2', unread: true }), reply('r3', 5, { opening: 'Last **one**.' })];
-    const hello = (items: ReplyView[] | Array<ReplyView | MessageView>) => ({ key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope, sessions: [session()], items, more: false, state: null, artifacts: [] });
+    const hello = (items: ReplyView[] | Array<ReplyView | MessageView>) => ({ key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope, sessions: [session()], items, questions: questionsOf(items), more: false, state: null, artifacts: [] });
     // Attributes sorted: a patched node keeps them in the order they were set.
     const canonical = (node: Node): string => (node instanceof Element ? `<${node.localName}${[...node.attributes].map((one) => ` ${one.name}=${one.value}`).sort().join('')}>${[...node.childNodes].map(canonical).join('')}</${node.localName}>` : (node.textContent ?? ''));
     const timelineHtml = (): string => canonical(root.querySelector('#panel ol.timeline')!);
@@ -68,6 +68,8 @@ describe('drawing the page', () => {
     source.emit('reply', { reply: final[1] });
     source.emit('message', { message: final[2] });
     source.emit('reply', { reply: final[3] });
+    // The server sends the questions a reply asks with it.
+    source.emit('questions', { questions: questionsOf(final.slice(0, 4)) });
     source.emit('session', { session: session({ state: 'running' }) });
     source.emit('reply', { reply: final[4] });
     source.emit('session', { session: session() });
@@ -86,7 +88,7 @@ describe('drawing the page', () => {
     const { page, source } = start();
     const asked = reply('r1', 1, { opening: 'Before I go on:\n\n1. Port? {#port}\n   - A) *one*\n   - B) two' });
 
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope, sessions: [session()], items: [asked], more: false, state: null, artifacts: [] });
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope, sessions: [session()], items: [asked], questions: questionsOf([asked]), more: false, state: null, artifacts: [] });
     expect(root.querySelector('#panel .question-card')).not.toBeNull();
     const render = vi.spyOn(MarkdownIt.prototype, 'render');
     const inline = vi.spyOn(MarkdownIt.prototype, 'renderInline');

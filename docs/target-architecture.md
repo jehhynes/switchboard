@@ -381,7 +381,7 @@ interface ConversationSink {
 }
 ```
 
-The reply grammar — aside, rewrite, details, state, artifact, withdraw, questions — is one pure parser in `shared`, applied once by the service. The server computes the question projection (open, answered, dismissed, replaced, carried past retention), owns each card's shared draft, its current question and the last active card (R103), and sends them to the page, which keeps only edits not yet acknowledged; today a long replay ledger runs on both sides ([questions.ts:933](../packages/conversation/src/questions/questions.ts#L933)).
+The reply grammar — aside, rewrite, details, state, artifact, withdraw, questions — is one pure parser in `shared`, applied once by the service. The server computes the question projection (open, answered, dismissed, replaced, carried past retention), owns each card's shared draft, its current question and the last active card (R103), and sends them to the page, which keeps only edits not yet acknowledged and replays no ledger.
 
 **Claude** keeps its verified mechanics, inside its module: one transcript reader — one file identity, one decode per line, one rule for truncation, replacement and a changed native ID — feeds every consumer: conversation items, titles, delivery confirmation, skills, context, limits, turn boundaries. Each consumer states where it starts: the conversation from its stored transcript position, a title from the earlier manual title, context from a bounded tail, delivery from the paste. The reader works in bounded batches that yield, since a long backlog blocks the server today (mechanics M165). Screen reading stays a provisional input that the transcript later confirms or withdraws (R96). Guarded typing stays (R97).
 

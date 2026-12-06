@@ -5,11 +5,11 @@ import type { ConversationMessage, ConversationReply, ConversationState, Provide
 import { artifactsDir, backgroundCounts, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
-import { ConversationLog, NotWritten, answerMessage, cardSteps, currentStep, messageTags, questionKey, resolveAnswers } from '@switchboard/conversation';
+import { ConversationLog, NotWritten, answerMessage, cardSteps, currentStep, messageTags, questionKey, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@switchboard/conversation';
 import type { CardDraft, ContextDetails, ContextView, QuestionsView, ScreenPrompt, SlashCommand } from '@switchboard/protocol';
 import type { CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
 import type { MessageAnswer } from '@switchboard/core';
-import { carriedCards, dismissedAt, questionIndex } from './questions.js';
+import { questionIndex } from './questions.js';
 import { TYPING_PAUSE_MS } from '@switchboard/conversation';
 import { ARTIFACT, HELLO, LIST, MESSAGE, NEEDS, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
 import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
@@ -625,7 +625,12 @@ export class ConversationService {
     // A new message can push an unread reply past the retention limit, so every change counts again.
     this.#unreadChanged(sessionId);
 
-    if (change.type === 'message' || change.reply.kind === 'reply') {
+    // A reply that asks or withdraws questions, and a message that answers them, send the questions at once, so a card shows with its reply
+    // and settles with its answer. Any other item waits for the conversation to settle: an aside or a note asks nothing, but its insert can
+    // carry a question past retention.
+    if (change.type === 'message' ? (change.message.answers?.length ?? 0) > 0 : change.reply.kind === 'reply' && (questionLines(change.reply.opening) !== null || withdrawals(change.reply.opening).length > 0)) {
+      this.questionsChangedNow(sessionId);
+    } else {
       this.#questionsChanged(sessionId);
     }
   }
@@ -700,10 +705,7 @@ export class ConversationService {
     return view;
   }
 
-  /**
-   * A session's questions as its windows get them: the open count, the oldest open card, the drafts, the dismissed keys and the
-   * cards carried past retention.
-   */
+  /** A session's questions as its windows get them (`questionsProjection`), with each card's draft. */
   questionsView(sessionId: string, ledger: QuestionLedger = this.ledger(sessionId)): QuestionsView {
     const drafts = this.drafts(sessionId);
 
@@ -731,14 +733,7 @@ export class ConversationService {
       }
     }
 
-    return {
-      sessionId,
-      open: ledger.open.length,
-      oldest: ledger.open.length === 0 ? null : ledger.questions.get(ledger.open[0]!)!.card,
-      drafts: Object.fromEntries(drafts),
-      dismissed: dismissedAt(this.deps.store.conversations, sessionId),
-      carried: carriedCards(ledger, this.deps.store.conversations.questionCarry(sessionId) as CarriedQuestion[]),
-    };
+    return { sessionId, ...questionsProjection(ledger, this.deps.store.conversations.questionCarry(sessionId) as CarriedQuestion[]), drafts: Object.fromEntries(drafts) };
   }
 
   /** The open card's current question, which a lone letter answers: the card the operator last worked in, else the oldest open one. */
@@ -1562,6 +1557,7 @@ export class ConversationService {
           this.#stateShown.delete(key);
           this.#entryShown.delete(key);
           this.#listShown.delete(key);
+          this.#questionsShown.delete(key);
 
           for (const shown of [...this.#unreadShown.keys()].filter((one) => one.startsWith(`${key} `))) {
             this.#unreadShown.delete(shown);

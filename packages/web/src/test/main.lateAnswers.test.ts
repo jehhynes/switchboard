@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { listGroup, listRow, message, sendAnswer, reply, session, scope, FakeSource, serverAnswer } from './pageFixtures.js';
+import { listGroup, listRow, message, questionsOf, sendAnswer, reply, session, scope, FakeSource, serverAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
 import { LINK_KINDS } from './linkKinds.js';
-import type { NativeRequest } from '@switchboard/protocol';
+import type { MessageView, NativeRequest, ReplyView } from '@switchboard/protocol';
 
 describe('the page against late answers', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -44,7 +44,7 @@ describe('the page against late answers', () => {
     }
   };
   const scopeOf = (workItemId: number, scopeGen: number, sessionId: string) => ({ ...scope, workItemId, scopeGen, sessionId, workItem: { ...scope.workItem!, workItemId, title: `W${workItemId}`, sessionId: `s${workItemId}` } });
-  const helloFor = (source: FakeSource, workItemId: number, scopeGen: number, items: unknown[] = []) => source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: scopeOf(workItemId, scopeGen, `s${workItemId}`), sessions: [session({ id: `s${workItemId}` })], items, more: true, state: null, artifacts: [] });
+  const helloFor = (source: FakeSource, workItemId: number, scopeGen: number, items: unknown[] = []) => source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: scopeOf(workItemId, scopeGen, `s${workItemId}`), sessions: [session({ id: `s${workItemId}` })], items, questions: questionsOf(items as Array<MessageView | ReplyView>, { sessionId: `s${workItemId}` }), more: true, state: null, artifacts: [] });
   const type = (text: string) => {
     const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
 

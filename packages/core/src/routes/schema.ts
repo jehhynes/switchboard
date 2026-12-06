@@ -94,6 +94,29 @@ function fieldsOf(value: Record<string, unknown>, fields: Record<string, Schema<
   return { value: parsed };
 }
 
+/** An object whose every value `schema` parses. */
+export const recordOf = <T>(schema: Schema<T>): Schema<Record<string, T>> => ({
+  parse: (value) => {
+    if (!isObject(value)) {
+      return { error: 'Expected an object.' };
+    }
+
+    const parsed: Record<string, T> = {};
+
+    for (const [key, entry] of Object.entries(value)) {
+      const one = schema.parse(entry);
+
+      if ('error' in one) {
+        return { error: `${key}: ${one.error}` };
+      }
+
+      parsed[key] = one.value;
+    }
+
+    return { value: parsed };
+  },
+});
+
 /** An object with every field of `T`, each parsed by its schema; other fields are dropped. */
 export function objectOf<T extends object>(fields: { [K in keyof Required<T>]: Schema<T[K]> }): Schema<T> {
   return {

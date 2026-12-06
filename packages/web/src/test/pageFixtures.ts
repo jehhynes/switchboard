@@ -5,7 +5,9 @@ import { vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { IFRAME_EXTENSION_ID } from '../tabs/iframeBrowser.js';
 import { PROVIDER_SETTINGS } from '../settings/test/providerSettings.js';
-import type { ArtifactView, FormField, MessageView, PageForm, PageGroup, PageRow, ReplyView, SessionView } from '@switchboard/protocol';
+import { questionLedger, questionsProjection } from '@switchboard/conversation/questions';
+import type { CarriedQuestion, LedgerItem } from '@switchboard/conversation/questions';
+import type { ArtifactView, CardDraft, FormField, MessageView, PageForm, PageGroup, PageRow, QuestionsView, ReplyView, SessionView } from '@switchboard/protocol';
 
 /** The server's provider descriptors, with stub marks. */
 /** Source kinds' logos as the server sends them in the header: a filled one with a key colour for each theme, and an outline in one colour. */
@@ -20,6 +22,16 @@ export const message = (id: string, ord: number, patch: Partial<MessageView> = {
 /** The server's answer to `send`: the message it stored, open until its typing settles. */
 export const sendAnswer = (id: string, patch: Partial<MessageView> = {}): { message: MessageView } => ({ message: message(id, 100, { provisional: true, delivery: 'open', ...patch }) });
 export const reply = (id: string, ord: number, patch: Partial<ReplyView> = {}): ReplyView => ({ type: 'reply', id, sessionId: 's', at: 1_000 + ord, ord, provisional: false, kind: 'reply', answers: null, opening: `reply ${id}`, rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: null, ...patch });
+/**
+ * A session's questions as the server sends them for its items: the ledger over them, with the dismissed keys and the questions carried past
+ * retention given, and the drafts given.
+ */
+export const questionsOf = (items: ReadonlyArray<MessageView | ReplyView>, given: { drafts?: Record<string, CardDraft>; dismissed?: string[]; carried?: CarriedQuestion[]; sessionId?: string } = {}): QuestionsView => {
+  const carried = given.carried ?? [];
+  const ledger = questionLedger(items as unknown as LedgerItem[], { dismissed: given.dismissed ?? [], carried });
+
+  return { sessionId: given.sessionId ?? 's', ...questionsProjection(ledger, carried), drafts: given.drafts ?? {} };
+};
 export const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], background: null, limit: null, context: null, ...patch });
 export const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
 export const listRow = (workItemId: number, patch: Partial<PageRow> = {}): PageRow => ({ workItemId, ticketId: null, title: `Item ${workItemId}`, priority: null, time: null, ticket: `gh ${workItemId}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: null, ...patch });

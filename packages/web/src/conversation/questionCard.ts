@@ -6,8 +6,7 @@
  */
 import { answerBrief, cardLater, draftAnswers, questionBrief, sendLabel, withoutMultiAsk } from './questionDisplay.js';
 import { cardSteps, currentStep, picked, plain } from '@switchboard/conversation/questions';
-import type { CardDraft, LedgerQuestion } from '@switchboard/protocol';
-import type { LedgerCard } from '@switchboard/conversation/questions';
+import type { CardDraft, LedgerCard, LedgerQuestion } from '@switchboard/protocol';
 
 function escape(text: string): string {
   return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);

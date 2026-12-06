@@ -3,10 +3,10 @@
 import { decodeEvent } from '@switchboard/core/event';
 import type { Decoded, StreamEvent } from '@switchboard/core/event';
 import type { StreamRoute } from '@switchboard/core/route';
-import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from '@switchboard/core/schema';
+import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, recordOf, stringSchema, viewOf } from '@switchboard/core/schema';
 import type { Result, Schema } from '@switchboard/core/schema';
 import { actionIdSchema } from '@switchboard/core/rowRoutes';
-import type { ArtifactView, InfoNotice, Interaction, ItemView, MessageView, NativeRequest, PageAction, PageGroup, PageHeader, PageNotice, PageRow, QuestionsView, ReplyView, ScopeView, SessionEntry, SessionState, SessionView, SourceGroup, StateView, TerminalPrompt, WorkItemEntry } from './index.js';
+import type { ArtifactView, InfoNotice, Interaction, ItemView, LedgerCard, LedgerQuestion, MessageView, Question, QuestionOption, NativeRequest, PageAction, PageGroup, PageHeader, PageNotice, PageRow, QuestionsView, ReplyView, ScopeView, SessionEntry, SessionState, SessionView, SourceGroup, StateView, TerminalPrompt, WorkItemEntry } from './index.js';
 
 const SESSION_STATES: SessionState[] = ['starting', 'running', 'waiting', 'idle', 'ended'];
 
@@ -78,7 +78,11 @@ const item: Schema<ItemView> = {
 };
 const state = viewOf<StateView>({ id: stringSchema, at: numberSchema, headline: stringSchema, unread: booleanSchema });
 const artifact = viewOf<ArtifactView>({ path: stringSchema, title: stringSchema, updatedAt: numberSchema, type: oneOf('markdown', 'html', 'image', 'audio', 'video', 'file') });
-const questions = viewOf<QuestionsView>({ sessionId: stringSchema, open: numberSchema, oldest: nullOr(stringSchema), dismissed: arrayOf(viewOf<QuestionsView['dismissed'][number]>({ key: stringSchema })) });
+const option = viewOf<QuestionOption>({ letter: stringSchema, label: stringSchema, description: stringSchema });
+const asked = viewOf<Question>({ slug: stringSchema, text: stringSchema, context: stringSchema, multi: booleanSchema, options: arrayOf(option) });
+const question = viewOf<LedgerQuestion>({ key: stringSchema, card: stringSchema, replyId: stringSchema, question: asked, state: oneOf('open', 'answered', 'withdrawn', 'replaced', 'dismissed') });
+const card = viewOf<LedgerCard>({ key: stringSchema, replyId: stringSchema, questions: arrayOf(question) });
+const questions = viewOf<QuestionsView>({ sessionId: stringSchema, open: numberSchema, oldest: nullOr(stringSchema), cards: arrayOf(card), carried: arrayOf(stringSchema), answers: recordOf(arrayOf(stringSchema)) });
 
 /** The settings the page reads from its stream. */
 export interface PageSettings {

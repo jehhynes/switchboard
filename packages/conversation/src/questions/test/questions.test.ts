@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answerMessage, cardSteps, carriedQuestions, currentStep, deriveSlug, parseQuestions, picked, questionLedger, questionLines, resolveAnswers, withdrawals } from '../questions.js';
+import { answerMessage, cardSteps, carriedQuestions, currentStep, deriveSlug, parseQuestions, picked, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '../questions.js';
 import type { LedgerItem, QuestionLedger } from '../questions.js';
 import type { StoredAnswer } from '@switchboard/protocol';
 
@@ -539,6 +539,37 @@ describe('questions carried past retention (PRD R103)', () => {
 
     expect(answered.questions.get('reply:r5#keep-route')).toMatchObject({ state: 'answered', answer: { messageId: 'm9', letters: ['B'] } });
     expect(carriedQuestions([message('m9', '[answers]', { answers: [stored('r5', 'keep-route', ['B'])], at: 30 })], { carried }).map((one) => one.key)).toEqual(['reply:r6#colour-choice']);
+  });
+});
+
+describe('the questions the server sends its pages (PRD R103)', () => {
+  const two = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove';
+  const one = '1. Which colour? {#colour-choice}\n   - A) Red\n   - B) Blue';
+  const gone = (state: 'open' | 'answered', sending = false) =>
+    parseQuestions('1. Which size? {#size-choice}\n   - A) Small\n   - B) Large').map((question) => ({ key: `reply:r0#${question.slug}`, card: 'reply:r0', replyId: 'r0', question, state, answer: state === 'open' ? null : { messageId: 'm0', letters: ['A'], other: '', via: 'card' as const, sending }, reason: null, replacedBy: null, rewrittenBy: null }));
+
+  it('sends every card with its questions as they stand, the open count, the oldest open card and what each message answered', () => {
+    const items = [reply('r1', two), message('m1', '[answers]', { answers: [stored('r1', 'keep-route', ['B']), stored('r1', 'port-choice', ['A'])] }), reply('r2', one, { at: 30 }), message('m2', 'Later.', { at: 40 })];
+    const view = questionsProjection(questionLedger(items), []);
+
+    expect(view.cards.map((card) => [card.key, card.questions.map((question) => [question.question.slug, question.state])])).toEqual([
+      ['reply:r1', [['port-choice', 'answered'], ['keep-route', 'answered']]],
+      ['reply:r2', [['colour-choice', 'open']]],
+    ]);
+    expect(view).toMatchObject({ open: 1, oldest: 'reply:r2', carried: [] });
+    // In the order the message gave them; a message that answers nothing is left out.
+    expect(view.answers).toEqual({ m1: ['reply:r1#keep-route', 'reply:r1#port-choice'] });
+    expect(questionsProjection(questionLedger([reply('r1', 'No questions.')]), [])).toEqual({ open: 0, oldest: null, cards: [], carried: [], answers: {} });
+  });
+
+  it('names a card carried past retention while a question of it is open or its answer is still being sent, first among the cards', () => {
+    const items = [reply('r2', one, { at: 30 })];
+    const carried = (questions: ReturnType<typeof gone>) => questionsProjection(questionLedger(items, { carried: questions }), questions);
+
+    expect(carried(gone('open'))).toMatchObject({ carried: ['reply:r0'], oldest: 'reply:r0', open: 2 });
+    expect(carried(gone('open')).cards.map((card) => card.key)).toEqual(['reply:r0', 'reply:r2']);
+    expect(carried(gone('answered', true)).carried).toEqual(['reply:r0']);
+    expect(carried(gone('answered')).carried).toEqual([]);
   });
 });
 

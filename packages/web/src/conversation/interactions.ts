@@ -1,14 +1,13 @@
 // What a session asks the operator, answered on the page (architecture.md § Web page): the question cards of its replies (PRD R103), whose drafts
 // the server keeps for every page, the requests its provider asks through its own protocol, and the prompts it shows in its terminal, which the
 // page reads from its screen. The page composes it from the inputs below and reaches it through what it returns.
-import type { CardDraft as SharedDraft, MessageView } from '@switchboard/protocol';
+import type { CardDraft as SharedDraft, LedgerCard, MessageView } from '@switchboard/protocol';
 import { CARD_DISMISS, CARD_DRAFT, PROMPT } from '@switchboard/protocol/sessionRoutes';
 import type { Send } from '@switchboard/protocol/sessionRoutes';
 import { ANSWER, PROMPT_KEY } from '@switchboard/core/sessionInputRoutes';
 import type { PromptKeyName } from '@switchboard/core/sessionInputRoutes';
 import type { Route as Declared } from '@switchboard/core/route';
 import { cardSteps, currentStep, picked } from '@switchboard/conversation/questions';
-import type { LedgerCard } from '@switchboard/conversation/questions';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import type { PageState } from '../shell/pageState.js';
@@ -16,7 +15,7 @@ import type { PageUiState } from '../shell/pageUiState.js';
 import type { CardDraft } from './cardDraft.js';
 import { cardKeyAction } from './questionCard.js';
 import { draftAnswers, moveStep, pickLetter, sendLabel, setComment } from './questionDisplay.js';
-import { pageLedger } from './timeline.js';
+import { pageQuestions } from './timeline.js';
 
 /** How long typing in a card's Comment field pauses before the server hears it. */
 export const COMMENT_SETTLE_MS = 400;
@@ -57,7 +56,7 @@ export function interactions(inputs: InteractionInputs) {
 
     return ui;
   };
-  const cardNow = (key: string): LedgerCard | null => pageLedger(page()).cards.get(key) ?? null;
+  const cardNow = (key: string): LedgerCard | null => pageQuestions(page()).cards.get(key) ?? null;
   const cardDraftOf = (key: string): SharedDraft | undefined => view.cards.get(key)?.local ?? page().questions?.drafts[key];
   /** Drops a card's own draft once the server holds it: nothing on its way, no comment waiting, and the last draft sent carried back. */
   const settleCard = (ui: CardDraft): boolean => {

@@ -124,7 +124,7 @@ export function applyEvent(state: PageState, event: PageEvent, local = true): Pa
     case 'tabs':
       return event.workItemId === state.scope?.workItemId ? { ...state, tabs: { workItemId: event.workItemId, tab: event.tabs.tab, closed: event.tabs.closed, ...(event.opId === undefined ? {} : { opId: event.opId }) } } : state;
     case 'questions':
-      return event.questions.sessionId === state.scope?.sessionId ? { ...state, questions: event.questions } : state;
+      return event.questions.sessionId === state.scope?.sessionId ? { ...state, questions: withShown(state, event.questions) } : state;
     case 'settings':
       return { ...state, foldReplyDetails: event.settings?.foldReplyDetails === true, messageTimes: event.settings?.messageTimes === true, iframeBrowser: event.settings?.iframeBrowser === true };
     default:
@@ -206,3 +206,16 @@ const SESSION_WORDS: Record<SessionIcon, string> = {
   none: 'No session',
 };
 
+/**
+ * The server's new questions, with the cards and answers it sent before for items the page still shows but retention has since deleted on the
+ * server, so a reply on the page keeps its card and an answer its link to it.
+ */
+function withShown(state: PageState, next: QuestionsView): QuestionsView {
+  const before = state.questions?.sessionId === next.sessionId ? state.questions : null;
+  const shown = new Set(state.items.flatMap((item) => (item.withdrawn ? [] : [item.id])));
+  const sent = new Set(next.cards.map((card) => card.key));
+  const cards = (before?.cards ?? []).filter((card) => shown.has(card.replyId) && !sent.has(card.key));
+  const answers = Object.entries(before?.answers ?? {}).filter(([messageId]) => shown.has(messageId) && next.answers[messageId] === undefined);
+
+  return cards.length === 0 && answers.length === 0 ? next : { ...next, cards: [...cards, ...next.cards], answers: { ...Object.fromEntries(answers), ...next.answers } };
+}

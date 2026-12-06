@@ -19,7 +19,7 @@ import { startPage } from '../main.js';
 import { DETAIL_MIN } from '../shell/layout.js';
 import type { MessageView, PageRow, ReplyView, SessionView, StateView } from '@switchboard/protocol';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, GITHUB_ICON, PROVIDERS, serverAnswer, ZOHO_ICON } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, GITHUB_ICON, PROVIDERS, questionsOf, serverAnswer, ZOHO_ICON } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 /** History with no ticket History: the head and the pinned state alone. */
@@ -44,11 +44,10 @@ describe('question cards', () => {
 
 describe('question cards in replies', () => {
   const ending = 'Before I go on:\n\n1. Port?\n   - A) 1\n   - B) 2';
-  const pageState = (items: Array<MessageView | ReplyView>) => applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items, more: false, state: null, artifacts: [], settings: { foldReplyDetails: true } });
+  const pageState = (items: Array<MessageView | ReplyView>) => applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items, questions: questionsOf(items), more: false, state: null, artifacts: [], settings: { foldReplyDetails: true } });
 
   it('leaves questions that end a reply out of its text, folds ones written mid-message, and keeps a card open under a message that answers nothing', () => {
     const host = document.createElement('div');
-    const fresh = (items: Array<MessageView | ReplyView>) => ({ ...pageState(items), questions: { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
 
     host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: ending })]), newView()));
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent?.trim()).toBe('Before I go on:');
@@ -59,12 +58,12 @@ describe('question cards in replies', () => {
     host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: `${ending}\n\nThen I start.`, primaryResponse: ending }), reply('r2', 2)]), newView()));
     expect(host.querySelector('li[data-id="r1"] .reply-primary details.questions-fold summary')?.textContent).toBe('1 question — answer below');
     // A question id and a withdraw line never show.
-    host.innerHTML = html(renderTimeline(fresh([reply('r1', 1, { opening: 'Before I go on:\n[withdraw: old-one]\n\n1. Port? {#port-choice}\n   - A) 1\n   - B) 2\n\nThen I start.' })]), newView()));
+    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: 'Before I go on:\n[withdraw: old-one]\n\n1. Port? {#port-choice}\n   - A) 1\n   - B) 2\n\nThen I start.' })]), newView()));
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).not.toMatch(/withdraw|\{#/);
     // A message that answers nothing leaves the card open.
-    host.innerHTML = html(renderTimeline(fresh([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'Later.' })]), newView()));
+    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'Later.' })]), newView()));
     expect(host.querySelector('.question-card .qc-option')).not.toBeNull();
-    host.innerHTML = html(renderTimeline(fresh([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'port B' })]), newView()));
+    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'port B' })]), newView()));
     expect(host.querySelector('.question-card.qc-collapsed .qc-progress')?.textContent).toBe('Question answered');
   });
 
@@ -202,7 +201,7 @@ describe('question cards in replies', () => {
 
 describe('drawing', () => {
   // The page's state with these items, as a hello brings them.
-  const pageState = (items: Array<MessageView | ReplyView>) => applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items, more: false, state: null, artifacts: [], settings: { foldReplyDetails: true } });
+  const pageState = (items: Array<MessageView | ReplyView>) => applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items, questions: questionsOf(items), more: false, state: null, artifacts: [], settings: { foldReplyDetails: true } });
 
   it('shows a reply once unfolded when its primary response is not at the start', () => {
     const host = document.createElement('div');
@@ -777,7 +776,8 @@ describe('drawing', () => {
   });
 
   it('draws a card under a reply that asks, answered by the next message', () => {
-    const state = { ...EMPTY, connected: true, scope, session: session(), items: [reply('r1', 1, { opening: 'Pick:\n- A) x\n- B) y' }), message('m1', 2, { text: 'B' })] };
+    const items = [reply('r1', 1, { opening: 'Pick:\n- A) x\n- B) y' }), message('m1', 2, { text: 'B' })];
+    const state = { ...EMPTY, connected: true, scope, session: session(), items, questions: questionsOf(items) };
 
     expect(html(renderTimeline(state, newView()))).toMatch(/question-card qc qc-settled-card qc-collapsed[\s\S]*Question answered[\s\S]*answer-ref-answer">→ y</);
   });

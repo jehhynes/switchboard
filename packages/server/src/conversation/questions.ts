@@ -3,26 +3,13 @@ import { CONVERSATION_RETENTION } from '@switchboard/core';
 import type { ConversationQueries } from '@switchboard/core';
 import { carriedQuestions, questionKey, questionLedger } from '@switchboard/conversation';
 import type { CarriedQuestion, LedgerItem, QuestionLedger } from '@switchboard/conversation';
-import type { LedgerQuestion } from '@switchboard/protocol';
 
 /** The most sessions whose ledgers `questionIndex` keeps; the one used longest ago goes first. */
 export const QUESTION_INDEX_SESSIONS = 32;
 
 /** A session's dismissed questions, by key, with when each was dismissed and the newest item then. */
-export function dismissedAt(store: Pick<ConversationQueries, 'dismissals'>, sessionId: string): Array<{ key: string; at: number; after: string | null }> {
+function dismissedAt(store: Pick<ConversationQueries, 'dismissals'>, sessionId: string): Array<{ key: string; at: number; after: string | null }> {
   return store.dismissals(sessionId).map((one) => ({ key: questionKey(one.replyId, one.slug), at: one.at, after: one.afterId }));
-}
-
-/**
- * The questions of each card carried past retention (`questionCarry`) as the ledger has them now, for the cards with a question still open or an
- * answer still being sent, so the web page can draw a card whose reply it no longer holds.
- */
-export function carriedCards(ledger: QuestionLedger, carried: readonly CarriedQuestion[]): LedgerQuestion[] {
-  return [...new Set(carried.map((one) => one.card))].flatMap((key) => {
-    const card = ledger.cards.get(key);
-
-    return card !== undefined && card.questions.some((one) => one.state === 'open' || one.answer?.sending === true) ? card.questions : [];
-  });
 }
 
 type IndexStore = {

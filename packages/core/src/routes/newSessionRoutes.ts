@@ -3,31 +3,7 @@
 import type { ModelChoice, ProviderDescriptor } from '../providers/provider.js';
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
 import type { Route } from './route.js';
-import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, textUpTo, trueSchema } from './schema.js';
-import type { Schema } from './schema.js';
-
-/** An object whose every value `schema` parses. */
-const recordOf = <T>(schema: Schema<T>): Schema<Record<string, T>> => ({
-  parse: (value) => {
-    if (!isObject(value)) {
-      return { error: 'Expected an object.' };
-    }
-
-    const parsed: Record<string, T> = {};
-
-    for (const [key, entry] of Object.entries(value)) {
-      const one = schema.parse(entry);
-
-      if ('error' in one) {
-        return { error: `${key}: ${one.error}` };
-      }
-
-      parsed[key] = one.value;
-    }
-
-    return { value: parsed };
-  },
-});
+import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, recordOf, stringSchema, textUpTo, trueSchema } from './schema.js';
 
 /** The providers whose CLI the server finds, in its order, with each one's configured model and the form's model choices. */
 export interface ProviderList {

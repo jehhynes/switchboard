@@ -24,6 +24,7 @@ import { openPageFile } from '../../files/localFiles.js';
 import { stored, FakeHeld, settled, setupSend } from './conversationFixtures.js';
 import { cardDismissVia, cardDraftVia, sendVia } from './sessionRouteCalls.js';
 import { threadRecord } from '@switchboard/codex';
+import type { CardDraft, QuestionsView } from '@switchboard/protocol';
 
 describe('ConversationService send', { timeout: 20_000 }, () => {
   describe('question cards (PRD R103)', () => {
@@ -143,6 +144,35 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(service.waitingQuestions(running)).toBe(1);
     });
 
+    it("sends every page showing the session each card's questions as they stand, the answers and the place in each card, so two pages show the same card (PRD R103)", async () => {
+      const { service, open, body } = setupCards();
+      const pages = [open(2), open(2)] as const;
+      const latest = (page: (typeof pages)[number]) => (page.frames.filter((frame) => frame.type === 'questions' || frame.type === 'hello').at(-1) as unknown as { questions: QuestionsView }).questions;
+      const states = (view: QuestionsView) => view.cards.map((one) => [one.key, one.questions.map((question) => [question.question.slug, question.state])]);
+      const place = (page: (typeof pages)[number], draft: CardDraft) => cardDraftVia(service, { pageKey: page.key, scopeGen: 1, opId: `d-${draft.step}`, sessionId: 's2', card: 'reply:q1', draft });
+
+      for (const page of pages) {
+        expect(states(latest(page))).toEqual([['reply:q1', [['port-choice', 'open'], ['keep-route', 'open']]]]);
+      }
+
+      // Either page moving through the card moves the other.
+      expect((await place(pages[0], { step: 'keep-route', picks: { 'port-choice': { letters: ['B'], other: null } } })).status).toBe(200);
+      expect(latest(pages[1]).drafts['reply:q1']).toEqual({ step: 'keep-route', picks: { 'port-choice': { letters: ['B'], other: null } } });
+      expect((await place(pages[1], { step: 'port-choice', picks: { 'port-choice': { letters: ['B'], other: null } } })).status).toBe(200);
+      expect(latest(pages[0]).drafts['reply:q1']?.step).toBe('port-choice');
+
+      // An answer reaches both pages with its message, before the conversation settles: the question answered, and the message's answers.
+      const sent = messageOf(await sendVia(service, body(pages[0].key, { text: undefined, answers: [card()] })));
+
+      for (const page of pages) {
+        expect(states(latest(page))).toEqual([['reply:q1', [['port-choice', 'answered'], ['keep-route', 'open']]]]);
+        expect(latest(page).cards[0]!.questions[0]!.answer).toEqual({ messageId: sent.id, letters: ['B'], other: '', via: 'card', sending: true });
+        expect(latest(page).answers).toEqual({ [sent.id]: ['reply:q1#port-choice'] });
+        expect(latest(page)).toMatchObject({ open: 1, oldest: 'reply:q1' });
+      }
+
+    });
+
     it('builds one ledger per conversation change, shared with the runtime, and reads it again only once the conversation changes', async () => {
       const { service, store, open, view } = setupCards();
       const mine = open(2);
@@ -173,7 +203,12 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     it('sends the cards carried past retention as the ledger has them, while a question is open or an answer is being sent (PRD R103)', async () => {
       const { service, store, open, body, view } = setupCards();
       const mine = open(2);
-      const carried = () => (service.questionsView('s2').carried ?? []).map((one) => [one.key, one.state]);
+      // The carried cards' questions, as the view's cards have them.
+      const carried = () => {
+        const view = service.questionsView('s2');
+
+        return view.carried.flatMap((key) => view.cards.find((one) => one.key === key)!.questions.map((one) => [one.key, one.state]));
+      };
 
       expect(service.questionsView('s2').carried).toEqual([]);
 
@@ -184,13 +219,14 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(store.conversations.reply('q1')).toBeNull();
       const view2 = service.questionsView('s2');
 
-      expect(view2.carried!.map((one) => [one.card, one.replyId, one.question.slug, one.question.options.map((option) => option.label), one.state])).toEqual([
+      expect(view2.carried).toEqual(['reply:q1']);
+      expect(view2.cards.find((one) => one.key === 'reply:q1')!.questions.map((one) => [one.card, one.replyId, one.question.slug, one.question.options.map((option) => option.label), one.state])).toEqual([
         ['reply:q1', 'q1', 'port-choice', ['8765', '8799'], 'open'],
         ['reply:q1', 'q1', 'keep-route', ['Keep it', 'Remove it'], 'open'],
       ]);
       expect(view2.oldest).toBe('reply:q1');
       // The window's hello carries them too.
-      expect((open(2).frames[0] as { questions?: { carried?: unknown[] } }).questions?.carried).toHaveLength(2);
+      expect((open(2).frames[0] as { questions?: { carried?: unknown[] } }).questions?.carried).toEqual(['reply:q1']);
 
       // Answered in part, the card keeps both questions as they stand.
       const sent = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
@@ -343,7 +379,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const mine = open(2);
       const draft = { step: 'keep-route', picks: { 'port-choice': { letters: ['A'], other: null }, 'keep-route': { letters: [], other: 'later' } } };
 
-      expect((mine.frames[0] as { questions?: { open: number; oldest: string } }).questions).toMatchObject({ sessionId: 's2', open: 2, oldest: 'reply:q1', drafts: {}, dismissed: [] });
+      expect((mine.frames[0] as { questions?: { open: number; oldest: string } }).questions).toMatchObject({ sessionId: 's2', open: 2, oldest: 'reply:q1', drafts: {}, carried: [], answers: {} });
       expect(await cardDraftVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft })).toEqual({ status: 200, body: { done: true } });
       expect(mine.frames.filter((frame) => frame.type === 'questions').at(-1)).toMatchObject({ questions: { drafts: { 'reply:q1': draft } } });
       expect(service.hello(mine.key)['questions']).toMatchObject({ drafts: { 'reply:q1': draft } });

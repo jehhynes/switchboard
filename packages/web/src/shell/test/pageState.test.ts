@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyEvent, EMPTY, withEarlier } from '../pageState.js';
-import { message, reply, session, scope } from '../../test/pageFixtures.js';
+import { message, questionsOf, reply, session, scope } from '../../test/pageFixtures.js';
 
 describe('the page model', () => {
   it('orders items by transcript place, drops not-sent messages, and starts from empty at hello', () => {
@@ -23,6 +23,24 @@ describe('the page model', () => {
     expect(state.more).toBe(false);
     state = applyEvent(state, { type: 'hello', scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     expect(state).toMatchObject({ key: 'k', scope: null, items: [] });
+  });
+
+  it("keeps a card and an answer's link the server no longer sends for items the page still shows, as retention deleted them on the server", () => {
+    const asked = reply('r1', 1, { opening: '1. Port? {#port}\n   - A) 1\n   - B) 2' });
+    const answer = message('m1', 2, { text: '[answers]', answers: [{ replyId: 'r1', slug: 'port', letters: ['B'], other: '', via: 'card' }] });
+    const later = reply('r2', 3, { opening: '1. Colour? {#colour}\n   - A) Red\n   - B) Blue' });
+    let state = applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items: [asked, answer, later], questions: questionsOf([asked, answer, later]), more: false, state: null, artifacts: [] });
+    const pruned = questionsOf([later]);
+
+    state = applyEvent(state, { type: 'questions', questions: pruned });
+    expect(state.questions!.cards.map((card) => [card.key, card.questions.map((one) => one.state)])).toEqual([['reply:r1', ['answered']], ['reply:r2', ['open']]]);
+    expect(state.questions!.answers).toEqual({ m1: ['reply:r1#port'] });
+    expect(state.questions!.open).toBe(1);
+
+    // Not for an item the page no longer shows.
+    state = applyEvent(state, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items: [later], questions: questionsOf([asked, answer, later]), more: false, state: null, artifacts: [] });
+    state = applyEvent(state, { type: 'questions', questions: pruned });
+    expect(state.questions).toEqual(pruned);
   });
 
   it("takes the selected work item's entry from a work-item event, and an unread count only for that work item", () => {

@@ -1,13 +1,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { backgroundDetail, sessionViewOf } from '@switchboard/core';
+import { backgroundDetail, CONVERSATION_RETENTION, sessionViewOf } from '@switchboard/core';
 import type { Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/claude';
-import { sessionView } from '../conversation.js';
+import { QUESTIONS_SETTLE_MS, sessionView } from '../conversation.js';
 import { Activity } from '../../activity.js';
 import { SessionConversation } from '@switchboard/claude';
-import type { UsageWindow } from '@switchboard/protocol';
+import type { QuestionsView, UsageWindow } from '@switchboard/protocol';
 import { PageScopes } from '../../access/pageScopes.js';
 import type { WorkItemView } from '../../read-model/snapshot.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
@@ -235,6 +235,50 @@ describe('ConversationService', () => {
 
     return { store, view, scopes, service, transcript, reply, open, logs, held };
   }
+
+  it('sends the questions a reply asks or withdraws with the reply, not once the conversation settles (PRD R103)', async () => {
+    const { service, transcript, reply, open } = setup();
+    const mine = open(2);
+    const asked = reply('a1', 'Before I go on:\n\n1. Port? {#port-choice}\n   - A) 1\n   - B) 2');
+    const withdrawn = reply('a2', 'Not needed.\n\n[withdraw: port-choice]');
+    const sent = () => mine.frames.filter((frame) => frame.type === 'questions').map((frame) => (frame['questions'] as QuestionsView).cards.map((card) => card.questions.map((one) => [one.question.slug, one.state])));
+    // The questions the page holds just after each reply, before any timer could run.
+    const withReply: unknown[] = [];
+    const push = mine.frames.push.bind(mine.frames);
+
+    mine.frames.push = (...frames) => {
+      if (frames.some((frame) => frame.type === 'reply')) {
+        queueMicrotask(() => withReply.push(sent().at(-1) ?? null));
+      }
+
+      return push(...frames);
+    };
+    transcript('D:/w12', 'n2', [asked]);
+    await service.poll();
+    transcript('D:/w12', 'n2', [asked, withdrawn]);
+    await service.poll();
+    transcript('D:/w12', 'n2', [asked, withdrawn, reply('a3', 'Done.')]);
+    await service.poll();
+    // A reply that asks nothing changes no question.
+    expect(withReply).toEqual([[[['port-choice', 'open']]], [[['port-choice', 'withdrawn']]], [[['port-choice', 'withdrawn']]]]);
+  });
+
+  it('sends a card that asides carried past retention to the page once the conversation settles (PRD R103)', async () => {
+    const { service, transcript, reply, open } = setup();
+    const mine = open(2);
+    const lines = [reply('a0', '1. Port? {#port-choice}\n   - A) 1\n   - B) 2'), ...Array.from({ length: CONVERSATION_RETENTION + 5 }, (_, index) => reply(`b${index}`, `[aside] Step ${index}.`))];
+    const latest = () => (mine.frames.filter((frame) => frame.type === 'questions').at(-1)?.['questions'] as QuestionsView | undefined);
+
+    transcript('D:/w12', 'n2', lines);
+
+    for (let polls = 0; polls < 50 && mine.frames.filter((frame) => frame.type === 'reply').length < lines.length; polls++) {
+      await service.poll();
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, QUESTIONS_SETTLE_MS * 3));
+    expect(mine.frames.filter((frame) => frame.type === 'reply')).toHaveLength(lines.length);
+    expect(latest()).toMatchObject({ open: 1, carried: [expect.stringMatching(/^reply:/)] });
+  });
 
   it("counts its session's unread replies and status, marks each seen on its own, and tells its own windows", async () => {
     const { view, service, transcript, reply, open, store } = setup();

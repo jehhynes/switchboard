@@ -20,7 +20,7 @@ import { sourceIcons } from './list/list.js';
 import { renderHeader } from './conversation/header.js';
 import { renderMaximize, renderSideSwitch, renderTabs } from './tabs/strip.js';
 import { CHAT_MIN, chatNeed, fitLayout, isPhone, sideLimit, sideWidth, type Layout } from './shell/layout.js';
-import { pageLedger, renderTimeline, timelineInputs } from './conversation/timeline.js';
+import { renderTimeline, timelineInputs } from './conversation/timeline.js';
 import { interactions } from './conversation/interactions.js';
 import { fitFade } from './conversation/replyFade.js';
 import { isAnswerMessage, questionsWaiting } from './conversation/questionCard.js';
@@ -1906,9 +1906,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const showWaiting = (): void => {
     const chip = composerHost.querySelector<HTMLElement>('.question-waiting')!;
     // Every open question of the conversation counts, from the server, which reads back past the items the page holds; the chip goes to the oldest.
-    const ledger = pageLedger(state);
-    const count = state.questions?.open ?? ledger.open.length;
-    const key = state.questions?.oldest ?? (ledger.open.length === 0 ? null : (ledger.questions.get(ledger.open[0]!)?.card ?? null));
+    const count = state.questions?.open ?? 0;
+    const key = state.questions?.oldest ?? null;
 
     // Questions the page cannot answer, while the composer could not send, have no chip.
     if (key === null || count === 0 || !state.connected || state.session?.conversation !== 'full') {
@@ -1929,12 +1928,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 
   /**
-   * The work item whose row's waiting questions were pressed, until its oldest open card is shown or `until` passes; `pages` counts the earlier
-   * pages read to reach the card, `reading` is set while one is read, and `selected` once its selection is past any comment it waited for. A new
-   * selection drops it (`select`, `selectSession`).
+   * The work item whose row's waiting questions were pressed, until its oldest open card is shown or `until` passes, or the card a link in the
+   * conversation shown goes to (`card`); `pages` counts the earlier pages read to reach the card, `reading` is set while one is read, and
+   * `selected` once its selection is past any comment it waited for. A new selection drops it (`select`, `selectSession`).
    */
-  let cardWanted: { workItemId: number; until: number; pages: number; reading: boolean; selected: boolean } | null = null;
-  /** Shows the oldest open card of the work item whose row's waiting questions were pressed, once its current session's questions have come. */
+  let cardWanted: { workItemId: number; until: number; pages: number; reading: boolean; selected: boolean; card?: string } | null = null;
+  /**
+   * Shows the card wanted: the oldest open card of the work item whose row's waiting questions were pressed, once its current session's questions
+   * have come, or the card a link goes to, reading earlier pages while the page does not hold its reply.
+   */
   const showWantedCard = (): void => {
     if (cardWanted === null) {
       return;
@@ -1952,7 +1954,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     const scope = state.scope;
     const session = scope?.workItemId === cardWanted.workItemId && scope.earlier !== true ? state.session : null;
-    const key = session != null && state.questions?.sessionId === session.id ? state.questions.oldest : undefined;
+    const key = cardWanted.card ?? (session != null && state.questions?.sessionId === session.id ? state.questions.oldest : undefined);
     const find = (): HTMLElement | null => [...document.querySelectorAll<HTMLElement>('.question-card')].find((card) => card.dataset['cardKey'] === key) ?? null;
 
     // Its current session, or its questions, have not come yet.
@@ -3115,6 +3117,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
       case 'goto-card': {
         const key = button!.dataset['targetCard']!;
+        const workItemId = state.scope?.workItemId ?? null;
+
+        // A card whose reply is older than the items the page holds is read back to, as a row's waiting questions are.
+        if (workItemId !== null && state.more && ![...document.querySelectorAll<HTMLElement>('.question-card')].some((card) => card.dataset['cardKey'] === key)) {
+          cardWanted = { workItemId, card: key, until: Date.now() + CARD_WAIT_MS, pages: 0, reading: false, selected: true };
+          showWantedCard();
+          break;
+        }
 
         showLinked(conversationKind, () => [...document.querySelectorAll<HTMLElement>('.question-card')].find((card) => card.dataset['cardKey'] === key) ?? null);
         [...document.querySelectorAll<HTMLElement>('.question-card.qc')].find((card) => card.dataset['cardKey'] === key)?.focus({ preventScroll: true });

@@ -12,6 +12,12 @@ describe('the page stream events', () => {
   it('decodes a declared event without the frame fields, refuses a malformed one by the field that failed, and knows no undeclared event', () => {
     expect(decodePageEvent('unread', JSON.stringify({ v: 1, seq: 4, type: 'unread', at: 9, workItemId: 1, count: 2 }))).toEqual({ value: { type: 'unread', workItemId: 1, count: 2 } });
     expect(decodePageEvent('unread', JSON.stringify({ workItemId: '1', count: 2 }))).toEqual({ error: 'unread: workItemId: Expected a number.' });
+    const questions = { sessionId: 's', open: 0, oldest: null, drafts: {}, cards: [], carried: [], answers: {} };
+    const card = { key: 'reply:r1', replyId: 'r1', questions: [{ key: 'reply:r1#port', card: 'reply:r1', replyId: 'r1', state: 'open', question: { slug: 'port', text: 'Port?', context: '', multi: false, options: [] } }] };
+
+    expect(decodePageEvent('questions', JSON.stringify({ questions: { ...questions, cards: [card], answers: { m1: ['reply:r1#port'] } } }))).toMatchObject({ value: { questions: { cards: [card] } } });
+    expect(decodePageEvent('questions', JSON.stringify({ questions: { ...questions, answers: { m1: 'reply:r1#port' } } }))).toEqual({ error: 'questions: questions: answers: m1: Expected a list.' });
+    expect(decodePageEvent('questions', JSON.stringify({ questions: { ...questions, cards: [{ ...card, questions: [{ ...card.questions[0], question: undefined }] }] } }))).toEqual({ error: 'questions: questions: cards: [0] questions: [0] question: Expected an object.' });
     expect(decodePageEvent('unread', JSON.stringify({ count: 2 }))).toEqual({ error: 'unread: workItemId: Expected a number.' });
     expect(decodePageEvent('message', JSON.stringify({ message: { ...message('m1', 1), id: 7 } }))).toEqual({ error: 'message: message: id: Expected text.' });
     expect(decodePageEvent('hello', JSON.stringify({ items: [message('m1', 1), { ...message('m2', 2), ord: 'x' }] }))).toEqual({ error: 'hello: items: [1] ord: Expected a number.' });

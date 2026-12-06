@@ -5,9 +5,8 @@ import { fullTime } from '../shell/formatTime.js';
 import { metaLine, stamped, voiceMark } from './messageMeta.js';
 import { detailsOf, hasDetails, replyBody } from './replyBody.js';
 import { answerBrief, questionBrief, stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
-import { plain, questionLedger } from '@switchboard/conversation/questions';
-import type { LedgerItem, QuestionLedger } from '@switchboard/conversation/questions';
-import type { ArtifactView, LedgerQuestion, MessageView, NativeRequest, QuestionsView, ReplyView, ScreenPrompt } from '@switchboard/protocol';
+import { plain } from '@switchboard/conversation/questions';
+import type { ArtifactView, LedgerCard, LedgerQuestion, MessageView, NativeRequest, QuestionsView, ReplyView, ScreenPrompt } from '@switchboard/protocol';
 import { isAnswerMessage, renderAnswersBubble, renderQuestionCard } from './questionCard.js';
 import { ArtifactIcon } from '../files/artifactIcon.js';
 import { awaitingReply, inTurn, sessionEnd, timeline } from './timelineModel.js';
@@ -191,95 +190,40 @@ function Mark({ multi, checked }: { multi: boolean; checked: boolean }) {
   );
 }
 
-let ledgerOf: { items: PageState['items']; dismissed: string; carried: QuestionsView['carried']; ledger: QuestionLedger } | null = null;
-
-/**
- * The question ledger of the page's conversation (PRD R103), worked out again only when its items or the server's questions change, with the
- * questions the server carried past retention (`carriedInto`).
- */
-export function pageLedger(state: PageState): QuestionLedger {
-  const dismissed = (state.questions?.dismissed ?? []).map((one) => `${one.key}@${one.at}`).join(' ');
-  const carried = state.questions?.carried;
-
-  if (ledgerOf === null || ledgerOf.items !== state.items || ledgerOf.dismissed !== dismissed || ledgerOf.carried !== carried) {
-    const ledger = questionLedger(state.items as unknown as LedgerItem[], { dismissed: state.questions?.dismissed ?? [] });
-
-    ledgerOf = { items: state.items, dismissed, carried, ledger: carriedInto(ledger, carried ?? [], state.items) };
-  }
-
-  return ledgerOf.ledger;
+/** The server's questions as the page looks them up (PRD R103): each card by key, and the questions each message answered, by message ID. */
+export interface PageQuestions {
+  cards: Map<string, LedgerCard>;
+  answers: Map<string, LedgerQuestion[]>;
 }
 
-/**
- * Adds the questions the server carried past retention to the page's ledger, as the server's ledger has them now, but for a reply the page still holds,
- * whose card is under it. Being the server's current state, they are not replayed against the page's items, which may be older than it; only an
- * answer the page holds that is stored linked to one still open settles it before the server's next `questions` event.
- */
-function carriedInto(ledger: QuestionLedger, carried: readonly LedgerQuestion[], items: PageState['items']): QuestionLedger {
-  const held = new Set(items.map((item) => item.id));
-  const added = carried.filter((one) => !held.has(one.replyId) && !ledger.questions.has(one.key));
+let questionsOf: { view: QuestionsView | null; questions: PageQuestions } | null = null;
 
-  if (added.length === 0) {
-    return ledger;
+/** The page's questions, looked up again only when the server sends new ones. */
+export function pageQuestions(state: PageState): PageQuestions {
+  if (questionsOf === null || questionsOf.view !== state.questions) {
+    const cards = new Map((state.questions?.cards ?? []).map((card) => [card.key, card]));
+    const byKey = new Map([...cards.values()].flatMap((card) => card.questions.map((one) => [one.key, one] as const)));
+    const answers = new Map(Object.entries(state.questions?.answers ?? {}).map(([messageId, keys]) => [messageId, keys.flatMap((key) => byKey.get(key) ?? [])]));
+
+    questionsOf = { view: state.questions, questions: { cards, answers } };
   }
 
-  const questions = new Map(ledger.questions);
-  const cards = new Map(ledger.cards);
-  const answers = new Map(ledger.answers);
-  const open: string[] = [];
-
-  for (const was of added) {
-    const one: LedgerQuestion = { ...was, answer: was.answer === null ? null : { ...was.answer } };
-    const card = cards.get(one.card) ?? { key: one.card, replyId: one.replyId, questions: [] };
-
-    cards.set(card.key, { ...card, questions: [...card.questions, one] });
-    questions.set(one.key, one);
-  }
-
-  for (const item of items) {
-    if (item.type !== 'message' || item.withdrawn || item.delivery === 'not-sent' || item.delivery === 'refused' || item.delivery === 'unconfirmed') {
-      continue;
-    }
-
-    for (const given of item.answers ?? []) {
-      const one = questions.get(`reply:${given.replyId}#${given.slug}`);
-
-      if (one !== undefined && added.some((was) => was.key === one.key) && one.state === 'open') {
-        one.state = given.dismissed === true ? 'dismissed' : 'answered';
-        one.answer = { messageId: item.id, letters: given.letters, other: given.other, via: given.via, sending: item.delivery === 'open' };
-      }
-    }
-  }
-
-  for (const was of added) {
-    const one = questions.get(was.key)!;
-
-    if (one.state === 'open') {
-      open.push(one.key);
-    }
-
-    if (one.answer !== null && held.has(one.answer.messageId)) {
-      answers.set(one.answer.messageId, [...(answers.get(one.answer.messageId) ?? []), one]);
-    }
-  }
-
-  // The carried questions were asked before every item the page holds.
-  return { cards, questions, answers, open: [...open, ...ledger.open] };
+  return questionsOf.questions;
 }
 
-/**
- * The cards of the Still open section: each card the server carried past retention, whose reply the page does not hold, while one of its questions
- * is open or its answer is still being sent, in ask order.
- */
-export function stillOpenCards(state: PageState, ledger: QuestionLedger = pageLedger(state)): string[] {
+/** The cards of the Still open section: each card the server carried past retention whose reply the page does not hold, in ask order. */
+export function stillOpenCards(state: PageState, questions: PageQuestions = pageQuestions(state)): string[] {
   const held = new Set(state.items.map((item) => item.id));
-  const keys = [...new Set((state.questions?.carried ?? []).filter((one) => !held.has(one.replyId)).map((one) => one.card))];
 
-  return keys.filter((key) => ledger.cards.get(key)?.questions.some((one) => one.state === 'open' || one.answer?.sending === true) === true);
+  return (state.questions?.carried ?? []).filter((key) => {
+    const card = questions.cards.get(key);
+
+    return card !== undefined && !held.has(card.replyId);
+  });
 }
 
 /** At the top of the conversation, the cards of questions still open whose replies retention deleted, which have no reply to sit under. */
-function StillOpen({ keys, ledger, view, state, canAnswer }: { keys: string[]; ledger: QuestionLedger; view: PageUiState; state: PageState; canAnswer: boolean }) {
+function StillOpen({ keys, questions, view, state, canAnswer }: { keys: string[]; questions: PageQuestions; view: PageUiState; state: PageState; canAnswer: boolean }) {
   return (
     <section class="still-open" aria-labelledby="still-open-title" data-key="still-open">
       <h2 class="still-open-title" id="still-open-title">
@@ -288,7 +232,7 @@ function StillOpen({ keys, ledger, view, state, canAnswer }: { keys: string[]; l
       <p class="still-open-note">Asked in a reply that is no longer shown.</p>
       {keys.map((key) => (
         <div class="still-open-card" data-key={`still-open:${key}`} key={key}>
-          {cardOf(key, ledger, view, state, canAnswer)}
+          {cardOf(key, questions, view, state, canAnswer)}
         </div>
       ))}
     </section>
@@ -314,15 +258,15 @@ export function cardNote(state: PageState): string | null {
 }
 
 /** The card with this key, or null for a reply that asks no questions. */
-export function cardOf(key: string, ledger: QuestionLedger, view: PageUiState, state: PageState, canAnswer: boolean): VNode | null {
-  const html = cardHtml(key, ledger, view, state, canAnswer);
+export function cardOf(key: string, questions: PageQuestions, view: PageUiState, state: PageState, canAnswer: boolean): VNode | null {
+  const html = cardHtml(key, questions, view, state, canAnswer);
 
   return html === null ? null : <>{trusted(html)}</>;
 }
 
 /** The HTML of the card with this key (`cardOf`); null for a reply that asks no questions. */
-function cardHtml(key: string, ledger: QuestionLedger, view: PageUiState, state: PageState, canAnswer: boolean): string | null {
-  const card = ledger.cards.get(key);
+function cardHtml(key: string, questions: PageQuestions, view: PageUiState, state: PageState, canAnswer: boolean): string | null {
+  const card = questions.cards.get(key);
 
   if (card === undefined) {
     return null;
@@ -386,7 +330,7 @@ export function renderTimeline(state: PageState, view: PageUiState, now: number 
 
   const entries = timeline(state.items, state.artifacts, sessionEnd(state));
   const canAnswer = state.connected && state.session.conversation === 'full';
-  const links = pageLedger(state);
+  const links = pageQuestions(state);
   // After the newest item, so replies written mid-turn show above it.
   const shownPrompt = view.prompt !== null && view.prompt.sessionId === state.session.id ? view.prompt : null;
   const spinner = turnRow(state.session, inTurn(state.session) || awaitingReply(state.items, state.session), askerOf(state), shownPrompt?.prompt != null) ?? backgroundRow(state.session);
@@ -437,7 +381,7 @@ export function renderTimeline(state: PageState, view: PageUiState, now: number 
     <>
       {/* An ended session's reason shows above the composer instead. */}
       {state.session.reason === null || state.session.state === 'ended' ? null : <p class="notice">{state.session.reason}</p>}
-      {stillOpen.length === 0 ? null : <StillOpen keys={stillOpen} ledger={links} view={view} state={state} canAnswer={canAnswer} />}
+      {stillOpen.length === 0 ? null : <StillOpen keys={stillOpen} questions={links} view={view} state={state} canAnswer={canAnswer} />}
       {state.more ? (
         <button class="earlier-items" type="button" data-action="earlier">
           Show earlier messages

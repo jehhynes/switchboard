@@ -1,6 +1,6 @@
 /** Parses a reply's questions and resolves their answers, withdrawals and replacements (PRD R103). */
 import { SLUG } from '@switchboard/protocol';
-import type { CardDraft, CardPick, LedgerQuestion, Question, QuestionOption, StoredAnswer } from '@switchboard/protocol';
+import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question, QuestionOption, QuestionsView, StoredAnswer } from '@switchboard/protocol';
 
 /** A numbered question, as "1. Which port?", "**2) Scope**" or "- 3. Name?". */
 const QUESTION = /^\s{0,3}(?:[-*+]\s+)?(?:\*\*|__)?(\d{1,2})[.)](?:\*\*|__)?\s+(.*\S)\s*$/;
@@ -565,13 +565,6 @@ export type LedgerItem =
   | { type: 'message'; id: string; text: string; withdrawn: boolean; delivery?: string | null; provisional?: boolean; at: number; answers?: StoredAnswer[] | null }
   | { type: 'reply'; id: string; kind: 'reply' | 'aside' | 'note'; opening: string; rewrittenBy: string | null; withdrawn: boolean; at: number };
 
-/** A card: the reply that asks it, its questions in order. */
-export interface LedgerCard {
-  key: string;
-  replyId: string;
-  questions: LedgerQuestion[];
-}
-
 /**
  * A question whose reply retention deleted, kept with how it stood (`carriedQuestions`), so the ledger of the items after it starts from it:
  * `rewrittenBy` names the reply that rewrites its own, while that rewrite is not read yet.
@@ -831,6 +824,23 @@ export function questionLedger(
   const openSorted = open.sort((a, b) => (order.get(a.replyId) ?? 0) - (order.get(b.replyId) ?? 0));
 
   return { cards: sorted, questions, open: openSorted.map((one) => one.key), answers };
+}
+
+/**
+ * A conversation's questions as the server sends them to its pages (PRD R103): the open count, the oldest open card, every card as the ledger has
+ * it, the cards carried past retention while one of their questions is open or an answer to them is still being sent, and the questions each
+ * message answered. The page draws from these and reads no items against them.
+ */
+export function questionsProjection(ledger: QuestionLedger, carried: readonly CarriedQuestion[]): Omit<QuestionsView, 'sessionId' | 'drafts'> {
+  const unsettled = (key: string): boolean => ledger.cards.get(key)?.questions.some((one) => one.state === 'open' || one.answer?.sending === true) === true;
+
+  return {
+    open: ledger.open.length,
+    oldest: ledger.open.length === 0 ? null : ledger.questions.get(ledger.open[0]!)!.card,
+    cards: [...ledger.cards.values()],
+    carried: [...new Set(carried.map((one) => one.card))].filter(unsettled),
+    answers: Object.fromEntries([...ledger.answers].map(([messageId, answered]) => [messageId, answered.map((one) => one.key)])),
+  };
 }
 
 /** Whether a pick answers its question: a letter, a comment, or both. */
