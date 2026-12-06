@@ -7,7 +7,7 @@ import { IFRAME_EXTENSION_ID } from '../tabs/iframeBrowser.js';
 import { PROVIDER_SETTINGS } from '../settings/test/providerSettings.js';
 import { questionLedger, questionsProjection } from '@switchboard/conversation/questions';
 import type { CarriedQuestion, LedgerItem } from '@switchboard/conversation/questions';
-import type { ArtifactView, CardDraft, FormField, MessageView, PageForm, PageGroup, PageRow, QuestionsView, ReplyView, SessionView } from '@switchboard/protocol';
+import type { ArtifactView, CardDraft, FormField, MessageView, PageForm, PageGroup, PageRow, QuestionsView, ReplyView, SessionView, StoredAnswer } from '@switchboard/protocol';
 
 /** The server's provider descriptors, with stub marks. */
 /** Source kinds' logos as the server sends them in the header: a filled one with a key colour for each theme, and an outline in one colour. */
@@ -18,7 +18,15 @@ export const PROVIDERS = [
   { id: 'claude', label: 'Claude', icon: 'M1 1h22v22H1z' },
   { id: 'codex', label: 'Codex', icon: 'M2 2h20v20H2z' },
 ];
-export const message = (id: string, ord: number, patch: Partial<MessageView> = {}): MessageView => ({ type: 'message', id, sessionId: 's', workItemId: 1, at: 1_000 + ord, ord, provisional: false, withdrawn: false, origin: 'typed', text: `text ${id}`, delivery: 'sent', error: null, ...patch });
+/** The answers the server stored on each message, which only {@link questionsOf} reads, as the server does; the page never gets them. */
+const storedAnswers = new WeakMap<MessageView, StoredAnswer[]>();
+/** A message as the page gets it; `answers` are the answers the server stored on it, kept off the message (`storedAnswers`). */
+export const message = (id: string, ord: number, { answers, ...patch }: Partial<MessageView> & { answers?: StoredAnswer[] } = {}): MessageView => {
+  const made: MessageView = { type: 'message', id, sessionId: 's', workItemId: 1, at: 1_000 + ord, ord, provisional: false, withdrawn: false, origin: 'typed', text: `text ${id}`, delivery: 'sent', error: null, ...patch };
+
+  if (answers !== undefined) storedAnswers.set(made, answers);
+  return made;
+};
 /** The server's answer to `send`: the message it stored, open until its typing settles. */
 export const sendAnswer = (id: string, patch: Partial<MessageView> = {}): { message: MessageView } => ({ message: message(id, 100, { provisional: true, delivery: 'open', ...patch }) });
 export const reply = (id: string, ord: number, patch: Partial<ReplyView> = {}): ReplyView => ({ type: 'reply', id, sessionId: 's', at: 1_000 + ord, ord, provisional: false, kind: 'reply', answers: null, opening: `reply ${id}`, rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: null, ...patch });
@@ -28,7 +36,8 @@ export const reply = (id: string, ord: number, patch: Partial<ReplyView> = {}): 
  */
 export const questionsOf = (items: ReadonlyArray<MessageView | ReplyView>, given: { drafts?: Record<string, CardDraft>; dismissed?: string[]; carried?: CarriedQuestion[]; sessionId?: string } = {}): QuestionsView => {
   const carried = given.carried ?? [];
-  const ledger = questionLedger(items as unknown as LedgerItem[], { dismissed: given.dismissed ?? [], carried });
+  const stored = items.map((item) => (item.type === 'message' ? { ...item, answers: storedAnswers.get(item) ?? null } : item));
+  const ledger = questionLedger(stored as unknown as LedgerItem[], { dismissed: given.dismissed ?? [], carried });
 
   return { sessionId: given.sessionId ?? 's', ...questionsProjection(ledger, carried), drafts: given.drafts ?? {} };
 };

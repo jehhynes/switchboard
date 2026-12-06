@@ -98,7 +98,7 @@ export interface SessionView {
 }
 
 /** A message names its work item, so a window that hears one was not sent puts it back in that conversation's draft only. */
-export type MessageView = { type: 'message' } & Omit<ConversationMessage, 'transcriptUuid' | 'opId' | 'pastedAt' | 'launch'>;
+export type MessageView = { type: 'message' } & Omit<ConversationMessage, 'transcriptUuid' | 'opId' | 'pastedAt' | 'launch' | 'answers'>;
 /**
  * `provisional`: not in the transcript yet, so placed by when it was first seen (`inTranscript`); `unread`: it counts as unread and the operator
  * has not seen it (architecture.md § Unread).
@@ -212,6 +212,8 @@ export function itemView(item: ({ type: 'message' } & ConversationMessage) | ({ 
     delete (view as { opId?: unknown }).opId;
     delete (view as { pastedAt?: unknown }).pastedAt;
     delete (view as { launch?: unknown }).launch;
+    // The page reads which questions a message answered from the questions view (`QuestionsView.answers`).
+    delete (view as { answers?: unknown }).answers;
 
     return { ...view, provisional: !inTranscript(item) } as ItemView;
   }

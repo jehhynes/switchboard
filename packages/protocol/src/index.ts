@@ -223,8 +223,6 @@ export interface MessageView {
   text: string;
   delivery: 'open' | 'sent' | 'uncertain' | 'unconfirmed' | 'not-sent' | 'refused' | null;
   error: string | null;
-  /** The questions it answered or dismissed, as the server stored them (PRD R103); null or left out for one read by its text. */
-  answers?: Array<{ replyId: string; slug: string; letters: string[]; other: string; via: 'card' | 'typed' | 'voice'; dismissed?: boolean }> | null;
 }
 
 /** What the operator picked for a question so far: the letters, and the comment, null or empty for none. */

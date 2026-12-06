@@ -163,6 +163,8 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
       // An answer reaches both pages with its message, before the conversation settles: the question answered, and the message's answers.
       const sent = messageOf(await sendVia(service, body(pages[0].key, { text: undefined, answers: [card()] })));
+      // The stored answers stay on the server: the page reads them from the questions view alone.
+      expect(sent).not.toHaveProperty('answers');
 
       for (const page of pages) {
         expect(states(latest(page))).toEqual([['reply:q1', [['port-choice', 'answered'], ['keep-route', 'open']]]]);
