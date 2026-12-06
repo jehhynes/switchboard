@@ -181,7 +181,8 @@ export class PageScopes {
     const shown = this.#snapshot?.workItems.find((one) => one.id === id);
 
     page.title = ticket?.title ?? page.title;
-    page.folder = (shown === undefined ? null : (windowFolders(shown)?.[0] ?? null)) ?? ticket?.repoRoot ?? null;
+    // A ticket with no root of its own, as a GitHub issue's, stores ''; it has no folder until a session or worktree gives one.
+    page.folder = (shown === undefined ? null : (windowFolders(shown)?.[0] ?? null)) ?? (ticket?.repoRoot || null);
   }
 
   /**
